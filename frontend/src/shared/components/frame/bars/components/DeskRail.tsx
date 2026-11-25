@@ -15,7 +15,7 @@ export function DeskRail() {
   return (
     <nav
       aria-label="Project tools"
-      className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-l px-2 py-2"
+      className="flex w-14 shrink-0 flex-col items-center gap-1.5 rounded-lg border border-foreground/10 surface-mist px-2 py-2"
     >
       {tools.map(({ key, ...tool }) => (
         <DeskToolButton key={key} tool={tool} appearance="icon" />
