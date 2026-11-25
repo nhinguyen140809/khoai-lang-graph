@@ -71,7 +71,9 @@ export function ReaderSplit({ projectId, children }: ReaderSplitProps) {
     <ReferenceOpenerProvider opener={reader.open} revealer={reveal}>
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
         <ResizablePanel id="chat" minSize="30%">
-          {children}
+          <div className="relative flex h-full min-w-0 flex-col rounded-lg border border-foreground/10 surface-frost">
+            {children}
+          </div>
         </ResizablePanel>
         {/* The reader grows and shrinks beside the chat, as the panels of the frame do, and keeps
             its last view while it shrinks. */}
@@ -85,15 +87,13 @@ export function ReaderSplit({ projectId, children }: ReaderSplitProps) {
           onCollapse={reader.close}
         >
           {beside !== null && (
-            <div className="h-full p-1.5">
-              <ReaderPane
-                key={viewKey(beside)}
-                projectId={projectId}
-                view={beside}
-                hrefOf={reader.hrefOf}
-                offer={offerNote}
-              />
-            </div>
+            <ReaderPane
+              key={viewKey(beside)}
+              projectId={projectId}
+              view={beside}
+              hrefOf={reader.hrefOf}
+              offer={offerNote}
+            />
           )}
         </AnimatedResizablePanel>
       </ResizablePanelGroup>

@@ -35,7 +35,7 @@ export function StudioFrame({ homeHref, accountMenu, contributions, children }: 
       <div className="flex min-h-0 flex-1 gap-1">
         {/* Every page scrolls here, so no page makes a scroll area of its own: a page taller than
             this scrolls it, and a page that fills its height keeps the scrolling of its own parts. */}
-        <main className="min-h-0 min-w-0 flex-1 overflow-hidden rounded-lg border border-foreground/10 surface-frost">
+        <main className="min-h-0 min-w-0 flex-1">
           <ScrollArea fillContent className="h-full">
             <div className="flex h-full flex-col">{children}</div>
           </ScrollArea>
