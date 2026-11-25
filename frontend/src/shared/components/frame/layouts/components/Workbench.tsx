@@ -54,11 +54,11 @@ export function Workbench({
 
   return (
     <DestinationsContext value={frameDestinations}>
-      <div className="flex h-svh flex-col bg-sidebar text-foreground">
+      <div className="flex h-svh flex-col gap-1 p-1 text-foreground">
         <TopBar crumb={crumb} homeHref={homeHref} />
-        <div className="flex min-h-0 flex-1">
+        <div className="flex min-h-0 flex-1 gap-1">
           <ActivityBar />
-          <div className="flex min-w-0 flex-1 flex-col pr-1.5">{children}</div>
+          <div className="flex min-w-0 flex-1 flex-col">{children}</div>
         </div>
         <StatusBar />
         <CommandPalette />
