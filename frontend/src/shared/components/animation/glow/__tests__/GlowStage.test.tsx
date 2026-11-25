@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { GlowStage } from '../GlowStage'
 
 describe('GlowStage', () => {
-  it('holds its content over a backdrop of two glows, and gives the backdrop what it needs of a page', () => {
+  it('holds its content over a backdrop of glows, and gives the backdrop what it needs of a page', () => {
     const { container } = render(
       <GlowStage className="flex">
         <p>Content</p>
@@ -13,7 +13,7 @@ describe('GlowStage', () => {
 
     const stage = container.firstElementChild
     expect(stage).toHaveClass('relative', 'isolate', 'overflow-hidden', 'bg-background', 'flex')
-    expect(stage?.querySelectorAll('[data-slot=glow]')).toHaveLength(2)
+    expect(stage?.querySelectorAll('[data-slot=glow]')).toHaveLength(4)
     expect(stage).toHaveTextContent('Content')
   })
 
