@@ -59,6 +59,10 @@ One finding to act on: in the dark theme `--sidebar` and `--background` are both
    - Glass belongs to thin standing elements (status bar, command palette, floating chips) and to the surfaces of the user view that float over the background.
    - No blur over moving or scrolling content (the message feed, trace trees, the workflow graph, face animation): the backdrop re-blurs every frame, and the cost also grows with the area of the blur and its radius.
    - No accent-colored text and no hyperlinks over glass: both fail contrast at small sizes.
+   - The tooltip keeps its inverted solid fill: its contrast is its own, whatever floats behind
+     it, and no filter runs for it.
+   - The state of an item takes its opacity from what it floats on: a translucent veil on a bar
+     with no fill of its own, a solid fill on a surface of a material or of the page.
    - No two glass panes edge to edge: the seam between two blurs shows.
    - Alpha and blur pair; the darker the tint, the less the blur is seen, and the less it is needed: `/40` to `/60` takes a wide blur (16 to 24px), `/60` to `/80` a small one (8 to 12px), `/85` and above needs no blur.
    - The fallback chain ends at solid: `supports-backdrop-filter` (already on the glass variant), and `prefers-reduced-transparency`, which the tokens answer by taking the page.
