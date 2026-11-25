@@ -57,5 +57,8 @@ export const fillTones = {
     ghost: 'neutral',
     link: 'primary',
     text: 'neutral',
+    glass: 'neutral',
+    mist: 'neutral',
+    frost: 'neutral',
   },
 } as const satisfies ToneVariants<Fill, string>

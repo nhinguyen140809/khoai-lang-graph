@@ -40,3 +40,15 @@ describe('Button text variant', () => {
     expect(screen.getByRole('button')).toHaveAttribute('data-variant', 'text')
   })
 })
+
+describe('Button materials', () => {
+  it('takes a material as its fill, which no state replaces', () => {
+    for (const material of ['glass', 'mist', 'frost'] as const) {
+      const classes = buttonVariants({ variant: material })
+
+      expect(classes).toContain(`surface-${material}`)
+      // The state lies over the fill, a veil, and never replaces it.
+      expect(classes).toContain('hover:bg-[linear-gradient(var(--tone-soft),var(--tone-soft))]')
+    }
+  })
+})

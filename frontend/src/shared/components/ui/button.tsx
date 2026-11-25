@@ -22,6 +22,9 @@ const buttonStyles = cva(
         ghost: 'hover:bg-(--tone-soft) aria-expanded:bg-(--tone-soft)',
         link: 'text-(--tone-strong) underline-offset-4 hover:underline',
         text: 'text-muted-foreground hover:text-foreground active:translate-y-0 aria-expanded:text-foreground',
+        glass: 'surface-glass text-(--tone-strong)',
+        mist: 'surface-mist text-(--tone-strong)',
+        frost: 'surface-frost text-(--tone-strong)',
       },
       color: toneClasses,
       size: {
@@ -78,6 +81,13 @@ const buttonStyles = cva(
         color: 'neutral',
         class:
           'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
+      },
+      // A button of a material keeps its material in every state: the state lies over the fill,
+      // a translucent veil of the tone, and never replaces it.
+      {
+        variant: ['glass', 'mist', 'frost'],
+        class:
+          'hover:bg-[linear-gradient(var(--tone-soft),var(--tone-soft))] aria-expanded:bg-[linear-gradient(var(--tone-soft),var(--tone-soft))]',
       },
     ],
     defaultVariants: {

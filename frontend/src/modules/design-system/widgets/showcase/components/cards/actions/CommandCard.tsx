@@ -32,7 +32,7 @@ export function CommandCard() {
       className="flex items-center justify-between gap-2"
     >
       <Button
-        variant="outline"
+        variant="mist"
         onClick={() => {
           setOpen(true)
         }}
