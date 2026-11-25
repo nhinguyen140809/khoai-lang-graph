@@ -42,6 +42,7 @@ import { copyButtonCardEntry } from './inputs/CopyButtonCard'
 import { numbersCardEntry } from './inputs/NumbersCard'
 import { carouselCardEntry } from './layers/CarouselCard'
 import { disclosureCardEntry } from './layers/DisclosureCard'
+import { floatingLayoutCardEntry } from './layers/FloatingLayoutCard'
 import { overlaysCardEntry } from './layers/OverlaysCard'
 import { actCoursesCardEntry } from './motion/ActCoursesCard'
 import { actEntrancesCardEntry } from './motion/ActEntrancesCard'
@@ -71,6 +72,7 @@ export const cards: readonly CardEntry[] = [
   overlaysCardEntry,
   disclosureCardEntry,
   carouselCardEntry,
+  floatingLayoutCardEntry,
   navigationCardEntry,
   explorerTreeCardEntry,
   artifactTableCardEntry,
