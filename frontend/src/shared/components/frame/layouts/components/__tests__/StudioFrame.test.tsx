@@ -59,7 +59,7 @@ describe('StudioFrame', () => {
     const bar = screen.getByRole('banner')
     expect(within(bar).getByRole('link', { name: 'khoai' })).toHaveAttribute('href', '/')
     expect(within(bar).getByText('Mentor platform')).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: /Search or run a command/ })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /Search/ })).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'Export' })).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'Account' })).toBeInTheDocument()
   })

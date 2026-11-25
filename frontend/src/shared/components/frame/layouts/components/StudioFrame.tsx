@@ -28,7 +28,7 @@ export function StudioFrame({ homeHref, accountMenu, contributions, children }: 
               /
             </span>
           }
-          center={<SearchButton />}
+          center={<SearchButton size="sm" />}
           trailing={accountMenu}
         />
       </div>
