@@ -9,6 +9,7 @@ describe('GlowBackdrop', () => {
   it.each([
     { arrangement: 'center', count: 4 },
     { arrangement: 'mirror', count: 4 },
+    { arrangement: 'crest', count: 3 },
     { arrangement: 'corners', count: 2 },
   ] as const)(
     'draws its glows behind the page, hidden from assistive technology, in the $arrangement arrangement',

@@ -91,6 +91,53 @@ const arrangements = {
       className: 'absolute top-[10%] left-[12%] -translate-x-1/4',
     },
   ],
+  /*
+   * A wide half ellipse of light under the foot of the page, as tall as the page itself: it rises
+   * to the middle at the most, densest at the foot. Two faint pools stand behind the one big thing
+   * of the page, one on each side of it, so that its glass has colors to show through it; they
+   * stay faint, for a mascot is to sit in the middle of it one day, and it, not the light, will be
+   * the color of the page. Each pool drifts at its own pace.
+   */
+  crest: [
+    {
+      color: 'primary',
+      shape: 'ellipse',
+      width: '100vw',
+      height: '100svh',
+      strength: 20,
+      blur: 'lg',
+      entrance: 'grow',
+      entranceDuration: 2000,
+      motion: 'pulse',
+      motionDuration: 9000,
+      className: 'absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2',
+    },
+    // The yellow of the secondary color is light, so its pool takes more strength than the blue
+    // one to read the same, and a tighter blur that keeps a core.
+    {
+      color: 'secondary',
+      strength: 16,
+      shape: 'blob',
+      size: 'md',
+      blur: 'lg',
+      rotate: -12,
+      entranceDelay: 400,
+      motionDuration: 24000,
+      motionDelay: -8000,
+      className: 'absolute top-[34%] left-[26%] -translate-x-1/2',
+    },
+    {
+      color: 'primary',
+      strength: 8,
+      shape: 'circle',
+      size: 'md',
+      blur: 'xl',
+      entranceDelay: 700,
+      motionDuration: 20000,
+      motionDelay: -14000,
+      className: 'absolute top-[42%] right-[24%] translate-x-1/2',
+    },
+  ],
   // At two opposite corners, large and far apart: a page whose content is wide, such as two cards.
   corners: [
     {

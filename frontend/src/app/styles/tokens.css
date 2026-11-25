@@ -129,6 +129,15 @@
    */
   --surface-glass-tint: color-mix(in srgb, var(--background) 60%, transparent);
   --surface-glass-blur: 16px;
+
+  /*
+   * The glass of a text: the share of the page's own text color that its glyphs take, from their
+   * top to their foot, a fading sheen. The light theme takes less of the color, for its dark
+   * color over the near-white page reads as solid smoke at the share of the dark theme; only a
+   * lighter share lets what is behind the glyphs show through.
+   */
+  --glass-text-from: color-mix(in oklab, var(--foreground) 30%, transparent);
+  --glass-text-to: color-mix(in oklab, var(--foreground) 8%, transparent);
   --surface-mist-tint: color-mix(in srgb, var(--background) 75%, transparent);
   --surface-mist-blur: 8px;
   --surface-frost-tint: color-mix(in srgb, var(--background) 90%, transparent);
@@ -148,6 +157,8 @@
 }
 
 .dark {
+  --glass-text-from: color-mix(in oklab, var(--foreground) 35%, transparent);
+  --glass-text-to: color-mix(in oklab, var(--foreground) 10%, transparent);
   --hue-orange: #f9ae91;
   --hue-yellow: #ffe08f;
   --hue-lime: #b6eb9a;
