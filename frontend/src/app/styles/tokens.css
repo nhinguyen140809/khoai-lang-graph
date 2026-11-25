@@ -125,10 +125,16 @@
    * The glass materials of a surface, one word each: how much of the page shows through it (the
    * tint, a share of the background, so it follows the theme), and how much of what floats under
    * it blurs. `glass` shows the most and blurs the most; `frost` the least of both, for the small
-   * surfaces that hold words a person reads.
+   * surfaces that hold words a person reads. The light theme takes a smaller share at every
+   * material, for a white veil over the near-white page reads more opaque than the dark veil over
+   * the dark page; the dark theme keeps the shares of its own, written in its block below.
    */
-  --surface-glass-tint: color-mix(in srgb, var(--background) 60%, transparent);
+  --surface-glass-tint: color-mix(in srgb, var(--background) 45%, transparent);
   --surface-glass-blur: 16px;
+  --surface-mist-tint: color-mix(in srgb, var(--background) 60%, transparent);
+  --surface-mist-blur: 8px;
+  --surface-frost-tint: color-mix(in srgb, var(--background) 75%, transparent);
+  --surface-frost-blur: 4px;
 
   /*
    * The glass of a text: the share of the page's own text color that its glyphs take, from their
@@ -138,10 +144,6 @@
    */
   --glass-text-from: color-mix(in oklab, var(--foreground) 30%, transparent);
   --glass-text-to: color-mix(in oklab, var(--foreground) 8%, transparent);
-  --surface-mist-tint: color-mix(in srgb, var(--background) 75%, transparent);
-  --surface-mist-blur: 8px;
-  --surface-frost-tint: color-mix(in srgb, var(--background) 90%, transparent);
-  --surface-frost-blur: 4px;
 }
 
 /*
@@ -159,6 +161,9 @@
 .dark {
   --glass-text-from: color-mix(in oklab, var(--foreground) 35%, transparent);
   --glass-text-to: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --surface-glass-tint: color-mix(in srgb, var(--background) 60%, transparent);
+  --surface-mist-tint: color-mix(in srgb, var(--background) 75%, transparent);
+  --surface-frost-tint: color-mix(in srgb, var(--background) 90%, transparent);
   --hue-orange: #f9ae91;
   --hue-yellow: #ffe08f;
   --hue-lime: #b6eb9a;
