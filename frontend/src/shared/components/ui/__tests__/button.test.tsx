@@ -47,7 +47,9 @@ describe('Button materials', () => {
       const classes = buttonVariants({ variant: material })
 
       expect(classes).toContain(`surface-${material}`)
-      // The state lies over the fill, a veil, and never replaces it.
+      // The material carries a light edge, and the state lies over the fill, a veil, and never
+      // replaces it.
+      expect(classes).toContain('border-foreground/10')
       expect(classes).toContain('hover:bg-[linear-gradient(var(--tone-soft),var(--tone-soft))]')
     }
   })

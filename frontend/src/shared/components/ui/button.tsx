@@ -22,9 +22,9 @@ const buttonStyles = cva(
         ghost: 'hover:bg-(--tone-soft) aria-expanded:bg-(--tone-soft)',
         link: 'text-(--tone-strong) underline-offset-4 hover:underline',
         text: 'text-muted-foreground hover:text-foreground active:translate-y-0 aria-expanded:text-foreground',
-        glass: 'surface-glass text-(--tone-strong)',
-        mist: 'surface-mist text-(--tone-strong)',
-        frost: 'surface-frost text-(--tone-strong)',
+        glass: 'border-foreground/10 surface-glass text-(--tone-strong)',
+        mist: 'border-foreground/10 surface-mist text-(--tone-strong)',
+        frost: 'border-foreground/10 surface-frost text-(--tone-strong)',
       },
       color: toneClasses,
       size: {
