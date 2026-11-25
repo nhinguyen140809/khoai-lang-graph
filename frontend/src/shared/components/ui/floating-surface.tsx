@@ -66,7 +66,8 @@ const placementStyles: Record<FloatingOffset, Record<FloatingPlacement, string>>
 
 const variantStyles: Record<FloatingVariant, string> = {
   default: 'bg-background',
-  popover: 'bg-popover text-popover-foreground',
+  popover:
+    'bg-(--surface-mist-tint) supports-backdrop-filter:backdrop-blur-(--surface-mist-blur) text-popover-foreground',
 }
 
 // The fill of each material: a bg utility and not the shared `surface-*` class, for the base of

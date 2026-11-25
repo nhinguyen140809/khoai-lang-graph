@@ -15,6 +15,7 @@ export function SampleCard({
   description,
   className,
   columns = false,
+  picture,
   children,
 }: {
   title: string
@@ -26,6 +27,9 @@ export function SampleCard({
    * in a column. It replaces `className`.
    */
   columns?: boolean
+  /** The address of a picture behind the samples: the material of a surface that floats over
+   * them has something to show through it. */
+  picture?: string
   children: ReactNode
 }) {
   return (
@@ -35,12 +39,22 @@ export function SampleCard({
         <CardDescription>{description}</CardDescription>
       </CardHeader>
       <CardContent
-        className={
+        className={cn(
+          picture !== undefined && 'relative isolate',
           columns
             ? 'columns-1 gap-x-8 *:mb-5 *:break-inside-avoid @2xl:columns-2 @5xl:columns-3'
-            : className
-        }
+            : className,
+        )}
       >
+        {picture !== undefined && (
+          // A local asset of a page that exists only in development.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            alt=""
+            src={picture}
+            className="pointer-events-none absolute inset-0 -z-10 size-full object-cover"
+          />
+        )}
         {children}
       </CardContent>
     </Card>

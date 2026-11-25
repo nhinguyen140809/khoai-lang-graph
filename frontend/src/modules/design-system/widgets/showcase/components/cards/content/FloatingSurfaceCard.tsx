@@ -56,6 +56,7 @@ function FloatingArea({ className, children }: { className?: string; children: R
 export function FloatingSurfaceCard() {
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Floating surface"
       description={
         <>

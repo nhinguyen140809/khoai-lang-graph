@@ -57,9 +57,13 @@ export const surfaceCases: FloatingSurfaceCase[] = [
     classes: ['bottom-6', 'right-6'],
   },
   {
-    name: 'in the popover color',
+    name: 'as a popover, in the mist material',
     props: { variant: 'popover' },
-    classes: ['bg-popover', 'text-popover-foreground'],
+    classes: [
+      'bg-(--surface-mist-tint)',
+      'supports-backdrop-filter:backdrop-blur-(--surface-mist-blur)',
+      'text-popover-foreground',
+    ],
   },
   {
     name: 'in the glass material',
