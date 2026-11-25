@@ -135,6 +135,18 @@
   --surface-frost-blur: 4px;
 }
 
+/*
+ * A machine or a person that asked for less transparency: every material takes the page itself,
+ * for the chain of the fallbacks ends at solid.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface-glass-tint: var(--background);
+    --surface-mist-tint: var(--background);
+    --surface-frost-tint: var(--background);
+  }
+}
+
 .dark {
   --hue-orange: #f9ae91;
   --hue-yellow: #ffe08f;

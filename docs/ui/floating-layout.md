@@ -61,7 +61,7 @@ One finding to act on: in the dark theme `--sidebar` and `--background` are both
    - No accent-colored text and no hyperlinks over glass: both fail contrast at small sizes.
    - No two glass panes edge to edge: the seam between two blurs shows.
    - Alpha and blur pair; the darker the tint, the less the blur is seen, and the less it is needed: `/40` to `/60` takes a wide blur (16 to 24px), `/60` to `/80` a small one (8 to 12px), `/85` and above needs no blur.
-   - The fallback chain ends at solid: `supports-backdrop-filter` (already on the glass variant), and `prefers-reduced-transparency` when that step comes.
+   - The fallback chain ends at solid: `supports-backdrop-filter` (already on the glass variant), and `prefers-reduced-transparency`, which the tokens answer by taking the page.
 
 ## 4. References
 
