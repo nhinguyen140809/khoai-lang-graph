@@ -19,12 +19,12 @@ interface AuthScreenProps {
 
 /**
  * The screen of the login and the account pages: the app, a title, the form and a link, in one
- * column whose parts all start at the same left edge, on a card that lets a little of the backdrop
- * show through, so that the fields do not lie on the plain glow.
+ * column whose parts all start at the same left edge, on a card of the mist material, which lets
+ * a little of the glow show through it, so that the fields do not lie on the plain glow.
  */
 export function AuthScreen({ title, description, switchTo, children }: AuthScreenProps) {
   return (
-    <Card className="w-full max-w-md bg-card/70 py-8">
+    <Card className="w-full max-w-md py-8" material="mist">
       <CardContent className="flex flex-col gap-10 px-8">
         <AppName size="lg" />
         <div className="flex flex-col gap-8">
