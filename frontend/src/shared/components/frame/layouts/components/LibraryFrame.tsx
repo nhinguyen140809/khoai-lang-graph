@@ -40,7 +40,7 @@ export function LibraryFrame({ sidebar, homeHref, contributions, children }: Des
       // While the edge is dragged, the side list follows the pointer without its motion.
       data-resizing={isResizing ? '' : undefined}
       style={{ '--sidebar-width': `${String(width)}px` } as CSSProperties}
-      className="h-svh overflow-hidden data-resizing:select-none data-resizing:**:transition-none"
+      className="h-svh gap-1 overflow-hidden p-1 data-resizing:select-none data-resizing:**:transition-none"
     >
       <Sidebar collapsible="icon">
         <SidebarHeader className="flex-row items-center gap-1">
@@ -61,7 +61,7 @@ export function LibraryFrame({ sidebar, homeHref, contributions, children }: Des
           the button that opens it, at the top left, and the bar follows when the page has one; on
           a wider screen it holds the bar alone, and takes no height without one.
         */}
-        <div className="flex shrink-0 items-center gap-2 border-sidebar-border px-2 max-md:h-12 max-md:border-b md:has-[header]:border-b">
+        <div className="flex shrink-0 items-center gap-2 border-b border-foreground/10 px-2 max-md:h-12">
           <SidebarToggle className="md:hidden" />
           <DeskBar />
         </div>
