@@ -15,8 +15,12 @@ type FloatingPlacement =
 /** How far the surface sits from the edges of its placement. */
 type FloatingOffset = 'none' | 'sm' | 'default' | 'lg'
 
-/** The background of the surface: the page, a popover, or a blur of what floats under it. */
-type FloatingVariant = 'default' | 'popover' | 'glass'
+/** The role of the surface: the page, or a popover. */
+type FloatingVariant = 'default' | 'popover'
+
+/** The fill of the surface: one of the glass materials, which take their tint and their blur
+ * from the tokens of their name. */
+type FloatingMaterial = 'glass' | 'mist' | 'frost'
 
 /** The padding inside the surface and the rounding of its corners, both growing with the size;
  * `none` leaves the padding to what the surface holds. */
@@ -63,8 +67,15 @@ const placementStyles: Record<FloatingOffset, Record<FloatingPlacement, string>>
 const variantStyles: Record<FloatingVariant, string> = {
   default: 'bg-background',
   popover: 'bg-popover text-popover-foreground',
-  glass:
-    'bg-background/80 supports-backdrop-filter:bg-background/60 supports-backdrop-filter:backdrop-blur',
+}
+
+// The fill of each material: a bg utility and not the shared `surface-*` class, for the base of
+// the Surface carries `bg-background`, and only a rival of its own group replaces it in the
+// merge. The tokens it reads are the same that the class of the material's name reads.
+const materialStyles: Record<FloatingMaterial, string> = {
+  glass: 'bg-(--surface-glass-tint) supports-backdrop-filter:backdrop-blur-(--surface-glass-blur)',
+  mist: 'bg-(--surface-mist-tint) supports-backdrop-filter:backdrop-blur-(--surface-mist-blur)',
+  frost: 'bg-(--surface-frost-tint) supports-backdrop-filter:backdrop-blur-(--surface-frost-blur)',
 }
 
 // The padding of each size, and the rounding of the surface with it: a bigger surface rounds
@@ -92,8 +103,10 @@ interface FloatingSurfaceProps extends Omit<
   placement?: FloatingPlacement
   /** How far the surface sits from the edges of its place; the fourth of the scale when left out. */
   offset?: FloatingOffset
-  /** The background of the surface: the page, a popover, or a blur of what floats under it. */
+  /** The role of the surface: the page, or a popover; the page when left out. */
   variant?: FloatingVariant
+  /** The fill of the surface: one of the glass materials, in place of the fill of its role. */
+  material?: FloatingMaterial
   /** The padding inside the surface and the rounding of its corners, both growing with the size;
    * the third of the scale when left out. */
   size?: FloatingSize
@@ -117,6 +130,7 @@ function FloatingSurface({
   placement = 'bottom-right',
   offset = 'default',
   variant = 'default',
+  material,
   size = 'default',
   color,
   as = 'div',
@@ -131,7 +145,7 @@ function FloatingSurface({
         'absolute z-20 w-fit shrink-0 shadow-lg',
         placementStyles[offset][placement],
         maxWidthStyles[offset],
-        variantStyles[variant],
+        material !== undefined ? materialStyles[material] : variantStyles[variant],
         sizeStyles[size],
         color !== undefined && [
           toneClasses[color],
@@ -146,6 +160,7 @@ function FloatingSurface({
 }
 
 export {
+  type FloatingMaterial,
   type FloatingOffset,
   type FloatingPlacement,
   type FloatingSize,

@@ -12,6 +12,33 @@
 }
 
 /*
+ * The glass materials as one class each, for whatever adopts one as its fill (a card, by its
+ * `material` prop; the floating surface, by its own): the tint of the token of the material, and
+ * its blur behind the support of a backdrop filter. The tint is a share of the background, so a
+ * material follows the theme.
+ */
+@utility surface-glass {
+  background-color: var(--surface-glass-tint);
+  @supports (backdrop-filter: blur(1px)) {
+    backdrop-filter: blur(var(--surface-glass-blur));
+  }
+}
+
+@utility surface-mist {
+  background-color: var(--surface-mist-tint);
+  @supports (backdrop-filter: blur(1px)) {
+    backdrop-filter: blur(var(--surface-mist-blur));
+  }
+}
+
+@utility surface-frost {
+  background-color: var(--surface-frost-tint);
+  @supports (backdrop-filter: blur(1px)) {
+    backdrop-filter: blur(var(--surface-frost-blur));
+  }
+}
+
+/*
  * A ring of half a pixel in the color of the border of an input, which laid over a border of one
  * pixel makes a line of a pixel and a half. A border cannot be that wide: the browser rounds it down
  * to a whole pixel, and a ring does not. The color is set here and not by a `ring-*` class, which

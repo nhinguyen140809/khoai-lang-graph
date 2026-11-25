@@ -62,9 +62,28 @@ export const surfaceCases: FloatingSurfaceCase[] = [
     classes: ['bg-popover', 'text-popover-foreground'],
   },
   {
-    name: 'as a blur of what floats under it',
-    props: { variant: 'glass' },
-    classes: ['bg-background/80', 'supports-backdrop-filter:backdrop-blur'],
+    name: 'in the glass material',
+    props: { material: 'glass' },
+    classes: [
+      'bg-(--surface-glass-tint)',
+      'supports-backdrop-filter:backdrop-blur-(--surface-glass-blur)',
+    ],
+  },
+  {
+    name: 'in the mist material',
+    props: { material: 'mist' },
+    classes: [
+      'bg-(--surface-mist-tint)',
+      'supports-backdrop-filter:backdrop-blur-(--surface-mist-blur)',
+    ],
+  },
+  {
+    name: 'in the frost material, which shows less through',
+    props: { material: 'frost' },
+    classes: [
+      'bg-(--surface-frost-tint)',
+      'supports-backdrop-filter:backdrop-blur-(--surface-frost-blur)',
+    ],
   },
   {
     name: 'small',
