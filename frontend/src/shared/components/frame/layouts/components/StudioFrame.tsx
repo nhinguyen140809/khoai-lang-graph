@@ -20,7 +20,7 @@ import type { DeskFrameProps } from '../desk-frame.types'
 export function StudioFrame({ homeHref, accountMenu, contributions, children }: DeskFrameProps) {
   return (
     <div className="flex h-svh flex-col gap-1 overflow-hidden p-1">
-      <div className="flex shrink-0 items-center gap-2 rounded-lg border border-foreground/10 surface-frost px-3">
+      <div className="flex shrink-0 items-center gap-2">
         <DeskBar
           leading={<BrandLink href={homeHref} className="shrink-0 text-sm" />}
           divider={

@@ -61,7 +61,7 @@ export function LibraryFrame({ sidebar, homeHref, contributions, children }: Des
           the button that opens it, at the top left, and the bar follows when the page has one; on
           a wider screen it holds the bar alone, and takes no height without one.
         */}
-        <div className="flex shrink-0 items-center gap-2 border-b border-foreground/10 px-2 max-md:h-12">
+        <div className="flex shrink-0 items-center gap-2 px-2 max-md:h-12">
           <SidebarToggle className="md:hidden" />
           <DeskBar />
         </div>

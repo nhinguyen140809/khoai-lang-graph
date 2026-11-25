@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/shared/components/ui/tooltip'
+import { assertPresent } from '@/shared/lib/guards'
 import { browserStorage } from '@/shared/lib/storage'
 import { routeOfAddress } from '@/shared/routes'
 import { expectRole, hoverOver, press, pressButton, pressKeys } from '@/test/steps'
@@ -52,12 +53,26 @@ function Tool() {
   return null
 }
 
-/** The bar at the top of the desk. */
+/**
+ * The bar at the top of the desk, its parts as islands: a side shows only when the page puts
+ * something in it, so each side is read when a test asks for it.
+ */
 function deskBar() {
   const bar = within(screen.getByRole('main')).getByRole('banner')
-  const [left, right] = bar.querySelectorAll<HTMLElement>('[data-slot="stack"]')
-  if (left === undefined || right === undefined) throw new Error('The bar has no sides')
-  return { bar, left, right }
+  const side = (slot: 'left' | 'right') =>
+    assertPresent(
+      bar.querySelector<HTMLElement>(`[data-slot="bar-${slot}"]`),
+      `The bar has no ${slot} side`,
+    )
+  return {
+    bar,
+    get left() {
+      return side('left')
+    },
+    get right() {
+      return side('right')
+    },
+  }
 }
 
 /** The side list and the box around the frame, which holds the width of the side list. */

@@ -39,8 +39,10 @@ export function SearchButton({ size = 'default' }: SearchButtonProps) {
         setPaletteOpen(true)
       }}
       className={cn(
-        'flex h-9 min-w-0 items-center gap-2 rounded-lg border border-input bg-background px-3 text-sm text-muted-foreground transition-colors outline-none hover:bg-muted focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30',
-        size === 'sm' ? 'w-fit' : 'w-md',
+        'flex h-9 min-w-0 items-center gap-2 text-sm text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring/30',
+        size === 'sm'
+          ? 'w-fit px-3 hover:text-foreground'
+          : 'w-md rounded-lg border border-input bg-background px-3 hover:bg-muted focus-visible:border-ring',
       )}
     >
       <SearchIcon aria-hidden className="size-4 shrink-0" />
