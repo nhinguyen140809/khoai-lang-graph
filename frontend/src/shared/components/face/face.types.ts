@@ -157,16 +157,20 @@ export interface FaceProps {
   mood?: Mood
   /** What steers the look and the move of the face from outside, such as the acts around it; the mood stays its own. */
   drive?: FaceDrive | undefined
+  /** Whether the face stands still: it neither blinks nor looks about nor moves, for a place that shows it at rest, such as a rail of names. */
+  isStill?: boolean
   size?: 'sm' | 'default' | 'lg' | 'xl' | '2xl'
   className?: string
 }
 
 /**
  * When a face moves (see `GazeTiming`; `isRunning` is found here), with the motions of its kind
- * of face (see `FaceMotions`): its paths, its loops and the rest of its numbers.
+ * of face (see `FaceMotions`): its paths, its loops and the rest of its numbers; and whether it
+ * stands still.
  */
 export type FaceMotionTiming = Omit<GazeTiming, 'isRunning'> & {
   motions: FaceMotions
+  isStill?: boolean | undefined
 }
 
 /** What moves the body of a face, as the values of its style: where it is, how it is turned and how large it is. */

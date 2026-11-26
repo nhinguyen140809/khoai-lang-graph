@@ -23,7 +23,8 @@ export function useAgentFace({
   drive,
   override,
   state,
-}: Pick<AgentFaceProps, 'seed' | 'mood' | 'drive' | 'override' | 'state'>) {
+  isStill,
+}: Pick<AgentFaceProps, 'seed' | 'mood' | 'drive' | 'override' | 'state' | 'isStill'>) {
   const look: FaceLook = faceOf(seed, useFaceRules())
   const {
     look: moodLook,
@@ -35,6 +36,7 @@ export function useAgentFace({
     override,
     state,
     drive,
+    isStill,
     eyesOf: eyesMotionOf,
     phase: look.phase,
     reachScale: shapeEyeReachScales[look.shape],
