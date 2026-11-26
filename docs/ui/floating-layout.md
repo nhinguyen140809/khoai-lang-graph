@@ -100,7 +100,7 @@ The first piece of phase 3, landed: the main region of the user view over the ba
 
 | Part | What it is |
 |---|---|
-| The island | The messages of the chat in a `frost` island of their own, `m-2` inside the region; it opens out of the button under the prompt and goes back into it (`DockZoom`) |
+| The island | The messages of the chat in a `frost` island of their own, `m-2` inside the region; it opens out of the button under the prompt and goes back into it (`Zoom`) |
 | The floating prompt | The prompt of the chat at the bottom center of the region, in a strip that passes the pointer on outside the prompt; what waits above it (a pending review) floats with it |
 | The stack | A `FloatingStack` at the top left, under the bar of the desk: the `RunStatusCard` above, the `AgentRail` under it |
 | The mode | `chat` or `playground`, named by the query of the page (`?work=playground`), read through `useWorkMode`; the button under the prompt turns it over |
@@ -114,7 +114,7 @@ Rules of the area:
 - The rail, closed, shows one face: the agent at work now. A review stage has no agent of its own, so the agent of the stage before it, whose work is under review, stands in. Open, it lists every agent of the two workflows (requirements first, the assistance that answers a message about the app after a line), at a fixed length, in a `ScrollArea`.
 - The card of an agent opens after a rest on its face (300ms), stays while the pointer is on it, and closes a moment after the pointer has left (150ms); a click opens it at once. It is laid out as the filters of a list are (legend, chips, Clear, Apply). The model is one of the catalog that serves the role, and Apply saves it as the model setting of that agent role; the effort is a sketch that the rail keeps, for no endpoint takes it yet.
 - The prompt floats over the island, so the scroller of the messages leaves it room to be read (`pb-28` at its end).
-- The chat island opens out of the button under the prompt, the way a window of macOS opens out of its icon in the dock, and goes back into it as the playground takes its place: `DockZoom` in the animation folder measures the way between the island and the button and plays it as a scale and a slide, over the time and curve of a panel that resizes. The playground needs no island of its own: it sits on the background of the app directly.
+- The chat island opens out of the button under the prompt, the way a window of macOS opens out of its icon in the dock, and goes back into it as the playground takes its place: `Zoom` in the animation folder measures the way between the island and the button and plays it as a scale and a slide, over the time and curve of a panel that resizes. The playground needs no island of its own: it sits on the background of the app directly.
 - Whatever the playground holds stays in the page behind a translucent island, so the glass has something to show, but its animations stop while the chat covers it: a blur over moving content re-blurs every frame (rule 5). A solid island may drop it from the page instead. What goes off the screen rests on its own: `useIsInView` of `shared/lib/viewport`, as the faces already use it.
 - The code lives inside the chat widget of the activity module, for a widget never imports another widget; `WorkArea`, `WorkStack`, `RunStatusCard`, `AgentRail` and the open-work button sit under `widgets/chat/components/work-area/`, and the save of the model of an agent is the `choose-model` feature of the `llm-model` module.
 

@@ -3,7 +3,7 @@
 import { type ReactNode } from 'react'
 
 import type { Run } from '@/modules/run/entities'
-import { DockZoom } from '@/shared/components/animation'
+import { Zoom } from '@/shared/components/animation'
 
 import { useWorkMode } from '../hooks/useWorkMode'
 import { openWorkButtonId } from '../work-area.constants'
@@ -57,12 +57,12 @@ function ChatIsland({ children }: { children: ReactNode }) {
   const { mode } = useWorkMode()
 
   return (
-    <DockZoom
+    <Zoom
       present={mode === 'chat'}
       originId={openWorkButtonId}
       className="m-2 flex min-h-0 flex-1 flex-col rounded-lg border border-foreground/10 surface-frost"
     >
       {children}
-    </DockZoom>
+    </Zoom>
   )
 }

@@ -3,19 +3,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { advanceTimers, expectNoText, withFakeTimers } from '@/test/steps'
 
-import { dockZoomMs } from '../dock-zoom.constants'
-import { DockZoom } from '../DockZoom'
+import { Zoom } from '../Zoom'
+import { zoomMs } from '../zoom.constants'
 
-describe('DockZoom', () => {
+describe('Zoom', () => {
   withFakeTimers()
 
   it('shows the content while it is present, in the state of its way in', () => {
     render(
       <>
         <div id="origin" />
-        <DockZoom present originId="origin">
+        <Zoom present originId="origin">
           island
-        </DockZoom>
+        </Zoom>
       </>,
     )
 
@@ -24,9 +24,9 @@ describe('DockZoom', () => {
 
   it('renders nothing while it has not been present', () => {
     render(
-      <DockZoom present={false} originId="origin">
+      <Zoom present={false} originId="origin">
         island
-      </DockZoom>,
+      </Zoom>,
     )
 
     expectNoText('island')
@@ -34,19 +34,19 @@ describe('DockZoom', () => {
 
   it('plays the way back before it removes the content', () => {
     const { rerender } = render(
-      <DockZoom present originId="origin">
+      <Zoom present originId="origin">
         island
-      </DockZoom>,
+      </Zoom>,
     )
 
     rerender(
-      <DockZoom present={false} originId="origin">
+      <Zoom present={false} originId="origin">
         island
-      </DockZoom>,
+      </Zoom>,
     )
     expect(screen.getByText('island')).toHaveAttribute('data-state', 'closed')
 
-    advanceTimers(dockZoomMs)
+    advanceTimers(zoomMs)
     expectNoText('island')
   })
 
@@ -63,35 +63,35 @@ describe('DockZoom', () => {
     render(
       <>
         <div id="origin" />
-        <DockZoom present originId="origin">
+        <Zoom present originId="origin">
           island
-        </DockZoom>
+        </Zoom>
       </>,
     )
 
     const island = screen.getByText('island')
-    expect(island).toHaveClass('animate-dock-zoom-in')
-    expect(island.style.getPropertyValue('--dock-zoom-x')).toBe('60px')
-    expect(island.style.getPropertyValue('--dock-zoom-y')).toBe('214px')
-    expect(island.style.getPropertyValue('--dock-zoom-scale')).toBe('0.125')
+    expect(island).toHaveClass('animate-zoom-in')
+    expect(island.style.getPropertyValue('--zoom-x')).toBe('60px')
+    expect(island.style.getPropertyValue('--zoom-y')).toBe('214px')
+    expect(island.style.getPropertyValue('--zoom-scale')).toBe('0.125')
   })
 
   it('comes and goes without the motion while the element is not there', () => {
     const { rerender } = render(
-      <DockZoom present originId="not-there">
+      <Zoom present originId="not-there">
         island
-      </DockZoom>,
+      </Zoom>,
     )
 
-    expect(screen.getByText('island')).not.toHaveClass('animate-dock-zoom-in')
+    expect(screen.getByText('island')).not.toHaveClass('animate-zoom-in')
 
     rerender(
-      <DockZoom present={false} originId="not-there">
+      <Zoom present={false} originId="not-there">
         island
-      </DockZoom>,
+      </Zoom>,
     )
-    expect(screen.getByText('island')).not.toHaveClass('animate-dock-zoom-out')
-    advanceTimers(dockZoomMs)
+    expect(screen.getByText('island')).not.toHaveClass('animate-zoom-out')
+    advanceTimers(zoomMs)
     expectNoText('island')
   })
 

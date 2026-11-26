@@ -4,10 +4,10 @@ import { cn } from 'cn'
 import type { ComponentProps, CSSProperties, ReactNode } from 'react'
 
 import { usePresence } from '../presence/hooks/usePresence'
-import { dockZoomMs } from './dock-zoom.constants'
-import { useDockZoom } from './hooks/useDockZoom'
+import { useZoom } from './hooks/useZoom'
+import { zoomMs } from './zoom.constants'
 
-interface DockZoomProps extends Omit<ComponentProps<'div'>, 'style'> {
+interface ZoomProps extends Omit<ComponentProps<'div'>, 'style'> {
   /** Whether the content is open. */
   present: boolean
   /** The id of the element the content grows out of and goes back into, such as the button that opens it. */
@@ -25,22 +25,15 @@ interface DockZoomProps extends Omit<ComponentProps<'div'>, 'style'> {
  * not there, and before it is found, the content comes and goes with no motion. It leaves the page
  * only after the way back has played, and nothing moves when the user asked for less motion.
  */
-function DockZoom({
-  present,
-  originId,
-  duration = dockZoomMs,
-  className,
-  children,
-  ...props
-}: DockZoomProps) {
+function Zoom({ present, originId, duration = zoomMs, className, children, ...props }: ZoomProps) {
   const isMounted = usePresence(present, duration)
-  const { ref, from } = useDockZoom(present, originId)
+  const { ref, from } = useZoom(present, originId)
   if (!isMounted) return null
 
   return (
     <div
       ref={ref}
-      data-slot="dock-zoom"
+      data-slot="zoom"
       data-state={present ? 'open' : 'closed'}
       style={
         // The custom properties of the motion, which the keyframes read; CSSProperties does not
@@ -48,15 +41,15 @@ function DockZoom({
         from === null
           ? undefined
           : ({
-              '--dock-zoom-x': from.x,
-              '--dock-zoom-y': from.y,
-              '--dock-zoom-scale': from.scale,
-              '--dock-zoom-ms': `${String(duration)}ms`,
+              '--zoom-x': from.x,
+              '--zoom-y': from.y,
+              '--zoom-scale': from.scale,
+              '--zoom-ms': `${String(duration)}ms`,
             } as CSSProperties)
       }
       className={cn(
         'motion-reduce:animate-none',
-        from !== null && (present ? 'animate-dock-zoom-in' : 'animate-dock-zoom-out'),
+        from !== null && (present ? 'animate-zoom-in' : 'animate-zoom-out'),
         className,
       )}
       {...props}
@@ -66,4 +59,4 @@ function DockZoom({
   )
 }
 
-export { DockZoom }
+export { Zoom }

@@ -41,7 +41,6 @@ export type {
   SwapMotion,
 } from './directional-swap/directional-swap.types'
 export { DirectionalSwap } from './directional-swap/DirectionalSwap'
-export { DockZoom } from './dock-zoom/DockZoom'
 export { Flash } from './flash/Flash'
 export { Glint } from './glint/Glint'
 export type { GlintVariant } from './glint/glint.types'
@@ -80,3 +79,4 @@ export type { RingsColors, RingsVariant } from './rings/rings.types'
 export { Shimmer } from './shimmer/Shimmer'
 export { typedTextMs } from './typed-text/typed-text.utils'
 export { TypedText } from './typed-text/TypedText'
+export { Zoom } from './zoom/Zoom'

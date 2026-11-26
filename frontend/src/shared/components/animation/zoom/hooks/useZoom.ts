@@ -4,23 +4,23 @@ import { useLayoutEffect, useRef, useState } from 'react'
 
 import { elementById } from '@/shared/lib/viewport'
 
-/** Where a dock zoom comes from: how far the element it grows out of sits from the content's own place, and how small the content ends beside it. */
-export interface DockZoomFrom {
+/** Where a zoom comes from: how far the element it grows out of sits from the content's own place, and how small the content ends beside it. */
+export interface ZoomFrom {
   x: string
   y: string
   scale: string
 }
 
 /**
- * The place the content of a dock zoom grows out of and goes back into: measured when the content
+ * The place the content of a zoom grows out of and goes back into: measured when the content
  * turns, from the element that `originId` names, so the move follows wherever that element has
  * gone. The measuring runs before the browser paints, so the first frame of the motion is the
  * content in the place of that element. It reads null until it has measured, and when the element
  * is not there at all, so the caller can hold the motion until then.
  */
-export function useDockZoom(isPresent: boolean, originId: string) {
+export function useZoom(isPresent: boolean, originId: string) {
   const ref = useRef<HTMLDivElement>(null)
-  const [from, setFrom] = useState<DockZoomFrom | null>(null)
+  const [from, setFrom] = useState<ZoomFrom | null>(null)
 
   useLayoutEffect(() => {
     const own = ref.current
