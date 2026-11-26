@@ -1,42 +1,102 @@
-import { Thumbnail, ThumbnailGrid } from '@/shared/components/thumbnail'
+import { type FaceSpec, HumanFace } from '@/shared/components/face'
+import {
+  Thumbnail,
+  ThumbnailGrid,
+  ThumbnailIcon,
+  type ThumbnailMarkSize,
+} from '@/shared/components/thumbnail'
 
 import { documentBlockKinds, itemBlockKinds } from '../../../design-system.fixtures'
 import type { CardEntry } from '../../../design-system.types'
 import { SampleCard, SampleGroup } from '../../Sample'
 
+/** The sizes a mark asks, that the samples below show. */
+const markSizes = ['sm', 'md', 'lg'] as const satisfies readonly ThumbnailMarkSize[]
+
+/** The face of a person, as the mark of a thumbnail: a spec that names nothing, drawn from its seed. */
+const face: FaceSpec = { style: 'plain', parts: {}, colors: {} }
+
 /**
  * The thumbnails that a folder shows in a grid. The color of a folder comes from its title, and the
- * color of an item from its kind. An icon is the one that the schema of the kind names; a kind that
- * names none, such as a diagram for now, gives a plain thumbnail.
+ * color of an item from its kind. A thumbnail draws whatever mark its callsite passes it - here the
+ * icon of a kind, by its name, or the face of a person - at the size the call site asks; a face
+ * reads small at the size of an icon, so its callsite asks one size up.
  */
 export function ThumbnailsCard() {
   return (
     <SampleCard
       title="Thumbnails"
-      description="A folder, a page of text and a diagram, each with its title below. The icon sits on the thumbnail and comes from the kind; a thumbnail without one stays plain."
+      description="A folder, a page of text and a diagram, each with its title below. A thumbnail draws whatever mark its callsite passes it - the icon of a kind by its name, or the face of what it shows - at the size the call site asks: small, medium or large. A face reads small at the size of an icon, so its callsite asks one size up."
       className="flex flex-col gap-6"
     >
-      <SampleGroup label="The three looks, with and without an icon">
+      <SampleGroup label="The three looks, with and without a mark">
         <ThumbnailGrid>
-          <Thumbnail look="folder" title="Folder" icon={null} seed="Folder" />
-          <Thumbnail look="folder" title="Interviewees" icon="users" seed="Interviewees" />
-          <Thumbnail look="text" title="Page" icon={null} seed="page" />
-          <Thumbnail look="text" title="Interviewee" icon="user" seed="persona" />
-          <Thumbnail look="diagram" title="Diagram" icon={null} seed="diagram" />
-          <Thumbnail look="diagram" title="Diagram with icon" icon="diagram" seed="diagram" />
+          <Thumbnail look="folder" title="Folder" seed="Folder" />
+          <Thumbnail look="folder" title="Interviewees" seed="Interviewees">
+            <ThumbnailIcon name="users" />
+          </Thumbnail>
+          <Thumbnail look="text" title="Page" seed="page" />
+          <Thumbnail look="text" title="Interviewee" seed="persona">
+            <ThumbnailIcon name="user" />
+          </Thumbnail>
+          <Thumbnail look="diagram" title="Diagram" seed="diagram" />
+          <Thumbnail look="diagram" title="Diagram with icon" seed="diagram">
+            <ThumbnailIcon name="diagram" />
+          </Thumbnail>
+        </ThumbnailGrid>
+      </SampleGroup>
+      <SampleGroup label="The mark at each size: an icon, and the face of a person">
+        <ThumbnailGrid>
+          {markSizes.map((markSize) => (
+            <Thumbnail
+              key={`icon-${markSize}`}
+              look="text"
+              title={`Icon ${markSize}`}
+              seed="persona"
+              markSize={markSize}
+            >
+              <ThumbnailIcon name="user" />
+            </Thumbnail>
+          ))}
+          {markSizes.map((markSize) => (
+            <Thumbnail
+              key={`face-${markSize}`}
+              look="text"
+              title={`Face ${markSize}`}
+              seed="persona"
+              markSize={markSize}
+            >
+              <HumanFace seed="ada" spec={face} />
+            </Thumbnail>
+          ))}
+          {markSizes.map((markSize) => (
+            <Thumbnail
+              key={`folder-${markSize}`}
+              look="folder"
+              title={`Folder ${markSize}`}
+              seed="Folder"
+              markSize={markSize}
+            >
+              <HumanFace seed="ada" spec={face} />
+            </Thumbnail>
+          ))}
         </ThumbnailGrid>
       </SampleGroup>
       <SampleGroup label="The documents of the workflow: a folder when it holds items, a page when it holds only text">
         <ThumbnailGrid>
           {documentBlockKinds.map(({ kind, title, icon, look }) => (
-            <Thumbnail key={kind} look={look} title={title} icon={icon} seed={title} />
+            <Thumbnail key={kind} look={look} title={title} seed={title}>
+              <ThumbnailIcon name={icon} />
+            </Thumbnail>
           ))}
         </ThumbnailGrid>
       </SampleGroup>
       <SampleGroup label="The items of the workflow, colored by their kind">
         <ThumbnailGrid>
           {itemBlockKinds.map(({ kind, title, icon, look }) => (
-            <Thumbnail key={kind} look={look} title={title} icon={icon} seed={kind} />
+            <Thumbnail key={kind} look={look} title={title} seed={kind}>
+              <ThumbnailIcon name={icon} />
+            </Thumbnail>
           ))}
         </ThumbnailGrid>
       </SampleGroup>
@@ -49,6 +109,6 @@ export const thumbnailsCardEntry = {
   label: 'Thumbnails',
   section: 'identity',
   span: 12,
-  keywords: 'thumbnail folder file preview Thumbnail ThumbnailGrid',
+  keywords: 'thumbnail folder file preview mark Thumbnail ThumbnailGrid ThumbnailIcon',
   View: ThumbnailsCard,
 } satisfies CardEntry

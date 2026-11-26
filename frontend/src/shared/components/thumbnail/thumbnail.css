@@ -1,4 +1,14 @@
 /*
+ * The mark of a thumbnail fills the place its look gives it, whatever it is drawn with - an icon, a
+ * face - at the size the callsite asked. This rule sits in no layer, so it stands over any size a
+ * mark carries of its own.
+ */
+[data-slot='thumbnail-mark'] > * {
+  height: 100%;
+  width: 100%;
+}
+
+/*
  * The grid of the thumbnails of a folder: as many columns as fit, none narrower than a thumbnail needs to
  * show its title and icon.
  */
