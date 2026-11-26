@@ -1,5 +1,7 @@
 'use client'
 
+import { Fisheye } from '@/shared/components/animation'
+
 import { useRegisteredDeskTools } from '../hooks/useRegisteredDeskTools'
 import { DeskToolButton } from './DeskToolButton'
 
@@ -15,11 +17,17 @@ export function DeskRail() {
   return (
     <nav
       aria-label="Project tools"
-      className="flex w-14 shrink-0 flex-col items-center gap-1.5 rounded-lg border border-foreground/10 surface-mist px-2 py-2"
+      className="flex shrink-0 flex-col rounded-lg border border-foreground/10 surface-mist px-2 py-2"
     >
-      {tools.map(({ key, ...tool }) => (
-        <DeskToolButton key={key} tool={tool} appearance="icon" />
-      ))}
+      {/* The tools magnify under the pointer as the icons of the dock of macOS do: each item keeps
+          its place and the rail its size. */}
+      <Fisheye className="flex flex-col items-center gap-1.5">
+        {tools.map(({ key, ...tool }) => (
+          <div key={key} data-fisheye-item>
+            <DeskToolButton tool={tool} appearance="icon" />
+          </div>
+        ))}
+      </Fisheye>
     </nav>
   )
 }

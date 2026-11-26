@@ -4,7 +4,7 @@ import { cn } from 'cn'
 import { Fragment, useRef, useState } from 'react'
 
 import type { Run } from '@/modules/run/entities'
-import { AnimatedSize } from '@/shared/components/animation'
+import { AnimatedSize, Fisheye } from '@/shared/components/animation'
 import { AgentFace } from '@/shared/components/face'
 import { Button } from '@/shared/components/ui/button'
 import { FloatingSurface } from '@/shared/components/ui/floating-surface'
@@ -61,7 +61,9 @@ export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
     >
       <AnimatedSize>
         <ScrollArea className={cn(isExpanded && 'h-72')}>
-          <div className="flex flex-col items-center gap-1">
+          {/* The faces magnify under the pointer as the icons of the dock of macOS do; each item
+              keeps its place, so the rail keeps its shape and its length. */}
+          <Fisheye className="flex flex-col items-center gap-1">
             {shown.map((agent) => (
               <Fragment key={agent.role}>
                 {/* The agents of the two workflows sit apart by a line: the ones that work on the
@@ -69,17 +71,19 @@ export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
                 {agent === agents.assistance[0] && (
                   <span aria-hidden className="my-2 h-px w-6 bg-foreground/15" />
                 )}
-                <AgentButton
-                  agent={agent}
-                  isActive={agent.role === current?.role}
-                  effort={efforts[agent.role] ?? null}
-                  onChooseEffort={(effort) => {
-                    setEfforts((before) => ({ ...before, [agent.role]: effort }))
-                  }}
-                />
+                <div data-fisheye-item>
+                  <AgentButton
+                    agent={agent}
+                    isActive={agent.role === current?.role}
+                    effort={efforts[agent.role] ?? null}
+                    onChooseEffort={(effort) => {
+                      setEfforts((before) => ({ ...before, [agent.role]: effort }))
+                    }}
+                  />
+                </div>
               </Fragment>
             ))}
-          </div>
+          </Fisheye>
         </ScrollArea>
       </AnimatedSize>
     </FloatingSurface>

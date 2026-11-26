@@ -1,0 +1,9 @@
+/*
+ * The magnification of the dock of macOS over a rail of items: each item that says
+ * `data-fisheye-item` grows with the nearness of the pointer, by the custom property the fisheye
+ * sets on it. The move is short, so the rail follows the pointer as a wave rather than a step.
+ */
+[data-fisheye-item] {
+  transform: scale(var(--fisheye-scale, 1));
+  transition: transform 120ms var(--ease-zoom, ease-out);
+}
