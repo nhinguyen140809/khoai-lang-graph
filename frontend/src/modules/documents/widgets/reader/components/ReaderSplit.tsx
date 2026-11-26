@@ -70,10 +70,10 @@ export function ReaderSplit({ projectId, children }: ReaderSplitProps) {
   return (
     <ReferenceOpenerProvider opener={reader.open} revealer={reveal}>
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+        {/* The chat itself draws its surfaces now: the island of its messages and what floats over
+            them, all over the background of the app. */}
         <ResizablePanel id="chat" minSize="30%">
-          <div className="relative flex h-full min-w-0 flex-col rounded-lg border border-foreground/10 surface-frost">
-            {children}
-          </div>
+          {children}
         </ResizablePanel>
         {/* The reader grows and shrinks beside the chat, as the panels of the frame do, and keeps
             its last view while it shrinks. */}

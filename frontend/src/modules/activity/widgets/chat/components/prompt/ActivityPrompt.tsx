@@ -5,7 +5,6 @@ import { toast } from 'sonner'
 
 import { useWatchAnswer } from '@/modules/activity/features/answer-commands'
 import {
-  ChooseRunSettingsButton,
   useChosenRunSettings,
   useClearChosenRunSettings,
 } from '@/modules/activity/features/choose-run-settings'
@@ -34,32 +33,9 @@ import {
   usePromptDraft,
 } from '@/shared/components/prompt'
 import { hasText } from '@/shared/lib/guards'
-import { useView, type View } from '@/shared/lib/view'
 import { useFocusWhen } from '@/shared/lib/viewport'
 
 import { activityChatMessages } from '../../activity-chat.constants'
-import { StageProgressBar } from './StageProgressBar'
-
-interface FooterProps {
-  projectId: string
-  thread: Thread | null
-  run: Run | null
-}
-
-/**
- * What each view puts in the row under the prompt. The developer view has the settings of the run
- * at the start, its progress being in the panel beside; the guided view shows the progress as a
- * bar of stages, and has the settings in the bar of the desk (`ChatSettingsBarItem`).
- */
-const footers: Record<
-  View,
-  (props: FooterProps) => { footerStart?: ReactNode; footerEnd?: ReactNode }
-> = {
-  developer: ({ thread }) => ({ footerStart: <ChooseRunSettingsButton thread={thread} /> }),
-  user: ({ projectId, run }) => ({
-    footerStart: <StageProgressBar run={run} projectId={projectId} />,
-  }),
-}
 
 /** The prompt of the chat: it joins Send with the settings of the run the next message starts, and its plus uploads sources to the project. */
 export function ActivityPrompt({
@@ -68,6 +44,7 @@ export function ActivityPrompt({
   run,
   shouldFocus = false,
   size = 'slim',
+  footerStart,
 }: {
   projectId: string
   thread: Thread | null
@@ -76,8 +53,9 @@ export function ActivityPrompt({
   shouldFocus?: boolean
   /** The box of the chat is slim, one row that grows with its send beside the text; a place can ask for another size. */
   size?: PromptInputSize
+  /** What the layout of the view puts at the start of the row under the prompt. */
+  footerStart?: ReactNode
 }) {
-  const view = useView()
   // The draft is kept for the chat of the project, so that it is there again when the page loads.
   const [text, setText] = usePromptDraft(`chat:${projectId}`)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -92,8 +70,6 @@ export function ActivityPrompt({
   const upload = useUploadSources(projectId)
   const isBlank = !hasText(text)
   const isStoppable = run !== null && isUnfinishedRunStatus(run.status)
-
-  const { footerStart, footerEnd } = footers[view]({ projectId, thread, run })
 
   return (
     <PromptInput
@@ -146,7 +122,6 @@ export function ActivityPrompt({
               <PickSourceItem onPick={upload.mutate} />
             </PromptAddMenu>
             <PromptDictation />
-            {footerEnd}
           </PromptFooterEnd>
         </PromptFooter>
       </PromptDictationProvider>

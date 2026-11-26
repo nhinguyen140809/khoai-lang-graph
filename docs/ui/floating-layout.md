@@ -13,7 +13,8 @@ What is written here is a direction, not a finished design. Only the first step 
   - [3. Rules](#3-rules)
   - [4. References](#4-references)
   - [5. Plan](#5-plan)
-  - [6. Open points](#6-open-points)
+  - [6. The work area](#6-the-work-area)
+  - [7. Open points](#7-open-points)
 
 ---
 
@@ -37,7 +38,7 @@ The width of the gap is a dialect of its own. One to two pixels reads as a divid
 | What | Where | State |
 |---|---|---|
 | `Surface`, a rounded bordered area on the background of the frame | `src/shared/components/ui/surface.tsx` | The base of every panel; opaque |
-| `FloatingSurface` with a `glass` variant (`bg-background/80`, blur behind a `supports-backdrop-filter` guard) | `src/shared/components/ui/floating-surface.tsx` | Its radius now follows its size: `sm` md, `default` and `none` lg, `lg` xl |
+| `FloatingSurface`, which floats at a place of its area and takes a material (`glass`, `mist`, `frost`) | `src/shared/components/ui/floating-surface.tsx` | Its radius follows its size: `sm` md, `default` and `none` lg, `lg` xl; `FloatingStack` places several of them at one place |
 | The radius scale, from one `--radius` token (0.375rem) at steps 0.6, 0.8, 1, 1.4, 1.8, 2.2 and 2.6 | `src/app/styles/tokens.css` | In place; `rounded-*` utilities resolve to it |
 | Radius caps on small controls, the `min(token, fraction of the height)` idiom | `button.tsx`, `node-status-indicator.tsx` | In place (`rounded-[min(var(--radius-md),10px)]` and kin) |
 | Radius already scaled by size | `attachment.tsx` | `default` and `sm` xl, `xs` lg |
@@ -93,9 +94,34 @@ A floating specimen carries its own background, for the background is half of wh
 
 The phases land in order, and each one is useful on its own: the bench of phase 1 tunes the values that phases 2 and 3 adopt, and after phase 4 the two views read as one product.
 
-## 6. Open points
+## 6. The work area
+
+The first piece of phase 3, landed: the main region of the user view over the background of the app, as the chat of a project shows it. Its parts:
+
+| Part | What it is |
+|---|---|
+| The island | The messages of the chat in a `frost` island of their own, `m-2` inside the region; it tucks away while the playground is open |
+| The floating prompt | The prompt of the chat at the bottom center of the region, in a strip that passes the pointer on outside the prompt; what waits above it (a pending review) floats with it |
+| The stack | A `FloatingStack` at the top left, under the bar of the desk: the `RunStatusCard` above, the `AgentRail` under it |
+| The mode | `chat` or `playground`, held by the `WorkArea` and read through `useWorkMode`; the button under the prompt turns it over |
+
+The name answers "what is this region": it is where the work of the project happens, whichever mode it is in. The config answers "how do the parts learn the mode": a context the area provides, so the button under the prompt and the parts of the area read one source, with no prop drilling and no widget-to-widget import; the mode lives in the page and does not outlive it.
+
+Rules of the area:
+
+- The stack is always mounted; each of its parts has one closed form and one open form, and moves between them by an animated size. The closed form opens on a pointer rest (`group-hover`); the playground mode pins it open (`data-expanded`).
+- The status card is the bar of stages, moved from under the prompt; closed it is narrow (`w-40`, one line of segments), open it widens (`w-72`) and a line comes in under the bar naming the stage the run is at, with the status of the stage in its color. No per-segment tooltip here: the line says what the run is at.
+- The rail, closed, shows one face: the agent at work now. A review stage has no agent of its own, so the agent of the stage before it, whose work is under review, stands in. Open, it lists every agent of the two workflows (requirements first, the assistance that answers a message about the app after a line), at a fixed length, in a `ScrollArea`.
+- The card of an agent opens after a rest on its face (300ms), stays while the pointer is on it, and closes a moment after the pointer has left (150ms); a click opens it at once. It is laid out as the filters of a list are (legend, chips, Clear, Apply). The model is one of the catalog that serves the role; the effort is a sketch, for no endpoint takes it yet.
+- The prompt floats over the island, so the scroller of the messages leaves it room to be read (`pb-28` at its end).
+- The code lives inside the chat widget of the activity module, for a widget never imports another widget; `WorkArea`, `WorkStack`, `RunStatusCard`, `AgentRail` and the open-work button sit under `widgets/chat/components/work-area/`.
+
+## 7. Open points
 
 - Whether the bars of the developer view float as islands (the canvas look) or stay docked (the app-window look); phase 4 keeps them docked.
 - The tone of the shared background in the dark theme, where it must part from `--background` (`#011627`) for the gaps to read.
 - The exact alpha and blur values of the glass of each view, to be tuned on the bench of phase 1 and in the playground of phase 3.
 - Whether the developer view ever takes glass beyond the thin bars of phase 5.
+- What the playground itself shows on the stage of the area (the agent faces are the plan) once the island tucks away; the mascot of the 404 is a cousin of it.
+- Whether the work mode goes to the address, so that Back leaves the playground, instead of living only in the page.
+- The model and the effort of an agent: the rail keeps the choice, for no endpoint stores it yet. The model settings endpoint takes a model per agent role; no endpoint takes an effort, and whether an effort is offered per model, per provider, or not at all is not decided (the catalog says nothing about it).
