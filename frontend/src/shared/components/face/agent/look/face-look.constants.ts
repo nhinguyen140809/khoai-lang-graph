@@ -16,11 +16,11 @@ export const minColorGap = 1
 export const maxColorGap = 3
 
 /**
- * The share of faces that have one color. Two colors give many more faces (a pair of each two
+ * The chance that a face has one color. Two colors give many more faces (a pair of each two
  * colors that are close enough), so a few single ones are enough, and the agents of a workflow
  * seldom look alike.
  */
-export const singleColorShare = 0.2
+export const singleColorChance = 0.2
 
 /** How far from the middle of the face, in percent, the deep blob sits: near the center. */
 export const blobCoreRadius = { min: 6, max: 28 } as const
@@ -63,7 +63,7 @@ export const defaultFaceRules: FaceRules = {
   colors: paletteColors,
   minColorGap,
   maxColorGap,
-  singleColorShare,
+  singleColorChance,
   blobReach,
   blobLayouts,
   blobSpotTurn,

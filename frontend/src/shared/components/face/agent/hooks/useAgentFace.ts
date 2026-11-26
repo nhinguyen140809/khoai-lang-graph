@@ -1,10 +1,11 @@
 'use client'
 
 import { useFaceState } from '../../hooks/useFaceState'
-import { shapeEyeLines, shapeEyeReachShares } from '../agent-face.constants'
+import { shapeEyeLines, shapeEyeReachScales } from '../agent-face.constants'
 import type { AgentFaceProps } from '../agent-face.types'
 import { eyeCentersOf, eyesMotionOf } from '../agent-face.utils'
 import { faceLooks } from '../agent-mood.constants'
+import { agentMotions } from '../agent-motion.constants'
 import type { FaceLook } from '../look/face-look.types'
 import { faceOf } from '../look/face-look.utils'
 import { useFaceRules } from './useFaceRules'
@@ -36,7 +37,8 @@ export function useAgentFace({
     drive,
     eyesOf: eyesMotionOf,
     phase: look.phase,
-    reachShare: shapeEyeReachShares[look.shape],
+    reachScale: shapeEyeReachScales[look.shape],
+    motions: agentMotions,
   })
   const parts = {
     state: face.state,

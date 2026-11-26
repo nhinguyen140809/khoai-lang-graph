@@ -2,12 +2,12 @@ import { renderHook } from '@testing-library/react'
 import { motionValue } from 'motion/react'
 import { describe, expect, it } from 'vitest'
 
-import type { FaceDrive } from '../../../face.types'
-import { eyeReach, gazeLooks } from '../../face-motion.constants'
+import { agentMotions } from '../../../agent/agent-motion.constants'
+import type { FaceDrive, FaceMotions } from '../../../face.types'
 import { useFaceStyles } from '../useFaceStyles'
 import { useGaze } from '../useGaze'
 
-const timing = { phase: 0, isChanging: false, isRunning: true, reachShare: 1 }
+const timing = { phase: 0, isChanging: false, isRunning: true, reachScale: 1 }
 
 function look(x: number, y: number, weight: number): NonNullable<FaceDrive['look']> {
   return { x: motionValue(x), y: motionValue(y), weight: motionValue(weight) }
@@ -15,23 +15,29 @@ function look(x: number, y: number, weight: number): NonNullable<FaceDrive['look
 
 describe('useGaze with a drive', () => {
   it('keeps its own gaze when the drive has no weight', () => {
-    const { result } = renderHook(() => useGaze(gazeLooks.still, timing, look(2, -1, 0)))
+    const { result } = renderHook(() =>
+      useGaze(agentMotions.looks.still, timing, look(2, -1, 0), agentMotions),
+    )
 
     expect(result.current.eye.x.get()).toBe(0)
     expect(result.current.eye.y.get()).toBe(0)
   })
 
   it('looks where the drive says when its weight is full, the eyes reaching farther than the point', () => {
-    const { result } = renderHook(() => useGaze(gazeLooks.still, timing, look(2, -1, 1)))
+    const { result } = renderHook(() =>
+      useGaze(agentMotions.looks.still, timing, look(2, -1, 1), agentMotions),
+    )
 
-    expect(result.current.eye.x.get()).toBeCloseTo(2 * eyeReach.x)
-    expect(result.current.eye.y.get()).toBeCloseTo(-eyeReach.y)
+    expect(result.current.eye.x.get()).toBeCloseTo(2 * agentMotions.eyeReach.x)
+    expect(result.current.eye.y.get()).toBeCloseTo(-agentMotions.eyeReach.y)
   })
 
   it('goes part of the way at a part of the weight', () => {
-    const { result } = renderHook(() => useGaze(gazeLooks.still, timing, look(2, 0, 0.5)))
+    const { result } = renderHook(() =>
+      useGaze(agentMotions.looks.still, timing, look(2, 0, 0.5), agentMotions),
+    )
 
-    expect(result.current.eye.x.get()).toBeCloseTo(eyeReach.x)
+    expect(result.current.eye.x.get()).toBeCloseTo(agentMotions.eyeReach.x)
   })
 })
 
@@ -45,8 +51,8 @@ describe('useFaceStyles with a move', () => {
 
   it('adds the move to the body of the face', () => {
     const { result } = renderHook(() => {
-      const gaze = useGaze(gazeLooks.still, timing)
-      return useFaceStyles({}, gaze.head, timing, move)
+      const gaze = useGaze(agentMotions.looks.still, timing, undefined, agentMotions)
+      return useFaceStyles({}, gaze.head, { ...timing, motions: agentMotions }, move)
     })
     const { bodyStyle } = result.current
 
@@ -60,8 +66,8 @@ describe('useFaceStyles with a move', () => {
 describe('useFaceStyles with a head', () => {
   it('keeps the turns of the head apart from those of the body', () => {
     const { result } = renderHook(() => {
-      const gaze = useGaze(gazeLooks.still, timing)
-      return useFaceStyles({}, gaze.head, timing)
+      const gaze = useGaze(agentMotions.looks.still, timing, undefined, agentMotions)
+      return useFaceStyles({}, gaze.head, { ...timing, motions: agentMotions }, undefined)
     })
     const { headStyle, bodyStyle } = result.current
 
@@ -70,19 +76,19 @@ describe('useFaceStyles with a head', () => {
   })
 })
 
-describe('useGaze with a scale', () => {
+describe('useGaze with the gaze scale of its motions', () => {
   const placed = { ...timing, phase: 0.3 }
-  const xOf = (scale?: number) => {
-    const { result } = renderHook(() => useGaze(gazeLooks.glance, placed, undefined, scale))
+  const xOf = (gazeScale: number): number => {
+    const motions: FaceMotions = { ...agentMotions, gazeScale }
+    const { result } = renderHook(() => useGaze(motions.looks.glance, placed, undefined, motions))
     return result.current.eye.x.get()
   }
 
-  it('takes all of the gaze when it is not given', () => {
-    expect(xOf()).not.toBe(0)
-    expect(xOf()).toBeCloseTo(xOf(1))
+  it('takes all of the gaze that its motions say', () => {
+    expect(xOf(1)).not.toBe(0)
   })
 
-  it('takes the part of the gaze that it says, for the eyes', () => {
+  it('takes the part of the gaze that they say, for the eyes', () => {
     expect(xOf(0.5)).toBeCloseTo(xOf(1) / 2)
     expect(xOf(0)).toBe(0)
   })

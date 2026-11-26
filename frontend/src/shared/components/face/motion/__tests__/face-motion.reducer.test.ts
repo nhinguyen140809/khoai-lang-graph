@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { createActor, SimulatedClock } from 'xstate'
 
-import { blinkEveryMs, blinkMs } from '../face-motion.constants'
+// The blink of the face of an agent, as the numbers of the kind of face that the test drives.
+const blink = { ms: 380, everyMs: 3420 }
 import { faceMotionMachine, type FaceMotionValue, type MotionTarget } from '../face-motion.reducer'
 
 const still: MotionTarget = {
@@ -13,7 +14,7 @@ const still: MotionTarget = {
 
 function started(look: MotionTarget, phase = 0) {
   const clock = new SimulatedClock()
-  const actor = createActor(faceMotionMachine, { input: { look, phase }, clock }).start()
+  const actor = createActor(faceMotionMachine, { input: { look, phase, blink }, clock }).start()
   const value = (): FaceMotionValue => actor.getSnapshot().value
   return { actor, clock, value }
 }
@@ -57,9 +58,9 @@ describe('faceMotionMachine', () => {
     expect(value().blink).toBe('waiting')
     clock.increment(0)
     expect(value().blink).toBe('blinking')
-    clock.increment(blinkMs)
+    clock.increment(blink.ms)
     expect(value().blink).toBe('waiting')
-    clock.increment(blinkEveryMs - 1)
+    clock.increment(blink.everyMs - 1)
     expect(value().blink).toBe('waiting')
     clock.increment(1)
     expect(value().blink).toBe('blinking')
@@ -68,7 +69,7 @@ describe('faceMotionMachine', () => {
   it('starts the first blink of a face part of the way through the wait, by its phase', () => {
     const { clock, value } = started(still, 0.5)
 
-    clock.increment(blinkEveryMs * 0.5 - 1)
+    clock.increment(blink.everyMs * 0.5 - 1)
     expect(value().blink).toBe('waiting')
     clock.increment(1)
     expect(value().blink).toBe('blinking')
@@ -77,7 +78,7 @@ describe('faceMotionMachine', () => {
   it('does not blink with eyes that cannot, and goes on waiting', () => {
     const { clock, value } = started({ ...still, canBlink: false })
 
-    clock.increment(blinkEveryMs * 3)
+    clock.increment(blink.everyMs * 3)
     expect(value().blink).toBe('waiting')
   })
 
@@ -85,12 +86,12 @@ describe('faceMotionMachine', () => {
     const { actor, clock, value } = started(still, 1)
 
     actor.send({ type: 'HOLD' })
-    clock.increment(blinkEveryMs * 2)
+    clock.increment(blink.everyMs * 2)
     expect(value().blink).toBe('held')
 
     actor.send({ type: 'RELEASE' })
     expect(value().blink).toBe('waiting')
-    clock.increment(blinkEveryMs)
+    clock.increment(blink.everyMs)
     expect(value().blink).toBe('blinking')
   })
 })

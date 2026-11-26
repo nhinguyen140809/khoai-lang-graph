@@ -97,7 +97,7 @@ function colorsOf(rules: FaceRules, next: () => number): ColorChoice {
   const places = Array.from({ length: rules.colors.length }, (_, place) => place)
   const first = pick(places, next)
   const toss = next()
-  return toss < rules.singleColorShare
+  return toss < rules.singleColorChance
     ? { colors: [colorAt(rules, first)], apart: 0 }
     : colorPair(rules, first, next)
 }

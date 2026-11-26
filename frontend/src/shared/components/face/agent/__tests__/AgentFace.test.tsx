@@ -5,9 +5,8 @@ import { advanceTimers, withFakeTimers } from '@/test/steps'
 
 import { type Mood, moods } from '../../face.types'
 import { restAfterMs } from '../../mood/face-mood.constants'
-import { bodyLoops, poseLoops } from '../../motion/face-loop.constants'
-import { blinkEveryMs, blinkMs, gazeLooks, gazePaths } from '../../motion/face-motion.constants'
 import { faceLooks, moodLooks } from '../agent-mood.constants'
+import { agentMotions } from '../agent-motion.constants'
 import { AgentFace } from '../AgentFace'
 
 function renderFace(props: Parameters<typeof AgentFace>[0]) {
@@ -67,7 +66,7 @@ describe('AgentFace', () => {
   })
 
   it('looks about as the mood says: a little when idle, not at all when happy, widely when it thinks, along a line when it works', () => {
-    const gazeOf = (mood: Mood) => gazeLooks[moodLooks[mood].gaze]
+    const gazeOf = (mood: Mood) => agentMotions.looks[moodLooks[mood].gaze]
 
     expect(gazeOf('idle').path).toBe('wander')
     expect(gazeOf('idle').gain).toBeLessThan(gazeOf('thinking').gain)
@@ -81,7 +80,10 @@ describe('AgentFace', () => {
   it('moves the whole face for the moods that do: it swells when surprised, turns around while it waits', () => {
     const loops = (mood: Mood) => {
       const { pose, body } = moodLooks[mood]
-      return { pose: pose === undefined ? null : poseLoops[pose], body: bodyLoops[body ?? 'none'] }
+      return {
+        pose: pose === undefined ? null : agentMotions.poseLoops[pose],
+        body: agentMotions.bodyLoops[body ?? 'none'],
+      }
     }
 
     expect(loops('surprised').body?.tracks.scale).toBeDefined()
@@ -195,16 +197,16 @@ describe('AgentFace', () => {
       const isBlinking = () => container.querySelector('.animate-face-blink') !== null
 
       expect(isBlinking()).toBe(false)
-      advanceTimers(blinkEveryMs)
+      advanceTimers(agentMotions.blink.everyMs)
       expect(isBlinking()).toBe(true)
-      advanceTimers(blinkMs)
+      advanceTimers(agentMotions.blink.ms)
       expect(isBlinking()).toBe(false)
     })
 
     it('does not blink with closed eyes', () => {
       const { container } = render(<AgentFace seed="analyst" mood="happy" />)
 
-      advanceTimers(blinkEveryMs * 3)
+      advanceTimers(agentMotions.blink.everyMs * 3)
 
       expect(container.querySelector('.animate-face-blink')).toBeNull()
     })
@@ -248,8 +250,8 @@ describe('AgentFace', () => {
     })
 
     it('looks to one side along no path, so that nothing runs', () => {
-      expect(gazeLooks[faceLooks['resting-idle'].gaze].path).toBe('toward')
-      expect(gazePaths.toward.durationMs).toBe(0)
+      expect(agentMotions.looks[faceLooks['resting-idle'].gaze].path).toBe('toward')
+      expect(agentMotions.paths.toward.durationMs).toBe(0)
     })
   })
 })

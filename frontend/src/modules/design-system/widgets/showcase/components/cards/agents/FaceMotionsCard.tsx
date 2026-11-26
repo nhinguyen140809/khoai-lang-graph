@@ -1,6 +1,6 @@
 'use client'
 
-import { faceMotions } from '@/shared/components/face'
+import { faceMotionKinds } from '@/shared/components/face'
 
 import type { CardEntry } from '../../../design-system.types'
 import { MotionFaces } from '../../MotionFaces'
@@ -25,14 +25,14 @@ export function FaceMotionsCard() {
     >
       <SampleGroup label="Pose: how the head, or the face, moves in the plane of the page, pivoting on its bottom">
         <MotionFaces
-          names={faceMotions.poses}
+          names={faceMotionKinds.poses}
           overrideOf={(pose) => ({ pose })}
           uses={motionUses}
         />
       </SampleGroup>
       <SampleGroup label="Body: what the whole body does (for a face with no body apart from it, the whole face), about the middle of its depth (the live face turns by a squeeze, as a flat file has no depth)">
         <MotionFaces
-          names={faceMotions.bodies}
+          names={faceMotionKinds.bodies}
           overrideOf={(body) => ({ body })}
           uses={motionUses}
         />

@@ -128,7 +128,7 @@ describe('faceOf with rules given', () => {
   })
 
   it('gives every face one color when the share of single colors is all of them', () => {
-    const rules = { ...defaultFaceRules, singleColorShare: 1 }
+    const rules = { ...defaultFaceRules, singleColorChance: 1 }
 
     for (let index = 0; index < 40; index += 1) {
       expect(faceOf(`agent-${String(index)}`, rules).colors).toHaveLength(1)
@@ -136,7 +136,7 @@ describe('faceOf with rules given', () => {
   })
 
   it('gives every face two colors when none is single, within the gap of the rules', () => {
-    const rules = { ...defaultFaceRules, singleColorShare: 0, minColorGap: 2, maxColorGap: 2 }
+    const rules = { ...defaultFaceRules, singleColorChance: 0, minColorGap: 2, maxColorGap: 2 }
 
     for (let index = 0; index < 40; index += 1) {
       const colors = faceOf(`agent-${String(index)}`, rules).colors as readonly string[]
@@ -151,7 +151,7 @@ describe('faceOf with rules given', () => {
   })
 
   it('gives a face of one color when the palette has no color within the gap', () => {
-    const rules = { ...defaultFaceRules, colors: ['var(--only)'], singleColorShare: 0 }
+    const rules = { ...defaultFaceRules, colors: ['var(--only)'], singleColorChance: 0 }
 
     expect(faceOf('interviewer', rules).colors).toEqual(['var(--only)'])
   })

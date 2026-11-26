@@ -88,8 +88,8 @@ export interface FaceRules {
   minColorGap: number
   /** How many places apart the two colors of a face are at most. */
   maxColorGap: number
-  /** The share of the faces that have one color, from 0 up to 1. */
-  singleColorShare: number
+  /** The chance that a face has one color, from 0 up to 1. */
+  singleColorChance: number
   /** How wide the deep blob is, in percent of the face. */
   blobReach: Range
   /** Where the blobs sit by how far apart the colors are; the last entry whose gap the colors reach holds. */

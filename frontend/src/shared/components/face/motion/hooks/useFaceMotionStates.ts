@@ -3,7 +3,7 @@
 import { useMachine } from '@xstate/react'
 import { useEffect } from 'react'
 
-import type { Body, EyeLife, EyesMotion, MotionLook, Pose } from '../../face.types'
+import type { Body, EyeLife, EyesMotion, FaceMotions, MotionLook, Pose } from '../../face.types'
 import { faceMotionMachine, type FaceMotionValue, type MotionTarget } from '../face-motion.reducer'
 
 /** What a mood asks of the motions of a face. */
@@ -20,15 +20,16 @@ function settled<State extends string>(state: State | 'start', asked: State): St
  * The state of each motion of a face (see `faceMotionMachine`) for the look of the state that it
  * shows: the pose and the body of the whole face, what each eye does by itself, and whether the eyes
  * are blinking. `isHeld` is that nothing should start, as while a mood changes or when the face is
- * out of sight; `phase` is where along its wait the first blink of the face falls.
+ * out of sight; `phase` is where along its wait the first blink of the face falls; `blink` is how
+ * long one takes and how long the eyes stay open between two, the numbers of the kind of face.
  */
 export function useFaceMotionStates(
   moodLook: MotionLook,
   eyes: EyesMotion,
-  { isHeld, phase }: { isHeld: boolean; phase: number },
+  { isHeld, phase, blink }: { isHeld: boolean; phase: number; blink: FaceMotions['blink'] },
 ): { pose: Pose | undefined; body: Body; lives: readonly [EyeLife, EyeLife]; isBlinking: boolean } {
   const look = targetOf(moodLook, eyes)
-  const [snapshot, send] = useMachine(faceMotionMachine, { input: { look, phase } })
+  const [snapshot, send] = useMachine(faceMotionMachine, { input: { look, phase, blink } })
   const { pose: askedPose, body, lives, canBlink: isBlinkable } = look
   const [left, right] = lives
 
