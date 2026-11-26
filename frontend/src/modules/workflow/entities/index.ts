@@ -125,5 +125,6 @@ export { stageTitles, visibleStages, visibleStageTitle } from './stages/stages.u
 export { useTool } from './tools/hooks/useTool'
 export { toolUsesLine } from './tools/tool-uses.utils'
 export { actsOf, findTool } from './tools/tools.utils'
+export { assistanceWorkflowRef } from './workflow-ref/workflow-ref.constants'
 export type { WorkflowRef } from './workflow-ref/workflow-ref.types'
 export { workflowRefOf } from './workflow-ref/workflow-ref.utils'

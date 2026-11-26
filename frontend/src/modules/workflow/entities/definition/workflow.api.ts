@@ -8,8 +8,9 @@ import { type WorkflowDefinition, workflowDefinitionSchema } from './workflow-de
 // TODO: switch to the generated client in src/shared/api/generated/ once it is generated.
 
 /**
- * The workflow definition: the current one of the requirements workflow, or the version of the
- * workflow that `workflow` names, such as the one a run ran with.
+ * The workflow definition: the current one of the requirements workflow, or that of the workflow
+ * that `workflow` names, at its version, such as the one a run ran with, or the current one without
+ * a version.
  */
 export function getWorkflowDefinition(workflow?: WorkflowRef): Promise<WorkflowDefinition> {
   return apiRequest(

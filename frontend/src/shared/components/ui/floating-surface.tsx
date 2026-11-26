@@ -122,6 +122,7 @@ interface FloatingSurfaceProps extends Omit<
   React.ComponentProps<typeof Surface>,
   'className' | 'color'
 > {
+  ref?: React.Ref<HTMLDivElement>
   /** Where in the containing area the surface floats; the bottom-right corner when left out. */
   placement?: FloatingPlacement
   /** How far the surface sits from the edges of its place; the fourth of the scale when left out. */
@@ -150,6 +151,7 @@ interface FloatingSurfaceProps extends Omit<
  * anything else, such as its z-index or a wider shape, changes through `className`.
  */
 function FloatingSurface({
+  ref,
   placement = 'bottom-right',
   offset = 'default',
   variant = 'default',
@@ -164,6 +166,7 @@ function FloatingSurface({
 
   return (
     <Surface
+      ref={ref}
       as={as}
       data-slot="floating-surface"
       className={cn(
