@@ -25,7 +25,7 @@ export function ProjectStartPage({ projects }: ProjectStartPageProps) {
       {/* The desk scrolls the page; the stage is as tall as the page at least. */}
       <GlowStage
         backdropClassName="bottom-auto h-svh"
-        className="flex min-h-full shrink-0 flex-col"
+        className="flex min-h-full shrink-0 flex-col rounded-lg border border-foreground/10"
       >
         <div className="flex min-h-150 items-center px-6 py-12">
           <NewProjectPrompt
