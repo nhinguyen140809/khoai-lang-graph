@@ -1,4 +1,5 @@
 /* The styles of the animation components, each from its own folder. */
+@import './dock-zoom/dock-zoom.css';
 @import './flash/flash.css';
 @import './glint/glint.css';
 @import './glow/glow.css';

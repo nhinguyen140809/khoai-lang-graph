@@ -5,7 +5,7 @@ import { Maximize2Icon, Minimize2Icon } from 'lucide-react'
 import { Button } from '@/shared/components/ui/button'
 
 import { useWorkMode } from '../hooks/useWorkMode'
-import { workAreaMessages } from '../work-area.constants'
+import { openWorkButtonId, workAreaMessages } from '../work-area.constants'
 
 /**
  * What the button draws and says in each mode: it offers the way into the other one. It turns the
@@ -24,7 +24,14 @@ export function OpenWorkButton() {
   const form = buttonForms[mode]
 
   return (
-    <Button type="button" variant="ghost" color="neutral" size="sm" onClick={toggle}>
+    <Button
+      type="button"
+      id={openWorkButtonId}
+      variant="ghost"
+      color="neutral"
+      size="sm"
+      onClick={toggle}
+    >
       <form.icon aria-hidden />
       <span>{form.label}</span>
     </Button>

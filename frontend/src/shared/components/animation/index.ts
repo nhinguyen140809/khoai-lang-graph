@@ -41,6 +41,7 @@ export type {
   SwapMotion,
 } from './directional-swap/directional-swap.types'
 export { DirectionalSwap } from './directional-swap/DirectionalSwap'
+export { DockZoom } from './dock-zoom/DockZoom'
 export { Flash } from './flash/Flash'
 export { Glint } from './glint/Glint'
 export type { GlintVariant } from './glint/glint.types'

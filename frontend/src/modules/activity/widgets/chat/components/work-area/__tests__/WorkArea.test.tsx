@@ -68,8 +68,11 @@ describe('WorkArea', () => {
     setQuery('work=playground')
     renderUserChat()
 
-    // The island is gone, and with it the chat it held.
-    expectNoText('I want to build an online platform for university students to find mentors.')
+    // The island plays its way back into the button before it leaves; with it goes the chat it
+    // held, and what stays is the playground on the background of the app.
+    await waitFor(() => {
+      expectNoText('I want to build an online platform for university students to find mentors.')
+    })
     await expectRole('button', 'Open chat')
     // The run waits at the review of the analysis, and says so under its bar of stages.
     await expectText('Reviewing the analysis, Waiting for you')

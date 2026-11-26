@@ -33,6 +33,9 @@ export const workEffortLabels: Record<(typeof workEfforts)[number], string> = {
   high: 'High',
 }
 
+/** The id of the button under the prompt, which the island of the chat grows out of and goes back into. */
+export const openWorkButtonId = 'open-work-button'
+
 /** How long the rail waits before the card of an agent opens on a pointer over it. */
 export const agentCardOpenMs = 300
 
