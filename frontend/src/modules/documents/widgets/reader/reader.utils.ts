@@ -1,7 +1,7 @@
 import type { ThumbnailTarget } from '@/modules/artifact/entities'
 import type { DocumentEntry } from '@/modules/documents/entities'
 import { queryStringOf } from '@/shared/lib/url'
-import { RouteParam } from '@/shared/routes'
+import { readerRouteParams, RouteParam } from '@/shared/routes'
 
 import type { ReaderView } from './reader.types'
 
@@ -65,15 +65,6 @@ export function isSameView(first: ReaderView | null, second: ReaderView | null):
   return first !== null && second !== null && viewKey(first) === viewKey(second)
 }
 
-/** The parameters that name the view of the reader, which the reader alone owns; the rest of the query of the page belongs to the page. */
-const readerParams = [
-  RouteParam.Reader,
-  RouteParam.Group,
-  RouteParam.Document,
-  RouteParam.Folder,
-  RouteParam.Item,
-] as const
-
 /** The parameters that name one view of the reader. */
 function paramsOf(view: ReaderView): Record<string, string> {
   switch (view.kind) {
@@ -106,7 +97,8 @@ function paramsOf(view: ReaderView): Record<string, string> {
  */
 export function readerAddress(path: string, view: ReaderView, query: URLSearchParams): string {
   const next = new URLSearchParams(query)
-  for (const key of readerParams) next.delete(key)
+  // The reader alone owns its parameters; the rest of the query belongs to the page.
+  for (const key of readerRouteParams) next.delete(key)
   for (const [key, value] of Object.entries(paramsOf(view))) next.set(key, value)
   return `${path}${queryStringOf(next)}`
 }
@@ -117,7 +109,8 @@ export function readerAddress(path: string, view: ReaderView, query: URLSearchPa
  */
 export function readerClosedAddress(path: string, query: URLSearchParams): string {
   const next = new URLSearchParams(query)
-  for (const key of readerParams) next.delete(key)
+  // The reader alone owns its parameters; the rest of the query belongs to the page.
+  for (const key of readerRouteParams) next.delete(key)
   return `${path}${queryStringOf(next)}`
 }
 

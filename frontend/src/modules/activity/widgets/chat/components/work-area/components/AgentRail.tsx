@@ -19,35 +19,28 @@ import { AgentMenu } from './AgentMenu'
 interface AgentRailProps {
   run: Run | null
   projectId: string
-  /** The area holds the rail open, as the playground does; on its own it opens on a pointer over it. */
-  isPinned: boolean
 }
 
 /**
  * The rail of the agents of the workflows, at the top left of the work area under the status of the
- * run. Closed, it is one face, the agent at work now; a pointer over it, or the area holding it
- * open, widens it into every agent of the two workflows, the requirements workflow first and the
- * one that answers a message about the app after a line. A pointer over a face opens its menu,
- * where the user chooses the model it runs on and how hard it thinks. In a window too low for it
- * the rail shrinks, and past its least size it scrolls.
+ * run: every agent of the two workflows, the requirements workflow first and the one that answers
+ * a message about the app after a line, with the agent at work now marked. A pointer over a face
+ * opens its menu, where the user chooses the model it runs on and how hard it thinks. In a window
+ * too low for it the rail shrinks, and past its least size it scrolls.
  */
-export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
+export function AgentRail({ run, projectId }: AgentRailProps) {
   const agents = useWorkAgents()
   const current = useCurrentWorkAgent(run, projectId, agents)
   // How hard an agent thinks, which the user chose for it; no endpoint takes it yet, so the rail
   // keeps it while the page is open.
   const [efforts, setEfforts] = useState<Record<string, string | null>>({})
-  const [isHovered, setIsHovered] = useState(false)
-  // The agent whose menu is open: while one is, the rail stays open and the fisheye holds that
-  // agent alone, so its menu has a face to sit beside.
+  // The agent whose menu is open: the fisheye holds that agent alone, so its menu has a face to
+  // sit beside.
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const isExpanded = isPinned || isHovered || openKey !== null
   const { surfaceRef, scrollerRef, contentRef, scale, maxLength } = useRailFit()
+  const shown = [...agents.main, ...agents.assistance]
 
-  if (agents.main.length === 0 && agents.assistance.length === 0) return null
-
-  const closed = current === undefined ? [] : [current]
-  const shown = isExpanded ? [...agents.main, ...agents.assistance] : closed
+  if (shown.length === 0) return null
 
   return (
     <FloatingSurface
@@ -56,13 +49,7 @@ export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
       aria-label={workAreaMessages.rail}
       material="glass"
       size="none"
-      className="group origin-top-left overflow-visible rounded-lg px-2.5 py-1.5 transition-transform duration-200 ease-out motion-reduce:transition-none"
-      onPointerEnter={() => {
-        setIsHovered(true)
-      }}
-      onPointerLeave={() => {
-        setIsHovered(false)
-      }}
+      className="origin-top-left overflow-visible rounded-lg px-2.5 py-1.5 transition-transform duration-200 ease-out motion-reduce:transition-none"
       style={scale < 1 ? { transform: `scale(${String(scale)})` } : undefined}
     >
       {/* Nothing in the layout moves while the faces magnify, and nothing clips them at the sides:

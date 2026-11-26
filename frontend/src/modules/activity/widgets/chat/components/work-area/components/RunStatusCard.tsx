@@ -26,17 +26,17 @@ interface RunStatusCardProps {
 
 /** What the card takes in each of its forms: the surface follows the size of the form, and the card says on itself which form it is in. */
 const cardForms = {
-  closed: { size: 'sm' as const, isExpanded: undefined },
-  expanded: { size: 'default' as const, isExpanded: true as const },
+  closed: { size: 'default' as const, isExpanded: undefined },
+  expanded: { size: 'lg' as const, isExpanded: true as const },
 }
 
 /**
  * The status of the run in the stack: the bar of one segment for each stage of the workflow, and,
- * under it, the stage the run is at with its status in its color. The card is narrow and the line
- * is away while nothing points at it; a pointer over the card, or the area holding it open,
- * widens it and brings the line in, over the size the card holds: the surface takes the size of
- * the form it is in, small while closed, with its radius and padding following. It shows nothing
- * until the stages load.
+ * under it, the stage the run is at, bold and in the color of its status. The status itself, small
+ * and quiet under the title, is of the open form alone: a pointer over the card, or the area
+ * holding it open, widens it and brings the line in, over the size the card holds: the surface
+ * takes the size of the form it is in, small while closed, with its radius and padding following.
+ * It shows nothing until the stages load.
  */
 export function RunStatusCard({ run, projectId, isPinned }: RunStatusCardProps) {
   const progress = useStageProgress(run, projectId)
@@ -49,7 +49,7 @@ export function RunStatusCard({ run, projectId, isPinned }: RunStatusCardProps) 
 
   return (
     <FloatingSurface
-      material="mist"
+      material="glass"
       size={form.size}
       className="group transition-all duration-200 ease-out motion-reduce:transition-none"
       onPointerEnter={() => {
@@ -61,19 +61,21 @@ export function RunStatusCard({ run, projectId, isPinned }: RunStatusCardProps) 
       data-expanded={form.isExpanded}
     >
       <AnimatedSize>
-        <div className="w-40 group-data-[expanded]:w-72">
+        <div className="w-52 group-data-[expanded]:w-72">
           <SegmentedProgress label={workAreaMessages.progress} className="h-7">
             {stages.map((stage) => (
               <Segment key={stage.key} stage={stage} />
             ))}
           </SegmentedProgress>
-          {/* The stage the run is at, bold and in the color of its status, with the status itself
-              small and quiet under it: the two read one above the other, not side by side. */}
-          <div className="hidden flex-col gap-0.5 group-data-[expanded]:flex">
+          {/* The stage the run is at, bold and in the color of its status, reads in the small form
+              too; the status itself, small and quiet under it, comes with the open one. */}
+          <div className="flex flex-col gap-0.5">
             <ColoredText color={look.tone} className="truncate text-sm font-semibold">
               {current.title}
             </ColoredText>
-            <span className="text-xs text-muted-foreground">{look.label}</span>
+            <span className="hidden text-xs text-muted-foreground group-data-[expanded]:block">
+              {look.label}
+            </span>
           </div>
         </div>
       </AnimatedSize>

@@ -34,6 +34,9 @@ export function DeskToolButton({ tool, appearance }: DeskToolButtonProps) {
     <Button
       variant={tool.isActive ? 'soft' : 'ghost'}
       color={tool.isActive ? 'primary' : 'neutral'}
+      // Quiet at rest, full and on the solid hover fill of the design system when pointed at, and
+      // in the color of the app while the panel of the tool is open.
+      className="text-muted-foreground not-aria-pressed:hover:bg-accent not-aria-pressed:hover:text-accent-foreground aria-pressed:text-primary"
       size={appearance === 'icon' ? 'icon-lg' : 'sm'}
       aria-pressed={tool.isActive}
       onClick={tool.onSelect}

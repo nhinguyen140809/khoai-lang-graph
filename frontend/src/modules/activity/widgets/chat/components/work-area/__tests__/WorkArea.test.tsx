@@ -38,9 +38,10 @@ describe('WorkArea', () => {
     const { container } = renderUserChat()
 
     await expectText('I want to build an online platform for university students to find mentors.')
-    // The stack floats above the island: the rail of the agents, and the status of the run.
-    await expectRole('navigation', 'Agents')
+    // The stack floats above the island with the status of the run; the rail of the agents is of
+    // the playground alone, so the chat holds none of it.
     await expectRole('group', 'Progress')
+    expectNoRole('navigation', 'Agents')
     await expectRole('textbox', 'Message to the agents')
 
     const stack = container.querySelector('[data-slot="floating-stack"]')
@@ -80,8 +81,13 @@ describe('WorkArea', () => {
       expectNoText('I want to build an online platform for university students to find mentors.')
     })
     await expectRole('button', 'Open chat')
-    // The run waits at the review of the analysis, and says so under its bar of stages.
-    await expectText('Reviewing the analysis, Waiting for you')
+    // The run waits at the review of the analysis: the stage bold and in the color of the
+    // status, the status itself quiet under it, in the card of the status.
+    const status = await screen.findByRole('group', { name: 'Progress' })
+    await waitFor(() => {
+      expect(status).toHaveTextContent('Reviewing the analysis')
+      expect(status).toHaveTextContent('Waiting for you')
+    })
     // Every agent of the two workflows is in the rail, the one that answers a message about the
     // app after a line of its own.
     expect((await screen.findAllByRole('button', { name: 'Planner' })).length).toBeGreaterThan(0)
@@ -94,6 +100,39 @@ describe('WorkArea', () => {
     expect(
       (await screen.findAllByRole('button', { name: 'Analyst', pressed: true })).length,
     ).toBeGreaterThan(0)
+  })
+
+  it('with the reader beside in the playground, the stack keeps its place, its card closed and its rail gone', async () => {
+    setQuery('work=playground&reader=documents')
+    const { container } = renderUserChat()
+
+    // The reader beside takes its share of the room: the stack keeps its place at the corner.
+    await expectRole('button', 'Open chat')
+    const stack = container.querySelector('[data-slot="floating-stack"]')
+    expect(stack).toHaveClass('left-0', 'top-0')
+    // The status card keeps the stage it is at, closed as it is: it carries no expanded form.
+    await waitFor(() => {
+      expect(screen.getByRole('group', { name: 'Progress' })).toHaveTextContent(
+        'Reviewing the analysis',
+      )
+    })
+    expect(
+      container.querySelector('[data-slot="floating-surface"][data-expanded="true"]'),
+    ).toBeNull()
+    // The rail of the agents leaves entirely, for the shared room leaves no place for it.
+    expectNoRole('navigation', 'Agents')
+    await expectNoAccessibilityViolations()
+  })
+
+  it('with the reader beside in the chat, the stack draws in and its rail leaves', async () => {
+    setQuery('reader=documents')
+    const { container } = renderUserChat()
+
+    await expectText(/Review the requirements analysis/)
+
+    const stack = container.querySelector('[data-slot="floating-stack"]')
+    expect(stack).toHaveClass('left-2', 'top-2')
+    expectNoRole('navigation', 'Agents')
   })
 
   it('opens the menu of an agent on a rest over its face, and saves the model chosen for it', async () => {

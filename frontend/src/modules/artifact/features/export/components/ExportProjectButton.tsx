@@ -11,7 +11,7 @@ import { useOpenExportDialog } from '../hooks/useOpenExportDialog'
 /**
  * Exports the documents of a project: it opens the dialog of an export on the first template of the
  * definition, where another one can be chosen. Nothing shows while the definition loads or when it
- * has no template. On a narrow screen it shows its icon alone.
+ * has no template. It shows its icon alone, named for the reader of the screen.
  */
 export function ExportProjectButton() {
   const { data: definition } = useWorkflowDefinition()
@@ -22,13 +22,13 @@ export function ExportProjectButton() {
   return (
     <Button
       variant="ghost"
-      size="sm"
+      size="icon-sm"
+      aria-label={exportMessages.button}
       onClick={() => {
         openDialog(first.key)
       }}
     >
       <DownloadIcon aria-hidden />
-      <span className="max-sm:sr-only">{exportMessages.button}</span>
     </Button>
   )
 }

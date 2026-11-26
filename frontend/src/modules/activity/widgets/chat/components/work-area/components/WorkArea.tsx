@@ -31,7 +31,7 @@ interface WorkAreaProps {
  */
 export function WorkArea({ projectId, run, floating, children }: WorkAreaProps) {
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
+    <div className="relative flex h-full min-h-0 flex-col overflow-clip">
       <WorkStack projectId={projectId} run={run} />
       <ChatIsland>{children}</ChatIsland>
       {floating !== undefined && (
@@ -60,7 +60,7 @@ function ChatIsland({ children }: { children: ReactNode }) {
     <Zoom
       present={mode === 'chat'}
       originId={openWorkButtonId}
-      className="m-2 flex min-h-0 flex-1 flex-col rounded-lg border border-foreground/10 surface-frost"
+      className="flex min-h-0 flex-1 flex-col rounded-lg border border-foreground/10 surface-frost"
     >
       {children}
     </Zoom>

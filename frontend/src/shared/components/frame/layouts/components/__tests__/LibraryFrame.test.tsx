@@ -9,6 +9,8 @@ import { expectRole, hoverOver, press, pressButton, pressKeys } from '@/test/ste
 
 import { DeskBarItem } from '../../../bars/components/DeskBarItem'
 import { DeskBarSide } from '../../../bars/desk-bar.types'
+import type { DeskRailInset } from '../../../bars/desk-tool.types'
+import { useDeskRailInset } from '../../../bars/hooks/useDeskRailInset'
 import { useDeskTool } from '../../../bars/hooks/useDeskTool'
 import { useSidebarStore } from '../../../sidebar/sidebar.store'
 import { LibraryFrame } from '../LibraryFrame'
@@ -50,6 +52,12 @@ function Tool() {
     isActive: false,
     onSelect: () => undefined,
   })
+  return null
+}
+
+/** Asks the desk to sit this far from the edge, as a page does, and renders nothing in place. */
+function Asks({ inset }: { inset: DeskRailInset }) {
+  useDeskRailInset(inset)
   return null
 }
 
@@ -146,6 +154,28 @@ describe('LibraryFrame', () => {
     expect(within(main).queryByRole('banner')).toBeNull()
     // Shown on a phone only, at the top left of the page.
     expect(within(main).getByRole('button', { name: 'Hide the sidebar' })).toBeInTheDocument()
+  })
+
+  it('tells the top of the page how far the page asks it to sit from the sides', () => {
+    const frame = (inset?: DeskRailInset) => (
+      <TooltipProvider>
+        <LibraryFrame homeHref={routeOfAddress('/')} sidebar={null} accountMenu={null}>
+          {inset !== undefined && <Asks inset={inset} />}
+          <DeskBarItem side={DeskBarSide.Left}>
+            <p>Mentor platform</p>
+          </DeskBarItem>
+        </LibraryFrame>
+      </TooltipProvider>
+    )
+    const { rerender } = render(frame())
+    const top = () => deskBar().bar.parentElement
+    expect(top()).not.toHaveAttribute('data-inset')
+
+    rerender(frame('none'))
+    expect(top()).toHaveAttribute('data-inset', 'none')
+
+    rerender(frame('sm'))
+    expect(top()).toHaveAttribute('data-inset', 'sm')
   })
 
   it('leads to the home page from the name of the app', () => {
