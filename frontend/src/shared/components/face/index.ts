@@ -36,3 +36,4 @@ export type {
 export { HumanFace } from './human/HumanFace'
 export { moodOfState } from './mood/face-mood.utils'
 export { faceMotionKinds } from './motion/face-motion.constants'
+export { PersonAvatar, type PersonAvatarSize } from './PersonAvatar'
