@@ -1,5 +1,5 @@
 import { cn } from 'cn'
-import type * as React from 'react'
+import * as React from 'react'
 
 import { type Tone, toneClasses } from '@/shared/lib/tone'
 
@@ -88,7 +88,29 @@ const sizeStyles: Record<FloatingSize, string> = {
   lg: 'rounded-xl p-4',
 }
 
-// The width the surface never grows past, so that it fits the area at its own inset.
+/** The gap between the surfaces of a stack, from the spacing scale. */
+type FloatingGap = '0' | '0.5' | '1' | '1.5' | '2' | '3' | '4' | '6'
+
+// The gaps follow the spacing scale of Tailwind, so `gap="2"` is `gap-2`.
+const gapStyles: Record<FloatingGap, string> = {
+  '0': 'gap-0',
+  '0.5': 'gap-0.5',
+  '1': 'gap-1',
+  '1.5': 'gap-1.5',
+  '2': 'gap-2',
+  '3': 'gap-3',
+  '4': 'gap-4',
+  '6': 'gap-6',
+}
+
+/** How the stack runs: down the page, or across it. */
+type FloatingOrientation = 'vertical' | 'horizontal'
+
+// Whether the surface it wraps floats inside a stack: then it flows in the stack, and the stack
+// places; the call site passes nothing for this.
+const FloatingStackContext = React.createContext(false)
+
+// The width the stack never grows past, so that it fits the area at its own inset.
 const maxWidthStyles: Record<FloatingOffset, string> = {
   none: 'max-w-full',
   sm: 'max-w-[calc(100%-1rem)]',
@@ -138,14 +160,17 @@ function FloatingSurface({
   className,
   ...props
 }: FloatingSurfaceProps) {
+  const inStack = React.useContext(FloatingStackContext)
+
   return (
     <Surface
       as={as}
       data-slot="floating-surface"
       className={cn(
-        'absolute z-20 w-fit shrink-0 shadow-lg',
-        placementStyles[offset][placement],
-        maxWidthStyles[offset],
+        'w-fit shrink-0 shadow-lg',
+        inStack || 'absolute z-20',
+        inStack || placementStyles[offset][placement],
+        inStack || maxWidthStyles[offset],
         material !== undefined ? materialStyles[material] : variantStyles[variant],
         sizeStyles[size],
         color !== undefined && [
@@ -160,11 +185,62 @@ function FloatingSurface({
   )
 }
 
+interface FloatingStackProps extends Omit<React.ComponentProps<'div'>, 'children'> {
+  /** Where in the containing area the stack floats; the bottom-right corner when left out. */
+  placement?: FloatingPlacement
+  /** How far the stack sits from the edges of its place; the fourth of the scale when left out. */
+  offset?: FloatingOffset
+  /** How the surfaces inside run, down the page or across it; down the page when left out. */
+  orientation?: FloatingOrientation
+  /** The gap between the surfaces, from the spacing scale; the fourth of the scale when left out. */
+  gap?: FloatingGap
+  children: React.ReactNode
+}
+
+/**
+ * A stack of floating surfaces at one place of the containing area: the surfaces inside it flow in
+ * it, one after the other by the direction and the gap, keeping their own fill, their size and
+ * their shadow; the stack itself has no color of any kind. A surface inside it needs no prop of
+ * its own to flow, and a surface outside it floats on its own, as before. The nearest positioned
+ * ancestor places the stack: give the area `relative`.
+ */
+function FloatingStack({
+  placement = 'bottom-right',
+  offset = 'default',
+  orientation = 'vertical',
+  gap = '1',
+  className,
+  children,
+  ...props
+}: FloatingStackProps) {
+  return (
+    <FloatingStackContext value={true}>
+      <div
+        data-slot="floating-stack"
+        className={cn(
+          'absolute z-20 flex w-fit shrink-0 items-start',
+          orientation === 'vertical' ? 'flex-col' : 'flex-row',
+          gapStyles[gap],
+          placementStyles[offset][placement],
+          maxWidthStyles[offset],
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    </FloatingStackContext>
+  )
+}
+
 export {
+  type FloatingGap,
   type FloatingMaterial,
   type FloatingOffset,
+  type FloatingOrientation,
   type FloatingPlacement,
   type FloatingSize,
+  FloatingStack,
   FloatingSurface,
   type FloatingVariant,
 }

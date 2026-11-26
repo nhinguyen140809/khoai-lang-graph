@@ -4,7 +4,7 @@ import { assertPresent } from '@/shared/lib/guards'
 import { renderWithProviders } from '@/test/render'
 import { press } from '@/test/steps'
 
-import { FloatingSurface } from '../floating-surface'
+import { FloatingStack, FloatingSurface } from '../floating-surface'
 import { surfaceCases } from './floating-surface.data'
 
 // The rendered surface, the only thing the card under test holds.
@@ -39,5 +39,66 @@ describe('FloatingSurface', () => {
     expect(surface.tagName).toBe('SECTION')
     await press(surface)
     expect(onClick).toHaveBeenCalledOnce()
+  })
+})
+
+describe('FloatingStack', () => {
+  it('floats its surfaces one under the other, at the place of the stack, without placing them of their own', () => {
+    const { container } = renderWithProviders(
+      <FloatingStack placement="top-left" offset="sm" gap="2">
+        <FloatingSurface material="glass" size="sm">
+          one
+        </FloatingSurface>
+        <FloatingSurface variant="popover" size="sm">
+          two
+        </FloatingSurface>
+      </FloatingStack>,
+    )
+
+    const stack = container.querySelector('[data-slot="floating-stack"]')
+    expect(stack).toHaveClass(
+      'absolute',
+      'z-20',
+      'flex',
+      'flex-col',
+      'items-start',
+      'gap-2',
+      'top-2',
+      'left-2',
+    )
+
+    const surfaces = container.querySelectorAll('[data-slot="floating-surface"]')
+    expect(surfaces).toHaveLength(2)
+    for (const surface of surfaces) {
+      // The surface keeps its own look, and nothing of a place: the stack is the one that places.
+      expect(surface).toHaveClass('shadow-lg')
+      expect(surface).not.toHaveClass('absolute', 'top-2', 'left-2')
+    }
+  })
+
+  it('runs the surfaces across, and the gap of the spacing scale it is asked for', () => {
+    const { container } = renderWithProviders(
+      <FloatingStack placement="bottom-right" orientation="horizontal" gap="4">
+        <FloatingSurface size="sm">one</FloatingSurface>
+        <FloatingSurface size="sm">two</FloatingSurface>
+      </FloatingStack>,
+    )
+
+    expect(container.querySelector('[data-slot="floating-stack"]')).toHaveClass(
+      'flex-row',
+      'gap-4',
+      'bottom-4',
+      'right-4',
+    )
+  })
+
+  it('places a surface on its own again once it is not inside a stack', () => {
+    const { container } = renderWithProviders(<FloatingSurface size="sm">alone</FloatingSurface>)
+
+    expect(container.querySelector('[data-slot="floating-surface"]')).toHaveClass(
+      'absolute',
+      'bottom-4',
+      'right-4',
+    )
   })
 })
