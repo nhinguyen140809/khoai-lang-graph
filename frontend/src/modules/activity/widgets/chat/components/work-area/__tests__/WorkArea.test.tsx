@@ -1,13 +1,16 @@
 import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { UserActivityChat } from '@/modules/activity/widgets/chat'
 import { projectIds } from '@/mocks/shared/db'
+import { UserActivityChat } from '@/modules/activity/widgets/chat'
 import { ViewProvider } from '@/shared/lib/view'
+import { routerMock, setPathname, setQuery } from '@/test/next-stubs'
 import { renderWithProviders } from '@/test/render'
 import {
   expectNoAccessibilityViolations,
+  expectNoRole,
   expectNoText,
+  expectRole,
   expectText,
   hoverAway,
   hoverOver,
@@ -29,48 +32,63 @@ describe('WorkArea', () => {
 
     await expectText('I want to build an online platform for university students to find mentors.')
     // The stack floats above the island: the rail of the agents, and the status of the run.
-    expect(screen.getByRole('navigation', { name: 'Agents' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Progress' })).toBeInTheDocument()
-    expect(screen.getByRole('textbox', { name: 'Message to the agents' })).toBeInTheDocument()
+    await expectRole('navigation', 'Agents')
+    await expectRole('group', 'Progress')
+    await expectRole('textbox', 'Message to the agents')
 
     const stack = container.querySelector('[data-slot="floating-stack"]')
     expect(stack).toHaveClass('left-2', 'top-2')
     await expectNoAccessibilityViolations()
   })
 
-  it('opens the playground: the island tucks away, the stack holds itself open and names the stage', async () => {
+  it('opens the playground from the button, into the query of the page', async () => {
+    setPathname('/projects/p1')
     renderUserChat()
 
     await pressButton('Open playground')
 
+    // The playground goes into the address, as a step of the history, so that Back leaves it.
+    expect(routerMock.push).toHaveBeenCalledWith('/projects/p1?work=playground', {
+      scroll: false,
+    })
+  })
+
+  it('comes back to the chat from the playground, replacing the address', async () => {
+    setPathname('/projects/p1')
+    setQuery('work=playground')
+    renderUserChat()
+
+    await pressButton('Open chat')
+
+    expect(routerMock.replace).toHaveBeenCalledWith('/projects/p1', { scroll: false })
+  })
+
+  it('in the playground: the island tucks away, the stack holds itself open and names the stage', async () => {
+    setQuery('work=playground')
+    renderUserChat()
+
     // The island is gone, and with it the chat it held.
-    await expectNoText('I want to build an online platform for university students to find mentors.')
-    expect(screen.getByRole('button', { name: 'Open chat' })).toBeInTheDocument()
+    expectNoText('I want to build an online platform for university students to find mentors.')
+    await expectRole('button', 'Open chat')
     // The run waits at the review of the analysis, and says so under its bar of stages.
     await expectText('Reviewing the analysis, Waiting for you')
     // Every agent of the two workflows is in the rail, the one that answers a message about the
     // app after a line of its own.
-    expect(screen.getAllByRole('button', { name: 'Planner' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Interviewer' }).length).toBeGreaterThan(0)
-    expect(screen.getAllByRole('button', { name: 'Assistant' }).length).toBeGreaterThan(0)
+    expect((await screen.findAllByRole('button', { name: 'Planner' })).length).toBeGreaterThan(0)
+    expect((await screen.findAllByRole('button', { name: 'Interviewer' })).length).toBeGreaterThan(
+      0,
+    )
+    expect((await screen.findAllByRole('button', { name: 'Assistant' })).length).toBeGreaterThan(0)
     // The agent of the stage the run is at is the one pressed in the rail; a review stage has no
     // agent of its own, so the analyst whose work is under review stands in.
-    expect(screen.getAllByRole('button', { name: 'Analyst', pressed: true }).length).toBeGreaterThan(0)
-  })
-
-  it('comes back to the chat from the playground', async () => {
-    renderUserChat()
-
-    await pressButton('Open playground')
-    await expectText('Reviewing the analysis, Waiting for you')
-    await pressButton('Open chat')
-
-    await expectText('I want to build an online platform for university students to find mentors.')
+    expect(
+      (await screen.findAllByRole('button', { name: 'Analyst', pressed: true })).length,
+    ).toBeGreaterThan(0)
   })
 
   it('opens the card of an agent on a rest over its face, and keeps what the user chose for it', async () => {
+    setQuery('work=playground')
     renderUserChat()
-    await pressButton('Open playground')
 
     const planner = await screen.findByRole('button', { name: 'Planner' })
     await hoverOver(planner)
@@ -88,27 +106,27 @@ describe('WorkArea', () => {
     await pressButton('Medium')
     await pressButton('Apply')
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Planner' })).not.toBeInTheDocument()
+      expectNoRole('dialog', 'Planner')
     })
 
     // What was chosen comes back when the card opens again.
     await hoverOver(planner)
     const again = await screen.findByRole('dialog', { name: 'Planner' })
-    expect(withinCard(again, 'Claude Haiku 5')).toHaveAttribute('aria-pressed', 'true')
-    expect(withinCard(again, 'Medium')).toHaveAttribute('aria-pressed', 'true')
+    expect(chipOf(again, 'Claude Haiku 5')).toHaveAttribute('aria-pressed', 'true')
+    expect(chipOf(again, 'Medium')).toHaveAttribute('aria-pressed', 'true')
 
     // The card closes a moment after the pointer has left it.
     await hoverAway(planner)
     await waitFor(() => {
-      expect(screen.queryByRole('dialog', { name: 'Planner' })).not.toBeInTheDocument()
+      expectNoRole('dialog', 'Planner')
     })
   })
 })
 
 /** The chip of the card with this text, among the chips of its fields. */
-function withinCard(card: HTMLElement, text: string) {
+function chipOf(card: HTMLElement, text: string) {
   const chip = [...card.querySelectorAll('button')].find((button) =>
-    button.textContent?.includes(text),
+    button.textContent.includes(text),
   )
   expect(chip, `the chip ${text} of the card`).toBeDefined()
   return chip as HTMLElement

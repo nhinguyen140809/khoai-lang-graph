@@ -103,13 +103,13 @@ The first piece of phase 3, landed: the main region of the user view over the ba
 | The island | The messages of the chat in a `frost` island of their own, `m-2` inside the region; it tucks away while the playground is open |
 | The floating prompt | The prompt of the chat at the bottom center of the region, in a strip that passes the pointer on outside the prompt; what waits above it (a pending review) floats with it |
 | The stack | A `FloatingStack` at the top left, under the bar of the desk: the `RunStatusCard` above, the `AgentRail` under it |
-| The mode | `chat` or `playground`, held by the `WorkArea` and read through `useWorkMode`; the button under the prompt turns it over |
+| The mode | `chat` or `playground`, named by the query of the page (`?work=playground`), read through `useWorkMode`; the button under the prompt turns it over |
 
-The name answers "what is this region": it is where the work of the project happens, whichever mode it is in. The config answers "how do the parts learn the mode": a context the area provides, so the button under the prompt and the parts of the area read one source, with no prop drilling and no widget-to-widget import; the mode lives in the page and does not outlive it.
+The name answers "what is this region": it is where the work of the project happens, whichever mode it is in. The config answers "how do the parts learn the mode": the address of the page names it, as it names what the reader shows, so a reload or a shared link keeps the mode and Back leaves the playground; every part reads the same address through `useWorkMode`, with no provider to place and no store to own the state. Opening the playground adds a step to the history, as opening the reader does; coming back replaces the address.
 
 Rules of the area:
 
-- The stack is always mounted; each of its parts has one closed form and one open form, and moves between them by an animated size. The closed form opens on a pointer rest (`group-hover`); the playground mode pins it open (`data-expanded`).
+- The stack is always mounted; each of its parts is one component whose layout its owner names: the area reads the mode once and hands each part `isPinned`, and the part stays the same component between its closed and open forms, with no twin kept hidden for the other form. The closed form opens on a pointer rest (`group-hover`); the pin holds it open (`data-expanded`).
 - The status card is the bar of stages, moved from under the prompt; closed it is narrow (`w-40`, one line of segments), open it widens (`w-72`) and a line comes in under the bar naming the stage the run is at, with the status of the stage in its color. No per-segment tooltip here: the line says what the run is at.
 - The rail, closed, shows one face: the agent at work now. A review stage has no agent of its own, so the agent of the stage before it, whose work is under review, stands in. Open, it lists every agent of the two workflows (requirements first, the assistance that answers a message about the app after a line), at a fixed length, in a `ScrollArea`.
 - The card of an agent opens after a rest on its face (300ms), stays while the pointer is on it, and closes a moment after the pointer has left (150ms); a click opens it at once. It is laid out as the filters of a list are (legend, chips, Clear, Apply). The model is one of the catalog that serves the role; the effort is a sketch, for no endpoint takes it yet.
@@ -123,5 +123,4 @@ Rules of the area:
 - The exact alpha and blur values of the glass of each view, to be tuned on the bench of phase 1 and in the playground of phase 3.
 - Whether the developer view ever takes glass beyond the thin bars of phase 5.
 - What the playground itself shows on the stage of the area (the agent faces are the plan) once the island tucks away; the mascot of the 404 is a cousin of it.
-- Whether the work mode goes to the address, so that Back leaves the playground, instead of living only in the page.
 - The model and the effort of an agent: the rail keeps the choice, for no endpoint stores it yet. The model settings endpoint takes a model per agent role; no endpoint takes an effort, and whether an effort is offered per model, per provider, or not at all is not decided (the catalog says nothing about it).

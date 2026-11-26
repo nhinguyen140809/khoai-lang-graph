@@ -1,6 +1,7 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { cn } from 'cn'
+import { Fragment, useRef, useState } from 'react'
 
 import type { Run } from '@/modules/run/entities'
 import { AnimatedSize } from '@/shared/components/animation'
@@ -11,7 +12,6 @@ import { Popover, PopoverTrigger } from '@/shared/components/ui/popover'
 import { ScrollArea } from '@/shared/components/ui/scroll-area'
 
 import { useCurrentWorkAgent, useWorkAgents } from '../hooks/useWorkAgents'
-import { useWorkMode } from '../hooks/useWorkMode'
 import { agentCardCloseMs, agentCardOpenMs, workAreaMessages } from '../work-area.constants'
 import type { WorkAgent, WorkAgentChoice } from '../work-area.types'
 import { AgentCard } from './AgentCard'
@@ -19,27 +19,33 @@ import { AgentCard } from './AgentCard'
 /** What an agent the user has not chosen for runs on: the default of the server, at its own effort. */
 const noChoice: WorkAgentChoice = { model: null, effort: null }
 
+interface AgentRailProps {
+  run: Run | null
+  projectId: string
+  /** The area holds the rail open, as the playground does; on its own it opens on a pointer over it. */
+  isPinned: boolean
+}
+
 /**
  * The rail of the agents of the workflows, at the top left of the work area under the status of the
- * run. Closed, it is one face, the agent at work now; a pointer over it, or the playground mode,
- * opens the whole rail: every agent of the two workflows in a column that keeps its own length and
- * scrolls, the requirements workflow first and the one that answers a message about the app after.
- * A pointer over a face opens its card, where the user chooses the model it runs on and how hard
- * it thinks.
+ * run. Closed, it is one face, the agent at work now; a pointer over it, or the area holding it
+ * open, widens it into every agent of the two workflows, the requirements workflow first and the
+ * one that answers a message about the app after a line, in a column that keeps its own length and
+ * scrolls. A pointer over a face opens its card, where the user chooses the model it runs on and
+ * how hard it thinks.
  */
-export function AgentRail({ run, projectId }: { run: Run | null; projectId: string }) {
-  const { mode } = useWorkMode()
+export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
   const agents = useWorkAgents()
   const current = useCurrentWorkAgent(run, projectId, agents)
   // What the user has chosen for each agent, which no endpoint stores yet, so the rail keeps it.
   const [choices, setChoices] = useState<Record<string, WorkAgentChoice>>({})
+  const [isHovered, setIsHovered] = useState(false)
+  const isExpanded = isPinned || isHovered
 
   if (agents.main.length === 0 && agents.assistance.length === 0) return null
 
-  const choiceOf = (role: string) => choices[role] ?? noChoice
-  const choose = (role: string, choice: WorkAgentChoice) => {
-    setChoices((before) => ({ ...before, [role]: choice }))
-  }
+  const closed = current === undefined ? [] : [current]
+  const shown = isExpanded ? [...agents.main, ...agents.assistance] : closed
 
   return (
     <FloatingSurface
@@ -48,58 +54,35 @@ export function AgentRail({ run, projectId }: { run: Run | null; projectId: stri
       material="mist"
       size="none"
       className="group rounded-lg p-1.5"
-      {...(mode === 'playground' ? { 'data-expanded': true } : {})}
+      onPointerEnter={() => {
+        setIsHovered(true)
+      }}
+      onPointerLeave={() => {
+        setIsHovered(false)
+      }}
     >
       <AnimatedSize>
-        <div className="flex flex-col items-center gap-1">
-          {/* The agent at work now, the only face while the rail is closed. */}
-          <div className="group-hover:hidden group-data-[expanded]:hidden">
-            {current !== undefined && (
-              <AgentButton
-                agent={current}
-                isActive
-                choice={choiceOf(current.role)}
-                onApply={(choice) => {
-                  choose(current.role, choice)
-                }}
-              />
-            )}
-          </div>
-          {/* Every agent of the two workflows, in a column that keeps its own length and scrolls. */}
-          <div className="hidden group-hover:block group-data-[expanded]:block">
-            <ScrollArea className="h-72">
-              <div className="flex flex-col items-center gap-1">
-                {agents.main.map((agent) => (
-                  <AgentButton
-                    key={agent.role}
-                    agent={agent}
-                    isActive={agent.role === current?.role}
-                    choice={choiceOf(agent.role)}
-                    onApply={(choice) => {
-                      choose(agent.role, choice)
-                    }}
-                  />
-                ))}
-                {agents.assistance.length > 0 && (
-                  // The agents of the two workflows, apart by a line: the ones that work on the
-                  // project above, the one that answers a message about the app under.
+        <ScrollArea className={cn(isExpanded && 'h-72')}>
+          <div className="flex flex-col items-center gap-1">
+            {shown.map((agent) => (
+              <Fragment key={agent.role}>
+                {/* The agents of the two workflows sit apart by a line: the ones that work on the
+                    project above, the one that answers a message about the app under. */}
+                {agent === agents.assistance[0] && (
                   <span aria-hidden className="my-2 h-px w-6 bg-foreground/15" />
                 )}
-                {agents.assistance.map((agent) => (
-                  <AgentButton
-                    key={agent.role}
-                    agent={agent}
-                    isActive={agent.role === current?.role}
-                    choice={choiceOf(agent.role)}
-                    onApply={(choice) => {
-                      choose(agent.role, choice)
-                    }}
-                  />
-                ))}
-              </div>
-            </ScrollArea>
+                <AgentButton
+                  agent={agent}
+                  isActive={agent.role === current?.role}
+                  choice={choices[agent.role] ?? noChoice}
+                  onApply={(choice) => {
+                    setChoices((before) => ({ ...before, [agent.role]: choice }))
+                  }}
+                />
+              </Fragment>
+            ))}
           </div>
-        </div>
+        </ScrollArea>
       </AnimatedSize>
     </FloatingSurface>
   )
@@ -122,7 +105,7 @@ const faceForms = {
 /**
  * The face of one agent of the rail. A pointer that rests on the face opens its card, and the card
  * stays while the pointer is on it, wherever it came from; it closes a moment after the pointer has
- * left. A click opens the card at once, for a touch, and the keyboard opens it with the trigger
+ * left. A click opens the card at once, for a touch, and so does the keyboard with the trigger
  * itself.
  */
 function AgentButton({ agent, isActive = false, choice, onApply }: AgentButtonProps) {

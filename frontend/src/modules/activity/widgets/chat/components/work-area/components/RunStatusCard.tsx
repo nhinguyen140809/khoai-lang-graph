@@ -16,7 +16,13 @@ import { FloatingSurface } from '@/shared/components/ui/floating-surface'
 import { SegmentedProgress, SegmentedProgressItem } from '@/shared/components/ui/segmented-progress'
 
 import { workAreaMessages } from '../work-area.constants'
-import { useWorkMode } from '../hooks/useWorkMode'
+
+interface RunStatusCardProps {
+  run: Run | null
+  projectId: string
+  /** The area holds the card open, as the playground does; on its own it opens on a pointer over it. */
+  isPinned: boolean
+}
 
 /** What the card takes in each of its forms: the surface follows the size of the form, and the card says on itself which form it is in. */
 const cardForms = {
@@ -27,19 +33,18 @@ const cardForms = {
 /**
  * The status of the run in the stack: the bar of one segment for each stage of the workflow, and,
  * under it, the stage the run is at with its status in its color. The card is narrow and the line
- * is away while nothing points at it; a pointer over the card, or the playground mode, widens it
- * and brings the line in, over the size the card holds: the surface takes the size of the form it
- * is in, small while closed, with its radius and padding following. It shows nothing until the
- * stages load.
+ * is away while nothing points at it; a pointer over the card, or the area holding it open,
+ * widens it and brings the line in, over the size the card holds: the surface takes the size of
+ * the form it is in, small while closed, with its radius and padding following. It shows nothing
+ * until the stages load.
  */
-export function RunStatusCard({ run, projectId }: { run: Run | null; projectId: string }) {
-  const { mode } = useWorkMode()
+export function RunStatusCard({ run, projectId, isPinned }: RunStatusCardProps) {
   const progress = useStageProgress(run, projectId)
   const stages = progress.state === 'success' ? progress.stages : []
   const current = stageNowOf(stages)
   const look = useStageStatusLook(current?.status ?? 'not_started')
   const [isHovered, setIsHovered] = useState(false)
-  const form = cardForms[mode === 'playground' || isHovered ? 'expanded' : 'closed']
+  const form = cardForms[isPinned || isHovered ? 'expanded' : 'closed']
   if (current === undefined) return null
 
   return (

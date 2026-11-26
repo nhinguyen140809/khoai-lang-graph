@@ -6,6 +6,7 @@ import type { DocumentEntry } from '@/modules/documents/entities'
 import {
   isSameView,
   readerAddress,
+  readerClosedAddress,
   readerViewOf,
   viewOfEntry,
   viewOfThumbnail,
@@ -26,7 +27,26 @@ describe('isSameView', () => {
 
 describe('readerAddress', () => {
   it.each(addressCases)('opens the reader on $name', ({ view, address }) => {
-    expect(readerAddress('/projects/p1', view)).toBe(address)
+    expect(readerAddress('/projects/p1', view, new URLSearchParams())).toBe(address)
+  })
+
+  it('keeps the query of the page that the reader does not own', () => {
+    const query = new URLSearchParams('work=playground&entry=e9')
+    const address = readerAddress('/projects/p1', { kind: 'documents' }, query)
+    expect(address).toBe('/projects/p1?work=playground&entry=e9&reader=documents')
+  })
+
+  it('takes the parameters of the reader it shows before, for the view it opens now', () => {
+    const query = new URLSearchParams('work=playground&reader=documents&folder=overview')
+    const address = readerAddress('/projects/p1', { kind: 'document', artifactId: 'a1' }, query)
+    expect(address).toBe('/projects/p1?work=playground&document=a1')
+  })
+})
+
+describe('readerClosedAddress', () => {
+  it('takes every parameter of the reader and keeps the rest of the query', () => {
+    const query = new URLSearchParams('work=playground&reader=documents&entry=e9')
+    expect(readerClosedAddress('/projects/p1', query)).toBe('/projects/p1?work=playground&entry=e9')
   })
 })
 

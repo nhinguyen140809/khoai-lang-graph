@@ -17,7 +17,12 @@ export const RouteParam = {
   Reader: 'reader',
   /** The entry of the chat of the activity that the page scrolls to and marks. */
   Entry: 'entry',
+  /** The mode of the work area of the chat of a project: `playground` opens it, and no value is the chat. */
+  Work: 'work',
 } as const
 
 /** The name of a query parameter of a page, as `RouteParam` lists them. */
 export type RouteParamName = (typeof RouteParam)[keyof typeof RouteParam]
+
+/** The two layouts of the work area of a page: the chat with its island, or the playground with the stack pinned open. */
+export type WorkMode = 'chat' | 'playground'
