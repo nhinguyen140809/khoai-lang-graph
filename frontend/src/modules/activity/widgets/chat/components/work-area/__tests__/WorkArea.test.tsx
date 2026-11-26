@@ -1,20 +1,26 @@
 import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { server } from '@/mocks/msw-server.setup'
 import { projectIds } from '@/mocks/shared/db'
 import { UserActivityChat } from '@/modules/activity/widgets/chat'
+import { apiEndpoints } from '@/shared/api/endpoints'
+import { HttpMethod } from '@/shared/api/http'
 import { ViewProvider } from '@/shared/lib/view'
+import { serverErrorOn } from '@/test/msw'
 import { routerMock, setPathname, setQuery } from '@/test/next-stubs'
 import { renderWithProviders } from '@/test/render'
 import {
+  expectAttribute,
   expectNoAccessibilityViolations,
   expectNoRole,
   expectNoText,
   expectRole,
   expectText,
-  hoverAway,
   hoverOver,
+  press,
   pressButton,
+  pressKeys,
   spyOnToast,
 } from '@/test/steps'
 
@@ -90,7 +96,7 @@ describe('WorkArea', () => {
     ).toBeGreaterThan(0)
   })
 
-  it('opens the card of an agent on a rest over its face, and saves the model chosen for it', async () => {
+  it('opens the menu of an agent on a rest over its face, and saves the model chosen for it', async () => {
     const saved = spyOnToast('success')
     setQuery('work=playground')
     renderUserChat()
@@ -98,56 +104,64 @@ describe('WorkArea', () => {
     const planner = await screen.findByRole('button', { name: 'Planner' })
     await hoverOver(planner)
 
-    // The card names the agent, the stage it works in, and the models of the catalog that serve
-    // its role, with the default of the server among them.
-    const card = await screen.findByRole('dialog', { name: 'Planner' })
+    // The menu names the agent with the stage it works in, and an entry for each thing the user
+    // chooses, which shows the choice of now beside it.
+    const menu = await screen.findByRole('menu', { name: 'Planner' })
     await waitFor(() => {
-      expect(card).toHaveTextContent('Works in Planning the interviews')
+      expect(menu).toHaveTextContent('Planning the interviews')
     })
-    expect(card).toHaveTextContent('Server default')
-    expect(card).toHaveTextContent('Claude Haiku 5')
+    expect(menu).toHaveTextContent('Effort')
 
-    // The model saves with Apply, and what was saved comes back when the card opens again.
-    await pressButton('Claude Haiku 5')
-    await pressButton('Medium')
-    await pressButton('Apply')
-    await waitFor(() => {
-      expectNoRole('dialog', 'Planner')
-    })
+    // The model opens its values beside it, and a choice applies at once.
+    await press(await screen.findByRole('menuitem', { name: /Model/ }))
+    await expectRole('menuitemradio', 'Claude Haiku 5')
+    await press(await screen.findByRole('menuitemradio', { name: 'Claude Haiku 5' }))
     await waitFor(() => {
       expect(saved).toHaveBeenCalledWith('Model saved.')
     })
 
-    await hoverOver(planner)
-    const again = await screen.findByRole('dialog', { name: 'Planner' })
-    expect(chipOf(again, 'Claude Haiku 5')).toHaveAttribute('aria-pressed', 'true')
-    expect(chipOf(again, 'Medium')).toHaveAttribute('aria-pressed', 'true')
-
-    // The card closes a moment after the pointer has left it.
-    await hoverAway(planner)
+    // The menu stays after the choice, as the filters of the side list do: the other field may
+    // be set in the same visit, and the choice shows beside its entry.
     await waitFor(() => {
-      expectNoRole('dialog', 'Planner')
+      expect(menu).toHaveTextContent('Claude Haiku 5')
+    })
+
+    // The menu goes with the Escape key, as menus do: while it is open, the rail under it takes
+    // no pointer, so the closing of the pointer is the keyboard's to say.
+    await pressKeys('{Escape}')
+    await waitFor(() => {
+      expectNoRole('menu', 'Planner')
     })
   })
 
-  it('opens the card with the model the settings of the user name for the agent', async () => {
+  it('says in the menu that the models could not load, with a way to try again', async () => {
+    server.use(serverErrorOn(HttpMethod.Get, apiEndpoints.modelSettings.path()))
+    setQuery('work=playground')
+    renderUserChat()
+
+    await hoverOver(await screen.findByRole('button', { name: 'Analyst' }))
+    const menu = await screen.findByRole('menu', { name: 'Analyst' })
+    await waitFor(() => {
+      expect(menu).toHaveTextContent('Unavailable')
+    })
+    await press(await screen.findByRole('menuitem', { name: /Model/ }))
+
+    await expectText('The models could not be loaded.')
+    await expectRole('menuitem', 'Try again')
+  })
+
+  it('opens the menu with the model the settings of the user name for the agent', async () => {
     setQuery('work=playground')
     renderUserChat()
 
     // The mock settings name the model of the analyst.
     const analyst = await screen.findByRole('button', { name: 'Analyst' })
     await hoverOver(analyst)
+    await screen.findByRole('menu', { name: 'Analyst' })
 
-    const card = await screen.findByRole('dialog', { name: 'Analyst' })
-    expect(chipOf(card, 'Claude Opus 5')).toHaveAttribute('aria-pressed', 'true')
+    await press(await screen.findByRole('menuitem', { name: /Model/ }))
+    await waitFor(() => {
+      expectAttribute('menuitemradio', 'Claude Opus 5', 'aria-checked', 'true')
+    })
   })
 })
-
-/** The chip of the card with this text, among the chips of its fields. */
-function chipOf(card: HTMLElement, text: string) {
-  const chip = [...card.querySelectorAll('button')].find((button) =>
-    button.textContent.includes(text),
-  )
-  expect(chip, `the chip ${text} of the card`).toBeDefined()
-  return chip as HTMLElement
-}
