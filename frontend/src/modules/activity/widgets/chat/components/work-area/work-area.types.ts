@@ -15,11 +15,3 @@ export interface WorkAgents {
   main: readonly WorkAgent[]
   assistance: readonly WorkAgent[]
 }
-
-/** What the user chose for an agent of the rail, which no endpoint stores yet. */
-export interface WorkAgentChoice {
-  /** The id of a model of the catalog; null for the default of the server. */
-  model: string | null
-  /** How hard the agent thinks; null when the model decides. */
-  effort: string | null
-}

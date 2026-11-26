@@ -13,11 +13,8 @@ import { ScrollArea } from '@/shared/components/ui/scroll-area'
 
 import { useCurrentWorkAgent, useWorkAgents } from '../hooks/useWorkAgents'
 import { agentCardCloseMs, agentCardOpenMs, workAreaMessages } from '../work-area.constants'
-import type { WorkAgent, WorkAgentChoice } from '../work-area.types'
+import type { WorkAgent } from '../work-area.types'
 import { AgentCard } from './AgentCard'
-
-/** What an agent the user has not chosen for runs on: the default of the server, at its own effort. */
-const noChoice: WorkAgentChoice = { model: null, effort: null }
 
 interface AgentRailProps {
   run: Run | null
@@ -37,8 +34,9 @@ interface AgentRailProps {
 export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
   const agents = useWorkAgents()
   const current = useCurrentWorkAgent(run, projectId, agents)
-  // What the user has chosen for each agent, which no endpoint stores yet, so the rail keeps it.
-  const [choices, setChoices] = useState<Record<string, WorkAgentChoice>>({})
+  // How hard an agent thinks, which the user chose for it; no endpoint takes it yet, so the rail
+  // keeps it while the page is open.
+  const [efforts, setEfforts] = useState<Record<string, string | null>>({})
   const [isHovered, setIsHovered] = useState(false)
   const isExpanded = isPinned || isHovered
 
@@ -74,9 +72,9 @@ export function AgentRail({ run, projectId, isPinned }: AgentRailProps) {
                 <AgentButton
                   agent={agent}
                   isActive={agent.role === current?.role}
-                  choice={choices[agent.role] ?? noChoice}
-                  onApply={(choice) => {
-                    setChoices((before) => ({ ...before, [agent.role]: choice }))
+                  effort={efforts[agent.role] ?? null}
+                  onChooseEffort={(effort) => {
+                    setEfforts((before) => ({ ...before, [agent.role]: effort }))
                   }}
                 />
               </Fragment>
@@ -92,8 +90,8 @@ interface AgentButtonProps {
   agent: WorkAgent
   /** The agent at work now, which the rail marks while it is open. */
   isActive?: boolean
-  choice: WorkAgentChoice
-  onApply: (choice: WorkAgentChoice) => void
+  effort: string | null
+  onChooseEffort: (effort: string | null) => void
 }
 
 /** How the face of an agent shows by its state: the agent at work now stands out from the rest. */
@@ -108,7 +106,7 @@ const faceForms = {
  * left. A click opens the card at once, for a touch, and so does the keyboard with the trigger
  * itself.
  */
-function AgentButton({ agent, isActive = false, choice, onApply }: AgentButtonProps) {
+function AgentButton({ agent, isActive = false, effort, onChooseEffort }: AgentButtonProps) {
   const form = faceForms[isActive ? 'active' : 'idle']
   const [isOpen, setOpen] = useState(false)
   const openTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -156,8 +154,8 @@ function AgentButton({ agent, isActive = false, choice, onApply }: AgentButtonPr
       {/* The pointer over the card holds it open, wherever it came from; leaving it lets it close. */}
       <AgentCard
         agent={agent}
-        choice={choice}
-        onApply={onApply}
+        effort={effort}
+        onChooseEffort={onChooseEffort}
         onClose={closeNow}
         onPointerEnter={clearTimers}
         onPointerLeave={depart}

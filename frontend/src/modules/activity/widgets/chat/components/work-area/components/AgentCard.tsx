@@ -2,7 +2,8 @@
 
 import { type ComponentProps, useState } from 'react'
 
-import { useModels } from '@/modules/llm-model/entities'
+import { useModels, useModelSettings } from '@/modules/llm-model/entities'
+import { useChooseModel } from '@/modules/llm-model/features/choose-model'
 import { AgentFace } from '@/shared/components/face'
 import { FilterChip } from '@/shared/components/filter'
 import { Button } from '@/shared/components/ui/button'
@@ -14,16 +15,16 @@ import {
 } from '@/shared/components/ui/popover'
 
 import { workAreaMessages, workEffortLabels, workEfforts } from '../work-area.constants'
-import type { WorkAgent, WorkAgentChoice } from '../work-area.types'
+import type { WorkAgent } from '../work-area.types'
 
 interface AgentCardProps {
   /** The agent of the rail the card is about. */
   agent: WorkAgent
-  /** What the user has chosen for the agent, which the card starts from. */
-  choice: WorkAgentChoice
-  /** Takes what the user chose for the agent; nothing stores it yet, so the rail keeps it. */
-  onApply: (choice: WorkAgentChoice) => void
-  /** Closes the card, which is what Apply does besides taking the choice. */
+  /** How hard the agent thinks, which the user chose for it and the rail keeps, for no endpoint takes it yet. */
+  effort: string | null
+  /** Takes the effort the user chose for the agent. */
+  onChooseEffort: (effort: string | null) => void
+  /** Closes the card, which is what Apply does besides taking the choices. */
   onClose: () => void
   /** The pointer on the card holds it open, and leaving it lets it close; the well of the card passes both. */
   onPointerEnter?: ComponentProps<typeof PopoverContent>['onPointerEnter']
@@ -32,23 +33,32 @@ interface AgentCardProps {
 
 /**
  * The card of one agent of the rail, laid out as the filters of a list are: the agent with the
- * stage it works in, and under it a row of chips for each thing the user chooses, the model it
- * runs on and how hard it thinks. The model is one of the catalog that serves the role; the effort
- * is for now a sketch, for no endpoint takes it yet, and the server may not take it for every
- * model. What is chosen applies with Apply and comes back when the card opens again.
+ * stage it works in, and under it a row of chips for each thing the user chooses. The model, which
+ * the settings of the user name for the role, is one of the catalog that serves it, or the model of
+ * the server; choosing it saves with Apply. The effort is for now a sketch, for no endpoint takes
+ * it, and the server may not take it for every model.
  */
 export function AgentCard({
   agent,
-  choice,
-  onApply,
+  effort,
+  onChooseEffort,
   onClose,
   onPointerEnter,
   onPointerLeave,
 }: AgentCardProps) {
+  const settings = useModelSettings()
   const models = useModels()
-  const allowed = (models.data ?? []).filter((model) => model.allowed_roles.includes(agent.role))
-  const [draft, setDraft] = useState<WorkAgentChoice>(choice)
-  const hasNothingToClear = draft.model === null && draft.effort === null
+  const chooseModel = useChooseModel()
+  const currentModel =
+    settings.data?.find((setting) => setting.agent_role === agent.role)?.model_id ?? null
+  const allowed = (models.data ?? []).filter((entry) => entry.allowed_roles.includes(agent.role))
+  // What the user points at, before Apply takes it; untouched, it follows the setting as it loads.
+  // The effort follows the sketch the rail keeps until the user changes it here.
+  const [draftModel, setDraftModel] = useState<string | null | undefined>(undefined)
+  const [draftEffort, setDraftEffort] = useState<string | undefined>(undefined)
+  const model = draftModel ?? currentModel
+  const nextEffort = draftEffort ?? effort
+  const hasNothingToClear = model === currentModel && nextEffort === effort
 
   return (
     <PopoverContent
@@ -69,8 +79,14 @@ export function AgentCard({
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          onApply(draft)
-          onClose()
+          // The model saves only when it changed; the effort stays with the rail either way, and
+          // the card closes when the save has landed, so a failure leaves it open to try again.
+          onChooseEffort(nextEffort)
+          if (model === currentModel) {
+            onClose()
+            return
+          }
+          chooseModel.mutate({ role: agent.role, modelId: model }, { onSuccess: onClose })
         }}
       >
         <div className="flex flex-col gap-4 p-4">
@@ -78,22 +94,22 @@ export function AgentCard({
             <legend className="mb-2 text-sm font-semibold">{workAreaMessages.model}</legend>
             <div className="flex flex-wrap gap-2">
               <FilterChip
-                pressed={draft.model === null}
+                pressed={model === null}
                 onClick={() => {
-                  setDraft((before) => ({ ...before, model: null }))
+                  setDraftModel(null)
                 }}
               >
                 {workAreaMessages.serverDefault}
               </FilterChip>
-              {allowed.map((model) => (
+              {allowed.map((entry) => (
                 <FilterChip
-                  key={model.model_id}
-                  pressed={draft.model === model.model_id}
+                  key={entry.model_id}
+                  pressed={model === entry.model_id}
                   onClick={() => {
-                    setDraft((before) => ({ ...before, model: model.model_id }))
+                    setDraftModel(entry.model_id)
                   }}
                 >
-                  {model.display_name}
+                  {entry.display_name}
                 </FilterChip>
               ))}
             </div>
@@ -101,15 +117,15 @@ export function AgentCard({
           <fieldset>
             <legend className="mb-2 text-sm font-semibold">{workAreaMessages.effort}</legend>
             <div className="flex flex-wrap gap-2">
-              {workEfforts.map((effort) => (
+              {workEfforts.map((level) => (
                 <FilterChip
-                  key={effort}
-                  pressed={draft.effort === effort}
+                  key={level}
+                  pressed={nextEffort === level}
                   onClick={() => {
-                    setDraft((before) => ({ ...before, effort }))
+                    setDraftEffort(level)
                   }}
                 >
-                  {workEffortLabels[effort]}
+                  {workEffortLabels[level]}
                 </FilterChip>
               ))}
             </div>
@@ -123,12 +139,15 @@ export function AgentCard({
             className="h-auto px-0 text-muted-foreground hover:text-foreground"
             disabled={hasNothingToClear}
             onClick={() => {
-              setDraft({ model: null, effort: null })
+              setDraftModel(undefined)
+              setDraftEffort(undefined)
             }}
           >
             {workAreaMessages.clear}
           </Button>
-          <Button type="submit">{workAreaMessages.apply}</Button>
+          <Button type="submit" disabled={chooseModel.isPending}>
+            {workAreaMessages.apply}
+          </Button>
         </div>
       </form>
     </PopoverContent>

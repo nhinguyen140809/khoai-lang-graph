@@ -15,6 +15,7 @@ import {
   hoverAway,
   hoverOver,
   pressButton,
+  spyOnToast,
 } from '@/test/steps'
 
 /** The chat of a project, as the user view draws it: inside the work area. */
@@ -86,7 +87,8 @@ describe('WorkArea', () => {
     ).toBeGreaterThan(0)
   })
 
-  it('opens the card of an agent on a rest over its face, and keeps what the user chose for it', async () => {
+  it('opens the card of an agent on a rest over its face, and saves the model chosen for it', async () => {
+    const saved = spyOnToast('success')
     setQuery('work=playground')
     renderUserChat()
 
@@ -102,14 +104,17 @@ describe('WorkArea', () => {
     expect(card).toHaveTextContent('Server default')
     expect(card).toHaveTextContent('Claude Haiku 5')
 
+    // The model saves with Apply, and what was saved comes back when the card opens again.
     await pressButton('Claude Haiku 5')
     await pressButton('Medium')
     await pressButton('Apply')
     await waitFor(() => {
       expectNoRole('dialog', 'Planner')
     })
+    await waitFor(() => {
+      expect(saved).toHaveBeenCalledWith('Model saved.')
+    })
 
-    // What was chosen comes back when the card opens again.
     await hoverOver(planner)
     const again = await screen.findByRole('dialog', { name: 'Planner' })
     expect(chipOf(again, 'Claude Haiku 5')).toHaveAttribute('aria-pressed', 'true')
@@ -120,6 +125,18 @@ describe('WorkArea', () => {
     await waitFor(() => {
       expectNoRole('dialog', 'Planner')
     })
+  })
+
+  it('opens the card with the model the settings of the user name for the agent', async () => {
+    setQuery('work=playground')
+    renderUserChat()
+
+    // The mock settings name the model of the analyst.
+    const analyst = await screen.findByRole('button', { name: 'Analyst' })
+    await hoverOver(analyst)
+
+    const card = await screen.findByRole('dialog', { name: 'Analyst' })
+    expect(chipOf(card, 'Claude Opus 5')).toHaveAttribute('aria-pressed', 'true')
   })
 })
 

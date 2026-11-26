@@ -112,9 +112,9 @@ Rules of the area:
 - The stack is always mounted; each of its parts is one component whose layout its owner names: the area reads the mode once and hands each part `isPinned`, and the part stays the same component between its closed and open forms, with no twin kept hidden for the other form. The closed form opens on a pointer rest (`group-hover`); the pin holds it open (`data-expanded`).
 - The status card is the bar of stages, moved from under the prompt; closed it is narrow (`w-40`, one line of segments), open it widens (`w-72`) and a line comes in under the bar naming the stage the run is at, with the status of the stage in its color. No per-segment tooltip here: the line says what the run is at.
 - The rail, closed, shows one face: the agent at work now. A review stage has no agent of its own, so the agent of the stage before it, whose work is under review, stands in. Open, it lists every agent of the two workflows (requirements first, the assistance that answers a message about the app after a line), at a fixed length, in a `ScrollArea`.
-- The card of an agent opens after a rest on its face (300ms), stays while the pointer is on it, and closes a moment after the pointer has left (150ms); a click opens it at once. It is laid out as the filters of a list are (legend, chips, Clear, Apply). The model is one of the catalog that serves the role; the effort is a sketch, for no endpoint takes it yet.
+- The card of an agent opens after a rest on its face (300ms), stays while the pointer is on it, and closes a moment after the pointer has left (150ms); a click opens it at once. It is laid out as the filters of a list are (legend, chips, Clear, Apply). The model is one of the catalog that serves the role, and Apply saves it as the model setting of that agent role; the effort is a sketch that the rail keeps, for no endpoint takes it yet.
 - The prompt floats over the island, so the scroller of the messages leaves it room to be read (`pb-28` at its end).
-- The code lives inside the chat widget of the activity module, for a widget never imports another widget; `WorkArea`, `WorkStack`, `RunStatusCard`, `AgentRail` and the open-work button sit under `widgets/chat/components/work-area/`.
+- The code lives inside the chat widget of the activity module, for a widget never imports another widget; `WorkArea`, `WorkStack`, `RunStatusCard`, `AgentRail` and the open-work button sit under `widgets/chat/components/work-area/`, and the save of the model of an agent is the `choose-model` feature of the `llm-model` module.
 
 ## 7. Open points
 
@@ -123,4 +123,4 @@ Rules of the area:
 - The exact alpha and blur values of the glass of each view, to be tuned on the bench of phase 1 and in the playground of phase 3.
 - Whether the developer view ever takes glass beyond the thin bars of phase 5.
 - What the playground itself shows on the stage of the area (the agent faces are the plan) once the island tucks away; the mascot of the 404 is a cousin of it.
-- The model and the effort of an agent: the rail keeps the choice, for no endpoint stores it yet. The model settings endpoint takes a model per agent role; no endpoint takes an effort, and whether an effort is offered per model, per provider, or not at all is not decided (the catalog says nothing about it).
+- The effort of an agent: the rail keeps it, for no endpoint takes it. Whether an effort is offered per model, per provider, or not at all is not decided (the catalog says nothing about it), and whether the settings take a temperature from the card is open too.
