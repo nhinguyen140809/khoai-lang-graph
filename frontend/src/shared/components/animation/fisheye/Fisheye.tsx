@@ -1,31 +1,21 @@
 'use client'
 
-import type { ComponentProps, PointerEvent } from 'react'
-import { useRef } from 'react'
-
-import { usePrefersReducedMotion } from '@/shared/lib/viewport'
+import type { ComponentProps } from 'react'
 
 import { fisheyeGrowth, fisheyeRangePx } from './fisheye.constants'
-import { fisheyeScale } from './fisheye.utils'
-
-/** How a fisheye runs: down a column of items, or across a row. */
-type FisheyeAxis = 'vertical' | 'horizontal'
-
-/** How each axis of a fisheye reads: the place of an item along it, and the place of the pointer. */
-const fisheyeAxes = {
-  vertical: {
-    centerOf: (rect: DOMRect) => rect.top + rect.height / 2,
-    focusOf: (event: PointerEvent<HTMLDivElement>) => event.clientY,
-  },
-  horizontal: {
-    centerOf: (rect: DOMRect) => rect.left + rect.width / 2,
-    focusOf: (event: PointerEvent<HTMLDivElement>) => event.clientX,
-  },
-} as const
+import type { FisheyeAxis, FisheyeLift } from './fisheye.types'
+import { useFisheye } from './hooks/useFisheye'
 
 interface FisheyeProps extends ComponentProps<'div'> {
   /** The axis the items run along; down a column by default. */
   axis?: FisheyeAxis
+  /** The side the items lift to as they grow, out over the edge of the rail they sit on; they only grow around their own middle when left out. */
+  lift?: FisheyeLift
+  /**
+   * The item that is held open, named by its `data-fisheye-key`: while one is held, it alone grows
+   * and the rest of the wave rests, so an open menu has one item to sit beside.
+   */
+  heldKey?: string | undefined
   /** How far from the pointer an item still grows, in pixels. */
   range?: number
   /** How much an item grows under the pointer itself, as a share of its size. */
@@ -35,12 +25,17 @@ interface FisheyeProps extends ComponentProps<'div'> {
 /**
  * The magnification of the dock of macOS over a rail of items: each descendant that says
  * `data-fisheye-item` grows with the nearness of the pointer along the axis, and settles back
- * when the pointer leaves. The items keep their places, so the rail keeps its shape; the fisheye
- * itself says nothing of layout, for the rail owns it. Nothing grows when the user asked for less
- * motion.
+ * when the pointer leaves. The items keep their places and their size in the layout, so the rail
+ * holds its shape and the motion is a transform alone, and the items grow past the bounds of the
+ * rail freely; a rail that hugs an edge lifts its items to the side it says, the side of the
+ * content they face. When the pointer rests on the rail, or an item is held by its
+ * `data-fisheye-key`, the wave folds into that one item: it alone keeps its growth. Nothing grows
+ * when the user asked for less motion.
  */
 function Fisheye({
   axis = 'vertical',
+  lift,
+  heldKey,
   range = fisheyeRangePx,
   growth = fisheyeGrowth,
   className,
@@ -48,41 +43,22 @@ function Fisheye({
   onPointerLeave,
   ...props
 }: FisheyeProps) {
-  const ref = useRef<HTMLDivElement>(null)
-  const isReduced = usePrefersReducedMotion()
-  const { centerOf, focusOf } = fisheyeAxes[axis]
-
-  // The scale of every item, from the place of the pointer among them.
-  const scaleItems = (focus: number) => {
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[data-fisheye-item]') ?? [])]
-    // Every place is read before any scale is written, for a read between writes would force the
-    // browser to recalculate the layout once for each item.
-    const scaled = items.map((item) => {
-      const center = centerOf(item.getBoundingClientRect())
-      return { item, scale: fisheyeScale(Math.abs(focus - center), range, growth) }
-    })
-    for (const { item, scale } of scaled) {
-      item.style.setProperty('--fisheye-scale', String(scale))
-    }
-  }
-  const magnify = (event: PointerEvent<HTMLDivElement>) => {
-    if (!isReduced) scaleItems(focusOf(event))
-    onPointerMove?.(event)
-  }
-  const settle = (event: PointerEvent<HTMLDivElement>) => {
-    for (const item of ref.current?.querySelectorAll<HTMLElement>('[data-fisheye-item]') ?? []) {
-      item.style.setProperty('--fisheye-scale', '1')
-    }
-    onPointerLeave?.(event)
-  }
+  const { ref, magnify, settle } = useFisheye({ axis, heldKey, range, growth })
 
   return (
     <div
       ref={ref}
       data-slot="fisheye"
+      data-fisheye-lift={lift}
       className={className}
-      onPointerMove={magnify}
-      onPointerLeave={settle}
+      onPointerMove={(event) => {
+        onPointerMove?.(event)
+        magnify(event)
+      }}
+      onPointerLeave={(event) => {
+        onPointerLeave?.(event)
+        settle()
+      }}
       {...props}
     />
   )

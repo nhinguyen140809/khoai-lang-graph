@@ -20,8 +20,9 @@ export function DeskRail() {
       className="flex shrink-0 flex-col rounded-lg border border-foreground/10 surface-mist px-2 py-2"
     >
       {/* The tools magnify under the pointer as the icons of the dock of macOS do: each item keeps
-          its place and the rail its size. */}
-      <Fisheye className="flex flex-col items-center gap-1.5">
+          its place and the rail its size, and a tool leans out over the edge, toward the page, as
+          it grows. */}
+      <Fisheye lift="left" className="flex flex-col items-center gap-1.5">
         {tools.map(({ key, ...tool }) => (
           <div key={key} data-fisheye-item>
             <DeskToolButton tool={tool} appearance="icon" />

@@ -1,9 +1,26 @@
 /*
  * The magnification of the dock of macOS over a rail of items: each item that says
  * `data-fisheye-item` grows with the nearness of the pointer, by the custom property the fisheye
- * sets on it. The move is short, so the rail follows the pointer as a wave rather than a step.
+ * sets on it. Nothing in the layout moves: the items keep their places and their size there, so
+ * the rail holds its shape and the motion is a transform alone; the items grow past the bounds
+ * of the rail freely, as the icons of the dock do. A rail that hugs an edge can lift its items
+ * to the side of the content they face as they grow, which it says on `data-fisheye-lift`; the
+ * move is short, so the rail follows the pointer as a wave rather than a step.
  */
 [data-fisheye-item] {
-  transform: scale(var(--fisheye-scale, 1));
+  /* The size of the item the rail holds, which the lift follows. */
+  --fisheye-base: 2.25rem;
+  /* How far an item lifts out of the rail as it grows: as far as it has grown, like an icon of
+     the dock leaning out over the edge it sits on. */
+  --fisheye-lift: calc((var(--fisheye-scale, 1) - 1) * var(--fisheye-base));
+  transform: translate(var(--fisheye-lift-x, 0px), 0) scale(var(--fisheye-scale, 1));
   transition: transform 120ms var(--ease-zoom, ease-out);
+}
+
+[data-fisheye-lift='left'] [data-fisheye-item] {
+  --fisheye-lift-x: calc(var(--fisheye-lift) * -1);
+}
+
+[data-fisheye-lift='right'] [data-fisheye-item] {
+  --fisheye-lift-x: var(--fisheye-lift);
 }

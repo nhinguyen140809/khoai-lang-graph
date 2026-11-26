@@ -7,3 +7,9 @@ export function fisheyeScale(distance: number, range: number, growth: number): n
   if (range <= 0 || distance >= range) return 1
   return 1 + (growth * (Math.cos((distance / range) * Math.PI) + 1)) / 2
 }
+
+/** The place in a list of the centre that lies nearest to the focus; -1 for an empty list. */
+export function nearestPlace(centers: readonly number[], focus: number): number {
+  const distances = centers.map((center) => Math.abs(center - focus))
+  return distances.indexOf(Math.min(...distances))
+}

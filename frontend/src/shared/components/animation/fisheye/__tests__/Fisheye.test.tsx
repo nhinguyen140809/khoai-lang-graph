@@ -6,6 +6,15 @@ import { assertPresent } from '@/shared/lib/guards'
 import { Fisheye } from '../Fisheye'
 import { fisheyeScale } from '../fisheye.utils'
 
+/** Sets the system to ask for less motion; the setup of the tests puts it back. */
+function preferReducedMotion() {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: true,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }))
+}
+
 describe('Fisheye', () => {
   it('grows the item under the pointer the most, its neighbours less, and settles them back', () => {
     render(
@@ -70,6 +79,25 @@ describe('Fisheye', () => {
     expect(assertPresent(second, 'the second item').style.getPropertyValue('--fisheye-scale')).toBe(
       String(fisheyeScale(40, 96, 0.3)),
     )
+  })
+
+  it('grows the item that is held open, and none for who asked for less motion', () => {
+    const held = (
+      <Fisheye heldKey="x">
+        <div data-fisheye-item data-fisheye-key="x" data-testid="held" />
+      </Fisheye>
+    )
+    const view = render(held)
+    expect(screen.getByTestId('held').style.getPropertyValue('--fisheye-scale')).toBe('1.3')
+    view.unmount()
+
+    preferReducedMotion()
+    render(held)
+    const item = screen.getByTestId('held')
+    expect(item.style.getPropertyValue('--fisheye-scale')).toBe('1')
+
+    fireEvent.pointerMove(assertPresent(item.parentElement, 'the fisheye'), { clientY: 0 })
+    expect(item.style.getPropertyValue('--fisheye-scale')).toBe('1')
   })
 
   afterEach(() => {

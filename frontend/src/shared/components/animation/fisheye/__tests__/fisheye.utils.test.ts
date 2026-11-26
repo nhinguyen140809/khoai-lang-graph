@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { fisheyeScale } from '../fisheye.utils'
+import { fisheyeScale, nearestPlace } from '../fisheye.utils'
 
 describe('fisheyeScale', () => {
   it('grows the full share under the focus itself', () => {
@@ -17,5 +17,12 @@ describe('fisheyeScale', () => {
     expect(fisheyeScale(48, 96, 0.3)).toBeCloseTo(1.15, 10)
     expect(fisheyeScale(40, 96, 0.3)).toBeCloseTo(1.18886, 4)
     expect(fisheyeScale(80, 96, 0.3)).toBeCloseTo(1.020096, 4)
+  })
+})
+
+describe('nearestPlace', () => {
+  it('finds the centre nearest to the focus, and none in an empty list', () => {
+    expect(nearestPlace([10, 50, 90], 62)).toBe(1)
+    expect(nearestPlace([], 62)).toBe(-1)
   })
 })
