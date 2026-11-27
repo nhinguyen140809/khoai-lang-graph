@@ -123,8 +123,11 @@ interface FloatingSurfaceProps extends Omit<
   'className' | 'color'
 > {
   ref?: React.Ref<HTMLDivElement>
-  /** Where in the containing area the surface floats; the bottom-right corner when left out. */
-  placement?: FloatingPlacement
+  /**
+   * Where in the containing area the surface floats; the bottom-right corner when left out.
+   * `inline` leaves it in the flow of its parent, which places it, and `offset` then says nothing.
+   */
+  placement?: FloatingPlacement | 'inline'
   /** How far the surface sits from the edges of its place; the fourth of the scale when left out. */
   offset?: FloatingOffset
   /** The role of the surface: the page, or a popover; the page when left out. */
@@ -148,7 +151,9 @@ interface FloatingSurfaceProps extends Omit<
  * it is clipped to the area, so it never covers the rest of the app. It also keeps to the width of
  * the area less its inset, so nothing of it is clipped on a narrow window. The nearest positioned
  * ancestor places it: give the area `relative`. The surface sizes itself to what it holds;
- * anything else, such as its z-index or a wider shape, changes through `className`.
+ * anything else, such as its z-index or a wider shape, changes through `className`. Where the
+ * parent takes its own size from the surface, such as a box that clips what it holds, give it
+ * the `inline` placement: a surface that floats takes no room in its parent.
  */
 function FloatingSurface({
   ref,
@@ -163,6 +168,8 @@ function FloatingSurface({
   ...props
 }: FloatingSurfaceProps) {
   const inStack = React.useContext(FloatingStackContext)
+  // A surface in a stack or inline flows where it is written, so nothing of a place is set on it.
+  const place = inStack || placement === 'inline' ? null : placement
 
   return (
     <Surface
@@ -171,9 +178,7 @@ function FloatingSurface({
       data-slot="floating-surface"
       className={cn(
         'w-fit shrink-0 shadow-lg',
-        inStack || 'absolute z-20',
-        inStack || placementStyles[offset][placement],
-        inStack || maxWidthStyles[offset],
+        place !== null && ['absolute z-20', placementStyles[offset][place], maxWidthStyles[offset]],
         material !== undefined ? materialStyles[material] : variantStyles[variant],
         sizeStyles[size],
         color !== undefined && [

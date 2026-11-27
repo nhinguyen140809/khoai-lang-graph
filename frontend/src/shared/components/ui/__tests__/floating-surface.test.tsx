@@ -31,6 +31,13 @@ describe('FloatingSurface', () => {
     expect(surfaceOf(container)).not.toHaveClass('z-20', 'p-3')
   })
 
+  it('flows in its parent, with nothing of a place, when it is inline', () => {
+    const { container } = renderWithProviders(<FloatingSurface placement="inline" />)
+
+    expect(surfaceOf(container)).toHaveClass('shadow-lg')
+    expect(surfaceOf(container)).not.toHaveClass('absolute', 'z-20', 'bottom-4', 'right-4')
+  })
+
   it('answers a click and renders as the element it is asked for', async () => {
     const onClick = vi.fn()
     const { container } = renderWithProviders(<FloatingSurface as="section" onClick={onClick} />)
