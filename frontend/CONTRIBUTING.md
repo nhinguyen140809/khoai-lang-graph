@@ -3,6 +3,7 @@
   | `time/` | How a date and a length read: `formatDate`, `formatDateTime`, `formatDuration`, `formatRelativeTime`; the time between two dates (`msBetween`), a duration rounded to whole minutes for words (`roundedDuration`), `minuteMs` and `useNow` | A month name or a time zone: `date-fns` |
   | `scheduling/` | `debounce`, `coalescedTask` for a task whose calls during a run share one more run after it, `useCoalescedListener` for the signals of a stream that coalesce into such a task, `sleep` | `throttle` and `retry` when a use appears (queries retry through `canRetryOnce` of `shared/api/query-client`); a time limit on a request: `AbortSignal.timeout` |
   | `transient/` | A text that shows for as long as it reads (`useTransientShow`, `readingMsOf`), what a pointer or a focus holds (`useHold`) | A toast: `sonner` |
+  | `callout/` | One place that says one piece of content at a time and remembers what it has said (`createCalloutStore`, `useCalloutPublisher`, `CalloutProvider`) | |
   | `hover-intent/` | `useHoverIntent` for what opens while a mouse rests on its trigger and closes a moment after it leaves, which a tap does not drive | Timers of a hover written in a component |
   | `idle-visibility/` | `useIdleVisibility` for a floating control that hides while the user rests, with the events that show it and the props that hold it | |
   | `clipboard/` | `useClipboard`, which copies a text and reports it for two seconds | The Clipboard API of the browser written in a component: the hook owns it |
