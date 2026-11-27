@@ -1,7 +1,5 @@
 'use client'
 
-import { useState } from 'react'
-
 import {
   isStageStatusInProgress,
   type Run,
@@ -14,13 +12,14 @@ import { AnimatedSize } from '@/shared/components/animation'
 import { ColoredText } from '@/shared/components/ui/colored-text'
 import { FloatingSurface } from '@/shared/components/ui/floating-surface'
 import { SegmentedProgress, SegmentedProgressItem } from '@/shared/components/ui/segmented-progress'
+import { useHold } from '@/shared/lib/transient'
 
 import { workAreaMessages } from '../work-area.constants'
 
 interface RunStatusCardProps {
   run: Run | null
   projectId: string
-  /** The area holds the card open, as the playground does; on its own it opens on a pointer over it. */
+  /** The area holds the card open, as the playground does; on its own a pointer or a focus opens it. */
   isPinned: boolean
 }
 
@@ -32,33 +31,31 @@ const cardForms = {
 
 /**
  * The status of the run in the stack: the bar of one segment for each stage of the workflow, and,
- * under it, the stage the run is at, bold and in the color of its status. The status itself, small
- * and quiet under the title, is of the open form alone: a pointer over the card, or the area
- * holding it open, widens it and brings the line in, over the size the card holds: the surface
- * takes the size of the form it is in, small while closed, with its radius and padding following.
- * It shows nothing until the stages load.
+ * under it, the stage the run is at, bold and in the color of its status. The status in words,
+ * small and quiet under the title, shows in the open form; the closed one keeps it for assistive
+ * technology, so that the color is not the only thing that says it. The card opens while the area
+ * holds it open, or while a pointer or a focus is on it, and takes a wider size with it. It shows
+ * nothing until the stages load.
  */
 export function RunStatusCard({ run, projectId, isPinned }: RunStatusCardProps) {
   const progress = useStageProgress(run, projectId)
   const stages = progress.state === 'success' ? progress.stages : []
   const current = stageNowOf(stages)
   const look = useStageStatusLook(current?.status ?? 'not_started')
-  const [isHovered, setIsHovered] = useState(false)
-  const form = cardForms[isPinned || isHovered ? 'expanded' : 'closed']
+  const { isHeld, hold } = useHold()
+  const form = cardForms[isPinned || isHeld ? 'expanded' : 'closed']
   if (current === undefined) return null
 
   return (
     <FloatingSurface
       material="glass"
       size={form.size}
-      className="group transition-all duration-200 ease-out motion-reduce:transition-none"
-      onPointerEnter={() => {
-        setIsHovered(true)
-      }}
-      onPointerLeave={() => {
-        setIsHovered(false)
-      }}
+      className="group transition-all duration-200 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring/50 motion-reduce:transition-none"
+      role="group"
+      aria-label={workAreaMessages.status}
+      tabIndex={0}
       data-expanded={form.isExpanded}
+      {...hold}
     >
       <AnimatedSize>
         <div className="w-52 group-data-[expanded]:w-72">
@@ -67,13 +64,11 @@ export function RunStatusCard({ run, projectId, isPinned }: RunStatusCardProps) 
               <Segment key={stage.key} stage={stage} />
             ))}
           </SegmentedProgress>
-          {/* The stage the run is at, bold and in the color of its status, reads in the small form
-              too; the status itself, small and quiet under it, comes with the open one. */}
           <div className="flex flex-col gap-0.5">
             <ColoredText color={look.tone} className="truncate text-sm font-semibold">
               {current.title}
             </ColoredText>
-            <span className="hidden text-xs text-muted-foreground group-data-[expanded]:block">
+            <span className="sr-only text-xs text-muted-foreground group-data-[expanded]:not-sr-only">
               {look.label}
             </span>
           </div>

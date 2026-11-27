@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { server } from '@/mocks/msw-server.setup'
@@ -187,6 +187,21 @@ describe('WorkArea', () => {
 
     await expectText('The models could not be loaded.')
     await expectRole('menuitem', 'Try again')
+  })
+
+  it('opens the status card to a focus as to a pointer', async () => {
+    const { container } = renderUserChat()
+    const card = await screen.findByRole('group', { name: 'Run status' })
+    expect(card).not.toHaveAttribute('data-expanded')
+
+    act(() => {
+      card.focus()
+    })
+
+    expect(container.querySelector('[data-slot="floating-surface"]')).toHaveAttribute(
+      'data-expanded',
+      'true',
+    )
   })
 
   it('opens the menu with the model the settings of the user name for the agent', async () => {
