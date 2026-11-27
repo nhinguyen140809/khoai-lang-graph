@@ -1,4 +1,6 @@
+import type { LatestStepNote } from '@/modules/activity/entities'
 import type { ModelCatalogEntry } from '@/modules/llm-model/entities'
+import type { Message } from '@/modules/thread/entities'
 
 /** One agent of a workflow, as the rail of the work area shows it. */
 export interface WorkAgent {
@@ -41,3 +43,10 @@ export interface WorkAgents {
   main: readonly WorkAgent[]
   assistance: readonly WorkAgent[]
 }
+
+/**
+ * What the place over the prompt says of the run: the last word of an agent, or the latest note
+ * of its work, whichever was said later.
+ */
+export type WorkNewsItem =
+  { kind: 'word'; message: Message } | { kind: 'note'; note: LatestStepNote }

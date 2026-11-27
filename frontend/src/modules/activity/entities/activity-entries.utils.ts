@@ -1,11 +1,19 @@
 import type { ItemRef } from '@/modules/artifact/entities/@x/activity'
 import type { Interrupt } from '@/modules/review/entities/@x/activity'
-import { phaseItems, splitWork, type WorkEntry } from '@/modules/run/entities/@x/activity'
+import {
+  type PhaseItem,
+  phaseItems,
+  type Run,
+  type RunStep,
+  splitWork,
+  workEntries,
+  type WorkEntry,
+} from '@/modules/run/entities/@x/activity'
 import type { Message } from '@/modules/thread/entities/@x/activity'
 import type { ArtifactKindDisplay } from '@/modules/workflow/entities/@x/activity'
 import { groupBy } from '@/shared/lib/collections'
 
-import type { ActivityEntry, KindGroup } from './activity-entries.types'
+import type { ActivityEntry, KindGroup, LatestStepNote } from './activity-entries.types'
 
 // The order of the entries that share a time: a message first, then work, then a review. The
 // separator of a phase and its items share a rank, so that they keep the order they were made in.
@@ -209,6 +217,24 @@ export function messagesByRun(messages: readonly Message[]): ReadonlyMap<string 
     else held.push(message)
   }
   return byRun
+}
+
+/**
+ * The latest note of the work of a run, with whether the work is still on it; none before the
+ * work has said anything. It is the last of the notes of the phases of the work, read as the
+ * entries of the run read them.
+ */
+export function latestStepNoteOf(
+  steps: readonly RunStep[],
+  run: Run | null,
+): LatestStepNote | null {
+  for (const work of workEntries([...steps], run).toReversed()) {
+    const item = phaseItems(work)
+      .toReversed()
+      .find((entry): entry is Extract<PhaseItem, { type: 'note' }> => entry.type === 'note')
+    if (item !== undefined) return { note: item.note, isInProgress: item.isInProgress }
+  }
+  return null
 }
 
 /** The anchor of an entry in the chat. */
