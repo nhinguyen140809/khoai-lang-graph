@@ -35,6 +35,7 @@ export {
   ZipFileAsset,
 } from './asset'
 export { CardStack } from './card-stack/CardStack'
+export { swapMs } from './directional-swap/directional-swap.constants'
 export type {
   SlideDirection,
   SwapMode,

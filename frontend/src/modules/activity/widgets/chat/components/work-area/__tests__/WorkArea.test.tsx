@@ -88,6 +88,16 @@ describe('WorkArea', () => {
       expect(status).toHaveTextContent('Reviewing the analysis')
       expect(status).toHaveTextContent('Waiting for you')
     })
+    // One place over the prompt, one thing in it: the review that waits holds it, and the news
+    // of the run that would say itself under it stays quiet, for the run says nothing new while
+    // it waits.
+    await expectText(/Review the requirements analysis/)
+    // What the place said before the review slides out of it; it has gone once it has.
+    await waitFor(() => {
+      expectNoText('one conflict')
+      expectNoText('the mentees want to book in a few minutes')
+    })
+    await expectNoAccessibilityViolations()
     // Every agent of the two workflows is in the rail, the one that answers a message about the
     // app after a line of its own.
     expect((await screen.findAllByRole('button', { name: 'Planner' })).length).toBeGreaterThan(0)
