@@ -35,6 +35,7 @@ import { assetsCardEntry } from './identity/AssetsCard'
 import { boardsCardEntry } from './identity/BoardsCard'
 import { drawnIconsCardEntry } from './identity/DrawnIconsCard'
 import { humanFaceCardEntry } from './identity/HumanFaceCard'
+import { humanFaceCatalogCardEntries } from './identity/HumanFaceCatalog'
 import { ownIconsCardEntry } from './identity/OwnIconsCard'
 import { thumbnailsCardEntry } from './identity/ThumbnailsCard'
 import { copyButtonCardEntry } from './inputs/CopyButtonCard'
@@ -96,6 +97,7 @@ export const cards: readonly CardEntry[] = [
   actMoodsCardEntry,
   actCatalogCardEntry,
   humanFaceCardEntry,
+  ...humanFaceCatalogCardEntries,
   thumbnailsCardEntry,
   drawnIconsCardEntry,
   assetsCardEntry,

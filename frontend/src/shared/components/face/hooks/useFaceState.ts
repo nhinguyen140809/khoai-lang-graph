@@ -1,6 +1,14 @@
 'use client'
 
-import type { EyesMotion, FaceDrive, FaceLooks, FaceState, Mood, MotionLook } from '../face.types'
+import type {
+  EyesMotion,
+  FaceDrive,
+  FaceLooks,
+  FaceMotions,
+  FaceState,
+  Mood,
+  MotionLook,
+} from '../face.types'
 import { moodOfState } from '../mood/face-mood.utils'
 import { useFaceMood } from '../mood/hooks/useFaceMood'
 import { useFaceMotion } from '../motion/hooks/useFaceMotion'
@@ -18,19 +26,19 @@ interface FaceStateInput<Look extends MotionLook> {
   eyesOf: (look: Look) => EyesMotion
   /** Where along its rounds the face starts, from 0 up to 1, so that two faces side by side do not move together. */
   phase: number
-  /** How much of the extra reach of the eyes the face has room for (see `GazeTiming`); all of it by default. */
-  reachShare?: number
-  /** How much of every gaze the kind of face takes (see `useGaze`); all of it by default. */
-  gazeScale?: number
+  /** How much of the extra reach of the eyes the face takes (see `GazeTiming`); all of it by default. */
+  reachScale?: number
+  /** The motions of the kind of face (see `FaceMotions`): its paths, its loops and its numbers. */
+  motions: FaceMotions
 }
 
 /**
  * The state of a face and everything that moves with it, for any kind of face: the state that it
  * shows for its mood (the mood, or the rest of it, once the blink that covers a change has closed
  * the eyes), the look of that state from the looks of the kind of face, and the motions of the whole
- * face and of its eyes that the look asks for (see `useFaceMotion`). `settle` is for the face to
- * say that its eyes have closed, so that the change of mood goes on. A kind of face draws what this
- * gives it.
+ * face and of its eyes that the look asks for, as the motions of the kind of face move them (see
+ * `useFaceMotion`). `settle` is for the face to say that its eyes have closed, so that the change
+ * of mood goes on. A kind of face draws what this gives it.
  */
 export function useFaceState<Look extends MotionLook>({
   looks,
@@ -40,8 +48,8 @@ export function useFaceState<Look extends MotionLook>({
   drive,
   eyesOf,
   phase,
-  reachShare = 1,
-  gazeScale = 1,
+  reachScale = 1,
+  motions,
 }: FaceStateInput<Look>) {
   const { shown: given, isChanging, settle } = useFaceMood(mood)
   const shown = state ?? given
@@ -49,7 +57,7 @@ export function useFaceState<Look extends MotionLook>({
   const motion = useFaceMotion(
     look,
     eyesOf(look),
-    { phase, isChanging, reachShare, gazeScale },
+    { phase, isChanging, reachScale, motions },
     drive,
   )
   // A face that has been given another mood is busy again at once, while the eyes are still closing.

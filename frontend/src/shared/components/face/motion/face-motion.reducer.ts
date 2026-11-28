@@ -1,7 +1,6 @@
 import { assign, setup } from 'xstate'
 
-import type { Body, EyeLife, Pose } from '../face.types'
-import { blinkEveryMs, blinkMs } from './face-motion.constants'
+import type { Body, EyeLife, FaceMotions, Pose } from '../face.types'
 
 /** What a mood asks of the motions of a face: the pose and the body, what each eye does by itself, and whether the eyes may blink. */
 export interface MotionTarget {
@@ -25,6 +24,8 @@ interface FaceMotionContext {
   /** Where along its wait the first blink falls, from 0 to 1, so that faces side by side do not blink together. */
   phase: number
   isFirstWait: boolean
+  /** How long one blink takes, and how long the eyes stay open between two: the numbers of the kind of face (see `FaceMotions`). */
+  blink: FaceMotions['blink']
 }
 
 type FaceMotionEvent =
@@ -92,11 +93,12 @@ export const faceMotionMachine = setup({
   types: {
     context: {} as FaceMotionContext,
     events: {} as FaceMotionEvent,
-    input: {} as { look: MotionTarget; phase: number },
+    input: {} as { look: MotionTarget; phase: number; blink: FaceMotions['blink'] },
   },
   delays: {
-    wait: ({ context }) => (context.isFirstWait ? context.phase * blinkEveryMs : blinkEveryMs),
-    blink: blinkMs,
+    wait: ({ context }) =>
+      context.isFirstWait ? context.phase * context.blink.everyMs : context.blink.everyMs,
+    blink: ({ context }) => context.blink.ms,
   },
   guards: {
     canBlink: ({ context }) => context.look.canBlink,
@@ -108,7 +110,12 @@ export const faceMotionMachine = setup({
 }).createMachine({
   id: 'faceMotion',
   type: 'parallel',
-  context: ({ input }) => ({ look: input.look, phase: input.phase, isFirstWait: true }),
+  context: ({ input }) => ({
+    look: input.look,
+    phase: input.phase,
+    isFirstWait: true,
+    blink: input.blink,
+  }),
   on: { LOOK: { actions: 'takeLook' } },
   states: {
     pose: followingRegion(poses, (look) => look.pose),

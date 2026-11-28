@@ -5,8 +5,7 @@ import { easeInOut, useMotionValue, useTransform } from 'motion/react'
 import { useClock } from '@/shared/lib/animation'
 import { usePrefersReducedMotion } from '@/shared/lib/viewport'
 
-import type { FaceDrive, GazeLook, GazeTiming, GazeValues } from '../../face.types'
-import { eyeReach, gazePaths } from '../face-motion.constants'
+import type { FaceDrive, FaceMotions, GazeLook, GazeTiming, GazeValues } from '../../face.types'
 import { useFade } from './useFade'
 
 const noStops = [[0, 0, 0]] as const
@@ -21,24 +20,25 @@ function blend(from: number, to: number, weight: number): number {
  * that both follow, so that they never drift apart. The path runs from the phase of the face, so
  * that faces side by side do not look together. `gain` says how much of the path is taken: it goes
  * to nothing while a mood changes and back to the value of the gaze when it has, so that a new
- * look grows from rest. The eyes travel farther than the path by `eyeReach`, as much of it as the
- * outline has room for (`reachShare`), so that they look about more than the face turns. A `drive`
- * gives the look over to something outside: by its weight the gaze goes from the path to the point
- * it names, and the eyes and the face follow either the same way. A user who asked for less motion
- * has the eyes keep still. `gazeScale` is how much of every gaze this kind of face takes, as a multiple of
- * the one of the face of an agent (1): a face with drawn eyes takes less, so that it looks about as a
- * picture moves. It is not applied to a look that a `drive` gives, which says where to look.
+ * look grows from rest. The eyes travel farther than the path by the reach of their kind of face,
+ * as much of it as the outline has room for (`reachScale`), so that they look about more than the
+ * face turns. A `drive` gives the look over to something outside: by its weight the gaze goes from
+ * the path to the point it names, and the eyes and the face follow either the same way. A user who
+ * asked for less motion has the eyes keep still. The gaze scale of the motions (see `FaceMotions`)
+ * is how much of every gaze the kind of face takes, the face of an agent taking all of it: a face
+ * with drawn eyes takes less, so that it looks about as a picture moves. It is not applied to a
+ * look that a `drive` gives, which says where to look.
  */
 export function useGaze(
   look: GazeLook,
-  { phase, isChanging, isRunning, reachShare }: GazeTiming,
-  drive?: FaceDrive['look'],
-  gazeScale = 1,
+  { phase, isChanging, isRunning, reachScale }: GazeTiming,
+  drive: FaceDrive['look'] | undefined,
+  motions: FaceMotions,
 ): GazeValues {
   const isStill = usePrefersReducedMotion()
-  const path = look.path === null ? null : gazePaths[look.path]
+  const path = look.path === null ? null : motions.paths[look.path]
   const stops = path?.stops ?? noStops
-  const gainOfLook = isStill ? 0 : look.gain * gazeScale
+  const gainOfLook = isStill ? 0 : look.gain * motions.gazeScale
   const head = look.head
 
   const time = useMotionValue(phase)
@@ -46,7 +46,7 @@ export function useGaze(
   const lookX = drive?.x ?? none
   const lookY = drive?.y ?? none
   const lookWeight = drive?.weight ?? none
-  const gain = useFade(gainOfLook, isChanging)
+  const gain = useFade(gainOfLook, isChanging, motions.fade)
 
   // A path of no length holds the eyes at one place, with nothing to run.
   useClock(
@@ -86,8 +86,8 @@ export function useGaze(
   const rotateX = useTransform(y, (value) => value * (head?.lift ?? 0) + (head?.bow ?? 0))
   const rotateZ = useTransform(x, (value) => value * (head?.roll ?? 0))
 
-  const eyeX = useTransform(x, (value) => value * (1 + (eyeReach.x - 1) * reachShare))
-  const eyeY = useTransform(y, (value) => value * (1 + (eyeReach.y - 1) * reachShare))
+  const eyeX = useTransform(x, (value) => value * (1 + (motions.eyeReach.x - 1) * reachScale))
+  const eyeY = useTransform(y, (value) => value * (1 + (motions.eyeReach.y - 1) * reachScale))
 
   return { eye: { x: eyeX, y: eyeY, roll }, head: { rotateX, rotateY, rotateZ } }
 }

@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { paletteColors } from '../palette.constants'
-import { colorOf, hashOf } from '../palette.utils'
-
-describe('hashOf', () => {
-  it('is the same for the same text and different for another', () => {
-    expect(hashOf('analyst')).toBe(hashOf('analyst'))
-    expect(hashOf('analyst')).not.toBe(hashOf('validator'))
-  })
-})
+import { colorOf } from '../palette.utils'
 
 describe('colorOf', () => {
   it('gives the same color of the palette for the same text', () => {

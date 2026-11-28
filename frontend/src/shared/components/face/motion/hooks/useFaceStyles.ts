@@ -2,8 +2,15 @@
 
 import { type MotionValue, useMotionValue, useTransform } from 'motion/react'
 
-import type { Body, FaceDrive, FaceStyles, GazeTiming, GazeValues, Pose } from '../../face.types'
-import { bodyLoops, poseLoops } from '../face-loop.constants'
+import type {
+  Body,
+  FaceDrive,
+  FaceMotions,
+  FaceStyles,
+  GazeTiming,
+  GazeValues,
+  Pose,
+} from '../../face.types'
 import { useLoop } from './useLoop'
 import { useSum } from './useSum'
 
@@ -22,25 +29,39 @@ function usePercent(share: MotionValue<number>): MotionValue<string> {
  * - `bodyStyle`, the body: the whole, about the middle of its depth. A `move` from outside is added
  *   to it: its offsets and turn to those of the mood, its scale times that of the mood.
  *
- * A face that has no head apart from its body puts the head on the body (see `useTurnedBody`).
+ * A face that has no head apart from its body puts the head on the body (see `useTurnedBody`). The
+ * loops and the body scale are those of the kind of face (see `FaceMotions`): a face that has a
+ * frame to stay in moves less, so that a jump does not take it out of the frame.
  */
 export function useFaceStyles(
   { pose, body }: { pose?: Pose | undefined; body?: Body | undefined },
   head: GazeValues['head'],
-  { phase, isChanging, isRunning }: GazeTiming,
-  move?: FaceDrive['move'],
+  { phase, isChanging, isRunning, motions }: GazeTiming & { motions: FaceMotions },
+  move: FaceDrive['move'] | undefined,
 ): FaceStyles {
-  const posed = useLoop(pose === undefined ? null : poseLoops[pose], phase, isChanging, isRunning)
-  const bodied = useLoop(bodyLoops[body ?? 'none'], phase, isChanging, isRunning)
+  const posed = useLoop(
+    pose === undefined ? null : motions.poseLoops[pose],
+    { phase, isChanging, isRunning },
+    motions.fade,
+  )
+  const bodied = useLoop(
+    motions.bodyLoops[body ?? 'none'],
+    { phase, isChanging, isRunning },
+    motions.fade,
+  )
   const none = useMotionValue(0)
   const whole = useMotionValue(1)
-  const x = usePercent(useSum(bodied.x, move?.x ?? none))
-  const y = usePercent(useSum(bodied.y, move?.y ?? none))
+  const offsetX = useTransform(bodied.x, (value) => value * motions.bodyScale)
+  const offsetY = useTransform(bodied.y, (value) => value * motions.bodyScale)
+  const x = usePercent(useSum(offsetX, move?.x ?? none))
+  const y = usePercent(useSum(offsetY, move?.y ?? none))
   const rotate = useSum(bodied.rotate, move?.rotate ?? none)
   const scale = useTransform<number, number>(
     [bodied.scale, move?.scale ?? whole],
-    ([a, b]) => (a ?? 1) * (b ?? 1),
+    ([a, b]) => (1 + ((a ?? 1) - 1) * motions.bodyScale) * (b ?? 1),
   )
+  const stretchX = useTransform(bodied.scaleX, (value) => 1 + (value - 1) * motions.bodyScale)
+  const stretchY = useTransform(bodied.scaleY, (value) => 1 + (value - 1) * motions.bodyScale)
 
   return {
     poseStyle: { rotate: posed.rotate, scale: posed.scale, originY: 1 },
@@ -52,8 +73,8 @@ export function useFaceStyles(
       rotateX: bodied.rotateX,
       rotateY: bodied.rotateY,
       scale,
-      scaleX: bodied.scaleX,
-      scaleY: bodied.scaleY,
+      scaleX: stretchX,
+      scaleY: stretchY,
     },
   }
 }

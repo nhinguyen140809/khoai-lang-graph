@@ -29,7 +29,7 @@ export const shapeEyeLines = {
  * gaze path itself, as in a clover, whose notches at the sides leave no room for the eyes to look
  * far aside.
  */
-export const shapeEyeReachShares = {
+export const shapeEyeReachScales = {
   circle: 1,
   squircle: 1,
   blob: 1,

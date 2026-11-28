@@ -1,10 +1,9 @@
 import type { Loop } from '@/shared/lib/animation'
 
 import type { Body, EyeLife, Pose } from '../face.types'
-import { bodyLoops, poseLoops } from '../motion/face-loop.constants'
 import { eyeGeometries } from './agent-face.constants'
 import type { EyeGeometry, EyeKind, FaceStyleKey } from './agent-face.types'
-import { eyeLifeLooks } from './agent-motion.constants'
+import { agentMotions, eyeLifeLooks } from './agent-motion.constants'
 
 /**
  * What one motion needs for each way that a face is drawn, as an object with a key for each
@@ -18,17 +17,17 @@ export type PerStyle<Styles extends Record<FaceStyleKey, unknown>> = Styles
 /** The pose of the whole face by its kind (`none` for no pose). */
 export const poseMotions = {
   none: { plain: null },
-  sway: { plain: poseLoops.sway },
-  tilt: { plain: poseLoops.tilt },
+  sway: { plain: agentMotions.poseLoops.sway },
+  tilt: { plain: agentMotions.poseLoops.tilt },
 } as const satisfies Record<Pose | 'none', PerStyle<{ plain: Loop | null }>>
 
 /** What the whole face does, by kind. */
 export const bodyMotions = {
-  none: { plain: bodyLoops.none },
-  pulse: { plain: bodyLoops.pulse },
-  breathe: { plain: bodyLoops.breathe },
-  bounce: { plain: bodyLoops.bounce },
-  turnaround: { plain: bodyLoops.turnaround },
+  none: { plain: agentMotions.bodyLoops.none },
+  pulse: { plain: agentMotions.bodyLoops.pulse },
+  breathe: { plain: agentMotions.bodyLoops.breathe },
+  bounce: { plain: agentMotions.bodyLoops.bounce },
+  turnaround: { plain: agentMotions.bodyLoops.turnaround },
 } as const satisfies Record<Body, PerStyle<{ plain: Loop | null }>>
 
 /** What an eye does by itself, by kind. */

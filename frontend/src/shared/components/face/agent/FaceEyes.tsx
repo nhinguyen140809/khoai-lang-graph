@@ -3,10 +3,9 @@ import { motion } from 'motion/react'
 import type { ReactNode } from 'react'
 
 import type { EyeLife, Gaze, GazeValues } from '../face.types'
-import { gazeLooks } from '../motion/face-motion.constants'
 import { eyeGeometries } from './agent-face.constants'
 import type { EyeKind } from './agent-face.types'
-import { eyeLifeLooks } from './agent-motion.constants'
+import { agentMotions, eyeLifeLooks } from './agent-motion.constants'
 import { delayOf } from './look/face-style.utils'
 
 /** A pill of an eye standing up: its corners are as round as its narrow side. */
@@ -119,7 +118,7 @@ interface EyeProps {
  */
 function Eye({ kind, cx, line, scale, tilt, life, gaze, gazeValues }: EyeProps) {
   const lifeLook = eyeLifeLooks[life]
-  const { x, y }: { x: number; y: number } = gazeLooks[gaze].rest
+  const { x, y }: { x: number; y: number } = agentMotions.looks[gaze].rest
   return (
     <g transform={`translate(${String(x)} ${String(y)})`}>
       <motion.g

@@ -1,4 +1,4 @@
-import { hashOf, stirred } from '@/shared/lib/palette'
+import { hashOf, pickFrom, stirred, streamOf } from '@/shared/lib/seed'
 
 import { defaultFaceRules } from './face-look.constants'
 import {
@@ -13,19 +13,9 @@ import {
   type FaceShape,
 } from './face-look.types'
 
-/** The numbers from 0 up to 1 that a seed gives, one after another (the mulberry32 generator). */
-function streamOf(seed: number): () => number {
-  let state = seed
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0
-    let mixed = Math.imul(state ^ (state >>> 15), state | 1)
-    mixed ^= mixed + Math.imul(mixed ^ (mixed >>> 7), mixed | 61)
-    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296
-  }
-}
-
+/** One item of a list, by where the numbers fall: nothing to pick from is a mistake in the rules. */
 function pick<Item>(items: readonly Item[], next: () => number): Item {
-  const item = items[Math.floor(next() * items.length)]
+  const item = pickFrom(items, next)
   if (item === undefined) throw new Error('Nothing to pick from')
   return item
 }
@@ -97,7 +87,7 @@ function colorsOf(rules: FaceRules, next: () => number): ColorChoice {
   const places = Array.from({ length: rules.colors.length }, (_, place) => place)
   const first = pick(places, next)
   const toss = next()
-  return toss < rules.singleColorShare
+  return toss < rules.singleColorChance
     ? { colors: [colorAt(rules, first)], apart: 0 }
     : colorPair(rules, first, next)
 }

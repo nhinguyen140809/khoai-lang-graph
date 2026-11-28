@@ -1,6 +1,6 @@
 'use client'
 
-import { faceMotions, plainEyeMotions } from '@/shared/components/face'
+import { faceMotionKinds, plainEyeMotions } from '@/shared/components/face'
 
 import type { CardEntry } from '../../../design-system.types'
 import { MotionFaces } from '../../MotionFaces'
@@ -25,7 +25,7 @@ export function FaceEyesCard() {
         />
       </SampleGroup>
       <SampleGroup label="Where the eyes look: each way of looking is a path over time, and the face turns a little with the eyes">
-        <MotionFaces names={faceMotions.gazes} overrideOf={(gaze) => ({ gaze })} />
+        <MotionFaces names={faceMotionKinds.gazes} overrideOf={(gaze) => ({ gaze })} />
       </SampleGroup>
     </SampleCard>
   )
