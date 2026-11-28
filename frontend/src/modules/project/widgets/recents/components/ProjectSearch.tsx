@@ -34,7 +34,7 @@ export function ProjectSearch({ value, onValueChange }: ProjectSearchProps) {
     return (
       <Button
         variant="ghost"
-        size="icon-sm"
+        size="icon"
         onClick={() => {
           setIsOpen(true)
           // The box shows in the next frame.

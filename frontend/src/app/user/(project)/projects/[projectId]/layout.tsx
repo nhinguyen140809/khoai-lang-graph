@@ -4,6 +4,7 @@ import { ExportProjectButton } from '@/modules/artifact/features/export'
 import { ExportDialogs } from '@/modules/artifact/widgets/export'
 import { DocumentsTool } from '@/modules/documents/widgets/reader'
 import { ProjectGate, ProjectNotFound } from '@/modules/project/entities'
+import { ProjectSeen } from '@/modules/project/features/news'
 import { ProjectCommands } from '@/modules/project/widgets/commands'
 import { ProjectHeading } from '@/modules/project/widgets/heading'
 import { DeskBarItem, DeskBarSide } from '@/shared/components/frame'
@@ -33,6 +34,7 @@ export default async function ProjectLayout({
   return (
     <ProjectGate projectId={projectId} notFound={<ProjectNotFound projectId={projectId} />}>
       <ProjectCommands currentProjectId={projectId} count={deskPaletteProjectCount} />
+      <ProjectSeen projectId={projectId} />
       <DeskBarItem side={DeskBarSide.Left}>
         <ProjectHeading projectId={projectId} />
       </DeskBarItem>
