@@ -9,6 +9,7 @@ import { restrictSyntax, withoutGroups } from '../lib/syntax/restrict-syntax.uti
 const everyFile = [
   'persistStorage',
   'bracketClasses',
+  'joinedClasses',
   'innerHtml',
   'inlineKeys',
   'routeCast',
@@ -67,7 +68,13 @@ export default defineConfig([
   {
     // The test of the endpoints writes the paths that they must give.
     files: ['src/shared/api/endpoints/__tests__/**/*.ts'],
-    rules: restrictSyntax('persistStorage', 'bracketClasses', 'innerHtml', 'defaultExport'),
+    rules: restrictSyntax(
+      'persistStorage',
+      'bracketClasses',
+      'joinedClasses',
+      'innerHtml',
+      'defaultExport',
+    ),
   },
   {
     // The names of HTTP are written out here.
@@ -80,6 +87,7 @@ export default defineConfig([
     files: ['src/shared/components/ui/**/*.{ts,tsx}'],
     rules: restrictSyntax(
       'persistStorage',
+      'joinedClasses',
       'innerHtml',
       'inlineKeys',
       'defaultExport',
@@ -104,6 +112,7 @@ export default defineConfig([
     rules: restrictSyntax(
       'persistStorage',
       'bracketClasses',
+      'joinedClasses',
       'innerHtml',
       'inlineKeys',
       'defaultExport',

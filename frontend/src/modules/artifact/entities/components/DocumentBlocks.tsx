@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from 'cn'
 import type { ReactNode } from 'react'
 
 import {
@@ -171,7 +172,10 @@ export function DocumentBlocks<Range extends HighlightRange = HighlightRange>({
           return (
             <Heading
               key={`heading:${block.item.id}`}
-              className={`pt-2 font-semibold data-[target]:bg-accent/50 ${headingSizes[block.level]}`}
+              className={cn(
+                'pt-2 font-semibold data-[target]:bg-accent/50',
+                headingSizes[block.level],
+              )}
               {...itemAnchorProps(block.item.id, targetItemId)}
             >
               {block.title}
