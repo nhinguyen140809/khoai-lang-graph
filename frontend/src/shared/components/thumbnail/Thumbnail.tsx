@@ -3,13 +3,13 @@ import type { ComponentProps, ReactNode } from 'react'
 
 import { thumbnailStyleOf } from './thumbnail.utils'
 
-/** How a thumbnail is drawn: a folder, a page of text or a diagram. */
-export type ThumbnailLook = 'folder' | 'text' | 'diagram'
+/** How a thumbnail is drawn: a folder, a page of text, a diagram, or a portrait. */
+export type ThumbnailLook = 'folder' | 'text' | 'diagram' | 'portrait'
 
 /** The size of the mark on a thumbnail: what its callsite asks, small by default, so that an icon does not shout. */
 export type ThumbnailMarkSize = 'sm' | 'md' | 'lg'
 
-interface ThumbnailProps extends Omit<ComponentProps<'div'>, 'title' | 'children'> {
+export interface ThumbnailProps extends Omit<ComponentProps<'div'>, 'title' | 'children'> {
   look: ThumbnailLook
   title: string
   /** The mark on the thumbnail, drawn by the callsite: the icon of its kind, the face of what it shows, or nothing at all. It fills the place its look gives it, at the size `markSize` asks. */
@@ -33,6 +33,13 @@ const pageMarkClasses = {
   sm: 'size-1/4',
   md: 'size-1/3',
   lg: 'size-2/5',
+} as const satisfies Record<ThumbnailMarkSize, string>
+
+/** The classes the mark of a portrait takes at each size: a square share of the height its frame has left over its title. */
+const portraitMarkClasses = {
+  sm: 'aspect-square h-3/5',
+  md: 'aspect-square h-4/5',
+  lg: 'aspect-square h-full',
 } as const satisfies Record<ThumbnailMarkSize, string>
 
 /** The papers that rise out of a folder while it is hovered, each a little higher and turned; they show what it holds and nothing more. */
@@ -138,23 +145,64 @@ function PageThumbnail({
   )
 }
 
+/**
+ * A portrait: a card of one color, the mark of what it shows large upon it, and its title centered
+ * below it. A face reads well upon it, whatever else a callsite draws.
+ */
+function PortraitThumbnail({
+  look,
+  title,
+  children,
+  markSize = 'sm',
+  seed,
+  className,
+  style,
+  ...props
+}: ThumbnailProps) {
+  return (
+    <div
+      data-look={look}
+      className={cn('group/thumbnail relative aspect-4/3 w-full', className)}
+      style={{ ...thumbnailStyleOf(seed), ...style }}
+      {...props}
+    >
+      <ThumbnailGlow />
+      <div className="absolute inset-0 flex flex-col rounded-xl bg-(--thumbnail-color) p-2.5 text-secondary-foreground">
+        <div className="grid flex-1 place-items-center">
+          <span
+            data-slot="thumbnail-mark"
+            className={cn('grid place-items-center', portraitMarkClasses[markSize])}
+          >
+            {children}
+          </span>
+        </div>
+        <span className="line-clamp-2 text-center text-3xs leading-tight font-semibold">
+          {title}
+        </span>
+      </div>
+    </div>
+  )
+}
+
 /** How each look is drawn: the thumbnail picks its view by its look, so that a new look is a new entry here. */
 const thumbnailViews = {
   folder: FolderThumbnail,
   text: PageThumbnail,
   diagram: PageThumbnail,
+  portrait: PortraitThumbnail,
 } as const satisfies Record<ThumbnailLook, (props: ThumbnailProps) => ReactNode>
 
 /**
- * One thumbnail of a grid: a drawing of a folder, of a page of text or of a diagram, with the mark of
- * its kind on it, at the size the call site asks (`markSize`, small by default). The mark itself is
- * drawn by the call site and passed as the children of the thumbnail, so that a thumbnail knows a
- * frame and a place for a mark, and not what a mark is: the callsite draws the icon of its kind, or
- * the face of what it shows. A folder is one flat shape of one color: its mark at the top right, its
- * title at the bottom left, and some papers that rise out of it while it is hovered. A page and a
- * diagram carry their title below. The color is one of the palette, by its seed, and a glow of that
- * color rises around the thumbnail while it is hovered. The thumbnail opens nothing itself; a link
- * or a button wraps it.
+ * One thumbnail of a grid or of a list: a drawing of a folder, of a page of text, of a diagram or
+ * of a portrait, with the mark of its kind on it, at the size the call site asks (`markSize`, small
+ * by default). The mark itself is drawn by the call site and passed as the children of the
+ * thumbnail, so that a thumbnail knows a frame and a place for a mark, and not what a mark is: the
+ * callsite draws the icon of its kind, or the face of what it shows. A folder is one flat shape of
+ * one color: its mark at the top right, its title at the bottom left, and some papers that rise
+ * out of it while it is hovered. A page and a diagram carry their title below. A portrait is a card
+ * of one color: its mark large upon it, its title centered below it. The color is one of the
+ * palette, by its seed, and a glow of that color rises around the thumbnail while it is hovered.
+ * The thumbnail opens nothing itself; a link or a button wraps it.
  */
 export function Thumbnail(props: ThumbnailProps) {
   const View = thumbnailViews[props.look]
