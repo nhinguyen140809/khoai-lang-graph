@@ -35,11 +35,11 @@ export const searchHotkey: Hotkey = { key: 'k', mod: true }
  * remove its names.
  */
 export const pendingComponents: Record<string, readonly string[]> = {
-  animation: ['GlowBackdrop', 'GlowStage'],
+  animation: ['Fisheye', 'GlowBackdrop', 'GlowStage', 'Zoom'],
   brand: ['AppName', 'BrandLink', 'Wordmark'],
   dictation: ['DictationButton', 'DictationGlow', 'DictationProvider'],
   face: ['FaceName', 'FaceStyleProvider'],
-  filter: ['FilterDropdown', 'FilterMenu'],
+  filter: ['FilterChip', 'FilterDropdown', 'FilterMenu'],
   form: ['FormField', 'FormFieldSet', 'NumberField', 'TextField'],
   frame: [
     'DeskBarItem',
@@ -138,6 +138,7 @@ export const pendingComponents: Record<string, readonly string[]> = {
     'FieldContent',
     'FieldSeparator',
     'FieldTitle',
+    'FloatingStack',
     'InitialsAvatar',
     'InputGroupButton',
     'InputGroupTextarea',
