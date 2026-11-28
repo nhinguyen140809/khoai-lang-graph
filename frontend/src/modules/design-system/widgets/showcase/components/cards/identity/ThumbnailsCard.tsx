@@ -90,6 +90,19 @@ export function ThumbnailsCard() {
           ))}
         </ThumbnailGrid>
       </SampleGroup>
+      <SampleGroup label="One item three ways: by the icon of its kind, by its avatar in place of the icon, and as a portrait">
+        <ThumbnailGrid>
+          <Thumbnail look="text" title="Minh" seed="persona">
+            <ThumbnailIcon name="user" />
+          </Thumbnail>
+          <Thumbnail look="text" title="Minh" seed="persona" markSize="md">
+            <HumanFace seed="PER-001" spec={face} />
+          </Thumbnail>
+          <Thumbnail look="portrait" title="Minh" seed="persona" markSize="lg">
+            <HumanFace seed="PER-001" spec={face} />
+          </Thumbnail>
+        </ThumbnailGrid>
+      </SampleGroup>
       <SampleGroup label="The documents of the workflow: a folder when it holds items, a page when it holds only text">
         <ThumbnailGrid>
           {documentBlockKinds.map(({ kind, title, icon, look }) => (
