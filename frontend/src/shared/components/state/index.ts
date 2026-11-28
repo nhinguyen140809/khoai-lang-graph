@@ -1,4 +1,5 @@
 export { EmptyState } from './EmptyState'
+export { FailedScreen, NotFoundScreen } from './ErrorScreen'
 export { ErrorState } from './ErrorState'
 export { LoadingState } from './LoadingState'
 export { NotFoundState } from './NotFoundState'

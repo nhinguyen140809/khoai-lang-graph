@@ -32,7 +32,7 @@ export default async function ProjectLayout({
   const { projectId } = await params
 
   return (
-    <ProjectGate projectId={projectId} notFound={<ProjectNotFound projectId={projectId} />}>
+    <ProjectGate projectId={projectId} notFound={<ProjectNotFound />}>
       <ProjectCommands currentProjectId={projectId} count={deskPaletteProjectCount} />
       <ProjectSeen projectId={projectId} />
       <DeskBarItem side={DeskBarSide.Left}>

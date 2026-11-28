@@ -75,7 +75,7 @@ export const pendingComponents: Record<string, readonly string[]> = {
     'PromptFooterStart',
     'PromptInput',
   ],
-  state: ['ErrorState', 'NotFoundState'],
+  state: ['ErrorState', 'FailedScreen', 'NotFoundScreen', 'NotFoundState'],
   ui: [
     'AlertDialogMedia',
     'AlertDialogOverlay',
