@@ -15,6 +15,8 @@ interface ThumbnailProps extends Omit<ComponentProps<'div'>, 'title' | 'children
   /** The mark on the thumbnail, drawn by the callsite: the icon of its kind, the face of what it shows, or nothing at all. It fills the place its look gives it, at the size `markSize` asks. */
   children?: ReactNode
   markSize?: ThumbnailMarkSize
+  /** The color of the paper of a thumbnail - the papers that rise out of a folder, the page of an item - paper white by default, the same in either theme. */
+  paper?: string
   /** The text that the color of the thumbnail comes from. */
   seed: string
 }
@@ -50,13 +52,14 @@ function ThumbnailGlow() {
   )
 }
 
-/** A folder: one flat shape of one color, its mark at the top right, its title at the bottom left, and papers that rise out of it while it is hovered. */
+/** A folder: one flat shape of one color, its mark at the top right, its title at the bottom left, and papers that rise out of it while it is hovered, paper white by default. */
 function FolderThumbnail({
   look,
   title,
   children,
   markSize = 'sm',
   seed,
+  paper,
   className,
   style,
   ...props
@@ -65,7 +68,7 @@ function FolderThumbnail({
     <div
       data-look={look}
       className={cn('group/thumbnail relative aspect-4/3 w-full', className)}
-      style={{ ...thumbnailStyleOf(seed), ...style }}
+      style={{ ...thumbnailStyleOf(seed, paper), ...style }}
       {...props}
     >
       <ThumbnailGlow />
@@ -74,7 +77,7 @@ function FolderThumbnail({
           key={rise}
           aria-hidden
           className={cn(
-            'absolute inset-x-3 top-4 bottom-1/3 rounded-md border bg-card shadow-xs transition-transform duration-300 ease-out motion-reduce:transition-none',
+            'absolute inset-x-3 top-4 bottom-1/3 rounded-md border bg-(--thumbnail-paper) shadow-xs transition-transform duration-300 ease-out motion-reduce:transition-none',
             rise,
           )}
         />
@@ -97,9 +100,9 @@ function FolderThumbnail({
 }
 
 /**
- * A page of text or a diagram: its mark in a frame, with its title below. The frame is a solid
- * border for a page and a dashed one in the color of the thumbnail for a diagram, both read from the
- * `data-look` of the thumbnail.
+ * A page of text or a diagram: its mark in a frame of paper, with its title below. The frame is a
+ * solid border for a page and a dashed one in the color of the thumbnail for a diagram, both read
+ * from the `data-look` of the thumbnail.
  */
 function PageThumbnail({
   look,
@@ -107,6 +110,7 @@ function PageThumbnail({
   children,
   markSize = 'sm',
   seed,
+  paper,
   className,
   style,
   ...props
@@ -115,12 +119,12 @@ function PageThumbnail({
     <div
       data-look={look}
       className={cn('group/thumbnail flex flex-col gap-2', className)}
-      style={{ ...thumbnailStyleOf(seed), ...style }}
+      style={{ ...thumbnailStyleOf(seed, paper), ...style }}
       {...props}
     >
       <div className="relative aspect-4/3 w-full">
         <ThumbnailGlow />
-        <div className="absolute inset-0 flex items-center justify-center rounded-md border border-border bg-card text-(--thumbnail-color) group-data-[look=diagram]/thumbnail:border-dashed group-data-[look=diagram]/thumbnail:border-(--thumbnail-color)">
+        <div className="absolute inset-0 flex items-center justify-center rounded-md border border-border bg-(--thumbnail-paper) text-(--thumbnail-color) group-data-[look=diagram]/thumbnail:border-dashed group-data-[look=diagram]/thumbnail:border-(--thumbnail-color)">
           <span
             data-slot="thumbnail-mark"
             className={cn('grid place-items-center', pageMarkClasses[markSize])}
