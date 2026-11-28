@@ -5,6 +5,7 @@ import Link from 'next/link'
 
 import {
   emptyProjectListMessage,
+  noticeableRunStatus,
   type Project,
   ProjectActionItems,
   projectActionMessages,
@@ -16,6 +17,7 @@ import {
 } from '@/modules/project/entities'
 import { useArchiveProject } from '@/modules/project/features/archive'
 import { useOpenDeleteProjectDialog } from '@/modules/project/features/delete'
+import { ProjectNewsMark } from '@/modules/project/features/news'
 import { useOpenRenameProjectDialog } from '@/modules/project/features/rename'
 import { RunStatusBadge } from '@/modules/run/entities'
 import { errorMessageOf } from '@/shared/api/error'
@@ -85,7 +87,8 @@ export function ProjectList({ status, search }: { status: ProjectStatus; search:
 
 /**
  * One project: its name, a link to its chat that covers the row, the time of its latest activity,
- * the status of its runs, and the menu of its actions.
+ * its news when its status does not ask for the user or work, the status of its runs, and the menu
+ * of its actions.
  */
 function ProjectRow({ project }: { project: Project }) {
   const pages = useProjectPages()
@@ -109,6 +112,9 @@ function ProjectRow({ project }: { project: Project }) {
         </ItemDescription>
       </ItemContent>
       <ItemActions>
+        {noticeableRunStatus(project.rollup_run_status) === null && (
+          <ProjectNewsMark project={project} />
+        )}
         <RunStatusBadge status={project.rollup_run_status} />
         <ProjectRowMenu project={project} />
       </ItemActions>

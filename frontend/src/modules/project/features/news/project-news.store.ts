@@ -18,7 +18,7 @@ interface SeenState extends PersistedSeen {
 /**
  * The last activity of each project that the user has seen, which tells a project with news from
  * one without. It is device-local, so it is kept in the browser. It is read after the first render
- * (`useRestoreSeenProjects`), so the server HTML and the first client render use the defaults.
+ * (`useRestoreProjectNews`), so the server HTML and the first client render use the defaults.
  */
 export const useProjectNewsStore = create<SeenState>()(
   persist(

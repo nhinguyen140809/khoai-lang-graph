@@ -5,6 +5,7 @@ import { useId, useState } from 'react'
 
 import { type ProjectStatus, projectStatusLabels } from '@/modules/project/entities'
 import { createProjectMessages, useOpenProjectPrompt } from '@/modules/project/features/create'
+import { useRestoreProjectNews } from '@/modules/project/features/news'
 import { Button } from '@/shared/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/shared/components/ui/tabs'
 import { useWording } from '@/shared/lib/view'
@@ -28,6 +29,7 @@ export function ProjectRecentsPage() {
   const [status, setStatus] = useState<ProjectStatus>('active')
   const [search, setSearch] = useState('')
   const openProjectPrompt = useOpenProjectPrompt()
+  useRestoreProjectNews()
 
   return (
     <section
