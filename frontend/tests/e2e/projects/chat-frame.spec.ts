@@ -11,6 +11,8 @@ test('opens a project in the frame of the chat at the host of the user view', as
   await page.goto(`${userViewUrl}/`)
 
   await user.expectRole('heading', 'What do you want to build?')
+  // The start page lists the latest projects only; the others are a link away.
+  await user.pressLink('All projects')
   await user.pressLink('Mentor platform')
 
   await user.expectUrl(`${userViewUrl}/projects/${projectIds.mentor}`)
