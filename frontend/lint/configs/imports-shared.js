@@ -19,6 +19,18 @@ export default defineConfig([
     rules: restrictImports({ paths: wrappedLibraryImports, patterns: sharedCodePatterns }),
   },
   {
+    // Shared code imports itself one way: a cycle between two of its parts is never allowed, for
+    // neither of them could stand alone, and the order of loading would decide what works. The
+    // resolver reads the paths of the tsconfig so that the alias imports resolve too, and the
+    // parser of TypeScript is named so that the walk can read the files it steps through.
+    files: ['src/shared/**/*.{ts,tsx}'],
+    settings: {
+      'import/parsers': { '@typescript-eslint/parser': ['.ts', '.tsx'] },
+      'import/resolver': { typescript: { alwaysTryTypes: true } },
+    },
+    rules: { 'import/no-cycle': 'error' },
+  },
+  {
     // The layers of the frame: components.
     files: ['src/shared/components/frame/**/*.tsx'],
     ignores: ['**/__tests__/**'],
