@@ -66,7 +66,6 @@ export function ProjectRecentsPage() {
             <ProjectSearch value={search} onValueChange={setSearch} />
             <FilterMenu fields={filterFields} values={filterValues} onApply={setFilterValues} />
             <Button
-              size="sm"
               onClick={() => {
                 openProjectPrompt()
               }}
