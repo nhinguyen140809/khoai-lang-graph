@@ -11,7 +11,7 @@ test('opens a project in the frame of the chat at the host of the user view', as
   await page.goto(`${userViewUrl}/`)
 
   await user.expectRole('heading', 'What do you want to build?')
-  await user.pressLink('Mentor platform, Waiting for you')
+  await user.pressLink('Mentor platform')
 
   await user.expectUrl(`${userViewUrl}/projects/${projectIds.mentor}`)
   await user.expectRole('textbox', 'Message to the agents')

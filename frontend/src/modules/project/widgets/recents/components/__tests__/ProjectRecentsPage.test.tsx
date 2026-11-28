@@ -43,7 +43,7 @@ describe('ProjectRecentsPage', () => {
 
     await expectRole('heading', 'Recents')
     expectAttribute('tab', 'Active', 'aria-selected', 'true')
-    // Older than the projects of the side list, and still listed here.
+    // An old project, and still listed here.
     expect(await screen.findByRole('link', { name: 'Library booking' })).toHaveAttribute(
       'href',
       `/projects/${projectIds.library}`,

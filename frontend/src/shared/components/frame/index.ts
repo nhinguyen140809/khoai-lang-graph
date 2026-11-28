@@ -1,5 +1,5 @@
 // The frames of the screens: the workbench of the developer view, and the desk of the user view
-// (`Desk`, the items of its bar and the parts of its side list). Code outside this folder
+// (`Desk` and the items of its bar). Code outside this folder
 // imports them from here, so the files can move between its folders; files inside the folder
 // import each other with relative paths. The index gives components, hooks and types; the stores
 // stay inside the frame, behind its hooks. Server Components import the index too, so every hook
@@ -35,13 +35,6 @@ export { EditorWithBottomPanel } from './panels/components/EditorWithBottomPanel
 export { SidePanel } from './panels/components/SidePanel'
 export { SidePanelSection } from './panels/components/SidePanelSection'
 export type { BottomPanelSection } from './panels/panel.types'
-export { SidebarActionItem } from './sidebar/components/SidebarActionItem'
-export { SidebarItemMenu, SidebarLinkItem } from './sidebar/components/SidebarLinkItem'
-export { SidebarNote, SidebarRetryItem } from './sidebar/components/SidebarListStates'
-export { SidebarSearch } from './sidebar/components/SidebarSearch'
-export { SidebarSection, SidebarSectionAction } from './sidebar/components/SidebarSection'
-export { useSidebarLayout } from './sidebar/hooks/useSidebarLayout'
-export type { SidebarLayout } from './sidebar/sidebar.types'
 export { PageLink } from './tabs/components/PageLink'
 export { useEditorTab } from './tabs/hooks/useEditorTab'
 export { useTabIcon } from './tabs/hooks/useTabIcon'

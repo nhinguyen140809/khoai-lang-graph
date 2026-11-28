@@ -41,12 +41,11 @@ interface AgentMenuProps {
 }
 
 /**
- * The menu of one agent of the rail, laid out as the filters of the side list of the library view
- * are: the agent with the stage it works in, and under it an entry for each thing the user
+ * The menu of one agent of the rail: the agent with the stage it works in, and under it an entry for each thing the user
  * chooses, which opens the values beside it when the pointer rests on it. The model, which the
  * settings of the user name for the role, is one of the catalog that serves it, or the model of
  * the server; the effort is for now a sketch, for no endpoint takes it. A choice applies at once
- * and the menu stays open, as the filters of the side list do, until the pointer leaves it.
+ * and the menu stays open until the pointer leaves it.
  */
 export function AgentMenu({ agent, effort, onChooseEffort, surface }: AgentMenuProps) {
   const model = useAgentModelChoice(agent.role)

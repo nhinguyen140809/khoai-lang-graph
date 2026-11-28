@@ -8,7 +8,7 @@ import { expectNoRole, expectRole } from '@/test/steps'
 import { DeskBarItem } from '../../../bars/components/DeskBarItem'
 import { DeskBarSide } from '../../../bars/desk-bar.types'
 import { useDeskTool } from '../../../bars/hooks/useDeskTool'
-import { StudioFrame } from '../StudioFrame'
+import { Desk } from '../Desk'
 
 /** Offers a tool, as a page does, and renders nothing in place. */
 function Tool() {
@@ -25,9 +25,8 @@ function Tool() {
 function renderFrame({ withTool = true } = {}) {
   render(
     <TooltipProvider>
-      <StudioFrame
+      <Desk
         homeHref={routeOfAddress('/')}
-        sidebar={<nav aria-label="Projects" />}
         accountMenu={<button type="button">Account</button>}
         contributions={<div role="dialog" />}
       >
@@ -39,17 +38,16 @@ function renderFrame({ withTool = true } = {}) {
           <button type="button">Export</button>
         </DeskBarItem>
         <p>The chat</p>
-      </StudioFrame>
+      </Desk>
     </TooltipProvider>,
   )
 }
 
-describe('StudioFrame', () => {
-  it('shows the page across the width, with no side list', async () => {
+describe('Desk', () => {
+  it('shows the page across the width, with the dialogs it is given', async () => {
     renderFrame()
 
     expect(screen.getByRole('main')).toHaveTextContent('The chat')
-    expectNoRole('navigation', 'Projects')
     await expectRole('dialog')
   })
 

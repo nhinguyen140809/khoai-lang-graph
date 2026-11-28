@@ -8,13 +8,13 @@ import { DeskToolButton } from './DeskToolButton'
 
 /**
  * The rail at the right edge of the desk: the tools of the open project, each an icon with its name
- * in a tooltip. It sits as far from the edge as the page asks (`useDeskRailInset`), and flush with
- * it while the page asks for nothing. A page that offers no tool has no rail.
+ * in a tooltip. It sits as far from the edge as the page asks (`useDeskRailInset`). A page that
+ * offers no tool has no rail.
  * @view user
  */
 export function DeskRail() {
   const tools = useRegisteredDeskTools()
-  const inset = useRegisteredDeskRailInset() ?? 'none'
+  const inset = useRegisteredDeskRailInset()
   if (tools.length === 0) return null
 
   return (
@@ -29,7 +29,7 @@ export function DeskRail() {
       <Fisheye lift="left" className="flex flex-col items-center gap-1.5">
         {tools.map(({ key, ...tool }) => (
           <div key={key} data-fisheye-item>
-            <DeskToolButton tool={tool} appearance="icon" />
+            <DeskToolButton tool={tool} />
           </div>
         ))}
       </Fisheye>

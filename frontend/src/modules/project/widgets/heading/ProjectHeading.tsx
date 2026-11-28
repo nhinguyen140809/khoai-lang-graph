@@ -19,7 +19,7 @@ import { projectHeadingMessages } from './project-heading.constants'
 /**
  * The name of the open project at the left of the bar of its chat, with a chevron. Both are one
  * button, which opens the menu of the project: Rename, Archive or Restore, and Delete, in the
- * dialogs of `ProjectDialogs`. The menu offers no other project, since the side list holds them; a
+ * dialogs of `ProjectDialogs`. The menu offers no other project, since the search of the desk opens one; a
  * project that failed to load offers to load it again.
  * @view user
  */
