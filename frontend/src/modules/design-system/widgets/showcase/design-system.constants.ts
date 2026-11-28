@@ -35,7 +35,8 @@ export const searchHotkey: Hotkey = { key: 'k', mod: true }
  * remove its names.
  */
 export const pendingComponents: Record<string, readonly string[]> = {
-  animation: ['Fisheye', 'GlowBackdrop', 'GlowStage', 'Zoom'],
+  animation: ['Fisheye', 'Zoom'],
+  background: ['BackgroundArea', 'GlowBackground'],
   brand: ['AppName', 'BrandLink', 'Wordmark'],
   dictation: ['DictationButton', 'DictationGlow', 'DictationProvider'],
   face: ['FaceName', 'FaceStyleProvider'],
@@ -74,7 +75,7 @@ export const pendingComponents: Record<string, readonly string[]> = {
     'PromptFooterStart',
     'PromptInput',
   ],
-  state: ['ErrorState', 'NotFoundState'],
+  state: ['ErrorState', 'FailedScreen', 'NotFoundScreen', 'NotFoundState'],
   ui: [
     'AlertDialogMedia',
     'AlertDialogOverlay',

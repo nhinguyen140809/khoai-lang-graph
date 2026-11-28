@@ -11,7 +11,7 @@ import {
 } from '@/modules/project/entities'
 import { NewProjectDialog, NewProjectPrompt } from '@/modules/project/features/create'
 import { AttachedSourcesTray, AttachSourceMenu } from '@/modules/source/features/upload'
-import { GlowStage } from '@/shared/components/animation'
+import { BackgroundArea, GlowBackground } from '@/shared/components/background'
 import { FilterMenu, useFilters } from '@/shared/components/filter'
 import { LoadingState } from '@/shared/components/state'
 import { Toggle } from '@/shared/components/ui/toggle'
@@ -30,7 +30,10 @@ export function ProjectListPage() {
   return (
     <>
       {/* The glows stay at the top, by the prompt, whatever the length of the list. */}
-      <GlowStage backdropClassName="bottom-auto h-160" className="shrink-0">
+      <BackgroundArea
+        background={<GlowBackground className="bottom-auto h-160" />}
+        className="shrink-0"
+      >
         {/* The prompt keeps its place under the top, whatever the length of the list. */}
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-32 px-6 pt-16 pb-8 sm:pt-prompt-top">
           <NewProjectPrompt
@@ -45,7 +48,7 @@ export function ProjectListPage() {
             <ProjectsSection />
           </Suspense>
         </div>
-      </GlowStage>
+      </BackgroundArea>
       <NewProjectDialog
         open={newProject.open}
         idea={newProject.idea}

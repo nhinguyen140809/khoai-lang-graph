@@ -2,7 +2,7 @@
 
 import './styles.css'
 
-import { ErrorState } from '@/shared/components/state'
+import { FailedScreen } from '@/shared/components/state'
 
 interface GlobalErrorProps {
   error: Error
@@ -18,9 +18,7 @@ export default function GlobalError({ error, retry }: GlobalErrorProps) {
   return (
     <html lang="en">
       <body>
-        <main className="flex min-h-svh items-center justify-center p-6">
-          <ErrorState message={error.message} onRetry={retry} className="w-full max-w-md p-0" />
-        </main>
+        <FailedScreen message={error.message} onRetry={retry} />
       </body>
     </html>
   )

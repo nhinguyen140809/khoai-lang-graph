@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 
-import { GlowStage } from '@/shared/components/animation'
+import { BackgroundArea, GlowBackground } from '@/shared/components/background'
 
 interface AuthLayoutProps {
   children: ReactNode
@@ -12,12 +12,12 @@ interface AuthLayoutProps {
  */
 export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <GlowStage
+    <BackgroundArea
       as="main"
-      arrangement="mirror"
+      background={<GlowBackground arrangement="mirror" />}
       className="flex min-h-svh items-start justify-center px-6 pt-16 pb-12 text-foreground sm:pt-24"
     >
       {children}
-    </GlowStage>
+    </BackgroundArea>
   )
 }

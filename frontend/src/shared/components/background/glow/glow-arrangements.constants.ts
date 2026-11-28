@@ -1,18 +1,17 @@
-import { cn } from 'cn'
 import type { ComponentProps } from 'react'
 
-import { Glow } from './Glow'
+import type { Glow } from '@/shared/components/animation'
 
 type GlowSpec = Omit<ComponentProps<typeof Glow>, 'children'>
 
-// The glows of each arrangement, so that the pages do not all have the same backdrop: the
+// The glows of each arrangement, so that the pages do not all have the same background: the
 // content of the page decides which one fits.
-const arrangements = {
+export const glowArrangements = {
   /*
    * Behind a narrow column: the start page. Four pools of the hue pair of the pages, set on a
    * leaning diagonal: the two of before, a long streak under them, and a small one high on the
    * other side. Each pool comes in after the one before it and drifts at its own pace, so the
-   * backdrop never looks still.
+   * background never looks still.
    */
   center: [
     {
@@ -163,39 +162,3 @@ const arrangements = {
     },
   ],
 } as const satisfies Record<string, readonly GlowSpec[]>
-
-interface GlowBackdropProps {
-  /** The arrangement of the glows; `center` by default. */
-  arrangement?: keyof typeof arrangements
-  className?: string
-}
-
-/**
- * Soft glows of the primary and the secondary color, behind a page: the page that holds it is
- * `relative isolate` and has a background of its own, which the grain blends with, and the glows stay behind what it shows. They are a backdrop and no more, so
- * keep the text on a card or a field that has a fill of its own. The page that holds it clips what
- * goes past its edge, and the backdrop clips the sides only, so that a glow is not cut off at the
- * foot of a backdrop that has a height. A fine grain lies over the glows, so that a faint color
- * does not show steps. It covers the page; give it a height, with `bottom-auto`,
- * to keep the glows at the top of a page that scrolls.
- */
-export function GlowBackdrop({ arrangement = 'center', className }: GlowBackdropProps) {
-  return (
-    <>
-      <div
-        aria-hidden
-        className={cn('pointer-events-none absolute inset-0 -z-10 overflow-x-clip', className)}
-      >
-        {arrangements[arrangement].map((glow, index) => (
-          <Glow key={index} {...glow} />
-        ))}
-      </div>
-      {/* The grain is a layer of its own beside the glows, not inside them, so that it blends with the
-          page under the glows as well and does not tint them. */}
-      <div
-        aria-hidden
-        className={cn('pointer-events-none absolute inset-0 -z-10 noise', className)}
-      />
-    </>
-  )
-}

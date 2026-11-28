@@ -204,6 +204,9 @@ describe('ItemPage', () => {
     renderItem('missing-item')
 
     await expectText('Item not found')
+    // The page has a tab of its own, under a stand-in title.
+    const tabs = await screen.findByRole('navigation', { name: 'Open editors' })
+    expect(tabs).toHaveTextContent(/^Item/)
   })
 
   it('shows a not found state for an item that is read in place in its document', async () => {

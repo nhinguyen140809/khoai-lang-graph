@@ -48,7 +48,7 @@ export function OpenIssuesPage({ projectId }: { projectId: string }) {
   if (issues.state === 'error') {
     return (
       <ErrorState
-        message={openIssuesMessages.title}
+        message={openIssuesMessages.loadError}
         onRetry={() => {
           issues.retry()
         }}
