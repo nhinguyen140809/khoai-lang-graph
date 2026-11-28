@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import type { AssetPlate, Vec3 } from '../../asset.types'
-import { assetOf } from '../asset.utils'
+import { assetOf, drawnOnceOf } from '../asset.utils'
 import { discCornersOf, tubeOf } from '../shape.utils'
 
 const flat: readonly Vec3[] = [
@@ -162,5 +162,21 @@ describe('assetOf', () => {
       { yaw: -90, pitch: 0 },
     ]
     expect(new Set(views.map((view) => assetOf([slab], view).length))).toEqual(new Set([6]))
+  })
+})
+
+describe('drawnOnceOf', () => {
+  it('draws once for one point of the clock and one view, and again when either changes', () => {
+    const draw = vi.fn(() => [{ d: 'M0 0Z', fill: 'none', spread: undefined }])
+    const drawOnce = drawnOnceOf(draw)
+
+    const first = drawOnce(0, { yaw: 0, pitch: 0 })
+    expect(drawOnce(0, { yaw: 0, pitch: 0 })).toBe(first)
+    expect(draw).toHaveBeenCalledTimes(1)
+
+    drawOnce(0.5, { yaw: 0, pitch: 0 })
+    drawOnce(0.5, { yaw: 10, pitch: 0 })
+    drawOnce(0.5, { yaw: 10, pitch: 10 })
+    expect(draw).toHaveBeenCalledTimes(4)
   })
 })

@@ -16,6 +16,7 @@ import { useIsInView } from '@/shared/lib/viewport'
 import type { IconBounds } from '../icon/icon.types'
 import { fitOf } from '../icon/icon.utils'
 import type { AssetView, DrawnPlate } from './asset.types'
+import { drawnOnceOf } from './draw/asset.utils'
 
 /**
  * The frame of an icon drawn as an asset, as large as the element it is in: the faces of its
@@ -62,7 +63,9 @@ export function AssetFrame({
   }, [isInView, progress, held])
   const still = useMotionValue(0)
   const clock = animated === true ? held : still
-  const faces = draw(clock.get(), view)
+  // One drawing for every face at a point of the clock, however many faces read it.
+  const drawOnce = drawnOnceOf(draw)
+  const faces = drawOnce(clock.get(), view)
   // The runs of fill, one name for each wall that carries one, drawn as gradients below.
   const frameId = useId().replace(/:/g, '')
   // A turn of the view, or a new way of drawing, has no point of the clock to ride on, so one is
@@ -106,7 +109,7 @@ export function AssetFrame({
             progress={clock}
             turn={turn}
             view={view}
-            draw={draw}
+            draw={drawOnce}
             index={index}
             fillOfPlate={
               face.spread === undefined ? undefined : `url(#${frameId}-${String(index)})`

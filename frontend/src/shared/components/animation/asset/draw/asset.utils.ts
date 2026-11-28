@@ -73,3 +73,22 @@ export function assetOf(
     }
   })
 }
+
+/** The faces an asset draws at a point of its clock under a view. */
+type DrawAsset = (progress: number, view: AssetView) => readonly DrawnPlate[]
+
+/**
+ * `draw` that keeps its last drawing: asked again for the same point of the clock under the same
+ * view, it hands that drawing back. Every face of an asset reads its outline and its fill from the
+ * whole drawing, which is so made once for all of them.
+ */
+export function drawnOnceOf(draw: DrawAsset): DrawAsset {
+  let last: { progress: number; yaw: number; pitch: number; faces: readonly DrawnPlate[] } | null =
+    null
+  return (progress, view) => {
+    if (last?.progress !== progress || last.yaw !== view.yaw || last.pitch !== view.pitch) {
+      last = { progress, yaw: view.yaw, pitch: view.pitch, faces: draw(progress, view) }
+    }
+    return last.faces
+  }
+}
