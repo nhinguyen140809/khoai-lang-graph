@@ -117,9 +117,9 @@ export function ProjectList({ status, search, filters, onClearFilters }: Project
 }
 
 /**
- * One project: its name, a link to its chat that covers the row, the time of its latest activity,
- * its news when its status does not ask for the user or work, the status of its runs, and the menu
- * of its actions.
+ * One project: its name, a link to its chat that covers the row, with its news after it when its
+ * status does not ask for the user or work, the time of its latest activity, the status of its
+ * runs, and the menu of its actions.
  */
 function ProjectRow({ project }: { project: Project }) {
   const pages = useProjectPages()
@@ -135,6 +135,9 @@ function ProjectRow({ project }: { project: Project }) {
           >
             {projectName(project)}
           </Link>
+          {noticeableRunStatus(project.rollup_run_status) === null && (
+            <ProjectNewsMark project={project} />
+          )}
         </ItemTitle>
         <ItemDescription>
           <time dateTime={project.last_activity_at}>
@@ -143,9 +146,6 @@ function ProjectRow({ project }: { project: Project }) {
         </ItemDescription>
       </ItemContent>
       <ItemActions>
-        {noticeableRunStatus(project.rollup_run_status) === null && (
-          <ProjectNewsMark project={project} />
-        )}
         <RunStatusBadge status={project.rollup_run_status} />
         <ProjectRowMenu project={project} />
       </ItemActions>
