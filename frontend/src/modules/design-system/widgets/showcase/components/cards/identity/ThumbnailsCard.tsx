@@ -28,7 +28,7 @@ export function ThumbnailsCard() {
   return (
     <SampleCard
       title="Thumbnails"
-      description="A folder, a page of text and a diagram, each with its title below, and a portrait: a card of one color, a large mark upon it and its title centered below. A thumbnail draws whatever mark its callsite passes it - the icon of a kind by its name, or the face of what it shows - at the size the call site asks: small, medium or large. A face reads small at the size of an icon, so its callsite asks one size up. The paper of a thumbnail - the papers that rise out of a folder while it is hovered, and the page of an item - is paper white in either theme, or the color its callsite names. The callsite lays its thumbnails out itself: in a grid, or in a list that names the size of every drawing once, so the titles stand in one line."
+      description="A folder, a page of text and a diagram, each with its mark at its top right and its title at its bottom left, and a portrait: a card of one color, a large mark upon it and its title centered below. A thumbnail draws whatever mark its callsite passes it - the icon of a kind by its name, or the face of what it shows - at the size the call site asks: small, medium or large. A face reads small at the size of an icon, so its callsite asks one size up. The paper of a thumbnail - the papers that rise out of a folder while it is hovered, and the page of an item - is paper white in either theme, or the color its callsite names. The callsite lays its thumbnails out itself: in a grid, or in a list that names the size of every drawing once, so the titles stand in one line."
       className="flex flex-col gap-6"
     >
       <SampleGroup label="The three looks, with and without a mark">
