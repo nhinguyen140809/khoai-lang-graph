@@ -100,6 +100,27 @@ describe('ProjectRecentsPage', () => {
     browserStorage.removeItem(storageKey('project-seen'))
   })
 
+  it('narrows the projects with the filters, and clears them when they keep none', async () => {
+    server.use(
+      http.get(apiEndpoints.projects.pattern, ({ request }) =>
+        new URL(request.url).searchParams.has('rollup_run_status')
+          ? HttpResponse.json(emptyPage)
+          : undefined,
+      ),
+    )
+    renderPage()
+    await expectRole('link', 'Mentor platform')
+
+    await pressButton('Filter')
+    await pressButton('Failed')
+    await pressButton('Apply')
+
+    await expectText('No projects match the filters')
+    expectNoRole('link', 'Mentor platform')
+    await pressButton('Clear filters')
+    await expectRole('link', 'Mentor platform')
+  })
+
   it('opens the start page with the focus in its prompt to create a project', async () => {
     renderPage()
 
