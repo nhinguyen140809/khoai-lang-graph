@@ -122,7 +122,7 @@ describe('the resolved config', () => {
     // Only the pages of a view are checked; the slices that they import are not pages.
     expect(
       await ruleOf(
-        'src/modules/project/widgets/sidebar/components/ProjectSidebar.tsx',
+        'src/modules/project/widgets/start/components/ProjectCards.tsx',
         'local/view-boundary',
       ),
     ).toBeUndefined()
@@ -131,11 +131,11 @@ describe('the resolved config', () => {
   it('keeps the rule of the hosts and the areas in the proxy and the route helper', async () => {
     const readers = ['src/proxy.ts', 'src/shared/routes/typed-route/typed-route.utils.ts']
     const others = [
-      'src/modules/project/widgets/sidebar/components/ProjectSidebar.tsx',
+      'src/modules/project/widgets/start/components/ProjectCards.tsx',
       'src/modules/project/entities/projects/projects.constants.ts',
       'src/shared/routes/routes.utils.ts',
       'src/shared/components/frame/layouts/components/Workbench.tsx',
-      'src/shared/components/ui/sidebar.tsx',
+      'src/shared/components/ui/button.tsx',
     ]
     for (const file of readers) {
       expect(JSON.stringify(await ruleOf(file, 'no-restricted-imports'))).not.toContain(

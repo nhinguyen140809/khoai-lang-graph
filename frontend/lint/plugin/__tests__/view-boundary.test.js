@@ -24,11 +24,11 @@ createTypedRuleTester().run('view-boundary', viewBoundary, {
     { code: "import { PageColumn } from '@/shared/components/frame'", filename: userPage },
     { code: "import { PageColumn } from '@/shared/components/frame'", filename: developerPage },
     // a type is read like a value
-    { code: "import type { SidebarLayout } from '@/shared/components/frame'", filename: userPage },
+    { code: "import type { DeskTool } from '@/shared/components/frame'", filename: userPage },
     // a file that is not a page of a view is not checked
     {
       code: "import { Desk } from '@/shared/components/frame'",
-      filename: inSrc('modules/project/widgets/sidebar/components/ProjectSidebar.tsx'),
+      filename: inSrc('modules/project/widgets/start/components/ProjectCards.tsx'),
     },
   ],
   invalid: [
@@ -62,7 +62,7 @@ createTypedRuleTester().run('view-boundary', viewBoundary, {
       ],
     },
     {
-      code: "import type { SidebarLayout } from '@/shared/components/frame'",
+      code: "import type { DeskTool } from '@/shared/components/frame'",
       filename: developerPage,
       errors: [{ messageId: 'otherView' }],
     },

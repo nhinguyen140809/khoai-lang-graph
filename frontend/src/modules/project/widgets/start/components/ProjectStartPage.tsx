@@ -7,14 +7,14 @@ import { AttachedSourcesTray, AttachSourceMenu } from '@/modules/source/features
 import { GlowStage } from '@/shared/components/animation'
 
 interface ProjectStartPageProps {
-  /** The projects of the user, under the prompt, for a desk that has no side list; none by default. */
+  /** The projects of the user, under the prompt; none by default. */
   projects?: ReactNode
 }
 
 /**
  * The start page of the desk: the prompt that starts a project from an idea, in the middle of the
- * screen, with the dialog that creates it. When the desk has a side list the projects are there, so
- * the page does not list them again; when it has none, `projects` lists them quietly at the foot.
+ * screen, with the dialog that creates it. `projects` lists the projects of the user quietly at the
+ * foot.
  */
 export function ProjectStartPage({ projects }: ProjectStartPageProps) {
   // Kept with the page, so that the dialog does not open again when the page shows again.

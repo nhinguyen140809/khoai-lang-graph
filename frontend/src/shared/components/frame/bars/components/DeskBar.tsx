@@ -23,7 +23,7 @@ interface DeskBarProps {
 /**
  * The bar at the top of the desk: the items that the pages register with `useDeskBarItem`, in two
  * stacks, the left side, which takes the free width and cuts what does not fit, and the right side.
- * A page that registers nothing has no bar, unless the arrangement of the desk brings `leading`,
+ * A page that registers nothing has no bar, unless the desk brings `leading`,
  * `center` or `trailing` of its own. An item that fails to render leaves the bar, not the
  * page, and comes back when it registers a new content.
  */

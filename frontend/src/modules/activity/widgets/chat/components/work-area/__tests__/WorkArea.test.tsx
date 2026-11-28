@@ -169,7 +169,7 @@ describe('WorkArea', () => {
       expect(saved).toHaveBeenCalledWith('Model saved.')
     })
 
-    // The menu stays after the choice, as the filters of the side list do: the other field may
+    // The menu stays after the choice: the other field may
     // be set in the same visit, and the choice shows beside its entry.
     await waitFor(() => {
       expect(menu).toHaveTextContent('Claude Haiku 5')

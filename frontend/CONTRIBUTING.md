@@ -83,7 +83,7 @@ A component, a hook, a constant or a type that belongs to one view says so where
 
 ```tsx
 /**
- * The desk of the user view: the bar at the top and the side list.
+ * The desk of the user view: the bar at the top and the rail of the tools.
  * @view user
  */
 export function Desk() {}

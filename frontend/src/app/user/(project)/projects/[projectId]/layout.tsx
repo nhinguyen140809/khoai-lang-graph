@@ -21,7 +21,7 @@ const deskPaletteProjectCount = 30
 /**
  * The pages of a project: in the bar of the desk, the name of the project and its menu at the
  * left, and at the right the export, then at the very end the settings of the chat; the documents, which open in the reader, are a tool of the
- * desk, which shows it in its bar or its rail as its arrangement says; then the page, with the
+ * desk, in its rail; then the page, with the
  * dialogs of the chat and of the export. A project that does not exist shows as not found, with
  * no item in the bar.
  */
