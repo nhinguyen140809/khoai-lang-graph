@@ -118,7 +118,7 @@ export function PromptInput({
                 event.preventDefault()
                 submit()
               }}
-              className="flex flex-col gap-0"
+              className="flex flex-col gap-1.5"
             >
               {/* Only assistive technology reads the keys; on screen, the arrow sends the text. */}
               <p id={keysId} className="sr-only">

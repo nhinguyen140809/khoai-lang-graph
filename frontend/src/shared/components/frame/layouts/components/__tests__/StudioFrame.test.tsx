@@ -59,9 +59,14 @@ describe('StudioFrame', () => {
     const bar = screen.getByRole('banner')
     expect(within(bar).getByRole('link', { name: 'khoai' })).toHaveAttribute('href', '/')
     expect(within(bar).getByText('Mentor platform')).toBeInTheDocument()
-    expect(within(bar).getByRole('button', { name: /Search or run a command/ })).toBeInTheDocument()
+    expect(within(bar).getByRole('button', { name: /Search/ })).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'Export' })).toBeInTheDocument()
     expect(within(bar).getByRole('button', { name: 'Account' })).toBeInTheDocument()
+
+    // The search island sits at the end of the bar, right beside the island of the right side.
+    const center = bar.querySelector('[data-slot="bar-center"]')
+    const right = bar.querySelector('[data-slot="bar-right"]')
+    expect(center?.nextElementSibling).toBe(right)
   })
 
   it('keeps the tools of the page in a rail, not in the bar', () => {

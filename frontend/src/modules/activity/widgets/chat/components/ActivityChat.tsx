@@ -1,253 +1,44 @@
 'use client'
 
 import { cn } from 'cn'
-import { ActivityIcon } from 'lucide-react'
-import { type ComponentProps, Suspense } from 'react'
+import type { ComponentProps } from 'react'
 
-import { entryAnchorId, useActivityThread } from '@/modules/activity/entities'
-import type { Run } from '@/modules/run/entities'
-import type { Message, Thread } from '@/modules/thread/entities'
-import { PageColumn } from '@/shared/components/frame'
-import { EmptyState, ErrorState, LoadingState } from '@/shared/components/state'
-import { Bubble, BubbleContent } from '@/shared/components/ui/bubble'
-import { Message as MessageRow, MessageContent } from '@/shared/components/ui/message'
-import {
-  MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
-  MessageScrollerProvider,
-  MessageScrollerViewport,
-} from '@/shared/components/ui/message-scroller'
-import { useKeptScroll } from '@/shared/lib/memory'
-import { useScrollIntoViewById } from '@/shared/lib/viewport'
-import { RouteParam, useRouteParam } from '@/shared/routes'
+import { ChooseRunSettingsButton } from '@/modules/activity/features/choose-run-settings'
 
-import { activityChatMessages, emptyMessages } from '../activity-chat.constants'
-import type { ChatState, OlderRuns as OlderRunsLoad } from '../chat-state.types'
-import { useRegisterUiCommands } from '../hooks/useRegisterUiCommands'
-import { useReviewFocus } from '../hooks/useReviewFocus'
-import { useThreadChat } from '../hooks/useThreadChat'
-import { RunActivity } from './entries/RunActivity'
+import { ChatBody } from './ChatBody'
+import { ChatThread } from './ChatThread'
 import { ActivityPrompt } from './prompt/ActivityPrompt'
-import { LazyRun } from './states/LazyRun'
-import { OlderRuns } from './states/OlderRuns'
-import { PendingReview } from './states/PendingReview'
 
 /** The column of the chat: wide enough to read in comfort, with room at its sides. */
 function ChatColumn({ className, ...props }: ComponentProps<'div'>) {
   return <div className={cn('mx-auto w-full max-w-4xl px-6', className)} {...props} />
 }
 
-interface ActivityChatProps {
-  projectId: string
-}
-
 /**
- * The chat of the activity of a project: its runs one after another, and the prompt under them.
- * It knows no frame: the page that places it says what opening a document or an item does.
+ * The chat of the activity of a project: its runs one after another, the review that waits under
+ * them and the prompt at the foot, with the settings of the run the next message starts, its
+ * progress being in the panel beside. It knows no frame: the page that places it says what opening
+ * a document or an item does.
+ * @view developer
  */
-export function ActivityChat({ projectId }: ActivityChatProps) {
-  const thread = useActivityThread(projectId)
-  const isPending = thread.state === 'pending'
-  const threadId = thread.state === 'success' ? thread.thread?.id : undefined
-
+export function ActivityChat({ projectId }: { projectId: string }) {
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      {isPending && <ChatLoading />}
-      {thread.state === 'error' && (
-        <ErrorState
-          message={activityChatMessages.loadError}
-          onRetry={() => {
-            thread.retry()
-          }}
-        />
+    <ChatThread projectId={projectId}>
+      {({ thread, run, review, isEmpty, body }) => (
+        <>
+          <ChatBody {...body} />
+          {review !== null && <ChatColumn className="pt-4">{review}</ChatColumn>}
+          <ChatColumn className={cn('pb-1', review === null ? 'pt-4' : 'pt-2')}>
+            <ActivityPrompt
+              projectId={projectId}
+              thread={thread}
+              run={run}
+              shouldFocus={isEmpty}
+              footerStart={<ChooseRunSettingsButton thread={thread} />}
+            />
+          </ChatColumn>
+        </>
       )}
-      {thread.state === 'success' && (
-        <Suspense fallback={null}>
-          <ThreadChat projectId={projectId} thread={thread.thread} threadId={threadId ?? null} />
-        </Suspense>
-      )}
-    </div>
+    </ChatThread>
   )
-}
-
-/** The chat of a thread: its runs with their entries, and the prompt that sends to it. */
-function ThreadChat({
-  projectId,
-  thread,
-  threadId,
-}: {
-  projectId: string
-  thread: Thread | null
-  threadId: string | null
-}) {
-  const { runs, byRun, runOnScreen, pendingReview, state, retry, olderRuns } = useThreadChat(
-    threadId,
-    thread !== null,
-  )
-  const keptScroll = useKeptScroll('chat', { from: 'end' })
-  const { attach: attachReview, show: showReview, hasCard: hasReview } = useReviewFocus()
-  useRegisterUiCommands({ thread, showReview, hasReview })
-  const target = useRouteParam(RouteParam.Entry)
-  const isEmpty = state === 'empty'
-
-  return (
-    <>
-      <ChatBody
-        state={state}
-        runs={runs}
-        byRun={byRun}
-        olderRuns={olderRuns}
-        thread={thread}
-        projectId={projectId}
-        targetEntryId={target}
-        scrollRef={keptScroll}
-        onRetry={retry}
-      />
-      {runOnScreen !== null && pendingReview !== null && (
-        <ChatColumn className="pt-4">
-          {/* Each review has its own form: the answers of the question before it are not its own. */}
-          <PendingReview
-            key={pendingReview.id}
-            ref={attachReview}
-            interrupt={pendingReview}
-            run={runOnScreen}
-          />
-        </ChatColumn>
-      )}
-      <ChatColumn className={cn('pb-1', pendingReview === null ? 'pt-4' : 'pt-2')}>
-        <ActivityPrompt
-          projectId={projectId}
-          thread={thread}
-          run={runOnScreen}
-          shouldFocus={isEmpty}
-        />
-      </ChatColumn>
-      <TargetScroller target={target} />
-    </>
-  )
-}
-
-interface ChatBodyProps {
-  state: ChatState
-  runs: readonly Run[]
-  byRun: ReadonlyMap<string | null, Message[]>
-  olderRuns: OlderRunsLoad
-  thread: Thread | null
-  projectId: string
-  targetEntryId: string | null
-  scrollRef: ComponentProps<typeof MessageScrollerViewport>['ref']
-  onRetry: () => void
-}
-
-/** What the chat shows in the place of its messages: the empty state, the load, its failure, or the runs one after another. */
-function ChatBody({
-  state,
-  runs,
-  byRun,
-  olderRuns,
-  thread,
-  projectId,
-  targetEntryId,
-  scrollRef,
-  onRetry,
-}: ChatBodyProps) {
-  if (state === 'empty') {
-    return (
-      <div className="flex min-h-0 flex-1 flex-col">
-        <div className="flex flex-1 items-center justify-center">
-          <EmptyState
-            icon={ActivityIcon}
-            title={activityChatMessages.emptyTitle}
-            description={activityChatMessages.emptyDescription}
-          />
-        </div>
-      </div>
-    )
-  }
-  if (state === 'pending') return <ChatLoading />
-  if (state === 'error') {
-    return <ErrorState message={activityChatMessages.loadError} onRetry={onRetry} />
-  }
-  return (
-    <MessageScrollerProvider autoScroll>
-      <MessageScroller className="min-h-0 flex-1">
-        <MessageScrollerViewport ref={scrollRef}>
-          <MessageScrollerContent className="mx-auto max-w-4xl px-6 pt-6">
-            <OlderRuns olderRuns={olderRuns} firstRunId={runs[0]?.id ?? null} />
-            {runs.map((run) => (
-              <MessageScrollerItem
-                key={run.id}
-                scrollAnchor={run === runs.at(-1)}
-                isLive={run === runs.at(-1)}
-              >
-                {/* A run far from the screen is drawn when the reader nears it, unless an entry of the chat is named by the address, which could be in any of them. */}
-                <LazyRun isEager={run === runs.at(-1) || targetEntryId !== null}>
-                  <RunActivity
-                    run={run}
-                    messages={byRun.get(run.id) ?? emptyMessages}
-                    thread={thread}
-                    projectId={projectId}
-                    targetEntryId={targetEntryId}
-                  />
-                </LazyRun>
-              </MessageScrollerItem>
-            ))}
-            {(byRun.get(null) ?? emptyMessages).map((message) => (
-              <MessageScrollerItem key={message.id}>
-                <UserMessageBubble message={message} />
-              </MessageScrollerItem>
-            ))}
-          </MessageScrollerContent>
-        </MessageScrollerViewport>
-        <MessageScrollerButton />
-      </MessageScroller>
-    </MessageScrollerProvider>
-  )
-}
-
-/** The lines that stand for the chat while it loads. */
-function ChatLoading() {
-  return (
-    <PageColumn width="chat" isFlush>
-      <LoadingState
-        label={activityChatMessages.loading}
-        layout="lines"
-        alternate
-        rows={6}
-        gap={4}
-        itemHeight={10}
-      />
-    </PageColumn>
-  )
-}
-
-/**
- * The bubble of a message of the user that no run has taken in yet, at the end of the chat: it is
- * always the newest message, since a run takes a message in as soon as it exists.
- */
-function UserMessageBubble({ message }: { message: Message }) {
-  return (
-    <div id={entryAnchorId(message.id)} className="px-1 py-1.5">
-      <MessageRow align="end">
-        <MessageContent>
-          <Bubble align="end" variant="tinted">
-            <BubbleContent>
-              <p className="whitespace-pre-wrap">{message.content}</p>
-            </BubbleContent>
-          </Bubble>
-        </MessageContent>
-      </MessageRow>
-    </div>
-  )
-}
-
-/** Scrolls the entry the address names into view once its run has loaded. */
-function TargetScroller({ target }: { target: string | null }) {
-  useScrollIntoViewById(target === null ? null : entryAnchorId(target), {
-    block: 'center',
-    focus: true,
-  })
-  return null
 }

@@ -30,6 +30,8 @@ interface FaceStateInput<Look extends MotionLook> {
   reachScale?: number
   /** The motions of the kind of face (see `FaceMotions`): its paths, its loops and its numbers. */
   motions: FaceMotions
+  /** Whether the face stands still, as one shown at rest; see `FaceProps`. */
+  isStill?: boolean | undefined
 }
 
 /**
@@ -50,6 +52,7 @@ export function useFaceState<Look extends MotionLook>({
   phase,
   reachScale = 1,
   motions,
+  isStill,
 }: FaceStateInput<Look>) {
   const { shown: given, isChanging, settle } = useFaceMood(mood)
   const shown = state ?? given
@@ -57,7 +60,7 @@ export function useFaceState<Look extends MotionLook>({
   const motion = useFaceMotion(
     look,
     eyesOf(look),
-    { phase, isChanging, reachScale, motions },
+    { phase, isChanging, reachScale, motions, isStill },
     drive,
   )
   // A face that has been given another mood is busy again at once, while the eyes are still closing.

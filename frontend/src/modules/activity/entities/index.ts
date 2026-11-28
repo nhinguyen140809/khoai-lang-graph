@@ -2,12 +2,14 @@ export type {
   ActivityEntry,
   ActivityThreadResult,
   KindGroup,
+  LatestStepNote,
   PhaseItemEntry,
   RunEntriesResult,
 } from './activity-entries.types'
 export {
   entryAnchorId,
   hasRunEnded,
+  latestStepNoteOf,
   messagesByRun,
   runEntries,
   withLatestRun,

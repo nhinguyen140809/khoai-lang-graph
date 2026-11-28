@@ -1,5 +1,6 @@
 'use client'
 
+import { cn } from 'cn'
 import { type CSSProperties, useId, useMemo } from 'react'
 
 import { useFade } from '@/shared/lib/animation'
@@ -102,7 +103,10 @@ function EyeSide({
       }
     >
       <g
-        className={motion === undefined ? undefined : `human-face-${motion}`}
+        className={cn(
+          motion === 'pulse' && 'human-face-pulse',
+          motion === 'flutter' && 'human-face-flutter',
+        )}
         style={{ transformOrigin: `${String(eyeCenters[side])}px ${String(eyesMiddleY)}px` }}
       >
         {from !== null && (

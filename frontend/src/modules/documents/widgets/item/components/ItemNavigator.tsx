@@ -68,7 +68,7 @@ export function ItemNavigator({
       aria-label={itemPageMessages.navigator}
       role="group"
       placement="bottom-right"
-      variant="glass"
+      material="glass"
       size="sm"
       className={cn(
         'flex items-center gap-1 rounded-lg border transition-opacity motion-reduce:transition-none',

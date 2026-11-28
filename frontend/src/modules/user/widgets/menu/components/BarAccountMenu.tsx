@@ -33,7 +33,7 @@ export function BarAccountMenu() {
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon-sm" className="rounded-full">
+          <Button variant="ghost" size="icon" className="rounded-full">
             <span className="sr-only">{userMenuMessages.account}</span>
             {me.isPending && <Skeleton className="size-6 rounded-full" />}
             {me.isError && <UserIcon aria-hidden />}

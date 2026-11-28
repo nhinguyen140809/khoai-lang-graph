@@ -100,6 +100,7 @@ const toastSamples = [
 export function OverlaysCard() {
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Overlays"
       description="Each button opens one kind of overlay."
       className="grid grid-cols-2 gap-2"

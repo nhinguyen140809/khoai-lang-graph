@@ -19,8 +19,8 @@ import type { DeskFrameProps } from '../desk-frame.types'
  */
 export function StudioFrame({ homeHref, accountMenu, contributions, children }: DeskFrameProps) {
   return (
-    <div className="flex h-svh flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 border-b px-3">
+    <div className="flex h-svh flex-col gap-1 overflow-hidden p-1">
+      <div className="flex shrink-0 items-center gap-2">
         <DeskBar
           leading={<BrandLink href={homeHref} className="shrink-0 text-sm" />}
           divider={
@@ -28,11 +28,11 @@ export function StudioFrame({ homeHref, accountMenu, contributions, children }: 
               /
             </span>
           }
-          center={<SearchButton />}
+          center={<SearchButton size="sm" />}
           trailing={accountMenu}
         />
       </div>
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1 gap-1">
         {/* Every page scrolls here, so no page makes a scroll area of its own: a page taller than
             this scrolls it, and a page that fills its height keeps the scrolling of its own parts. */}
         <main className="min-h-0 min-w-0 flex-1">

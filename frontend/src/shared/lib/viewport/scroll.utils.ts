@@ -1,3 +1,8 @@
+/** The element that `id` names in the page, or null when the page holds none. */
+export function elementById(id: string): HTMLElement | null {
+  return document.getElementById(id)
+}
+
 /** The closest ancestor of an element that scrolls its content: its overflow is `auto` or `scroll`. */
 function scrollerOf(element: HTMLElement): HTMLElement | null {
   for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {

@@ -1,6 +1,6 @@
 import { Suspense } from 'react'
 
-import { ActivityChat } from '@/modules/activity/widgets/chat'
+import { UserActivityChat } from '@/modules/activity/widgets/chat'
 import { ReaderSplit } from '@/modules/documents/widgets/reader'
 
 // Pages are kept, hidden, when the user leaves them (Cache Components), so a page that is visited
@@ -17,7 +17,7 @@ export default async function Page({ params }: PageProps<'/user/projects/[projec
   return (
     <Suspense fallback={null}>
       <ReaderSplit projectId={projectId}>
-        <ActivityChat projectId={projectId} />
+        <UserActivityChat projectId={projectId} />
       </ReaderSplit>
     </Suspense>
   )

@@ -13,10 +13,21 @@ export default function Page() {
   if (isProduction) {
     notFound()
   }
-  // The open tab is read from the address, which needs a boundary above it.
+  // The open tab is read from the address, which needs a boundary above it. The page sits on a
+  // picture, so a material that floats over it, a dialog or the palette, has something to show
+  // through it.
   return (
     <Suspense>
-      <DesignSystemPage />
+      <div className="relative isolate">
+        {/* A local asset of a page that exists only in development. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          alt=""
+          src="/card-bg.jpg"
+          className="pointer-events-none fixed inset-0 -z-10 size-full object-cover"
+        />
+        <DesignSystemPage />
+      </div>
     </Suspense>
   )
 }

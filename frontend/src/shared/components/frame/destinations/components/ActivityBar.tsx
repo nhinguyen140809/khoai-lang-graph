@@ -25,7 +25,7 @@ export function ActivityBar() {
   return (
     <nav
       aria-label="Features"
-      className="flex w-22 shrink-0 flex-col items-center gap-1 bg-sidebar px-1.5 py-2"
+      className="flex w-22 shrink-0 flex-col items-center gap-1 rounded-lg border border-foreground/10 surface-mist px-1.5 py-2"
     >
       {destinations
         .filter((destination) => destination.placement !== 'bottom')

@@ -35,12 +35,14 @@ export {
   ZipFileAsset,
 } from './asset'
 export { CardStack } from './card-stack/CardStack'
+export { swapMs } from './directional-swap/directional-swap.constants'
 export type {
   SlideDirection,
   SwapMode,
   SwapMotion,
 } from './directional-swap/directional-swap.types'
 export { DirectionalSwap } from './directional-swap/DirectionalSwap'
+export { Fisheye } from './fisheye/Fisheye'
 export { Flash } from './flash/Flash'
 export { Glint } from './glint/Glint'
 export type { GlintVariant } from './glint/glint.types'
@@ -79,3 +81,4 @@ export type { RingsColors, RingsVariant } from './rings/rings.types'
 export { Shimmer } from './shimmer/Shimmer'
 export { typedTextMs } from './typed-text/typed-text.utils'
 export { TypedText } from './typed-text/TypedText'
+export { Zoom } from './zoom/Zoom'

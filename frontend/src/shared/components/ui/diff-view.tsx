@@ -15,8 +15,8 @@ const diffMarkStyles = cva(
   {
     variants: {
       change: {
-        removed: `${toneClasses.destructive} line-through`,
-        added: `${toneClasses.success} no-underline`,
+        removed: [toneClasses.destructive, 'line-through'],
+        added: [toneClasses.success, 'no-underline'],
       },
     },
   },

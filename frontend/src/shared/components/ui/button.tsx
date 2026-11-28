@@ -22,6 +22,9 @@ const buttonStyles = cva(
         ghost: 'hover:bg-(--tone-soft) aria-expanded:bg-(--tone-soft)',
         link: 'text-(--tone-strong) underline-offset-4 hover:underline',
         text: 'text-muted-foreground hover:text-foreground active:translate-y-0 aria-expanded:text-foreground',
+        glass: 'border-foreground/10 surface-glass text-(--tone-strong)',
+        mist: 'border-foreground/10 surface-mist text-(--tone-strong)',
+        frost: 'border-foreground/10 surface-frost text-(--tone-strong)',
       },
       color: toneClasses,
       size: {
@@ -58,26 +61,33 @@ const buttonStyles = cva(
         class:
           'focus-visible:border-(--tone-strong)/40 focus-visible:ring-(--tone-strong)/20 dark:focus-visible:ring-(--tone-strong)/40',
       },
-      // Neutral solid and ghost buttons keep a pale look, the muted fill leaning to the page, for the shadcn/ui secondary and ghost variants.
+      // Neutral solid buttons keep a pale look, the muted fill leaning to the page, for the shadcn/ui secondary variant.
       {
         variant: 'solid',
         color: 'neutral',
         class:
           'hover:bg-[color-mix(in_oklch,var(--tone),var(--foreground)_5%)] aria-expanded:bg-(--tone) aria-expanded:text-foreground',
       },
-      // A neutral outline button looks like an outline Toggle: the input border, no fill, and the
-      // muted fill on hover.
+      // A neutral outline button looks like an outline Toggle: the input border, no fill, and
+      // the soft fill on hover.
       {
         variant: 'outline',
         color: 'neutral',
         class:
-          'border-input hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground',
+          'border-input hover:bg-(--tone-soft) hover:text-foreground aria-expanded:bg-(--tone-soft) aria-expanded:text-foreground',
       },
       {
         variant: 'ghost',
         color: 'neutral',
         class:
-          'hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50',
+          'hover:bg-(--tone-soft) hover:text-foreground aria-expanded:bg-(--tone-soft) aria-expanded:text-foreground',
+      },
+      // A button of a material keeps its material in every state: the state lies over the fill,
+      // a translucent veil of the tone, and never replaces it.
+      {
+        variant: ['glass', 'mist', 'frost'],
+        class:
+          'hover:bg-[linear-gradient(var(--tone-soft),var(--tone-soft))] aria-expanded:bg-[linear-gradient(var(--tone-soft),var(--tone-soft))]',
       },
     ],
     defaultVariants: {

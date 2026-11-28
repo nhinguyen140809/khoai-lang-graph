@@ -70,6 +70,8 @@ export function ReaderSplit({ projectId, children }: ReaderSplitProps) {
   return (
     <ReferenceOpenerProvider opener={reader.open} revealer={reveal}>
       <ResizablePanelGroup orientation="horizontal" className="min-h-0 flex-1">
+        {/* The chat itself draws its surfaces now: the island of its messages and what floats over
+            them, all over the background of the app. */}
         <ResizablePanel id="chat" minSize="30%">
           {children}
         </ResizablePanel>
@@ -140,7 +142,10 @@ function ReaderPane({ projectId, view, hrefOf, offer }: ReaderPaneProps) {
   const titleId = useId()
 
   return (
-    <aside aria-labelledby={titleId} className="relative flex h-full min-w-0 flex-col border-l">
+    <aside
+      aria-labelledby={titleId}
+      className="relative flex h-full min-w-0 flex-col rounded-lg border border-foreground/10 bg-background"
+    >
       {view.kind !== 'documents' && <ReaderBar view={view} hrefOf={hrefOf} />}
       {offer}
       <div className="flex min-h-0 flex-1 flex-col">

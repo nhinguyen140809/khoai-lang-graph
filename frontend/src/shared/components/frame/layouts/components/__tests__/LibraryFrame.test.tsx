@@ -2,12 +2,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { TooltipProvider } from '@/shared/components/ui/tooltip'
+import { assertPresent } from '@/shared/lib/guards'
 import { browserStorage } from '@/shared/lib/storage'
 import { routeOfAddress } from '@/shared/routes'
 import { expectRole, hoverOver, press, pressButton, pressKeys } from '@/test/steps'
 
 import { DeskBarItem } from '../../../bars/components/DeskBarItem'
 import { DeskBarSide } from '../../../bars/desk-bar.types'
+import type { DeskRailInset } from '../../../bars/desk-tool.types'
+import { useDeskRailInset } from '../../../bars/hooks/useDeskRailInset'
 import { useDeskTool } from '../../../bars/hooks/useDeskTool'
 import { useSidebarStore } from '../../../sidebar/sidebar.store'
 import { LibraryFrame } from '../LibraryFrame'
@@ -52,12 +55,32 @@ function Tool() {
   return null
 }
 
-/** The bar at the top of the desk. */
+/** Asks the desk to sit this far from the edge, as a page does, and renders nothing in place. */
+function Asks({ inset }: { inset: DeskRailInset }) {
+  useDeskRailInset(inset)
+  return null
+}
+
+/**
+ * The bar at the top of the desk, its parts as islands: a side shows only when the page puts
+ * something in it, so each side is read when a test asks for it.
+ */
 function deskBar() {
   const bar = within(screen.getByRole('main')).getByRole('banner')
-  const [left, right] = bar.querySelectorAll<HTMLElement>('[data-slot="stack"]')
-  if (left === undefined || right === undefined) throw new Error('The bar has no sides')
-  return { bar, left, right }
+  const side = (slot: 'left' | 'right') =>
+    assertPresent(
+      bar.querySelector<HTMLElement>(`[data-slot="bar-${slot}"]`),
+      `The bar has no ${slot} side`,
+    )
+  return {
+    bar,
+    get left() {
+      return side('left')
+    },
+    get right() {
+      return side('right')
+    },
+  }
 }
 
 /** The side list and the box around the frame, which holds the width of the side list. */
@@ -131,6 +154,28 @@ describe('LibraryFrame', () => {
     expect(within(main).queryByRole('banner')).toBeNull()
     // Shown on a phone only, at the top left of the page.
     expect(within(main).getByRole('button', { name: 'Hide the sidebar' })).toBeInTheDocument()
+  })
+
+  it('tells the top of the page how far the page asks it to sit from the sides', () => {
+    const frame = (inset?: DeskRailInset) => (
+      <TooltipProvider>
+        <LibraryFrame homeHref={routeOfAddress('/')} sidebar={null} accountMenu={null}>
+          {inset !== undefined && <Asks inset={inset} />}
+          <DeskBarItem side={DeskBarSide.Left}>
+            <p>Mentor platform</p>
+          </DeskBarItem>
+        </LibraryFrame>
+      </TooltipProvider>
+    )
+    const { rerender } = render(frame())
+    const top = () => deskBar().bar.parentElement
+    expect(top()).not.toHaveAttribute('data-inset')
+
+    rerender(frame('none'))
+    expect(top()).toHaveAttribute('data-inset', 'none')
+
+    rerender(frame('sm'))
+    expect(top()).toHaveAttribute('data-inset', 'sm')
   })
 
   it('leads to the home page from the name of the app', () => {

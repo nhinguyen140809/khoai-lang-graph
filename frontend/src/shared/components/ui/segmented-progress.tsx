@@ -53,7 +53,10 @@ function SegmentedProgress({
       aria-label={label}
       data-slot="segmented-progress"
       data-layout={layout}
-      className={cn('flex items-center gap-1 data-[layout=continuous]:gap-0', className)}
+      className={cn(
+        'flex items-center gap-1 transition-[gap] duration-150 ease-out data-[layout=continuous]:gap-0 motion-reduce:transition-none',
+        className,
+      )}
       {...props}
     >
       <LayoutContext value={layout}>{children}</LayoutContext>
@@ -96,7 +99,7 @@ function SegmentedProgressItem({
       data-quiet={isQuiet}
       data-live={isLive}
       className={cn(
-        'h-1.5 w-full rounded-full bg-(--tone) transition-colors data-[live=true]:animate-breathe data-[quiet=true]:bg-foreground/25 motion-reduce:animate-none motion-reduce:transition-none',
+        'h-1.5 w-full rounded-full bg-(--tone) transition-[background-color,border-radius] duration-150 ease-out data-[live=true]:animate-breathe data-[quiet=true]:bg-foreground/25 motion-reduce:animate-none motion-reduce:transition-none',
         // In one line only the two ends are round, so that the segments join with no gap.
         layout === 'continuous' &&
           'rounded-none group-first/segment:rounded-l-full group-last/segment:rounded-r-full',

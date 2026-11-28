@@ -17,7 +17,7 @@ import type { Fill, Tone, ToneVariants } from './tone.types'
  */
 export const toneClasses = {
   neutral:
-    '[--tone:color-mix(in_oklab,var(--input)_80%,var(--background))] dark:[--tone:color-mix(in_oklab,var(--muted)_60%,var(--background))] [--tone-foreground:var(--foreground)] [--tone-strong:var(--foreground)] [--tone-soft:color-mix(in_oklab,var(--foreground)_8%,transparent)] [--tone-border:var(--border)] dark:[--tone-soft:color-mix(in_oklab,var(--foreground)_10%,transparent)] [--tone-line:var(--tone-strong)]',
+    '[--tone:color-mix(in_oklab,var(--input)_80%,var(--background))] dark:[--tone:color-mix(in_oklab,var(--muted)_60%,var(--background))] [--tone-foreground:var(--foreground)] [--tone-strong:var(--foreground)] [--tone-soft:color-mix(in_oklab,var(--foreground)_12%,transparent)] [--tone-border:var(--border)] dark:[--tone-soft:color-mix(in_oklab,var(--foreground)_15%,transparent)] [--tone-line:var(--tone-strong)]',
   primary:
     '[--tone:var(--primary)] [--tone-foreground:var(--primary-foreground)] [--tone-strong:var(--primary)] [--tone-soft:color-mix(in_oklab,var(--primary)_10%,transparent)] [--tone-border:color-mix(in_oklab,var(--primary)_50%,transparent)] dark:[--tone-soft:color-mix(in_oklab,var(--primary)_16%,transparent)] [--tone-line:var(--tone)]',
   success:
@@ -57,5 +57,8 @@ export const fillTones = {
     ghost: 'neutral',
     link: 'primary',
     text: 'neutral',
+    glass: 'neutral',
+    mist: 'neutral',
+    frost: 'neutral',
   },
 } as const satisfies ToneVariants<Fill, string>

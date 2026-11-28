@@ -1,6 +1,7 @@
 export { useModelSettings } from './model-settings/hooks/useModelSettingQueries'
 export { listModelSettings, replaceModelSettings } from './model-settings/model-settings.api'
 export { modelSettingKeys } from './model-settings/model-settings.keys'
+export { modelSettingsQuery } from './model-settings/model-settings.queries'
 export type { ModelSetting, ReplaceModelSettingsBody } from './model-settings/model-settings.types'
 export { useModels } from './models/hooks/useModelQueries'
 export { listModels } from './models/models.api'

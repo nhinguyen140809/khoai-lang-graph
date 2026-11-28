@@ -39,6 +39,7 @@ const environmentOwners = [
   'src/shared/lib/viewport/hooks/useScrollIntoViewById.ts',
   'src/shared/lib/viewport/hooks/useIsMobile.ts',
   'src/shared/lib/viewport/hooks/usePrefersReducedMotion.ts',
+  'src/shared/lib/viewport/hooks/useViewportHeight.ts',
   'src/shared/lib/hotkey/hooks/useModifierKeyName.ts',
   'src/shared/lib/hotkey/hooks/useHotkey.ts',
   'src/shared/lib/unload/hooks/useBeforeUnload.ts',

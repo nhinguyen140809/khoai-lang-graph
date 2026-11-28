@@ -36,7 +36,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          '--normal-bg': 'var(--popover)',
+          '--normal-bg': 'var(--surface-frost-tint)',
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
@@ -44,7 +44,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: 'cn-toast',
+          // The toast is a frost surface: it floats over the page, and its words read at once.
+          toast: 'cn-toast supports-backdrop-filter:backdrop-blur-(--surface-frost-blur)',
           // An action, such as Undo, is a small ghost button in the primary color rather than the
           // solid button of the library, whose styles the important classes override.
           actionButton: cn(

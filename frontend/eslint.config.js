@@ -13,6 +13,7 @@ import importsAreas from './lint/configs/imports-areas.js'
 import names from './lint/configs/names.js'
 import restrictedAccess from './lint/configs/restricted-access.js'
 import syntax from './lint/configs/syntax.js'
+import tailwind from './lint/configs/tailwind.js'
 import uiComponents from './lint/configs/ui-components.js'
 
 // The blocks are in `lint/configs/`, one file for each concern. A later block replaces the whole
@@ -33,4 +34,5 @@ export default defineConfig([
   ...uiComponents,
   ...importsE2e,
   ...environments,
+  ...tailwind,
 ])

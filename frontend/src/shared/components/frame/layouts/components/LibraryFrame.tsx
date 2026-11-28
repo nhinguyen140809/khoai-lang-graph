@@ -13,6 +13,7 @@ import {
 
 import { DeskBar } from '../../bars/components/DeskBar'
 import { DeskToolsInBar } from '../../bars/components/DeskToolsInBar'
+import { useRegisteredDeskRailInset } from '../../bars/hooks/useRegisteredDeskRailInset'
 import { CommandPalette } from '../../palette/components/CommandPalette'
 import { SidebarEdge } from '../../sidebar/components/SidebarEdge'
 import { SidebarToggle } from '../../sidebar/components/SidebarToggle'
@@ -40,7 +41,7 @@ export function LibraryFrame({ sidebar, homeHref, contributions, children }: Des
       // While the edge is dragged, the side list follows the pointer without its motion.
       data-resizing={isResizing ? '' : undefined}
       style={{ '--sidebar-width': `${String(width)}px` } as CSSProperties}
-      className="h-svh overflow-hidden data-resizing:select-none data-resizing:**:transition-none"
+      className="h-svh gap-1 overflow-hidden p-1 data-resizing:select-none data-resizing:**:transition-none"
     >
       <Sidebar collapsible="icon">
         <SidebarHeader className="flex-row items-center gap-1">
@@ -56,15 +57,7 @@ export function LibraryFrame({ sidebar, homeHref, contributions, children }: Des
         <SidebarEdge {...edgeProps} />
       </Sidebar>
       <SidebarInset className="min-h-0 min-w-0">
-        {/*
-          The top of the page. On a phone, where the side list opens over the page, it starts with
-          the button that opens it, at the top left, and the bar follows when the page has one; on
-          a wider screen it holds the bar alone, and takes no height without one.
-        */}
-        <div className="flex shrink-0 items-center gap-2 border-sidebar-border px-2 max-md:h-12 max-md:border-b md:has-[header]:border-b">
-          <SidebarToggle className="md:hidden" />
-          <DeskBar />
-        </div>
+        <DeskTop />
         {/* Every page scrolls here, so no page makes a scroll area of its own: a page taller than
             this scrolls it, and a page that fills its height keeps the scrolling of its own parts. */}
         <ScrollArea fillContent className="min-h-0 flex-1">
@@ -75,5 +68,26 @@ export function LibraryFrame({ sidebar, homeHref, contributions, children }: Des
       <CommandPalette />
       {contributions}
     </SidebarProvider>
+  )
+}
+
+/**
+ * The top of the page. On a phone, where the side list opens over the page, it starts with the
+ * button that opens it, at the top left, and the bar follows when the page has one; on a wider
+ * screen it holds the bar alone, and takes no height without one. It sits a little in from the
+ * sides, and flush with them while the page asks for it (`useDeskRailInset`), so that the bar
+ * lines up with what floats under it.
+ */
+function DeskTop() {
+  const inset = useRegisteredDeskRailInset()
+
+  return (
+    <div
+      data-inset={inset}
+      className="flex shrink-0 items-center gap-2 px-2 transition-all duration-200 ease-out data-[inset=none]:px-0 motion-reduce:transition-none max-md:h-12"
+    >
+      <SidebarToggle className="md:hidden" />
+      <DeskBar />
+    </div>
   )
 }
