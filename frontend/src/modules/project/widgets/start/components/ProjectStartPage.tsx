@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react'
 
 import { NewProjectDialog, NewProjectPrompt } from '@/modules/project/features/create'
 import { AttachedSourcesTray, AttachSourceMenu } from '@/modules/source/features/upload'
-import { GlowStage } from '@/shared/components/animation'
+import { BackgroundArea, GlowBackground } from '@/shared/components/background'
 
 interface ProjectStartPageProps {
   /** The projects of the user, under the prompt; none by default. */
@@ -22,9 +22,9 @@ export function ProjectStartPage({ projects }: ProjectStartPageProps) {
 
   return (
     <>
-      {/* The desk scrolls the page; the stage is as tall as the page at least. */}
-      <GlowStage
-        backdropClassName="bottom-auto h-svh"
+      {/* The desk scrolls the page; this area is as tall as the page at least. */}
+      <BackgroundArea
+        background={<GlowBackground className="bottom-auto h-svh" />}
         className="flex min-h-full shrink-0 flex-col rounded-lg border border-foreground/10"
       >
         <div className="flex min-h-150 items-center px-6 py-12">
@@ -39,7 +39,7 @@ export function ProjectStartPage({ projects }: ProjectStartPageProps) {
         {projects !== undefined && (
           <div className="mx-auto w-full max-w-3xl px-6 pb-10">{projects}</div>
         )}
-      </GlowStage>
+      </BackgroundArea>
       <NewProjectDialog
         open={newProject.open}
         idea={newProject.idea}

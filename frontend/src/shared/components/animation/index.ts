@@ -48,8 +48,6 @@ export { Glint } from './glint/Glint'
 export type { GlintVariant } from './glint/glint.types'
 export { Glow } from './glow/Glow'
 export type { GlowBlur, GlowEntrance, GlowMotion, GlowShape, GlowSize } from './glow/glow.types'
-export { GlowBackdrop } from './glow/GlowBackdrop'
-export { GlowStage } from './glow/GlowStage'
 export type { DrawnIconProps } from './icon'
 export {
   BarsIcon,

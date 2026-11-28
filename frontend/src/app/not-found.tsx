@@ -1,18 +1,18 @@
 import Link from 'next/link'
 
-import { GlowStage } from '@/shared/components/animation'
+import { BackgroundArea, GlowBackground } from '@/shared/components/background'
 import { Button } from '@/shared/components/ui/button'
 import { routes } from '@/shared/routes'
 
 export default function NotFound() {
   return (
-    <GlowStage
+    <BackgroundArea
       as="main"
-      arrangement="crest"
+      background={<GlowBackground arrangement="crest" />}
       className="flex min-h-svh flex-col items-center justify-center gap-8 p-6"
     >
       {/*
-       * The number as glass: the crest arrangement of the backdrop rises half a circle of light
+       * The number as glass: the crest arrangement of the background rises half a circle of light
        * through it, from the foot of the page.
        */}
       <p
@@ -30,6 +30,6 @@ export default function NotFound() {
       <Button asChild>
         <Link href={routes.home()}>Back to the app</Link>
       </Button>
-    </GlowStage>
+    </BackgroundArea>
   )
 }
