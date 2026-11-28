@@ -1,14 +1,15 @@
 'use client'
 
 import {
+  avatarOf,
   InlineFieldValues,
   itemTitle,
   nonStatusTone,
   profileFields,
   type ValueDefinition,
 } from '@/modules/workflow/entities/@x/artifact'
+import { PersonAvatar } from '@/shared/components/face'
 import { Card, CardContent, CardDescription, CardHeader } from '@/shared/components/ui/card'
-import { InitialsAvatar } from '@/shared/components/ui/initials-avatar'
 import { isEmpty } from '@/shared/lib/guards'
 import { textOf } from '@/shared/lib/text'
 
@@ -63,7 +64,13 @@ export function ItemAvatarCards({
           >
             <CardHeader>
               <div className="flex items-center gap-2">
-                <InitialsAvatar name={title} tone={nonStatusTone(place + 1)} size="sm" />
+                <PersonAvatar
+                  name={title}
+                  tone={nonStatusTone(place + 1)}
+                  spec={avatarOf(view.schema, item.content)}
+                  seed={item.key}
+                  size="sm"
+                />
                 <h3 className="text-base font-semibold">{renderItemLink(item, title)}</h3>
               </div>
               <CardDescription>

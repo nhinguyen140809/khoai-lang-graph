@@ -4,10 +4,11 @@ import {
   type ArtifactItem,
   type ItemStatus,
   useItem,
+  useItemSchema,
   useItemStatusLook,
 } from '@/modules/artifact/entities'
 import { ItemDetails, ItemHeading, ItemLinkLine, ItemRelated } from '@/modules/documents/entities'
-import { InlineFieldValues, useWorkflowDefinition } from '@/modules/workflow/entities'
+import { avatarOf, InlineFieldValues, useWorkflowDefinition } from '@/modules/workflow/entities'
 import { isNotFoundError } from '@/shared/api/error'
 import { ErrorState, LoadingState, NotFoundState } from '@/shared/components/state'
 import { ColoredText } from '@/shared/components/ui/colored-text'
@@ -58,6 +59,7 @@ function LoadedItem({
   renderTitle: RenderReaderTitle
 }) {
   const item = useReaderItem(projectId, record)
+  const { schema } = useItemSchema(record)
 
   const hasAvatar = item.view?.hasAvatar === true
 
@@ -66,7 +68,13 @@ function LoadedItem({
       <article className="space-y-6 p-6">
         <header className="space-y-1">
           <p className="text-sm text-muted-foreground">{item.kindTitle}</p>
-          <ItemHeading hasAvatar={hasAvatar} title={item.title} place={item.place}>
+          <ItemHeading
+            hasAvatar={hasAvatar}
+            title={item.title}
+            place={item.place}
+            faceSeed={record.key}
+            face={schema === undefined ? null : avatarOf(schema, record.content)}
+          >
             {hasAvatar && <ProfileKeyLine record={record} item={item} />}
           </ItemHeading>
           {!hasAvatar && item.status !== undefined && (
