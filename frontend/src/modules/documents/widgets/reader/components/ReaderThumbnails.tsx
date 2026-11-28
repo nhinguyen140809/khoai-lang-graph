@@ -47,7 +47,7 @@ function FolderThumbnailCard({ thumbnail }: { thumbnail: FolderThumbnail }) {
       markSize={thumbnail.avatar?.spec != null ? 'md' : 'sm'}
     >
       {thumbnail.avatar?.spec != null ? (
-        <HumanFace seed={thumbnail.avatar.seed} spec={thumbnail.avatar.spec} />
+        <HumanFace seed={thumbnail.avatar.seed} spec={thumbnail.avatar.spec} frame="none" />
       ) : (
         <ThumbnailIcon name={thumbnail.icon} />
       )}
