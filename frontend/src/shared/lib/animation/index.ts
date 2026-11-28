@@ -10,6 +10,7 @@ export type {
 export { stretchOf } from './animation.utils'
 export { useClock } from './hooks/useClock'
 export { useElementSize } from './hooks/useElementSize'
+export { useFade } from './hooks/useFade'
 export { useHasPainted } from './hooks/useHasPainted'
 export { useKeyframes } from './hooks/useKeyframes'
 export { type LeavingRow, useLeavingRows } from './hooks/useLeavingRows'
