@@ -146,3 +146,22 @@ function itemRefOf(key: string): Message['item_refs'][number] {
   const item = itemFixtureByKey(projectIds.mentor, key)
   return { item_id: item.id, kind: item.kind, key, version: item.version }
 }
+
+/**
+ * The last word of the run of the API examples, which its validator says once every stage is
+ * done. The fixtures hold it apart from the messages of the thread, for the thread says it only
+ * once its run is finished.
+ */
+export const lastRunWordFixture: Message = message({
+  id: mockId(IdPrefix.Message, 11),
+  thread_id: threadIds.mentorMain,
+  sequence: 7,
+  run_id: runIds.mentorMain3,
+  author: 'agent',
+  agent_role: 'validator',
+  content:
+    'I traced every requirement back to the interviews, and they all hold. **The specification is ready** to build from: tell me anything to change, or start the backlog.',
+  artifact_refs: [artifactRefOf('requirement_specification', 1)],
+  item_refs: [],
+  created_at: '2026-10-06T08:49:30Z',
+})

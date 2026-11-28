@@ -46,6 +46,20 @@ describe('GET /threads/{thread_id}/messages', () => {
     ])
   })
 
+  it('ends the messages of the mentor thread with the last word of the finished run', async () => {
+    openPage('/?mock-run-status=done')
+
+    const messages = await getApiItems<Message>(
+      apiEndpoints.threadMessages.path({ threadId: threadIds.mentorMain }),
+    )
+
+    expect(messages.at(-1)).toMatchObject({
+      sequence: 7,
+      author: 'agent',
+      agent_role: 'validator',
+    })
+  })
+
   it('answers the empty page in the empty scenario', async () => {
     openPage('/?mock-messages=empty')
 
