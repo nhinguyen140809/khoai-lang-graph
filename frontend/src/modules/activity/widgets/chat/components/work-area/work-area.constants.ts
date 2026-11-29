@@ -64,3 +64,12 @@ export const stageHeight = 450
 
 /** The smallest share of their size the actors of the stage are drawn at. */
 export const stageLeastScale = 0.5
+
+/** How many columns to each side of the middle the actors of the stage walk, where it is wide enough. */
+export const stageColumns = 3
+
+/** How many columns to each side the actors walk while they talk, close enough to be talking. */
+export const stageTalkColumns = 2
+
+/** The rows the actors of the stage walk, from the near edge toward the horizon. */
+export const stageRows = [0, 2] as const

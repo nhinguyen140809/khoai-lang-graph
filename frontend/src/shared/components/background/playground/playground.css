@@ -103,30 +103,46 @@
   }
 }
 
+/*
+ * What is read on an actor, such as its name and what it says, kept at its size however far the actor
+ * walks: it grows back by as much as the actor shrinks, over the time of the walk.
+ */
+@utility playground-legible {
+  scale: calc(1 / var(--playground-depth, 1));
+  transition: scale var(--playground-walk, 0ms) ease-in-out;
+}
+
 /* The soft shadow under everything that stands on the ground. */
 @utility playground-shadow {
   border-radius: 50%;
   background: radial-gradient(closest-side, var(--playground-shadow), transparent);
 }
 
-/* How an actor comes in from the distance, and the light bob of one that glides. */
+/* The light bob of an actor that glides, and the step of one that walks: both lift and come down. */
+@utility playground-bob {
+  --playground-lift: 8px;
+  animation: playground-lift 3200ms ease-in-out infinite alternate;
+}
+
+@utility playground-step {
+  --playground-lift: 6px;
+  animation: playground-lift 450ms ease-in-out infinite alternate;
+}
+
+@keyframes playground-lift {
+  to {
+    transform: translateY(calc(-1 * var(--playground-lift)));
+  }
+}
+
+/* How an actor comes in from the distance. */
 @theme {
   --animate-playground-arrive: playground-arrive 700ms ease-out backwards;
-  --animate-playground-bob: playground-bob 3200ms ease-in-out infinite alternate;
 
   @keyframes playground-arrive {
     from {
       opacity: 0;
       transform: translateY(-3rem) scale(0.5);
-    }
-  }
-
-  @keyframes playground-bob {
-    from {
-      transform: translateY(0);
-    }
-    to {
-      transform: translateY(-8px);
     }
   }
 }

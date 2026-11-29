@@ -3,19 +3,23 @@
 import type { ReactNode, Ref } from 'react'
 
 import type { Run } from '@/modules/run/entities'
-import { Actor } from '@/shared/components/act'
 import { Glint } from '@/shared/components/animation'
-import { PlaygroundActor, usePlaygroundTone } from '@/shared/components/background'
-import { AgentFace, FaceName, HumanFace } from '@/shared/components/face'
+import {
+  PlaygroundActor,
+  PlaygroundScene,
+  usePlaygroundTone,
+  type WalkPace,
+} from '@/shared/components/background'
 import { useElementSize } from '@/shared/lib/animation'
 
 import { activityChatMessages } from '../../../activity-chat.constants'
 import { useStageGuest } from '../hooks/useStageGuest'
 import { useStageView } from '../hooks/useStageView'
 import { useCurrentWorkAgent, useWorkAgents } from '../hooks/useWorkAgents'
-import { stageScaleOf } from '../stage.utils'
-import type { BubbleSide, StageGuest, StageLoad, StageView, WorkAgent } from '../work-area.types'
-import { StageBubble } from './StageBubble'
+import { stagePartsOf, stageScaleOf, walkPaceOf } from '../stage.utils'
+import type { StageGuest, StageLoad, StageView, WorkAgent } from '../work-area.types'
+import { StageAgentActor } from './StageAgentActor'
+import { StageGuestActor } from './StageGuestActor'
 
 interface PlaygroundStageProps {
   projectId: string
@@ -28,11 +32,13 @@ interface PlaygroundStageProps {
 }
 
 /**
- * The stage of the playground of a project: the agent of the stage the run is at, large in the
- * middle, with what it does drawn around it and what it notes said over its head; the persona it
- * talks with beside it, as in an interview; and the title of the stage under them. It colors the
- * sky and the ground of the playground behind it by the status of that stage. It keeps its place over the prompt, and what
- * waits above the prompt, such as a review, passes over it; a low window draws its actors smaller.
+ * The stage of the playground of a project: the agent of the stage the run is at, large, with what
+ * it does drawn around it and what it notes said beside it; the persona it talks with across from
+ * it, as in an interview; and the title of the stage under them. They walk about the ground while
+ * the work goes on or is over, and stand at home while it waits for the user or has failed. It
+ * colors the sky and the ground of the playground behind it by the status of that stage. It keeps
+ * its place over the prompt, and what waits above the prompt, such as a review, passes over it; a
+ * low window draws its actors smaller.
  * Until it is known who is at work, a glint stands in the place of the agent, and no one does when
  * that could not be loaded, rather than a guess.
  * @view user
@@ -44,29 +50,26 @@ export function PlaygroundStage({ projectId, run, isCovered, load }: PlaygroundS
   const { ref, size } = useElementSize<HTMLDivElement>()
   const isReady = load === 'ready'
   usePlaygroundTone(isReady ? view.tone : null)
+  const scale = stageScaleOf(size?.height)
 
   return (
     <StageFrame ref={ref}>
       {load === 'pending' && !isCovered && <StageGlint />}
       {isReady && agent !== undefined && (
         <div
-          className="flex flex-col items-center gap-3 transition-transform duration-500 ease-out motion-reduce:transition-none"
-          style={{ transform: `scale(${String(stageScaleOf(size?.height))})` }}
+          className="flex w-full flex-col items-center gap-3 transition-transform duration-500 ease-out motion-reduce:transition-none"
+          style={{ transform: `scale(${String(scale)})` }}
         >
-          <div className="flex items-end gap-16 max-sm:gap-4">
-            <StageAgent
-              key={agent.role}
-              actorId={`${projectId}:${agent.role}`}
-              agent={agent}
-              view={view}
-              isCovered={isCovered}
-              // The persona stands on the right, so the agent speaks to the left then.
-              bubbleSide={guest === null ? 'right' : 'left'}
-            />
-            {guest !== null && (
-              <StageGuestActor key={guest.seed} guest={guest} isCovered={isCovered} />
-            )}
-          </div>
+          <StageCast
+            projectId={projectId}
+            agent={agent}
+            guest={guest}
+            view={view}
+            isCovered={isCovered}
+            pace={walkPaceOf(run?.status, isCovered)}
+            // The cells are as large as the actors are drawn, so a smaller drawing holds more.
+            width={size === null ? undefined : size.width / scale}
+          />
           {!isCovered && view.caption !== undefined && (
             <p data-slot="playground-caption" className="text-lg font-semibold">
               {view.caption}
@@ -75,6 +78,48 @@ export function PlaygroundStage({ projectId, run, isCovered, load }: PlaygroundS
         </div>
       )}
     </StageFrame>
+  )
+}
+
+interface StageCastProps {
+  projectId: string
+  agent: WorkAgent
+  guest: StageGuest | null
+  view: StageView
+  isCovered: boolean
+  pace: WalkPace
+  /** The width of the ground they walk, in the pixels they are drawn in; none before it is measured. */
+  width: number | undefined
+}
+
+/** The actors of the stage, each where it has walked to: the agent, and the persona it talks with. */
+function StageCast({ projectId, agent, guest, view, isCovered, pace, width }: StageCastProps) {
+  const parts = stagePartsOf(width, guest !== null)
+
+  return (
+    <PlaygroundScene>
+      <StageAgentActor
+        key={agent.role}
+        projectId={projectId}
+        agent={agent}
+        view={view}
+        part={parts.agent}
+        partner={guest === null ? null : { guest, home: parts.guest.home }}
+        pace={pace}
+        isCovered={isCovered}
+        width={width}
+      />
+      {guest !== null && (
+        <StageGuestActor
+          key={guest.seed}
+          projectId={projectId}
+          guest={guest}
+          part={parts.guest}
+          pace={pace}
+          isCovered={isCovered}
+        />
+      )}
+    </PlaygroundScene>
   )
 }
 
@@ -105,64 +150,6 @@ function StageGlint() {
   return (
     <PlaygroundActor>
       <Glint variant="mesh" className="size-10" aria-label={activityChatMessages.loading} />
-    </PlaygroundActor>
-  )
-}
-
-interface StageAgentProps {
-  /** The id of the agent among the actors, which its notes are told by. */
-  actorId: string
-  agent: WorkAgent
-  view: StageView
-  isCovered: boolean
-  bubbleSide: BubbleSide
-}
-
-/** The agent on the stage: at its work with the acts of it around it, and saying what is new in it. */
-function StageAgent({ actorId, agent, view, isCovered, bubbleSide }: StageAgentProps) {
-  const hasActs = !isCovered && view.acts.length > 0
-
-  return (
-    <PlaygroundActor
-      isStill={isCovered}
-      name={
-        !isCovered && (
-          <FaceName seed={agent.role} className="text-sm font-semibold">
-            {agent.label}
-          </FaceName>
-        )
-      }
-      bubbleSide={bubbleSide}
-      // There while the chat covers the stage too, so that what is said then is known and never shows.
-      bubble={<StageBubble actorId={actorId} view={view} side={bubbleSide} isCovered={isCovered} />}
-    >
-      {hasActs ? (
-        <Actor seed={agent.role} size="2xl" acts={view.acts} />
-      ) : (
-        <AgentFace seed={agent.role} size="2xl" mood={view.mood} isStill={isCovered} />
-      )}
-    </PlaygroundActor>
-  )
-}
-
-/** The persona that the agent talks with, a head with no body, beside it. */
-function StageGuestActor({ guest, isCovered }: { guest: StageGuest; isCovered: boolean }) {
-  return (
-    <PlaygroundActor
-      gait="glide"
-      isStill={isCovered}
-      name={!isCovered && <span className="text-sm text-muted-foreground">{guest.name}</span>}
-    >
-      <HumanFace
-        seed={guest.seed}
-        spec={guest.spec}
-        frame="none"
-        size="2xl"
-        speaking={!isCovered}
-        isStill={isCovered}
-        // The art looks to the right; turned, it looks at the agent on its left.
-        isFlipped
-      />
     </PlaygroundActor>
   )
 }
