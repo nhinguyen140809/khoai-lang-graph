@@ -21,6 +21,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, aliased
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering.hand import LIFECYCLE_FIELDS
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
     ItemRecord,
@@ -167,6 +168,16 @@ def bump_artifact(session: Session, row: ArtifactRow, reason: str, by: Origin) -
     row.updated_at = utcnow()
     session.flush()
     write_artifact_revision(session, row, reason, by)
+
+
+def _words(content: Mapping[str, Any]) -> dict[str, Any]:
+    """What an item says, apart from its lifecycle."""
+    return {name: value for name, value in content.items() if name not in LIFECYCLE_FIELDS}
+
+
+def _by_hand(revision: ItemRevisionRow) -> bool:
+    """A change the user made themselves, outside every run."""
+    return revision.changed_actor == "user" and revision.changed_run_id is None
 
 
 class SqlArtifactSink:
@@ -566,6 +577,7 @@ class SqlArtifactSink:
             review_status=str(entry.review_status),
             content=_loads(entry.content_json),
             links=records,
+            by_user=self._by_user(entry),
         )
 
     def read_item(self, item_id: str) -> ItemRecord:
@@ -574,6 +586,43 @@ class SqlArtifactSink:
             msg = f"no item {item_id}"
             raise KeyError(msg)
         return self._item_record(entry)
+
+    def user_deleted(self, artifact_id: str) -> list[ItemRecord]:
+        rows = self.session.scalars(
+            select(ArtifactItemRow)
+            .where(
+                ArtifactItemRow.artifact_id == UUID(artifact_id),
+                ArtifactItemRow.deleted_at.is_not(None),
+            )
+            .order_by(ArtifactItemRow.position)
+        ).all()
+        found = []
+        for row in rows:
+            last = self.session.get(ItemRevisionRow, (row.id, row.version))
+            # A retry takes items away in the name of the user too, as part of a run.
+            if last is not None and last.change_reason == "deleted" and _by_hand(last):
+                found.append(self._item_record(row))
+        return found
+
+    def _by_user(self, entry: ArtifactItemRow) -> str:
+        """`added` for an item the user wrote; `edited` while the words of their last edit are
+        still the words of the item; empty otherwise. A write of the user outside every run is
+        theirs; what a run writes in their name, such as an approval, is not."""
+        if entry.created_actor == "user" and entry.created_run_id is None:
+            return "added"
+        revisions = self.session.scalars(
+            select(ItemRevisionRow)
+            .where(ItemRevisionRow.item_id == entry.id)
+            .order_by(ItemRevisionRow.version)
+        ).all()
+        before: dict[str, Any] | None = None
+        edited: dict[str, Any] | None = None
+        for revision in revisions:
+            words = _words(_loads(revision.snapshot_json).get("content", {}))
+            if revision.change_reason == "user_edit" and _by_hand(revision) and words != before:
+                edited = words
+            before = words
+        return "edited" if edited == _words(_loads(entry.content_json)) else ""
 
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         rows = self.session.scalars(

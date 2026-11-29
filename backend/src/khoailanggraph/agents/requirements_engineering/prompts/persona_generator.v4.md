@@ -73,6 +73,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 7. Score each persona from 1 to 5 on every aspect of `<aspects>`, once, with the key as listed. Write one sentence for each score that says what in the observations supports it.
 8. Check coverage: the personas together must cover the stakeholder types of the plan. Explain why you chose these personas, and list the stakeholder types no persona represents.
 9. Write the review that the user answers after this step, as the skill Preparing the review says. When `<directive>` is not empty the user has already answered: ask no new question.
+10. When the directive lists requests of the user by id, give one entry of `requests` for each: `applied` with the refs of the personas you wrote or changed for it, or `frame` for the grouping or the coverage; `already_met` with the keys that already do it; or `declined` with the reason. The server checks the entry against what the pass changed and asks again for a request that has none or one that does not hold. Never report as applied what you did not write.
 
 ## Rules
 
@@ -90,6 +91,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 ## Output
 
 - `review`: the prompt, the wording of the options and the questions of the review that follows this step. Leave it out when it has nothing to add to the usual question.
+- `requests`: one entry for each request of the user that the directive lists by id: `request`, `action`, `items`, `frame` and a `note` of one sentence. Empty when it lists none.
 - `report`: one to three sentences to the user about who the interviewees are, and which kinds of stakeholders no evidence covers; the server turns them into a message of the chat. Name things by what they say, never by their keys.
 - Every observation key you consolidate into a group appears in that group's `observations`; every persona's `grounded_in` holds observation keys, never group keys.
 - `scores`: one entry for each aspect of `<aspects>`, with its key, a whole number from 1 to 5, and the sentence that supports it.

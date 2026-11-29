@@ -186,7 +186,10 @@ def trace_findings(
                     "not built.",
                 )
             )
-        if not any(target in analysis_keys for target in _targets(requirement, "derived_from")):
+        # A requirement the user wrote has them as its source.
+        if requirement.get("by_user") != "added" and not any(
+            target in analysis_keys for target in _targets(requirement, "derived_from")
+        ):
             findings.append(
                 Finding(
                     "T03",

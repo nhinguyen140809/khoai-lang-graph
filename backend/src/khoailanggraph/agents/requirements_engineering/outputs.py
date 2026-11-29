@@ -310,6 +310,33 @@ class MessageLink(_Output):
 LinkRef = str | ItemLink
 
 
+class RequestAnswerDraft(_Output):
+    """What this pass did about one request of the user."""
+
+    request: str = Field(description="The id of the request, as the directive gives it.")
+    action: Literal["applied", "already_met", "declined"] = Field(
+        description=(
+            "`applied`: this pass changed what it asks, in the items of `items` or in the frame. "
+            "`already_met`: the document already did what it asks. `declined`: it is not "
+            "done, and the note says why."
+        )
+    )
+    items: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The keys or refs of the items the answer is about: those written, replaced or taken "
+            "out for `applied`, those that already do it for `already_met`."
+        ),
+    )
+    frame: bool = Field(
+        default=False,
+        description="True when the answer is about the frame of the document, not about an item.",
+    )
+    note: str = Field(
+        description="One sentence to the user, in the output language: what was done, or why not."
+    )
+
+
 class NewPersona(_Output):
     """A persona draft; the system assigns the key and the interview status."""
 
@@ -488,6 +515,13 @@ class GeneratorOutputV2(_Narrated):
     stakeholder_groups: list[StakeholderGroup]
     uncovered_stakeholder_types: list[str]
     personas: list[NewPersonaV2]
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
 
 
 def generator_output_for(
@@ -562,6 +596,13 @@ class PlannerOutput(ElicitationPlanContent, _Narrated):
 
     report: Report
     summary: Summary
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
 
 
 class PlannerQuestionsOutput(_Narrated):
@@ -873,6 +914,13 @@ class AnalystOutput(_Narrated):
     conflicts: list[ConflictDraft]
     key_findings: list[str]
     open_questions: list[str]
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
 
 
 class Definition(_Output):
@@ -949,9 +997,9 @@ class WithdrawalDraft(_Output):
     asked_by_user: str | None = Field(
         default=None,
         description=(
-            "When the user asked for it: their words that ask, copied exactly from the directive "
-            "(what they wrote, the choice they picked or what their message asked), never the "
-            "words of a question or of an issue."
+            "When the user asked for it: their words that ask, copied exactly from what they "
+            "typed in a message, or wrote or picked at a review, never the words of a restated "
+            "instruction, a question or an issue."
         ),
     )
     covered_by: str | None = Field(
@@ -963,15 +1011,16 @@ class WithdrawalDraft(_Output):
     )
 
 
-class RequestAnswerDraft(_Output):
+class SpecificationRequestAnswerDraft(_Output):
     """What this pass did about one request of the user."""
 
     request: str = Field(description="The id of the request, as the directive gives it.")
-    action: Literal["applied", "already_met", "declined"] = Field(
+    action: Literal["applied", "already_met", "declined", "for_backlog"] = Field(
         description=(
             "`applied`: this pass changed what it asks, in the items of `items` or in the frame. "
             "`already_met`: the specification already did what it asks. `declined`: it is not "
-            "done, and the note says why."
+            "done, and the note says why. `for_backlog`: it asks for a change of the backlog, "
+            "which a later step makes."
         )
     )
     items: list[str] = Field(
@@ -1017,7 +1066,7 @@ class EngineerOutput(_Narrated):
             "already says. Leave it empty otherwise."
         ),
     )
-    requests: list[RequestAnswerDraft] = Field(
+    requests: list[SpecificationRequestAnswerDraft] = Field(
         default_factory=list,
         description=(
             "One entry for every request of the user that the directive lists by id. Empty when "
@@ -1061,6 +1110,30 @@ class NewBacklogItem(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
+class BacklogWithdrawalDraft(_Output):
+    """An item that the backlog no longer holds, with nothing written in its place."""
+
+    item: str = Field(description="The key of the backlog item to take out.")
+    reason: str = Field(
+        description="One sentence, in the output language, that says why it is taken out."
+    )
+    asked_by_user: str | None = Field(
+        default=None,
+        description=(
+            "When the user asked for it: their words that ask, copied exactly from what they "
+            "typed in a message, or wrote or picked at a review, never the words of a restated "
+            "instruction, a question or an issue."
+        ),
+    )
+    covered_by: str | None = Field(
+        default=None,
+        description=(
+            "When another standing item already says all of what this one says: its key. The two "
+            "are merged."
+        ),
+    )
+
+
 class BacklogOutput(_Narrated):
     """The frame of the backlog plus its items, in backlog order."""
 
@@ -1076,6 +1149,21 @@ class BacklogOutput(_Narrated):
         )
     )
     items: list[NewBacklogItem]
+    withdrawn: list[BacklogWithdrawalDraft] = Field(
+        default_factory=list,
+        description=(
+            "The items this pass takes out: only one that the user asks to take out, or, in a "
+            "rework after a validation, one that an issue flags and another item already says. "
+            "Leave it empty otherwise."
+        ),
+    )
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
 
 
 class ValidationIssueDraft(_Output):

@@ -246,6 +246,9 @@ class InMemoryArtifactSink:
         msg = f"no item {item_id}"
         raise KeyError(msg)
 
+    def user_deleted(self, artifact_id: str) -> list[ItemRecord]:
+        return []  # no user writes into this store
+
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         return [
             self._item_record(entry) for entry in self.items if entry["artifact_id"] == artifact_id
@@ -468,6 +471,7 @@ class InMemoryDirectiveSink:
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        said: Sequence[str] = (),
     ) -> str:
         directive_id = f"directive-{len(self.rows) + 1:04d}"
         self.rows.append(
@@ -480,6 +484,7 @@ class InMemoryDirectiveSink:
                 "instruction": instruction,
                 "items": [dict(item) for item in items],
                 "item_ids": [item["item_id"] for item in items],
+                "said": list(said),
             }
         )
         return directive_id
@@ -495,4 +500,5 @@ class InMemoryDirectiveSink:
             instruction=str(row["instruction"]),
             iteration=int(row["iteration"]),
             item_ids=[str(entry) for entry in row["item_ids"]],
+            said=[str(text) for text in row["said"]],
         )

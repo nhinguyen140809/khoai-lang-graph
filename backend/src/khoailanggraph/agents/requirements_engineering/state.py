@@ -101,6 +101,8 @@ class REState(TypedDict):
     earlier_wording: dict[str, dict[str, Any]]
     # What was done about each request of the user that a pass of the engineer answered, by its id.
     handled_requests: dict[str, dict[str, str]]
+    # What the user decided in the earlier runs of the project, one line each, oldest first.
+    earlier_decisions: list[str]
 
     # — run bookkeeping —
     active_persona_index: int
@@ -150,6 +152,7 @@ def make_initial_state(
         review_briefs={},
         earlier_wording={},
         handled_requests={},
+        earlier_decisions=[],
         active_persona_index=0,
         interview_turn=0,
         interviewer_stop=False,

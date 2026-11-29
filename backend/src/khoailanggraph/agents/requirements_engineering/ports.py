@@ -9,7 +9,7 @@ an agent produces and what the API validates cannot disagree.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
+from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -57,6 +57,8 @@ class ItemRecord(TypedDict):
     review_status: str
     content: dict[str, object]
     links: list[LinkRecord]
+    # `added` for an item the user wrote, `edited` while their last edit of it stands.
+    by_user: NotRequired[str]
 
 
 class ArtifactRecord(TypedDict):
@@ -80,6 +82,8 @@ class ArtifactDirectiveRecord(TypedDict):
     instruction: str
     iteration: int
     item_ids: list[str]
+    # What the user typed in the messages behind an `intent` directive.
+    said: NotRequired[list[str]]
 
 
 @runtime_checkable
@@ -140,6 +144,10 @@ class ArtifactSink(Protocol):
 
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         """All items of one artifact, in outline order."""
+        ...
+
+    def user_deleted(self, artifact_id: str) -> list[ItemRecord]:
+        """The items of one artifact that the user deleted themselves."""
         ...
 
     def update_artifact_content(
@@ -237,6 +245,7 @@ class DirectiveSink(Protocol):
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        said: Sequence[str] = (),
     ) -> str:
         """Record one directive (`rework` or `intent`); returns its id."""
         ...

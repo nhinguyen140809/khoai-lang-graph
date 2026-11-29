@@ -101,7 +101,7 @@ async def test_a_request_that_the_pass_carried_out_is_told_and_not_asked_again(
     said = await _said(client, thread_id)
     assert f'- Not applied: "{_ASKS}". It is a later release.' in said
     assert all(f"] {_ASKS}" not in directive for directive in model.directives[2:])
-    assert "Not confirmed as applied" not in said
+    assert "Not confirmed as done" not in said
 
 
 async def test_a_claim_that_nothing_backs_leaves_the_request_open_and_the_run_says_so(
@@ -115,7 +115,7 @@ async def test_a_claim_that_nothing_backs_leaves_the_request_open_and_the_run_sa
     said = await _said(client, thread_id)
     assert "Still open, said to be applied, but nothing it names changed" in said
     assert all(f"] {_ASKS}" in directive for directive in model.directives[1:])
-    assert f"Not confirmed as applied to the specification:\n- {_ASKS}" in said
+    assert f"Not confirmed as done:\n- {_ASKS}" in said
 
 
 async def test_a_request_without_an_answer_is_said_to_have_none(
@@ -208,12 +208,13 @@ def test_the_requests_of_a_run_are_the_words_of_the_user_about_the_specification
         {"node": "checkpoint_spec", "feedback": "Drop the games.", "automatic": False},
     ]
 
-    found = ledger.requests_of(outcomes, ["Work offline."])
+    found = ledger.requests_of(outcomes, [("requirement_engineer", "Work offline.")])
     waiting = ledger.open_requests(found, {})
-    again = ledger.open_requests(found, {"R-3"})
+    again = ledger.open_requests(found, {"R-3": {"action": "applied", "note": ""}})
 
     assert [entry.text for entry in waiting] == [
         "Work offline.",
+        "- Who? Students",
         "Where should it play? Inside",
         "Drop the games.",
     ]

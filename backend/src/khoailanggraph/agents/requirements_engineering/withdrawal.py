@@ -1,4 +1,4 @@
-"""Taking a requirement out of the specification.
+"""Taking a requirement out of the specification, or an item out of the backlog.
 
 The engineer proposes a withdrawal; the code accepts it only with a ground it can check: words
 that the user wrote or picked in this run, or an issue of the validation that flags the
@@ -33,6 +33,8 @@ class Withdrawal:
     reason: str
     # The standing requirement that already says all of it, when the two are merged.
     covered_by: str | None
+    # The words of the user that ask for it, when that is its ground.
+    quote: str = ""
 
 
 def _normal(text: str) -> str:
@@ -66,6 +68,11 @@ def _quoted(quote: str | None, said: Sequence[str]) -> bool:
     return len(wanted) >= MIN_QUOTE and any(wanted in text for text in said)
 
 
+def _subject(entry: Any) -> str:
+    """The key of what a proposal takes out: a requirement, or an item of the backlog."""
+    return str(getattr(entry, "requirement", None) or entry.item)
+
+
 def judge(
     proposed: Sequence[Any],
     *,
@@ -78,15 +85,16 @@ def judge(
 
     `live` holds the standing requirements by key, `written` the keys that this pass writes again
     or replaces, `flagged` the keys that an open issue of the validation flags when this pass is its
-    rework, and `said` the words of the user."""
-    proposed_keys = {str(entry.requirement) for entry in proposed}
+    rework, and `said` the words of the user. A requirement the user wrote or edited is taken out
+    only on their words."""
+    proposed_keys = {_subject(entry) for entry in proposed}
     accepted: dict[str, Withdrawal] = {}
     refused: list[tuple[str, str]] = []
     for entry in proposed:
-        key = str(entry.requirement)
+        key = _subject(entry)
         item = live.get(key)
         if item is None:
-            refused.append((key, "no standing requirement has that key"))
+            refused.append((key, "nothing that stands has that key"))
             continue
         if key in written:
             refused.append((key, "the same pass writes it again or replaces it"))
@@ -95,12 +103,15 @@ def judge(
         if covered not in live or covered in proposed_keys:
             covered = ""
         asked = _quoted(entry.asked_by_user, said)
+        if not asked and item.get("by_user"):
+            refused.append((key, "you wrote or edited it, and no words of yours ask for it"))
+            continue
         if not asked and not (covered and key in flagged):
             refused.append(
                 (
                     key,
                     "it quotes no words of the user that ask for it, and it is not an item the "
-                    "validation flags that another requirement already says",
+                    "validation flags that another one already says",
                 )
             )
             continue
@@ -110,6 +121,7 @@ def judge(
             title=_title(item),
             reason=" ".join(str(entry.reason).split()),
             covered_by=covered or None,
+            quote=" ".join(str(entry.asked_by_user).split()) if asked else "",
         )
     return list(accepted.values()), refused
 
@@ -200,6 +212,63 @@ def take_out_of_backlog(
     return titles
 
 
+def retired(items: Sequence[ItemRecord]) -> list[ItemRecord]:
+    """The backlog items that were taken out on their own: replaced items that nothing replaced
+    and that still name the requirements they implemented. One that went with its requirement
+    has no such link, so it may be written again when the requirement stands again."""
+    replaced = {
+        str(target)
+        for item in items
+        for link in item["links"]
+        if link["link_type"] == "supersedes"
+        for target in link["targets"]
+    }
+    return [
+        item
+        for item in items
+        if item["review_status"] == "superseded"
+        and str(item["key"]) not in replaced
+        and any(link["link_type"] == "derived_from" for link in item["links"])
+    ]
+
+
+def only_stories(
+    accepted: Sequence[Withdrawal],
+    backlog: Sequence[ItemRecord],
+    standing: Collection[str],
+) -> tuple[list[Withdrawal], list[tuple[str, str]]]:
+    """Of the accepted backlog withdrawals, those that leave every standing requirement with an
+    item that implements it, and the others with why they may not be taken out. `backlog` holds
+    the items that stand after the pass has written its drafts."""
+    sources = {
+        str(item["key"]): {
+            str(target)
+            for link in item["links"]
+            if link["link_type"] == "derived_from"
+            for target in link["targets"]
+        }
+        & set(standing)
+        for item in backlog
+    }
+    kept: list[Withdrawal] = []
+    refused: list[tuple[str, str]] = []
+    for entry in accepted:
+        others = set().union(set(), *(found for key, found in sources.items() if key != entry.key))
+        alone = sorted(sources.get(entry.key, set()) - others)
+        if alone:
+            refused.append(
+                (
+                    entry.key,
+                    f"it is the only item that implements {', '.join(alone)}; to take it out, "
+                    "ask to take out that requirement",
+                )
+            )
+            continue
+        sources.pop(entry.key, None)
+        kept.append(entry)
+    return kept, refused
+
+
 def drop_dependencies(
     sink: ArtifactSink, items: Sequence[ItemRecord], gone: Mapping[str, str]
 ) -> None:
@@ -221,8 +290,10 @@ __all__ = [
     "Withdrawal",
     "drop_dependencies",
     "judge",
+    "only_stories",
     "out_of_scope_with",
     "recorded",
+    "retired",
     "take_out_of_backlog",
     "words_of_the_user",
 ]

@@ -96,11 +96,34 @@ Delivery status of a user message:
 
 ![Message sent during a run](diagrams/runtime-message-routing.drawio.svg)
 
+### Decisions hold in later runs
+
+A later run starts from the documents of the project, and from what the user decided in the runs before it: what they wrote or picked at a checkpoint and what they typed in a message, one line each, oldest first, at most the newest 80 lines. The planner, the persona generator, the analyst, the requirement engineer and the backlog manager read these lines as part of their directive, marked as holding unless the user has said otherwise since, and the validator reads them among the decisions. They ask for no new change, and they are no ground to take anything out. A request that a run left unanswered is not asked again by itself: the end of that run listed it.
+
+### Changes the user makes in a document
+
+A user edits a document in place while a review waits. The run takes these changes as given: an agent that writes the document again does not write over what the user wrote or edited and does not bring back what they deleted, unless a request of theirs asks for it, and the interviews follow the interviewees as the user left them, see [data shape: what the user wrote stands](../DATA_SHAPE.md#two-levels-artifact-and-item).
+
 ### Requests of the user are answered
 
-An instruction that reaches an agent can still be ignored, so the requests that concern the specification are accounted for. They are what each message asked (as the intent router restated it), what the user wrote at a review of the specification, and each answer they gave about the analysis or the specification. The requirement engineer reads the unanswered ones by id and says for each that it applied it (naming the requirements it wrote, replaced or took out, or the frame), that the specification already meets it (naming the requirements that do), or why it declines. The server holds the answer to what the pass changed: an answer that does not hold, or none, leaves the request open. A chat message tells the user the outcome of each, an open one is given to the next pass again, and the validation that ends the run lists those still open. A rework that is held to the issues of a validation may also change what an applied request names.
+An instruction that reaches an agent can still be ignored, so every request of the user is accounted for. A request is what a message asked (as the intent router restated it), what the user wrote at a checkpoint, or an answer they gave to a question. Each belongs to the step that answers it:
 
-What this does not check: that the change is the one the user meant, which the reader judges at the review; and requests that only another step acts on (about the interviewees, the interviews or the backlog) stay listed as not confirmed unless the engineer answers them.
+| What the user said | Step that answers |
+|---|---|
+| A message | The step the router sent it to; for the interviewer, the analyst, who reads what the interviews gave |
+| An answer to the questions about the plan | `planner` |
+| An answer that changed what the agent assumed about the interviewees | `persona_generator` |
+| What was written or answered at the review of the interviewees | `analyst` |
+| An answer about the analysis, or what was said while accepting it | `requirement_engineer` |
+| What was said when the analysis was sent back | `analyst` |
+| An answer that changed what the agent assumed about the specification, or what was said when it was sent back | `requirement_engineer` |
+| What was said while approving the specification | `backlog_manager` |
+
+Answers that the run took by itself, and answers that left the assumptions of the agent as they were, are no requests. The step reads its unanswered requests by id and says for each that it applied it (naming the items it wrote, replaced or took out, or the frame of its document), that the document already meets it (naming the items that do), or why it declines. The requirement engineer may also pass a request that is only about the backlog on to the backlog manager. The server holds the answer to what the pass changed: an answer that does not hold, or none, leaves the request open. A chat message tells the user the outcome of each, an open one is given to the next pass of its step, and the validation that ends the run lists those still open. A rework that is held to the issues of a validation may also change what an applied request names.
+
+What this does not check: that the change is the one the user meant, which the reader judges at the review. A step that a run does not come back to leaves its open requests to the list at the end of the run.
+
+A request that sends the run back to the planner makes the plan and the research again in the documents of the project: the earlier sources and observations become `superseded`, and what the user put into the corpus stays.
 
 Bounds:
 

@@ -1,9 +1,9 @@
-"""The requests of the user that the specification has to answer for.
+"""The requests of the user that the steps of a run have to answer for.
 
 Reaching the step that does the work is not enough: a model can read a request and go on as if it
-had not. Every request of the run that concerns the specification gets an id; the engineer says for
-each what it did, and the code holds the answer to what the pass changed. A request without an
-answer that holds stays open: the next pass is asked again, and the end of the run says so.
+had not. Every request of the run gets an id and the step that answers it; that step says what it
+did, and the code holds the answer to what the pass changed. A request without an answer that
+holds stays open: the next pass of the step is asked again, and the end of the run says so.
 """
 
 from __future__ import annotations
@@ -16,10 +16,11 @@ from khoailanggraph.agents.requirements_engineering import review
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
 
-# The reviews whose words and answers the requirement engineer reads, and the questions asked
-# before them.
-_REVIEWS_OF_THE_SPECIFICATION = ("ask_spec", "checkpoint_spec")
-_ANSWERS_OF_THE_ANALYSIS = ("ask_analysis", "checkpoint_analysis")
+ENGINEER = "requirement_engineer"
+BACKLOG = "backlog_manager"
+ANALYST = "analyst"
+# The engineer's action for a request that is about the backlog: the request waits for its step.
+FOR_BACKLOG = "for_backlog"
 _NOTE_LENGTH = 90
 
 
@@ -31,47 +32,76 @@ class Request:
     text: str
     # The ids of every time the same words were said that no pass has answered, `key` included.
     keys: tuple[str, ...] = ()
+    # The step that answers it.
+    step: str = ENGINEER
 
 
-def requests_of(outcomes: Sequence[Mapping[str, Any]], messages: Iterable[str]) -> list[Request]:
-    """The requests of the run: what each message asked (as the intent router restated it), what
-    the user wrote at a review of the specification, and each answer they gave about the analysis
-    or the specification, oldest first within the messages and within the reviews."""
+def _step_of(outcome: Mapping[str, Any]) -> str | None:
+    """The step that answers what the user said at a checkpoint, None when no step has to.
+
+    "Something else" becomes a message, which the router sends to its step. Answers that left the
+    agent's own assumptions as they were send no step back to work."""
+    node = str(outcome.get("node"))
+    option = str(outcome.get("option") or "")
+    if option == review.OTHER_OPTION_KEY:
+        return None
+    changed = bool(outcome.get("changed", True))
+    return {
+        "checkpoint_plan": "planner",
+        "ask_personas": "persona_generator" if changed else None,
+        # The interviews and the analysis follow the review of the interviewees.
+        "checkpoint_personas": ANALYST,
+        "ask_analysis": ENGINEER,
+        "checkpoint_analysis": ENGINEER if option == "accept" else ANALYST,
+        "ask_spec": ENGINEER if changed else None,
+        # What is said while approving the specification is for what comes next.
+        "checkpoint_spec": BACKLOG if option == "ok" else ENGINEER,
+    }.get(node)
+
+
+def requests_of(
+    outcomes: Sequence[Mapping[str, Any]], messages: Iterable[tuple[str, str]]
+) -> list[Request]:
+    """The requests of the run: what each message asked (the step the router sent it to, and the
+    instruction it restated), what the user wrote at a review, and each answer they gave to a
+    question, oldest first within the messages and within the checkpoints."""
     found: list[Request] = []
 
-    def add(key: str, text: str) -> None:
+    def add(key: str, text: str, step: str) -> None:
         said = " ".join(text.split())
         if said:
-            found.append(Request(key, said, (key,)))
+            found.append(Request(key, said, (key,), step))
 
-    for number, message in enumerate(messages, start=1):
-        add(f"M-{number}", message)
+    for number, (target, instruction) in enumerate(messages, start=1):
+        # What the interviews are asked to find out, the analyst reports.
+        add(f"M-{number}", instruction, ANALYST if target == "interviewer" else target)
     for number, outcome in enumerate(outcomes, start=1):
-        node = str(outcome.get("node"))
-        if outcome.get("automatic") or node not in (
-            *_REVIEWS_OF_THE_SPECIFICATION,
-            *_ANSWERS_OF_THE_ANALYSIS,
-        ):
+        step = None if outcome.get("automatic") else _step_of(outcome)
+        if step is None:
             continue
         written, _, answers = str(outcome.get("feedback") or "").partition(review.ANSWERS_HEADING)
-        if node in _REVIEWS_OF_THE_SPECIFICATION:
-            add(f"R-{number}", written)
+        add(f"R-{number}", written, step)
         for line_number, line in enumerate(answers.strip().splitlines(), start=1):
-            add(f"A-{number}-{line_number}", line.removeprefix("- "))
+            add(f"A-{number}-{line_number}", line.removeprefix("- "), step)
     return found
 
 
-def open_requests(requests: Sequence[Request], settled: Collection[str]) -> list[Request]:
-    """The requests that no pass has answered. The same words that wait twice are asked once, and
-    words said again after they were answered are asked again."""
-    waiting: dict[str, Request] = {}
+def open_requests(
+    requests: Sequence[Request], handled: Mapping[str, Mapping[str, str]]
+) -> list[Request]:
+    """The requests that no pass has answered, each with the step that has to. The same words that
+    wait twice for a step are asked once, and words said again after they were answered are asked
+    again."""
+    waiting: dict[tuple[str, str], Request] = {}
     for entry in requests:
-        if entry.key in settled:
+        answered = handled.get(entry.key)
+        if answered is not None and answered.get("action") != FOR_BACKLOG:
             continue
-        before = waiting.get(entry.text.casefold())
+        step = BACKLOG if answered is not None else entry.step
+        about = (step, entry.text.casefold())
+        before = waiting.get(about)
         keys = (*before.keys, entry.key) if before else (entry.key,)
-        first = before.key if before else entry.key
-        waiting[entry.text.casefold()] = Request(first, entry.text, keys)
+        waiting[about] = Request(before.key if before else entry.key, entry.text, keys, step)
     return list(waiting.values())
 
 
@@ -110,10 +140,10 @@ def judge(
 ) -> tuple[dict[str, dict[str, str]], list[str]]:
     """Which open requests this pass settled, and what the user is told about each.
 
-    `changed` names the requirements this pass wrote, replaced or took out, by key and by the ref
-    of the draft; `standing` the ones the specification holds after it. An answer settles its
-    request only when it holds: `applied` when something it names changed, `already_met` when what
-    it names stands, `declined` when it says why."""
+    `changed` names the items this pass wrote, replaced or took out, by key and by the ref of the
+    draft; `standing` the ones the document holds after it. An answer settles its request only
+    when it holds: `applied` when something it names changed, `already_met` when what it names
+    stands, `declined` or `for_backlog` when it says why."""
     given = {str(answer.request): answer for answer in answers}
     settled: dict[str, dict[str, str]] = {}
     notes: list[str] = []
@@ -130,7 +160,10 @@ def judge(
             said, failed = "Applied", "said to be applied, but nothing it names changed"
         elif answer.action == "already_met":
             holds = answer.frame or (bool(items) and items <= set(standing))
-            said, failed = "Already met", "said to be met, but it names no standing requirement"
+            said, failed = "Already met", "said to be met, but it names nothing that stands"
+        elif answer.action == FOR_BACKLOG:
+            holds = bool(why)
+            said, failed = "Passed to the backlog", "passed on with no reason"
         else:
             holds = bool(why)
             said, failed = "Not applied", "declined with no reason"
@@ -149,4 +182,12 @@ def _short(text: str) -> str:
     return text[:_NOTE_LENGTH].rsplit(" ", 1)[0] + "..."
 
 
-__all__ = ["Request", "claimed", "judge", "listing", "open_requests", "requests_of"]
+__all__ = [
+    "FOR_BACKLOG",
+    "Request",
+    "claimed",
+    "judge",
+    "listing",
+    "open_requests",
+    "requests_of",
+]

@@ -37,6 +37,7 @@ from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering import review, routing
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
+from khoailanggraph.agents.requirements_engineering.nodes import decisions_to_keep
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
@@ -66,7 +67,7 @@ from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import get_settings
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
 
     from sqlalchemy import Engine
 
@@ -173,6 +174,7 @@ class DirectiveSink:
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        said: Sequence[str] = (),
     ) -> str:
         row = DirectiveRow(
             id=uuid4(),
@@ -183,7 +185,7 @@ class DirectiveSink:
             iteration=iteration,
             instruction=instruction,
             items_json=_dumps(items),
-            details_json=_dumps({}),
+            details_json=_dumps({"said": list(said)} if said else {}),
         )
         self.session.add(row)
         self.session.flush()
@@ -200,6 +202,7 @@ class DirectiveSink:
             "iteration": row.iteration,
             "instruction": row.instruction,
             "item_ids": [str(entry["item_id"]) for entry in _loads(row.items_json) or []],
+            "said": [str(text) for text in (_loads(row.details_json) or {}).get("said", [])],
         }
 
 
@@ -362,10 +365,36 @@ class RunWalker:
                 for message in started_by or [starting]
             ]
         if not first_run:
+            state["earlier_decisions"] = self._decisions_before()
             cast("dict[str, Any]", state).update(self._project_refs())
             state["current_stage"] = self.run.current_stage
             state["start_at"] = "intent_router"
         return state
+
+    def _decisions_before(self) -> list[str]:
+        """What the user decided in the earlier runs of the project, read from the latest state
+        that one of them saved: a new run starts from the documents, and what the user said about
+        them still holds."""
+        saved = self.session.scalar(
+            select(RunStepRow.state_json)
+            .join(RunRow, RunRow.id == RunStepRow.run_id)
+            .where(
+                RunRow.project_id == self.project.id,
+                RunRow.id != self.run.id,
+                RunStepRow.state_json.is_not(None),
+            )
+            .order_by(RunRow.created_at.desc(), RunStepRow.sequence.desc())
+            .limit(1)
+        )
+        if saved is None:
+            return []
+        state = _loads(saved)
+        typed: list[str] = []
+        for key in state.get("rework_directives", []):
+            row = self.session.get(DirectiveRow, UUID(key))
+            if row is not None and row.kind == "intent":
+                typed.extend((_loads(row.details_json) or {}).get("said", []))
+        return decisions_to_keep(state, typed)
 
     def _project_refs(self) -> dict[str, Any]:
         """The references to the documents the project holds now, for a run that continues work."""

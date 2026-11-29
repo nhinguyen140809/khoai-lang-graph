@@ -39,6 +39,7 @@ from pydantic import BaseModel
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import (
     corpus_search,
+    hand,
     ledger,
     orchestrator,
     review,
@@ -203,13 +204,96 @@ def _asked_in_messages(
     return asked
 
 
-def _open_requests(
+def _messages_by_step(
     state: Mapping[str, Any], config: Mapping[str, Any] | RunnableConfig
+) -> list[tuple[str, str]]:
+    """What each message of the user in this run asked for, with the step the router sent it to."""
+    asked = []
+    for directive_id in state.get("rework_directives", []):
+        directive = _directive_sink(config).read_directive(directive_id)
+        if directive is not None and directive["kind"] == "intent":
+            asked.append((str(directive["target_node"]), str(directive["instruction"])))
+    return asked
+
+
+def _typed_in_messages(
+    state: Mapping[str, Any], config: Mapping[str, Any] | RunnableConfig
+) -> list[str]:
+    """What the user typed in the messages of this run, in their own words. The instruction the
+    router wrote from a message is the router's words: it grants nothing in the name of the
+    user."""
+    typed: list[str] = []
+    for directive_id in state.get("rework_directives", []):
+        directive = _directive_sink(config).read_directive(directive_id)
+        if directive is not None and directive["kind"] == "intent":
+            typed.extend(directive.get("said", []))
+    return typed
+
+
+def _their_words(state: Mapping[str, Any], config: Mapping[str, Any] | RunnableConfig) -> str:
+    """The messages as the user typed them, for an agent that may take something out only on
+    their words; empty without a message."""
+    typed = _typed_in_messages(state, config)
+    if not typed:
+        return ""
+    return "\n".join(
+        [
+            "The messages of the user, as they typed them. Quote `asked_by_user` from these or "
+            "from what they wrote or picked at a review:",
+            *(f"- {' '.join(text.split())}" for text in typed),
+        ]
+    )
+
+
+def _open_requests(
+    state: Mapping[str, Any],
+    config: Mapping[str, Any] | RunnableConfig,
+    step: str | None = None,
 ) -> list[ledger.Request]:
-    return ledger.open_requests(
-        ledger.requests_of(state.get("checkpoint_outcomes", []), _asked_in_messages(state, config)),
+    """The requests of the user that wait for an answer: those of `step`, or all of them."""
+    waiting = ledger.open_requests(
+        ledger.requests_of(state.get("checkpoint_outcomes", []), _messages_by_step(state, config)),
         state.get("handled_requests") or {},
     )
+    return [entry for entry in waiting if step is None or entry.step == step]
+
+
+def _changes(
+    before: Sequence[ItemRecord], after: Sequence[ItemRecord], known: Mapping[str, Any]
+) -> tuple[set[str], set[str]]:
+    """What a pass changed in a document, and what stands in it after: the items by key, and by
+    the ref under which the pass wrote them. An item written again with the same words and links
+    did not change."""
+
+    def said(items: Sequence[ItemRecord]) -> dict[str, str]:
+        return {
+            str(item["key"]): json.dumps([item["content"], item["links"]], sort_keys=True)
+            for item in items
+        }
+
+    old, new = said(before), said(after)
+    changed = {key for key, words in new.items() if old.get(key) != words}
+    changed |= old.keys() - new.keys()
+    standing = set(new)
+    refs = {str(ref): str(item["key"]) for ref, item in known.items()}
+    changed |= {ref for ref, key in refs.items() if key in changed}
+    standing |= {ref for ref, key in refs.items() if key in standing}
+    return changed, standing
+
+
+def _answered(  # noqa: PLR0913, PLR0917 - the store, the run, the answers and what the pass did
+    sink: ArtifactSink,
+    state: Mapping[str, Any],
+    answers: Sequence[Any],
+    asked: Sequence[ledger.Request],
+    outcome: tuple[set[str], set[str]],
+    frame_changed: bool,
+) -> dict[str, Any]:
+    """The state update of a step that answered requests of the user, empty when none waited."""
+    if not asked:
+        return {}
+    settled = _answer_the_requests(sink, answers, asked, outcome, frame_changed)
+    return {"handled_requests": {**(state.get("handled_requests") or {}), **settled}}
 
 
 def _user_decisions(
@@ -221,13 +305,23 @@ def _user_decisions(
     A number the user picked is not the author's choice, and a part the user asked to leave out is
     not missing: the validator must read these, or it sends back what the user decided. A
     directive that an agent wrote is not the user's and is not read."""
-    said = [
+    said = _decisions_written(state)
+    if config is not None:
+        said.extend(_asked_in_messages(state, config))
+    return "\n".join(dict.fromkeys([*state.get("earlier_decisions", []), *_as_lines(said)]))
+
+
+def _decisions_written(state: Mapping[str, Any]) -> list[str]:
+    """What the user wrote or picked at the checkpoints of this run."""
+    return [
         str(outcome.get("feedback") or "")
         for outcome in state.get("checkpoint_outcomes", [])
         if not outcome.get("automatic")
     ]
-    if config is not None:
-        said.extend(_asked_in_messages(state, config))
+
+
+def _as_lines(said: Sequence[str]) -> list[str]:
+    """What the user said, one line for each point, each once."""
     lines: list[str] = []
     for text in said:
         for raw in text.splitlines():
@@ -238,7 +332,38 @@ def _user_decisions(
                 line = f"- {line}"
             if line not in lines:
                 lines.append(line)
-    return "\n".join(lines)
+    return lines
+
+
+# The most lines of earlier decisions a run carries: the newest ones.
+EARLIER_DECISIONS = 80
+
+
+def decisions_to_keep(state: Mapping[str, Any], typed: Sequence[str]) -> list[str]:
+    """What the user has decided by the end of a run, for the runs that follow it: what earlier
+    runs kept, what the user wrote or picked in this one, and what they typed in its messages
+    (`typed`). A line said again counts where it was said last."""
+    lines = [
+        *state.get("earlier_decisions", []),
+        *_as_lines([*_decisions_written(state), *typed]),
+    ]
+    latest = list(dict.fromkeys(reversed(lines)))[::-1]
+    return latest[-EARLIER_DECISIONS:]
+
+
+def _decided_earlier(state: Mapping[str, Any]) -> str:
+    """The decisions of earlier runs as an agent that writes a document reads them, empty on a
+    first run."""
+    lines = state.get("earlier_decisions") or []
+    if not lines:
+        return ""
+    return "\n".join(
+        [
+            "What the user decided or asked in earlier runs of this project, oldest first. It "
+            "holds unless they have said otherwise since, and it asks for no new change by itself:",
+            *lines,
+        ]
+    )
 
 
 def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
@@ -1052,22 +1177,36 @@ def planner_node(
                 "review_briefs": _plan_brief(state, asked.questions),
                 "current_stage": "planning",
             }
+    asked_of_the_user = _open_requests(state, config or {}, "planner")
+    before = sink.read_artifact(state["project_id"], "elicitation_plan")
     plan: PlannerOutput = _invoke(
         "planner",
         config or {},
         PlannerOutput,
-        {**context, "task": PLANNER_PLAN_TASK},
+        {
+            **context,
+            "directive": _instruction(
+                _decided_earlier(state),
+                context["directive"],
+                ledger.listing(asked_of_the_user),
+            ),
+            "task": PLANNER_PLAN_TASK,
+        },
     )
-    created = sink.create_artifact(
-        state["project_id"],
+    content = plan.model_dump(mode="json", exclude={"report", "notes", "summary", "requests"})
+    frame_changed = before is None or before["content"] != content
+    created = _write_the_document(
+        sink,
+        str(state["project_id"]),
         "elicitation_plan",
         title="Elicitation plan",
-        content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
+        content=content,
         summary=plan.summary,
     )
     _tell_user(sink, plan)
     # Nothing waits to be asked any more: a later planning round must not ask what is settled.
     return {
+        **_answered(sink, state, plan.requests, asked_of_the_user, (set(), set()), frame_changed),
         "elicitation_plan": dict(created),
         "review_briefs": _plan_brief(state, []),
         "current_stage": "planning",
@@ -1304,8 +1443,14 @@ def corpus_builder_node(
         )
         raise ValueError(msg)
 
-    corpus = sink.create_artifact(
-        state["project_id"],
+    earlier = sink.read_artifact(state["project_id"], "research_corpus")
+    # A new research replaces what the last one found; what the user put in the corpus stays.
+    for old in live_items(sink, earlier):
+        if not old.get("by_user"):
+            sink.mark_item_superseded(str(old["item_id"]))
+    corpus = _write_the_document(
+        sink,
+        str(state["project_id"]),
         "research_corpus",
         title="Research corpus",
         content={"selection_rationale": draft.selection_rationale},
@@ -1430,7 +1575,7 @@ def stakeholder_miner_node(
     source_records = [
         record
         for record in sink.read_items(corpus["artifact_id"])
-        if record["kind"] == "source_document"
+        if record["kind"] == "source_document" and record["review_status"] != "superseded"
     ]
 
     observations: list[ItemRefDict] = []
@@ -1569,6 +1714,26 @@ def _check_persona_grounding(
             raise ValueError(msg)
 
 
+def _write_the_document(  # noqa: PLR0913 - the store and the fields of a document
+    sink: ArtifactSink,
+    project_id: str,
+    kind: str,
+    *,
+    title: str,
+    content: dict[str, Any],
+    summary: str | None,
+) -> ArtifactRef:
+    """The one document of its kind in a project: created by the first pass of its step, written
+    again by a later one, when a request of the user sends the run back to that step."""
+    existing = sink.read_artifact(project_id, kind)
+    if existing is None:
+        return sink.create_artifact(project_id, kind, title=title, content=content, summary=summary)
+    written = sink.update_artifact_content(str(existing["artifact_id"]), content)
+    if summary:
+        sink.set_artifact_summary(str(existing["artifact_id"]), summary)
+    return written
+
+
 def _write_catalog(
     sink: ArtifactSink, project_id: str, catalog_content: dict[str, object], summary: str
 ) -> ArtifactRef:
@@ -1588,7 +1753,8 @@ def _write_catalog(
         catalog = sink.update_artifact_content(str(existing["artifact_id"]), catalog_content)
         sink.set_artifact_summary(str(existing["artifact_id"]), summary)
         for old in live_items(sink, existing):
-            if old["kind"] == "persona":
+            # An interviewee the user wrote or edited stays.
+            if old["kind"] == "persona" and not old.get("by_user"):
                 sink.mark_item_superseded(str(old["item_id"]))
     return catalog
 
@@ -1661,7 +1827,14 @@ def _persona_directive(state: REState, config: Mapping[str, Any]) -> str:
         latest = _directive_sink(config).read_directive(directives[-1])
         if latest is not None and latest["target_node"] == "persona_generator":
             routed = str(latest["instruction"])
-    return _instruction(_decisions_of(state, "checkpoint_personas"), routed)
+    sink = _sink(config)
+    record = sink.read_artifact(state["project_id"], "persona_catalog")
+    return _instruction(
+        _decided_earlier(state),
+        _decisions_of(state, "checkpoint_personas"),
+        routed,
+        _own_work(sink, record),
+    )
 
 
 def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]:
@@ -1710,6 +1883,10 @@ def persona_generator_node(
     aspects = persona_aspect_list(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
+    asked_of_the_user = _open_requests(state, config or {}, "persona_generator")
+    earlier = sink.read_artifact(state["project_id"], "persona_catalog")
+    earlier_frame = None if earlier is None else dict(earlier["content"])
+    earlier_items = live_items(sink, earlier)
     draft: GeneratorOutputV2 = _invoke(
         "persona_generator",
         config or {},
@@ -1725,7 +1902,7 @@ def persona_generator_node(
             "observations": observations_lines,
             "aspects": aspect_lines(aspects),
             "target_personas_num": str(cfg.parameters.target_personas_num),
-            "directive": directive,
+            "directive": _instruction(directive, ledger.listing(asked_of_the_user)),
         },
     )
     _ask_once(draft, directive)
@@ -1756,7 +1933,8 @@ def persona_generator_node(
     }
     summary = f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations"
     catalog = _write_catalog(sink, str(state["project_id"]), catalog_content, summary)
-    personas: list[ItemRefDict] = []
+    personas = _keep_the_interviewees_of_the_user(sink, str(state["project_id"]), draft)
+    written: dict[str, Any] = {}
     for persona_draft in draft.personas:
         # The generator sometimes cites a key it invented (INTENT-001) or alters
         # the quote when the corpus is thin. Drop what cannot be grounded; a
@@ -1815,6 +1993,7 @@ def persona_generator_node(
         content["interview_status"] = "not_started"
         item = sink.add_item(catalog["artifact_id"], "persona", content, ref=persona_draft.ref)
         personas.append(dict(item))
+        written[persona_draft.ref] = dict(item)
         for key in persona_draft.grounded_in:
             sink.add_link(
                 source_id=item["item_id"],
@@ -1825,7 +2004,16 @@ def persona_generator_node(
     if not personas:
         msg = "every persona cited unknown observations; nothing grounded to write"
         raise ValueError(msg)
+    now = sink.read_artifact(state["project_id"], "persona_catalog")
     return {
+        **_answered(
+            sink,
+            state,
+            draft.requests,
+            asked_of_the_user,
+            _changes(earlier_items, live_items(sink, now), written),
+            earlier_frame != catalog_content,
+        ),
         "personas": personas,
         "interview_transcripts": [],
         "interview_turn": 0,
@@ -2042,7 +2230,8 @@ def interviewer_node(
     sink = _sink(config or {})
     runnable_config = config or {}
     # Cursor changes survive this invocation: they all go into one update dict.
-    cursor: dict[str, Any] = {}
+    cursor: dict[str, Any] = _interviewees(sink, state)
+    state = _merged(state, cursor)
     if orchestrator.interviews_complete(state):
         cursor.update(orchestrator.open_cycle_update())
         state = _merged(state, cursor)
@@ -2621,6 +2810,8 @@ def analyst_node(
     cfg = _run_config(state)
     sink = _sink(config or {})
     runnable_config = config or {}
+    interviewees = _interviewees(sink, state)
+    state = _merged(state, interviewees)
     known = _known_of(sink, state)
 
     personas = [sink.read_item(entry["item_id"]) for entry in state["personas"]]
@@ -2652,6 +2843,10 @@ def analyst_node(
     }
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
+    asked_of_the_user = _open_requests(state, runnable_config, ledger.ANALYST)
+    earlier_record = sink.read_artifact(state["project_id"], "requirements_analysis")
+    earlier_frame = None if earlier_record is None else dict(earlier_record["content"])
+    earlier_items = live_items(sink, earlier_record)
     analysis: AnalystOutput = _invoke(
         "analyst",
         runnable_config,
@@ -2664,8 +2859,11 @@ def analyst_node(
             "transcripts": str(transcript_rendered),
             "current_analysis": current_lines,
             "directive": _instruction(
+                _decided_earlier(state),
                 _decisions_of(state, "checkpoint_analysis"),
                 _directive_for(state, runnable_config, "checkpoint_analysis"),
+                _own_work(sink, analysis_record),
+                ledger.listing(asked_of_the_user),
             ),
         },
     )
@@ -2738,6 +2936,10 @@ def analyst_node(
     _normalize_analyst_enums(analysis)
     _normalize_analyst_links(analysis, known)
     _normalize_analyzed_quality(analysis)
+
+    _respect_the_analysis_of_the_user(
+        sink, state, analysis, known, ledger.claimed(analysis.requests, asked_of_the_user)
+    )
 
     for draft in analysis.raw_requirements:
         item = write(
@@ -2879,7 +3081,17 @@ def analyst_node(
         sink, state, runnable_config, len(unresolved), cfg.parameters.max_iterations
     )
     _tell_user(sink, analysis)
+    now = sink.read_artifact(state["project_id"], "requirements_analysis")
     return {
+        **_answered(
+            sink,
+            state,
+            analysis.requests,
+            asked_of_the_user,
+            _changes(earlier_items, live_items(sink, now), known),
+            now is not None and earlier_frame != now["content"],
+        ),
+        **interviewees,
         **refs,
         "response_analyst_status": "needs_interviews" if needs_interviews else "ok",
         "current_stage": "analysis",
@@ -3420,12 +3632,13 @@ def requirement_engineer_node(
         str(entry["key"]): dict(entry) for entry in current_items
     }
     said_before = {str(entry["key"]): _wording(entry) for entry in current_items}
+    deleted = _deleted_by_user(sink, spec_record)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     # Only verified analysis flows back into the law the way analyst.v1 demands.
     verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
 
-    asked_of_the_user = _open_requests(state, runnable_config)
+    asked_of_the_user = _open_requests(state, runnable_config, ledger.ENGINEER)
     draft: EngineerOutput = _invoke(
         "requirement_engineer",
         runnable_config,
@@ -3466,11 +3679,14 @@ def requirement_engineer_node(
             or "(none)",
             "current_specification": current_lines,
             "directive": _instruction(
+                _decided_earlier(state),
                 _decisions_of(state, "checkpoint_analysis"),
                 _decisions_of(state, "checkpoint_spec"),
                 _directive_for(state, runnable_config, "checkpoint_spec"),
                 validation_directive(sink, state),
                 _withdrawn_so_far(spec_record, spec_items),
+                hand.listing(current_items, deleted),
+                _their_words(state, runnable_config),
                 ledger.listing(asked_of_the_user),
             ),
         },
@@ -3478,6 +3694,12 @@ def requirement_engineer_node(
 
     _normalize_engineer_quality(draft)
     withdrawals = _judge_withdrawals(sink, state, runnable_config, draft, spec_items)
+    draft.requirements = _respect_the_user(
+        sink,
+        draft.requirements,
+        (current_items, deleted),
+        asked=ledger.claimed(draft.requests, asked_of_the_user),
+    )
     rework = _hold_the_rework(
         sink, state, draft, current_keys, ledger.claimed(draft.requests, asked_of_the_user)
     )
@@ -3658,9 +3880,7 @@ def _judge_withdrawals(
         written={str(entry.ref) for entry in draft.requirements}
         | {str(key) for entry in draft.requirements for key in entry.supersedes},
         flagged=flagged,
-        said=withdrawal.words_of_the_user(
-            state["checkpoint_outcomes"], _asked_in_messages(state, config)
-        ),
+        said=_said_by_the_user(state, config),
     )
     for key, why in refused:
         title = _title_for_a_note(current.get(key), key)
@@ -3773,6 +3993,8 @@ def _take_out(
         notes.append(f"Taken out of the backlog with them: {', '.join(retired)}.")
     for text in notes:
         sink.add_notes([{"kind": "finding", "text": text}])
+    for entry in withdrawals:
+        _tell_the_basis(sink, entry)
 
 
 def _what_changed(
@@ -3824,6 +4046,137 @@ def _answer_the_requests(
             )
         )
     return settled
+
+
+def _respect_the_user(
+    sink: ArtifactSink,
+    drafts: Sequence[Any],
+    work: tuple[Sequence[ItemRecord], Sequence[ItemRecord]],
+    known: dict[str, Any] | None = None,
+    asked: Collection[str] = (),
+) -> list[Any]:
+    """The drafts that leave what the user wrote, edited and deleted as they left it, unless a
+    request of theirs asks otherwise; the step says what was not written. A link of the answer to
+    a draft that was not written goes to the item of the user it would have touched. `work` is
+    the standing items of the document and the ones the user deleted."""
+    kept, held, told = hand.respect(drafts, work[0], work[1], asked)
+    for text in told:
+        _report_dropped(sink, text)
+    if known is not None:
+        for entry in held:
+            if not entry.deleted:
+                known[str(entry.draft.ref)] = {
+                    name: entry.item[name] for name in ("item_id", "kind", "key", "version")
+                }
+    return kept
+
+
+def _deleted_by_user(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRecord]:
+    return [] if record is None else sink.user_deleted(str(record["artifact_id"]))
+
+
+def _own_work_for_validation(sink: ArtifactSink, record: ArtifactRecord | None) -> str:
+    """The requirements the user wrote, edited or deleted themselves, as decisions of theirs: a
+    number they wrote has them as its source, and what they deleted is not missing."""
+    lines = [
+        f"- The user wrote or edited the requirement {key} themselves."
+        for key in sorted(hand.own_items(live_items(sink, record)))
+    ]
+    lines += [
+        f"- The user deleted the requirement '{hand.title_of(item)}'."
+        for item in _deleted_by_user(sink, record)
+    ]
+    return "\n".join(lines)
+
+
+def _respect_the_analysis_of_the_user(
+    sink: ArtifactSink,
+    state: Mapping[str, Any],
+    analysis: Any,
+    known: Known,
+    asked: Collection[str],
+) -> None:
+    """Hold every list of the analysis to what the user wrote, edited and deleted in it."""
+    record = sink.read_artifact(state["project_id"], "requirements_analysis")
+    work = (live_items(sink, record), _deleted_by_user(sink, record))
+    for name in (
+        "raw_requirements",
+        "analyzed_requirements",
+        "latent_needs",
+        "assumptions",
+        "ambiguity_issues",
+        "conflicts",
+    ):
+        drafts = _respect_the_user(
+            sink,
+            getattr(analysis, name),
+            work,
+            cast("dict[str, Any]", known),
+            asked=asked,
+        )
+        setattr(analysis, name, drafts)
+
+
+def _ref_of(item: Mapping[str, Any]) -> ItemRefDict:
+    return cast("ItemRefDict", {name: item[name] for name in ("item_id", "kind", "key", "version")})
+
+
+def _interviewees(sink: ArtifactSink, state: REState) -> dict[str, Any]:
+    """The state's list of interviewees brought up to what the persona catalog holds, as the user
+    left it: one they deleted is not interviewed or read, one they added is interviewed after the
+    others. Empty when nothing differs."""
+    record = sink.read_artifact(state["project_id"], "persona_catalog")
+    standing = {
+        str(item["item_id"]): item for item in live_items(sink, record) if item["kind"] == "persona"
+    }
+    listed = state["personas"]
+    kept = [ref for ref in listed if str(ref["item_id"]) in standing]
+    known_ids = {str(ref["item_id"]) for ref in listed}
+    added = [
+        _ref_of(item)
+        for item_id, item in standing.items()
+        if item_id not in known_ids and item.get("by_user")
+    ]
+    if len(kept) == len(listed) and not added:
+        return {}
+    if not kept and not added:
+        msg = "no interviewee is left in the persona catalog; add one and run this step again"
+        raise ValueError(msg)
+    index = int(state["active_persona_index"])
+    update: dict[str, Any] = {
+        "personas": [*kept, *added],
+        "active_persona_index": sum(1 for ref in listed[:index] if str(ref["item_id"]) in standing),
+    }
+    if index < len(listed) and str(listed[index]["item_id"]) not in standing:
+        update["interview_turn"] = 0
+    return update
+
+
+def _keep_the_interviewees_of_the_user(
+    sink: ArtifactSink, project_id: str, draft: Any
+) -> list[ItemRefDict]:
+    """The interviewees the user wrote or edited, which stand in the new catalog as they are.
+    A drafted persona that repeats one of them, or one the user deleted, leaves the draft."""
+    record = sink.read_artifact(project_id, "persona_catalog")
+    standing = live_items(sink, record)
+    own = [item for item in hand.own_items(standing).values() if item["kind"] == "persona"]
+    drafts, told = hand.newcomers(draft.personas, standing, _deleted_by_user(sink, record))
+    for text in told:
+        _report_dropped(sink, text)
+    draft.personas = drafts[: max(0, MAX_PERSONAS - len(own))]
+    return [_ref_of(item) for item in own]
+
+
+def _said_by_the_user(state: Mapping[str, Any], config: Mapping[str, Any]) -> list[str]:
+    return withdrawal.words_of_the_user(
+        state.get("checkpoint_outcomes", []), _typed_in_messages(state, config)
+    )
+
+
+def _own_work(sink: ArtifactSink, record: ArtifactRecord | None) -> str:
+    """What the user wrote, edited and deleted in a document, as the agent that writes it reads
+    it."""
+    return hand.listing(live_items(sink, record), _deleted_by_user(sink, record))
 
 
 def _requirements_without_story(
@@ -3891,14 +4244,90 @@ def _backlog_follow_up_directive(
     return "\n\n".join(parts)
 
 
-def _write_backlog_items(
+def _tell_the_basis(sink: ArtifactSink, entry: withdrawal.Withdrawal) -> None:
+    """The words of the user that a withdrawal quotes, so that they can see whether those words
+    meant this item."""
+    if entry.quote:
+        text = f'{entry.title} was taken out on your words: "{entry.quote}"'
+        sink.add_notes([{"kind": "finding", "text": text}])
+
+
+def _gone_from_the_backlog(sink: ArtifactSink, artifact_id: str) -> list[ItemRecord]:
+    """The items that may not come back to the backlog by themselves: those the user deleted, and
+    those a pass took out on their own."""
+    return [
+        *sink.user_deleted(artifact_id),
+        *withdrawal.retired(sink.read_items(artifact_id)),
+    ]
+
+
+def _take_out_of_the_backlog(
+    sink: ArtifactSink,
+    state: Mapping[str, Any],
+    config: Mapping[str, Any] | RunnableConfig,
+    draft: BacklogOutput,
+    before: tuple[Sequence[ItemRecord], Sequence[ItemRecord]],
+) -> None:
+    """Take out of the backlog what the answer proposes and has a ground for, once its items are
+    written, and say what was taken out and what was not, and why. `before` is the backlog as the
+    agent read it and the standing requirements."""
+    current = {str(item["key"]): item for item in before[0]}
+    proposed = [entry for entry in draft.withdrawn if str(entry.item) in current]
+    if not proposed:
+        return
+    issues = _issues_of_the_rework(sink, state)
+    flagged: set[str] = set()
+    if _a_rework_of_the_validation(state, issues):
+        flagged = set().union(*(_flagged(issue) for issue in issues))
+    accepted, refused = withdrawal.judge(
+        proposed,
+        live=current,
+        written={str(entry.ref) for entry in draft.items}
+        | {str(key) for entry in draft.items for key in entry.supersedes},
+        flagged=flagged,
+        said=_said_by_the_user(state, config),
+    )
+    record = sink.read_artifact(state["project_id"], "product_backlog")
+    standing = live_items(sink, record)
+    accepted, alone = withdrawal.only_stories(
+        accepted, standing, {str(item["key"]) for item in before[1]}
+    )
+    for key, why in [*refused, *alone]:
+        title = _title_for_a_note(current.get(key), key)
+        _report_dropped(sink, f"{title} was not taken out: {why}.", item=key)
+    for entry in accepted:
+        into = "taken out of the backlog"
+        if entry.covered_by:
+            successor = current[entry.covered_by]
+            sink.add_link(
+                source_id=str(successor["item_id"]),
+                target_id=entry.item_id,
+                link_type="supersedes",
+            )
+            into = f"merged into {_title_for_a_note(successor, entry.covered_by)}"
+        sink.mark_item_superseded(entry.item_id)
+        sink.add_notes([{"kind": "finding", "text": f"{entry.title}: {into}. {entry.reason}"}])
+        _tell_the_basis(sink, entry)
+    withdrawal.drop_dependencies(sink, standing, {entry.key: entry.item_id for entry in accepted})
+
+
+def _write_backlog_items(  # noqa: PLR0913, PLR0917 - the document, its items, the links and the user's words
     sink: ArtifactSink,
     artifact_id: str,
     drafts: Sequence[Any],
     current_items: Sequence[ItemRecord],
     known: Known,
+    asked: Collection[str] = (),
 ) -> list[dict[str, Any]]:
-    """Write the items of one answer of the backlog manager, with their links."""
+    """Write the items of one answer of the backlog manager, with their links, leaving what the
+    user wrote, edited and deleted as it is."""
+    drafts = _respect_the_user(
+        sink,
+        drafts,
+        (current_items, _gone_from_the_backlog(sink, artifact_id)),
+        cast("dict[str, Any]", known),
+        asked=asked,
+    )
     current_keys: dict[str, dict[str, Any]] = {
         str(entry["key"]): dict(entry) for entry in current_items
     }
@@ -3950,10 +4379,19 @@ def backlog_manager_node(
     spec_items: list[ItemRecord] = []
     if spec_record is not None:
         spec_items = sink.read_items(spec_record["artifact_id"])
-    spec_lines = prompt_views(spec_items) if spec_items else "(none)"
+    standing_spec = live_items(sink, spec_record)
+    spec_lines = prompt_views(standing_spec) if standing_spec else "(none)"
 
     backlog_record = sink.read_artifact(state["project_id"], "product_backlog")
     current_items = live_items(sink, backlog_record)
+    own_work = hand.listing(
+        current_items,
+        []
+        if backlog_record is None
+        else _gone_from_the_backlog(sink, str(backlog_record["artifact_id"])),
+    )
+    earlier_frame = None if backlog_record is None else dict(backlog_record["content"])
+    asked_of_the_user = _open_requests(state, runnable_config, ledger.BACKLOG)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     draft: BacklogOutput = _invoke(
@@ -3965,9 +4403,13 @@ def backlog_manager_node(
             "specification": spec_lines,
             "current_backlog": current_lines,
             "directive": _instruction(
+                _decided_earlier(state),
                 _decisions_of(state, "checkpoint_spec"),
                 _directive_for(state, runnable_config, "checkpoint_spec"),
                 validation_directive(sink, state),
+                own_work,
+                _their_words(state, runnable_config),
+                ledger.listing(asked_of_the_user),
             ),
         },
     )
@@ -4014,7 +4456,9 @@ def backlog_manager_node(
         )
         artifact_id = str(created["artifact_id"])
 
-    written = _write_backlog_items(sink, artifact_id, draft.items, current_items, known)
+    claimed = ledger.claimed(draft.requests, asked_of_the_user)
+    written = _write_backlog_items(sink, artifact_id, draft.items, current_items, known, claimed)
+    _take_out_of_the_backlog(sink, state, runnable_config, draft, (current_items, standing_spec))
 
     def follow_up() -> None:
         """One more call, named by key, for what the first answer left undone: a requirement with
@@ -4028,7 +4472,13 @@ def backlog_manager_node(
         issues = _issues_of_the_rework(sink, state)
         if not _a_rework_of_the_validation(state, issues):
             issues = []
-        left = _left_as_found(issues, current_items, backlog)
+        # What the user wrote is not written again: the validation report says what it found.
+        own = hand.own_items(backlog)
+        left = {
+            key: found
+            for key, found in _left_as_found(issues, current_items, backlog).items()
+            if key not in own
+        }
         if not gaps and not left:
             return
         again: BacklogOutput = _invoke(
@@ -4042,6 +4492,7 @@ def backlog_manager_node(
                 "directive": _instruction(
                     _decisions_of(state, "checkpoint_spec"),
                     _backlog_follow_up_directive(gaps, left),
+                    own_work,
                 ),
             },
         )
@@ -4058,7 +4509,7 @@ def backlog_manager_node(
         ]
         for item in added:
             item.supersedes = [key for key in item.supersedes if key in left]
-        written.extend(_write_backlog_items(sink, artifact_id, added, backlog, known))
+        written.extend(_write_backlog_items(sink, artifact_id, added, backlog, known, claimed))
         now = live_items(sink, sink.read_artifact(state["project_id"], "product_backlog"))
         for entry in _requirements_without_story(standing, now):
             _report_dropped(
@@ -4067,7 +4518,7 @@ def backlog_manager_node(
                 "after asking for it again.",
                 ref=str(entry["key"]),
             )
-        for key in _left_as_found(issues, current_items, now):
+        for key in _left_as_found(issues, current_items, now).keys() - own.keys():
             _report_dropped(
                 sink,
                 f"The backlog item {key} is still as the validation found it, also after asking "
@@ -4078,7 +4529,22 @@ def backlog_manager_node(
     follow_up()
 
     _tell_user(sink, draft)
-    return {"product_backlog": written, "current_stage": "backlog"}
+    now = sink.read_artifact(state["project_id"], "product_backlog")
+    standing_now = live_items(sink, now)
+    return {
+        **_answered(
+            sink,
+            state,
+            draft.requests,
+            asked_of_the_user,
+            _changes(current_items, standing_now, known),
+            now is not None and earlier_frame != now["content"],
+        ),
+        "product_backlog": [
+            entry for entry in written if entry["key"] in {item["key"] for item in standing_now}
+        ],
+        "current_stage": "backlog",
+    }
 
 
 def _normalized_check(check: Any) -> dict[str, str]:
@@ -4478,7 +4944,9 @@ def validator_node(
         {
             "output_language": _language(cfg),
             "idea": str(state.get("initial_intent") or ""),
-            "decisions": _user_decisions(state, runnable_config)
+            "decisions": _instruction(
+                _user_decisions(state, runnable_config), _own_work_for_validation(sink, spec_record)
+            )
             or "(none: the user answered no question and asked for nothing)",
             "checklist": validation_checks.checklist_lines(),
             "specification": _specification_for_validation(spec_record, spec_items),
@@ -4596,10 +5064,7 @@ def validator_node(
     unanswered = [] if goes_back else _open_requests(state, runnable_config)
     if unanswered:
         sink.add_report(
-            "\n".join(
-                ["Not confirmed as applied to the specification:"]
-                + [f"- {entry.text}" for entry in unanswered]
-            )
+            "\n".join(["Not confirmed as done:"] + [f"- {entry.text}" for entry in unanswered])
         )
     return {
         **updates,
@@ -4842,9 +5307,11 @@ def intent_router_node(
         f"{index}. {entry['content']}" for index, entry in enumerate(pending, start=1)
     )
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
-    spec_items = sink.read_items(spec_record["artifact_id"]) if spec_record is not None else []
+    spec_items = live_items(sink, spec_record)
     backlog_record = sink.read_artifact(state["project_id"], "product_backlog")
-    backlog_items = sink.read_items(backlog_record["artifact_id"]) if backlog_record else []
+    backlog_items = live_items(sink, backlog_record)
+    typed = state.get("review_briefs", {}).get("ask_message", {}).get("said") if clarified else None
+    said = [str(text) for text in typed or [entry["content"] for entry in pending]]
     listed_lines_spec = (
         "\n".join(f"{entry['key']} {entry['content'].get('statement', '')}" for entry in spec_items)
         or "(none yet)"
@@ -4888,6 +5355,7 @@ def intent_router_node(
             "ask_message": {
                 "questions": [q.model_dump(mode="json") for q in directive.questions],
                 "message": messages,
+                "said": said,
             },
         }
         return {
@@ -4906,6 +5374,7 @@ def intent_router_node(
             for entry in [*spec_items, *backlog_items]
             if entry["key"] in set(directive.about)
         ],
+        said=said,
     )
     _tell_user(_sink(runnable_config), directive)
     update: dict[str, Any] = {
