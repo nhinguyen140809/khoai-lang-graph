@@ -1,4 +1,4 @@
-import { type Run, stageNowOf, useStageProgress } from '@/modules/run/entities'
+import { type Run, stageNowOf, useRunLastWork, useStageProgress } from '@/modules/run/entities'
 import { assistanceWorkflowRef, useWorkflowDefinition } from '@/modules/workflow/entities'
 
 import type { WorkAgent, WorkAgents } from '../work-area.types'
@@ -27,6 +27,16 @@ export function useCurrentWorkAgent(
 ): WorkAgent | undefined {
   const progress = useStageProgress(run, projectId)
   const stages = progress.state === 'success' ? progress.stages : []
+  const work = useRunLastWork(run)
+  // A phase on a subject, such as an interview, goes back and forth between its agents, so the
+  // agent of the stage stands for it.
+  const isWorking = work?.status === 'running' && work.subjectItemId === null
 
-  return currentAgentOf({ run, stages, stageKey: stageNowOf(stages)?.key, agents })
+  return currentAgentOf({
+    run,
+    stages,
+    stageKey: stageNowOf(stages)?.key,
+    agents,
+    workingRole: isWorking ? (work.steps.at(-1)?.agent_role ?? undefined) : undefined,
+  })
 }

@@ -35,27 +35,42 @@ interface ChatThreadProps {
   projectId: string
   /** Lays the parts of the chat out, once the thread of the activity is there. */
   children: (parts: ChatParts) => ReactNode
+  /** Places what stands for the chat while the thread loads, or says that it cannot; as it is by default. */
+  renderLoad?: (load: ChatLoad) => ReactNode
+}
+
+/** What stands for a chat whose thread is not there: its loading lines, or the failure of its load. */
+export interface ChatLoad {
+  isError: boolean
+  content: ReactNode
 }
 
 /**
  * The thread of the activity of a project with everything its chat shows: it loads the thread,
  * follows its runs and keeps the place of the scroll. It places nothing itself: the layout of a view does, from the parts it is given.
  */
-export function ChatThread({ projectId, children }: ChatThreadProps) {
+export function ChatThread({
+  projectId,
+  children,
+  renderLoad = ({ content }) => content,
+}: ChatThreadProps) {
   const thread = useActivityThread(projectId)
-  const isPending = thread.state === 'pending'
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {isPending && <ChatLoading />}
-      {thread.state === 'error' && (
-        <ErrorState
-          message={activityChatMessages.loadError}
-          onRetry={() => {
-            thread.retry()
-          }}
-        />
-      )}
+      {thread.state === 'pending' && renderLoad({ isError: false, content: <ChatLoading /> })}
+      {thread.state === 'error' &&
+        renderLoad({
+          isError: true,
+          content: (
+            <ErrorState
+              message={activityChatMessages.loadError}
+              onRetry={() => {
+                thread.retry()
+              }}
+            />
+          ),
+        })}
       {thread.state === 'success' && (
         <Suspense fallback={null}>
           <LoadedThread projectId={projectId} thread={thread.thread}>

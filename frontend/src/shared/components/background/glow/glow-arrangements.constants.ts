@@ -8,7 +8,7 @@ type GlowSpec = Omit<ComponentProps<typeof Glow>, 'children'>
 // content of the page decides which one fits.
 export const glowArrangements = {
   /*
-   * Behind a narrow column: the start page. Four pools of the hue pair of the pages, set on a
+   * Behind a narrow column: the list of the projects. Four pools of the hue pair of the pages, set on a
    * leaning diagonal: the two of before, a long streak under them, and a small one high on the
    * other side. Each pool comes in after the one before it and drifts at its own pace, so the
    * background never looks still.
@@ -49,6 +49,59 @@ export const glowArrangements = {
       motionDuration: 22000,
       motionDelay: -4000,
       className: 'absolute top-[10%] right-[12%] translate-x-1/4',
+    },
+  ],
+  /*
+   * Long ribbons of light across the upper half of a page, leaning one way, as an aurora: the start
+   * page, whose one thing, the prompt, stands among them. A small pool far below keeps the foot from
+   * going flat.
+   */
+  aurora: [
+    {
+      color: 'primary',
+      strength: 18,
+      shape: 'streak',
+      size: 'xl',
+      blur: 'lg',
+      rotate: -14,
+      entrance: 'grow',
+      motionDuration: 24000,
+      className: 'absolute top-1/4 left-2/5 -translate-x-1/2 -translate-y-1/2',
+    },
+    {
+      color: 'secondary',
+      strength: 20,
+      shape: 'streak',
+      size: 'lg',
+      blur: 'lg',
+      rotate: -14,
+      entrance: 'grow',
+      entranceDelay: 300,
+      motionDuration: 20000,
+      motionDelay: -7000,
+      className: 'absolute top-2/5 left-2/3 -translate-x-1/2 -translate-y-1/2',
+    },
+    {
+      color: 'primary',
+      strength: 10,
+      shape: 'streak',
+      size: 'lg',
+      blur: 'md',
+      rotate: -14,
+      entranceDelay: 600,
+      motionDuration: 28000,
+      motionDelay: -15000,
+      className: 'absolute top-1/5 left-3/4 -translate-x-1/2 -translate-y-1/2',
+    },
+    {
+      color: 'secondary',
+      strength: 8,
+      shape: 'blob',
+      size: 'md',
+      blur: 'xl',
+      entranceDelay: 800,
+      motionDelay: -3000,
+      className: 'absolute bottom-0 left-1/8 translate-y-1/3',
     },
   ],
   // The center, mirrored to the other sides: the login.

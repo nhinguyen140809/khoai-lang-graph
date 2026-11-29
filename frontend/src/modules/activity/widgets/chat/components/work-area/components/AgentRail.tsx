@@ -19,6 +19,8 @@ import { AgentMenu } from './AgentMenu'
 interface AgentRailProps {
   run: Run | null
   projectId: string
+  /** Whether it is known who is at work; the rail marks no agent until then. */
+  isAgentKnown: boolean
 }
 
 /**
@@ -28,7 +30,7 @@ interface AgentRailProps {
  * opens its menu, where the user chooses the model it runs on and how hard it thinks. In a window
  * too low for it the rail shrinks, and past its least size it scrolls.
  */
-export function AgentRail({ run, projectId }: AgentRailProps) {
+export function AgentRail({ run, projectId, isAgentKnown }: AgentRailProps) {
   const agents = useWorkAgents()
   const current = useCurrentWorkAgent(run, projectId, agents)
   // How hard an agent thinks, which the user chose for it; no endpoint takes it yet, so the rail
@@ -83,7 +85,7 @@ export function AgentRail({ run, projectId }: AgentRailProps) {
                   <div data-fisheye-item data-fisheye-key={agent.role}>
                     <AgentButton
                       agent={agent}
-                      isActive={agent.role === current?.role}
+                      isActive={isAgentKnown && agent.role === current?.role}
                       isOpen={openKey === agent.role}
                       onOpenChange={(isOpen) => {
                         setOpenKey(isOpen ? agent.role : null)

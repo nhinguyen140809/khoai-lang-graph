@@ -35,6 +35,7 @@ function renderUserChat() {
 
 describe('WorkArea', () => {
   it('holds the chat in an island, with the stack at its top left and the prompt floating under it', async () => {
+    setQuery('work=chat')
     const { container } = renderUserChat()
 
     await expectText('I want to build an online platform for university students to find mentors.')
@@ -49,30 +50,27 @@ describe('WorkArea', () => {
     await expectNoAccessibilityViolations()
   })
 
-  it('opens the playground from the button, into the query of the page', async () => {
+  it('opens the chat from the button, into the query of the page', async () => {
     setPathname('/projects/p1')
-    renderUserChat()
-
-    await pressButton('Open playground')
-
-    // The playground goes into the address, as a step of the history, so that Back leaves it.
-    expect(routerMock.push).toHaveBeenCalledWith('/projects/p1?work=playground', {
-      scroll: false,
-    })
-  })
-
-  it('comes back to the chat from the playground, replacing the address', async () => {
-    setPathname('/projects/p1')
-    setQuery('work=playground')
     renderUserChat()
 
     await pressButton('Open chat')
+
+    // The chat goes into the address, as a step of the history, so that Back leaves it.
+    expect(routerMock.push).toHaveBeenCalledWith('/projects/p1?work=chat', { scroll: false })
+  })
+
+  it('comes back to the playground from the chat, replacing the address', async () => {
+    setPathname('/projects/p1')
+    setQuery('work=chat')
+    renderUserChat()
+
+    await pressButton('Open playground')
 
     expect(routerMock.replace).toHaveBeenCalledWith('/projects/p1', { scroll: false })
   })
 
   it('in the playground: the island tucks away, the stack holds itself open and names the stage', async () => {
-    setQuery('work=playground')
     renderUserChat()
 
     // The island plays its way back into the button before it leaves; with it goes the chat it
@@ -113,7 +111,7 @@ describe('WorkArea', () => {
   })
 
   it('with the reader beside in the playground, the stack keeps its place, its card closed and its rail gone', async () => {
-    setQuery('work=playground&reader=documents')
+    setQuery('reader=documents')
     const { container } = renderUserChat()
 
     // The reader beside takes its share of the room: the stack keeps its place at the corner.
@@ -135,7 +133,7 @@ describe('WorkArea', () => {
   })
 
   it('with the reader beside in the chat, the stack draws in and its rail leaves', async () => {
-    setQuery('reader=documents')
+    setQuery('work=chat&reader=documents')
     const { container } = renderUserChat()
 
     await expectText(/Review the requirements analysis/)
@@ -147,7 +145,6 @@ describe('WorkArea', () => {
 
   it('opens the menu of an agent on a rest over its face, and saves the model chosen for it', async () => {
     const saved = spyOnToast('success')
-    setQuery('work=playground')
     renderUserChat()
 
     const planner = await screen.findByRole('button', { name: 'Planner' })
@@ -185,7 +182,6 @@ describe('WorkArea', () => {
 
   it('says in the menu that the models could not load, with a way to try again', async () => {
     server.use(serverErrorOn(HttpMethod.Get, apiEndpoints.modelSettings.path()))
-    setQuery('work=playground')
     renderUserChat()
 
     await hoverOver(await screen.findByRole('button', { name: 'Analyst' }))
@@ -200,6 +196,7 @@ describe('WorkArea', () => {
   })
 
   it('opens the status card to a focus as to a pointer', async () => {
+    setQuery('work=chat')
     const { container } = renderUserChat()
     const card = await screen.findByRole('group', { name: 'Run status' })
     expect(card).not.toHaveAttribute('data-expanded')
@@ -215,7 +212,6 @@ describe('WorkArea', () => {
   })
 
   it('opens the menu with the model the settings of the user name for the agent', async () => {
-    setQuery('work=playground')
     renderUserChat()
 
     // The mock settings name the model of the analyst.

@@ -1,5 +1,7 @@
 'use client'
 
+import { cn } from 'cn'
+
 import type { LatestStepNote } from '@/modules/activity/entities'
 import { FloatingSurface } from '@/shared/components/ui/floating-surface'
 import type { TransientHold } from '@/shared/lib/transient'
@@ -13,6 +15,7 @@ interface StepNoteCardProps {
   hold?: TransientHold | undefined
   /** Closes the island at once, by the Escape key. */
   onEscape?: (() => void) | undefined
+  className?: string
 }
 
 /**
@@ -20,7 +23,7 @@ interface StepNoteCardProps {
  * the chat it comes from, with the mark of its kind. The place that shows it says how long it
  * stays and what holds it.
  */
-export function StepNoteCard({ note, hold, onEscape }: StepNoteCardProps) {
+export function StepNoteCard({ note, hold, onEscape, className }: StepNoteCardProps) {
   if (note === null) return null
 
   return (
@@ -29,7 +32,7 @@ export function StepNoteCard({ note, hold, onEscape }: StepNoteCardProps) {
       material="glass"
       size="sm"
       role="status"
-      className="w-fit max-w-full"
+      className={cn('w-fit max-w-full', className)}
       onKeyDown={(event) => {
         if (event.key === 'Escape') onEscape?.()
       }}

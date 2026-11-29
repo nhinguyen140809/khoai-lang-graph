@@ -58,3 +58,9 @@ export const railLeastScale = 0.6
 
 /** The least height the rail of the agents shows in, however low the window is, in pixels: one face and its room. */
 export const railLeastRoom = 56
+
+/** The height the stage of the playground draws its actors whole in, in pixels; a lower one draws them smaller. */
+export const stageHeight = 450
+
+/** The smallest share of their size the actors of the stage are drawn at. */
+export const stageLeastScale = 0.5

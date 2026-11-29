@@ -1,9 +1,8 @@
-import type { LatestStepNote } from '@/modules/activity/entities'
 import type { Run, StageProgress } from '@/modules/run/entities'
 import { type Message, messageAuthorLooks } from '@/modules/thread/entities'
 import { assistanceWorkflowRef, type WorkflowDefinition } from '@/modules/workflow/entities'
 import { queryStringOf } from '@/shared/lib/url'
-import { RouteParam, type WorkMode } from '@/shared/routes'
+import { RouteParam, type WorkMode, workValueOf } from '@/shared/routes'
 
 import {
   railLeastRoom,
@@ -11,13 +10,7 @@ import {
   railPromptRoom,
   workAreaMessages,
 } from './work-area.constants'
-import type {
-  AgentModelChoice,
-  RailFit,
-  WorkAgent,
-  WorkAgents,
-  WorkNewsItem,
-} from './work-area.types'
+import type { AgentModelChoice, RailFit, WorkAgent, WorkAgents } from './work-area.types'
 
 /**
  * The address of the page with the work area in a mode: the query of the page keeps every other
@@ -26,8 +19,9 @@ import type {
  */
 export function workAddressOf(pathname: string, params: URLSearchParams, mode: WorkMode): string {
   const next = new URLSearchParams(params)
-  if (mode === 'playground') next.set(RouteParam.Work, 'playground')
-  else next.delete(RouteParam.Work)
+  const value = workValueOf(mode)
+  if (value === null) next.delete(RouteParam.Work)
+  else next.set(RouteParam.Work, value)
   return `${pathname}${queryStringOf(next)}`
 }
 
@@ -37,32 +31,6 @@ export function workAddressOf(pathname: string, params: URLSearchParams, mode: W
  */
 export function lastAgentWordOf(messages: readonly Message[]): Message | null {
   return messages.toReversed().find(({ author }) => messageAuthorLooks[author].isAgent) ?? null
-}
-
-/**
- * The newest of what the run has said, the last word of an agent or the latest note of its work,
- * whichever was said later: what the place over the prompt says; none before the run has said
- * anything.
- */
-export function newestNewsOf(
-  word: Message | null,
-  note: LatestStepNote | null,
-): WorkNewsItem | null {
-  if (word === null) return note === null ? null : { kind: 'note', note }
-  if (note === null) return { kind: 'word', message: word }
-  return note.note.created_at > word.created_at
-    ? { kind: 'note', note }
-    : { kind: 'word', message: word }
-}
-
-/** The key of a piece of news: what it is, and which one it is. */
-export function newsKeyOf(news: WorkNewsItem): string {
-  return news.kind === 'word' ? `word:${news.message.id}` : `note:${news.note.note.created_at}`
-}
-
-/** The words of a piece of news, whose reading time they take. */
-export function newsTextOf(news: WorkNewsItem): string {
-  return news.kind === 'word' ? news.message.content : news.note.note.text
 }
 
 /** The agents of one workflow, from its definition: its agent nodes with the names of their roles and stages. */
@@ -88,7 +56,8 @@ function flatStageKeys(stages: readonly StageProgress[]): string[] {
 }
 
 /**
- * The agent at work in a run: the one of the assistance when the run belongs to it; else the agent
+ * The agent at work in a run: the one whose step runs (`workingRole`) when it is known; else the one
+ * of the assistance when the run belongs to it; else the agent
  * of the stage the run is at (`stageKey`), or of the nearest stage before it that has one, whose
  * work a stage without an agent, such as a review, is about; the first agent of the main workflow,
  * the one that takes the request in, before the stages are known.
@@ -98,12 +67,16 @@ export function currentAgentOf({
   stages,
   stageKey,
   agents,
+  workingRole,
 }: {
   run: Run | null
   stages: readonly StageProgress[]
   stageKey: string | undefined
   agents: WorkAgents
+  workingRole?: string | undefined
 }): WorkAgent | undefined {
+  const working = [...agents.main, ...agents.assistance].find(({ role }) => role === workingRole)
+  if (working !== undefined) return working
   if (run?.workflow_name === assistanceWorkflowRef.name) return agents.assistance[0]
   if (stageKey === undefined) return agents.main[0]
   const keys = flatStageKeys(stages)

@@ -11,6 +11,7 @@ import {
   expectText,
   expectUrl,
 } from './expectations.utils'
+import { applyFilter, openFilters } from './filter.utils'
 import {
   fillFields,
   fillTextbox,
@@ -43,6 +44,7 @@ import {
 
 const steps = {
   answerReviewWith,
+  applyFilter,
   discardItemEdit,
   chooseReviewOption,
   expectAlert,
@@ -60,6 +62,7 @@ const steps = {
   fillReviewFeedback,
   fillTextbox,
   openActivity,
+  openFilters,
   openItem,
   openSidePanel,
   openTreeItem,

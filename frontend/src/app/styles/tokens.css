@@ -39,6 +39,19 @@
     'Mona Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-code: 'Noto Sans Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 
+  /* The room at the foot of the work area of a project that its floating prompt takes. */
+  --work-prompt-room: calc(var(--spacing) * 28);
+
+  /*
+   * How far down the playground its horizon lies, how far under it the ground is half way from the
+   * light of the horizon to its own color and how far under it that color is reached, and how long
+   * its colors take to turn.
+   */
+  --playground-horizon: 40%;
+  --playground-ground-half: 6%;
+  --playground-ground-settle: 24%;
+  --playground-turn: 1000ms;
+
   /* How far down the screen the column of the pages of the account starts. */
   --auth-top-offset: 12svh;
 
@@ -150,6 +163,25 @@
    */
   --glass-text-from: color-mix(in oklab, var(--foreground) 30%, transparent);
   --glass-text-to: color-mix(in oklab, var(--foreground) 8%, transparent);
+
+  /*
+   * The playground, the open space behind a project of the user view: a sky that is a pale blue by
+   * day and the dark of the night in .dark, the haze of light at its horizon, the ground that comes
+   * near under it, the lines of that ground, and the shadow under what stands on it.
+   */
+  --playground-sky-top: #cfe0fb;
+  --playground-sky-horizon: #eaf1fd;
+  --playground-haze: rgb(255 255 255 / 0.5);
+  --playground-ground-near: #e4ecf9;
+  --playground-line: rgb(55 85 205 / 0.2);
+  --playground-shadow: rgb(1 22 39 / 0.22);
+  --playground-tint-sky: 36%;
+  --playground-tint-horizon: 6%;
+  --playground-tint-ground: 22%;
+  --playground-tint-line: 40%;
+  --playground-tint-base-sky: #ffffff;
+  --playground-tint-base-horizon: #f0f2f6;
+  --playground-tint-base-ground: #f6f6f7;
 }
 
 /*
@@ -230,6 +262,19 @@
   --sidebar-accent-foreground: #d6deeb;
   --sidebar-border: #5e81ce52;
   --sidebar-ring: #8fa5ff;
+
+  --playground-sky-top: #010c17;
+  --playground-sky-horizon: #123050;
+  --playground-haze: rgb(143 165 255 / 0.1);
+  --playground-ground-near: #011627;
+  --playground-line: rgb(143 165 255 / 0.2);
+  --playground-shadow: rgb(0 0 0 / 0.5);
+  --playground-tint-sky: 10%;
+  --playground-tint-horizon: 36%;
+  --playground-tint-ground: 12%;
+  --playground-tint-base-sky: #010c17;
+  --playground-tint-base-horizon: #123050;
+  --playground-tint-base-ground: #011627;
 
   --shadow-2xs: 0px 1px 2px 0px rgb(0 0 0 / 0.01);
   --shadow-xs: 0px 1px 2px 0px rgb(0 0 0 / 0.01);

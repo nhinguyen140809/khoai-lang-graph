@@ -3,6 +3,7 @@ import { cpus } from 'node:os'
 import { defineConfig, devices } from '@playwright/test'
 
 import e2e from './playwright.config'
+import { userViewUrl } from './tests/shared/backend-env.constants'
 
 const themes = ['light', 'dark'] as const
 
@@ -44,7 +45,11 @@ export default defineConfig({
         // The app keeps the theme chosen by the user under this key, and starts dark without it.
         storageState: {
           cookies: [],
-          origins: [{ origin: baseURL, localStorage: [{ name: 'theme', value: theme }] }],
+          // Each view has a host of its own, and so a theme of its own to keep.
+          origins: [baseURL, userViewUrl].map((origin) => ({
+            origin,
+            localStorage: [{ name: 'theme', value: theme }],
+          })),
         },
       },
     })),
