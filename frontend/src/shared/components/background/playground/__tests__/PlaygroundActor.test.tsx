@@ -44,7 +44,7 @@ describe('PlaygroundActor', () => {
         <span />
       </PlaygroundActor>,
     )
-    expect(container.querySelector('.motion-safe\\:animate-playground-bob')).not.toBeNull()
+    expect(container.querySelector('.motion-safe\\:playground-bob')).not.toBeNull()
 
     rerender(
       <PlaygroundActor gait="glide" isStill>
@@ -52,7 +52,7 @@ describe('PlaygroundActor', () => {
       </PlaygroundActor>,
     )
 
-    expect(container.querySelector('.motion-safe\\:animate-playground-bob')).toBeNull()
+    expect(container.querySelector('.motion-safe\\:playground-bob')).toBeNull()
   })
 })
 
