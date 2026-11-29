@@ -7,15 +7,16 @@ interface AuthLayoutProps {
 }
 
 /**
- * The pages that need no session: logging in and registering. Their column starts at a
- * fixed distance from the top, so that a message of an error pushes only what is under it.
+ * The pages that need no session: logging in and registering. Their column starts at one share
+ * of the height of the screen from the top (`--auth-top-offset`), the same on both pages, so that
+ * it does not move from one to the other, and a message of an error pushes only what is under it.
  */
 export default function AuthLayout({ children }: AuthLayoutProps) {
   return (
     <BackgroundArea
       as="main"
       background={<GlowBackground arrangement="mirror" />}
-      className="flex min-h-svh items-start justify-center px-6 pt-16 pb-12 text-foreground sm:pt-24"
+      className="flex min-h-svh items-start justify-center px-6 pt-(--auth-top-offset) pb-12 text-foreground"
     >
       {children}
     </BackgroundArea>
