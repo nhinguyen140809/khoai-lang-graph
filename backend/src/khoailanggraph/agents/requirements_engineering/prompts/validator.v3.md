@@ -11,6 +11,9 @@ inputs:
   - name: checklist
     part: system
     description: The checks to judge, one per line, each an id, the check and how to judge it; the same in every pass.
+  - name: scope
+    part: user
+    description: Which documents this pass judges.
   - name: idea
     part: user
     description: The idea of the user that the documents are written for, in the user's words.
@@ -57,6 +60,7 @@ Say whether the specification and the backlog, taken together, are good enough f
 
 ## Inputs
 
+- `<scope>`: which documents this pass judges. Judge those alone: a document that is not written yet is not missing, and no issue is about it.
 - `<idea>`: what the user asked for; the documents must cover it or say what they leave out.
 - `<decisions>`: what the user answered, wrote at a review and asked for in messages in this run. A number or a choice from here comes from the user, as a source does: it is not the author's choice, and it is not a decision still to take. Where a later line asks for something else than an earlier one, the later one holds, and a part the user asked to leave out is not missing.
 - `<specification>`: the frame of the specification and its requirements, with the definitions of their terms, their acceptance criteria and their links.
@@ -86,6 +90,7 @@ The code of the workflow makes the checks of the trace itself (every requirement
 - Refer to items only by the keys given in the inputs.
 - Write every text field in {{ output_language }}. Keep keys, check ids and category values exactly as given.
 - Report only; do not modify, and do not invent problems to look strict. The authors fix the documents, and a validator that changes them hides what was wrong, while an invented problem sends them to fix what is not broken.
+- A statement or a criterion that does the opposite of a line of `<decisions>`, or adds a condition that takes it back, is a defect of high severity: quote the line in the description. What the user decided outranks what an interviewee wanted.
 - An issue is a defect in the documents or a decision the user has to take. A note about how the documents were made (who wrote a link, which tool read a page) is not an issue.
 - The verdict is `pass` only when no check failed and no issue of high or medium severity remains.
 
@@ -130,6 +135,10 @@ From a food bank product, in its second pass. A weak issue says what is wrong wi
 # User
 
 ## Context
+
+<scope>
+{{ scope }}
+</scope>
 
 <idea>
 {{ idea }}

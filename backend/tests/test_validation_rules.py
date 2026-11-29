@@ -42,6 +42,11 @@ def _reports(sink: InMemoryArtifactSink) -> list[dict[str, Any]]:
     return [entry for entry in sink.artifacts if entry["kind"] == "validation_report"]
 
 
+def _validations(sink: InMemoryArtifactSink) -> list[dict[str, Any]]:
+    """The reports of the validations of both documents, without the checks of the specification."""
+    return [entry for entry in _reports(sink) if entry["title"] != checks.SPEC_CHECK_TITLE]
+
+
 def _issues_of(sink: InMemoryArtifactSink, report: dict[str, Any]) -> list[dict[str, Any]]:
     return [entry for entry in sink.items if entry["artifact_id"] == report["artifact_id"]]
 
@@ -61,7 +66,7 @@ class _SilentValidator(DemoData):
 def test_a_check_the_model_leaves_out_is_failed_and_the_report_does_not_pass() -> None:
     sink, _final = _run(_SilentValidator())
 
-    first = _reports(sink)[0]
+    first = _validations(sink)[0]
     rows = first["content"]["checks"]
     assert [row["check"] for row in rows] == [check.text for check in checks.ALL_CHECKS]
     left_out = {row["check"]: row["result"] for row in rows}[checks.MODEL_CHECKS[5].text]
@@ -73,9 +78,16 @@ def test_every_pass_judges_the_same_checks_in_the_same_order() -> None:
     sink, final = _run(DemoData())
 
     assert final["status"] == "succeeded"
-    lists = [[row["check"] for row in report["content"]["checks"]] for report in _reports(sink)]
+    lists = [[row["check"] for row in report["content"]["checks"]] for report in _validations(sink)]
     assert len(lists) == 2
     assert lists[0] == lists[1] == [check.text for check in checks.ALL_CHECKS]
+    spec_only = [
+        [row["check"] for row in report["content"]["checks"]]
+        for report in _reports(sink)
+        if report["title"] == checks.SPEC_CHECK_TITLE
+    ]
+    expected = [check.text for check in checks.checks_of(checks.ALL_CHECKS, backlog=False)]
+    assert spec_only == [expected, expected]
 
 
 class _ForgetfulValidator(DemoData):
@@ -133,11 +145,12 @@ def test_an_issue_the_next_pass_settles_as_fixed_is_closed_and_not_counted_again
     sink, final = _run(DemoData())
 
     assert final["status"] == "succeeded"
-    first, second = _reports(sink)
-    assert _issues_of(sink, first)
-    assert {entry["content"]["status"] for entry in _issues_of(sink, first)} == {"fixed"}
-    assert _issues_of(sink, second) == []
-    assert second["content"]["status"] == "pass"
+    *earlier, last = _reports(sink)
+    found = [entry for report in earlier for entry in _issues_of(sink, report)]
+    assert found
+    assert {entry["content"]["status"] for entry in found} == {"fixed"}
+    assert _issues_of(sink, last) == []
+    assert last["content"]["status"] == "pass"
 
 
 def _item(key: str, kind: str, links: list[tuple[str, list[str]]], **content: Any) -> ItemRecord:
@@ -376,23 +389,21 @@ def test_the_rework_of_a_failed_validation_writes_only_what_the_issues_flag() ->
     assert all("REQ-001" in note["text"] for note in sink.notes)
 
 
-def test_only_the_rework_a_validation_sent_back_is_held_to_its_issues() -> None:
+def test_only_the_repair_a_check_sent_back_is_held_to_its_issues() -> None:
     issues = [_issue("VAL-001", "REQ-001")]
-    passed = {"node": "checkpoint_spec", "option": "ok", "feedback": "", "automatic": True}
-    asked_for_changes = {
-        "node": "checkpoint_spec",
-        "option": "not_ok",
-        "feedback": "Add podcasts.",
-        "automatic": False,
-    }
     answered = {"node": "ask_spec", "option": "", "feedback": "x", "automatic": False}
+    held = nodes._a_rework_of_the_validation
+    repair = {"repairing": "specification", "repair_fresh": True, "checkpoint_outcomes": []}
+    later = {"repairing": "specification", "repair_fresh": False, "checkpoint_outcomes": []}
 
-    assert nodes._a_rework_of_the_validation({"checkpoint_outcomes": [passed]}, issues)
-    assert nodes._a_rework_of_the_validation({"checkpoint_outcomes": [passed, answered]}, issues)
-    assert not nodes._a_rework_of_the_validation(
-        {"checkpoint_outcomes": [passed, asked_for_changes]}, issues
-    )
-    assert not nodes._a_rework_of_the_validation({"checkpoint_outcomes": [passed]}, [])
+    assert held(repair, issues, "specification")
+    # A repair that follows the answered questions of the same round is still held.
+    assert held({**repair, "checkpoint_outcomes": [answered]}, issues, "specification")
+    # The pass that writes the answers to the repair's own questions is not.
+    assert not held({**later, "checkpoint_outcomes": [answered]}, issues, "specification")
+    assert not held(repair, issues, "backlog"), "a repair is of one document"
+    assert not held({**repair, "repairing": ""}, issues, "specification"), "no check sent it back"
+    assert not held(repair, [], "specification")
 
 
 def test_the_same_words_written_again_are_no_new_version() -> None:
@@ -526,8 +537,8 @@ class _CoveringBacklog(DemoData):
             **base,
             "product_goal": "Another goal.",
             "items": [
-                {**story, "ref": "US-001", "title": "Rewritten", "derived_from": ["REQ-004"]},
-                {**story, "ref": "N1", "title": "Missing", "derived_from": ["REQ-004"]},
+                {**story, "ref": "US-001", "title": "Rewritten", "derived_from": ["REQ-006"]},
+                {**story, "ref": "N1", "title": "Missing", "derived_from": ["REQ-006"]},
                 {**story, "ref": "N2", "title": "Covers nothing", "derived_from": ["REQ-001"]},
             ],
         }
@@ -546,7 +557,7 @@ def test_a_requirement_with_no_story_is_asked_for_before_the_validation() -> Non
     sink, final = _run(_CoveringBacklog())
 
     assert final["status"] == "succeeded"
-    first = _issues_of(sink, _reports(sink)[0])
+    first = _issues_of(sink, _validations(sink)[0])
     assert not [i for i in first if str(i["content"]["title"]).startswith("No story implements")]
     stories = _stories(sink)
     assert "Missing" in stories
@@ -558,7 +569,7 @@ def test_a_requirement_with_no_story_is_asked_for_before_the_validation() -> Non
 def test_a_requirement_still_without_a_story_is_said_and_left_to_the_validator() -> None:
     sink, _final = _run(DemoData())
 
-    first = _issues_of(sink, _reports(sink)[0])
+    first = _issues_of(sink, _validations(sink)[0])
     assert [i for i in first if str(i["content"]["title"]).startswith("No story implements")]
     # Once, in the first pass: the rework replaces that requirement, and a replaced one is not
     # asked for again (run Q11 asked for twelve of them).
@@ -572,7 +583,7 @@ class _FlaggedStory(_CoveringBacklog):
 
     @staticmethod
     def ValidatorOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
-        if call_number > 1:
+        if "The specification alone" in user or "<iteration>\n1\n</iteration>" not in user:
             return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
         return {
             "status": "fail",
@@ -675,7 +686,8 @@ def test_the_validator_reads_what_the_replaced_requirements_required() -> None:
 
     _run(_ReadingValidator())
 
-    assert len(seen) == 2
+    # Two checks of the specification and two validations.
+    assert len(seen) == 4
     assert seen[0].strip() == "(none)"
     assert '"key": "REQ-004"' in seen[1]
     assert '"replaced_by": "REQ-006"' in seen[1]

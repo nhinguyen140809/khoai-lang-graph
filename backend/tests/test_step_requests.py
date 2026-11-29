@@ -13,7 +13,16 @@ import pytest
 import khoailanggraph.llm.factory as llm_factory
 from support.api_helpers import TASK
 from support.fake_data import DemoData
-from test_api_executor import API, _pending, _resume, _send, _thread, app, client
+from test_api_executor import (
+    API,
+    _pending,
+    _pending_review,
+    _resume,
+    _send,
+    _thread,
+    app,
+    client,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -397,3 +406,27 @@ async def test_what_the_user_decided_holds_in_the_runs_that_follow(
     assert "- The product stays free." in third
     assert "- Order the stories by value." in third
     assert "- The product stays free." in model.decisions[-1]
+
+
+async def test_a_step_is_not_told_to_do_the_work_of_another(
+    client: AsyncClient, model: _Model
+) -> None:
+    for_analysis = "Change the analyzed requirements."
+    model.target, model.instruction = "analyst", for_analysis
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["checkpoint_analysis"]))["run"]
+    for option, feedback in (
+        ("other", "Make it quiet."),
+        ("reject_reinterview", "Ask them again."),
+        ("accept", None),
+    ):
+        review = await _pending_review(client, run["id"])
+        answered = await _resume(client, run["id"], review, option=option, feedback=feedback)
+        assert answered.status_code == 202, answered.text
+
+    assert any(for_analysis in found for found in model.directives["analyst"])
+    for step in ("engineer", "backlog"):
+        assert model.directives[step]
+        for found in model.directives[step]:
+            assert for_analysis not in found, step
+            assert "Interview the stakeholders again" not in found, step

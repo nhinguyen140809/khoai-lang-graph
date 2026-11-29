@@ -80,6 +80,9 @@ async def _ask_at_the_review(client: AsyncClient) -> tuple[str, str]:
     first = await _pending(client, run["id"])
     answered = await _resume(client, run["id"], first, option="not_ok", feedback=_ASKS)
     assert answered.status_code == 202, answered.text
+    second = await _pending(client, run["id"])
+    again = await _resume(client, run["id"], second, option="not_ok", feedback="Shorten it.")
+    assert again.status_code == 202, again.text
     return thread_id, run["id"]
 
 
@@ -97,10 +100,11 @@ async def test_a_request_that_the_pass_carried_out_is_told_and_not_asked_again(
     thread_id, run_id = await _ask_at_the_review(client)
     await _finish(client, run_id)
 
-    assert f"] {_ASKS}" in model.directives[1]
+    # The first pass, the repair of the check, the pass that asks and the one after it.
+    assert f"] {_ASKS}" in model.directives[2]
     said = await _said(client, thread_id)
     assert f'- Not applied: "{_ASKS}". It is a later release.' in said
-    assert all(f"] {_ASKS}" not in directive for directive in model.directives[2:])
+    assert all(f"] {_ASKS}" not in directive for directive in model.directives[3:])
     assert "Not confirmed as done" not in said
 
 
@@ -114,7 +118,8 @@ async def test_a_claim_that_nothing_backs_leaves_the_request_open_and_the_run_sa
 
     said = await _said(client, thread_id)
     assert "Still open, said to be applied, but nothing it names changed" in said
-    assert all(f"] {_ASKS}" in directive for directive in model.directives[1:])
+    assert len(model.directives) == 4
+    assert all(f"] {_ASKS}" in directive for directive in model.directives[2:])
     assert f"Not confirmed as done:\n- {_ASKS}" in said
 
 

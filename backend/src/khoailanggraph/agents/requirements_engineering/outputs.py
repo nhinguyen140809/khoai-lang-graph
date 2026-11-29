@@ -131,24 +131,10 @@ class _Narrated(_Output):
 
 
 class ReviewOptionOutput(_Output):
-    """What a node suggests for one answer of the review after it."""
+    """What a node suggests the user types for one answer of the review after it. The words of
+    the option itself are the definition's, since they say where the option leads."""
 
     key: str = Field(description="The key of one option of the review, as it is given to you.")
-    label: str | None = Field(
-        default=None,
-        description=(
-            "What the option says in this case, at most 40 characters, in the output language, "
-            "in plain text. Leave it out to keep the usual words."
-        ),
-    )
-    description: str | None = Field(
-        default=None,
-        description=(
-            "What happens if the user picks this option, in one sentence of at most 120 "
-            "characters, in the output language, in plain text, for example which conflicts the "
-            "analysis will settle. Leave it out when the label already says it."
-        ),
-    )
     suggested_feedback: str | None = Field(
         default=None,
         description=(
@@ -158,6 +144,14 @@ class ReviewOptionOutput(_Output):
             "none."
         ),
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _words_are_the_definitions(cls, value: object) -> object:
+        """A label or a description that a reply still gives is left out."""
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k not in {"label", "description"}}
+        return value
 
 
 class ReviewChoiceOutput(_Output):
@@ -195,6 +189,14 @@ class ReviewQuestionOutput(_Output):
             "Always give it, so that the user can accept the review without answering."
         ),
     )
+    issue: str | None = Field(
+        default=None,
+        description=(
+            "When the answer settles an ambiguity or a conflict of the analysis: its key, or the "
+            "ref you gave it in this response. The server closes it with the answer. Null "
+            "otherwise."
+        ),
+    )
 
 
 class ReviewOutput(_Output):
@@ -204,9 +206,9 @@ class ReviewOutput(_Output):
     prompt: str = Field(
         description=(
             "One to three sentences to the user, at most 300 characters, in the output language: "
-            "what to look at in this review, with what you found, for example how many conflicts "
-            "are still open and what they are about. Plain words, never keys, in plain text "
-            "without Markdown."
+            "what to look at in this review, with what you found, for example what the open "
+            "conflicts are about. Do not count the open issues: the server writes that count. "
+            "Plain words, never keys, in plain text without Markdown."
         )
     )
     options: list[ReviewOptionOutput] = Field(
@@ -485,6 +487,20 @@ class NewPersonaV2(_Output):
     priorities: list[str]
     concerns: list[str]
     behavioral_tendencies: str
+    replaces: str | None = Field(
+        default=None,
+        description=(
+            "Only when the interviewee takes the place of one that stands, because the user asked "
+            "to change that one: its key. Null for another interviewee."
+        ),
+    )
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When interviewees stand already: the words of the user that ask for this one, copied "
+            "exactly from what they typed or picked. Null on a first pass."
+        ),
+    )
     scores: list[PersonaScoreOutput] = Field(
         description="One score for each aspect that is listed for you, the system's and the plan's."
     )
@@ -498,6 +514,13 @@ class StakeholderGroup(_Output):
     name: str
     description: str
     observations: list[str] = Field(min_length=1)
+
+
+class RemovedPersonaDraft(_Output):
+    """An interviewee that stands and that the user asked to take out."""
+
+    persona: str = Field(description="The key of the interviewee to take out.")
+    user_words: str = Field(description="The words of the user that ask for it, copied exactly.")
 
 
 class GeneratorOutputV2(_Narrated):
@@ -515,6 +538,13 @@ class GeneratorOutputV2(_Narrated):
     stakeholder_groups: list[StakeholderGroup]
     uncovered_stakeholder_types: list[str]
     personas: list[NewPersonaV2]
+    removed: list[RemovedPersonaDraft] = Field(
+        default_factory=list,
+        description=(
+            "The interviewees that stand and that the user asked to take out. Empty on a first "
+            "pass, and when the user asked to take out none."
+        ),
+    )
     requests: list[RequestAnswerDraft] = Field(
         default_factory=list,
         description=(
@@ -605,11 +635,41 @@ class PlannerOutput(ElicitationPlanContent, _Narrated):
     )
 
 
+class ScaleDraft(_Output):
+    """How large the research of this idea should be, as the planner proposes it."""
+
+    personas: int = Field(
+        description=(
+            "How many stakeholders to interview, from 1 to 10: one for each kind of person whose "
+            "wishes this idea needs and who would say something the others would not."
+        )
+    )
+    sources: int = Field(
+        description=(
+            "How many documents to read, from 1 to 10: enough that each of those kinds of person "
+            "is likely to speak in one of them."
+        )
+    )
+    reason: str = Field(
+        description=(
+            "Who these people are and why this many: one sentence of at most 80 characters, in "
+            "plain words and in the output language."
+        )
+    )
+
+
 class PlannerQuestionsOutput(_Narrated):
     """What the planner asks the user before it writes the plan: the questions that the idea
     leaves open, or none. The questions are not a part of the plan document."""
 
     report: Report
+    scale: ScaleDraft | None = Field(
+        default=None,
+        description=(
+            "Your proposal of how many people to interview and documents to read for this idea. "
+            "The server asks the user to confirm it, so it is not one of your questions."
+        ),
+    )
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
@@ -794,6 +854,9 @@ AmbiguityType = _enum("ambiguity_type", ("lexical", "syntactic", "semantic", "va
 ConflictType = _enum(
     "conflict_type", ("between_requirements", "between_stakeholders", "with_constraint")
 )
+ResolutionStrategy = _enum(
+    "resolution_strategy", ("prioritize", "compromise", "split", "alternative", "drop")
+)
 
 
 class AnalyzedRequirementDraft(_Output):
@@ -870,6 +933,14 @@ class AmbiguityIssueDraft(_Output):
     resolution: str | None
     concerns: list[LinkRef]
     resolved_by: str | MessageLink | None
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When what the user said or answered settles it: their own words that do, copied "
+            "exactly. Null otherwise. A resolution that says the user decided something is kept "
+            "only with these words."
+        ),
+    )
     supersedes: list[str] = Field(default_factory=list)
 
 
@@ -882,7 +953,7 @@ class ConflictDraft(_Output):
     proposed_resolutions: list[str]
     status: Literal["open", "resolved", "dismissed"]
     resolution: str | None
-    resolution_strategy: str | None = Field(
+    resolution_strategy: ResolutionStrategy | None = Field(  # type: ignore[valid-type]
         default=None,
         description=(
             "When the conflict is resolved, how it was settled: one of "
@@ -893,7 +964,24 @@ class ConflictDraft(_Output):
     concerns: list[LinkRef]
     involves: list[str]
     resolved_by: str | MessageLink | None
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When what the user said or answered settles it: their own words that do, copied "
+            "exactly. Null otherwise. A resolution that says the user decided something is kept "
+            "only with these words."
+        ),
+    )
     supersedes: list[str] = Field(default_factory=list)
+
+    @field_validator("resolution_strategy", mode="before")
+    @classmethod
+    def _a_method_of_the_list(cls, value: object) -> object:
+        """A method the model worded its own way (`user_decision`) is not stated: no key of the
+        list can be read from it, and `resolution` says how the conflict was settled."""
+        entries = workflow_definition.value_lists().get("resolution_strategy", [])
+        keys = {str(entry["key"]) for entry in entries}
+        return value if not keys or (isinstance(value, str) and value in keys) else None
 
 
 class AnalystOutput(_Narrated):
@@ -940,6 +1028,14 @@ class ResolutionDraft(_Output):
             "What this specification decides about it, in one sentence, in the output language: "
             "the answer a reader would otherwise still be looking for."
         )
+    )
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When what the user said or answered settles it: their own words that do, copied "
+            "exactly. Null otherwise. A resolution that says the user decided something is kept "
+            "only with these words."
+        ),
     )
 
 
@@ -1228,6 +1324,14 @@ class IntentDirectiveOutput(_Narrated):
     target_node: ROUTER_TARGETS
     instruction: str
     about: list[str]
+    ask_again: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Only when the target is the interviewer: the keys of the interviewees that the "
+            "message asks to be interviewed again, such as `PER-001`. Leave the list empty when "
+            "the message names none or asks all of them."
+        ),
+    )
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(

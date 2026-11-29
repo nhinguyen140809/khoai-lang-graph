@@ -14,10 +14,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Iterator
 
 from pathlib import Path
 from tempfile import gettempdir
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -26,6 +27,7 @@ from httpx import ASGITransport, AsyncClient
 if TYPE_CHECKING:
     from fastapi import FastAPI
 
+import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.main import create_app
 from khoailanggraph.platform.db import (
     ensure_schema,
@@ -34,6 +36,7 @@ from khoailanggraph.platform.db import (
     make_sync_engine,
 )
 from khoailanggraph.settings import Settings
+from support.fake_data import DemoData
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-runs.db"
 
@@ -207,8 +210,35 @@ async def test_retry_creates_queued_run_with_lineage(client: AsyncClient) -> Non
     assert body["number"] == 2
 
 
+class _Remarking(DemoData):
+    """A validator that adds a remark of low severity whenever it reads a specification."""
+
+    def ValidatorOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        draft = dict(DemoData.ValidatorOutput(system, user, call_number))
+        if "REQ-001" in user:
+            remark = {
+                "ref": "L1",
+                "title": "A word could be clearer",
+                "category": "specification",
+                "severity": "low",
+                "description": "One word of the first requirement could be clearer.",
+                "suggestion": None,
+                "flags": ["REQ-001"],
+            }
+            draft["issues"] = [*draft["issues"], remark]
+        return draft
+
+
+@pytest.fixture
+def remarks() -> Iterator[None]:
+    llm_factory.reset_model_cache()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _Remarking()):
+        yield
+    llm_factory.reset_model_cache()
+
+
 async def test_a_retry_of_a_retry_starts_from_the_state_the_first_run_saved(
-    client: AsyncClient,
+    client: AsyncClient, remarks: None
 ) -> None:
     """The steps of a retry start over at one: the state before the first of them is the one the
     run it retried saved before the step it retried from, not an empty one."""

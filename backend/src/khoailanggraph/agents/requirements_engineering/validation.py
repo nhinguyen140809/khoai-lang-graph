@@ -98,11 +98,25 @@ CODE_CHECKS: tuple[Check, ...] = (
 
 ALL_CHECKS: tuple[Check, ...] = MODEL_CHECKS + CODE_CHECKS
 
+# The checks about stories. The check of the specification, made before the user reviews it, leaves
+# them out: no backlog is written yet.
+BACKLOG_CHECKS = frozenset({"C09", "T01", "T02", "T04"})
+# The categories of the issues that the backlog manager can fix without touching a specification
+# the user approved.
+BACKLOG_CATEGORIES = frozenset({"backlog", "traceability"})
+# The title of the report of the check of the specification. It is no verdict on a run.
+SPEC_CHECK_TITLE = "Specification check"
 
-def checklist_lines() -> str:
+
+def checks_of(checks: Sequence[Check], *, backlog: bool) -> list[Check]:
+    """The checks of a pass: all of them, or without a backlog those that need none."""
+    return [check for check in checks if backlog or check.id not in BACKLOG_CHECKS]
+
+
+def checklist_lines(*, backlog: bool = True) -> str:
     """The checks the model judges, one line each, as the prompt shows them."""
     lines = []
-    for check in MODEL_CHECKS:
+    for check in checks_of(MODEL_CHECKS, backlog=backlog):
         line = f"{check.id}: {check.text}"
         if check.what:
             line += f" ({check.what})"
@@ -205,13 +219,17 @@ def trace_findings(
 
 
 def check_results(
-    model_results: dict[str, tuple[str, str]], findings: Sequence[Finding], untestable: int
+    model_results: dict[str, tuple[str, str]],
+    findings: Sequence[Finding],
+    untestable: int,
+    *,
+    backlog: bool = True,
 ) -> list[dict[str, str]]:
     """Every check of the pass with its result, in the fixed order: the model's results for its
     checks, and for the checks of the code what the code found. A check the model left out is
     `failed`: a check that was not made is never a pass."""
     rows: list[dict[str, str]] = []
-    for check in MODEL_CHECKS:
+    for check in checks_of(MODEL_CHECKS, backlog=backlog):
         result, note = model_results.get(
             check.id, ("failed", "The validator did not report this check, so it was not made.")
         )
@@ -219,7 +237,7 @@ def check_results(
     by_check: dict[str, list[str]] = {}
     for finding in findings:
         by_check.setdefault(finding.check, []).append(finding.key)
-    for check in CODE_CHECKS:
+    for check in checks_of(CODE_CHECKS, backlog=backlog):
         keys = by_check.get(check.id, [])
         if check.id == "T05":
             failed = untestable

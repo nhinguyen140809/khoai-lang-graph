@@ -35,7 +35,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering import review, routing
+from khoailanggraph.agents.requirements_engineering import review, routing, scale, validation
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.nodes import decisions_to_keep
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
@@ -44,10 +44,11 @@ from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.documents.service import sync_latest_texts
-from khoailanggraph.features.me.models import UserRow
+from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
+from khoailanggraph.features.runs.config import parameter_defaults
 from khoailanggraph.features.runs.models import (
     UNFINISHED_RUN_STATUSES,
     DirectiveRow,
@@ -107,9 +108,15 @@ def _dumps(value: Any) -> bytes:
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
-# The most interviewees a run may have (the bound of `target_personas_num`, and what the persona
-# generator may make when the user asks for more).
-MAX_PERSONAS = 10
+# The steps a rework takes beside its interviews: the stages that work again, their questions,
+# checks and reviews.
+REWORK_STEPS = 14
+# The bound of the graph runtime, far above any step limit.
+GRAPH_RECURSION_LIMIT = 10_000
+# The checkpoints whose answers send a step back to work.
+ASKS_THAT_REWORK = frozenset({"ask_personas", "ask_analysis", "ask_spec", "ask_message"})
+# The options of a review that send work back.
+OPTIONS_THAT_REWORK = frozenset({"reject_reanalyse", "reject_reinterview", "not_ok", "other"})
 
 
 def _loads(blob: bytes | None) -> Any:
@@ -133,6 +140,57 @@ def _changed_the_proposal(questions: list[dict[str, Any]], answers: dict[str, An
         if answer.get("number") != default.get("number"):
             return True
     return False
+
+
+def _keep_what_the_answers_settle(
+    state: REState, node: str, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> list[str]:
+    """The issues of the analysis that these answers settle. A question left alone is answered
+    with its default; words of the user that no choice says settle nothing by themselves, and the
+    step that reads them decides. Returns the issues the user left to the interviewees, which
+    stay open and are asked of them."""
+    spec = workflow_definition.nodes().get(node, {})
+    brief = state.get("review_briefs", {}).get(str(spec.get("asks_before") or node), {})
+    issues = {
+        str(entry["key"]): str(entry["issue"])
+        for entry in brief.get("questions") or []
+        if entry.get("issue")
+    }
+    settled = dict(state.get("settled_issues") or {})
+    to_interviews: list[str] = []
+    for question in questions:
+        key = str(question["key"])
+        answer = answers.get(key) or question.get("default_answer") or {}
+        if key not in issues or review.OTHER_KEY in (answer.get("choice_keys") or []):
+            continue
+        if review.INTERVIEWEES_KEY in (answer.get("choice_keys") or []):
+            to_interviews.append(issues[key])
+            settled.pop(issues[key], None)
+            continue
+        words = review.describe_answers([question], {key: answer}).partition("\n")[2]
+        if words and answer.get("choice_keys"):
+            settled[issues[key]] = words.removeprefix("- ")
+    state["settled_issues"] = settled
+    return to_interviews
+
+
+def _read_as_words(
+    questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The questions whose answers the agents read as words. The numbers of the research are
+    applied by the server and ask no step to do anything; what the user typed about them is read
+    too, since it may say more than the numbers."""
+    typed = bool((answers.get(scale.QUESTION_KEY) or {}).get("text"))
+    return [entry for entry in questions if typed or entry.get("key") != scale.QUESTION_KEY]
+
+
+def _keep_the_scale(
+    state: REState, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> None:
+    """The number of interviewees and documents that the user confirmed at this review."""
+    for entry in questions:
+        if entry.get("key") == scale.QUESTION_KEY:
+            state["research_scale"] = scale.chosen(entry, answers.get(scale.QUESTION_KEY))
 
 
 class RunExecutor:
@@ -175,6 +233,7 @@ class DirectiveSink:
         instruction: str,
         items: list[DirectiveItem],
         said: Sequence[str] = (),
+        ask: Sequence[str] = (),
     ) -> str:
         row = DirectiveRow(
             id=uuid4(),
@@ -185,7 +244,12 @@ class DirectiveSink:
             iteration=iteration,
             instruction=instruction,
             items_json=_dumps(items),
-            details_json=_dumps({"said": list(said)} if said else {}),
+            details_json=_dumps(
+                {
+                    **({"said": list(said)} if said else {}),
+                    **({"ask": list(ask)} if ask else {}),
+                }
+            ),
         )
         self.session.add(row)
         self.session.flush()
@@ -203,6 +267,7 @@ class DirectiveSink:
             "instruction": row.instruction,
             "item_ids": [str(entry["item_id"]) for entry in _loads(row.items_json) or []],
             "said": [str(text) for text in (_loads(row.details_json) or {}).get("said", [])],
+            "ask": [str(key) for key in (_loads(row.details_json) or {}).get("ask", [])],
         }
 
 
@@ -365,16 +430,17 @@ class RunWalker:
                 for message in started_by or [starting]
             ]
         if not first_run:
-            state["earlier_decisions"] = self._decisions_before()
+            self._carry_what_the_user_decided(state)
             cast("dict[str, Any]", state).update(self._project_refs())
             state["current_stage"] = self.run.current_stage
             state["start_at"] = "intent_router"
+        self._let_the_settings_stand(state)
         return state
 
-    def _decisions_before(self) -> list[str]:
+    def _carry_what_the_user_decided(self, state: REState) -> None:
         """What the user decided in the earlier runs of the project, read from the latest state
         that one of them saved: a new run starts from the documents, and what the user said about
-        them still holds."""
+        them and the size they confirmed for the research still hold."""
         saved = self.session.scalar(
             select(RunStepRow.state_json)
             .join(RunRow, RunRow.id == RunStepRow.run_id)
@@ -387,14 +453,38 @@ class RunWalker:
             .limit(1)
         )
         if saved is None:
-            return []
-        state = _loads(saved)
+            return
+        before = _loads(saved)
         typed: list[str] = []
-        for key in state.get("rework_directives", []):
+        for key in before.get("rework_directives", []):
             row = self.session.get(DirectiveRow, UUID(key))
             if row is not None and row.kind == "intent":
                 typed.extend((_loads(row.details_json) or {}).get("said", []))
-        return decisions_to_keep(state, typed)
+        state["earlier_decisions"] = decisions_to_keep(before, typed)
+        state["research_scale"] = dict(before.get("research_scale") or {})
+
+    def _let_the_settings_stand(self, state: REState) -> None:
+        """Numbers the user set for this run replace what they confirmed at a question before."""
+        state["scale_in_settings"] = self._scale_is_set()
+        if state["scale_in_settings"]:
+            state["research_scale"] = {}
+
+    def _scale_is_set(self) -> bool:
+        """Whether the user set the number of interviewees or documents themselves: in the
+        settings of the project or their own, or by a number of this run that is not the default
+        of the definition."""
+        names = set(scale.PARAMETERS.values())
+        saved = [self.project.run_config_json]
+        settings_row = self.session.get(UserSettingsRow, self.run.started_by)
+        if settings_row is not None:
+            saved.append(settings_row.default_run_config_json)
+        if any(
+            names & set((_loads(blob or b"{}") or {}).get("parameters") or {}) for blob in saved
+        ):
+            return True
+        used = dict(self.config.get("parameters") or {})
+        defaults = parameter_defaults()
+        return any(name in used and used[name] != defaults.get(name) for name in names)
 
     def _project_refs(self) -> dict[str, Any]:
         """The references to the documents the project holds now, for a run that continues work."""
@@ -458,9 +548,42 @@ class RunWalker:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
         state = cast("REState", _loads(step.state_json))
+        self._apply_decision(state, interrupt, decision)
+        return state
+
+    def _decide_again(self, state: REState, step: RunStepRow) -> None:
+        """A retry that starts right after a checkpoint the user decided keeps that decision: the
+        state saved at the checkpoint was written before the answer came."""
+        interrupt = self.session.scalar(select(InterruptRow).where(InterruptRow.step_id == step.id))
+        if interrupt is None:
+            return
+        decision = self.session.scalar(
+            select(HumanDecisionRow).where(HumanDecisionRow.interrupt_id == interrupt.id)
+        )
+        # A default the run took by itself is already in the state the step saved.
+        if decision is not None and decision.decided_by is not None:
+            self._apply_decision(state, interrupt, decision, replay=True)
+
+    def _apply_decision(
+        self,
+        state: REState,
+        interrupt: InterruptRow,
+        decision: HumanDecisionRow,
+        *,
+        replay: bool = False,
+    ) -> None:
+        """Put what the user decided at a checkpoint into the state, and name the step that the
+        walk goes on at. With `replay`, a retry applies a decision again: what it wrote the first
+        time (the message of the user, the redo instruction) is used as it is."""
         option = str(decision.option or "")
+        asked = _loads(interrupt.questions_json) or []
         decided = review.describe_answers(
-            _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
+            _read_as_words(asked, _loads(decision.answers_json) or {}),
+            _loads(decision.answers_json) or {},
+        )
+        _keep_the_scale(state, asked, _loads(decision.answers_json) or {})
+        to_interviews = _keep_what_the_answers_settle(
+            state, interrupt.node, asked, _loads(decision.answers_json) or {}
         )
         feedback = "\n\n".join(part for part in (decision.feedback or "", decided) if part)
         state["checkpoint_outcomes"] = [
@@ -475,6 +598,8 @@ class RunWalker:
                 ),
             },
         ]
+        if to_interviews:
+            state["checkpoint_outcomes"][-1]["to_interviews"] = to_interviews
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
         answers = _loads(decision.answers_json or b"{}")
@@ -484,7 +609,9 @@ class RunWalker:
         }
         clarifications = []
         for key, answer in (answers or {}).items():
-            if not isinstance(answer, dict):
+            if not isinstance(answer, dict) or (
+                key == scale.QUESTION_KEY and not answer.get("text")
+            ):
                 continue
             text = answer.get("text") or ", ".join(answer.get("choice_keys") or [])
             if not text and answer.get("number") is not None:
@@ -505,8 +632,21 @@ class RunWalker:
         if option == routing.OTHER_OPTION:
             # Something else: the words of the user are a message of the thread, which goes to the
             # intent router, and the router writes the directive for the step that does the work.
-            self._say_something_else(decision.feedback or "")
+            if not replay:
+                self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
+            written = (
+                self.session.scalar(
+                    select(DirectiveRow.id).where(DirectiveRow.human_decision_id == decision.id)
+                )
+                if replay
+                else None
+            )
+            if written is not None:
+                state["rework_directives"] = [*state["rework_directives"], str(written)]
+                state["start_at"] = target
+                self.run.current_stage = str(state["current_stage"])
+                return
             directive = DirectiveRow(
                 id=uuid4(),
                 run_id=self.run.id,
@@ -528,7 +668,6 @@ class RunWalker:
             state["rework_directives"] = [*state["rework_directives"], str(directive.id)]
         state["start_at"] = target
         self.run.current_stage = str(state["current_stage"])
-        return state
 
     @staticmethod
     def _settle_asked_idea(
@@ -644,6 +783,8 @@ class RunWalker:
             state["error"] = None
             state["interrupt_payload"] = None
             state["run_config"] = self.config
+            self._decide_again(state, previous)
+        self._let_the_settings_stand(state)
         state["start_at"] = original.node
         self._keep_later_requests(state, original)
         if original.node == "intent_router":
@@ -691,25 +832,47 @@ class RunWalker:
             state = cast("REState", dict(self.state or state))
             state["start_at"] = "intent_router"
 
-    def _step_limit(self, *, most_personas: bool = False) -> int:
-        """The step limit of the run: `max_steps`, and one interview more for every interviewee
-        beyond the number of the run parameters, which the user asked for at the review of the
-        personas. A run that interviews more people takes more steps; the cost limit and the
-        budget, not the step limit, keep what it spends in bounds."""
+    def _step_limit(self) -> int:
+        """The step limit of the run: `max_steps`, and the steps of everything the user asked for
+        beyond one pass over the work. The limit guards against a loop that runs by itself; it
+        does not cut short work the user sent back, which would take their request and then fail
+        on it. The cost limit and the budget keep what a run spends in bounds."""
         base = int(self.config.get("max_steps", DEFAULT_MAX_STEPS))
         parameters = dict(self.config.get("parameters") or {})
         target = int(parameters.get("target_personas_num", 3))
         per_interview = 2 * int(parameters.get("max_turns", 6)) + 2
         state = cast("dict[str, Any]", self.state or {})
-        personas = MAX_PERSONAS if most_personas else len(state.get("personas", []))
-        return base + max(0, personas - target) * per_interview
+        personas = len(state.get("personas", []))
+        interviews = personas * per_interview
+        extra = max(0, personas - target) * per_interview
+        for outcome in state.get("checkpoint_outcomes", []):
+            if outcome.get("automatic"):
+                continue
+            node, option = str(outcome.get("node")), str(outcome.get("option") or "")
+            if option == "reject_reinterview" or outcome.get("to_interviews"):
+                extra += interviews + REWORK_STEPS
+            elif option in OPTIONS_THAT_REWORK or (
+                node in ASKS_THAT_REWORK and outcome.get("feedback")
+            ):
+                extra += REWORK_STEPS
+        return base + extra + self._messages_midway() * (interviews + REWORK_STEPS)
+
+    def _messages_midway(self) -> int:
+        """How many messages of the user reached this run after its first step."""
+        count = self.session.scalar(
+            select(func.count())
+            .select_from(MessageRow)
+            .join(RunStepRow, RunStepRow.id == MessageRow.delivered_in_step_id)
+            .where(RunStepRow.run_id == self.run.id, RunStepRow.sequence > 1)
+        )
+        return int(count or 0)
 
     def _graph_config(self) -> dict[str, Any]:
         engine = self.engine
         return {
             # The walker enforces the step limit itself; the runtime's own bound only has to stay
-            # above it, also when the limit grows with the interviewees the user asked for.
-            "recursion_limit": max(self._step_limit(most_personas=True) * 2, 50),
+            # above it, also when the limit grows with what the user asks for during the walk.
+            "recursion_limit": GRAPH_RECURSION_LIMIT,
             "configurable": {
                 "run_id": str(self.run.id),
                 "artifact_sink": self.sink,
@@ -830,6 +993,9 @@ class RunWalker:
         row = self.session.get(ArtifactRow, UUID(str(ref["artifact_id"])))
         if row is None or row.created_run_id != self.run.id:
             return None
+        if row.title == validation.SPEC_CHECK_TITLE:
+            # The check before the review judged no backlog: the run has no verdict.
+            return None
         status = json.loads(row.content_json).get("status")
         return str(status) if status in {"pass", "fail"} else None
 
@@ -855,13 +1021,30 @@ class RunWalker:
             return "router"
         limit = self._step_limit()
         if self.run.step_count >= limit:
-            self.failure = (
-                "step_limit_exceeded",
-                f"The run reached its limit of {limit} steps.",
+            self._stop_before(
+                node, "step_limit_exceeded", f"The run reached its limit of {limit} steps."
             )
             return "stop"
         self._begin_step(node)
         return ""
+
+    def _stop_before(self, node: str, code: str, message: str) -> None:
+        """Fail the run before `node`, and keep that as a failed step: the run can be tried again
+        from it, with everything the steps before it wrote."""
+        self._begin_step(node)
+        step = cast("RunStepRow", self.step)
+        step.status = "failed"
+        step.error = message
+        step.finished_at = _now()
+        self.failure = (code, message)
+        self.sink.emit(
+            "node_end",
+            {"node": node, "step_id": str(step.id), "status": "failed", "usage": zero_usage()},
+            step_id=step.id,
+        )
+        self.step = None
+        self.sink.step_id = None
+        self.commit()
 
     def _begin_step(self, node: str) -> None:
         spec = workflow_definition.nodes().get(node, {})

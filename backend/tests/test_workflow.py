@@ -205,7 +205,12 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
 
     # Two validation reports: per validator execution (per_project: many).
     reports = [artifact for artifact in sink.artifacts if artifact["kind"] == "validation_report"]
-    assert len(reports) == 2
+    assert [report["title"] for report in reports] == [
+        "Specification check",
+        "Specification check",
+        "Validation report, iteration 1",
+        "Validation report, iteration 2",
+    ]
 
     # Every stored content is valid against its canonical schema + rules.
     value_lists = wf.value_lists()
@@ -256,7 +261,7 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 22
+    assert len(node_ids) == 23
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
@@ -443,8 +448,11 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
     assert [entry for entry in sink.items if entry["kind"] == "spec_requirement"]
     assert sink.read_artifact("project-1", "research_corpus") is not None
     reports = [a for a in sink.artifacts if a["kind"] == "validation_report"]
-    assert len(reports) == 1
-    assert reports[0]["content"]["status"] == "pass"
+    assert [report["title"] for report in reports] == [
+        "Specification check",
+        "Validation report, iteration 1",
+    ]
+    assert reports[-1]["content"]["status"] == "pass"
 
 
 def test_invoke_retries_a_degenerate_generation() -> None:
@@ -1552,9 +1560,10 @@ def test_the_loops_leave_the_steps_that_the_rest_of_the_run_needs() -> None:
     state["personas"] = [{"item_id": f"p{n}", "key": f"PER-{n}", "version": 1} for n in range(4)]  # type: ignore[typeddict-item]
     state["active_persona_index"] = 0
 
-    assert nodes._room_for_a_round(config_with(nodes.SPEC_ROUND_STEPS))
-    assert not nodes._room_for_a_round(config_with(nodes.SPEC_ROUND_STEPS - 1))
-    assert nodes._room_for_a_round({}), "a run outside the API has no step limit to keep"
+    for needed in (nodes.SPEC_REPAIR_STEPS, nodes.BACKLOG_REPAIR_STEPS):
+        assert nodes._room_for(config_with(needed), needed)
+        assert not nodes._room_for(config_with(needed - 1), needed)
+        assert nodes._room_for({}, needed), "a run outside the API has no step limit to keep"
     # Three personas are still to come: each keeps a turn, and the analysis and one round follow.
     needed = nodes.AFTER_INTERVIEW_STEPS + 2 * 3 + 2
     assert not nodes._interview_budget_spent(state, config_with(needed))

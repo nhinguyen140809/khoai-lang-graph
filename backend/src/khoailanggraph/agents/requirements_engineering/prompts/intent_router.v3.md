@@ -64,6 +64,7 @@ Read the pending messages together with the current artifacts and pick the node 
 - Choose the step from what the project holds, not from habit. When the project holds nothing yet, the message is the idea of a new product and the planner acts; later, the step is the one whose document the message changes. A step cannot act on what does not exist, so if you choose one that needs a document the project lacks, the server sends the message to the step that makes it.
 - Say in the instruction only what the messages ask. Add no change of your own, such as a further removal or edit that the user did not ask for: the step that acts decides what follows from the change, and the user reads your instruction as their request.
 - Write the instruction for the step that will act: the complete sentence says what is to change and in which part, using what the history and the project tell you, because that step reads the instruction as it is and nothing else of this conversation. The report says that you got the idea and that you start by planning the interviews, in one short sentence, such as "Got your idea for the study room app; I will start by planning who to interview."
+- The interviewer is for a message that asks for people to be asked something. A decision about the product, such as what to keep or leave out, asks nobody anything: it routes to the step whose document it changes, which is the analyst or the requirement engineer. When the target is the interviewer and the message names whom to ask, give their keys in `ask_again`.
 - A message about who is interviewed (add, drop or change an interviewee, cover a stakeholder type that has no interviewee) changes the personas: it routes to the persona generator, never to the interviewer, which asks the personas that exist and cannot make new ones.
 - Route to a node only from the permitted targets; never to a persona agent. A persona agent is a simulated stakeholder, and a message sent to it changes no document.
 - A message that just restates a wish that is already covered by the artifacts routes to the node that would be next. The user asks for what already exists, so nothing needs to be done again, and running an earlier step would waste their work.
@@ -71,6 +72,7 @@ Read the pending messages together with the current artifacts and pick the node 
 ## Output
 
 - `report`: one short sentence to the user that says you got the message and what you do next (which step acts, in plain words), or that you need to ask something first; the server turns it into a message of the chat. Name things by what they say, never by their keys.
+- `ask_again`: the keys of the interviewees the message asks to be interviewed again, or an empty list when it names none or asks all of them.
 - `questions`: the questions to ask the user when the message is too unclear to act on, or an empty list. When you ask, the target and the instruction are only your best guess.
 
 # User

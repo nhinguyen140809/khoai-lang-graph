@@ -25,7 +25,7 @@ from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import HumanDecisionRow, RunRow, RunStepRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
-from test_api_executor import API, _pending, _resume, _send, _thread, app, client
+from test_api_executor import API, _pending, _pending_review, _resume, _send, _thread, app, client
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -53,7 +53,7 @@ async def test_a_run_never_waits_at_two_interrupts_at_once(client: AsyncClient) 
     resolves it before the next one is written."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas", "checkpoint_analysis"]))["run"]
-    first = await _pending(client, run["id"])
+    first = await _pending_review(client, run["id"])
 
     assert (await _resume(client, run["id"], first, option="approve")).status_code == 202
 
@@ -69,9 +69,11 @@ async def test_the_same_answer_sent_twice_with_one_key_is_one_decision(
     no second decision; another key for the answered interrupt is refused."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     body = {"interrupt_id": interrupt["id"], "option": "approve"}
     headers = {"Idempotency-Key": "same-answer"}
+
+    before = len(await _decisions(app, run["id"]))
 
     first = await client.post(f"{API}/runs/{run['id']}/resume", json=body, headers=headers)
     again = await client.post(f"{API}/runs/{run['id']}/resume", json=body, headers=headers)
@@ -82,7 +84,7 @@ async def test_the_same_answer_sent_twice_with_one_key_is_one_decision(
     assert first.status_code == again.status_code == 202
     assert again.json() == first.json()
     assert other_key.status_code == 409
-    assert len(await _decisions(app, run["id"])) == 1
+    assert len(await _decisions(app, run["id"])) == before + 1
 
 
 async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient) -> None:
@@ -114,11 +116,13 @@ async def test_an_answer_to_a_settled_foreign_or_unoffered_interrupt_changes_not
     and an interrupt already answered a 409; none of them writes a decision."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas", "checkpoint_analysis"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     other_thread = await client.post(
         f"{API}/projects/{run['project_id']}/threads",
     )
     assert other_thread.status_code in {200, 201}
+
+    before = len(await _decisions(app, run["id"]))
 
     unoffered = await _resume(client, run["id"], interrupt, option="reject_reanalyse")
     foreign = await client.post(
@@ -126,12 +130,12 @@ async def test_an_answer_to_a_settled_foreign_or_unoffered_interrupt_changes_not
     )
     assert unoffered.status_code == 422
     assert foreign.status_code == 404
-    assert await _decisions(app, run["id"]) == []
+    assert len(await _decisions(app, run["id"])) == before
 
     assert (await _resume(client, run["id"], interrupt, option="approve")).status_code == 202
     settled = await _resume(client, run["id"], interrupt, option="approve")
     assert settled.status_code == 409
-    assert len(await _decisions(app, run["id"])) == 1
+    assert len(await _decisions(app, run["id"])) == before + 1
 
 
 async def test_a_run_stopped_while_it_waits_cannot_be_answered_afterwards(
@@ -160,7 +164,7 @@ async def test_a_waiting_run_outlives_a_restart_and_goes_on_from_its_answer(
     the answer needs, so the walk goes on after the restart."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
 
     recover_runs(app.state.sync_engine)
 
@@ -278,6 +282,54 @@ async def test_an_agent_cannot_write_a_loop_of_links_that_must_not_loop(
             )
 
 
+async def test_linking_an_item_again_keeps_the_links_the_user_made(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, []))["run"]
+    assert run["status"] == "succeeded"
+    engine = app.state.sync_engine
+    with make_sync_session_factory(engine)() as session:
+        written = session.scalars(
+            select(TraceLinkRow).where(
+                TraceLinkRow.link_type == "depends_on", TraceLinkRow.deleted_at.is_(None)
+            )
+        ).first()
+        assert written is not None
+        source = written.source_item_id
+        other = session.scalars(
+            select(ArtifactItemRow).where(
+                ArtifactItemRow.project_id == written.project_id,
+                ArtifactItemRow.kind == "spec_requirement",
+                ArtifactItemRow.id.not_in([source, written.target_item_id]),
+            )
+        ).first()
+        assert other is not None
+        theirs = TraceLinkRow(
+            project_id=written.project_id,
+            link_type="depends_on",
+            source_item_id=source,
+            target_item_id=other.id,
+            target_version=other.version,
+        )
+        session.add(theirs)
+        session.flush()
+        sink = SqlArtifactSink(engine, run_id=UUID(run["id"]))
+        sink.bind(session)
+
+        sink.drop_agent_links(source_id=str(source), link_type="depends_on")
+
+        session.expire_all()
+        standing = session.scalars(
+            select(TraceLinkRow.target_item_id).where(
+                TraceLinkRow.source_item_id == source,
+                TraceLinkRow.link_type == "depends_on",
+                TraceLinkRow.deleted_at.is_(None),
+            )
+        ).all()
+        assert list(standing) == [other.id]
+
+
 async def test_a_link_a_later_step_removed_comes_back_with_the_documents(
     client: AsyncClient, app: FastAPI
 ) -> None:
@@ -341,7 +393,7 @@ async def test_a_retry_from_a_review_takes_the_settings_of_now_and_counts_no_out
     count read off them is not doubled."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     assert (await _resume(client, run["id"], interrupt, option="approve")).status_code == 202
     steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
     review = next(step for step in steps["items"] if step["node"] == "checkpoint_personas")
@@ -378,7 +430,7 @@ async def test_a_message_sent_while_the_run_waits_is_delivered_after_the_answer(
     intent router at its next safe point."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
 
     sent = await client.post(
         f"{API}/threads/{thread_id}/messages", json={"content": "Also interview a librarian."}

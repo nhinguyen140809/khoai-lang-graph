@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.domain.registry import schema_dict
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from khoailanggraph.agents.requirements_engineering.ports import ItemRecord
 
 
@@ -68,6 +70,7 @@ def transcript_lines(
     persona_key: str,
     items: list[ItemRecord],
     participants: list[dict[str, Any]] | None = None,
+    new: Collection[str] = (),
 ) -> list[str]:
     """Interview messages as `<key> <role>: <content>`, in transcript order.
 
@@ -80,6 +83,8 @@ def transcript_lines(
     the number of the key: sorting the keys as text put `#10` before `#2`, and
     numbering the lines from one gave the tail of a long interview the keys of
     its first messages.
+
+    The messages whose keys are in `new` are marked, for a reader that has seen the others.
     """
     roles = {str(p["key"]): str(p["role"]) for p in participants or []}
 
@@ -88,6 +93,7 @@ def transcript_lines(
         return roles.get(key, "persona" if key == persona_key else "interviewer")
 
     return [
-        f"{entry['key']} {role_of(entry['content']['speaker'])}: {entry['content']['content']}"
+        f"{entry['key']} {role_of(entry['content']['speaker'])}"
+        f"{' (new)' if str(entry['key']) in new else ''}: {entry['content']['content']}"
         for entry in sorted(items, key=_message_number)
     ]

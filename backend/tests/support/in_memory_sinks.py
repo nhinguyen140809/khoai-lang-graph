@@ -446,6 +446,13 @@ class InMemoryArtifactSink:
             )
         ]
 
+    def drop_agent_links(self, *, source_id: str, link_type: str) -> None:
+        self.links = [
+            row
+            for row in self.links
+            if not (row["source_id"] == source_id and row["link_type"] == link_type)
+        ]
+
     def plan_values(self, project_id: str, reference: str) -> list[str]:
         plan = self.read_artifact(project_id, "elicitation_plan")
         if plan is None:
@@ -472,6 +479,7 @@ class InMemoryDirectiveSink:
         instruction: str,
         items: list[DirectiveItem],
         said: Sequence[str] = (),
+        ask: Sequence[str] = (),
     ) -> str:
         directive_id = f"directive-{len(self.rows) + 1:04d}"
         self.rows.append(
@@ -485,6 +493,7 @@ class InMemoryDirectiveSink:
                 "items": [dict(item) for item in items],
                 "item_ids": [item["item_id"] for item in items],
                 "said": list(said),
+                "ask": list(ask),
             }
         )
         return directive_id
@@ -501,4 +510,5 @@ class InMemoryDirectiveSink:
             iteration=int(row["iteration"]),
             item_ids=[str(entry) for entry in row["item_ids"]],
             said=[str(text) for text in row["said"]],
+            ask=[str(key) for key in row["ask"]],
         )

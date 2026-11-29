@@ -84,6 +84,8 @@ class ArtifactDirectiveRecord(TypedDict):
     item_ids: list[str]
     # What the user typed in the messages behind an `intent` directive.
     said: NotRequired[list[str]]
+    # The keys of the interviewees that the message of an `intent` directive asks to be asked.
+    ask: NotRequired[list[str]]
 
 
 @runtime_checkable
@@ -211,6 +213,11 @@ class ArtifactSink(Protocol):
         requirement that another one replaced."""
         ...
 
+    def drop_agent_links(self, *, source_id: str, link_type: str) -> None:
+        """Take out the links of `link_type` from an item that the agents wrote, before the item
+        is linked again as it is written now. The links the user made stay."""
+        ...
+
     def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
         """The short overview shown at the top of an artifact."""
         ...
@@ -246,6 +253,7 @@ class DirectiveSink(Protocol):
         instruction: str,
         items: list[DirectiveItem],
         said: Sequence[str] = (),
+        ask: Sequence[str] = (),
     ) -> str:
         """Record one directive (`rework` or `intent`); returns its id."""
         ...

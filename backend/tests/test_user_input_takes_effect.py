@@ -65,6 +65,7 @@ class _Reading(DemoData):
                         {"key": "outside", "label": "In the service that has it"},
                     ],
                     "default_choice_keys": ["inside"],
+                    "issue": "B1",
                 }
             ],
         }
@@ -117,7 +118,7 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
 
     assert (await _resume(client, run["id"], second, option="ok")).status_code == 202
 
-    asked_again, after_the_message = reading.read["engineer"][1:3]
+    asked_again, after_the_message = reading.read["engineer"][2:4]
     assert "Name the booking window." in asked_again
     assert after_the_message.startswith(_ROUTED)
 
@@ -160,7 +161,7 @@ async def test_the_validator_reads_what_the_user_wrote_and_asked(
 
     assert (await _resume(client, run["id"], third, option="ok")).status_code == 202
 
-    read = reading.read["validator"][0].splitlines()
+    read = reading.read["validator"][-1].splitlines()
     assert "- Leave payments out." in read
     assert f"- {_ROUTED}" in read
 

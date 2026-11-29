@@ -78,23 +78,38 @@ async def _document(client: AsyncClient, run_id: str, kind: str) -> dict[str, An
     return {"content": content, "items": {item["key"]: item for item in items.json()["items"]}}
 
 
-async def _until_the_rework_is_reviewed(client: AsyncClient) -> tuple[str, dict[str, Any]]:
-    """A run at the review that follows the rework of its first validation: the backlog exists."""
+async def _until_the_review(client: AsyncClient) -> tuple[str, dict[str, Any]]:
+    """A run at its first review of the specification, after the repair its check sent back."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_spec"]))["run"]
-    first = await _pending(client, run["id"])
-    assert (await _resume(client, run["id"], first, option="ok")).status_code == 202
     return run["id"], await _pending(client, run["id"])
+
+
+async def _until_a_review_with_a_backlog(client: AsyncClient) -> tuple[str, dict[str, Any]]:
+    """A later run of a finished thread at its review of the specification: the backlog exists."""
+    run_id, first = await _until_the_review(client)
+    assert (await _resume(client, run_id, first, option="ok")).status_code == 202
+    thread_id = (await client.get(f"{API}/runs/{run_id}")).json()["thread_id"]
+    later = await client.post(
+        f"{API}/threads/{thread_id}/messages",
+        json={
+            "content": "Look at it again.",
+            "run_config": {"review_checkpoints": ["checkpoint_spec"]},
+        },
+    )
+    assert later.status_code == 201, later.text
+    later_id = str(later.json()["message"]["run_id"])
+    return later_id, await _pending(client, later_id)
 
 
 async def test_a_requirement_the_user_takes_out_leaves_the_documents_with_a_reason(
     client: AsyncClient, model: _Withdrawing
 ) -> None:
-    model.on_pass = 3
+    model.on_pass = 4
     model.withdrawn = [
         {"requirement": "REQ-002", "reason": "The user does not want it.", "asked_by_user": _ASKS}
     ]
-    run_id, interrupt = await _until_the_rework_is_reviewed(client)
+    run_id, interrupt = await _until_a_review_with_a_backlog(client)
 
     answered = await _resume(client, run_id, interrupt, option="not_ok", feedback=_ASKS)
 
@@ -127,7 +142,7 @@ async def test_a_requirement_the_user_takes_out_leaves_the_documents_with_a_reas
         f"{API}/threads/{thread_id}/messages", json={"content": "Also work offline."}
     )
     assert later.status_code == 201, later.text
-    assert model.passes == 4
+    assert model.passes == 5
     assert line in model.directives[-1]
     later_id = later.json()["message"]["run_id"]
     steps = (await client.get(f"{API}/runs/{later_id}/steps", params={"limit": 200})).json()
@@ -140,11 +155,11 @@ async def test_a_requirement_the_user_takes_out_leaves_the_documents_with_a_reas
 async def test_a_withdrawal_that_quotes_nothing_the_user_said_is_refused_and_said(
     client: AsyncClient, model: _Withdrawing
 ) -> None:
-    model.on_pass = 3
+    model.on_pass = 4
     model.withdrawn = [
         {"requirement": "REQ-002", "reason": "Not needed.", "asked_by_user": "Drop the booking"}
     ]
-    run_id, interrupt = await _until_the_rework_is_reviewed(client)
+    run_id, interrupt = await _until_a_review_with_a_backlog(client)
 
     await _resume(client, run_id, interrupt, option="not_ok", feedback="Shorten the purpose.")
 
@@ -163,7 +178,7 @@ async def test_a_rework_merges_a_flagged_requirement_into_the_one_that_says_it(
         {"requirement": "REQ-004", "reason": "It says the same.", "covered_by": "REQ-001"}
     ]
 
-    run_id, _interrupt = await _until_the_rework_is_reviewed(client)
+    run_id, _interrupt = await _until_the_review(client)
 
     spec = await _document(client, run_id, "requirement_specification")
     assert spec["items"]["REQ-004"]["review_status"] == "superseded"

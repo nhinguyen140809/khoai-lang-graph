@@ -48,6 +48,8 @@ class CheckpointOutcome(TypedDict):
     # True when an answer of the user differs from the default answer of its question: the user
     # changed what the agent proposed, and the step that asked acts on it again.
     changed: NotRequired[bool]
+    # The issues of the analysis whose questions the user left to the interviewees.
+    to_interviews: NotRequired[list[str]]
 
 
 class REState(TypedDict):
@@ -86,6 +88,10 @@ class REState(TypedDict):
     response_analyst_status: str
     # The verdict of the latest validator pass: pass | fail.
     response_validator_status: str
+    # The document a check sent back to be repaired, "specification" or "backlog", empty
+    # otherwise; and whether the pass that repairs it has not run yet.
+    repairing: str
+    repair_fresh: bool
     # Where the intent router routed this round (§2.1's five targets).
     routed_target: str
 
@@ -103,6 +109,23 @@ class REState(TypedDict):
     handled_requests: dict[str, dict[str, str]]
     # What the user decided in the earlier runs of the project, one line each, oldest first.
     earlier_decisions: list[str]
+    # How many interviewees and documents the user confirmed for the project, empty until asked.
+    # The keys of the interviewees asked a question since the last analysis, so that a request
+    # to interview someone again is held to the questions that were asked.
+    asked_again: list[str]
+    # The keys of the interview messages the latest analysis read, so that the next one is told
+    # which are new.
+    read_messages: list[str]
+    # For each issue of the analysis that an answer of the user settles, by key: the question
+    # with the answer.
+    settled_issues: dict[str, str]
+    # After the interviewees changed and interviews had been held: the keys of the ones the next
+    # round asks, so that those who stay are not asked the same again. A key of no one ("-") when
+    # the round has nobody new to ask. Empty on any other round.
+    interview_only: list[str]
+    research_scale: dict[str, int]
+    # Whether the user set those numbers in the run settings, which then stand unasked.
+    scale_in_settings: bool
 
     # — run bookkeeping —
     active_persona_index: int
@@ -146,6 +169,8 @@ def make_initial_state(
         checkpoint_outcomes=[],
         response_analyst_status="",
         response_validator_status="",
+        repairing="",
+        repair_fresh=False,
         routed_target="",
         start_at="",
         interrupt_payload=None,
@@ -153,6 +178,12 @@ def make_initial_state(
         earlier_wording={},
         handled_requests={},
         earlier_decisions=[],
+        asked_again=[],
+        read_messages=[],
+        settled_issues={},
+        interview_only=[],
+        research_scale={},
+        scale_in_settings=False,
         active_persona_index=0,
         interview_turn=0,
         interviewer_stop=False,

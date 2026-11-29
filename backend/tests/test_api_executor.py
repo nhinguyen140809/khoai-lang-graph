@@ -18,7 +18,7 @@ from sqlalchemy import select
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
-from khoailanggraph.features.runs.executor import RunWalker
+from khoailanggraph.features.runs.executor import REWORK_STEPS, RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow
 from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.main import create_app
@@ -33,7 +33,7 @@ from support.api_helpers import REGISTER, TASK
 from support.fake_data import DemoData, _personas, _plain
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Sequence
 
     from fastapi import FastAPI
 
@@ -106,12 +106,22 @@ async def _resume(client: AsyncClient, run_id: str, interrupt: dict[str, Any], *
     )
 
 
+async def _pending_review(client: AsyncClient, run_id: str) -> dict[str, Any]:
+    """The review the run waits at. The questions that agents ask before it are answered with
+    their defaults, as a user who has no wish about them does."""
+    waiting = await _pending(client, run_id)
+    while waiting["purpose"] == "ask":
+        assert (await _resume(client, run_id, waiting)).status_code == 202
+        waiting = await _pending(client, run_id)
+    return waiting
+
+
 async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClient) -> None:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
 
     assert run["status"] == "interrupted"
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     assert interrupt["node"] == "checkpoint_personas"
     assert interrupt["allow_edits"] is True
     assert [ref["kind"] for ref in interrupt["review_artifacts"]] == ["persona_catalog"]
@@ -174,7 +184,7 @@ async def test_the_stream_of_a_paused_run_sends_each_event_once_and_stays_open(
 async def test_the_answer_continues_the_run_from_the_chosen_option(client: AsyncClient) -> None:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
 
     response = await _resume(client, run["id"], interrupt, option="approve")
 
@@ -203,7 +213,7 @@ async def test_the_answer_continues_the_run_from_the_chosen_option(client: Async
 async def test_a_bad_answer_is_refused_and_a_second_answer_conflicts(client: AsyncClient) -> None:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
 
     wrong_option = await _resume(client, run["id"], interrupt, option="nope")
     assert wrong_option.status_code == 422
@@ -223,7 +233,7 @@ async def test_rejecting_with_feedback_sends_the_run_back_with_a_directive(
 ) -> None:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_analysis"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     assert interrupt["node"] == "checkpoint_analysis"
 
     without = await _resume(client, run["id"], interrupt, option="reject_reanalyse")
@@ -237,7 +247,7 @@ async def test_rejecting_with_feedback_sends_the_run_back_with_a_directive(
     assert response.status_code == 202
     again = (await client.get(f"{API}/runs/{run['id']}")).json()
     assert again["status"] == "interrupted"  # the analyst ran again and the review waits again
-    second = await _pending(client, run["id"])
+    second = await _pending_review(client, run["id"])
     assert second["id"] != interrupt["id"]
     async with app.state.session_factory() as session:
         directives = (
@@ -289,7 +299,10 @@ async def test_the_step_limit_fails_the_run(client: AsyncClient) -> None:
     run = response.json()["run"]
     assert run["status"] == "failed"
     assert run["error"]["code"] == "step_limit_exceeded"
-    assert run["step_count"] == 2
+    # The step the limit stopped before is kept as failed: the run can be tried again from it.
+    assert run["step_count"] == 3
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps")).json()["items"]
+    assert [step["status"] for step in steps] == ["succeeded", "succeeded", "failed"]
 
 
 async def test_a_spent_budget_refuses_new_work(client: AsyncClient, app: FastAPI) -> None:
@@ -365,7 +378,7 @@ async def test_a_user_edits_while_the_run_waits_and_the_run_goes_on_with_the_edi
 ) -> None:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_analysis"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     analysis = interrupt["review_artifacts"][0]
     items = (await client.get(f"{API}/artifacts/{analysis['artifact_id']}/items")).json()["items"]
     target = next(item for item in items if item["kind"] == "analyzed_requirement")
@@ -479,7 +492,9 @@ async def test_a_step_keeps_the_notes_it_wrote_and_the_stream_sends_each_one(
     planner = next(step for step in steps if step["node"] == "planner")
     text = await _listen(app, client, f"{API}/runs/{run['id']}/stream", 1.5)
 
+    # The planner first reads the idea for a question, then writes the plan in the same step.
     assert [(note["kind"], note["text"]) for note in planner["notes"]] == [
+        ("doing", "I am working through what I was given."),
         ("doing", "I am listing who the idea affects."),
         ("finding", "The idea does not say who **approves** a session."),
     ]
@@ -621,7 +636,7 @@ async def test_something_else_needs_words_and_goes_to_the_intent_router_as_a_mes
 ) -> None:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    interrupt = await _pending_review(client, run["id"])
     other = next(option for option in interrupt["options"] if option["key"] == "other")
 
     refused = await _resume(client, run["id"], interrupt, option="other")
@@ -712,15 +727,28 @@ async def test_an_answer_that_changes_the_interviewees_makes_them_again(
     client: AsyncClient,
 ) -> None:
     """Version 3: an answer about the interviewees that differs from what the persona generator
-    proposed sends it back once, with the answer as its directive. The personas it made before are
-    superseded and the review that follows asks nothing again."""
+    proposed sends it back once, with the answer as its directive. The interviewee that the answer
+    replaces is superseded, the others stay as they were, and the review that follows asks nothing
+    again."""
     seen_by_the_generator: list[str] = []
+    chosen: list[str] = []
 
     class RecordingData(DemoData):
         @staticmethod
         def GeneratorOutputV2(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
             seen_by_the_generator.append(user)
-            return _personas(system, user, call_number)
+            draft = dict(_personas(system, user, call_number))
+            if len(seen_by_the_generator) > 1:
+                first = draft["personas"][0]
+                draft["personas"] = [
+                    {
+                        **first,
+                        "name": "Another voice",
+                        "replaces": "PER-001",
+                        "user_words": chosen[0],
+                    }
+                ]
+            return draft
 
     thread_id = await _thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
@@ -728,12 +756,14 @@ async def test_an_answer_that_changes_the_interviewees_makes_them_again(
         run = (await _send(client, thread_id, ["ask_personas"]))["run"]
         ask = await _pending(client, run["id"])
         (question,) = [q for q in ask["questions"] if q["key"] == "focus"]
-        other_choice = next(
-            choice["key"]
+        other = next(
+            choice
             for choice in question["choices"]
             if choice["key"] not in question["default_answer"]["choice_keys"]
             and not choice.get("requires_text")
         )
+        other_choice = other["key"]
+        chosen.append(other["label"])
         accepted = await _resume(
             client,
             run["id"],
@@ -759,8 +789,9 @@ async def test_an_answer_that_changes_the_interviewees_makes_them_again(
             f"{API}/projects/{project_id}/items", params={"kind": "persona", "limit": 200}
         )
     ).json()["items"]
-    statuses = sorted({persona["review_status"] for persona in personas})
-    assert "superseded" in statuses, "the first interviewees are replaced, not kept beside"
+    found = [persona["review_status"] for persona in personas]
+    assert len(found) == 4, "three stood, one was added in the place of one"
+    assert found.count("superseded") == 1, "only the one the answer replaces leaves"
 
 
 async def test_an_answer_that_keeps_the_proposal_goes_straight_to_the_review(
@@ -836,19 +867,37 @@ async def test_the_answers_about_the_specification_are_written_into_it_before_th
     assert [item["node"] for item in interrupts].count("ask_spec") == 1, "asked once"
 
 
-def test_the_step_limit_grows_with_the_interviewees_the_user_asked_for() -> None:
+def test_the_step_limit_grows_with_what_the_user_asked_for() -> None:
     from types import SimpleNamespace  # noqa: PLC0415
 
-    def walker(personas: int, max_steps: int = 80) -> Any:
+    def walker(
+        personas: int, max_steps: int = 80, outcomes: Sequence[Any] = (), messages: int = 0
+    ) -> Any:
         return SimpleNamespace(
             config={
                 "max_steps": max_steps,
                 "parameters": {"target_personas_num": 3, "max_turns": 6},
             },
-            state={"personas": [{"key": f"PER-{n}"} for n in range(personas)]},
+            state={
+                "personas": [{"key": f"PER-{n}"} for n in range(personas)],
+                "checkpoint_outcomes": list(outcomes),
+            },
+            _messages_midway=lambda: messages,
         )
+
+    def answer(node: str, option: str = "", **extra: Any) -> dict[str, Any]:
+        return {"node": node, "option": option, "feedback": "x", "automatic": False, **extra}
 
     limit = RunWalker._step_limit
     assert limit(walker(3)) == 80, "the interviewees of the run parameters fit the base limit"
     assert limit(walker(7)) == 80 + 4 * 14, "each interviewee more brings one interview of steps"
     assert limit(walker(2, max_steps=40)) == 40, "a lower limit chosen for the run stays"
+    round_of_interviews = 3 * 14 + REWORK_STEPS
+    again = answer("checkpoint_analysis", "reject_reinterview")
+    assert limit(walker(3, outcomes=[again, again])) == 80 + 2 * round_of_interviews
+    left = answer("ask_analysis", to_interviews=["AMB-001"])
+    assert limit(walker(3, outcomes=[left])) == 80 + round_of_interviews
+    redo = answer("checkpoint_spec", "not_ok")
+    assert limit(walker(3, outcomes=[redo])) == 80 + REWORK_STEPS
+    assert limit(walker(3, outcomes=[{**again, "automatic": True}])) == 80, "nobody asked for it"
+    assert limit(walker(3, messages=1)) == 80 + round_of_interviews

@@ -23,6 +23,9 @@ inputs:
   - name: target_personas_num
     part: user
     description: How many personas to generate, as a bare number.
+  - name: standing
+    part: user
+    description: The interviewees that stand already, one JSON object per line with the key, the name, the type and who they are. "(none yet)" on a first pass.
   - name: directive
     part: user
     description: What the user asked of the interviewees after seeing them, and their answers to the questions about them. Empty on a first pass.
@@ -48,7 +51,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 - Covering the plan honestly: say which stakeholder types no evidence supports.
 - Preparing the review: you also write the review that the user answers after your step.
   - The prompt says what to look at and what you found, in a few sentences, as the section "Writing for people" asks.
-  - Give each option a short title and, when the title does not say it, a description of what happens if the user picks it.
+  - The options keep the words of the workflow, which say where each one leads. Never reword them or say that one does something else.
   - Ask only the decisions that are the user's, as the section "Asking the user" says, and give your own assumption as the default of each.
   - Suggest feedback only for an option that asks for feedback, and only when you can predict what the user would write.
   - Leave the review out when it has nothing to add to the usual question.
@@ -60,6 +63,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 - `<observations>`: the stakeholder observations, one JSON object per line, each with its key.
 - `<aspects>`: the aspects to score every persona on, one per line: the key, who defined it (the system or the plan), what it measures and what the scores 1 and 5 mean.
 - `<target_personas_num>`: the number of personas to generate.
+- `<standing>`: the interviewees that stand already, each with its key. They stay as they are; "(none yet)" on a first pass.
 - `<directive>`: what the user asked of the interviewees, or their answers to your questions about them; empty on a first pass.
 
 ## Procedure
@@ -83,14 +87,15 @@ Cluster the observations into stakeholder groups, then produce the requested num
 - `evidence` quotes are copied exactly from the observations in `<observations>`; keep the source keys exactly.
 - Write every text field in {{ output_language }}.
 - Where the observations do not give a detail of the background, write only what is typical for the stakeholder group, in general terms, and never present it as something that a research document said. The `evidence` quotes and the `grounded_in` keys stay inside the observations. A reader would otherwise take an assumption for evidence.
-- When `<directive>` is not empty, it decides the interviewees: add, drop or change personas as it says, and keep the others as they were. It may ask for more personas than `<target_personas_num>` (at most ten) or for a stakeholder type of the plan that no observation speaks for. Such a persona is still built from at least one observation, the one closest to its concerns, and its `background` says that no document speaks for its type, so that the reader does not take it for evidence; keep that type in the list of uncovered types.
-- Without a directive, produce exactly the requested number of personas. Do not set `interview_status`; the system maintains it.
+- When interviewees stand, return only what the user asked to change; never write one of them again. A new interviewee goes in `personas` with the words of the user that ask for it in `user_words`. One that takes the place of a standing interviewee also names its key in `replaces`. One to take out goes in `removed` with the key and the words. The server keeps every standing interviewee that no words of the user name, so a rewrite you were not asked for is lost.
+- When `<directive>` is not empty, it decides what you add, take out or change. It may ask for more personas than `<target_personas_num>` (at most ten) or for a stakeholder type of the plan that no observation speaks for. Such a persona is still built from at least one observation, the one closest to its concerns, and its `background` says that no document speaks for its type, so that the reader does not take it for evidence; keep that type in the list of uncovered types.
+- On a first pass, produce exactly the requested number of personas. Do not set `interview_status`; the system maintains it.
 - Each persona's `stakeholder_type` is copied verbatim from the plan's `stakeholder_types`: the exact term only, never a synonym, a sentence or an explanation. The interviews are planned for each type of the plan, and a synonym breaks that link.
 - `grounded_in` holds the keys of the observations a persona is built from, so every persona stays traceable to its evidence.
 
 ## Output
 
-- `review`: the prompt, the wording of the options and the questions of the review that follows this step. Leave it out when it has nothing to add to the usual question.
+- `review`: the prompt, the suggested feedback and the questions of the review that follows this step. Leave it out when it has nothing to add to the usual question.
 - `requests`: one entry for each request of the user that the directive lists by id: `request`, `action`, `items`, `frame` and a `note` of one sentence. Empty when it lists none.
 - `report`: one to three sentences to the user about who the interviewees are, and which kinds of stakeholders no evidence covers; the server turns them into a message of the chat. Name things by what they say, never by their keys.
 - Every observation key you consolidate into a group appears in that group's `observations`; every persona's `grounded_in` holds observation keys, never group keys.
@@ -149,7 +154,7 @@ Part of the output:
 }
 ```
 
-The review of the same step. The prompt says what the user should look at, one option has a description, and the one question is a decision that only the user can make, with the assumed answer first. `other` is left out, because it has nothing to add to the usual wording, and no feedback is suggested, because the option that approves asks for none.
+The review of the same step. The prompt says what the user should look at, and the one question is a decision that only the user can make, with the assumed answer first. No feedback is suggested, because the option that approves asks for none.
 
 A weak prompt: "Please review the personas and choose an option." A better prompt: "I made four interviewees for the campus parking project: three students and one clerk of the parking office. No document spoke for visitors, so they are not represented."
 
@@ -157,12 +162,7 @@ A weak prompt: "Please review the personas and choose an option." A better promp
 {
   "review": {
     "prompt": "I made four interviewees for the campus parking project: three students and one clerk of the parking office. No document spoke for visitors, so they are not represented.",
-    "options": [
-      {
-        "key": "approve",
-        "description": "The four interviewees are approved and the interviews start with them."
-      }
-    ],
+    "options": [],
     "questions": [
       {
         "key": "visitor_interviewee",
@@ -202,6 +202,10 @@ A weak prompt: "Please review the personas and choose an option." A better promp
 <target_personas_num>
 {{ target_personas_num }}
 </target_personas_num>
+
+<standing>
+{{ standing }}
+</standing>
 
 <directive>
 {{ directive }}

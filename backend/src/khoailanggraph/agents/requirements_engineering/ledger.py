@@ -19,6 +19,17 @@ if TYPE_CHECKING:
 ENGINEER = "requirement_engineer"
 BACKLOG = "backlog_manager"
 ANALYST = "analyst"
+
+
+@dataclass(frozen=True)
+class Unmet:
+    """What the run knows was not carried out of a request: no claim of the kinds in `refutes`
+    settles it."""
+
+    missing: str
+    refutes: frozenset[str] = frozenset({"applied", "already_met"})
+
+
 # The engineer's action for a request that is about the backlog: the request waits for its step.
 FOR_BACKLOG = "for_backlog"
 _NOTE_LENGTH = 90
@@ -51,7 +62,7 @@ def _step_of(outcome: Mapping[str, Any]) -> str | None:
         "ask_personas": "persona_generator" if changed else None,
         # The interviews and the analysis follow the review of the interviewees.
         "checkpoint_personas": ANALYST,
-        "ask_analysis": ENGINEER,
+        "ask_analysis": ANALYST if changed else None,
         "checkpoint_analysis": ENGINEER if option == "accept" else ANALYST,
         "ask_spec": ENGINEER if changed else None,
         # What is said while approving the specification is for what comes next.
@@ -130,20 +141,22 @@ def claimed(answers: Iterable[Any], open_requests: Sequence[Request]) -> set[str
     }
 
 
-def judge(
+def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows of the pass
     answers: Iterable[Any],
     open_requests: Sequence[Request],
     *,
     changed: Collection[str],
     standing: Collection[str],
     frame_changed: bool,
+    unmet: Mapping[str, Unmet] | None = None,
 ) -> tuple[dict[str, dict[str, str]], list[str]]:
     """Which open requests this pass settled, and what the user is told about each.
 
     `changed` names the items this pass wrote, replaced or took out, by key and by the ref of the
     draft; `standing` the ones the document holds after it. An answer settles its request only
     when it holds: `applied` when something it names changed, `already_met` when what it names
-    stands, `declined` or `for_backlog` when it says why."""
+    stands, `declined` or `for_backlog` when it says why. `unmet` names the requests that the
+    run knows were not carried out, with what is missing and the claims that this refutes."""
     given = {str(answer.request): answer for answer in answers}
     settled: dict[str, dict[str, str]] = {}
     notes: list[str] = []
@@ -155,6 +168,11 @@ def judge(
             continue
         items = {str(item) for item in answer.items}
         why = " ".join(str(answer.note).split())
+        known = unmet or {}
+        lacking = next((known[key] for key in request.keys or (request.key,) if key in known), None)
+        if lacking is not None and answer.action in lacking.refutes:
+            notes.append(f'Still open, {lacking.missing}: "{about}".')
+            continue
         if answer.action == "applied":
             holds = bool(items & set(changed)) or (answer.frame and frame_changed)
             said, failed = "Applied", "said to be applied, but nothing it names changed"
@@ -185,6 +203,7 @@ def _short(text: str) -> str:
 __all__ = [
     "FOR_BACKLOG",
     "Request",
+    "Unmet",
     "claimed",
     "judge",
     "listing",

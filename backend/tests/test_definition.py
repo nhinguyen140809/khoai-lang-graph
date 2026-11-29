@@ -77,14 +77,18 @@ def test_checkpoint_options_route_and_default_exactly_once() -> None:
 
     for node_id, node in wf.checkpoint_nodes().items():
         if node.get("purpose") == "ask":
-            # A checkpoint that only asks has no option: the run goes on to the review it asks
-            # before, or back to the agent that asked when an answer changes its proposal.
+            # A checkpoint that only asks has no option: the run goes on, back to the agent that
+            # asked when an answer changes its proposal, or to another round of interviews when
+            # the user left a point to the interviewees.
             assert node["options"] == [], node_id
             leaving = [edge for edge in wf.edges() if edge["source"] == node_id]
             assert all(edge["option"] is None for edge in leaving), node_id
-            assert 1 <= len(leaving) <= 2, node_id
-            if len(leaving) == 2:
-                # The second edge goes back to the agent that asked, never anywhere else.
+            assert 1 <= len(leaving) <= 3, node_id
+            if len(leaving) == 3:
+                targets = {str(edge["target"]) for edge in leaving}
+                assert "rework_elicitation" in targets, node_id
+            if len(leaving) >= 2:
+                # One edge goes back to the agent that asked.
                 assert _asked_by(node_id) in {str(edge["target"]) for edge in leaving}, node_id
             continue
         options = {str(option["key"]) for option in node.get("options", [])}

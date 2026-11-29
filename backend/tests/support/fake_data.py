@@ -13,10 +13,11 @@ texts, asserted at import time — and the persona generator grounds the three
 personas in those six observations (MAJ-EVAL, arXiv:2507.21028).
 
 Method names are the schema names (`PlannerOutput`, ...); each answers one
-node request. A second pass of the engineer or the backlog manager patches
-the non-functional requirement REQ-004 so the demo shows a real repair: the
-validator fails on a backlog-category issue, the rework makes the criteria
-measurable, and the second validation passes.
+node request. The demo shows both repairs: the check of the
+specification finds that REQ-004 cannot be tested and the second pass of the
+engineer patches it; the validator then fails on a backlog-category issue, the
+second pass of the backlog manager adds the missing story, and the second
+validation passes.
 """
 
 from __future__ import annotations
@@ -1608,10 +1609,17 @@ def _previous_fixed(user: str) -> list[dict[str, str]]:
 
 
 def _validation(system: str, user: str, call_number: int) -> dict[str, Any]:
-    """The validator: one backlog-category failure, then a pass."""
+    """The validator. The check of the specification reports nothing of its own (the code finds
+    the requirement that cannot be tested); the first validation of a backlog that lacks the story
+    for the quality requirement fails on it, and a later pass passes."""
     if "uploaded record" in user:
         return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
-    if call_number <= 1:
+    first_backlog = (
+        "The specification alone" not in user
+        and "<iteration>\n1\n</iteration>" in user
+        and "Fast, simple booking flow" not in user.split("<backlog>", 1)[-1]
+    )
+    if first_backlog:
         return {
             "status": "fail",
             "checks": _CHECKS_FAILED,

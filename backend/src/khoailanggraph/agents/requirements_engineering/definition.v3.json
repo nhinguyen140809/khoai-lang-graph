@@ -1,7 +1,7 @@
 {
   "name": "requirements_engineering",
   "version": 3,
-  "description": "Elicits requirements from a product idea: builds a research corpus of real documents (member uploads first, live search after), mines evidence-backed stakeholder perspectives from them, grounds the simulated stakeholder personas in that evidence, interviews them, then analyzes, specifies, backlogizes and validates the requirements, with human review at three checkpoints. Version 3 makes the answers of the user reach the step they decide: an answer to the questions about the interviewees, or a request at their review, goes back to the persona generator, and the answers to the questions about the specification go back to the requirement engineer before the specification is reviewed.",
+  "description": "Elicits requirements from a product idea: builds a research corpus of real documents (member uploads first, live search after), mines evidence-backed stakeholder perspectives from them, grounds the simulated stakeholder personas in that evidence, interviews them, then analyzes, specifies, backlogizes and validates the requirements, with human review at three checkpoints. Version 3 makes the answers of the user reach the step they decide: an answer to the questions about the interviewees, or a request at their review, goes back to the persona generator, and the answers to the questions about the specification go back to the requirement engineer before the specification is reviewed. Answers about the analysis are written into it before its review, or are asked of the interviewees. The specification is checked, and repaired once, before the user reviews it; the validation after the backlog sends back only the backlog.",
   "entry": {
     "first_run": "intent_router",
     "later_runs": "intent_router",
@@ -313,6 +313,13 @@
       "agent_questions": true
     },
     {
+      "id": "spec_check",
+      "kind": "agent",
+      "label": "spec_check",
+      "stage": "specification",
+      "agent_role": "validator"
+    },
+    {
       "id": "checkpoint_spec",
       "kind": "checkpoint",
       "purpose": "review",
@@ -377,21 +384,25 @@
     { "source": "interviewer", "target": "analyst", "label": "all personas interviewed", "conditional": true, "option": null },
     { "source": "analyst", "target": "rework_elicitation", "label": "not OK", "conditional": true, "option": null },
     { "source": "analyst", "target": "ask_analysis", "label": "OK", "conditional": true, "option": null },
-    { "source": "ask_analysis", "target": "checkpoint_analysis", "label": null, "conditional": false, "option": null },
+    { "source": "ask_analysis", "target": "checkpoint_analysis", "label": null, "conditional": true, "option": null },
+    { "source": "ask_analysis", "target": "analyst", "label": "answers settle the analysis", "conditional": true, "option": null },
+    { "source": "ask_analysis", "target": "rework_elicitation", "label": "left to the interviewees", "conditional": true, "option": null },
     { "source": "rework_elicitation", "target": "interviewer", "label": "rework directive", "conditional": false, "option": null },
     { "source": "checkpoint_analysis", "target": "requirement_engineer", "label": "accept", "conditional": true, "option": "accept" },
     { "source": "checkpoint_analysis", "target": "analyst", "label": "reject + re-analyse", "conditional": true, "option": "reject_reanalyse" },
     { "source": "checkpoint_analysis", "target": "rework_elicitation", "label": "reject + re-interview", "conditional": true, "option": "reject_reinterview" },
     { "source": "checkpoint_analysis", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
     { "source": "requirement_engineer", "target": "ask_spec", "label": null, "conditional": false, "option": null },
-    { "source": "ask_spec", "target": "checkpoint_spec", "label": null, "conditional": true, "option": null },
+    { "source": "ask_spec", "target": "spec_check", "label": null, "conditional": true, "option": null },
     { "source": "ask_spec", "target": "requirement_engineer", "label": "answers settle the specification", "conditional": true, "option": null },
+    { "source": "spec_check", "target": "requirement_engineer", "label": "repair", "conditional": true, "option": null },
+    { "source": "spec_check", "target": "checkpoint_spec", "label": "checked", "conditional": true, "option": null },
     { "source": "checkpoint_spec", "target": "backlog_manager", "label": "OK", "conditional": true, "option": "ok" },
     { "source": "checkpoint_spec", "target": "requirement_engineer", "label": "not OK", "conditional": true, "option": "not_ok" },
     { "source": "checkpoint_spec", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
     { "source": "backlog_manager", "target": "validator", "label": null, "conditional": false, "option": null },
     { "source": "validator", "target": "__end__", "label": "pass", "conditional": true, "option": null },
-    { "source": "validator", "target": "requirement_engineer", "label": "fail", "conditional": true, "option": null }
+    { "source": "validator", "target": "backlog_manager", "label": "backlog to fix", "conditional": true, "option": null }
   ],
   "artifact_kinds": [
     {
@@ -1024,7 +1035,7 @@
       "details_schema": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {},
+        "properties": {"ask": {"type": "array", "items": {"type": "string"}}},
         "required": []
       }
     },
@@ -1037,7 +1048,10 @@
       "details_schema": {
         "type": "object",
         "additionalProperties": false,
-        "properties": {},
+        "properties": {
+          "said": { "type": "array", "items": { "type": "string" } },
+          "ask": { "type": "array", "items": { "type": "string" } }
+        },
         "required": []
       }
     }

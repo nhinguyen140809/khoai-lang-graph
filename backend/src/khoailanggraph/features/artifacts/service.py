@@ -919,6 +919,21 @@ class SqlArtifactSink:
         )
         self.session.flush()
 
+    def drop_agent_links(self, *, source_id: str, link_type: str) -> None:
+        self.session.execute(
+            update(TraceLinkRow)
+            .where(
+                TraceLinkRow.source_item_id == UUID(source_id),
+                TraceLinkRow.link_type == link_type,
+                TraceLinkRow.deleted_at.is_(None),
+                # A link no run made is the user's.
+                TraceLinkRow.created_by_run_id.is_not(None),
+            )
+            .values(deleted_at=utcnow())
+            .execution_options(synchronize_session=False)
+        )
+        self.session.flush()
+
     def plan_values(self, project_id: str, reference: str) -> list[str]:
         return self._plan_values(project_id).get(reference, [])
 

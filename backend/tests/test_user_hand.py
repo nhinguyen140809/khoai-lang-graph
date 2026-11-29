@@ -10,7 +10,7 @@ import pytest
 
 import khoailanggraph.llm.factory as llm_factory
 from support.fake_data import DemoData
-from test_api_executor import API, _pending, _resume, _send, _thread, app, client
+from test_api_executor import API, _pending_review, _resume, _send, _thread, app, client
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -99,7 +99,7 @@ async def _items(client: AsyncClient, artifact_id: str) -> dict[str, dict[str, A
 async def _review(client: AsyncClient, node: str = "checkpoint_spec") -> tuple[str, dict[str, Any]]:
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, [node]))["run"]
-    return run["id"], await _pending(client, run["id"])
+    return run["id"], await _pending_review(client, run["id"])
 
 
 async def _edit(client: AsyncClient, item: dict[str, Any], **content: Any) -> None:
@@ -188,7 +188,7 @@ async def test_a_requirement_the_user_added_has_the_user_as_its_source(
     answered = await _resume(client, run_id, review, option="ok")
 
     assert answered.status_code == 202
-    assert f"- The user wrote or edited the requirement {key} themselves." in model.decisions[0]
+    assert f"- The user wrote or edited the requirement {key} themselves." in model.decisions[-1]
     run = (await client.get(f"{API}/runs/{run_id}")).json()
     listed = await client.get(f"{API}/projects/{run['project_id']}/items", params={"limit": 200})
     titles = [
@@ -204,10 +204,15 @@ async def test_an_approval_alone_does_not_make_an_item_the_users(
 ) -> None:
     run_id, review = await _review(client)
     await _resume(client, run_id, review, option="ok")
-    again = await _pending(client, run_id)
+    thread_id = (await client.get(f"{API}/runs/{run_id}")).json()["thread_id"]
+    passes = len(model.directives)
 
-    await _rework(client, run_id, again)
+    later = await client.post(
+        f"{API}/threads/{thread_id}/messages", json={"content": "Also work offline."}
+    )
 
+    assert later.status_code == 201, later.text
+    assert len(model.directives) > passes, "the specification is written again"
     assert "The user wrote or edited these" not in model.directives[-1]
 
 
@@ -295,7 +300,7 @@ async def test_the_interviews_follow_the_interviewees_as_the_user_left_them(
     thread_id = await _thread(client)
     sent = await _send(client, thread_id, ["checkpoint_personas", "checkpoint_spec"])
     run_id = sent["run"]["id"]
-    review = await _pending(client, run_id)
+    review = await _pending_review(client, run_id)
     catalog = review["review_artifacts"][0]["artifact_id"]
     first, second, *_ = await _personas(client, catalog)
     assert (await client.delete(f"{API}/items/{first['id']}")).status_code == 204

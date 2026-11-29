@@ -426,7 +426,7 @@ Value object stored on each Run: the complete configuration the run uses, resolv
 | Field | Type | Notes |
 |---|---|---|
 | `models` | map\<AgentRole, string\> | `provider:model` for every agent role of the definition version |
-| `review_checkpoints` | string[] | Checkpoint nodes that pause for the user. A checkpoint not in the list continues at once with its default option and default answers, recorded as its decision, see [Interrupt](#interrupt-mvp) |
+| `review_checkpoints` | string[] | Checkpoint nodes that pause for the user. The questions of the agents follow the reviews, since the settings of a user name the reviews: an `ask` checkpoint with `asks_before` also pauses when that review is listed, and one without it (the questions about the idea or about a message) when any review is listed. An empty list pauses nowhere. A checkpoint that does not pause continues at once with its default option and default answers, recorded as its decision, see [Interrupt](#interrupt-mvp) |
 | `output_language` | enum | `en`, `vi`. The output language of the project |
 | `max_steps` | int | Upper bound on executed steps in one run |
 | `max_cost_usd` | number? | The run fails with a clear error when exceeded. Checked before every LLM call. Null means no limit |
@@ -439,6 +439,8 @@ Value object stored on each Run: the complete configuration the run uses, resolv
 | `target_personas_num` | int | How many personas to generate |
 | `max_turns` | int | Upper bound on question and answer turns per persona |
 | `max_iterations` | int | Upper bound on rework loops |
+
+`target_personas_num` and `target_sources_num` are the numbers when nobody chooses others. When the user has set neither, in the settings or the run, and the run asks about the idea, the planner proposes both for the idea and the questions of `checkpoint_plan` ask the user to confirm: the proposal (the default), the numbers of the settings (or twice the proposal when they are the same), or numbers the user types, each held to 1 to 10. The confirmed numbers replace the two parameters in the work of the run and of the later runs of the project; the `run_config` of the run still holds what was resolved when it started, and the step limit grows with the interviewees beyond `target_personas_num`.
 
 Deck: `target_personas_num`, `max_turn`. The deck also has `iteration_count` in the state, which `max_iterations` bounds.
 
@@ -566,7 +568,7 @@ A pause in which the run asks the user for input. A checkpoint node creates one 
 
 An interrupt has at least one option or one question. One shape serves every use: a review that decides where the run goes (options and artifacts under review), questions only, or a review with questions. The lists that a use does not need are empty, so an interrupt has no kind field, and its options and questions are stored as JSON in its row, since they are always read and written with it.
 
-`InterruptOption` is `{ key: string, label: string, requires_feedback: bool, approves: bool, is_default: bool, description: string?, suggested_feedback: string? }`. The definition gives the keys and what each option does: it approves or not, it asks for feedback or not, which edge it follows. Every checkpoint has the option `other`, "Something else", which asks for feedback and approves nothing: the words of the user become a message of the thread that goes to the intent router, and the router decides which step does the work again. It has no suggested feedback. The agent node before the checkpoint may word the label (the title of the answer) for the case, add a `description` of at most 120 characters that says what happens if the option is picked, and, for an option that asks for feedback, suggest the `suggested_feedback` that the user can send as it is or change.
+`InterruptOption` is `{ key: string, label: string, requires_feedback: bool, approves: bool, is_default: bool, description: string?, suggested_feedback: string? }`. The definition gives the keys and what each option does: it approves or not, it asks for feedback or not, which edge it follows. Every checkpoint has the option `other`, "Something else", which asks for feedback and approves nothing: the words of the user become a message of the thread that goes to the intent router, and the router decides which step does the work again. It has no suggested feedback. The option keeps the words of the definition, since it leads where the definition says; the agent node before the checkpoint may only suggest, for an option that asks for feedback, the `suggested_feedback` that the user can send as it is or change. The prompt of `checkpoint_analysis` and `checkpoint_spec` starts with the number of open ambiguities and conflicts, which the server counts.
 
 - The workflow definition lists the options of each checkpoint. Each option key matches an outgoing edge of the checkpoint node, so the run continues along the edge of the chosen option.
 - `approves` tells the backend to set the artifacts under review, and their items that are still `draft`, to `approved`.
@@ -583,7 +585,7 @@ An interrupt has at least one option or one question. One shape serves every use
 | `default_answer` | The answer taken without asking, in the same shape as an answer and valid by the same rules. Null only when the question is not required, which means no answer by default. It never contains a choice that requires text, since a default cannot give the explanation |
 | `source` | `definition` for a question listed on the checkpoint node, `agent` for one an agent adds at run time, for example to clarify an intent. An agent gives every question it adds a default: its own assumption |
 
-Answers without a person. Every checkpoint has a default option and every required question a default answer, so a run can continue without anyone answering. When the checkpoint is not in `review_checkpoints` of the run, the run does not pause: the interrupt is created and resolved at once with the default option and the default answers, in a decision without a user. The record then shows what the run assumed, which matters for automatic runs and experiments.
+Answers without a person. Every checkpoint has a default option and every required question a default answer, so a run can continue without anyone answering. When the checkpoint does not pause in the run (see `review_checkpoints` of [RunConfig](#runconfig-mvp)), the run does not pause: the interrupt is created and resolved at once with the default option and the default answers, in a decision without a user. The record then shows what the run assumed, which matters for automatic runs and experiments.
 
 Options in workflow definition version 1:
 
@@ -645,8 +647,8 @@ Directive kinds in workflow definition version 1:
 
 | Kind | Item roles | `details` |
 |---|---|---|
-| `rework` | `addressed_to`: a persona to interview again; `about`: an issue that caused the rework | Empty |
-| `intent` | `about`: an item the user's message concerns | Empty |
+| `rework` | `addressed_to`: a persona to interview again; `about`: an issue that caused the rework | `ask` (string[]?): the keys of the interviewees behind the points the user left to them. Left out when every interviewee is asked |
+| `intent` | `about`: an item the user's message concerns | `said` (string[]?): the messages as the user typed them; `ask` (string[]?): the keys of the interviewees the message asks to be interviewed again. Left out when empty |
 
 Deck: `rework_directives` with the instruction text and `addressed_to`.
 
@@ -1055,7 +1057,7 @@ Deck: the key format `US-001`, the story sentence, and the link to a `REQ` key.
 
 ### ValidationReport and ValidationIssue (MVP)
 
-One report per validator execution. Reports are immutable; a new iteration produces a new report.
+One report per validator execution. Reports are immutable; a new iteration produces a new report. The check of the specification, before its review, writes a report with the title `Specification check`: it leaves out the checks that need a backlog (C09, T01, T02, T04), does not count as an iteration, and is no verdict on the run.
 
 ValidationReport:
 
@@ -1347,6 +1349,7 @@ Reads and writes marked (deck) are shown in the deck. The others are inferred fr
 | checkpoint_analysis | the six analyst outputs (deck) | HumanDecision (deck) |
 | requirement engineer | AnalyzedRequirement[], LatentNeed[], Assumption[], resolved issues | SpecRequirement[] (deck) |
 | backlog manager | SpecRequirement[] | BacklogItem[] (deck) |
+| spec_check | SpecRequirement[] | ValidationReport titled `Specification check` |
 | validator | SpecRequirement[], BacklogItem[] (deck: `product_backlog`) | ValidationReport (deck) |
 | intent_router | Pending messages of the thread, the current artifacts | Directive of kind `intent` |
 
