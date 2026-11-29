@@ -77,6 +77,18 @@ describe('AnswerReviewForm', () => {
     await expectNoAccessibilityViolations()
   })
 
+  it('keeps the step in a box that scrolls, with the send outside it', async () => {
+    const { container } = await formOf(await readPending())
+
+    const step = assertPresent(
+      container.querySelector<HTMLElement>('[data-slot="answer-step"]'),
+      'There is no box of the step',
+    )
+    expect(step).toHaveClass('overflow-y-auto')
+    expect(step).toContainElement(screen.getByRole('radiogroup'))
+    expect(step).not.toContainElement(screen.getByRole('button', { name: 'Send' }))
+  })
+
   it('says that an option asks for words, until it is chosen, when the agent described none', async () => {
     const interrupt = await readPending()
     const undescribed = {

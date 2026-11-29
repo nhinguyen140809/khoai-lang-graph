@@ -74,7 +74,7 @@ export default async function ProjectLayout({
       notFound={
         <Workbench crumb={crumb} homeHref={routes.home()} contributions={notFoundContributions}>
           <UntabbedWorkspace>
-            <ProjectNotFound projectId={projectId} />
+            <ProjectNotFound />
           </UntabbedWorkspace>
         </Workbench>
       }

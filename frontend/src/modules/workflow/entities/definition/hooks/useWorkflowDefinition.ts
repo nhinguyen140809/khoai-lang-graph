@@ -7,7 +7,10 @@ function selectDefinition(definition: WorkflowDefinition) {
   return definition
 }
 
-/** The workflow definition of a workflow at a version, or the current one of the requirements workflow without one. */
+/**
+ * The definition of the workflow that `workflow` names, at its version or the current one without
+ * a version; the current one of the requirements workflow without `workflow`.
+ */
 export function useWorkflowDefinition(workflow?: WorkflowRef) {
   return useDefinitionQuery(workflow, selectDefinition)
 }

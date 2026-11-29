@@ -1,21 +1,19 @@
-import type { FaceLooks } from '../face.types'
-import type { HumanMoodLook } from './human-face.types'
+import definition from '@dicebear/styles/lorelei.json' with { type: 'json' }
 
-/** How much of every gaze the face of a person takes, as a multiple of the one of an agent: its eyes are drawn, so they move as a picture does, and less is more. */
-export const humanGazeScale = 0.5
+import catalog from './faces.catalog.json' with { type: 'json' }
+import type { FaceCatalog } from './human-face.types'
+
+/** The catalog of the faces of people: every part, variant and token that a face may name. */
+export const faceCatalog: FaceCatalog = catalog
+
+/** The art of the plain look: the definition that draws a face from the ids of the variants. */
+export const faceArt = definition
+
+/** The palette of black lines on white: a face is drawn in it only when it asks for it by name. */
+export const monochromePalette = 'ink'
 
 /**
- * What each mood does to the face of a person: where the eyes look, and how the head and the body
- * move. The head sways while it thinks and works, tilts when worried; the body breathes at rest,
- * bounces when glad and pulses when surprised. The other states take the look of their mood.
+ * The part of the picture that the face shows, as the corner and the side of a square in the units
+ * of the art: the head and the hair, close up, without the shoulders below.
  */
-export const humanLooks: FaceLooks<HumanMoodLook> = {
-  idle: { gaze: 'drift', body: 'breathe' },
-  thinking: { gaze: 'ponder', pose: 'sway' },
-  working: { gaze: 'scan', pose: 'sway' },
-  waiting: { gaze: 'glance' },
-  happy: { gaze: 'still', body: 'bounce' },
-  worried: { gaze: 'down', pose: 'tilt' },
-  surprised: { gaze: 'still', body: 'pulse' },
-  sleeping: { gaze: 'still', isEyesShut: true },
-}
+export const faceCrop = '0 0 980 980'

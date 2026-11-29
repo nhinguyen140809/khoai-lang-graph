@@ -9,6 +9,7 @@ import { SampleCard, SampleGroup } from '../../Sample'
 export function BadgesCard() {
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Badges"
       description={
         <>

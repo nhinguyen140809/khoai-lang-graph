@@ -175,7 +175,7 @@ Covered afterwards, in the build of the setup itself: a production build passes,
 | Page | Developer host | User host |
 |---|---|---|
 | Start | `/` -> `/projects` | `/`: a prompt that starts a project, and the recent projects |
-| Projects | `/projects` (table) | In the side list of the frame; no page |
+| Projects | `/projects` (table) | `/recents`: a list with a search and filters |
 | A project | `/projects/[id]` -> `/projects/[id]/activity` | `/projects/[id]`: the chat |
 | Documents, items | `/projects/[id]/documents/...`, `/projects/[id]/items/[itemId]` | None at first (see [Decision 8](#11-decision-8-what-the-user-view-shows-of-documents-and-reviews)) |
 | Trace | `/projects/[id]/trace/...` | None |
@@ -229,6 +229,8 @@ A link across views is an absolute address: `hostOf(view)` from the env config, 
 ## 9. Decision 6: the two frames
 
 **Requirement:** the frame of the user view is a second frame, not the workbench with parts hidden.
+
+**Built:** the frame is the desk (`Desk`): a bar at the top and a rail of tools at the right, with no side list. The proposal below, which has one, is kept as the record of the decision.
 
 **Proposed**
 

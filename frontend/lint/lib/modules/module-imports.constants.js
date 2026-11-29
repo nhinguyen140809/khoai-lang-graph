@@ -11,7 +11,7 @@ export const moduleImports = {
   review: ['workflow', 'artifact', 'run'],
   thread: ['workflow', 'artifact', 'run', 'review'],
   project: ['workflow', 'artifact', 'run', 'review', 'thread', 'source'],
-  activity: ['workflow', 'artifact', 'run', 'review', 'thread', 'source'],
+  activity: ['workflow', 'artifact', 'run', 'review', 'thread', 'source', 'llm-model'],
   documents: ['workflow', 'artifact', 'trace', 'run', 'review', 'thread', 'project', 'activity'],
   traceability: [
     'workflow',

@@ -20,7 +20,7 @@ export function StatusBar() {
   const items = useRegisteredStatusBarItems()
 
   return (
-    <footer className="flex h-8 shrink-0 items-center gap-4 bg-sidebar px-3 text-xs text-sidebar-foreground">
+    <footer className="flex h-8 shrink-0 items-center gap-4 rounded-lg border border-foreground/10 surface-mist px-3 text-xs text-sidebar-foreground">
       <Stack direction="row" gap="4" className="min-w-0 flex-1 overflow-hidden">
         {items[StatusBarSide.Left].map(({ key, content }) => (
           <ErrorBoundary key={key} fallback={null} resetKeys={[content]}>

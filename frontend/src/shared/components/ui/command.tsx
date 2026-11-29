@@ -19,7 +19,7 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        'flex size-full flex-col overflow-hidden rounded-xl! bg-popover p-1 text-popover-foreground',
+        'flex size-full flex-col overflow-hidden rounded-xl! surface-mist p-1 text-popover-foreground',
         className,
       )}
       {...props}
@@ -46,8 +46,13 @@ function CommandDialog({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
+      {/* The palette is the command itself, a mist surface; the dialog around it takes no fill
+          of its own, so the mist has the page to blur. */}
       <DialogContent
-        className={cn('top-1/3 translate-y-0 overflow-hidden rounded-xl! p-0', className)}
+        className={cn(
+          'top-1/3 translate-y-0 overflow-hidden rounded-xl! bg-transparent p-0',
+          className,
+        )}
         showCloseButton={showCloseButton}
       >
         {children}

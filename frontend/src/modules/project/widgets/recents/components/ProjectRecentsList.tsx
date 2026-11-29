@@ -1,13 +1,17 @@
 'use client'
 
-import { MoreHorizontalIcon } from 'lucide-react'
+import { FunnelXIcon, MoreHorizontalIcon } from 'lucide-react'
 import Link from 'next/link'
 
 import {
   emptyProjectListMessage,
+  isFiltered,
+  noticeableRunStatus,
   type Project,
   ProjectActionItems,
   projectActionMessages,
+  projectFilterMessages,
+  type ProjectFilters,
   projectMessages,
   projectName,
   type ProjectStatus,
@@ -16,9 +20,11 @@ import {
 } from '@/modules/project/entities'
 import { useArchiveProject } from '@/modules/project/features/archive'
 import { useOpenDeleteProjectDialog } from '@/modules/project/features/delete'
+import { ProjectNewsMark } from '@/modules/project/features/news'
 import { useOpenRenameProjectDialog } from '@/modules/project/features/rename'
 import { RunStatusBadge } from '@/modules/run/entities'
 import { errorMessageOf } from '@/shared/api/error'
+import { filterMessages } from '@/shared/components/filter'
 import { Menu, MenuContent, MenuTrigger } from '@/shared/components/menu'
 import { EmptyState, ErrorState, LoadingState } from '@/shared/components/state'
 import { Button } from '@/shared/components/ui/button'
@@ -34,9 +40,23 @@ import { formatRelativeTime, useNow } from '@/shared/lib/time'
 
 import { projectRecentsMessages } from '../project-recents.constants'
 
-/** The projects of one tab that match the search, a page at a time, or the state of their load. */
-export function ProjectList({ status, search }: { status: ProjectStatus; search: string }) {
-  const { projects, matching } = useProjectSearch(status, search)
+interface ProjectListProps {
+  status: ProjectStatus
+  search: string
+  filters: ProjectFilters
+  /** Clears the filters, from the sentence that says that no project matches them. */
+  onClearFilters: () => void
+}
+
+/**
+ * The projects of one tab that match the search and the filters, a page at a time, or the state of
+ * their load.
+ */
+export function ProjectList({ status, search, filters, onClearFilters }: ProjectListProps) {
+  const { projects, matching } = useProjectSearch(status, search, filters)
+  // Without a search, filters that keep nothing are why the list is empty, and clearing them is
+  // the way back.
+  const isEmptiedByFilters = search.trim() === '' && isFiltered(filters)
 
   if (projects.isPending) {
     return <LoadingState layout="list" rows={4} label={projectMessages.listLoading} />
@@ -53,14 +73,29 @@ export function ProjectList({ status, search }: { status: ProjectStatus; search:
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      {matching.length === 0 ? (
+    <div className="flex flex-1 flex-col gap-2">
+      {/* It takes the rest of the page, so that it stands in its middle, with its light whole. */}
+      {matching.length === 0 && isEmptiedByFilters && (
+        <EmptyState
+          className="flex-1"
+          icon={FunnelXIcon}
+          title={projectFilterMessages.noMatch}
+          description={projectFilterMessages.noMatchHint}
+          action={
+            <Button variant="outline" onClick={onClearFilters}>
+              {filterMessages.clear}
+            </Button>
+          }
+        />
+      )}
+      {matching.length === 0 && !isEmptiedByFilters && (
         <EmptyState
           size="compact"
           title={emptyProjectListMessage(status, search)}
           className="px-0"
         />
-      ) : (
+      )}
+      {matching.length > 0 && (
         // The rows keep their padding for the hover, and their text in line with the title.
         <ItemGroup className="-mx-3 gap-1">
           {matching.map((project) => (
@@ -84,8 +119,9 @@ export function ProjectList({ status, search }: { status: ProjectStatus; search:
 }
 
 /**
- * One project: its name, a link to its chat that covers the row, the time of its latest activity,
- * the status of its runs, and the menu of its actions.
+ * One project: its name, a link to its chat that covers the row, with its news after it when its
+ * status does not ask for the user or work, the time of its latest activity, the status of its
+ * runs, and the menu of its actions.
  */
 function ProjectRow({ project }: { project: Project }) {
   const pages = useProjectPages()
@@ -101,6 +137,9 @@ function ProjectRow({ project }: { project: Project }) {
           >
             {projectName(project)}
           </Link>
+          {noticeableRunStatus(project.rollup_run_status) === null && (
+            <ProjectNewsMark project={project} />
+          )}
         </ItemTitle>
         <ItemDescription>
           <time dateTime={project.last_activity_at}>

@@ -20,7 +20,7 @@ export function useDefinitionQuery<Selected>(
     queryFn: () => getWorkflowDefinition(workflow),
     enabled: isEnabled,
     // A version never changes once it exists; the current one changes with a deploy.
-    staleTime: workflow === undefined ? workflowDefinitionStaleTime : Infinity,
+    staleTime: workflow?.version === undefined ? workflowDefinitionStaleTime : Infinity,
     select,
   })
 }

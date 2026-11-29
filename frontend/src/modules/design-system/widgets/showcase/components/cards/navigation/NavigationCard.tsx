@@ -33,6 +33,7 @@ import { SampleCard } from '../../Sample'
 export function NavigationCard() {
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Navigation"
       description="Breadcrumb, menubar, navigation menu, tabs."
       className="flex flex-col gap-4"

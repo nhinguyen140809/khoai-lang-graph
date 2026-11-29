@@ -16,6 +16,7 @@ const shadcnVariants = ['default', 'secondary', 'outline', 'ghost', 'destructive
 export function ButtonsCard() {
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Buttons"
       description={
         <>

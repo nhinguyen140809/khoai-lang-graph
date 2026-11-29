@@ -51,8 +51,20 @@ export interface ToneVariantProps<Config extends ToneVariants<string, string>> {
 
 /**
  * The fills of Badge and Button, from the strongest to the weakest. `text` is the weakest: words
- * with no fill or border in any state, which only change color on hover or when pressed.
+ * with no fill or border in any state, which only change color on hover or when pressed. The
+ * materials (`glass`, `mist`, `frost`) are fills of another kind: a share of the page, taken from
+ * the `--surface-<material>-*` tokens.
  */
-export const fills = ['solid', 'soft', 'outline', 'ghost', 'link', 'text'] as const
+export const fills = [
+  'solid',
+  'soft',
+  'outline',
+  'ghost',
+  'link',
+  'text',
+  'glass',
+  'mist',
+  'frost',
+] as const
 
 export type Fill = (typeof fills)[number]

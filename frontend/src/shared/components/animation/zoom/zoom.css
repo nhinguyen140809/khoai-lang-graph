@@ -1,0 +1,27 @@
+/*
+ * The way a window of macOS opens out of its icon in the dock, and goes back into it: the content
+ * scales and slides between its own place and the place of the element it grows out of. That
+ * place is measured by the component and set as the custom properties below; the way in and the
+ * way back take the time the component is given and land gently, on the curve of a panel that
+ * resizes.
+ */
+@theme {
+  --ease-zoom: cubic-bezier(0.32, 0.72, 0, 1);
+  /* The way in waits a moment before it runs, with its first frame held at the place of origin,
+     so that the paint of the content as it mounts does not eat the frames of the motion. */
+  --zoom-warm-up: 64ms;
+  --animate-zoom-in: zoom-in var(--zoom-ms, 300ms) var(--ease-zoom) var(--zoom-warm-up) both;
+  --animate-zoom-out: zoom-out var(--zoom-ms, 300ms) var(--ease-zoom) both;
+
+  @keyframes zoom-in {
+    from {
+      transform: translate(var(--zoom-x, 0px), var(--zoom-y, 0px)) scale(var(--zoom-scale, 1));
+    }
+  }
+
+  @keyframes zoom-out {
+    to {
+      transform: translate(var(--zoom-x, 0px), var(--zoom-y, 0px)) scale(var(--zoom-scale, 1));
+    }
+  }
+}

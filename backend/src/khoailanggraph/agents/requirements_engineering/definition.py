@@ -19,11 +19,12 @@ version 1 has. `definition.v1.json` stays committed, as the version a run of
 version 1 used.
 
 Version 3 lets the user change the interviewees. Answers to the questions about them that differ
-from what the persona generator proposed send it back once (`ask_personas → persona_generator`), and
-the intent router may send a request about them to it (`intent_router → persona_generator`); the
-persona generator reads both as its directive (prompt v4). The analyst (prompt v3) quotes the
-statement of the raw requirement it derives from, not the interview, and the intent router
-(prompt v3) knows the new target. `definition.v2.json` stays committed for the runs that used it.
+from what the persona generator proposed send it back once (`ask_personas → persona_generator`),
+and the intent router may send a request about them to it (`intent_router → persona_generator`);
+the persona generator reads both as its directive (prompt v5, which also picks the face of each
+persona, as prompt v4 of version 2 does). The analyst (prompt v3) quotes the statement of the raw
+requirement it derives from, not the interview, and the intent router (prompt v3) knows the new
+target. `definition.v2.json` stays committed for the runs that used it.
 
 The raw lists of the file are keyed here into the mappings the checks in
 `domain/rules.py` and `domain/links.py` take, so no caller re-keys them.

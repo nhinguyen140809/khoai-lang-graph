@@ -16,7 +16,7 @@ export async function pressButton(page: Page, name: string, scope: Page | Locato
 }
 
 /** Presses the link with this name. */
-export async function pressLink(page: Page, name: string, scope: Page | Locator = page) {
+export async function pressLink(page: Page, name: string | RegExp, scope: Page | Locator = page) {
   await scope.getByRole('link', { name }).click()
 }
 

@@ -33,6 +33,19 @@ export const syntaxGroups = {
     message:
       'A class has no CSS value of its own in brackets outside src/shared/components/ui/. Use a token or a utility of the scale, or add one to src/app/styles.css (CONTRIBUTING: UI components).',
   })),
+  // A template literal or a + between classes glues two names into one where a space is missed,
+  // and Tailwind makes nothing of it. The literal parts are all known classes then, so only the
+  // shape of the code can tell.
+  joinedClasses: [
+    `${classAttribute} TemplateLiteral[expressions.length>0]`,
+    `${classAttribute} BinaryExpression[operator='+'] > Literal[value=type(string)]`,
+    `CallExpression[callee.name=/^(cn|cva)$/]:not(${classAttribute} *) TemplateLiteral[expressions.length>0]`,
+    `CallExpression[callee.name=/^(cn|cva)$/]:not(${classAttribute} *) BinaryExpression[operator='+'] > Literal[value=type(string)]`,
+  ].map((selector) => ({
+    selector,
+    message:
+      'Join classes with cn(), each class or condition its own argument, never with a template literal or +: a missed space glues two names into one that styles nothing.',
+  })),
   innerHtml: [
     {
       selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",

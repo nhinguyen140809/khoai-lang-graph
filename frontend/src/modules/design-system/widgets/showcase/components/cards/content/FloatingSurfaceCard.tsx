@@ -5,6 +5,7 @@ import { cn } from 'cn'
 import { Button } from '@/shared/components/ui/button'
 import { Code } from '@/shared/components/ui/code'
 import {
+  type FloatingMaterial,
   type FloatingPlacement,
   type FloatingSize,
   FloatingSurface,
@@ -24,7 +25,9 @@ const placements = [
   'bottom-right',
 ] as const satisfies readonly FloatingPlacement[]
 
-const variants = ['default', 'popover', 'glass'] as const satisfies readonly FloatingVariant[]
+const variants = ['default', 'popover'] as const satisfies readonly FloatingVariant[]
+
+const materials = ['glass', 'mist', 'frost'] as const satisfies readonly FloatingMaterial[]
 
 const colors = [
   'neutral',
@@ -53,14 +56,15 @@ function FloatingArea({ className, children }: { className?: string; children: R
 export function FloatingSurfaceCard() {
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Floating surface"
       description={
         <>
           A <Code>Surface</Code> that floats at a corner, or in the middle of the top or bottom
           edge, of the area that contains it, above its content; the area needs{' '}
           <Code>relative</Code>. <Code>placement</Code>, <Code>offset</Code>, <Code>variant</Code>,{' '}
-          <Code>color</Code> and <Code>size</Code> shape it, and <Code>className</Code> changes the
-          rest, such as the z-index.
+          <Code>material</Code>, <Code>color</Code> and <Code>size</Code> shape it, and{' '}
+          <Code>className</Code> changes the rest, such as the z-index.
         </>
       }
       className="flex flex-col gap-4"
@@ -75,11 +79,22 @@ export function FloatingSurfaceCard() {
         </FloatingArea>
       </SampleGroup>
       <SampleGroup label="variants">
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2">
           {variants.map((variant) => (
             <FloatingArea key={variant}>
               <FloatingSurface placement="bottom-right" size="sm" variant={variant}>
                 {variant}
+              </FloatingSurface>
+            </FloatingArea>
+          ))}
+        </div>
+      </SampleGroup>
+      <SampleGroup label="materials">
+        <div className="grid grid-cols-3 gap-2">
+          {materials.map((material) => (
+            <FloatingArea key={material}>
+              <FloatingSurface placement="bottom-right" size="sm" material={material}>
+                {material}
               </FloatingSurface>
             </FloatingArea>
           ))}

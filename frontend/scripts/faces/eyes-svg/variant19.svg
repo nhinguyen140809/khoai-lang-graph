@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="159.076 4.33 380 160" width="380px" height="160px">
+  <rect x="159.076" y="4.33" width="380" height="160" fill="#fdf6ec" style="stroke-width: 1;" transform="matrix(1, 0, 0, 1, 0, -1.4210854715202004e-14)"/>
+  <g fill-rule="evenodd" transform="matrix(1, 0, 0, 1, 159.07644653320312, 14.330112457275376)">
+    <path d="M268 35q3-1 6 3 12 12 30 13 8 0 15-3l8-6q5-1 9 2c4 3 3 10 0 13q-9 10-22 11-17 1-31-8-11-7-17-19-1-4 2-6m-93 2 3-1q3 3 0 7a97 97 0 0 1-50 38c-24 8-52 4-72-13q-4-4-4-9 2-7 9-7 4 0 8 3 11 9 25 11 17 2 33-3 20-8 37-20z" style=""/>
+  </g>
+  <g fill-rule="evenodd" transform="matrix(1, 0, 0, 1, 159.07644653320312, 14.330112457275376)"/>
+  <g fill="#00cc44" transform="matrix(1, 0, 0, 1, 159.07644653320312, 14.330112457275376)">
+    <rect x="1" y="-9" width="4" height="4"/>
+    <rect x="375" y="-9" width="4" height="4"/>
+    <rect x="1" y="145" width="4" height="4"/>
+  </g>
+  <g fill="none" transform="matrix(1, 0, 0, 1, 159.07644653320312, 14.330112457275376)"/>
+</svg>

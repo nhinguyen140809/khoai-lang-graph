@@ -51,6 +51,13 @@ export type RunEntriesResult =
   | { state: 'error'; retry: () => void }
   | { state: 'success'; entries: ActivityEntry[] }
 
+/** The latest note of the work of a run. */
+export interface LatestStepNote {
+  note: StepNote
+  /** Whether the work is still on the note, which the line of the note says with its shimmer. */
+  isInProgress: boolean
+}
+
 export type ActivityThreadResult =
   | { state: 'pending' }
   | { state: 'error'; retry: () => void }

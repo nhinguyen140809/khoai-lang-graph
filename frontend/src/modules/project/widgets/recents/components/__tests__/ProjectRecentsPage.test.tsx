@@ -3,13 +3,14 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 
 import { server } from '@/mocks/msw-server.setup'
-import { projectIds } from '@/mocks/shared/db'
+import { IdPrefix, mockId, projectIds } from '@/mocks/shared/db'
 import { emptyPage } from '@/mocks/shared/http/response'
 import { DeskProjectPagesProvider } from '@/modules/project/entities'
 import { useProjectPromptStore } from '@/modules/project/features/create'
 import { ProjectDialogs } from '@/modules/project/widgets/dialogs'
 import { apiEndpoints } from '@/shared/api/endpoints'
 import { HttpMethod } from '@/shared/api/http'
+import { browserStorage, storageKey } from '@/shared/lib/storage'
 import { serverErrorOn } from '@/test/msw'
 import { renderWithProviders } from '@/test/render'
 import {
@@ -42,7 +43,7 @@ describe('ProjectRecentsPage', () => {
 
     await expectRole('heading', 'Recents')
     expectAttribute('tab', 'Active', 'aria-selected', 'true')
-    // Older than the projects of the side list, and still listed here.
+    // An old project, and still listed here.
     expect(await screen.findByRole('link', { name: 'Library booking' })).toHaveAttribute(
       'href',
       `/projects/${projectIds.library}`,
@@ -80,6 +81,43 @@ describe('ProjectRecentsPage', () => {
 
     await pressKey('Escape')
     expectNoRole('textbox', 'Search projects')
+    await expectRole('link', 'Mentor platform')
+  })
+
+  it('marks the news of a project on its row', async () => {
+    // Clinic appointment booking is done, Parking permit portal waits for the user.
+    const seenAt = Object.fromEntries(
+      [5, 6].map((number) => [mockId(IdPrefix.Project, number), '2000-01-01T00:00:00Z']),
+    )
+    browserStorage.setItem(
+      storageKey('project-seen'),
+      JSON.stringify({ state: { seenAt }, version: 0 }),
+    )
+    renderPage()
+
+    await expectRole('link', 'Clinic appointment booking')
+    expect(await screen.findAllByLabelText('New activity')).toHaveLength(1)
+    browserStorage.removeItem(storageKey('project-seen'))
+  })
+
+  it('narrows the projects with the filters, and clears them when they keep none', async () => {
+    server.use(
+      http.get(apiEndpoints.projects.pattern, ({ request }) =>
+        new URL(request.url).searchParams.has('rollup_run_status')
+          ? HttpResponse.json(emptyPage)
+          : undefined,
+      ),
+    )
+    renderPage()
+    await expectRole('link', 'Mentor platform')
+
+    await pressButton('Filter')
+    await pressButton('Failed')
+    await pressButton('Apply')
+
+    await expectText('No projects match the filters')
+    expectNoRole('link', 'Mentor platform')
+    await pressButton('Clear filters')
     await expectRole('link', 'Mentor platform')
   })
 

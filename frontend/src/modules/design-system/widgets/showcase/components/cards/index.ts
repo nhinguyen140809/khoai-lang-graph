@@ -35,12 +35,14 @@ import { assetsCardEntry } from './identity/AssetsCard'
 import { boardsCardEntry } from './identity/BoardsCard'
 import { drawnIconsCardEntry } from './identity/DrawnIconsCard'
 import { humanFaceCardEntry } from './identity/HumanFaceCard'
+import { humanFaceCatalogCardEntries } from './identity/HumanFaceCatalog'
 import { ownIconsCardEntry } from './identity/OwnIconsCard'
 import { thumbnailsCardEntry } from './identity/ThumbnailsCard'
 import { copyButtonCardEntry } from './inputs/CopyButtonCard'
 import { numbersCardEntry } from './inputs/NumbersCard'
 import { carouselCardEntry } from './layers/CarouselCard'
 import { disclosureCardEntry } from './layers/DisclosureCard'
+import { floatingLayoutCardEntry } from './layers/FloatingLayoutCard'
 import { overlaysCardEntry } from './layers/OverlaysCard'
 import { actCoursesCardEntry } from './motion/ActCoursesCard'
 import { actEntrancesCardEntry } from './motion/ActEntrancesCard'
@@ -70,6 +72,7 @@ export const cards: readonly CardEntry[] = [
   overlaysCardEntry,
   disclosureCardEntry,
   carouselCardEntry,
+  floatingLayoutCardEntry,
   navigationCardEntry,
   explorerTreeCardEntry,
   artifactTableCardEntry,
@@ -96,6 +99,7 @@ export const cards: readonly CardEntry[] = [
   actMoodsCardEntry,
   actCatalogCardEntry,
   humanFaceCardEntry,
+  ...humanFaceCatalogCardEntries,
   thumbnailsCardEntry,
   drawnIconsCardEntry,
   assetsCardEntry,

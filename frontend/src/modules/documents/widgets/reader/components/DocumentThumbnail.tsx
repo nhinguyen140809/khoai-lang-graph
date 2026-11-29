@@ -7,7 +7,7 @@ import {
   kindSchemasByKind,
   useArtifactKinds,
 } from '@/modules/workflow/entities'
-import { Thumbnail } from '@/shared/components/thumbnail'
+import { Thumbnail, ThumbnailIcon } from '@/shared/components/thumbnail'
 import { Badge } from '@/shared/components/ui/badge'
 
 import { documentMarkViews } from '../document-thumbnail.constants'
@@ -46,12 +46,9 @@ export function DocumentThumbnail({
   const isFolder = isGroup || hasItemBlocks(kinds, kind)
   const schema = kindSchemasByKind(kinds).get(kind)?.schema
   const thumbnail = (
-    <Thumbnail
-      look={isFolder ? 'folder' : 'text'}
-      title={title}
-      icon={schema === undefined ? null : iconOf(schema)}
-      seed={isFolder ? title : kind}
-    />
+    <Thumbnail look={isFolder ? 'folder' : 'text'} title={title} seed={isFolder ? title : kind}>
+      <ThumbnailIcon name={schema === undefined ? null : iconOf(schema)} />
+    </Thumbnail>
   )
 
   return (

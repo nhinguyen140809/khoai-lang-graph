@@ -1,7 +1,7 @@
 import type { ThumbnailTarget } from '@/modules/artifact/entities'
 import type { DocumentEntry } from '@/modules/documents/entities'
-import { pathWithQuery } from '@/shared/lib/url'
-import { RouteParam } from '@/shared/routes'
+import { queryStringOf } from '@/shared/lib/url'
+import { readerRouteParams, RouteParam } from '@/shared/routes'
 
 import type { ReaderView } from './reader.types'
 
@@ -65,28 +65,53 @@ export function isSameView(first: ReaderView | null, second: ReaderView | null):
   return first !== null && second !== null && viewKey(first) === viewKey(second)
 }
 
-/** The address of a page with the reader open on a view, in the place of the query before it. */
-export function readerAddress(path: string, view: ReaderView): string {
+/** The parameters that name one view of the reader. */
+function paramsOf(view: ReaderView): Record<string, string> {
   switch (view.kind) {
     case 'documents':
-      return pathWithQuery(path, { [RouteParam.Reader]: DOCUMENTS })
+      return { [RouteParam.Reader]: DOCUMENTS }
     case 'group':
-      return pathWithQuery(path, { [RouteParam.Group]: view.documentKind })
+      return { [RouteParam.Group]: view.documentKind }
     case 'document':
-      return pathWithQuery(path, { [RouteParam.Document]: view.artifactId })
+      return { [RouteParam.Document]: view.artifactId }
     case 'overview':
-      return pathWithQuery(path, {
+      return {
         [RouteParam.Document]: view.artifactId,
         [RouteParam.Folder]: OVERVIEW,
-      })
+      }
     case 'folder':
-      return pathWithQuery(path, {
+      return {
         [RouteParam.Document]: view.artifactId,
         [RouteParam.Folder]: view.nodeId,
-      })
+      }
     case 'item':
-      return pathWithQuery(path, { [RouteParam.Item]: view.itemId })
+      return { [RouteParam.Item]: view.itemId }
   }
+}
+
+/**
+ * The address of a page with the reader open on a view: the reader takes its own parameters,
+ * named by the view, and keeps the rest of the query of the page, such as the mode of the work
+ * area and the entry the chat scrolls to. A component that calls it needs a Suspense boundary
+ * above it, since the query is read in the browser.
+ */
+export function readerAddress(path: string, view: ReaderView, query: URLSearchParams): string {
+  const next = new URLSearchParams(query)
+  // The reader alone owns its parameters; the rest of the query belongs to the page.
+  for (const key of readerRouteParams) next.delete(key)
+  for (const [key, value] of Object.entries(paramsOf(view))) next.set(key, value)
+  return `${path}${queryStringOf(next)}`
+}
+
+/**
+ * The address of a page with the reader closed: every parameter of the reader goes, and the
+ * rest of the query of the page stays as it is.
+ */
+export function readerClosedAddress(path: string, query: URLSearchParams): string {
+  const next = new URLSearchParams(query)
+  // The reader alone owns its parameters; the rest of the query belongs to the page.
+  for (const key of readerRouteParams) next.delete(key)
+  return `${path}${queryStringOf(next)}`
 }
 
 /** The view that the thumbnail of a folder opens, in the document with this id. */

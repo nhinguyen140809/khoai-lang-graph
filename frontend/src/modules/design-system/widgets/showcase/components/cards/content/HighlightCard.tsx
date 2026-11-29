@@ -57,6 +57,7 @@ export function HighlightCard() {
 
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Highlight"
       description={
         <>

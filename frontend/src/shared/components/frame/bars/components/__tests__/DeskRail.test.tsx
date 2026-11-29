@@ -8,7 +8,6 @@ import { expectNoRole, expectRole, hoverOver, press } from '@/test/steps'
 
 import { useDeskTool } from '../../hooks/useDeskTool'
 import { DeskRail } from '../DeskRail'
-import { DeskToolsInBar } from '../DeskToolsInBar'
 
 /** Offers a tool, as a page does, and renders nothing in place. */
 function Offer({ isActive = false, onSelect = () => undefined }) {
@@ -60,13 +59,5 @@ describe('DeskRail', () => {
     await press(button)
 
     expect(onSelect).toHaveBeenCalledOnce()
-  })
-})
-
-describe('DeskToolsInBar', () => {
-  it('has no tool to show while no page offers one', () => {
-    renderWithProviders(<DeskToolsInBar />)
-
-    expectNoRole('button')
   })
 })

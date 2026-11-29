@@ -1,5 +1,7 @@
 import type { MotionStyle, MotionValue } from 'motion/react'
 
+import type { Loop } from '@/shared/lib/animation'
+
 /**
  * What a face is doing or feeling: nothing in particular, thinking, working on something, waiting
  * for someone, glad, worried, taken by surprise, or asleep.
@@ -67,6 +69,35 @@ export interface GazeLook {
   rest: { x: number; y: number }
 }
 
+/**
+ * The motions of one kind of face: what every kind shares as names (the gazes, the poses, the
+ * bodies and the blink, which the looks of its moods ask for), each side of it its own numbers -
+ * the paths the eyes walk, how the whole face moves, how long a blink takes and how much of the
+ * gaze and of the moves of the body the kind of face makes. The engine that moves a face (see
+ * `useFaceState`) reads these and only these; a kind of face (the face of an agent, the face of a
+ * person) says which ones are its own (`agentMotions`, `humanMotions`).
+ */
+export interface FaceMotions {
+  /** Where the eyes are at the stops of each path (see `GazePath`). */
+  paths: Readonly<Record<GazePath, GazePathLook>>
+  /** How the eyes look for each gaze (see `Gaze`). */
+  looks: Readonly<Record<Gaze, GazeLook>>
+  /** How the face moves in the plane of the page, by pose (see `Pose`). */
+  poseLoops: Readonly<Record<Pose, Loop>>
+  /** What the whole face does, by body (see `Body`); nothing for a body that does nothing. */
+  bodyLoops: Readonly<Record<Body, Loop | null>>
+  /** How long one blink takes, and how long the eyes stay open between two. */
+  blink: { ms: number; everyMs: number }
+  /** How long the face takes to give up its motions when a mood changes, and to take those of the next one. */
+  fade: { out: number; in: number }
+  /** How much farther the eyes travel than the path says, sideways and up and down, so that they look about more than the face turns. */
+  eyeReach: { x: number; y: number }
+  /** How much of every gaze the kind of face takes; the face of an agent takes all of it. */
+  gazeScale: number
+  /** How much of the moves of the body the kind of face makes; the face of an agent makes all of them. */
+  bodyScale: number
+}
+
 /** What follows the gaze, as it changes over time: the move and roll of each eye, and the turns of the face. */
 export interface GazeValues {
   eye: { x: MotionValue<number>; y: MotionValue<number>; roll: MotionValue<number> }
@@ -110,12 +141,12 @@ export interface FaceDrive {
   }
 }
 
-/** When a face moves: where along its rounds it starts, whether its mood is changing, whether it runs at all (not when it is out of sight), and how much of the extra reach of the eyes it has room for, from none to all (1: a face whose eyes have all the room that they need). */
+/** When a face moves: where along its rounds it starts, whether its mood is changing, whether it runs at all (not when it is out of sight), and how much of the extra reach of the eyes the face takes, from none to all (1: a face whose eyes take it all). */
 export interface GazeTiming {
   phase: number
   isChanging: boolean
   isRunning: boolean
-  reachShare: number
+  reachScale: number
 }
 
 /** What a face is given, whichever kind of face it is: an agent, a person. */
@@ -126,12 +157,21 @@ export interface FaceProps {
   mood?: Mood
   /** What steers the look and the move of the face from outside, such as the acts around it; the mood stays its own. */
   drive?: FaceDrive | undefined
+  /** Whether the face stands still: it neither blinks nor looks about nor moves, for a place that shows it at rest, such as a rail of names. */
+  isStill?: boolean
   size?: 'sm' | 'default' | 'lg' | 'xl' | '2xl'
   className?: string
 }
 
-/** When a face moves (see `GazeTiming`; `isRunning` is found here), and how much of its gaze it takes: all of it (1) unless this says less. */
-export type FaceMotionTiming = Omit<GazeTiming, 'isRunning'> & { gazeScale?: number }
+/**
+ * When a face moves (see `GazeTiming`; `isRunning` is found here), with the motions of its kind
+ * of face (see `FaceMotions`): its paths, its loops and the rest of its numbers; and whether it
+ * stands still.
+ */
+export type FaceMotionTiming = Omit<GazeTiming, 'isRunning'> & {
+  motions: FaceMotions
+  isStill?: boolean | undefined
+}
 
 /** What moves the body of a face, as the values of its style: where it is, how it is turned and how large it is. */
 export interface BodyStyle {

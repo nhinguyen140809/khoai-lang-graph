@@ -19,6 +19,7 @@ How the mocks work (fixtures, handlers, adding an endpoint) is in [Mock data](..
   - [Project list](#project-list)
   - [Activity](#activity)
   - [Other screens](#other-screens)
+  - [User view](#user-view)
   - [Frame of a project](#frame-of-a-project)
   - [Development pages](#development-pages)
 
@@ -229,6 +230,21 @@ holds the interviews of its three interviewees, one done, one in progress and on
 | -------------- | ---------------------------------- |
 | Settings       | http://localhost:3000/settings     |
 | Page not found | http://localhost:3000/no-such-page |
+
+## User view
+
+The host `localhost` shows the user view, and `dev.localhost` the developer view.
+
+| State                                   | Address                                                                       |
+| --------------------------------------- | ----------------------------------------------------------------------------- |
+| Start page                              | http://localhost:3000/                                                        |
+| Recents                                 | http://localhost:3000/recents                                                 |
+| Chat of a project                       | http://localhost:3000/projects/90aa0000-0000-4000-8000-000000000001?work=chat |
+| Playground, waiting for a review        | http://localhost:3000/projects/90aa0000-0000-4000-8000-000000000001           |
+| Playground, working                     | The same with `?mock-run-status=running`                                      |
+| Playground, failed or finished          | The same with `?mock-run-status=failed` or `=done`                            |
+| Playground, an interview with a persona | http://localhost:3000/projects/90aa0000-0000-4000-8000-000000000003           |
+| Playground, no run                      | The same with `?mock-threads=empty`                                           |
 
 ## Frame of a project
 

@@ -22,6 +22,15 @@
 }
 
 /*
+ * The one thing a page shows at a hero size, such as the number of its missing page: bigger than
+ * any heading of the text scale, with a line of its own height, so nothing sits on its cap.
+ */
+@theme {
+  --text-hero: 11rem;
+  --text-hero--line-height: 1;
+}
+
+/*
  * Sizes that follow the window instead of the spacing scale: a dialog grows to 80% of the window
  * height at most, a popover keeps 1rem from each side of the window, and the prompt of the project
  * list starts 18% of the window height below the top on wider screens. The rows of a dialog, and

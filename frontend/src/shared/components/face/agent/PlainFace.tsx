@@ -30,7 +30,7 @@ import { blobStyleOf } from './look/face-style.utils'
  * same point when it comes back. A change of mood goes gently: the eyes close for an instant, and the look
  * of the eyes changes while they are closed. The name of the agent sits beside the
  * face, so the face is hidden from assistive technology. It stands still when the user asked for
- * less motion.
+ * less motion, and when it is told to.
  */
 export function PlainFace({
   seed,
@@ -38,6 +38,7 @@ export function PlainFace({
   drive,
   override,
   state,
+  isStill = false,
   size = 'default',
   className,
 }: AgentFaceProps) {
@@ -61,7 +62,7 @@ export function PlainFace({
       data-resting={isRested || undefined}
       className={cn(
         'relative inline-flex shrink-0 face-stage',
-        !isInView && 'face-paused',
+        (!isInView || isStill) && 'face-paused',
         faceSizeClasses[size],
         faceDepthClasses[size],
         className,

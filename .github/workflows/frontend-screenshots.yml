@@ -11,7 +11,7 @@ on:
     inputs:
       projects:
         description: The windows and themes to take, separated by spaces, such as "phone-* laptop-dark"
-        default: '*'
+        default: "*"
 
 concurrency:
   group: frontend-screenshots-${{ github.ref }}
@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 env:
-  NEXT_TELEMETRY_DISABLED: '1'
+  NEXT_TELEMETRY_DISABLED: "1"
 
 jobs:
   screenshots:
@@ -31,7 +31,7 @@ jobs:
       (contains(github.event.pull_request.labels.*.name, 'screenshots') &&
       (github.event.action == 'synchronize' || github.event.label.name == 'screenshots'))
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: frontend

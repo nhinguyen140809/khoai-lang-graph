@@ -1,11 +1,14 @@
 'use client'
 
+import { Fisheye } from '@/shared/components/animation'
+
 import { useRegisteredDeskTools } from '../hooks/useRegisteredDeskTools'
 import { DeskToolButton } from './DeskToolButton'
 
 /**
  * The rail at the right edge of the desk: the tools of the open project, each an icon with its name
- * in a tooltip. A page that offers no tool has no rail.
+ * in a tooltip. It sits as close to the edge as the bar of the desk does. A page that offers no tool
+ * has no rail.
  * @view user
  */
 export function DeskRail() {
@@ -15,11 +18,18 @@ export function DeskRail() {
   return (
     <nav
       aria-label="Project tools"
-      className="flex w-14 shrink-0 flex-col items-center gap-1.5 border-l px-2 py-2"
+      className="flex shrink-0 flex-col rounded-lg border border-foreground/10 surface-glass px-2 py-2 transition-all duration-200 ease-out motion-reduce:transition-none"
     >
-      {tools.map(({ key, ...tool }) => (
-        <DeskToolButton key={key} tool={tool} appearance="icon" />
-      ))}
+      {/* The tools magnify under the pointer as the icons of the dock of macOS do: each item keeps
+          its place and the rail its size, and a tool leans out over the edge, toward the page, as
+          it grows. */}
+      <Fisheye lift="left" className="flex flex-col items-center gap-1.5">
+        {tools.map(({ key, ...tool }) => (
+          <div key={key} data-fisheye-item>
+            <DeskToolButton tool={tool} />
+          </div>
+        ))}
+      </Fisheye>
     </nav>
   )
 }

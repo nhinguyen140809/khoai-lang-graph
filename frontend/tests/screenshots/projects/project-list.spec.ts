@@ -32,17 +32,6 @@ async function expectFormError(page: Page, user: UserSteps) {
   await user.expectRole('alert', undefined, page.getByRole('dialog'))
 }
 
-async function openFilters(page: Page, user: UserSteps) {
-  await page.getByRole('button', { name: /^Filter/ }).click()
-  await user.expectRole('dialog', 'Filters')
-}
-
-async function applyFilter(page: Page, user: UserSteps, value: string) {
-  await openFilters(page, user)
-  await page.getByRole('dialog').getByRole('button', { name: value }).click()
-  await user.pressDialogButton('Apply')
-}
-
 /** Opens the menu of `project`, in the archived list for an archived project. */
 async function openProjectMenu(page: Page, user: UserSteps, project = 'Mentor platform') {
   if (project === laundry) await user.pressButton('Archived')
@@ -188,7 +177,7 @@ screenshots('Project list', (shot) => {
   shot('Filters of the list', async ({ page, user, shoot }) => {
     await page.goto(projects)
 
-    await openFilters(page, user)
+    await user.openFilters()
     await shoot()
   })
 
@@ -197,7 +186,7 @@ screenshots('Project list', (shot) => {
     async ({ page, user, shoot }) => {
       await page.goto(projects)
 
-      await openFilters(page, user)
+      await user.openFilters()
       const dialog = page.getByRole('dialog')
       await dialog.getByRole('button', { name: 'Waiting for you' }).click()
       await dialog.getByRole('button', { name: 'In the last 7 days' }).click()
@@ -210,7 +199,7 @@ screenshots('Project list', (shot) => {
   shot('The projects that wait for the user', async ({ page, user, shoot }) => {
     await page.goto(projects)
 
-    await applyFilter(page, user, 'Waiting for you')
+    await user.applyFilter('Waiting for you')
     await user.expectRole('button', /^Filter\W+1 applied$/)
     await shoot()
   })
@@ -218,7 +207,7 @@ screenshots('Project list', (shot) => {
   shot('No project matches the filters', async ({ page, user, shoot }) => {
     await page.goto(projects)
 
-    await applyFilter(page, user, 'In the last day')
+    await user.applyFilter('In the last day')
     await user.expectRole('heading', 'No projects match the filters')
     await shoot()
   })

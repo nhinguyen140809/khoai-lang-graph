@@ -1,22 +1,27 @@
 import type { Page } from '@playwright/test'
 
-import { IdPrefix, projectIds } from '../../../src/mocks/shared/db/mock-ids.constants'
-import { mockId } from '../../../src/mocks/shared/db/mock-ids.utils'
+import { artifactFixtureByKind } from '../../../src/mocks/artifacts/fixtures/artifacts.fixtures'
+import { projectIds } from '../../../src/mocks/shared/db/mock-ids.constants'
 import { screenshots, scrollTo } from '../screenshot.utils'
 
 const project = `/projects/${projectIds.mentor}`
 const libraryProject = `/projects/${projectIds.library}`
-// The artifacts of a project are numbered in the order of the fixtures.
-const artifactId = (base: number, position: number) => mockId(IdPrefix.Artifact, base + position)
-const plan = artifactId(100, 1)
-const persona = artifactId(100, 2)
-const interview = artifactId(100, 3)
-const analysis = artifactId(100, 6)
-const specification = artifactId(100, 7)
-const verification = artifactId(100, 8)
+// The artifacts are found by their kind, so that a new one does not move the others.
+const artifactId = (projectId: string, kind: string, title?: string) =>
+  artifactFixtureByKind(projectId, kind, title).id
+const plan = artifactId(projectIds.mentor, 'elicitation_plan')
+const persona = artifactId(projectIds.mentor, 'persona_catalog')
+const interview = artifactId(projectIds.mentor, 'interview_transcript', 'Interview with Minh')
+const analysis = artifactId(projectIds.mentor, 'requirements_analysis')
+const specification = artifactId(projectIds.mentor, 'requirement_specification')
+const verification = artifactId(projectIds.mentor, 'validation_report')
 // The library project holds a plan, personas being interviewed and an interview in progress.
-const libraryPersonas = artifactId(300, 2)
-const libraryInterview = artifactId(300, 4)
+const libraryPersonas = artifactId(projectIds.library, 'persona_catalog')
+const libraryInterview = artifactId(
+  projectIds.library,
+  'interview_transcript',
+  'Interview with Phong',
+)
 
 /** Opens an item from the outline of its document, as a user does; the name matches exactly when the document holds a row whose name also holds it. */
 async function openItem(

@@ -56,7 +56,8 @@ screenshots('Activity', (shot) => {
   })
 
   shot('Message under the pointer', async ({ page, shoot }) => {
-    await page.goto(`${project}/activity`)
+    // A review that waits floats over the end of the chat, so the run is one that has finished.
+    await page.goto(`${project}/activity?mock-run-status=done`)
 
     // The copy of the words of a message stays hidden until the pointer reads over it.
     const message = page.getByText('I read all three interviews', { exact: false })
@@ -131,9 +132,12 @@ screenshots('Activity', (shot) => {
     await page.goto(`${project}/activity?mock-run-status=done`)
 
     // Several lines of work wrote; the first one opens to show what it wrote.
-    const writes = page.getByRole('button', { name: 'Show what it wrote' }).first()
-    await writes.click()
-    await expect(writes).toHaveAttribute('aria-expanded', 'true')
+    const writes = page.getByRole('button', { name: 'Show what it noted and wrote' }).first()
+    // The chat scrolls to its end as it loads, so a click can miss; it is repeated until it opens.
+    await expect(async () => {
+      if ((await writes.getAttribute('aria-expanded')) !== 'true') await writes.click()
+      await expect(writes).toHaveAttribute('aria-expanded', 'true', { timeout: 1_000 })
+    }).toPass()
     await shoot({ fullPage: true })
   })
 

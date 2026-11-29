@@ -26,12 +26,13 @@ export function CommandCard() {
 
   return (
     <SampleCard
+      picture="/card-bg.jpg"
       title="Command palette"
       description="Search items or run a command."
       className="flex items-center justify-between gap-2"
     >
       <Button
-        variant="outline"
+        variant="mist"
         onClick={() => {
           setOpen(true)
         }}

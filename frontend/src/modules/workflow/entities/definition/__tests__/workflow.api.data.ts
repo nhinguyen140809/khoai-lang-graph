@@ -25,6 +25,15 @@ export const sentRequestCases = [
       body: null,
     },
   },
+  {
+    name: 'reads the current definition of a named workflow',
+    call: () => getWorkflowDefinition({ name: workflowRefFixture.name }),
+    request: {
+      method: 'GET',
+      path: `${apiEndpoints.workflowDefinition.path()}?name=${workflowRefFixture.name}`,
+      body: null,
+    },
+  },
 ] satisfies SentRequestCase[]
 
 /** A call, the handler that refuses it, and the error it throws. */

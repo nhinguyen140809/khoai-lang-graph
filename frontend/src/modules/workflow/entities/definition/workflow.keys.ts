@@ -6,8 +6,8 @@ import type { WorkflowRef } from '../workflow-ref/workflow-ref.types'
 export const workflowKeys = {
   all: () => ['workflow'] as const,
   /**
-   * The definition of the workflow that `workflow` names at its version; the current definition of
-   * the requirements workflow without one.
+   * The definition of the workflow that `workflow` names, at its version or the current one without
+   * a version; the current definition of the requirements workflow without `workflow`.
    */
   definition: (workflow?: WorkflowRef) =>
     [

@@ -2,14 +2,16 @@ import { http, HttpResponse } from 'msw'
 
 import { apiEndpoints } from '@/shared/api/endpoints'
 
+import { threadIds } from '../shared/db'
 import { idempotent, pathParam, readBodyFields } from '../shared/http/request'
 import { created, emptyPage, paginate, validationFailed } from '../shared/http/response'
-import { answerScenario } from '../shared/scenario'
+import { answerScenario, mockRunStatus } from '../shared/scenario'
 import { findThread } from '../threads/threads.lookup'
 import { threadNotFound } from '../threads/threads.problems'
 import { assistanceDefinitionFixture } from '../workflow/workflow.fixtures'
 import { addMessage, finishAnswer } from './messages.changes'
 import { answerDelayMs } from './messages.constants'
+import { lastRunWordFixture } from './messages.fixtures'
 import { messagesOfThread } from './messages.lookup'
 import { validateSentMessageBody } from './messages.validators'
 
@@ -19,7 +21,13 @@ export const messageHandlers = [
     const threadId = pathParam(params, 'threadId')
     if (findThread(threadId) === undefined) return threadNotFound()
     if (scenario === 'empty') return HttpResponse.json(emptyPage)
-    return HttpResponse.json(paginate(messagesOfThread(threadId), request))
+    // The run of the API examples ends with the word of its work, which the fixtures hold apart
+    // from the messages of its thread: they say it only once the run is done.
+    const messages =
+      mockRunStatus() === 'done' && threadId === threadIds.mentorMain
+        ? [...messagesOfThread(threadId), lastRunWordFixture]
+        : messagesOfThread(threadId)
+    return HttpResponse.json(paginate(messages, request))
   }),
 
   // A message about the app is taken in by a run of the assistant, which answers a moment later; a

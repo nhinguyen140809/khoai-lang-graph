@@ -23,7 +23,7 @@ interface TopBarProps {
 /** The bar at the top of every screen: the app, where the user is, and search. */
 export function TopBar({ crumb, homeHref }: TopBarProps) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-3 bg-sidebar px-3 text-sm text-sidebar-foreground">
+    <header className="flex h-14 shrink-0 items-center gap-3 rounded-lg border border-foreground/10 surface-mist px-3 text-sm text-sidebar-foreground">
       <Trail crumb={crumb} homeHref={homeHref} />
       <SearchButton />
       {/* As wide as the trail, so that the search box stays in the middle of the bar. */}

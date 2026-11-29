@@ -1,17 +1,34 @@
 import { cn } from 'cn'
 import * as React from 'react'
 
+/** The fill of the card in one of the glass materials, which take their tint and their blur
+ * from the tokens of their name; the fill of a card of today when left out. */
+type CardMaterial = 'glass' | 'mist' | 'frost'
+
+// The fill of each material: the utility of the material, which every component that adopts one
+// shares. Only the fill changes: the ring, the rounding and the spacing stay of the card.
+const cardFillClasses: Record<CardMaterial, string> = {
+  glass: 'surface-glass',
+  mist: 'surface-mist',
+  frost: 'surface-frost',
+}
+
 function Card({
   className,
   size = 'default',
+  material,
   ...props
-}: React.ComponentProps<'div'> & { size?: 'default' | 'sm' }) {
+}: React.ComponentProps<'div'> & {
+  size?: 'default' | 'sm'
+  material?: CardMaterial
+}) {
   return (
     <div
       data-slot="card"
       data-size={size}
       className={cn(
-        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl bg-card py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl',
+        'group/card flex flex-col gap-(--card-spacing) overflow-hidden rounded-xl py-(--card-spacing) text-sm text-card-foreground ring-1 ring-foreground/10 [--card-spacing:--spacing(4)] has-[>img:first-child]:pt-0 data-[size=sm]:[--card-spacing:--spacing(3)] *:[img:first-child]:rounded-t-xl *:[img:last-child]:rounded-b-xl',
+        material !== undefined ? cardFillClasses[material] : 'bg-card',
         className,
       )}
       {...props}
@@ -84,4 +101,13 @@ function CardFooter({ className, ...props }: React.ComponentProps<'div'>) {
   )
 }
 
-export { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
+export {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  type CardMaterial,
+  CardTitle,
+}

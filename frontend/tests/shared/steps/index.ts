@@ -9,6 +9,7 @@ export {
   expectText,
   expectUrl,
 } from './expectations.utils'
+export { applyFilter, openFilters } from './filter.utils'
 export type { Fields } from './form.utils'
 export {
   fillFields,

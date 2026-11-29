@@ -2,14 +2,13 @@ import type { ReactNode } from 'react'
 
 /**
  * A tool of the open project, registered with `useDeskTool`, such as its documents. A tool is data,
- * not a drawing: the arrangement of the desk draws it as it likes, a button with its name in the bar
- * of one, an icon with its name in a tooltip in the rail of another.
+ * not a drawing: the desk draws it, as an icon with its name in a tooltip in its rail.
  * @view user
  */
 export interface DeskTool {
   /** Unique among the tools, such as `documents`. */
   id: string
-  /** The name of the tool, which every arrangement shows or announces. */
+  /** The name of the tool, which the desk shows or announces. */
   label: string
   /** An icon element, such as `<FilesIcon />`; the desk sets its size. */
   icon: ReactNode

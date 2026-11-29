@@ -23,4 +23,14 @@ export const distinctCases = [
     first: workflowKeys.definition(),
     second: workflowKeys.definition({ ...workflowRefFixture, version: 1 }),
   },
+  {
+    name: 'the current definition of a named workflow and a version',
+    first: workflowKeys.definition({ name: workflowRefFixture.name }),
+    second: workflowKeys.definition({ ...workflowRefFixture, version: 1 }),
+  },
+  {
+    name: 'the current definitions with and without a name',
+    first: workflowKeys.definition(),
+    second: workflowKeys.definition({ name: workflowRefFixture.name }),
+  },
 ]

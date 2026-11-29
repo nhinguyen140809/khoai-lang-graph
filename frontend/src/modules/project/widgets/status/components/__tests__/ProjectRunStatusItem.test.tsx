@@ -2,14 +2,20 @@ import { waitFor, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { projectIds } from '@/mocks/shared/db'
+import { StopRunDialog } from '@/modules/run/features/stop'
 import { renderWorkbench } from '@/test/render'
 import { confirmAction, findConfirmDialog, pressButton, statusBar } from '@/test/steps'
 
 import { ProjectRunStatusItem } from '../ProjectRunStatusItem'
 
-/** The frame with the status of the mentor platform contributed to it. */
+/** The frame with the status of the mentor platform contributed to it, and the Stop dialog that its layout mounts. */
 function renderFrame() {
-  return renderWorkbench(<ProjectRunStatusItem projectId={projectIds.mentor} />)
+  return renderWorkbench(
+    <>
+      <ProjectRunStatusItem projectId={projectIds.mentor} />
+      <StopRunDialog />
+    </>,
+  )
 }
 
 describe('ProjectRunStatusItem', () => {

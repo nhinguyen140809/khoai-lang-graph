@@ -1,4 +1,5 @@
 import { linhFields } from '../../shared/accounts.constants'
+import { userViewUrl } from '../../shared/backend-env.constants'
 import type { UserSteps } from '../../shared/steps'
 import { screenshots } from '../screenshot.utils'
 
@@ -117,6 +118,14 @@ screenshots('Account', (shot) => {
     await askToLogout(user)
     await user.pressAlertDialogButton('Log out')
     await user.expectUrl(/\/login/)
+    await shoot()
+  })
+
+  shot('Account menu in the user view', async ({ page, user, shoot }) => {
+    await page.goto(userViewUrl)
+
+    // The button of the account is named by what it is, and the menu names the user.
+    await openAccountMenu(user, 'Account')
     await shoot()
   })
 })

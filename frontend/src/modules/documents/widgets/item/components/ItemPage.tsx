@@ -43,6 +43,10 @@ export function ItemPage({ projectId, itemId }: { projectId: string; itemId: str
   // content crosses over with the loading state instead of replacing it at once.
   const record = useDeferredValue(item.data)
   const { schema } = useItemSchema(record)
+  // The page has a tab of its own while it loads or fails too. The record on show may be the one of
+  // the item before, until the new one arrives, and the tab is the one of what is on show.
+  const shown = item.isError ? undefined : record
+  const keepTab = useItemTab(projectId, shown?.id ?? itemId, shown)
   const notFound = (
     <NotFoundState
       title={itemPageMessages.notFound.title}
@@ -65,13 +69,21 @@ export function ItemPage({ projectId, itemId }: { projectId: string; itemId: str
   }
   // An item that is read in place in its document has no page of its own.
   if (schema !== undefined && !isNavigable(schema)) return notFound
-  return <ItemPageBody projectId={projectId} record={record} />
+  return <ItemPageBody projectId={projectId} record={record} keepTab={keepTab} />
 }
 
-function ItemPageBody({ projectId, record }: { projectId: string; record: ArtifactItem }) {
+function ItemPageBody({
+  projectId,
+  record,
+  keepTab,
+}: {
+  projectId: string
+  record: ArtifactItem
+  /** Keeps the tab of the page; the first change of the page calls it. */
+  keepTab: () => void
+}) {
   const target = { type: 'item' as const, id: record.id }
   const isEditing = useIsEditing(target)
-  const keepTab = useItemTab(projectId, record.id, record)
   const page = useItemPage(projectId, record, { isEditing })
   const links = useItemLinks(record.id)
   const pageRef = useRef<HTMLDivElement>(null)

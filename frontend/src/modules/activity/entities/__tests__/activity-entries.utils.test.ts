@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { buildMessage } from '@/mocks/messages/messages.fixtures'
-import { buildStep } from '@/mocks/runs/fixtures/runs.fixtures'
+import { buildRun, buildStep } from '@/mocks/runs/fixtures/runs.fixtures'
 import { runIds } from '@/mocks/shared/db'
 import type { Interrupt } from '@/modules/review/entities'
 import type { StepNote } from '@/modules/run/entities'
@@ -11,6 +11,7 @@ import type { Message } from '@/modules/thread/entities'
 import {
   entryAnchorId,
   hasRunEnded,
+  latestStepNoteOf,
   messagesByRun,
   runEntries,
   shownWork,
@@ -191,6 +192,49 @@ describe('shownWork', () => {
 
   it('leaves nothing out while the stage titles have not loaded', () => {
     expect(shownWork(work, new Map())).toEqual(work)
+  })
+})
+
+describe('latestStepNoteOf', () => {
+  const at = (clock: string) => `2026-10-06T10:${clock}Z`
+
+  it('takes the last note of the work, and says the work is still on it', () => {
+    const running = buildRun({
+      id: 'r1',
+      thread_id: 't1',
+      project_id: 'p1',
+      number: 1,
+      status: 'running',
+    })
+    const steps = [
+      buildStep({
+        sequence: 1,
+        agent_role: 'analyst',
+        stage: 'analysis',
+        started_at: at('01:00'),
+        finished_at: at('01:50'),
+        notes: [{ kind: 'doing', text: 'Reading the first interview.', created_at: at('01:10') }],
+      }),
+      buildStep({
+        sequence: 2,
+        agent_role: 'analyst',
+        stage: 'analysis',
+        status: 'running',
+        started_at: at('02:00'),
+        notes: [
+          { kind: 'doing', text: 'Comparing the three interviews.', created_at: at('02:10') },
+        ],
+      }),
+    ]
+
+    const latest = latestStepNoteOf(steps, running)
+
+    expect(latest?.note.text).toBe('Comparing the three interviews.')
+    expect(latest?.isInProgress).toBe(true)
+  })
+
+  it('gives nothing while the work has said nothing', () => {
+    expect(latestStepNoteOf([], run)).toBeNull()
   })
 })
 

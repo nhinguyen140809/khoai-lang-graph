@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect } from 'react'
 
-import { hasNews, type Project } from '@/modules/project/entities'
+import { hasNews, type Project, useProject } from '@/modules/project/entities'
 
 import { useProjectNewsStore } from '../project-news.store'
 
@@ -27,4 +27,19 @@ export function useProjectNews(project: Project, isOpen: boolean): boolean {
   }, [isOpen, markSeen, project.id, project.last_activity_at])
 
   return !isOpen && hasNews(seen, project.last_activity_at)
+}
+
+/**
+ * Counts the latest activity of a project as seen while the caller is on show, such as on the page
+ * of the project. It reads what was seen before from the browser first, so that nothing of it is
+ * lost.
+ */
+export function useMarkProjectSeen(projectId: string) {
+  useRestoreProjectNews()
+  const activityAt = useProject(projectId).data?.last_activity_at
+  const markSeen = useProjectNewsStore((state) => state.markSeen)
+
+  useEffect(() => {
+    if (activityAt !== undefined) markSeen(projectId, activityAt)
+  }, [activityAt, markSeen, projectId])
 }

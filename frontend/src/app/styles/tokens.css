@@ -39,6 +39,25 @@
     'Mona Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-code: 'Noto Sans Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 
+  /* The room at the foot of the work area of a project that its floating prompt takes. */
+  --work-prompt-room: calc(var(--spacing) * 28);
+
+  /*
+   * How far down the playground its horizon lies, how far under it the ground is half way from the
+   * light of the horizon to its own color and how far under it that color is reached, and how long
+   * its colors take to turn.
+   */
+  --playground-horizon: 40%;
+  --playground-ground-half: 6%;
+  --playground-ground-settle: 24%;
+  --playground-turn: 1000ms;
+
+  /* How far down the screen the column of the pages of the account starts. */
+  --auth-top-offset: 12svh;
+
+  /* The most of the height of the screen that one step of a review takes before it scrolls. */
+  --review-step-max-height: 30svh;
+
   --background: #fafafd;
   --foreground: #403f53;
   /* The color of the eyes and the brows of a face: the dark color that the interface puts on bright colors, in both themes. */
@@ -120,9 +139,69 @@
   --shadow-xl: 0px 1px 3px 0px rgb(1 22 39 / 0.04), 0px 8px 10px -1px rgb(1 22 39 / 0.04);
   --shadow-2xl: 0px 1px 3px 0px rgb(1 22 39 / 0.1);
   --radius: 0.375rem;
+
+  /*
+   * The glass materials of a surface, one word each: how much of the page shows through it (the
+   * tint, a share of the background, so it follows the theme), and how much of what floats under
+   * it blurs. `glass` shows the most and blurs the most; `frost` the least of both, for the small
+   * surfaces that hold words a person reads. The light theme takes a smaller share at every
+   * material, for a white veil over the near-white page reads more opaque than the dark veil over
+   * the dark page; the dark theme keeps the shares of its own, written in its block below.
+   */
+  --surface-glass-tint: color-mix(in srgb, var(--background) 45%, transparent);
+  --surface-glass-blur: 16px;
+  --surface-mist-tint: color-mix(in srgb, var(--background) 60%, transparent);
+  --surface-mist-blur: 8px;
+  --surface-frost-tint: color-mix(in srgb, var(--background) 75%, transparent);
+  --surface-frost-blur: 4px;
+
+  /*
+   * The glass of a text: the share of the page's own text color that its glyphs take, from their
+   * top to their foot, a fading sheen. The light theme takes less of the color, for its dark
+   * color over the near-white page reads as solid smoke at the share of the dark theme; only a
+   * lighter share lets what is behind the glyphs show through.
+   */
+  --glass-text-from: color-mix(in oklab, var(--foreground) 30%, transparent);
+  --glass-text-to: color-mix(in oklab, var(--foreground) 8%, transparent);
+
+  /*
+   * The playground, the open space behind a project of the user view: a sky that is a pale blue by
+   * day and the dark of the night in .dark, the haze of light at its horizon, the ground that comes
+   * near under it, the lines of that ground, and the shadow under what stands on it.
+   */
+  --playground-sky-top: #cfe0fb;
+  --playground-sky-horizon: #eaf1fd;
+  --playground-haze: rgb(255 255 255 / 0.5);
+  --playground-ground-near: #e4ecf9;
+  --playground-line: rgb(55 85 205 / 0.2);
+  --playground-shadow: rgb(1 22 39 / 0.22);
+  --playground-tint-sky: 36%;
+  --playground-tint-horizon: 6%;
+  --playground-tint-ground: 22%;
+  --playground-tint-line: 40%;
+  --playground-tint-base-sky: #ffffff;
+  --playground-tint-base-horizon: #f0f2f6;
+  --playground-tint-base-ground: #f6f6f7;
+}
+
+/*
+ * A machine or a person that asked for less transparency: every material takes the page itself,
+ * for the chain of the fallbacks ends at solid.
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --surface-glass-tint: var(--background);
+    --surface-mist-tint: var(--background);
+    --surface-frost-tint: var(--background);
+  }
 }
 
 .dark {
+  --glass-text-from: color-mix(in oklab, var(--foreground) 35%, transparent);
+  --glass-text-to: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --surface-glass-tint: color-mix(in srgb, var(--background) 60%, transparent);
+  --surface-mist-tint: color-mix(in srgb, var(--background) 75%, transparent);
+  --surface-frost-tint: color-mix(in srgb, var(--background) 90%, transparent);
   --hue-orange: #f9ae91;
   --hue-yellow: #ffe08f;
   --hue-lime: #b6eb9a;
@@ -183,6 +262,19 @@
   --sidebar-accent-foreground: #d6deeb;
   --sidebar-border: #5e81ce52;
   --sidebar-ring: #8fa5ff;
+
+  --playground-sky-top: #010c17;
+  --playground-sky-horizon: #123050;
+  --playground-haze: rgb(143 165 255 / 0.1);
+  --playground-ground-near: #011627;
+  --playground-line: rgb(143 165 255 / 0.2);
+  --playground-shadow: rgb(0 0 0 / 0.5);
+  --playground-tint-sky: 10%;
+  --playground-tint-horizon: 36%;
+  --playground-tint-ground: 12%;
+  --playground-tint-base-sky: #010c17;
+  --playground-tint-base-horizon: #123050;
+  --playground-tint-base-ground: #011627;
 
   --shadow-2xs: 0px 1px 2px 0px rgb(0 0 0 / 0.01);
   --shadow-xs: 0px 1px 2px 0px rgb(0 0 0 / 0.01);

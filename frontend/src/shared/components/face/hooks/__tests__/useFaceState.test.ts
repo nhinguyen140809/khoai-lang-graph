@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { agentMotions } from '../../agent/agent-motion.constants'
 import { type FaceLooks, type Mood, moods, type MotionLook } from '../../face.types'
 import { useFaceState } from '../useFaceState'
 
@@ -16,8 +17,9 @@ const looks: FaceLooks<MotionLook> = {
 const eyesOf = () => ({ lives: ['steady', 'steady'] as const, canBlink: true })
 
 function stateOf(input: Partial<Parameters<typeof useFaceState<MotionLook>>[0]> = {}) {
-  return renderHook(() => useFaceState({ looks, mood: 'idle', eyesOf, phase: 0, ...input })).result
-    .current
+  return renderHook(() =>
+    useFaceState({ looks, mood: 'idle', eyesOf, phase: 0, motions: agentMotions, ...input }),
+  ).result.current
 }
 
 describe('useFaceState', () => {
@@ -49,5 +51,16 @@ describe('useFaceState', () => {
 
   it('is not at rest in a mood that does not come to rest', () => {
     expect(stateOf({ mood: 'working' }).isRested).toBe(false)
+  })
+
+  it('makes only the share of the moves of the body that the kind of face takes', () => {
+    const whole = stateOf({ looks: { ...looks, idle: { gaze: 'still', body: 'breathe' } } })
+    const none = stateOf({
+      looks: { ...looks, idle: { gaze: 'still', body: 'breathe' } },
+      motions: { ...agentMotions, bodyScale: 0 },
+    })
+
+    expect(whole.bodyStyle.scale.get()).not.toBe(1)
+    expect(none.bodyStyle.scale.get()).toBe(1)
   })
 })
