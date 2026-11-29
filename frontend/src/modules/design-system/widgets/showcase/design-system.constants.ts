@@ -36,7 +36,14 @@ export const searchHotkey: Hotkey = { key: 'k', mod: true }
  */
 export const pendingComponents: Record<string, readonly string[]> = {
   animation: ['Fisheye', 'Zoom'],
-  background: ['BackgroundArea', 'GlowBackground', 'PlaygroundActor', 'PlaygroundBackground'],
+  background: [
+    'BackgroundArea',
+    'GlowBackground',
+    'PlaygroundActor',
+    'PlaygroundBackground',
+    'PlaygroundScene',
+    'PlaygroundSpot',
+  ],
   brand: ['AppName', 'BrandLink', 'Wordmark'],
   callout: ['CalloutSlot'],
   dictation: ['DictationButton', 'DictationGlow', 'DictationProvider'],
