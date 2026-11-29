@@ -77,7 +77,7 @@ NODE_NAMES = (
     "__end__",
 )
 
-EDGE_COUNT = 36
+EDGE_COUNT = 39
 
 
 def build_re_graph(
@@ -117,6 +117,7 @@ def build_re_graph(
         routing.route_after_intent_router,
         [
             "planner",
+            "persona_generator",
             "interviewer",
             "analyst",
             "requirement_engineer",
@@ -136,7 +137,9 @@ def build_re_graph(
     builder.add_edge("stakeholder_miner", "persona_generator")
     builder.add_edge("persona_generator", "ask_personas")
     builder.add_conditional_edges(
-        "ask_personas", routing.route_after_ask_personas, ["checkpoint_personas", END]
+        "ask_personas",
+        routing.route_after_ask_personas,
+        ["checkpoint_personas", "persona_generator", END],
     )
     builder.add_conditional_edges(
         "checkpoint_personas",
@@ -165,7 +168,9 @@ def build_re_graph(
     )
     builder.add_edge("requirement_engineer", "ask_spec")
     builder.add_conditional_edges(
-        "ask_spec", routing.route_after_ask_spec, ["checkpoint_spec", END]
+        "ask_spec",
+        routing.route_after_ask_spec,
+        ["checkpoint_spec", "requirement_engineer", END],
     )
     builder.add_conditional_edges(
         "checkpoint_spec",

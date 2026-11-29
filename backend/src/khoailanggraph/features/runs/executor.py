@@ -106,8 +106,32 @@ def _dumps(value: Any) -> bytes:
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
+# The most interviewees a run may have (the bound of `target_personas_num`, and what the persona
+# generator may make when the user asks for more).
+MAX_PERSONAS = 10
+
+
 def _loads(blob: bytes | None) -> Any:
     return json.loads((blob or b"null").decode("utf-8"))
+
+
+def _changed_the_proposal(questions: list[dict[str, Any]], answers: dict[str, Any]) -> bool:
+    """True when an answer of the user differs from what the agent proposed as its default.
+
+    An answer the user left out, or one that takes the default, keeps the proposal; a different
+    choice, text or number changes it, so the step that asked acts on it again."""
+    for question in questions:
+        answer = answers.get(str(question.get("key")))
+        if not isinstance(answer, dict):
+            continue
+        default = question.get("default_answer") or {}
+        if sorted(answer.get("choice_keys") or []) != sorted(default.get("choice_keys") or []):
+            return True
+        if (answer.get("text") or None) != (default.get("text") or None):
+            return True
+        if answer.get("number") != default.get("number"):
+            return True
+    return False
 
 
 class RunExecutor:
@@ -397,7 +421,15 @@ class RunWalker:
         feedback = "\n\n".join(part for part in (decision.feedback or "", decided) if part)
         state["checkpoint_outcomes"] = [
             *state["checkpoint_outcomes"],
-            {"node": interrupt.node, "option": option, "feedback": feedback, "automatic": False},
+            {
+                "node": interrupt.node,
+                "option": option,
+                "feedback": feedback,
+                "automatic": False,
+                "changed": _changed_the_proposal(
+                    _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
+                ),
+            },
         ]
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
@@ -592,10 +624,25 @@ class RunWalker:
             state = cast("REState", dict(self.state or state))
             state["start_at"] = "intent_router"
 
+    def _step_limit(self, *, most_personas: bool = False) -> int:
+        """The step limit of the run: `max_steps`, and one interview more for every interviewee
+        beyond the number of the run parameters, which the user asked for at the review of the
+        personas. A run that interviews more people takes more steps; the cost limit and the
+        budget, not the step limit, keep what it spends in bounds."""
+        base = int(self.config.get("max_steps", DEFAULT_MAX_STEPS))
+        parameters = dict(self.config.get("parameters") or {})
+        target = int(parameters.get("target_personas_num", 3))
+        per_interview = 2 * int(parameters.get("max_turns", 6)) + 2
+        state = cast("dict[str, Any]", self.state or {})
+        personas = MAX_PERSONAS if most_personas else len(state.get("personas", []))
+        return base + max(0, personas - target) * per_interview
+
     def _graph_config(self) -> dict[str, Any]:
         engine = self.engine
         return {
-            "recursion_limit": max(int(self.config.get("max_steps", DEFAULT_MAX_STEPS)) * 2, 50),
+            # The walker enforces the step limit itself; the runtime's own bound only has to stay
+            # above it, also when the limit grows with the interviewees the user asked for.
+            "recursion_limit": max(self._step_limit(most_personas=True) * 2, 50),
             "configurable": {
                 "run_id": str(self.run.id),
                 "artifact_sink": self.sink,
@@ -605,6 +652,9 @@ class RunWalker:
                 "llm_gate": UsageGate(self),
                 "models": self.config.get("models", {}),
                 "pending_messages": self.pending_for_router,
+                # How many steps the run may still take: a loop that cannot finish another round
+                # within them ends with what it has, instead of failing at the limit.
+                "steps_left": lambda: self._step_limit() - int(self.run.step_count),
                 "message_history": self._message_history(),
                 "research_search": self.tool(
                     "research_search",
@@ -723,10 +773,11 @@ class RunWalker:
             return "stop"
         if node != "intent_router" and self._pending_messages():
             return "router"
-        if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
+        limit = self._step_limit()
+        if self.run.step_count >= limit:
             self.failure = (
                 "step_limit_exceeded",
-                f"The run reached its limit of {self.config.get('max_steps')} steps.",
+                f"The run reached its limit of {limit} steps.",
             )
             return "stop"
         self._begin_step(node)
@@ -830,6 +881,16 @@ class RunWalker:
             error = dict(self.chunk.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
             self.failure = (str(error.get("code") or "node_failed"), step.error)
+            # What the failed step wrote before it stopped is half a document: put the project
+            # back to how it was before the step, as a retry of this step would, so no reader
+            # takes the half for the analysis. Every version stays in the revisions.
+            self.session.flush()
+            restore.bring_back(
+                self.session,
+                self.project.id,
+                step,
+                Origin.of_agent(agent_role=step.agent_role, run_id=self.run.id),
+            )
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
         self.run.usage_json = _dumps(self.run_usage)
@@ -973,7 +1034,9 @@ class RunWalker:
         sink.step_id = None
         if failed and self.failure is not None:
             run.error_code, run.error_message = self.failure
-            run.error_stage = run.current_stage
+            # The stage the failing node named (its own), not where the state was left before it.
+            failed_stage = (current.get("error") or {}).get("stage")
+            run.error_stage = str(failed_stage) if failed_stage else run.current_stage
             sink.emit(
                 "error",
                 {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},

@@ -1004,7 +1004,12 @@ class ValidatorOutput(_Narrated):
 
 
 ROUTER_TARGETS = Literal[
-    "planner", "interviewer", "analyst", "requirement_engineer", "backlog_manager"
+    "planner",
+    "persona_generator",
+    "interviewer",
+    "analyst",
+    "requirement_engineer",
+    "backlog_manager",
 ]
 
 

@@ -57,6 +57,17 @@ def test_every_named_id_exists() -> None:
             assert str(item_kind) in item_kinds
 
 
+def _asked_by(node_id: str) -> str | None:
+    """The agent node whose questions an `ask` checkpoint puts to the user: the source of its one
+    incoming edge from an agent."""
+    sources = [
+        str(edge["source"])
+        for edge in wf.edges()
+        if edge["target"] == node_id and wf.nodes()[str(edge["source"])]["kind"] == "agent"
+    ]
+    return sources[0] if len(sources) == 1 else None
+
+
 def test_checkpoint_options_route_and_default_exactly_once() -> None:
     nodes = wf.nodes()
     per_node_targets: dict[str, set[str]] = {node_id: set() for node_id in nodes}
@@ -66,11 +77,15 @@ def test_checkpoint_options_route_and_default_exactly_once() -> None:
 
     for node_id, node in wf.checkpoint_nodes().items():
         if node.get("purpose") == "ask":
-            # A checkpoint that only asks has no option: the run goes on to the next node.
+            # A checkpoint that only asks has no option: the run goes on to the review it asks
+            # before, or back to the agent that asked when an answer changes its proposal.
             assert node["options"] == [], node_id
             leaving = [edge for edge in wf.edges() if edge["source"] == node_id]
-            assert len(leaving) == 1, node_id
-            assert leaving[0]["option"] is None, node_id
+            assert all(edge["option"] is None for edge in leaving), node_id
+            assert 1 <= len(leaving) <= 2, node_id
+            if len(leaving) == 2:
+                # The second edge goes back to the agent that asked, never anywhere else.
+                assert _asked_by(node_id) in {str(edge["target"]) for edge in leaving}, node_id
             continue
         options = {str(option["key"]) for option in node.get("options", [])}
         is_defaults = [option for option in node.get("options", []) if option.get("is_default")]

@@ -30,7 +30,7 @@ from khoailanggraph.platform.db import (
 )
 from khoailanggraph.settings import Settings, get_settings
 from support.api_helpers import REGISTER, TASK
-from support.fake_data import DemoData, _plain
+from support.fake_data import DemoData, _personas, _plain
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -674,3 +674,181 @@ def test_the_answers_about_the_idea_become_a_part_of_the_idea() -> None:
 
     assert state["initial_intent"].endswith("Clarifications from the user:\n- Login: campus")
     assert state["review_briefs"] == {}
+
+
+async def test_a_step_that_fails_takes_back_what_it_half_wrote(client: AsyncClient) -> None:
+    """An analyst that stops after its first raw requirement leaves no half analysis behind: the
+    project is put back to how it was before the step, as a retry of the step would, and the run
+    names the stage of the step that failed."""
+    from khoailanggraph.agents.requirements_engineering import nodes  # noqa: PLC0415
+
+    def fail_after_the_first_write(*_args: Any, **_kwargs: Any) -> None:
+        raise RuntimeError("the step broke after writing")
+
+    thread_id = await _thread(client)
+    with patch.object(nodes, "_supersede_each", fail_after_the_first_write):
+        run = (await _send(client, thread_id, []))["run"]
+    finished = (await client.get(f"{API}/runs/{run['id']}")).json()
+
+    assert finished["status"] == "failed"
+    assert finished["error"]["stage"] == "analysis"
+    items = (
+        await client.get(
+            f"{API}/projects/{finished['project_id']}/items",
+            params={"kind": "raw_requirement", "limit": 200},
+        )
+    ).json()["items"]
+    assert items == [], "the raw requirement the failed step wrote is not left in the project"
+    personas = (
+        await client.get(
+            f"{API}/projects/{finished['project_id']}/items",
+            params={"kind": "persona", "limit": 200},
+        )
+    ).json()["items"]
+    assert personas, "what the steps before it wrote stays"
+
+
+async def test_an_answer_that_changes_the_interviewees_makes_them_again(
+    client: AsyncClient,
+) -> None:
+    """Version 3: an answer about the interviewees that differs from what the persona generator
+    proposed sends it back once, with the answer as its directive. The personas it made before are
+    superseded and the review that follows asks nothing again."""
+    seen_by_the_generator: list[str] = []
+
+    class RecordingData(DemoData):
+        @staticmethod
+        def GeneratorOutputV2(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            seen_by_the_generator.append(user)
+            return _personas(system, user, call_number)
+
+    thread_id = await _thread(client)
+    with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
+        reset_model_cache()
+        run = (await _send(client, thread_id, ["ask_personas"]))["run"]
+        ask = await _pending(client, run["id"])
+        (question,) = [q for q in ask["questions"] if q["key"] == "focus"]
+        other_choice = next(
+            choice["key"]
+            for choice in question["choices"]
+            if choice["key"] not in question["default_answer"]["choice_keys"]
+            and not choice.get("requires_text")
+        )
+        accepted = await _resume(
+            client,
+            run["id"],
+            ask,
+            answers={"focus": {"choice_keys": [other_choice], "text": None, "number": None}},
+        )
+    reset_model_cache()
+
+    assert accepted.status_code == 202
+    finished = (await client.get(f"{API}/runs/{run['id']}")).json()
+    assert finished["status"] == "succeeded", finished["error"]
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    nodes_run = [step["node"] for step in steps["items"]]
+    assert nodes_run.count("persona_generator") == 2
+    assert "<directive>\n\n</directive>" in seen_by_the_generator[0], "nothing to follow at first"
+    assert other_choice in seen_by_the_generator[1], "the second pass reads the answer"
+    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    asks = [item for item in interrupts if item["node"] == "ask_personas"]
+    assert len(asks) == 1, "the answered questions are not asked a second time"
+    project_id = finished["project_id"]
+    personas = (
+        await client.get(
+            f"{API}/projects/{project_id}/items", params={"kind": "persona", "limit": 200}
+        )
+    ).json()["items"]
+    statuses = sorted({persona["review_status"] for persona in personas})
+    assert "superseded" in statuses, "the first interviewees are replaced, not kept beside"
+
+
+async def test_an_answer_that_keeps_the_proposal_goes_straight_to_the_review(
+    client: AsyncClient,
+) -> None:
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["ask_personas"]))["run"]
+    ask = await _pending(client, run["id"])
+    (question,) = [q for q in ask["questions"] if q["key"] == "focus"]
+
+    await _resume(client, run["id"], ask, answers={"focus": question["default_answer"]})
+
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    assert [step["node"] for step in steps["items"]].count("persona_generator") == 1
+
+
+async def test_the_answers_about_the_specification_are_written_into_it_before_the_review(
+    client: AsyncClient,
+) -> None:
+    """Version 3: the questions of the requirement engineer are what its specification left open.
+    The answers, a default one included, go back to it before the review, so the specification and
+    the backlog say the same thing (seen on a real run: the backlog took the answer, the
+    specification kept "the number the user sets", and the validator failed both)."""
+    from support import fake_llm  # noqa: PLC0415
+
+    seen_by_the_engineer: list[str] = []
+    real_engineer = DemoData.EngineerOutput
+
+    class RecordingData(DemoData):
+        @staticmethod
+        def EngineerOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            seen_by_the_engineer.append(user)
+            return real_engineer(system, user, call_number)
+
+    asking = {
+        "prompt": "I wrote the specification. One number is yours to decide.",
+        "options": [],
+        "questions": [
+            {
+                "key": "list_size",
+                "kind": "single_select",
+                "prompt": "How many titles should the short list hold?",
+                "choices": [{"key": "three", "label": "Three"}, {"key": "five", "label": "Five"}],
+                "default_choice_keys": ["three"],
+            }
+        ],
+    }
+    thread_id = await _thread(client)
+    with (
+        patch.dict(fake_llm._REVIEWS, {"EngineerOutput": asking}),
+        patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()),
+    ):
+        reset_model_cache()
+        run = (await _send(client, thread_id, ["ask_spec"]))["run"]
+        ask = await _pending(client, run["id"])
+        assert ask["node"] == "ask_spec"
+        (question,) = ask["questions"]
+        await _resume(client, run["id"], ask, answers={"list_size": question["default_answer"]})
+    reset_model_cache()
+
+    finished = (await client.get(f"{API}/runs/{run['id']}")).json()
+    assert finished["status"] == "succeeded", finished["error"]
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    nodes_run = [step["node"] for step in steps["items"]]
+    first = nodes_run.index("requirement_engineer")
+    assert nodes_run[first : first + 3] == [
+        "requirement_engineer",
+        "ask_spec",
+        "requirement_engineer",
+    ]
+    assert "How many titles should the short list hold? Three" in seen_by_the_engineer[1]
+    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    assert [item["node"] for item in interrupts].count("ask_spec") == 1, "asked once"
+
+
+def test_the_step_limit_grows_with_the_interviewees_the_user_asked_for() -> None:
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    def walker(personas: int, max_steps: int = 80) -> Any:
+        return SimpleNamespace(
+            config={
+                "max_steps": max_steps,
+                "parameters": {"target_personas_num": 3, "max_turns": 6},
+            },
+            state={"personas": [{"key": f"PER-{n}"} for n in range(personas)]},
+        )
+
+    limit = RunWalker._step_limit
+    assert limit(walker(3)) == 80, "the interviewees of the run parameters fit the base limit"
+    assert limit(walker(7)) == 80 + 4 * 14, "each interviewee more brings one interview of steps"
+    assert limit(walker(2, max_steps=40)) == 40, "a lower limit chosen for the run stays"

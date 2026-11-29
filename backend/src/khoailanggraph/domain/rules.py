@@ -268,17 +268,28 @@ def check_link(
 # A quote is one run of words of at most this many characters.
 MAX_QUOTE_LENGTH = 300
 _QUOTABLE_WIDGETS = frozenset({"text", "textarea"})
+# The list fields whose entries are sentences that a test or a review reads: an acceptance
+# criterion is as quotable as the statement it tests, and the validator quotes the criterion it
+# finds wrong. Other lists (keys, goals, evidence records) are not quoted.
+_QUOTABLE_LIST_FIELDS = frozenset({"acceptance_criteria"})
 
 
 def quotable_texts(kind: str, content: Mapping[str, Any]) -> list[str]:
-    """The text of the `text` and `textarea` fields of an item: where a quote may be found."""
+    """Where a quote may be found: the `text` and `textarea` fields of an item, and each entry of
+    its acceptance criteria (an entry that is an object gives each of its text values)."""
     fields = schema_dict(kind)["properties"]
-    return [
-        value
-        for name, field in fields.items()
-        if field.get("x-ui-widget") in _QUOTABLE_WIDGETS
-        and isinstance(value := content.get(name), str)
-    ]
+    texts: list[str] = []
+    for name, field in fields.items():
+        value = content.get(name)
+        if field.get("x-ui-widget") in _QUOTABLE_WIDGETS and isinstance(value, str):
+            texts.append(value)
+        elif name in _QUOTABLE_LIST_FIELDS and isinstance(value, list):
+            for entry in value:
+                if isinstance(entry, str):
+                    texts.append(entry)
+                elif isinstance(entry, dict):
+                    texts.extend(text for text in entry.values() if isinstance(text, str))
+    return texts
 
 
 def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and item they belong to

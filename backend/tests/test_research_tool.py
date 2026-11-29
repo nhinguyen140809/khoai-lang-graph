@@ -200,3 +200,35 @@ def test_tavily_takes_the_domains_the_news_flag_and_the_count_of_a_search() -> N
     assert aimed["exclude_domains"] == ["a.test"]
     assert aimed["topic"] == "news"
     assert aimed["max_results"] == 3
+
+
+def test_tavily_asks_for_the_page_text_and_a_hit_carries_it() -> None:
+    assert research._tavily_body("k", "q", {})["include_raw_content"] == "text"
+    page = "Commuters say they circle the lots.\n\n  " + "They give up and park off campus. " * 40
+    hit = research.tavily_hit(
+        {"title": "T", "url": "https://a.test/x", "content": "Commuters say", "raw_content": page}
+    )
+    assert hit["text"].startswith("Commuters say they circle the lots. They give up")
+    assert len(hit["text"]) > len("Commuters say")
+    bare = research.tavily_hit({"title": "T", "url": "https://a.test/y", "content": "snippet"})
+    assert bare["text"] == "snippet", "without the page text the snippet stays"
+
+
+def test_a_thin_hit_is_read_from_its_page_and_a_refusing_site_keeps_its_snippet() -> None:
+    hits = [
+        {"url": "https://a.test/thin", "text": "one sentence"},
+        {"url": "https://b.test/refuses", "text": "another sentence"},
+        {"url": "https://c.test/full", "text": "x" * 500},
+    ]
+    pages = {"https://a.test/thin": "The whole page. " * 40, "https://b.test/refuses": ""}
+    read: list[str] = []
+
+    def fetch(url: str) -> str:
+        read.append(url)
+        return pages[url]
+
+    out = research.read_thin_pages(hits, fetch)
+
+    assert out[0]["text"].startswith("The whole page.")
+    assert out[1]["text"] == "another sentence"
+    assert sorted(read) == ["https://a.test/thin", "https://b.test/refuses"], "full hits not read"

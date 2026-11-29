@@ -49,6 +49,9 @@ def _tavily_body(api_key: str, query: str, options: Mapping[str, Any]) -> dict[s
         "query": query,
         "search_depth": "basic",
         "max_results": int(options.get("max_results") or _HITS_PER_QUERY),
+        # The page text, not only the snippet: a snippet of a hundred characters holds one
+        # sentence, and the miner can only quote what a document says.
+        "include_raw_content": "text",
     }
     if options.get("allowed_domains"):
         body["include_domains"] = list(options["allowed_domains"])
@@ -112,16 +115,47 @@ def tavily_research_search(
             if not url or url in seen_urls:
                 continue
             seen_urls.add(url)
-            hits.append(
-                {
-                    "title": str(result.get("title", "")),
-                    "url": url,
-                    "publisher": url.removeprefix("https://").split("/")[0],
-                    "year": "",
-                    "text": str(result.get("content", "")),
-                }
-            )
+            hits.append(tavily_hit(result))
+    return read_thin_pages(hits)
+
+
+# How many thin hits of one search are read from their page, at the same time.
+_THIN_PAGES_READ = 6
+
+
+def read_thin_pages(
+    hits: list[dict[str, Any]], fetch: Callable[[str], str] | None = None
+) -> list[dict[str, Any]]:
+    """The hits with a page text where the search gave only a snippet.
+
+    A snippet holds one sentence, and the miner can only quote what a document says. The page of
+    a thin hit is read once, the way the keyless search reads its pages; a site that refuses the
+    request keeps its snippet, and nothing else is tried."""
+    read = fetch or _fetch_page_text
+    thin = [hit for hit in hits if len(str(hit.get("text", ""))) < _MIN_SNIPPET][:_THIN_PAGES_READ]
+    if not thin:
+        return hits
+    with ThreadPoolExecutor(max_workers=len(thin)) as pool:
+        pages = list(pool.map(lambda hit: read(str(hit.get("url", ""))), thin))
+    for hit, page in zip(thin, pages, strict=True):
+        if len(page) > len(str(hit.get("text", ""))):
+            hit["text"] = page
     return hits
+
+
+def tavily_hit(result: Mapping[str, Any]) -> dict[str, Any]:
+    """One Tavily result as a hit: the text of the page when Tavily read it, capped like a fetched
+    page, and the snippet otherwise."""
+    url = str(result.get("url", ""))
+    snippet = str(result.get("content", "") or "")
+    page = " ".join(str(result.get("raw_content") or "").split())[:_PAGE_TEXT_LIMIT]
+    return {
+        "title": str(result.get("title", "")),
+        "url": url,
+        "publisher": url.removeprefix("https://").split("/")[0],
+        "year": "",
+        "text": page if len(page) > len(snippet) else snippet,
+    }
 
 
 def make_research_search(settings: Settings) -> ResearchSearch:

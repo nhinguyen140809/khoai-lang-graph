@@ -14,7 +14,7 @@ the run's routed target, so the edges stay pure functions of the state.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, TypedDict
+from typing import Annotated, Any, NotRequired, TypedDict
 
 
 class ItemRef(TypedDict):
@@ -45,6 +45,9 @@ class CheckpointOutcome(TypedDict):
     feedback: str
     # True when the checkpoint was not in `review_checkpoints` and took its default option.
     automatic: bool
+    # True when an answer of the user differs from the default answer of its question: the user
+    # changed what the agent proposed, and the step that asked acts on it again.
+    changed: NotRequired[bool]
 
 
 class REState(TypedDict):

@@ -120,14 +120,16 @@ A run becomes `failed` when one of these happens. The error code is stored on th
 | Error code | Cause |
 |---|---|
 | `provider_error` | The LLM provider failed, after the retries and the fallback models of the role |
-| `step_limit_exceeded` | The run reached its maximum number of steps |
+| `step_limit_exceeded` | The run reached its maximum number of steps: `max_steps`, plus one interview of steps for every interviewee beyond `target_personas_num` that the user asked for at the review of the personas |
 | `cost_limit_exceeded` | The next LLM call would exceed the cost limit of the run |
 | `budget_exceeded` | The next LLM call would exceed the monthly budget of the user |
 | `timeout` | A node or a tool took longer than its time limit |
 | `item_conflict` | Item updates kept conflicting with another run, see [section 6](#6-runs-at-the-same-time) |
 | `server_restarted` | The API process stopped while the run was in a step, see below |
 
-The rework loop limit does not fail a run: when it is reached, the workflow stops looping and continues forward with the current artifacts.
+The rework loop limit does not fail a run: when it is reached, the workflow stops looping and continues forward with the current artifacts. Both loops are bounded by `max_iterations`: the analyst sends the interviews back for open conflicts at most that many times, then the conflicts go to the review of the analysis with a note; the validator sends the specification back at most that many times, then the run ends `succeeded` with a note that the documents are delivered with the issues of the last report still open. Every loop also keeps the steps that the rest of the run needs within `max_steps`: an interview ends early when the other personas, the analysis and one round of the specification would not fit otherwise, the analyst does not send the interviews back when a round would not fit, and the validator ends the run with its verdict when another round would not fit, so a long run ends with a verdict instead of failing with `step_limit_exceeded`. The rework after a failed validation is told the issues of high and medium severity; the remarks of low severity are counted, so that the round fixes what blocks the build instead of rewriting the document around every remark.
+
+Output of an agent that breaks an integrity rule in a part that can be left out does not fail the step either: a link to a key that no item has, a quote that is not the words of the item it quotes, a document that no search returned, and an evidence quote that a persona retyped are dropped or replaced by the stored words, and the step writes a note that says what was left out. A step that fails for another reason takes back what it wrote before it stopped, as a retry of that step would, so no half document stays in the project.
 
 ### Cancellation
 

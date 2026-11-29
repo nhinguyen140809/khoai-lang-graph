@@ -124,6 +124,7 @@ def route_after_intent_router(state: REState) -> str:
     target = str(state.get("routed_target", ""))
     allowed = {
         "planner",
+        "persona_generator",
         "interviewer",
         "analyst",
         "requirement_engineer",
@@ -160,9 +161,35 @@ def _route_after_ask(review_node: str) -> Callable[[REState], str]:
     return route
 
 
-route_after_ask_personas = _route_after_ask("checkpoint_personas")
+def route_after_ask_personas(state: REState) -> str:
+    """`ask_personas → {checkpoint_personas, persona_generator}`: answers that change what the
+    persona generator proposed send it back to make the interviewees again, once; the review of
+    the personas follows. Answers that keep its proposal go straight on to the review."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] == "ask_personas":
+            return "persona_generator" if outcome.get("changed") else "checkpoint_personas"
+    return "checkpoint_personas"
+
+
 route_after_ask_analysis = _route_after_ask("checkpoint_analysis")
-route_after_ask_spec = _route_after_ask("checkpoint_spec")
+
+
+def route_after_ask_spec(state: REState) -> str:
+    """`ask_spec → {checkpoint_spec, requirement_engineer}`: the questions of the requirement
+    engineer are decisions its specification left open, so the answers, a default one included, go
+    back to it to be written into the specification before the review; it asks nothing again, so
+    the edge back is taken once. Without answers the review follows."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] == "ask_spec":
+            answered = not outcome.get("automatic") and bool(outcome.get("feedback"))
+            return "requirement_engineer" if answered else "checkpoint_spec"
+    return "checkpoint_spec"
+
+
 route_after_ask_message = _route_after_ask("intent_router")
 
 

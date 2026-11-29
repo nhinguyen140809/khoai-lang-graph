@@ -195,11 +195,18 @@ def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
         for item in sink.read_items(str(ref["artifact_id"]))
         if str(item["content"].get("status")) == "open"
     ]
-    return "\n".join(
+    blocking = [item for item in issues if item["content"].get("severity") != "low"]
+    lines = [
         f"- [{item['content'].get('category')}] {item['content'].get('title')}: "
         f"{item['content'].get('description')}"
-        for item in issues
-    )
+        for item in blocking
+    ]
+    minor = len(issues) - len(blocking)
+    if minor:
+        # A rework that is handed every remark rewrites the document around them and grows it;
+        # the remarks of low severity are counted, so the rework fixes what blocks the build.
+        lines.append(f"- and {minor} minor remark(s) of low severity, which this round may leave.")
+    return "\n".join(lines)
 
 
 def _instruction(*parts: str) -> str:
@@ -369,7 +376,12 @@ def safe_node(fn: NodeFn) -> NodeFn:
                 "error": {
                     "code": exc.code if isinstance(exc, RunLimitError) else "node_failed",
                     "message": f"{fn.__name__}: {exc}",
-                    "stage": str(state.get("current_stage", "")),
+                    # The stage of the node that failed, not the one the state was left at by the
+                    # node before it (an analyst that fails is not a failed interview).
+                    "stage": str(
+                        definition_nodes().get(fn.__name__.removesuffix("_node"), {}).get("stage")
+                        or state.get("current_stage", "")
+                    ),
                 },
                 "status": "failed",
             }
@@ -522,7 +534,16 @@ def _quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None
     return reference.source_quote, reference.target_quote
 
 
-def _required_quote(
+def _report_dropped(sink: ArtifactSink, text: str, **fields: object) -> None:
+    """Tell the run log, and the user, that part of an agent's output was not kept.
+
+    A link or a quote that does not hold is dropped instead of failing the step: the rest of the
+    output is still good, and the reader sees what was left out instead of a run that stopped."""
+    logger.warning("agent output dropped", note=text, **fields)
+    sink.add_notes([{"kind": "finding", "text": text}])
+
+
+def _held_quote(
     sink: ArtifactSink,
     side: str,
     quote: str | None,
@@ -530,11 +551,12 @@ def _required_quote(
     link_type: str,
     item_id: str,
 ) -> str | None:
-    """A quote that the quote rules accept; one that does not fails the node.
+    """The quote when the quote rules accept it; None, reported, when they do not.
 
-    A quote must be copied word for word from a text field of the item it quotes. An evidence link
-    whose words drifted says less than it appears to, so it is refused the same way a persona that
-    alters its evidence is refused: the run stops instead of keeping a link nobody can check.
+    A quote must be copied word for word from a text field of the item it quotes. A quote that
+    drifted, or that copies the words of another item (an analyzed requirement that quotes the
+    interview instead of the raw requirement it is derived from), says less than it appears to, so
+    it is not kept. The link itself is kept: it is the trace, and the quote only narrows it.
     """
     if quote is None:
         return None
@@ -547,13 +569,18 @@ def _required_quote(
         kind=item["kind"],
         content=item["content"],
     )
-    if violations:
-        msg = (
-            f"the {side} quote of {link_type} is not the words of {item['key']}: "
-            f"{violations[0].message}"
-        )
-        raise ValueError(msg)
-    return quote
+    if not violations:
+        return quote
+    _report_dropped(
+        sink,
+        f"A {link_type} link to {item['key']} is kept without its {side} quote, "
+        f'because the words were not found in {item["key"]}: "{quote[:80]}".',
+        link_type=link_type,
+        side=side,
+        item=str(item["key"]),
+        violation=violations[0].message,
+    )
+    return None
 
 
 def _link_each(
@@ -563,19 +590,36 @@ def _link_each(
     known: Known,
     references: Sequence[LinkRef | MessageLink],
 ) -> None:
-    """One link of `link_type` per referenced key, with the words it quotes; an unknown key
-    fails loudly."""
+    """One link of `link_type` per referenced key, with the words it quotes. A key the step does
+    not know is dropped and reported, and so is a quote that does not hold."""
     for reference in references:
-        target = _must_find(known, _key_of(reference))
+        key = _key_of(reference)
+        target = known.get(key)
+        if target is None:
+            _report_dropped(
+                sink,
+                f"A {link_type} link to {key} was left out: no item has that key.",
+                link_type=link_type,
+                key=key,
+            )
+            continue
+        if str(target["item_id"]) == str(source_id):
+            _report_dropped(
+                sink,
+                f"A {link_type} link from {key} to itself was left out.",
+                link_type=link_type,
+                key=key,
+            )
+            continue
         source_quote, target_quote = _quotes_of(reference)
         sink.add_link(
             source_id=source_id,
             target_id=target["item_id"],
             link_type=link_type,
-            source_quote=_required_quote(
+            source_quote=_held_quote(
                 sink, "source", source_quote, link_type=link_type, item_id=source_id
             ),
-            target_quote=_required_quote(
+            target_quote=_held_quote(
                 sink, "target", target_quote, link_type=link_type, item_id=target["item_id"]
             ),
         )
@@ -612,6 +656,11 @@ def _supersede_each(
         replaced = current.get(key)
         if replaced is None:
             logger.warning("supersedes a key that is not in the artifact", key=key)
+            continue
+        if str(replaced["item_id"]) == str(source_id):
+            # A draft that keeps the key of the item it says it replaces was written as a new
+            # version of that item: it replaces nothing, and an item cannot replace itself.
+            logger.warning("supersedes its own key; written as a new version instead", key=key)
             continue
         sink.add_link(source_id=source_id, target_id=replaced["item_id"], link_type="supersedes")
         sink.mark_item_superseded(replaced["item_id"])
@@ -782,6 +831,31 @@ def _search_for_corpus(
     )
 
 
+# How much of each hit the curation step reads: enough to judge whether stakeholders speak in it.
+CURATION_PREVIEW_CHARS = 1200
+
+# The shortest text a document must hold for the miner to find voices in it: a search snippet of a
+# page the search could not read is one sentence, and three such were a whole corpus on real runs.
+READABLE_DOCUMENT_CHARS = 400
+
+
+def _readable_first(
+    sink: ArtifactSink, found: list[dict[str, Any]], wanted: int
+) -> list[dict[str, Any]]:
+    """The hits the curation may choose from: those with a text to mine, when there are enough of
+    them for the corpus; otherwise every hit, so that a thin search still gives a corpus."""
+    readable = [hit for hit in found if len(str(hit.get("text", ""))) >= READABLE_DOCUMENT_CHARS]
+    if len(readable) < max(1, wanted) or len(readable) == len(found):
+        return found
+    _report_dropped(
+        sink,
+        f"{len(found) - len(readable)} search result(s) held only a snippet (the site did not let "
+        "the search read the page) and were left out of the choice of documents.",
+        kept=len(readable),
+    )
+    return readable
+
+
 @safe_node
 def corpus_builder_node(
     state: REState,
@@ -816,9 +890,23 @@ def corpus_builder_node(
         # The agent searched for nothing (a model that never calls the tool): fall back to the
         # queries that the plan itself suggests, so that a run still has documents to choose from.
         found = search(research_queries(topics, stakeholder_types, state["initial_intent"]))
+    found = _readable_first(sink, found, int(cfg.parameters.target_sources_num) - len(uploaded))
     hits = [*uploaded, *found]
     known_urls = {str(hit.get("url", "")) for hit in hits}
-    hits_lines = "\n".join(json.dumps(hit, ensure_ascii=False) for hit in hits) or "(no hits)"
+    # The text of each page as the search read it. The curation step reads a preview of every hit,
+    # so that eighty pages fit one prompt; the source keeps the whole text, taken from the hit and
+    # never from what the model copied, so the miner reads the document and not a retyped piece.
+    page_text = {str(hit.get("url", "")): str(hit.get("text", "") or "") for hit in hits}
+    hits_lines = (
+        "\n".join(
+            json.dumps(
+                {**hit, "text": str(hit.get("text", "") or "")[:CURATION_PREVIEW_CHARS]},
+                ensure_ascii=False,
+            )
+            for hit in hits
+        )
+        or "(no hits)"
+    )
 
     draft: CorpusBuilderOutput = _invoke(
         "corpus_builder",
@@ -834,8 +922,15 @@ def corpus_builder_node(
     )
     outside = [source.url for source in draft.sources if source.url not in known_urls]
     if outside:
-        msg = f"corpus builder selected invented documents: {outside}"
-        raise ValueError(msg)
+        # A document that no search returned and no member uploaded is never kept: it is dropped
+        # and reported, and the real ones the model chose stay (the fallback below takes over when
+        # none is left).
+        draft.sources = [source for source in draft.sources if source.url in known_urls]
+        _report_dropped(
+            sink,
+            f"{len(outside)} document(s) that no search returned were left out of the corpus.",
+            urls=outside,
+        )
 
     if not draft.sources and hits:
         # The model kept nothing although the search answered (seen on thin
@@ -883,6 +978,8 @@ def corpus_builder_node(
     sources: list[ItemRefDict] = []
     for source in draft.sources:
         content = source.model_dump(mode="json", exclude={"ref"})
+        if len(page_text.get(source.url, "")) > len(str(content.get("text") or "")):
+            content["text"] = page_text[source.url]
         content["origin"] = (
             "upload" if str(content.get("url", "")).startswith("upload://") else "web"
         )
@@ -1056,7 +1153,7 @@ def stakeholder_miner_node(
                 source_id=item["item_id"],
                 target_id=record["item_id"],
                 link_type="evidenced_by",
-                target_quote=_required_quote(
+                target_quote=_held_quote(
                     sink,
                     "target",
                     str(mined.evidence),
@@ -1136,6 +1233,73 @@ def _check_persona_grounding(
             raise ValueError(msg)
 
 
+def _write_catalog(
+    sink: ArtifactSink, project_id: str, catalog_content: dict[str, object], summary: str
+) -> ArtifactRef:
+    """The persona catalog with the new interviewees: created on a first pass. On a later one the
+    new set replaces the old, whose personas are superseded, so their interviews stay readable but
+    are not continued."""
+    existing = sink.read_artifact(project_id, "persona_catalog")
+    if existing is None:
+        catalog = sink.create_artifact(
+            project_id,
+            "persona_catalog",
+            title="Persona catalog",
+            content=catalog_content,
+            summary=summary,
+        )
+    else:
+        catalog = sink.update_artifact_content(str(existing["artifact_id"]), catalog_content)
+        sink.set_artifact_summary(str(existing["artifact_id"]), summary)
+        for old in live_items(sink, existing):
+            if old["kind"] == "persona":
+                sink.mark_item_superseded(str(old["item_id"]))
+    return catalog
+
+
+def _restore_evidence(
+    sink: ArtifactSink, persona: Any, entry: Any, known_observations: dict[str, ItemRecord]
+) -> None:
+    """The evidence of a known observation is its mined record: a quote or a source the model
+    retyped is replaced by the record's own words, and reported, instead of failing the run."""
+    content = cast("dict[str, Any]", known_observations[entry.observation]["content"])
+    if entry.quote == str(content["evidence"]) and entry.source == str(content["source"]):
+        return
+    _report_dropped(
+        sink,
+        f"The evidence that {getattr(persona, 'name', 'a persona')} cites from "
+        f"{entry.observation} was retyped; the words of {entry.observation} are kept.",
+        observation=str(entry.observation),
+    )
+    entry.quote = str(content["evidence"])
+    entry.source = str(content["source"])
+
+
+# The most interviewees one run makes, also when the user asks for more than the run parameters.
+MAX_PERSONAS = 10
+
+
+def _ask_once(draft: Any, answered: str) -> None:
+    """A step the user has already answered asks nothing again: the review that follows it has no
+    question, so the walk back from its `ask` checkpoint is taken once."""
+    review_brief = getattr(draft, "review", None)
+    if answered and review_brief is not None:
+        review_brief.questions = []
+
+
+def _persona_directive(state: REState, config: Mapping[str, Any]) -> str:
+    """What the user asked of the interviewees: the answers to the questions about them and the
+    words of their review, and the instruction of the intent router when it sent a request here.
+    Empty on a first pass, when the user has not seen any interviewee yet."""
+    routed = ""
+    directives = state["rework_directives"]
+    if directives:
+        latest = _directive_sink(config).read_directive(directives[-1])
+        if latest is not None and latest["target_node"] == "persona_generator":
+            routed = str(latest["instruction"])
+    return _instruction(_decisions_of(state, "checkpoint_personas"), routed)
+
+
 def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]:
     """The stakeholder types of `values` that the plan names, written as the plan writes them.
 
@@ -1169,6 +1333,7 @@ def persona_generator_node(
     cfg = _run_config(state)
     sink = _sink(config or {})
     plan_record, _topics, _stakeholder_types = _plan_terms(sink, state)
+    directive = _persona_directive(state, config or {})
 
     observation_records: list[ItemRecord] = [
         sink.read_item(reference["item_id"]) for reference in state.get("observations", [])
@@ -1196,8 +1361,17 @@ def persona_generator_node(
             "observations": observations_lines,
             "aspects": aspect_lines(aspects),
             "target_personas_num": str(cfg.parameters.target_personas_num),
+            "directive": directive,
         },
     )
+    _ask_once(draft, directive)
+    if len(draft.personas) > MAX_PERSONAS:
+        _report_dropped(
+            sink,
+            f"{len(draft.personas) - MAX_PERSONAS} interviewee(s) beyond the most a run interviews "
+            f"({MAX_PERSONAS}) were left out.",
+        )
+        draft.personas = draft.personas[:MAX_PERSONAS]
 
     if plan_record is not None:
         plan_content = cast("dict[str, list[str]]", plan_record["content"])
@@ -1209,21 +1383,15 @@ def persona_generator_node(
         allowed = []
     _check_groups(draft, known_observations)
 
-    catalog = sink.create_artifact(
-        state["project_id"],
-        "persona_catalog",
-        title="Persona catalog",
-        content={
-            "selection_rationale": draft.selection_rationale,
-            "stakeholder_groups": [
-                group.model_dump(mode="json", exclude={"ref"}) for group in draft.stakeholder_groups
-            ],
-            "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
-        },
-        summary=(
-            f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations"
-        ),
-    )
+    catalog_content: dict[str, object] = {
+        "selection_rationale": draft.selection_rationale,
+        "stakeholder_groups": [
+            group.model_dump(mode="json", exclude={"ref"}) for group in draft.stakeholder_groups
+        ],
+        "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
+    }
+    summary = f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations"
+    catalog = _write_catalog(sink, str(state["project_id"]), catalog_content, summary)
     personas: list[ItemRefDict] = []
     for persona_draft in draft.personas:
         # The generator sometimes cites a key it invented (INTENT-001) or alters
@@ -1240,6 +1408,7 @@ def persona_generator_node(
                     observation=str(entry.observation),
                 )
                 continue
+            _restore_evidence(sink, persona_draft, entry, known_observations)
             kept_evidence.append(entry)
         persona_draft.evidence = kept_evidence
         persona_draft.grounded_in = [
@@ -1372,17 +1541,19 @@ def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
     return [str(topic) for topic in topics]
 
 
-def _ask_interviewer(
+def _ask_interviewer(  # noqa: PLR0913 - the state, the config, the persona, the turns and two flags
     state: REState,
     config: RunnableConfig | Mapping[str, Any],
     persona: ItemRecord,
     messages: list[ItemRecord],
     *,
     limit_reached: bool,
+    not_yet: str = "",
 ) -> InterviewerTurnOutput:
     """One turn of the interviewer: the next question, or the stop with the summary of the
     interview. With `limit_reached` the turn limit ended the interview: the interviewer writes
-    the summary and asks nothing."""
+    the summary and asks nothing. `not_yet` refuses a stop that came too early, with what the
+    plan still lacks, so that the interviewer asks on."""
     cfg = _run_config(state)
     sink = _sink(config)
     plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
@@ -1411,6 +1582,7 @@ def _ask_interviewer(
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_personas"),
                 _directive_for(state, config, "checkpoint_analysis"),
+                not_yet,
             ),
             "open_assumptions": open_assumptions_lines(sink, state),
         },
@@ -1511,7 +1683,9 @@ def interviewer_node(
         state = _merged(state, cursor)
 
     while True:
-        if orchestrator.exceeded_max_turns(state, turns_per_persona=cfg.parameters.max_turns):
+        if orchestrator.exceeded_max_turns(
+            state, turns_per_persona=cfg.parameters.max_turns
+        ) or _interview_budget_spent(state, runnable_config):
             persona = orchestrator.active_persona(state, sink)
             transcript, messages = _transcript_of(state, sink, persona)
             last = _ask_interviewer(state, runnable_config, persona, messages, limit_reached=True)
@@ -1591,6 +1765,31 @@ def interviewer_node(
                 f"persona {persona['key']} llm_stop={turn.stop} final_stop={stop}",
             )
 
+        if stop:
+            missing = (
+                ""
+                if _interview_budget_spent(state, runnable_config)
+                else _too_early_to_stop(state, sink, messages, turn, cfg.parameters.max_turns)
+            )
+            if missing:
+                # The interviewer stopped before the plan was covered and before the shortest
+                # interview: it is asked once more, told what is missing, and its answer stands.
+                turn = _ask_interviewer(
+                    state,
+                    runnable_config,
+                    persona,
+                    messages,
+                    limit_reached=False,
+                    not_yet=missing,
+                )
+                stop = bool(turn.stop)
+                logger.info(
+                    "early interview stop refused",
+                    persona=str(persona["key"]),
+                    turn=turn_no,
+                    stopped_again=stop,
+                )
+
         _record_what_the_last_answer_gave(sink, messages, turn)
         if stop:
             closed = _close_interview(
@@ -1630,6 +1829,40 @@ def interviewer_node(
             "interview_transcripts": _merge_transcripts(state, transcript),
             "current_stage": "interviewing",
         }
+
+
+# The shortest interview the interviewer may end on its own while the plan still lacks data: one
+# answer is a reaction, not an interview. The turn limit of the run caps it.
+MIN_INTERVIEW_TURNS = 3
+
+
+def _too_early_to_stop(
+    state: REState,
+    sink: ArtifactSink,
+    messages: Sequence[ItemRecord],
+    turn: InterviewerTurnOutput,
+    max_turns: int,
+) -> str:
+    """Why a stop of the interviewer comes too early, as an instruction, or empty when it may stop.
+
+    A stop is refused while this persona has answered fewer than the shortest interview and the
+    plan still lacks data; the rule is in code because the prompt's "the topics this persona can
+    speak to" let an interviewer end after a single answer (seen on real runs)."""
+    answered = sum(
+        1 for message in messages if message["content"].get("speaker") != INTERVIEWER_KEY
+    )
+    if answered >= min(MIN_INTERVIEW_TURNS, max_turns):
+        return ""
+    coverage = _coverage_of(data_items_of(state, sink), messages, turn.covered_by_last_answer)
+    lacking = [str(entry["data"]) for entry in coverage if not entry["covered"]]
+    if not lacking:
+        return ""
+    listed = "\n".join(f"- {item}" for item in lacking[:8])
+    return (
+        f"Do not stop yet: this persona has answered {answered} question(s), and the plan still "
+        f"lacks this data. Ask the next question about the item this persona is most likely to "
+        f"know.\n{listed}"
+    )
 
 
 def plan_data_items(plan: Mapping[str, Any] | None) -> list[str]:
@@ -2219,13 +2452,73 @@ def analyst_node(
         for issue in analysis.conflicts
         if issue.status == "open" and not issue.proposed_resolutions
     ]
+    needs_interviews = bool(unresolved) and _may_rework(
+        sink, state, runnable_config, len(unresolved), cfg.parameters.max_iterations
+    )
     _tell_user(sink, analysis)
     return {
         **refs,
-        "response_analyst_status": "needs_interviews" if unresolved else "ok",
+        "response_analyst_status": "needs_interviews" if needs_interviews else "ok",
         "current_stage": "analysis",
         **_review_for(state, "checkpoint_analysis", analysis),
     }
+
+
+# The steps the run keeps for what follows the interviews: the analyst, its questions and review,
+# and one round of the specification (see SPEC_ROUND_STEPS).
+AFTER_INTERVIEW_STEPS = 10
+
+
+def _steps_left(config: Mapping[str, Any]) -> int | None:
+    """The steps the run may still take, None when no limit is known (a run outside the API)."""
+    steps_left = _configurable(config).get("steps_left")
+    return None if steps_left is None else int(steps_left())
+
+
+def _interview_budget_spent(state: REState, config: Mapping[str, Any]) -> bool:
+    """Whether the interview of this persona must end now so that the others, the analysis and the
+    specification still fit in the steps of the run: each persona still to come keeps one turn."""
+    left = _steps_left(config)
+    if left is None:
+        return False
+    still_to_come = len(state["personas"]) - int(state["active_persona_index"]) - 1
+    return left < AFTER_INTERVIEW_STEPS + 2 * max(0, still_to_come) + 2
+
+
+def _may_rework(
+    sink: ArtifactSink, state: REState, config: Mapping[str, Any], open_count: int, limit: int
+) -> bool:
+    """Whether open conflicts may send the interviews back once more. When the run has held them
+    again as often as it allows, the conflicts go to the review of the analysis instead, and the
+    user is told (runtime.md §7: a loop limit does not fail a run, it goes on with what it has)."""
+    reworks = _elicitation_reworks(state, config)
+    left = _steps_left(config)
+    # One more round asks every persona at least once and then runs the analysis again.
+    room = left is None or left >= AFTER_INTERVIEW_STEPS + 2 * len(state["personas"]) + 2
+    if reworks < limit and room:
+        return True
+    _report_dropped(
+        sink,
+        f"{open_count} conflict(s) are still open after {reworks} more round(s) of interviews; "
+        "they go to the review of the analysis.",
+        reworks=reworks,
+    )
+    return False
+
+
+def _elicitation_reworks(state: REState, config: Mapping[str, Any]) -> int:
+    """How many times this run sent the interviews back for open issues of the analysis."""
+    sink = _directive_sink(config)
+    count = 0
+    for directive_id in state["rework_directives"]:
+        record = sink.read_directive(directive_id)
+        if (
+            record is not None
+            and record["kind"] == "rework"
+            and record["target_node"] == "interviewer"
+        ):
+            count += 1
+    return count
 
 
 def _rework_items(
@@ -2528,6 +2821,7 @@ def requirement_engineer_node(
     )
 
     _normalize_engineer_quality(draft)
+    _ask_once(draft, _decisions_of(state, "checkpoint_spec"))
 
     # Gate point 2/3 — spec_type_priority_review: the bounded decision layer
     # (Jev/mock via DECISION_PROVIDER, off by default) reviews every
@@ -2842,6 +3136,42 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
     return issues
 
 
+# The steps of one more round after a failed validation: the requirement engineer, its questions,
+# the review of the specification, the backlog manager and the validator; the review of the
+# specification may send the engineer back once more.
+SPEC_ROUND_STEPS = 7
+
+
+def _room_for_a_round(config: Mapping[str, Any]) -> bool:
+    """Whether the run can still take a whole round of rework within its step limit."""
+    steps_left = _configurable(config).get("steps_left")
+    return steps_left is None or int(steps_left()) >= SPEC_ROUND_STEPS
+
+
+def _specification_for_validation(record: ArtifactRecord | None, items: list[ItemRecord]) -> str:
+    """The specification as the validator reads it: its frame first (purpose, scope and the
+    definitions of its terms), then its requirements.
+
+    The frame is content of the artifact, not an item, so the prompt views of the items alone never
+    showed the validator a definition it was asked to check every term against."""
+    if not items:
+        return "(none)"
+    lines = []
+    if record is not None:
+        content = cast("dict[str, Any]", record["content"])
+        frame: dict[str, object] = {
+            "key": "frame",
+            **{
+                field: content[field]
+                for field in ("purpose", "scope", "out_of_scope", "definitions")
+                if field in content
+            },
+        }
+        lines.append(json.dumps(frame, ensure_ascii=False))
+    lines.append(prompt_views(items))
+    return "\n".join(lines)
+
+
 @safe_node
 def validator_node(
     state: REState,
@@ -2851,9 +3181,8 @@ def validator_node(
     sink = _sink(config or {})
     runnable_config = config or {}
 
-    spec_items = live_items(
-        sink, sink.read_artifact(state["project_id"], "requirement_specification")
-    )
+    spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
+    spec_items = live_items(sink, spec_record)
     backlog_items = live_items(sink, sink.read_artifact(state["project_id"], "product_backlog"))
     analysis_items: list[ItemRecord] = []
     analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
@@ -2873,7 +3202,7 @@ def validator_node(
         ValidatorOutput,
         {
             "output_language": _language(cfg),
-            "specification": prompt_views(spec_items) if spec_items else "(none)",
+            "specification": _specification_for_validation(spec_record, spec_items),
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
             "iteration": str(iteration),
@@ -3014,10 +3343,25 @@ def validator_node(
     if final_status == "pass":
         updates["status"] = "succeeded"
         updates["current_stage"] = "done"
-    elif iteration >= cfg.parameters.max_iterations:
-        # §2.1: the guard ends a still-failing run quietly, without failing it.
+    elif iteration >= cfg.parameters.max_iterations or not _room_for_a_round(runnable_config):
+        # §2.1: the guard ends a still-failing run without failing it, and says so: the documents
+        # are delivered with the issues of this report still open, which the reader must know. It
+        # also ends it when the steps left cannot hold one more round, so that a long run ends
+        # with this verdict instead of failing at its step limit on the way to the next one.
         updates["status"] = "succeeded"
         updates["current_stage"] = "done"
+        sink.add_notes(
+            [
+                {
+                    "kind": "finding",
+                    "text": (
+                        f"Delivered with open issues: the validation did not pass after "
+                        f"{iteration} round(s), and {len(draft.issues)} issue(s) of the last "
+                        "report are still open."
+                    ),
+                }
+            ]
+        )
     else:
         updates["current_stage"] = "validation"
     _tell_user(sink, draft)
@@ -3166,6 +3510,7 @@ TRANSCRIPT_TAIL = 8
 # The steps that can start a walk, in the order of the work, each with what it needs to read.
 _WORK_ORDER = (
     ("planner", None),
+    ("persona_generator", "observations"),
     ("interviewer", "personas"),
     ("analyst", "interview_transcripts"),
     ("requirement_engineer", "analyzed_requirements"),
@@ -3177,13 +3522,16 @@ def _reachable_target(target: str, state: REState) -> str:
     """The step the router sends the message to: the one it chose when the project holds what that
     step reads, and otherwise the step that makes what is missing, the earliest one first. A new
     project holds nothing, so any choice leads to the planner."""
-    names = [name for name, _needs in _WORK_ORDER]
+    # The persona generator is a step of the chain only for a message about the interviewees: a
+    # later step reads the personas, not the research that made them.
+    order = [step for step in _WORK_ORDER if step[0] != "persona_generator" or target == step[0]]
+    names = [name for name, _needs in order]
     if target not in names:
         return target
     for index in range(1, names.index(target) + 1):
-        needs = _WORK_ORDER[index][1]
+        needs = order[index][1]
         if needs is not None and not state.get(needs):
-            return _WORK_ORDER[index - 1][0]
+            return order[index - 1][0]
     return target
 
 

@@ -25,6 +25,8 @@ Why the definition exists, and which data it governs, is in [Data shape: workflo
 |---|---|
 | [`definition.schema.json`](definition.schema.json) | JSON Schema that every definition file follows: the parts of a definition and the fields of each part. It is the template for a new workflow or a new version |
 | [`requirements_engineering.v1.json`](requirements_engineering.v1.json) | Version 1 of the requirements engineering workflow, complete |
+| [`requirements_engineering.v2.json`](requirements_engineering.v2.json) | Version 2: the research stage (corpus builder, stakeholder miner) before the persona generator |
+| [`requirements_engineering.v3.json`](requirements_engineering.v3.json) | Version 3, the current one: the user can change the interviewees, see [Version 3](#3a-version-3) |
 | [`acts.catalog.json`](acts.catalog.json) | The acts that a client can show around the face of an agent while it works, each with a key, a title and a description. A stage and a tool name acts by key in their `acts`. The catalog is the list of keys; how an act looks is the business of the client |
 | [`assistance.v1.json`](assistance.v1.json) | The workflow that answers a message about the app and not about the requirements work: one agent, `assistant`, in one stage, with the reads it may make declared in `tools` (the same fields as the tools below, so a client shows a use of one as it shows a use of any tool) and `max_reads` in its run parameters, which says how many reads one message may make. It has no artifact kinds, item kinds or link types, so the schema does not ask for any |
 | [`commands.catalog.json`](commands.catalog.json) | The commands that the assistant may ask a client to run once it has answered a message, each with a key, a title, a description for the model and `needs`, which says what the server checks before the command leaves: nothing (`none`), a document of the project (`artifact`), an item of the project (`item`) or a review that waits (`review`). The catalog is the list of keys; what a command does is the business of the client |
@@ -93,6 +95,19 @@ An abridged example, the node `checkpoint_analysis` and the edges that leave it:
 }
 ```
 
+## 3a. Version 3
+
+Version 3 keeps every part of version 2 and adds three edges and three prompt versions, so that what the user answers reaches the step it decides:
+
+| Change | Why |
+|---|---|
+| Edge `ask_personas → persona_generator`, taken when an answer differs from the default answer the persona generator proposed | In version 2 the answers to the questions about the interviewees reached only the interviewer, which cannot make a persona, so an answer such as "add interviewees for the types no document covers" changed nothing |
+| Edge `ask_spec → requirement_engineer`, taken when the user answered the questions about the specification, a default answer included | The questions of the requirement engineer are the decisions its specification left open. In version 2 the answers reached only the backlog manager, so the backlog took the answer while the specification kept the open wording, and the validator failed the two for disagreeing |
+| Edge `intent_router → persona_generator` | A request at the review of the personas ("something else") went to the intent router, whose targets had no step that makes personas |
+| `persona_generator` prompt 4, with a `directive` input | The persona generator read no instruction at all; on a second pass it follows the directive. Like the requirement engineer, a step that the user has answered asks no question again, so each edge back is taken once |
+| `intent_router` prompt 3 | Knows the new target, and routes a message about who is interviewed to it |
+| `analyst` prompt 3 | The quote of a `derived_from` link is copied from the statement of the raw requirement, not from the interview; quoting the interview was the most frequent rejected quote on real runs |
+
 ## 4. Rules a JSON Schema cannot express
 
 These rules relate parts of one definition to each other, or a definition to the content schemas. A test of the backend checks them for every definition version.
@@ -106,7 +121,7 @@ These rules relate parts of one definition to each other, or a definition to the
 | Value sources | Every `x-value-from` in the content schemas that the definition uses names an artifact kind whose `per_project` is `one`, and a field of its content schema that is a list of strings |
 | Value lists | Keys of the lists and of the values inside each list are unique. Every `x-value-list` in the content schemas that the definition uses names one of its lists |
 | Roles in use | Every agent role is the role of at least one agent node |
-| Options and edges | Every option of a review checkpoint leads along exactly one edge of that checkpoint, every edge leaving it names one of its options, and it has exactly one default option. An `ask` checkpoint has no option: one edge leaves it, with no option, and the user answers its questions only |
+| Options and edges | Every option of a review checkpoint leads along exactly one edge of that checkpoint, every edge leaving it names one of its options, and it has exactly one default option. An `ask` checkpoint has no option: the user answers its questions only. One edge leaves it, with no option, to the node that follows; a second edge, also with no option, may go back to the agent whose questions it asks, taken when an answer changes what the agent proposed (version 3: `ask_personas → persona_generator`) |
 | Purpose | A checkpoint has `purpose` `review` (documents under review, no question of the agent; the default) or `ask` (questions of the agent, no document under review). An `ask` may name the review that follows it in `asks_before`; the questions are then those that the agent wrote for that review. Without it, the questions are those that the agent of the step before the checkpoint wrote: `checkpoint_plan` asks the few questions the planner chose from the idea of the product, and the run returns to the planner to write the plan from the answers. `ask_message` asks the questions that the intent router chose when a message is too unclear to act on, and the run returns to the router, which reads the message with the answers. |
 | Questions | A checkpoint has at least one option, one question, or `agent_questions` set. Question keys are unique in the checkpoint. A `single_select` or `multi_select` question has at least two choices, and a question of another type has none. `min_selected` and `max_selected` are set only on `multi_select`, with `min_selected <= max_selected <=` the number of choices when both are set. `default_answer` is null only for a question that is not required; otherwise it is a valid answer to the question, and it never contains a choice that requires text |
 | Known acts | Every key in the `acts` of a stage or a tool is the key of an act in [`acts.catalog.json`](acts.catalog.json). Keys of the acts in the catalog are unique. A stage that is `internal` names no act. The acts of a tool run in place of the acts of its stage while a use of the tool runs |

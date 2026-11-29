@@ -58,6 +58,12 @@ def summary_lines(items: list[ItemRecord], fields: tuple[str, ...]) -> str:
     return "\n".join(lines)
 
 
+def _message_number(item: ItemRecord) -> int:
+    """The position a message key names (`PER-001#12` is 12); 0 for a key without one."""
+    _, _, number = str(item["key"]).rpartition("#")
+    return int(number) if number.isdigit() else 0
+
+
 def transcript_lines(
     persona_key: str,
     items: list[ItemRecord],
@@ -69,8 +75,11 @@ def transcript_lines(
     `participants` (the transcript's list); without it the persona's key is the
     persona and anything else is the interviewer.
 
-    A message key is its persona's key, `#` and the position, such as
-    `PER-001#4` — the form analyst.v1 expects.
+    Each line carries the key the message is stored under, such as `PER-001#4`,
+    so that a model that cites a line names the message it read. The order is
+    the number of the key: sorting the keys as text put `#10` before `#2`, and
+    numbering the lines from one gave the tail of a long interview the keys of
+    its first messages.
     """
     roles = {str(p["key"]): str(p["role"]) for p in participants or []}
 
@@ -79,7 +88,6 @@ def transcript_lines(
         return roles.get(key, "persona" if key == persona_key else "interviewer")
 
     return [
-        f"{persona_key}#{position} {role_of(entry['content']['speaker'])}: "
-        f"{entry['content']['content']}"
-        for position, entry in enumerate(sorted(items, key=lambda item: item["key"]), start=1)
+        f"{entry['key']} {role_of(entry['content']['speaker'])}: {entry['content']['content']}"
+        for entry in sorted(items, key=_message_number)
     ]
