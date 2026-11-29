@@ -19,6 +19,3 @@ export interface DeskTool {
   /** Where the tool sits among the others, from the lowest to the highest. 0 by default. */
   order?: number | undefined
 }
-
-/** How far the rail of the tools sits from the edge of the window: flush with it, or a little in. */
-export type DeskRailInset = 'none' | 'sm'
