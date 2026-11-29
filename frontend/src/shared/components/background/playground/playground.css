@@ -1,0 +1,132 @@
+/*
+ * The playground: the sky, the haze at the horizon, the ground with its grid, and what stands on
+ * it. The colors are the tokens of each theme.
+ */
+
+/* The color and the strength of the tint, registered so that they turn slowly from one to the next. */
+@property --playground-hue {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --playground-strength {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * What the tint is made of: the color of the marking lines of the tone, which keeps the orange of a
+ * wait apart from the red of a failure, and how strong it is in the theme.
+ */
+@utility playground-hue {
+  --playground-strength: var(--playground-strength-light, 0);
+  transition:
+    --playground-hue var(--playground-turn) ease,
+    --playground-strength var(--playground-turn) ease;
+
+  &[data-tone] {
+    --playground-hue: var(--tone-line);
+  }
+
+  @variant dark {
+    --playground-strength: var(--playground-strength-dark, 0);
+  }
+}
+
+/* The sky down to the horizon, and the ground under it, which soon leaves the light of the horizon. */
+@utility playground-sky {
+  background: linear-gradient(
+    180deg,
+    var(--playground-sky-top),
+    var(--playground-sky-horizon) var(--playground-horizon),
+    calc(var(--playground-horizon) + var(--playground-ground-half)),
+    var(--playground-ground-near) calc(var(--playground-horizon) + var(--playground-ground-settle))
+  );
+}
+
+/* The haze of light along the horizon, widest in the middle. */
+@utility playground-haze {
+  background: radial-gradient(ellipse 60% 50% at 50% 50%, var(--playground-haze), transparent);
+}
+
+/* The lines of the ground, one pixel wide however the drawing is stretched, lost in the haze far off. */
+@utility playground-grid {
+  stroke: var(--playground-line);
+  mask-image: linear-gradient(180deg, transparent 4%, black 35%);
+  transition: stroke var(--playground-turn) ease;
+
+  & line {
+    vector-effect: non-scaling-stroke;
+  }
+
+  [data-tone] & {
+    stroke: color-mix(in oklab, var(--playground-hue) var(--playground-tint-line), transparent);
+  }
+}
+
+/* The sky and the ground in the tint, each part as strong as the theme says over a base of its own. */
+@utility playground-tint {
+  background: linear-gradient(
+    180deg,
+    color-mix(
+      in oklab,
+      var(--playground-hue) calc(var(--playground-tint-sky) * var(--playground-strength)),
+      var(--playground-tint-base-sky)
+    ),
+    color-mix(
+        in oklab,
+        var(--playground-hue) calc(var(--playground-tint-horizon) * var(--playground-strength)),
+        var(--playground-tint-base-horizon)
+      )
+      var(--playground-horizon),
+    calc(var(--playground-horizon) + var(--playground-ground-half)),
+    color-mix(
+        in oklab,
+        var(--playground-hue) calc(var(--playground-tint-ground) * var(--playground-strength)),
+        var(--playground-tint-base-ground)
+      )
+      calc(var(--playground-horizon) + var(--playground-ground-settle))
+  );
+}
+
+/*
+ * The figure of an actor, twice its size: zoomed rather than scaled, so that it is drawn sharp. A
+ * head that glides fills less of its drawing than a face, so it is zoomed further.
+ */
+@utility playground-figure {
+  zoom: 2;
+
+  [data-gait='glide'] & {
+    zoom: 2.5;
+  }
+}
+
+/* The soft shadow under everything that stands on the ground. */
+@utility playground-shadow {
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--playground-shadow), transparent);
+}
+
+/* How an actor comes in from the distance, and the light bob of one that glides. */
+@theme {
+  --animate-playground-arrive: playground-arrive 700ms ease-out backwards;
+  --animate-playground-bob: playground-bob 3200ms ease-in-out infinite alternate;
+
+  @keyframes playground-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(-3rem) scale(0.5);
+    }
+  }
+
+  @keyframes playground-bob {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(-8px);
+    }
+  }
+}

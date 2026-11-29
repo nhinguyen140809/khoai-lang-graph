@@ -26,6 +26,14 @@ describe('HumanFace', () => {
     expect(renderFace({ seed: 'ada', size: 'lg' })).toHaveClass('size-10')
   })
 
+  it('keeps still when it is told to', () => {
+    expect(renderFace({ seed: 'ada', isStill: true })).toHaveClass('face-paused')
+  })
+
+  it('is mirrored when it is told to look the other way', () => {
+    expect(renderFace({ seed: 'ada', isFlipped: true })).toHaveClass('-scale-x-100')
+  })
+
   it.each(moods)('draws the %s mood', (mood) => {
     expect(renderFace({ seed: 'ada', mood })).toHaveAttribute('data-mood', mood)
   })

@@ -49,6 +49,8 @@ export function HumanFace({
   drive,
   size = 'default',
   speaking,
+  isStill = false,
+  isFlipped,
   className,
 }: HumanFaceProps) {
   const {
@@ -70,6 +72,7 @@ export function HumanFace({
     eyesOf: eyesMotionOf,
     phase: phaseOf(hashOf(seed)),
     motions: humanMotions,
+    isStill,
   })
   // The eyes have closed after the time that they take to: a change of mood is shown then.
   useEffect(() => {
@@ -129,7 +132,8 @@ export function HumanFace({
       className={cn(
         'relative inline-flex shrink-0',
         frame === 'circle' && 'overflow-hidden rounded-full',
-        !isInView && 'face-paused',
+        (!isInView || isStill) && 'face-paused',
+        isFlipped && '-scale-x-100',
         faceSizeClasses[size],
         className,
       )}

@@ -1,2 +1,5 @@
 export { BackgroundArea } from './BackgroundArea'
 export { GlowBackground } from './glow/GlowBackground'
+export { usePlaygroundTone } from './playground/hooks/usePlaygroundTone'
+export { PlaygroundActor } from './playground/PlaygroundActor'
+export { PlaygroundBackground } from './playground/PlaygroundBackground'

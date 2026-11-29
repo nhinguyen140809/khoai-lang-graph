@@ -104,6 +104,8 @@ export interface HumanFaceProps extends FaceProps {
   spec?: FaceSpec | null
   /** The mouth opens and closes as if speaking, whatever the mood asks of it (see `HumanMouth`). */
   speaking?: boolean
+  /** The face is mirrored, to look the other way, with all that moves it. */
+  isFlipped?: boolean
 }
 
 /** How an eye is asked to look: as the face has it (`rest`), or as a kind of eye of its family. */
