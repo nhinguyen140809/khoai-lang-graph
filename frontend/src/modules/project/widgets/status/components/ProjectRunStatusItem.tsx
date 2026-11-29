@@ -3,15 +3,15 @@
 import { useMemo } from 'react'
 
 import { ProjectRunStreams, shownRun, useProjectRunResult } from '@/modules/project/entities'
-import { StopRunDialog, useStopRunCommand } from '@/modules/run/features/stop'
+import { useStopRunCommand } from '@/modules/run/features/stop'
 import { StatusBarSide, useStatusBarItem } from '@/shared/components/frame'
 
 import { ProjectRunStatus } from './ProjectRunStatus'
 
 /**
  * Shows the status of the project at the left of the status bar while it is mounted, follows the
- * runs of the project so that the status follows them, and holds the one Stop dialog, which the
- * status and the command palette open. It renders nothing in place but the dialog.
+ * runs of the project so that the status follows them, and offers Stop run in the command palette.
+ * Its Stop opens the dialog that the layout of the project mounts. It renders nothing in place.
  * @view developer
  */
 export function ProjectRunStatusItem({ projectId }: { projectId: string }) {
@@ -21,10 +21,5 @@ export function ProjectRunStatusItem({ projectId }: { projectId: string }) {
   const projectRunResult = useProjectRunResult(projectId)
   useStopRunCommand(shownRun(projectRunResult))
 
-  return (
-    <>
-      <ProjectRunStreams projectId={projectId} />
-      <StopRunDialog />
-    </>
-  )
+  return <ProjectRunStreams projectId={projectId} />
 }
