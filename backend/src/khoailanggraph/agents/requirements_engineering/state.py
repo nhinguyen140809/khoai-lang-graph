@@ -99,6 +99,8 @@ class REState(TypedDict):
     # What each requirement said before a rework of a failed validation wrote it again, by key,
     # until the next validation pass has compared the two.
     earlier_wording: dict[str, dict[str, Any]]
+    # What was done about each request of the user that a pass of the engineer answered, by its id.
+    handled_requests: dict[str, dict[str, str]]
 
     # — run bookkeeping —
     active_persona_index: int
@@ -147,6 +149,7 @@ def make_initial_state(
         interrupt_payload=None,
         review_briefs={},
         earlier_wording={},
+        handled_requests={},
         active_persona_index=0,
         interview_turn=0,
         interviewer_stop=False,

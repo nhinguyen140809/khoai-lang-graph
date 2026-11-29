@@ -57,14 +57,15 @@ MODEL_CHECKS: tuple[Check, ...] = (
         "C07",
         "Every part of the idea is covered by a requirement or stated out of scope",
         "go through the idea sentence by sentence: each thing it asks for is a requirement, or "
-        "the scope says it is left out",
+        "the scope says it is left out; a part that <decisions> shows the user asked to leave "
+        "out is not missing",
     ),
     Check(
         "C08",
         "Every number a requirement sets comes from a source, or is named as a decision for the "
         "user",
         "a limit the author chose because no one gave one is a decision the user has to take; a "
-        "number the user picked in <decisions> has a source",
+        "number the user picked or wrote in <decisions> has a source",
     ),
     Check(
         "C09",
@@ -78,7 +79,8 @@ MODEL_CHECKS: tuple[Check, ...] = (
         "compare each entry of <replaced> with the requirement that stands in its place: every "
         "behaviour and limit it asked for is still asked for, under the same conditions, unless "
         "an answer in <decisions>, the scope or an issue of the last pass called for the change; "
-        "passed when <replaced> holds none",
+        "an entry with withdrawn_by_the_user needs nothing in its place; passed when <replaced> "
+        "holds none",
     ),
 )
 

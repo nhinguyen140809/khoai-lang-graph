@@ -16,13 +16,13 @@ inputs:
     description: The idea of the user that the documents are written for, in the user's words.
   - name: decisions
     part: user
-    description: What the user answered in this run, at the questions and the reviews, one line each; a note instead when the user answered none.
+    description: What the user decided in this run, one line each - the answers to questions, the words written at a review and what their messages asked for; a note instead when there are none.
   - name: specification
     part: user
     description: The frame of the specification (purpose, scope, out of scope, definitions) as its first line, then its requirements, one JSON object per line, sorted by key.
   - name: replaced
     part: user
-    description: What requirements said before they were replaced, or before the rework of the last pass wrote them again, one JSON object per line, sorted by key. A note instead when there are none.
+    description: What requirements said before they were replaced or taken out, or before the rework of the last pass wrote them again, one JSON object per line, sorted by key. A note instead when there are none.
   - name: backlog
     part: user
     description: Prompt views of the backlog, one JSON object per line, sorted by key.
@@ -58,9 +58,9 @@ Say whether the specification and the backlog, taken together, are good enough f
 ## Inputs
 
 - `<idea>`: what the user asked for; the documents must cover it or say what they leave out.
-- `<decisions>`: what the user answered in this run. A number or a choice that the user picked here comes from the user, as a source does: it is not the author's choice, and it is not a decision still to take.
+- `<decisions>`: what the user answered, wrote at a review and asked for in messages in this run. A number or a choice from here comes from the user, as a source does: it is not the author's choice, and it is not a decision still to take. Where a later line asks for something else than an earlier one, the later one holds, and a part the user asked to leave out is not missing.
 - `<specification>`: the frame of the specification and its requirements, with the definitions of their terms, their acceptance criteria and their links.
-- `<replaced>`: earlier wording that no longer holds: of a requirement that another replaced (`replaced_by` names it), or of one that the rework of the last pass wrote again under its key (`rewritten`). Judge it only for what check C11 asks, and flag the requirement that stands in its place, never a replaced one.
+- `<replaced>`: earlier wording that no longer holds: of a requirement that another replaced (`replaced_by` names it), or of one that the rework of the last pass wrote again under its key (`rewritten`). An entry with `withdrawn_by_the_user` is a requirement the user asked to take out, with the reason: nothing stands in its place, it is not missing, and an issue of the last pass about it is fixed. Judge `<replaced>` only for what check C11 asks, and flag the requirement that stands in a replaced one's place, never a replaced one.
 - `<backlog>`: the backlog items, with their acceptance criteria and links.
 - `<open_issues>`: the ambiguity issues and conflicts of the analysis that are still open.
 - `<previous_issues>`: what the last pass found and is still open.

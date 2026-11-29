@@ -270,6 +270,8 @@ class RunWalker:
     paused: bool = False
     failure: tuple[str, str] | None = None
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
+    # The step that was about to run when messages sent the walk to the intent router.
+    preempted: str = ""
     step_started: float = 0.0
     text_buffer: list[str] = field(default_factory=list)
     text_flushed_at: float = 0.0
@@ -345,7 +347,20 @@ class RunWalker:
         # Every run begins at the intent router, which reads the message the run starts with: the
         # first message is the idea itself, and a later one says what to do next.
         if starting is not None:
-            self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
+            started_by = self.session.scalars(
+                select(MessageRow)
+                .where(
+                    MessageRow.run_id == self.run.id,
+                    MessageRow.author == "user",
+                    MessageRow.delivery == "started_run",
+                )
+                .order_by(MessageRow.sequence)
+            ).all()
+            # Messages left by the run before start this one together: the router reads them all.
+            self.pending_for_router = [
+                {"id": str(message.id), "content": message.content}
+                for message in started_by or [starting]
+            ]
         if not first_run:
             cast("dict[str, Any]", state).update(self._project_refs())
             state["current_stage"] = self.run.current_stage
@@ -548,6 +563,27 @@ class RunWalker:
         retried = self.session.get(RunStepRow, UUID(str(retried_from)))
         return self._step_before(retried) if retried is not None else None
 
+    def _keep_later_requests(self, state: REState, original: RunStepRow) -> None:
+        """A retry goes back in the documents, not in what the user asked: the instructions of the
+        messages delivered after the step it starts from stay with the run. The retried step reads
+        its own messages again, when it is the one that reads them."""
+        first = original.sequence + (1 if original.node == "intent_router" else 0)
+        # The message that opens a project is the idea itself, never an instruction.
+        if state.get("first_run"):
+            first = max(first, 2)
+        later = self.session.scalars(
+            select(DirectiveRow.id)
+            .join(RunStepRow, RunStepRow.id == DirectiveRow.issued_by_step_id)
+            .where(
+                DirectiveRow.kind == "intent",
+                RunStepRow.run_id == original.run_id,
+                RunStepRow.sequence >= first,
+            )
+            .order_by(RunStepRow.sequence)
+        ).all()
+        kept = list(state.get("rework_directives", []))
+        state["rework_directives"] = [*kept, *(str(key) for key in later if str(key) not in kept)]
+
     def _retried_state(self, from_step_id: UUID) -> REState:
         """The state saved before a step of another run, to walk from that step again."""
         original = self.session.get(RunStepRow, from_step_id)
@@ -573,8 +609,6 @@ class RunWalker:
                 self.config,
                 first_run=starting is not None and self.project.initial_message_id == starting.id,
             )
-            if original.node == "intent_router" and starting is not None:
-                self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
         else:
             state = cast("REState", _loads(previous.state_json))
             state["status"] = "running"
@@ -582,6 +616,9 @@ class RunWalker:
             state["interrupt_payload"] = None
             state["run_config"] = self.config
         state["start_at"] = original.node
+        self._keep_later_requests(state, original)
+        if original.node == "intent_router":
+            self.pending_for_router = self._messages_of_router_step(original)
         restore.bring_back(
             self.session,
             self.project.id,
@@ -609,6 +646,7 @@ class RunWalker:
                         if verdict == "stop":
                             return
                         if verdict == "router":
+                            self.preempted = str(task["name"])
                             restart = True
                             break
                 elif mode == "updates":
@@ -652,6 +690,7 @@ class RunWalker:
                 "llm_gate": UsageGate(self),
                 "models": self.config.get("models", {}),
                 "pending_messages": self.pending_for_router,
+                "next_step": lambda: self.preempted,
                 # How many steps the run may still take: a loop that cannot finish another round
                 # within them ends with what it has, instead of failing at the limit.
                 "steps_left": lambda: self._step_limit() - int(self.run.step_count),
@@ -859,8 +898,42 @@ class RunWalker:
             step_id=step.id,
         )
 
+    def _messages_of_router_step(self, step: RunStepRow) -> list[dict[str, str]]:
+        """What the intent router read, or was to read, in `step`: the messages delivered to it,
+        and when it is the first step of its run the ones that start the run, in the order they
+        were sent. The first step of a retry run reads what the step it retried read."""
+        read = MessageRow.delivered_in_step_id == step.id
+        if step.sequence == 1:
+            starts = (MessageRow.run_id == step.run_id) & (MessageRow.delivery == "started_run")
+            read = read | starts
+        rows = self.session.scalars(
+            select(MessageRow)
+            .where(MessageRow.thread_id == self.thread.id, MessageRow.author == "user", read)
+            .order_by(MessageRow.sequence)
+        ).all()
+        if not rows and step.sequence == 1:
+            run = self.session.get(RunRow, step.run_id)
+            retried_from = (_loads(run.input_json) or {}).get("retry_from_step_id") if run else None
+            if retried_from:
+                retried = self.session.get(RunStepRow, UUID(str(retried_from)))
+                if retried is not None:
+                    return self._messages_of_router_step(retried)
+        return [{"id": str(row.id), "content": row.content} for row in rows]
+
     def _hand_messages_to_router(self, step: RunStepRow) -> None:
-        """The messages that wait are delivered to the intent router in this step."""
+        """The messages that wait are delivered to the intent router in this step. The first step
+        of a run reads them together with the ones that start it.
+
+        The step that opens a project reads only the idea, whose directive is not an instruction:
+        a message that waits then is routed at the next safe point."""
+        state = self.state
+        if (
+            step.sequence == 1
+            and state is not None
+            and state.get("first_run")
+            and not state.get("routed_target")
+        ):
+            return
         waiting = self._pending_messages()
         for message in waiting:
             message.delivery = "delivered"
@@ -871,8 +944,10 @@ class RunWalker:
                 step_id=step.id,
             )
         if waiting:
+            starting = list(self.pending_for_router) if step.sequence == 1 else []
             self.pending_for_router[:] = [
-                {"id": str(message.id), "content": message.content} for message in waiting
+                *starting,
+                *({"id": str(message.id), "content": message.content} for message in waiting),
             ]
 
     def _on_step_done(self) -> bool:

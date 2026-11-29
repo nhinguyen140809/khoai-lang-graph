@@ -926,7 +926,7 @@ class IssueAnswerDraft(_Output):
         default_factory=list,
         description=(
             "The keys of the requirements the answer is about: for `changed`, the ones written "
-            "again (an existing key, or the key a new item supersedes)."
+            "again or taken out (an existing key, or the key a new item supersedes)."
         ),
     )
     question: str | None = Field(
@@ -937,6 +937,59 @@ class IssueAnswerDraft(_Output):
         ),
     )
     note: str = Field(description="One sentence: what this pass did about the issue.")
+
+
+class WithdrawalDraft(_Output):
+    """A requirement that the specification no longer holds, with nothing written in its place."""
+
+    requirement: str = Field(description="The key of the requirement to take out.")
+    reason: str = Field(
+        description="One sentence, in the output language, that says why it is taken out."
+    )
+    asked_by_user: str | None = Field(
+        default=None,
+        description=(
+            "When the user asked for it: their words that ask, copied exactly from the directive "
+            "(what they wrote, the choice they picked or what their message asked), never the "
+            "words of a question or of an issue."
+        ),
+    )
+    covered_by: str | None = Field(
+        default=None,
+        description=(
+            "When another standing requirement already says all of what this one says: its key. "
+            "The two are merged."
+        ),
+    )
+
+
+class RequestAnswerDraft(_Output):
+    """What this pass did about one request of the user."""
+
+    request: str = Field(description="The id of the request, as the directive gives it.")
+    action: Literal["applied", "already_met", "declined"] = Field(
+        description=(
+            "`applied`: this pass changed what it asks, in the items of `items` or in the frame. "
+            "`already_met`: the specification already did what it asks. `declined`: it is not "
+            "done, and the note says why."
+        )
+    )
+    items: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The keys of the requirements the answer is about: those written, replaced or taken "
+            "out for `applied`, those that already do it for `already_met`."
+        ),
+    )
+    frame: bool = Field(
+        default=False,
+        description=(
+            "True when the answer is about the purpose, the scope, out of scope or the definitions."
+        ),
+    )
+    note: str = Field(
+        description="One sentence to the user, in the output language: what was done, or why not."
+    )
 
 
 class EngineerOutput(_Narrated):
@@ -956,6 +1009,21 @@ class EngineerOutput(_Narrated):
     out_of_scope: list[str]
     definitions: list[Definition]
     requirements: list[NewSpecRequirement]
+    withdrawn: list[WithdrawalDraft] = Field(
+        default_factory=list,
+        description=(
+            "The requirements this pass takes out: only one that the user asks to take out, or, "
+            "in a rework after a validation, one that an issue flags and another requirement "
+            "already says. Leave it empty otherwise."
+        ),
+    )
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
     resolutions: list[ResolutionDraft] = Field(
         default_factory=list,
         description=(

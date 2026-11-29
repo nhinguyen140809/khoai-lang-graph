@@ -85,16 +85,22 @@ What happens to a message sent while a run is unfinished:
 2. At the next safe point, the workflow finds the pending messages of its thread, and the next node becomes the intent router instead of the node that would have come next.
 3. The intent router reads the pending messages, the current artifacts and the position of the run, and chooses a target: the node that should handle the change, from the targets the workflow definition allows. In version 1 these are the planner, the interviewer, the analyst, the requirement engineer and the backlog manager. When a message needs no change of course, for example a remark, the target is the node that would have come next.
 4. The router issues a directive of kind `intent`, with the target node, the intent restated as an instruction, and the items it concerns. The messages become `delivered`, and the event stream sends `message_delivered`.
-5. The run continues at the target node, which reads the directive as it reads a rework directive. The nodes after the target run again, as in a rework round, so artifacts produced before the message are brought up to date as well.
+5. The run continues at the target node, which reads the directive as it reads a rework directive. A step that works again reads what every message of the run asked, oldest first, with the latest rework instruction and what the user wrote at its latest review, so that a later instruction does not take the place of an earlier request. A message sent during the first run is routed like any other; only the message that opens the project is the idea and no instruction. The router never sends the run past the step of work that was about to run when the message came: that step still has what came before it to do, an earlier request among it, and the later step reads the message when the run reaches it. The nodes after the target run again, as in a rework round, so artifacts produced before the message are brought up to date as well.
 
 Delivery status of a user message:
 
 ![Delivery status of a message](diagrams/runtime-message-delivery.drawio.svg)
 
 - A run that is `interrupted` takes no message until the user answers the review; the message is routed at the safe point right after the checkpoint.
-- Messages left pending by a run that succeeded start the next run together, in the order they were sent, and that run begins at the intent router.
+- Messages left pending by a run that succeeded start the next run together, in the order they were sent, and that run begins at the intent router, which reads all of them. A retry of an intent router step reads the messages that step was given, and a retry from an earlier step keeps the instructions of the messages delivered after it: it goes back in the documents, not in what the user asked.
 
 ![Message sent during a run](diagrams/runtime-message-routing.drawio.svg)
+
+### Requests of the user are answered
+
+An instruction that reaches an agent can still be ignored, so the requests that concern the specification are accounted for. They are what each message asked (as the intent router restated it), what the user wrote at a review of the specification, and each answer they gave about the analysis or the specification. The requirement engineer reads the unanswered ones by id and says for each that it applied it (naming the requirements it wrote, replaced or took out, or the frame), that the specification already meets it (naming the requirements that do), or why it declines. The server holds the answer to what the pass changed: an answer that does not hold, or none, leaves the request open. A chat message tells the user the outcome of each, an open one is given to the next pass again, and the validation that ends the run lists those still open. A rework that is held to the issues of a validation may also change what an applied request names.
+
+What this does not check: that the change is the one the user meant, which the reader judges at the review; and requests that only another step acts on (about the interviewees, the interviews or the backlog) stay listed as not confirmed unless the engineer answers them.
 
 Bounds:
 

@@ -25,7 +25,7 @@ inputs:
     description: Prompt views of the items of the current requirements analysis, one JSON object per line, sorted by key. Empty on the first analysis.
   - name: directive
     part: user
-    description: Instruction of the rework directive or the review feedback of this loop. Empty on the first analysis.
+    description: Instruction of the rework directive or the review feedback of this loop. Empty on the first analysis. What the user asked comes oldest first; where two of their requests differ, the later one holds.
 ---
 
 # System
@@ -59,7 +59,7 @@ Turn what the stakeholders said into a requirements analysis: raw requirements, 
 - `<personas>`: the stakeholders, one JSON object per line, each with its key such as `PER-001`.
 - `<transcripts>`: the interviews, one message per line as `<key> <role>: <content>`, where `<role>` is the role of the participant who says it. A message key is the persona key, `#` and the position, such as `PER-001#4`.
 - `<current_analysis>`: the items of the analysis so far, with their keys. Empty on the first analysis.
-- `<directive>`: what this loop must address. Empty on the first analysis.
+- `<directive>`: what this loop must address. What the user asked comes oldest first; where two of their requests differ, the later one holds. Empty on the first analysis.
 
 ## Procedure
 

@@ -26,8 +26,9 @@ import copy
 import json
 import re
 import time
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from functools import wraps
+from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
 import structlog
@@ -36,7 +37,13 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents.requirements_engineering import corpus_search, orchestrator, review
+from khoailanggraph.agents.requirements_engineering import (
+    corpus_search,
+    ledger,
+    orchestrator,
+    review,
+    withdrawal,
+)
 from khoailanggraph.agents.requirements_engineering import validation as validation_checks
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
@@ -183,17 +190,53 @@ def _decisions_of(state: REState, checkpoint: str) -> str:
     return _instruction(latest, "\n".join(lines))
 
 
-def _user_decisions(state: Mapping[str, Any]) -> str:
-    """Every answer the user gave in this run, at a question or a review, each line once.
+def _asked_in_messages(
+    state: Mapping[str, Any], config: Mapping[str, Any] | RunnableConfig
+) -> list[str]:
+    """What each message of the user in this run asked for, as the intent router restated it,
+    oldest first. A directive that an agent wrote is not the user's."""
+    asked = []
+    for directive_id in state.get("rework_directives", []):
+        directive = _directive_sink(config).read_directive(directive_id)
+        if directive is not None and directive["kind"] == "intent":
+            asked.append(str(directive["instruction"]))
+    return asked
 
-    A number the user picked at a question is not the author's choice: the validator, which judges
-    whether each number has a source, must read these, or it sends back what the user decided."""
+
+def _open_requests(
+    state: Mapping[str, Any], config: Mapping[str, Any] | RunnableConfig
+) -> list[ledger.Request]:
+    return ledger.open_requests(
+        ledger.requests_of(state.get("checkpoint_outcomes", []), _asked_in_messages(state, config)),
+        state.get("handled_requests") or {},
+    )
+
+
+def _user_decisions(
+    state: Mapping[str, Any], config: Mapping[str, Any] | RunnableConfig | None = None
+) -> str:
+    """Everything the user decided in this run, one line each: the answers to questions, the words
+    written at a review, and what their messages asked for, as the intent router restated it.
+
+    A number the user picked is not the author's choice, and a part the user asked to leave out is
+    not missing: the validator must read these, or it sends back what the user decided. A
+    directive that an agent wrote is not the user's and is not read."""
+    said = [
+        str(outcome.get("feedback") or "")
+        for outcome in state.get("checkpoint_outcomes", [])
+        if not outcome.get("automatic")
+    ]
+    if config is not None:
+        said.extend(_asked_in_messages(state, config))
     lines: list[str] = []
-    for outcome in state.get("checkpoint_outcomes", []):
-        if outcome.get("automatic"):
-            continue
-        for line in str(outcome.get("feedback") or "").splitlines():
-            if line.startswith("- ") and line not in lines:
+    for text in said:
+        for raw in text.splitlines():
+            line = raw.strip()
+            if not line or line == review.ANSWERS_HEADING:
+                continue
+            if not line.startswith("- "):
+                line = f"- {line}"
+            if line not in lines:
                 lines.append(line)
     return "\n".join(lines)
 
@@ -268,6 +311,7 @@ def _check_the_answers(sink: ArtifactSink, draft: Any, issues: Sequence[ItemReco
     changed = {str(entry.ref) for entry in draft.requirements} | {
         str(key) for entry in draft.requirements for key in entry.supersedes
     }
+    changed |= {str(entry.requirement) for entry in getattr(draft, "withdrawn", [])}
     review_brief = getattr(draft, "review", None)
     questions = list(review_brief.questions) if review_brief is not None else []
     asked = {str(question.key) for question in questions}
@@ -321,7 +365,11 @@ def _a_rework_of_the_validation(state: Mapping[str, Any], issues: Sequence[ItemR
 
 
 def _hold_the_rework(
-    sink: ArtifactSink, state: Mapping[str, Any], draft: Any, current: Mapping[str, Any]
+    sink: ArtifactSink,
+    state: Mapping[str, Any],
+    draft: Any,
+    current: Mapping[str, Any],
+    asked: Collection[str] = (),
 ) -> bool:
     """The rules of the rework that a failed validation sent back; nothing on another pass.
     Whether this pass is one."""
@@ -329,7 +377,7 @@ def _hold_the_rework(
     if not _a_rework_of_the_validation(state, issues):
         return False
     _check_the_answers(sink, draft, issues)
-    _hold_to_the_flagged(sink, draft, issues, current)
+    _hold_to_the_flagged(sink, draft, issues, current, asked)
     return True
 
 
@@ -343,15 +391,20 @@ def _spec_review(state: REState, draft: Any, rework: bool) -> dict[str, Any]:
 
 
 def _hold_to_the_flagged(
-    sink: ArtifactSink, draft: Any, issues: Sequence[ItemRecord], current: Mapping[str, Any]
+    sink: ArtifactSink,
+    draft: Any,
+    issues: Sequence[ItemRecord],
+    current: Mapping[str, Any],
+    asked: Collection[str] = (),
 ) -> None:
     """In the rework of a failed validation, write again only what the issues flag.
 
     A rework that rewrites a requirement no issue names brings problems the last pass did not
     have (run Q6: 'podcasts' added to a requirement nobody flagged, and the next pass failed on
     where podcasts come from). Such a change is not written: the requirement stays as the last
-    validation judged it, and the step says so. A new requirement is written."""
-    flagged = set().union(*(_flagged(issue) for issue in issues))
+    validation judged it, and the step says so. A new requirement is written, and so is a change
+    to the items that the answer to a request of the user names (`asked`)."""
+    flagged = set(asked).union(*(_flagged(issue) for issue in issues))
     kept = []
     for entry in draft.requirements:
         ref = str(entry.ref)
@@ -367,7 +420,7 @@ def _hold_to_the_flagged(
                 item=ref,
             )
             continue
-        if replaced and not replaced & flagged:
+        if replaced and not replaced & flagged and ref not in flagged:
             _report_dropped(
                 sink,
                 f"The rework replaced {', '.join(sorted(replaced))}, which no issue flags; the "
@@ -401,8 +454,13 @@ def _issue_line(item: ItemRecord) -> str:
 
 
 def _instruction(*parts: str) -> str:
-    """The parts that are not empty, one after the other."""
-    return "\n\n".join(part for part in parts if part)
+    """The parts that are not empty, one after the other, each said once: a part that one before
+    it already holds is left out."""
+    kept: list[str] = []
+    for part in parts:
+        if part and not any(part in said for said in kept):
+            kept.append(part)
+    return "\n\n".join(kept)
 
 
 def _tell_user(sink: ArtifactSink, output: Any) -> None:
@@ -935,17 +993,31 @@ def _directive_for(
     config: Mapping[str, Any] | None,
     checkpoint: str,
 ) -> str:
-    """The rework instruction of a re-entering stage: the review feedback, or
-    the latest rework directive of the run, or empty on a first pass."""
-    for outcome in reversed(state["checkpoint_outcomes"]):
-        if outcome["node"] == checkpoint and outcome["feedback"]:
-            return outcome["feedback"]
+    """The instruction of a stage that is sent to work again, empty on a first pass, oldest
+    first: what every message of the user in this run asked, as the intent router restated it, the
+    newest directive when it is a rework, and what the user wrote at the latest review of
+    `checkpoint`.
+
+    Every message stays in: a second one that arrives before the first is worked on does not take
+    its place, and a later rework does not undo it. Only the latest review is read; an older one
+    used to be read in the place of what the user asked after it."""
+    said: list[str] = []
     directives = state["rework_directives"]
-    if directives:
-        directive = _directive_sink(config).read_directive(directives[-1])
-        if directive is not None:
-            return str(directive["instruction"])
-    return ""
+    for index, directive_id in enumerate(directives):
+        directive = _directive_sink(config).read_directive(directive_id)
+        if directive is None:
+            continue
+        if directive["kind"] == "intent" or index == len(directives) - 1:
+            said.append(str(directive["instruction"]))
+    reviewed = next(
+        (
+            outcome
+            for outcome in reversed(state["checkpoint_outcomes"])
+            if outcome["node"] == checkpoint
+        ),
+        None,
+    )
+    return _instruction(*said, "" if reviewed is None else str(reviewed["feedback"]))
 
 
 # ---------------------------------------------------------------------------
@@ -1873,6 +1945,7 @@ def _ask_interviewer(  # noqa: PLR0913 - the state, the config, the persona, the
             "limit_reached": "yes" if limit_reached else "",
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_personas"),
+                _decisions_of(state, "checkpoint_analysis"),
                 _directive_for(state, config, "checkpoint_analysis"),
                 not_yet,
             ),
@@ -2590,7 +2663,10 @@ def analyst_node(
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),
             "current_analysis": current_lines,
-            "directive": _directive_for(state, runnable_config, "checkpoint_analysis"),
+            "directive": _instruction(
+                _decisions_of(state, "checkpoint_analysis"),
+                _directive_for(state, runnable_config, "checkpoint_analysis"),
+            ),
         },
     )
 
@@ -3338,6 +3414,7 @@ def requirement_engineer_node(
         }
 
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
+    spec_items = [] if spec_record is None else sink.read_items(spec_record["artifact_id"])
     current_items = live_items(sink, spec_record)
     current_keys: dict[str, dict[str, Any]] = {
         str(entry["key"]): dict(entry) for entry in current_items
@@ -3348,6 +3425,7 @@ def requirement_engineer_node(
     # Only verified analysis flows back into the law the way analyst.v1 demands.
     verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
 
+    asked_of_the_user = _open_requests(state, runnable_config)
     draft: EngineerOutput = _invoke(
         "requirement_engineer",
         runnable_config,
@@ -3392,12 +3470,17 @@ def requirement_engineer_node(
                 _decisions_of(state, "checkpoint_spec"),
                 _directive_for(state, runnable_config, "checkpoint_spec"),
                 validation_directive(sink, state),
+                _withdrawn_so_far(spec_record, spec_items),
+                ledger.listing(asked_of_the_user),
             ),
         },
     )
 
     _normalize_engineer_quality(draft)
-    rework = _hold_the_rework(sink, state, draft, current_keys)
+    withdrawals = _judge_withdrawals(sink, state, runnable_config, draft, spec_items)
+    rework = _hold_the_rework(
+        sink, state, draft, current_keys, ledger.claimed(draft.requests, asked_of_the_user)
+    )
     _ask_once_a_round(draft, state, "ask_spec")
 
     # Gate point 2/3 — spec_type_priority_review: the bounded decision layer
@@ -3482,16 +3565,12 @@ def requirement_engineer_node(
 
     _normalize_engineer_derived_from(sink, draft, known, analysis_items)
 
+    frame = _frame_of(draft, spec_record, spec_items, withdrawals)
+    frame_changed = spec_record is None or any(
+        spec_record["content"].get(name) != value for name, value in frame.items()
+    )
     if spec_record is not None:
-        ref = sink.update_artifact_content(
-            spec_record["artifact_id"],
-            {
-                "purpose": draft.purpose,
-                "scope": draft.scope,
-                "out_of_scope": draft.out_of_scope,
-                "definitions": [item.model_dump(mode="json") for item in draft.definitions],
-            },
-        )
+        ref = sink.update_artifact_content(spec_record["artifact_id"], frame)
         artifact_id: str = str(ref["artifact_id"])
         _set_summary(sink, artifact_id, draft.summary)
     else:
@@ -3499,12 +3578,7 @@ def requirement_engineer_node(
             state["project_id"],
             "requirement_specification",
             title="Requirement specification",
-            content={
-                "purpose": draft.purpose,
-                "scope": draft.scope,
-                "out_of_scope": draft.out_of_scope,
-                "definitions": [item.model_dump(mode="json") for item in draft.definitions],
-            },
+            content=frame,
             summary=draft.summary,
         )
         artifact_id = str(created["artifact_id"])
@@ -3537,15 +3611,219 @@ def requirement_engineer_node(
     for spec_draft, item in zip(draft.requirements, written, strict=True):
         _link_each(sink, str(item["item_id"]), "depends_on", depends_known, spec_draft.depends_on)
     _follow_replacements(sink, state, current_keys, draft.requirements, placeholder)
+    _take_out(sink, state, withdrawals, current_keys, placeholder)
 
     _close_resolved(sink, analysis_items, draft.resolutions)
     _tell_user(sink, draft)
+    settled = _answer_the_requests(
+        sink,
+        draft.requests,
+        asked_of_the_user,
+        _what_changed(draft.requirements, placeholder, current_keys, withdrawals),
+        frame_changed,
+    )
     return {
+        "handled_requests": {**(state.get("handled_requests") or {}), **settled},
         "requirement_specification": written,
         "current_stage": "specification",
         "earlier_wording": _earlier_wording(sink, state, rework, current_items, said_before),
         **_spec_review(state, draft, rework),
     }
+
+
+def _judge_withdrawals(
+    sink: ArtifactSink,
+    state: REState,
+    config: Mapping[str, Any] | RunnableConfig,
+    draft: EngineerOutput,
+    items: Sequence[ItemRecord],
+) -> list[withdrawal.Withdrawal]:
+    """The requirements this pass may take out; the step says which it may not, and why. The draft
+    keeps only the accepted ones, so that an issue is not answered by one that was refused.
+
+    One proposed again for a requirement that is already out asks for nothing: it is passed over,
+    not refused."""
+    current = {str(item["key"]): item for item in items if item["review_status"] != "superseded"}
+    out = {str(item["key"]) for item in items} - current.keys()
+    draft.withdrawn = [entry for entry in draft.withdrawn if str(entry.requirement) not in out]
+    if not draft.withdrawn:
+        return []
+    issues = _issues_of_the_rework(sink, state)
+    flagged: set[str] = set()
+    if _a_rework_of_the_validation(state, issues):
+        flagged = set().union(*(_flagged(issue) for issue in issues))
+    accepted, refused = withdrawal.judge(
+        draft.withdrawn,
+        live=current,
+        written={str(entry.ref) for entry in draft.requirements}
+        | {str(key) for entry in draft.requirements for key in entry.supersedes},
+        flagged=flagged,
+        said=withdrawal.words_of_the_user(
+            state["checkpoint_outcomes"], _asked_in_messages(state, config)
+        ),
+    )
+    for key, why in refused:
+        title = _title_for_a_note(current.get(key), key)
+        _report_dropped(sink, f"{title} was not taken out: {why}.", item=key)
+    kept = {entry.key for entry in accepted}
+    draft.withdrawn = [entry for entry in draft.withdrawn if str(entry.requirement) in kept]
+    return accepted
+
+
+def _title_for_a_note(item: Mapping[str, Any] | None, key: str) -> str:
+    content = item.get("content") if item is not None else None
+    title = str(content.get("title") or "") if isinstance(content, Mapping) else ""
+    return title or key
+
+
+def _frame_of(
+    draft: EngineerOutput,
+    record: ArtifactRecord | None,
+    items: Sequence[ItemRecord],
+    withdrawals: Sequence[withdrawal.Withdrawal],
+) -> dict[str, Any]:
+    """The content of the specification itself, whose `out_of_scope` keeps a line for every
+    requirement that the user took out."""
+    before = cast("list[object]", record["content"].get("out_of_scope") or []) if record else []
+    gone = {entry.key for entry in withdrawals}
+    standing = [entry.title for entry in draft.requirements] + [
+        _title_for_a_note(item, str(item["key"]))
+        for item in items
+        if item["review_status"] != "superseded" and str(item["key"]) not in gone
+    ]
+    return {
+        "purpose": draft.purpose,
+        "scope": draft.scope,
+        "out_of_scope": withdrawal.out_of_scope_with(
+            draft.out_of_scope,
+            withdrawal.recorded(items, before).values(),
+            withdrawals,
+            standing,
+        ),
+        "definitions": [item.model_dump(mode="json") for item in draft.definitions],
+    }
+
+
+def _withdrawn_so_far(record: ArtifactRecord | None, items: Sequence[ItemRecord]) -> str:
+    """What the engineer is told of the requirements that were taken out, so that a later pass
+    does not write one again from the analysis, which still holds its need."""
+    if record is None:
+        return ""
+    before = cast("list[object]", record["content"].get("out_of_scope") or [])
+    lines = withdrawal.recorded(items, before).values()
+    if not lines:
+        return ""
+    return "\n".join(
+        [
+            "Taken out of the specification earlier. Do not write any of these again unless the "
+            "user asks for it:",
+            *(f"- {line}" for line in lines),
+        ]
+    )
+
+
+def _take_out(
+    sink: ArtifactSink,
+    state: REState,
+    withdrawals: Sequence[withdrawal.Withdrawal],
+    current: Mapping[str, Mapping[str, Any]],
+    written: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """Take the accepted withdrawals out of the specification and the backlog, and say so. A
+    merged requirement is replaced by the one that says it, and its stories follow it."""
+    if not withdrawals:
+        return
+    merged = [entry for entry in withdrawals if entry.covered_by]
+    for entry in merged:
+        successor = current[str(entry.covered_by)]
+        sink.add_link(
+            source_id=str(successor["item_id"]), target_id=entry.item_id, link_type="supersedes"
+        )
+    _follow_replacements(
+        sink,
+        state,
+        current,
+        [SimpleNamespace(ref=entry.covered_by, supersedes=[entry.key]) for entry in merged],
+        {str(entry.covered_by): current[str(entry.covered_by)] for entry in merged},
+    )
+    spec = sink.read_artifact(state["project_id"], "requirement_specification")
+    standing = live_items(sink, spec)
+    gone = {entry.key: entry.item_id for entry in withdrawals if not entry.covered_by}
+    for entry in withdrawals:
+        sink.mark_item_superseded(entry.item_id)
+    withdrawal.drop_dependencies(
+        sink, standing, gone | {entry.key: entry.item_id for entry in merged}
+    )
+    backlog = sink.read_artifact(state["project_id"], "product_backlog")
+    retired = withdrawal.take_out_of_backlog(
+        sink,
+        live_items(sink, backlog),
+        gone,
+        {str(item["key"]) for item in standing} - {entry.key for entry in withdrawals},
+    )
+    notes = []
+    for entry in withdrawals:
+        into = (
+            f"merged into {_title_for_a_note(current[entry.covered_by], entry.covered_by)}"
+            if entry.covered_by
+            else "taken out"
+        )
+        notes.append(f"{entry.title}: {into}. {entry.reason}")
+    if retired:
+        notes.append(f"Taken out of the backlog with them: {', '.join(retired)}.")
+    for text in notes:
+        sink.add_notes([{"kind": "finding", "text": text}])
+
+
+def _what_changed(
+    drafts: Sequence[Any],
+    written: Mapping[str, Mapping[str, Any]],
+    current: Mapping[str, Mapping[str, Any]],
+    withdrawals: Sequence[withdrawal.Withdrawal],
+) -> tuple[set[str], set[str]]:
+    """The requirements this pass changed, by key and by the ref of their draft, and those the
+    specification holds after it."""
+    changed: set[str] = {entry.key for entry in withdrawals}
+    gone = set(changed)
+    standing: set[str] = set(current)
+    for entry in drafts:
+        item = written.get(str(entry.ref))
+        if item is None:
+            continue
+        key = str(item["key"])
+        names = {key, str(entry.ref)}
+        standing |= names
+        before = current.get(key)
+        if before is None:
+            replaced = {_key_of(old) for old in entry.supersedes} & set(current)
+            changed |= names | replaced
+            gone |= replaced
+        elif int(item["version"]) != int(before["version"]):
+            changed |= names
+    return changed, standing - gone
+
+
+def _answer_the_requests(
+    sink: ArtifactSink,
+    answers: Sequence[Any],
+    asked: Sequence[ledger.Request],
+    outcome: tuple[set[str], set[str]],
+    frame_changed: bool,
+) -> dict[str, dict[str, str]]:
+    """The requests of the user that this pass settled, told to the user one line each, with the
+    ones it left open. `outcome` is what the pass changed and what stands after it."""
+    changed, standing = outcome
+    settled, said = ledger.judge(
+        answers, asked, changed=changed, standing=standing, frame_changed=frame_changed
+    )
+    if said:
+        sink.add_report(
+            "\n".join(
+                ["What you asked or decided, and what this pass did:"]
+                + [f"- {line}" for line in said]
+            )
+        )
+    return settled
 
 
 def _requirements_without_story(
@@ -3935,13 +4213,21 @@ def _replaced_for_validation(
     The validator reads the standing requirements, so a behaviour or a condition that a change
     left out was gone without a trace: it can only be missed by one who sees what was there."""
     items = [] if record is None else sink.read_items(str(record["artifact_id"]))
+    left_out = (
+        {}
+        if record is None
+        else withdrawal.recorded(
+            items, cast("list[object]", record["content"].get("out_of_scope") or [])
+        )
+    )
     successors = _successors(items)
     lines = []
     for item in sorted(items, key=lambda entry: str(entry["key"])):
         key = str(item["key"])
         if item["review_status"] == "superseded":
             said = earlier.get(key) or _wording(item)
-            lines.append({"key": key, **said, "replaced_by": successors.get(key)})
+            why = {"withdrawn_by_the_user": left_out[key]} if key in left_out else {}
+            lines.append({"key": key, **said, "replaced_by": successors.get(key), **why})
         elif key in earlier and _wording(item) != earlier[key]:
             lines.append({"key": key, **earlier[key], "rewritten": True})
     return "\n".join(json.dumps(line, ensure_ascii=False) for line in lines) or "(none)"
@@ -4192,7 +4478,8 @@ def validator_node(
         {
             "output_language": _language(cfg),
             "idea": str(state.get("initial_intent") or ""),
-            "decisions": _user_decisions(state) or "(none: the user answered no question)",
+            "decisions": _user_decisions(state, runnable_config)
+            or "(none: the user answered no question and asked for nothing)",
             "checklist": validation_checks.checklist_lines(),
             "specification": _specification_for_validation(spec_record, spec_items),
             "replaced": _replaced_for_validation(
@@ -4305,6 +4592,15 @@ def validator_node(
     else:
         updates["current_stage"] = "validation"
     _tell_user(sink, draft)
+    goes_back = final_status == "fail" and updates.get("status") != "succeeded"
+    unanswered = [] if goes_back else _open_requests(state, runnable_config)
+    if unanswered:
+        sink.add_report(
+            "\n".join(
+                ["Not confirmed as applied to the specification:"]
+                + [f"- {entry.text}" for entry in unanswered]
+            )
+        )
     return {
         **updates,
         "response_validator_status": final_status,
@@ -4484,6 +4780,17 @@ def _reachable_target(target: str, state: REState) -> str:
     return target
 
 
+def _not_past(target: str, next_step: str) -> str:
+    """The step the router sends the message to, never later than the step of work that was about
+    to run when the message came: that step still has what came before it to do, an earlier
+    request of the user among it. The later step reads the message when the run reaches it."""
+    next_step = "interviewer" if next_step == "persona_agent" else next_step
+    names = [name for name, _needs in _WORK_ORDER]
+    if next_step in names and target in names and names.index(next_step) < names.index(target):
+        return next_step
+    return target
+
+
 def _project_overview(state: REState, sink: ArtifactSink) -> str:
     """What the project holds now, one line for each stage of the work, for the router to read."""
     plan = sink.read_artifact(state["project_id"], "elicitation_plan")
@@ -4561,7 +4868,10 @@ def intent_router_node(
             "backlog": listed_lines_backlog,
         },
     )
-    target = _reachable_target(directive.target_node, state)
+    next_step = _configurable(runnable_config).get("next_step")
+    target = _not_past(
+        _reachable_target(directive.target_node, state), next_step() if next_step else ""
+    )
     if target != directive.target_node:
         logger.warning("router target moved back", wanted=directive.target_node, to=target)
     # The planner asks its own questions about the idea: the router asks for the other steps.
@@ -4604,8 +4914,9 @@ def intent_router_node(
         "current_stage": "intent_routing",
         "routed_target": target,
     }
-    # The first message is the idea itself. Its directive is kept with the run, but it is not an
-    # instruction to rework a document: the steps after the plan would read it as one.
-    if not state.get("first_run", False):
+    # The message that opens a project is the idea itself. Its directive is kept with the run, but
+    # it is not an instruction to rework a document: the steps after the plan would read it as one.
+    # A message that comes later in that run is a request like any other.
+    if not (state.get("first_run", False) and not state.get("routed_target")):
         update["rework_directives"] = [directive_id]
     return update

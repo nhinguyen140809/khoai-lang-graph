@@ -725,7 +725,7 @@ The two levels correspond to the specification and the specification object of t
 | `draft` | Produced by an agent or edited by the user, not yet reviewed at a checkpoint |
 | `approved` | Accepted at a checkpoint |
 | `rejected` | Rejected at a checkpoint; kept for history |
-| `superseded` | Replaced by another one after rework |
+| `superseded` | Replaced by another one after rework, or taken out by a rework, see below |
 
 Rules between the two levels:
 
@@ -733,6 +733,7 @@ Rules between the two levels:
 - **Artifact version.** The revision of an artifact stores the list of its items with the version of each, so any earlier state of the whole artifact can be shown again.
 - **Review applies to the artifact.** A checkpoint asks the user to review an artifact. When the chosen option approves, the artifact and every item that is still `draft` get `review_status` `approved`, each as a new version with `change_reason` `reviewed`. An item can also be rejected or edited on its own.
 - **Rework keeps the artifact and replaces items.** A rework round works inside the existing artifact; it does not create a second artifact of the same kind. An agent that changes what an item says, in a rework round, does not edit the item: it creates a new item, with a new key and a `supersedes` link to the old one, and the old item becomes `superseded`. A split creates several new items and a merge one, each linked with `supersedes` to every item it replaces. The old items stay, with their links, so the history of the requirement can be followed. The lifecycle fields below are the exception.
+- **A requirement can be taken out.** The requirement engineer proposes it and the backend accepts it on one of two grounds: it quotes words that the user wrote, picked or asked for in the run, or an issue of the validation flags the requirement and another one already says all of it. In the second case the two are merged: the one that stays gets a `supersedes` link to the other. In the first the item becomes `superseded` with no such link, its line `<title>: <reason>` is kept in `out_of_scope` of the specification by every later pass until a requirement with that title stands again, the links of the backlog to it are removed, and a story or epic that implements no other standing requirement becomes `superseded` too. The step says in a note what was taken out, and why a proposal was refused. The backend checks that the quoted words are the user's, not that they are about that requirement: the user reads the reason at the review.
 - **The user edits in place.** A user who edits an item, at a checkpoint or outside a run, changes the item itself: it gets a new version with the same key.
 - **Trace links connect items only.** An artifact is never the source or the target of a trace link.
 
@@ -1199,7 +1200,7 @@ The storage does not enforce the meaning of content or links, so the backend che
 | No self link | Source and target differ |
 | No cycle | Following `derived_from`, `depends_on` or `supersedes` links from an item never returns to it |
 | No duplicate | At most one current link per source, target and `link_type`; removed links do not count |
-| Supersedes | Creating a `supersedes` link sets the `review_status` of its target to `superseded`, in the same transaction. An agent changes only the lifecycle fields of an existing item; any other change in a rework round is a new item that supersedes it |
+| Supersedes | Creating a `supersedes` link sets the `review_status` of its target to `superseded`, in the same transaction; an item can also become `superseded` without one when it is taken out. An agent changes only the lifecycle fields of an existing item; any other change in a rework round is a new item that supersedes it |
 | Vocabulary | Every name stored as a string (agent role, stage, node, artifact kind, item kind, link type, option, directive kind, item role, export template, value of a value list in content) exists in the workflow definition version in use |
 | Interrupt | At least one option or one question; exactly one default option; question keys unique; the choices and defaults of every question follow the rules of [Interrupt](#interrupt-mvp) |
 | Decision | The option is one of the interrupt's options; feedback is present when required; every answer has the key of a question and matches its type, its choice keys are keys of choices of that question and their number is within `min_selected` and `max_selected`, and text is present when a chosen choice requires it; every required question is answered; edited items belong to the artifacts under review, and only when the interrupt allows edits |

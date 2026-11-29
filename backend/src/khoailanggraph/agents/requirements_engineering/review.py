@@ -152,6 +152,10 @@ def _choices(raw: object) -> list[dict[str, Any]]:
     return choices[:MAX_CHOICES]
 
 
+# The line that opens the answers of a review in the feedback of its outcome.
+ANSWERS_HEADING = "What the user decided at the review:"
+
+
 def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[str, Any]) -> str:
     """The answers to the questions of the agent as lines of words, for the agents that go on.
 
@@ -168,7 +172,7 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
             lines.append(f"- {question['prompt']} {text}")
     if not lines:
         return ""
-    return "What the user decided at the review:\n" + "\n".join(lines)
+    return "\n".join([ANSWERS_HEADING, *lines])
 
 
 def _answer_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
