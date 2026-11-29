@@ -1,6 +1,6 @@
 import type { LatestStepNote } from '@/modules/activity/entities'
 import type { ModelCatalogEntry } from '@/modules/llm-model/entities'
-import type { Message } from '@/modules/thread/entities'
+import type { FaceSpec, Mood } from '@/shared/components/face'
 
 /** One agent of a workflow, as the rail of the work area shows it. */
 export interface WorkAgent {
@@ -44,9 +44,33 @@ export interface WorkAgents {
   assistance: readonly WorkAgent[]
 }
 
-/**
- * What the place over the prompt says of the run: the last word of an agent, or the latest note
- * of its work, whichever was said later.
- */
-export type WorkNewsItem =
-  { kind: 'word'; message: Message } | { kind: 'note'; note: LatestStepNote }
+/** The persona that the agent at work talks with, as it stands on the stage of the playground. */
+export interface StageGuest {
+  /** What its face draws from when its spec names nothing. */
+  seed: string
+  name: string
+  /** The face chosen for it; null when its item names none. */
+  spec: FaceSpec | null
+}
+
+/** What the stage of the playground shows of the work of the run. */
+export interface StageView {
+  /** The mood of the agent on the stage. */
+  mood: Mood
+  /** The acts drawn around the agent while the run works; none otherwise. */
+  acts: readonly string[]
+  /** The latest note of the phase at work, which the agent says; null without one. */
+  note: LatestStepNote | null
+  /** What the agent says while the work waits for the user or has failed; none otherwise. */
+  line: string | undefined
+  /** The title of the stage of the work, else the status of the run, under the stage; none without a run. */
+  caption: string | undefined
+  /** The item that the phase at work is about, such as the persona that is interviewed. */
+  subjectItemId: string | undefined
+}
+
+/** How far the work area knows who is at work: not yet, never since a load failed, or it does. */
+export type StageLoad = 'pending' | 'error' | 'ready'
+
+/** The side of an actor on the stage that what it says stands at. */
+export type BubbleSide = 'left' | 'right'

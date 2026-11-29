@@ -1,25 +1,16 @@
 'use client'
 
-import { type ReactNode, useEffect, useMemo } from 'react'
+import { type ReactNode, useMemo } from 'react'
 
 import type { Run } from '@/modules/run/entities'
-import { DirectionalSwap, swapMs, usePresence } from '@/shared/components/animation'
-import {
-  CalloutProvider,
-  type CalloutStore,
-  createCalloutStore,
-  useCallout,
-  useCalloutPublisher,
-} from '@/shared/lib/callout'
-import { readingMsOf, useTransientShow } from '@/shared/lib/transient'
+import type { Message } from '@/modules/thread/entities'
+import { CalloutSlot } from '@/shared/components/callout'
+import { createCalloutStore, useCallout, useCalloutPublisher } from '@/shared/lib/callout'
+import { readingMsOf } from '@/shared/lib/transient'
 
 import { useLastAgentWord } from '../hooks/useLastAgentWord'
-import { useLatestStepNote } from '../hooks/useLatestStepNote'
 import { useWorkMode } from '../hooks/useWorkMode'
-import type { WorkNewsItem } from '../work-area.types'
-import { newestNewsOf, newsKeyOf, newsTextOf } from '../work-area.utils'
 import { AgentWordCard } from './AgentWordCard'
-import { StepNoteCard } from './StepNoteCard'
 
 /** The callouts of the news of the run: what the place over the prompt says. */
 const newsCallouts = createCalloutStore()
@@ -32,93 +23,42 @@ interface WorkNewsProps {
 }
 
 /**
- * The news of the run, said into the callouts of the place over the prompt: the same messages and
- * steps the chat reads, taken from their end. What the place says is the newest of them, and the
- * review that waits holds the place while it does.
+ * The news of the run, said into the callouts of the place over the prompt: the last word of an
+ * agent, taken from the end of the messages the chat reads. The review that waits holds the place
+ * while it does. The notes of the work are said by the agent on the stage of the playground.
  */
 export function WorkNews({ run, review }: WorkNewsProps) {
   const { mode } = useWorkMode()
   const word = useLastAgentWord(run)
-  const note = useLatestStepNote(run)
-  // The callout the place says: a new one whenever the news changes, so that what it holds is
-  // fresh, and none while the run has said nothing. Nothing is the newest until both of what it
-  // comes from are known: the one that loads first could be old news.
+  // The callout the place says: a new one for each word, so that what it holds is fresh, and none
+  // while no agent has spoken.
   const callout = useMemo(() => {
-    const news = word === undefined || note === undefined ? null : newestNewsOf(word, note)
-    if (news === null) return null
+    if (word === undefined || word === null) return null
     return {
-      id: newsKeyOf(news),
-      readMs: readingMsOf(newsTextOf(news)),
-      content: <NewsItem run={run} news={news} />,
+      id: word.id,
+      readMs: readingMsOf(word.content),
+      content: <NewsItem run={run} word={word} />,
     }
-  }, [word, note, run])
+  }, [word, run])
   useCalloutPublisher(newsCallouts, callout)
 
-  return <NewsSlot store={newsCallouts} review={review} isLive={mode === 'playground'} />
-}
-
-interface NewsSlotProps {
-  store: CalloutStore
-  review: ReactNode
-  /** Whether the news shows: the playground alone, for the review holds the place while it waits. */
-  isLive: boolean
-}
-
-/**
- * The one place over the prompt, where one thing shows at a time: the review that waits while one
- * does, else the callout said into the store, the last word of an agent or the latest note of
- * its work. What arrives shows and what showed before goes out with a slide, the newer passing
- * the older, the way the versions of a document pass one another; what was said while nothing
- * was live (the chat was open, or a review held the place) never says itself afterwards, and
- * neither does what the place saw before it was left and visited again. The news, but never the
- * review, stays only for as long as it reads, held by a pointer resting on it or a focus within
- * it; and while it is held, what arrives waits, for only the newest of what waited shows once
- * the hold lets go.
- */
-export function NewsSlot({ store, review, isLive }: NewsSlotProps) {
-  const callout = store((state) => state.callout)
-  const hasSeen = store((state) => state.hasSeen)
-  const markSeen = store((state) => state.markSeen)
-  const show = useTransientShow<ReactNode>(isLive && review === null, callout, { hasSeen })
-  // Whatever reaches the place is seen, whether it showed or the place was not live.
-  const calloutId = callout?.id
-  useEffect(() => {
-    if (calloutId !== undefined) markSeen(calloutId)
-  }, [calloutId, markSeen])
-  const isNews = review === null && show.isShown && show.shown !== null
-  const newsKey = isNews && show.shown !== null ? show.shown.id : null
-  const key = review !== null ? 'review' : (newsKey ?? 'quiet')
-  // The place stays in the page while its content goes out, and leaves when it has gone, so that
-  // the prompt keeps its place when nothing is said.
-  const isMounted = usePresence(key !== 'quiet', swapMs)
-  if (!isMounted) return null
-
+  // The news shows in the playground alone, and the review that waits holds its place while it does.
   return (
-    // Going quiet, nothing new gives the box its size, so what leaves keeps it until it is gone:
-    // taken out of the flow, it would be clipped away at once.
-    <DirectionalSwap swapKey={key} mode={key === 'quiet' ? 'wait' : 'sync'} className="pt-3">
-      {review !== null
-        ? review
-        : isNews && <CalloutProvider value={show}>{show.shown?.content}</CalloutProvider>}
-    </DirectionalSwap>
+    <CalloutSlot
+      store={newsCallouts}
+      holder={review}
+      isLive={mode === 'playground'}
+      className="pt-3"
+    />
   )
 }
 
 /**
- * The island of the piece of news that shows: the card of its kind, held by the place that shows
- * it, which hands what holds it over the content itself.
+ * The island of the word that shows, held by the place that shows it, which hands what holds it
+ * over the content itself.
  */
-function NewsItem({ run, news }: { run: Run | null; news: WorkNewsItem }) {
+function NewsItem({ run, word }: { run: Run | null; word: Message }) {
   const callout = useCallout()
 
-  return news.kind === 'word' ? (
-    <AgentWordCard
-      run={run}
-      message={news.message}
-      hold={callout?.hold}
-      onEscape={callout?.dismiss}
-    />
-  ) : (
-    <StepNoteCard note={news.note} hold={callout?.hold} onEscape={callout?.dismiss} />
-  )
+  return <AgentWordCard run={run} message={word} hold={callout?.hold} onEscape={callout?.dismiss} />
 }

@@ -16,7 +16,16 @@ import { RunStatusCard } from './RunStatusCard'
  * without it the card is closed, which a pointer or a focus opens, and the rail is gone. It slides
  * between its forms as the layout turns, without mounting again.
  */
-export function WorkStack({ projectId, run }: { projectId: string; run: Run | null }) {
+export function WorkStack({
+  projectId,
+  run,
+  isAgentKnown,
+}: {
+  projectId: string
+  run: Run | null
+  /** Whether it is known who is at work, which the rail marks then. */
+  isAgentKnown: boolean
+}) {
   const { offset, hasRoom } = useWorkAreaLayout()
 
   return (
@@ -29,7 +38,7 @@ export function WorkStack({ projectId, run }: { projectId: string; run: Run | nu
     >
       <RunStatusCard run={run} projectId={projectId} isPinned={hasRoom} />
       <Presence present={hasRoom}>
-        <AgentRail run={run} projectId={projectId} />
+        <AgentRail run={run} projectId={projectId} isAgentKnown={isAgentKnown} />
       </Presence>
     </FloatingStack>
   )

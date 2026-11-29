@@ -17,7 +17,7 @@ export const RouteParam = {
   Reader: 'reader',
   /** The entry of the chat of the activity that the page scrolls to and marks. */
   Entry: 'entry',
-  /** The mode of the work area of the chat of a project: `playground` opens it, and no value is the chat. */
+  /** The mode of the work area of the chat of a project: `chat` opens the chat, and no value is the playground. */
   Work: 'work',
 } as const
 

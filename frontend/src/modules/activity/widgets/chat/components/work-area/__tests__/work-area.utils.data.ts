@@ -65,6 +65,13 @@ export const currentAgentCases = [
     stageKey: 'writing',
     role: 'assistant',
   },
+  {
+    name: 'takes the agent whose step runs, over the first one of its stage',
+    run: requirements,
+    stageKey: 'writing',
+    workingRole: 'analyst',
+    role: 'analyst',
+  },
 ]
 
 export const railFitCases = [

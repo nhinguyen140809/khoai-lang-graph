@@ -38,6 +38,7 @@ export const pendingComponents: Record<string, readonly string[]> = {
   animation: ['Fisheye', 'Zoom'],
   background: ['BackgroundArea', 'GlowBackground', 'PlaygroundActor', 'PlaygroundBackground'],
   brand: ['AppName', 'BrandLink', 'Wordmark'],
+  callout: ['CalloutSlot'],
   dictation: ['DictationButton', 'DictationGlow', 'DictationProvider'],
   face: ['FaceName', 'FaceStyleProvider'],
   filter: ['FilterChip', 'FilterDropdown', 'FilterMenu'],
