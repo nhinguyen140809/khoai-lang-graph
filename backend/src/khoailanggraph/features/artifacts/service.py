@@ -29,6 +29,7 @@ from khoailanggraph.agents.requirements_engineering.ports import (
 )
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
 from khoailanggraph.api.errors import ApiError
+from khoailanggraph.domain import links as link_rules
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, Violation
 from khoailanggraph.domain.keys import (
@@ -805,6 +806,24 @@ class SqlArtifactSink:
                     kind=str(item.kind),
                     content=_loads(item.content_json),
                 )
+        if link_type in link_rules.ACYCLIC_LINK_TYPES and not violations:
+            # The agents' writes keep the rule a user's edit keeps: a chain of `supersedes`,
+            # `derived_from` or `depends_on` never loops back, so no reader walks it forever.
+            rows = [
+                (str(row.source_item_id), str(row.target_item_id), str(row.link_type))
+                for row in self.session.scalars(
+                    select(TraceLinkRow).where(
+                        TraceLinkRow.project_id == source.project_id,
+                        TraceLinkRow.link_type == link_type,
+                        TraceLinkRow.deleted_at.is_(None),
+                    )
+                )
+            ]
+            rows.append((source_id, target_id, link_type))
+            if link_rules.has_cycle(rows, link_type):
+                violations.append(
+                    Violation("no cycle", f"{link_type} would loop back to {source.key}")
+                )
         self._raise(violations)
         statement = (
             update(TraceLinkRow)
@@ -830,7 +849,24 @@ class SqlArtifactSink:
                 target_quote=target_quote,
                 note=note,
                 created_by_run_id=self.run_id,
+                # The step is what a rollback reads: the links a failed or replayed step wrote are
+                # taken out with the items it wrote.
+                created_by_step_id=self.step_id,
             )
+        )
+        self.session.flush()
+
+    def remove_link(self, *, source_id: str, target_id: str, link_type: str) -> None:
+        self.session.execute(
+            update(TraceLinkRow)
+            .where(
+                TraceLinkRow.source_item_id == UUID(source_id),
+                TraceLinkRow.target_item_id == UUID(target_id),
+                TraceLinkRow.link_type == link_type,
+                TraceLinkRow.deleted_at.is_(None),
+            )
+            .values(deleted_at=utcnow())
+            .execution_options(synchronize_session=False)
         )
         self.session.flush()
 

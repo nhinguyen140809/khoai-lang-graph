@@ -1585,30 +1585,22 @@ def _backlog(system: str, user: str, call_number: int) -> dict[str, Any]:
     )
 
 
+_CHECK_IDS = [f"C{number:02d}" for number in range(1, 11)]
 _CHECKS_PASSED = [
-    {
-        "check": "Every requirement can be tested",
-        "result": "passed",
-        "note": "Each one has criteria that a tester can run.",
-    },
-    {
-        "check": "Every story implements a requirement",
-        "result": "passed",
-        "note": "All the stories are linked to a requirement.",
-    },
+    {"check": check, "result": "passed", "note": "The documents hold what this check asks for."}
+    for check in _CHECK_IDS
 ]
 _CHECKS_FAILED = [
-    {
-        "check": "Every requirement can be tested",
-        "result": "partly",
-        "note": "One requirement has no measurable criterion.",
-    },
-    {
-        "check": "Every story implements a requirement",
-        "result": "passed",
-        "note": "All the stories are linked to a requirement.",
-    },
+    {"check": "C01", "result": "partly", "note": "One requirement has no measurable criterion."},
+    *_CHECKS_PASSED[1:],
 ]
+
+
+def _previous_fixed(user: str) -> list[dict[str, str]]:
+    """The fake validator's verdict on the issues of the last pass: each one is fixed."""
+    block = user.split("<previous_issues>", 1)[-1].split("</previous_issues>", 1)[0]
+    keys = dict.fromkeys(re.findall(r'"key": "(VAL-\d+)"', block))
+    return [{"issue": key, "status": "fixed", "note": "The rework fixed it."} for key in keys]
 
 
 def _validation(system: str, user: str, call_number: int) -> dict[str, Any]:
@@ -1635,7 +1627,12 @@ def _validation(system: str, user: str, call_number: int) -> dict[str, Any]:
                 }
             ],
         }
-    return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
+    return {
+        "status": "pass",
+        "checks": _CHECKS_PASSED,
+        "issues": [],
+        "previous": _previous_fixed(user),
+    }
 
 
 def _intent_directive(system: str, user: str, call_number: int) -> dict[str, Any]:

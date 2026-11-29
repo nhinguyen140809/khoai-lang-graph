@@ -176,9 +176,10 @@ async def test_items_written_by_the_workflow_are_searchable(
     assert counts["raw_requirement"] == 9
     assert counts["spec_requirement"] == 6  # 5 + the reworked one superseding REQ-004
     assert counts["backlog_item"] == 5
-    # The failing iteration keeps the issue of the model and the one the code adds by itself: a
-    # requirement with no acceptance criterion cannot be tested, whatever the model looked past.
-    assert counts["validation_issue"] == 2
+    # The failing iteration keeps the issue of the model and the two the code adds by itself: a
+    # requirement with no acceptance criterion cannot be tested, and no story implements it,
+    # whatever the model looked past. The passing iteration adds none.
+    assert counts["validation_issue"] == 3
 
 
 async def test_retry_creates_queued_run_with_lineage(client: AsyncClient) -> None:

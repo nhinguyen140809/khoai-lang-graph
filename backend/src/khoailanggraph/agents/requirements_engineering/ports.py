@@ -198,6 +198,11 @@ class ArtifactSink(Protocol):
         """One trace link, checked against the pairs of the definition in use."""
         ...
 
+    def remove_link(self, *, source_id: str, target_id: str, link_type: str) -> None:
+        """Take a trace link out (it stays in the history), such as a link of a story to a
+        requirement that another one replaced."""
+        ...
+
     def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
         """The short overview shown at the top of an artifact."""
         ...

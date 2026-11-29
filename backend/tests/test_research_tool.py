@@ -232,3 +232,16 @@ def test_a_thin_hit_is_read_from_its_page_and_a_refusing_site_keeps_its_snippet(
     assert out[0]["text"].startswith("The whole page.")
     assert out[1]["text"] == "another sentence"
     assert sorted(read) == ["https://a.test/thin", "https://b.test/refuses"], "full hits not read"
+
+
+def test_research_without_the_search_key_says_so_in_the_log() -> None:
+    """D6.3: a configured search that cannot run as configured is loud, not a quietly thinner
+    corpus."""
+    from structlog.testing import capture_logs  # noqa: PLC0415
+
+    from khoailanggraph.settings import Settings  # noqa: PLC0415
+    from khoailanggraph.tools.research import make_research_search  # noqa: PLC0415
+
+    with capture_logs() as logs:
+        make_research_search(Settings(app_env="test", tavily_api_key=None))
+    assert any("TAVILY_API_KEY" in entry["event"] for entry in logs)

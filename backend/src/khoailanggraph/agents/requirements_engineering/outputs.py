@@ -774,7 +774,13 @@ class LatentNeedDraft(_Output):
     reasoning: str
     confidence: Literal["low", "medium", "high"]
     disposition: Literal["open", "promoted", "dismissed"] = "open"
-    evidenced_by: list[EvidencedBy] = Field(min_length=1)
+    evidenced_by: list[EvidencedBy] = Field(
+        default_factory=list,
+        description=(
+            "The messages the need is inferred from. Empty only for a need of the idea that no "
+            "interviewee spoke about, whose reasoning then quotes the words of the idea."
+        ),
+    )
     involves: list[str]
     supersedes: list[str] = Field(default_factory=list)
 
@@ -904,6 +910,27 @@ class NewSpecRequirement(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
+class IssueAnswerDraft(_Output):
+    """How a rework answers one issue of the validation that sent it back."""
+
+    issue: str = Field(description="The key of the issue, as the directive gives it (VAL-…).")
+    action: Literal["changed", "asked", "decided"] = Field(
+        description=(
+            "`changed`: the items in `items` now say what fixes the issue. `asked`: the question "
+            "with the key in `items` asks the user to decide it. `decided`: the frame of the "
+            "specification (scope, out of scope or definitions) now settles it, with the reason."
+        )
+    )
+    items: list[str] = Field(
+        default_factory=list,
+        description=(
+            "For `changed`, the keys of the requirements written again (an existing key, or the "
+            "key a new item supersedes); for `asked`, the key of the question."
+        ),
+    )
+    note: str = Field(description="One sentence: what this pass did about the issue.")
+
+
 class EngineerOutput(_Narrated):
     """The frame of the specification plus its requirement items."""
 
@@ -926,6 +953,13 @@ class EngineerOutput(_Narrated):
         description=(
             "The open questions of the analysis that these requirements settle, one entry each. "
             "Leave it empty when this pass settles none."
+        ),
+    )
+    answers: list[IssueAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "On a rework after a validation: one entry for every issue of the directive, by key. "
+            "Empty on any other pass."
         ),
     )
 
@@ -976,14 +1010,24 @@ class ValidationIssueDraft(_Output):
     description: str
     suggestion: str | None
     flags: list[LinkRef]
+    carries: str | None = Field(
+        default=None,
+        description=(
+            "The key of the issue of the last pass that this issue is, when the same problem is "
+            "still there; null for a problem this pass finds first."
+        ),
+    )
+
+
+class PreviousIssueVerdict(_Output):
+    issue: str = Field(description="The key of an issue of the last pass, such as VAL-003.")
+    status: Literal["fixed", "still_open"]
+    note: str = Field(description="One sentence, in the output language, that says why.")
 
 
 class ValidationCheckDraft(_Output):
     check: str = Field(
-        description=(
-            "What you checked, in the output language, such as that every requirement can be "
-            "tested or that every story implements a requirement."
-        )
+        description="The id of the check of the checklist, such as C04, exactly as given."
     )
     result: str = Field(
         description="How the check came out: one of " + _keys_of("check_result") + "."
@@ -995,12 +1039,14 @@ class ValidatorOutput(_Narrated):
     report: Report
     status: Literal["pass", "fail"]
     checks: list[ValidationCheckDraft] = Field(
-        description=(
-            "Every check that you made, one entry each, so that a pass says what it passed. "
-            "Cover completeness, consistency, testability and traceability."
-        )
+        description="One entry for every check of the checklist, in its order, so that a pass "
+        "says what it passed."
     )
     issues: list[ValidationIssueDraft]
+    previous: list[PreviousIssueVerdict] = Field(
+        default_factory=list,
+        description="One verdict for every issue of the last pass: fixed, or still open.",
+    )
 
 
 ROUTER_TARGETS = Literal[

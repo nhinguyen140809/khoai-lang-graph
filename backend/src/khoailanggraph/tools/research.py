@@ -31,6 +31,8 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TYPE_CHECKING, Any
 
+import structlog
+
 if TYPE_CHECKING:
     from khoailanggraph.settings.base import Settings
 
@@ -40,6 +42,9 @@ ResearchSearch = Callable[..., list[dict[str, Any]]]
 
 _HITS_PER_QUERY = 8
 _TAVILY_URL = "https://api.tavily.com/search"
+
+
+logger = structlog.get_logger(__name__)
 
 
 def _tavily_body(api_key: str, query: str, options: Mapping[str, Any]) -> dict[str, Any]:
@@ -175,6 +180,12 @@ def make_research_search(settings: Settings) -> ResearchSearch:
         tavily_key = settings.tavily_api_key
         web = lambda queries, options=None: tavily_research_search(  # noqa: E731
             queries, api_key=tavily_key, options=options
+        )
+    else:
+        # A run without the key still researches, from far fewer and thinner pages: say so in the
+        # log a developer reads, instead of letting the corpus get worse without a word.
+        logger.warning(
+            "research without TAVILY_API_KEY: the keyless Wikipedia and DuckDuckGo search is used"
         )
     if not settings.research_academic:
         return _filtered(web)

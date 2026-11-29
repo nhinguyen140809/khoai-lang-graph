@@ -23,6 +23,7 @@ through untouched. Nothing here imports FastAPI or the features layer.
 """
 
 import json
+import re
 import time
 from collections.abc import Callable, Mapping, Sequence
 from functools import wraps
@@ -35,6 +36,7 @@ from pydantic import BaseModel
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import corpus_search, orchestrator, review
+from khoailanggraph.agents.requirements_engineering import validation as validation_checks
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
     DecisionResult,
@@ -196,17 +198,164 @@ def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
         if str(item["content"].get("status")) == "open"
     ]
     blocking = [item for item in issues if item["content"].get("severity") != "low"]
-    lines = [
-        f"- [{item['content'].get('category')}] {item['content'].get('title')}: "
-        f"{item['content'].get('description')}"
-        for item in blocking
-    ]
+    lines = [_issue_line(item) for item in blocking]
     minor = len(issues) - len(blocking)
     if minor:
         # A rework that is handed every remark rewrites the document around them and grows it;
         # the remarks of low severity are counted, so the rework fixes what blocks the build.
         lines.append(f"- and {minor} minor remark(s) of low severity, which this round may leave.")
     return "\n".join(lines)
+
+
+def _issues_of_the_rework(sink: ArtifactSink, state: Mapping[str, Any]) -> list[ItemRecord]:
+    """The open issues of the last validation that block the build: the ones the rework that it
+    sent back must answer, each by its key."""
+    ref = state.get("validation_report")
+    if not ref:
+        return []
+    return [
+        item
+        for item in sink.read_items(str(ref["artifact_id"]))
+        if str(item["content"].get("status")) == "open" and item["content"].get("severity") != "low"
+    ]
+
+
+def _flagged(issue: ItemRecord) -> set[str]:
+    return {
+        str(target)
+        for link in issue["links"]
+        if link["link_type"] == "flags"
+        for target in link["targets"]
+    }
+
+
+def _check_the_answers(sink: ArtifactSink, draft: Any, issues: Sequence[ItemRecord]) -> None:
+    """Hold a rework to the issues that sent it back.
+
+    Each issue is answered by its key: `changed` names requirements that this pass writes again,
+    `asked` a question that the review carries, `decided` the frame. An issue left unanswered and
+    an answer that names no item the pass changed or no question it asks are said in the step, and
+    the questions that ask a decision of an issue go first, so that the review, which has room for
+    few, carries them."""
+    if not issues:
+        return
+    changed = {str(entry.ref) for entry in draft.requirements} | {
+        str(key) for entry in draft.requirements for key in entry.supersedes
+    }
+    review_brief = getattr(draft, "review", None)
+    questions = list(review_brief.questions) if review_brief is not None else []
+    asked = {str(question.key) for question in questions}
+    answers = {str(answer.issue): answer for answer in draft.answers}
+    first: list[str] = []
+    for issue in issues:
+        key = str(issue["key"])
+        answer = answers.get(key)
+        if answer is None:
+            _report_dropped(sink, f"The rework did not answer the issue {key}.", issue=key)
+            continue
+        named = {str(item) for item in answer.items}
+        if answer.action == "changed" and not named & changed:
+            _report_dropped(
+                sink,
+                f"The rework says it changed what the issue {key} accuses, and it wrote none of "
+                "the items it names again.",
+                issue=key,
+            )
+        elif answer.action == "asked":
+            if named & asked:
+                first.extend(sorted(named & asked))
+            else:
+                _report_dropped(
+                    sink,
+                    f"The rework says it asks the user about the issue {key}, and its review has "
+                    f"no such question (it names {', '.join(sorted(named)) or 'nothing'}; the "
+                    f"review asks {', '.join(sorted(asked)) or 'nothing'}).",
+                    issue=key,
+                )
+    if review_brief is not None and first:
+        review_brief.questions = sorted(
+            questions, key=lambda question: str(question.key) not in first
+        )
+
+
+def _a_rework_of_the_validation(state: Mapping[str, Any], issues: Sequence[ItemRecord]) -> bool:
+    """Whether this pass of the engineer is the rework that a failed validation sent back: there
+    are issues, and the review of the specification that came before them let it go on. A review
+    that asked for changes, or a message of the user, is not held to the issues."""
+    if not issues:
+        return False
+    for outcome in reversed(state["checkpoint_outcomes"]):
+        if outcome["node"] == "checkpoint_spec":
+            return str(outcome["option"]) == "ok" and not outcome.get("feedback")
+    return False
+
+
+def _hold_the_rework(
+    sink: ArtifactSink, state: Mapping[str, Any], draft: Any, current: Mapping[str, Any]
+) -> None:
+    """The rules of the rework that a failed validation sent back; nothing on another pass."""
+    issues = _issues_of_the_rework(sink, state)
+    if _a_rework_of_the_validation(state, issues):
+        _check_the_answers(sink, draft, issues)
+        _hold_to_the_flagged(sink, draft, issues, current)
+
+
+def _hold_to_the_flagged(
+    sink: ArtifactSink, draft: Any, issues: Sequence[ItemRecord], current: Mapping[str, Any]
+) -> None:
+    """In the rework of a failed validation, write again only what the issues flag.
+
+    A rework that rewrites a requirement no issue names brings problems the last pass did not
+    have (run Q6: 'podcasts' added to a requirement nobody flagged, and the next pass failed on
+    where podcasts come from). Such a change is not written: the requirement stays as the last
+    validation judged it, and the step says so. A new requirement is written."""
+    flagged = set().union(*(_flagged(issue) for issue in issues))
+    kept = []
+    for entry in draft.requirements:
+        ref = str(entry.ref)
+        replaced = {str(key) for key in entry.supersedes}
+        existing = current.get(ref)
+        content = entry.model_dump(
+            mode="json", exclude={"ref", "supersedes", "derived_from", "depends_on"}
+        )
+        if existing is not None and ref not in flagged and existing.get("content") != content:
+            _report_dropped(
+                sink,
+                f"The rework changed {ref}, which no issue flags; the change was not written.",
+                item=ref,
+            )
+            continue
+        if replaced and not replaced & flagged:
+            _report_dropped(
+                sink,
+                f"The rework replaced {', '.join(sorted(replaced))}, which no issue flags; the "
+                "replacement was not written.",
+                items=sorted(replaced),
+            )
+            continue
+        kept.append(entry)
+    draft.requirements = kept
+
+
+def _issue_line(item: ItemRecord) -> str:
+    """One issue as the rework reads it: what is wrong, where, with the words it accuses, and the
+    fix the validator suggested. A rework handed only the description had to guess the item."""
+    content = item["content"]
+    where = [
+        f'{target} ("{link["quotes"][target]}")' if link["quotes"].get(target) else str(target)
+        for link in item["links"]
+        if link["link_type"] == "flags"
+        for target in link["targets"]
+    ]
+    line = (
+        f"- {item['key']} [{content.get('category')}, {content.get('severity')}] "
+        f"{content.get('title')}: {content.get('description')}"
+    )
+    if where:
+        line += f" In: {', '.join(where)}."
+    if content.get("suggestion"):
+        line += f" Suggested fix: {content.get('suggestion')}"
+    return line
 
 
 def _instruction(*parts: str) -> str:
@@ -534,6 +683,67 @@ def _quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None
     return reference.source_quote, reference.target_quote
 
 
+def _quote_holds(sink: ArtifactSink, side: str, quote: str, link_type: str, item_id: str) -> bool:
+    item = sink.read_item(item_id)
+    return not domain_rules.check_quote(
+        side,
+        quote,
+        link_type=link_type,
+        link_type_definition=get_link_types()[link_type],
+        kind=item["kind"],
+        content=item["content"],
+    )
+
+
+def _sided_quotes(
+    sink: ArtifactSink,
+    link_type: str,
+    source_id: str,
+    target_id: str,
+    quotes: tuple[str | None, str | None],
+) -> tuple[str | None, str | None]:
+    """The quotes of a link on the side whose item holds the words.
+
+    Models put the words of one end on the other: a validator's flag quotes the flagged item in the
+    place of the issue, an analyst quotes the raw requirement as its own words. Words that are not
+    in the item of their side but are, word for word, in the item of the other side, whose own
+    quote is empty, are moved there; the rules still check them on that side. Nothing is made up:
+    a quote that holds on neither side is left for the rules to drop. The same words given on both
+    sides are one quote, kept on the side that holds them; the other copy says nothing more."""
+    source_quote, target_quote = quotes
+    sides = get_link_types()[link_type].get("quotes", {})
+    if source_quote and source_quote == target_quote:
+        on_source = bool(sides.get("source")) and _quote_holds(
+            sink, "source", source_quote, link_type, source_id
+        )
+        on_target = bool(sides.get("target")) and _quote_holds(
+            sink, "target", target_quote, link_type, target_id
+        )
+        if on_target and not on_source:
+            return None, target_quote
+        if on_source and not on_target:
+            return source_quote, None
+    if (
+        source_quote
+        and not target_quote
+        and sides.get("target")
+        and not (
+            sides.get("source") and _quote_holds(sink, "source", source_quote, link_type, source_id)
+        )
+        and _quote_holds(sink, "target", source_quote, link_type, target_id)
+    ):
+        return None, source_quote
+    if (
+        target_quote
+        and not source_quote
+        and sides.get("source")
+        and not _quote_holds(sink, "target", target_quote, link_type, target_id)
+        and _quote_holds(sink, "source", target_quote, link_type, source_id)
+    ):
+        return target_quote, None
+    return source_quote, target_quote
+
+
 def _report_dropped(sink: ArtifactSink, text: str, **fields: object) -> None:
     """Tell the run log, and the user, that part of an agent's output was not kept.
 
@@ -611,7 +821,9 @@ def _link_each(
                 key=key,
             )
             continue
-        source_quote, target_quote = _quotes_of(reference)
+        source_quote, target_quote = _sided_quotes(
+            sink, link_type, source_id, str(target["item_id"]), _quotes_of(reference)
+        )
         sink.add_link(
             source_id=source_id,
             target_id=target["item_id"],
@@ -1273,6 +1485,34 @@ def _restore_evidence(
     )
     entry.quote = str(content["evidence"])
     entry.source = str(content["source"])
+
+
+def _ask_once_a_round(draft: Any, state: REState, ask_node: str) -> None:
+    """The engineer asks once each time it is sent to work, not once in the run.
+
+    A rework after a failed validation or a review can meet a decision that no one has asked yet (a
+    limit that no source gave, a source of data that the validator found missing). Taking the
+    question away then left the engineer's "asked at the review" in the document with no question
+    behind it, and the next validation counted it as an open decision. The step that comes back
+    from the `ask` checkpoint asks nothing, so the walk back from it is taken once each time, and
+    a question the user has answered is not asked again: its answer is in the directive."""
+    review_brief = getattr(draft, "review", None)
+    if review_brief is None:
+        return
+    outcomes = state["checkpoint_outcomes"]
+    if outcomes and outcomes[-1]["node"] == ask_node:
+        review_brief.questions = []
+        return
+    answered = "\n".join(
+        outcome["feedback"]
+        for outcome in outcomes
+        if outcome["node"] == ask_node and not outcome.get("automatic")
+    )
+    review_brief.questions = [
+        question
+        for question in review_brief.questions
+        if f"- {getattr(question, 'prompt', question)} " not in answered
+    ]
 
 
 # The most interviewees one run makes, also when the user asks for more than the run parameters.
@@ -2293,6 +2533,7 @@ def analyst_node(
         AnalystOutput,
         {
             "output_language": _language(cfg),
+            "idea": str(state.get("initial_intent") or ""),
             "topics": topics,
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),
@@ -2383,6 +2624,9 @@ def analyst_node(
         _evidence_links(sink, item["item_id"], known, draft.evidenced_by)
         _supersede_each(sink, current_keys, item["item_id"], draft.supersedes)
 
+    analysis.latent_needs = _grounded_latent_needs(
+        sink, analysis.latent_needs, str(state.get("initial_intent") or ""), current_keys
+    )
     for latent in analysis.latent_needs:
         item = write(
             "latent_need",
@@ -2446,6 +2690,57 @@ def analyst_node(
         if conflict.resolved_by is not None:
             _link_each(sink, item["item_id"], "resolved_by", known, [conflict.resolved_by])
         _supersede_each(sink, current_keys, item["item_id"], conflict.supersedes)
+
+    idea = str(state.get("initial_intent") or "")
+    gaps = _needs_of_the_idea_without_requirement(sink.read_items(artifact_id), idea)
+
+    def carry(gaps: list[ItemRecord]) -> None:
+        """One more call, named by key: the analysis must carry every need of the idea into an
+        analyzed requirement, or the specification has nothing to trace it to."""
+        if not gaps:
+            return
+        follow_up: AnalystOutput = _invoke(
+            "analyst",
+            runnable_config,
+            AnalystOutput,
+            {
+                "output_language": _language(cfg),
+                "idea": idea,
+                "topics": topics,
+                "personas": prompt_views(personas),
+                "transcripts": str(transcript_rendered),
+                "current_analysis": prompt_views(
+                    live_items(
+                        sink, sink.read_artifact(state["project_id"], "requirements_analysis")
+                    )
+                ),
+                "directive": _promotion_directive(gaps),
+            },
+        )
+        _normalize_analyst_enums(follow_up)
+        _normalize_analyzed_quality(follow_up)
+        gap_keys = {str(entry["key"]) for entry in gaps}
+        for entry in gaps:
+            known[str(entry["key"])] = dict(entry)
+        for analyzed_draft in follow_up.analyzed_requirements:
+            analyzed_draft.derived_from = [
+                ref for ref in analyzed_draft.derived_from if _key_of(ref) in gap_keys
+            ]
+            if not analyzed_draft.derived_from or analyzed_draft.ref in current_keys:
+                continue
+            item = write(
+                "analyzed_requirement",
+                analyzed_draft,
+                analyzed_draft.model_dump(
+                    mode="json", exclude={"ref", "supersedes", "derived_from", "involves"}
+                ),
+                "analyzed_requirements",
+            )
+            _link_each(sink, item["item_id"], "derived_from", known, analyzed_draft.derived_from)
+            _link_each(sink, item["item_id"], "involves", known, analyzed_draft.involves)
+        _settle_needs_of_the_idea(sink, artifact_id, idea)
+
+    carry(gaps)
 
     unresolved = [
         issue
@@ -2605,30 +2900,67 @@ def _normalize_engineer_quality(draft: EngineerOutput) -> None:
             spec_draft.quality_category = None
 
 
-def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> None:
+def _analyzed_requirements_behind(analysis_items: Sequence[ItemRecord]) -> dict[str, list[str]]:
+    """For each latent need and assumption of the analysis, the analyzed requirements that carry
+    it: the ones derived from the need, and the ones the assumption concerns."""
+    analyzed = {
+        entry["key"]
+        for entry in analysis_items
+        if entry["kind"] == "analyzed_requirement" and entry["review_status"] != "superseded"
+    }
+    promoted: dict[str, list[str]] = {}
+    for entry in analysis_items:
+        if entry["review_status"] == "superseded":
+            continue
+        for link in entry["links"]:
+            if entry["kind"] == "analyzed_requirement" and link["link_type"] == "derived_from":
+                for target in link["targets"]:
+                    promoted.setdefault(str(target), []).append(entry["key"])
+            elif entry["kind"] == "assumption" and link["link_type"] == "concerns":
+                promoted.setdefault(entry["key"], []).extend(
+                    str(target) for target in link["targets"] if str(target) in analyzed
+                )
+    return promoted
+
+
+def _normalize_engineer_derived_from(
+    sink: ArtifactSink,
+    draft: EngineerOutput,
+    known: Known,
+    analysis_items: Sequence[ItemRecord],
+) -> None:
     """Keep derived_from lawful: only analyzed_requirement refs.
 
-    The trace law allows derived_from only between spec_requirement and
-    analyzed_requirement. The engineer sometimes cites a latent need it
-    promoted into a requirement — a ref of another kind is dropped (logged)
-    as long as at least one AR ref remains; a requirement with no AR ref
-    at all still fails honestly.
+    The trace law allows derived_from only between spec_requirement and analyzed_requirement. The
+    engineer reads the latent needs and the assumptions as well and cites one it builds on; a
+    latent need that the analysis promoted is reached through the analyzed requirements derived
+    from it, and an assumption through the analyzed requirements it concerns, so the cited item is
+    replaced by them. A need that no analyzed requirement carries is dropped, and the step
+    says so; a requirement left with no analyzed requirement fails the trace check honestly.
     """
+    promoted = _analyzed_requirements_behind(analysis_items)
     for spec_draft in draft.requirements:
-        lawful = [
-            ref
-            for ref in spec_draft.derived_from
-            if known.get(_key_of(ref), {}).get("kind") == "analyzed_requirement"
-        ]
-        dropped = [_key_of(ref) for ref in spec_draft.derived_from if ref not in lawful]
-        if dropped:
-            logger.warning(
-                "engineer derived_from normalized",
-                requirement=str(spec_draft.ref),
-                dropped=dropped,
-                kept=lawful,
-            )
-            spec_draft.derived_from = lawful
+        lawful: list[LinkRef] = []
+        for ref in spec_draft.derived_from:
+            key = _key_of(ref)
+            kind = known.get(key, {}).get("kind")
+            if kind == "analyzed_requirement":
+                carried: list[LinkRef] = [ref]
+            elif kind in {"latent_need", "assumption"} and promoted.get(key):
+                carried = list(promoted[key])
+            else:
+                _report_dropped(
+                    sink,
+                    f"The requirement {spec_draft.ref} cites {key} as its source, which is not an "
+                    "analyzed requirement and was not made into one, so the link was left out.",
+                    requirement=str(spec_draft.ref),
+                    key=key,
+                )
+                continue
+            for source in carried:
+                if all(_key_of(source) != _key_of(seen) for seen in lawful):
+                    lawful.append(source)
+        spec_draft.derived_from = lawful
 
 
 def live_items(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRecord]:
@@ -2648,6 +2980,192 @@ def _title_of(item: Mapping[str, Any]) -> str:
     content = item.get("content")
     title = content.get("title") if isinstance(content, Mapping) else None
     return " ".join(str(title or "").split()).casefold()
+
+
+def _successors(items: Sequence[ItemRecord]) -> dict[str, str]:
+    """The key of each replaced item, mapped to the live item that replaced it, followed to the end
+    of the chain (a requirement replaced twice maps to the one that stands now)."""
+    replaced_by = {
+        str(target): str(item["key"])
+        for item in items
+        for link in item["links"]
+        if link["link_type"] == "supersedes"
+        for target in link["targets"]
+    }
+    live = {str(item["key"]) for item in items if item["review_status"] != "superseded"}
+    result: dict[str, str] = {}
+    for old, first in replaced_by.items():
+        new, seen = first, {old}
+        while new in replaced_by and new not in seen:
+            seen.add(new)
+            new = replaced_by[new]
+        if new in live:
+            result[old] = new
+    return result
+
+
+_QUOTED = re.compile(r'["\u201c]([^"\u201d]{3,})["\u201d]')
+_IDEA_QUOTE_WORDS = 2
+
+
+def _quotes_the_idea(reasoning: str, idea: str) -> bool:
+    """Whether the reasoning quotes, in double quotes, a run of at least two words of the idea."""
+    folded = " ".join(idea.split()).casefold()
+    return any(
+        len(quote.split()) >= _IDEA_QUOTE_WORDS and " ".join(quote.split()).casefold() in folded
+        for quote in _QUOTED.findall(reasoning)
+    )
+
+
+def _needs_of_the_idea_without_requirement(
+    items: Sequence[ItemRecord], idea: str
+) -> list[ItemRecord]:
+    """The latent needs that quote the idea and that no analyzed requirement is derived from,
+    whatever disposition the analyst gave them: a need marked promoted with nothing derived from
+    it is not promoted."""
+    carried = {
+        str(target)
+        for entry in items
+        if entry["kind"] == "analyzed_requirement" and entry["review_status"] != "superseded"
+        for link in entry["links"]
+        if link["link_type"] == "derived_from"
+        for target in link["targets"]
+    }
+    return [
+        entry
+        for entry in items
+        if entry["kind"] == "latent_need"
+        and entry["review_status"] != "superseded"
+        and entry["content"].get("disposition") != "dismissed"
+        and entry["key"] not in carried
+        and _quotes_the_idea(str(entry["content"].get("reasoning") or ""), idea)
+    ]
+
+
+def _promotion_directive(gaps: Sequence[ItemRecord]) -> str:
+    listed = "\n".join(f"- {entry['key']}: {entry['content'].get('title')}" for entry in gaps)
+    return (
+        "These needs of the idea have no analyzed requirement derived from them, so the "
+        "specification cannot build on them:\n"
+        f"{listed}\n"
+        "For each, write the analyzed requirement derived from it, and set the disposition of the "
+        "need to promoted. Return nothing else."
+    )
+
+
+def _settle_needs_of_the_idea(sink: ArtifactSink, artifact_id: str, idea: str) -> None:
+    """After the analysis is written: a need of the idea that is still carried by no analyzed
+    requirement is open, whatever the analyst said, and the step says so, because the
+    specification builds only on analyzed requirements."""
+    for entry in _needs_of_the_idea_without_requirement(sink.read_items(artifact_id), idea):
+        if entry["content"].get("disposition") == "promoted":
+            sink.update_item_content(
+                str(entry["item_id"]),
+                {**entry["content"], "disposition": "open"},
+                reason="rework",
+                by_user=False,
+                expected_version=int(entry["version"]),
+            )
+        _report_dropped(
+            sink,
+            f"The need '{entry['content'].get('title')}' comes from the idea, and no analyzed "
+            "requirement is derived from it, so the specification cannot build on it.",
+            ref=str(entry["key"]),
+        )
+
+
+def _grounded_latent_needs(
+    sink: ArtifactSink, latent_needs: list[Any], idea: str, current: Mapping[str, Any]
+) -> list[Any]:
+    """The latent needs that stand on something: messages of the interviews, or the words of the
+    idea. A need of the idea that no interviewee spoke about has no message to cite; its reasoning
+    quotes the idea instead, and the code checks that the words are the idea's. A new need with
+    neither is an inference from nothing, and is left out and reported. A need of the current
+    analysis returned to change its lifecycle keeps the grounds it was written with."""
+    kept = []
+    for latent in latent_needs:
+        if (
+            latent.evidenced_by
+            or str(latent.ref) in current
+            or _quotes_the_idea(str(latent.reasoning), idea)
+        ):
+            kept.append(latent)
+            continue
+        _report_dropped(
+            sink,
+            f"The latent need '{latent.title}' was left out: it cites no message of the "
+            "interviews and quotes no words of the idea.",
+            ref=str(latent.ref),
+        )
+    return kept
+
+
+def _refs_of(items: Sequence[ItemRecord]) -> Known:
+    """The items by key, as link targets."""
+    return {
+        str(entry["key"]): {
+            "item_id": entry["item_id"],
+            "kind": entry["kind"],
+            "key": entry["key"],
+            "version": entry["version"],
+        }
+        for entry in items
+        if entry["review_status"] != "superseded"
+    }
+
+
+def _follow_replacements(
+    sink: ArtifactSink,
+    state: REState,
+    current: Mapping[str, Mapping[str, Any]],
+    drafts: Sequence[Any],
+    written: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """The stories and epics derived from a requirement that this round replaced are derived from
+    the requirement that replaced it.
+
+    The replacement is written by the engineer, and the backlog is written after it, by a node that
+    only rewrites the stories it is told about: a story it left alone kept pointing at the old
+    requirement, and the next validation found a link to a requirement the specification no longer
+    held. The link is moved by the code, because which requirement replaced which is a fact the
+    engineer already wrote."""
+    replaced: dict[str, str] = {}
+    for spec_draft in drafts:
+        new = written.get(str(spec_draft.ref))
+        for old_key in spec_draft.supersedes or []:
+            old = current.get(_key_of(old_key))
+            if new is not None and old is not None and str(old["item_id"]) != str(new["item_id"]):
+                replaced[str(old["item_id"])] = str(new["item_id"])
+    if not replaced:
+        return
+    backlog = sink.read_artifact(state["project_id"], "product_backlog")
+    for story in live_items(sink, backlog):
+        record = sink.read_item(str(story["item_id"]))
+        targets = [
+            str(target)
+            for link in record["links"]
+            if link["link_type"] == "derived_from"
+            for target in link["targets"]
+        ]
+        ids = {key: str(entry["item_id"]) for key, entry in current.items()} | {
+            str(entry["key"]): str(entry["item_id"]) for entry in written.values()
+        }
+        linked = {ids[key] for key in targets if key in ids}
+        for target_key in targets:
+            target = current.get(target_key)
+            if target is None or str(target["item_id"]) not in replaced:
+                continue
+            sink.remove_link(
+                source_id=str(story["item_id"]),
+                target_id=str(target["item_id"]),
+                link_type="derived_from",
+            )
+            successor = replaced[str(target["item_id"])]
+            if successor not in linked:
+                sink.add_link(
+                    source_id=str(story["item_id"]), target_id=successor, link_type="derived_from"
+                )
+                linked.add(successor)
 
 
 def write_or_update(  # noqa: PLR0913 - the sink, the artifact, the kind, the words and the ref
@@ -2682,6 +3200,10 @@ def write_or_update(  # noqa: PLR0913 - the sink, the artifact, the kind, the wo
         )
     if not isinstance(entry, Mapping):
         return dict(sink.add_item(artifact_id, kind, content, ref=ref))
+    if entry.get("content") == content:
+        # The same words again are no change: a new version would say the item changed, and a
+        # review that approved it would no longer hold.
+        return dict(entry)
     try:
         return dict(
             sink.update_item_content(
@@ -2779,6 +3301,7 @@ def requirement_engineer_node(
         EngineerOutput,
         {
             "output_language": _language(cfg),
+            "idea": str(state.get("initial_intent") or ""),
             "analyzed_requirements": verified_lines,
             "latent_needs": prompt_views(
                 [
@@ -2821,7 +3344,8 @@ def requirement_engineer_node(
     )
 
     _normalize_engineer_quality(draft)
-    _ask_once(draft, _decisions_of(state, "checkpoint_spec"))
+    _hold_the_rework(sink, state, draft, current_keys)
+    _ask_once_a_round(draft, state, "ask_spec")
 
     # Gate point 2/3 — spec_type_priority_review: the bounded decision layer
     # (Jev/mock via DECISION_PROVIDER, off by default) reviews every
@@ -2903,7 +3427,7 @@ def requirement_engineer_node(
             f"{len(draft.requirements)} requirement(s)",
         )
 
-    _normalize_engineer_derived_from(draft, known)
+    _normalize_engineer_derived_from(sink, draft, known, analysis_items)
 
     if spec_record is not None:
         ref = sink.update_artifact_content(
@@ -2954,9 +3478,12 @@ def requirement_engineer_node(
         written.append(item)
         _link_each(sink, str(item["item_id"]), "derived_from", known, spec_draft.derived_from)
         _supersede_each(sink, current_keys, str(item["item_id"]), spec_draft.supersedes)
-    # depends_on links need every ref → key mapping: attach them after all writes.
+    # depends_on links need every ref → key mapping: attach them after all writes. A requirement
+    # may depend on one this round left as it was, so the live ones are known by key too.
+    depends_known: Known = {**_refs_of(current_items), **placeholder}
     for spec_draft, item in zip(draft.requirements, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", placeholder, spec_draft.depends_on)
+        _link_each(sink, str(item["item_id"]), "depends_on", depends_known, spec_draft.depends_on)
+    _follow_replacements(sink, state, current_keys, draft.requirements, placeholder)
 
     _close_resolved(sink, analysis_items, draft.resolutions)
     _tell_user(sink, draft)
@@ -3013,6 +3540,12 @@ def backlog_manager_node(
         }
         for entry in spec_items
     }
+    # A story written from a requirement that another replaced is derived from the one that
+    # replaced it: the backlog manager reads the old key in the history of the specification and
+    # names it, and the trace would then point at a requirement the specification no longer holds.
+    for old_key, new_key in _successors(spec_items).items():
+        if new_key in known:
+            known[old_key] = known[new_key]
 
     if backlog_record is not None:
         ref = sink.update_artifact_content(
@@ -3070,8 +3603,9 @@ def backlog_manager_node(
         written.append(item)
         _link_each(sink, str(item["item_id"]), "derived_from", known, draft_item.derived_from)
         _supersede_each(sink, current_keys, str(item["item_id"]), draft_item.supersedes)
+    depends_known: Known = {**_refs_of(current_items), **placeholder}
     for draft_item, item in zip(draft.items, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", placeholder, draft_item.depends_on)
+        _link_each(sink, str(item["item_id"]), "depends_on", depends_known, draft_item.depends_on)
 
     _tell_user(sink, draft)
     return {"product_backlog": written, "current_stage": "backlog"}
@@ -3085,15 +3619,6 @@ def _normalized_check(check: Any) -> dict[str, str]:
     if result not in allowed:
         result = match_plan_value(result, allowed) or "partly"
     return {"check": str(check.check), "result": result, "note": str(check.note)}
-
-
-def _fail_on_untestable(draft: ValidatorOutput, spec_items: Sequence[ItemRecord]) -> None:
-    """Turn the checks the code can make into issues of this report, and fail it when one fires."""
-    unchecked = untestable_issues(spec_items)
-    if not unchecked:
-        return
-    draft.issues = [*draft.issues, *unchecked]
-    draft.status = "fail"
 
 
 def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueDraft]:
@@ -3172,6 +3697,210 @@ def _specification_for_validation(record: ArtifactRecord | None, items: list[Ite
     return "\n".join(lines)
 
 
+def _previous_issues(sink: ArtifactSink, state: Mapping[str, Any]) -> list[ItemRecord]:
+    """The issues of the last validation report that are still open."""
+    ref = state.get("validation_report")
+    if not ref:
+        return []
+    return [
+        item
+        for item in sink.read_items(str(ref["artifact_id"]))
+        if str(item["content"].get("status")) == "open"
+    ]
+
+
+def _code_issue_drafts(
+    findings: Sequence[validation_checks.Finding],
+) -> list[ValidationIssueDraft]:
+    """The findings of the checks of the code as issues of the report, each flagging its item."""
+    return [
+        ValidationIssueDraft(
+            ref=f"{finding.check}-{finding.key}",
+            title=finding.title,
+            category=finding.category,
+            severity=cast("Any", finding.severity),
+            description=finding.description,
+            suggestion=finding.suggestion,
+            flags=[finding.key],
+        )
+        for finding in findings
+    ]
+
+
+def _final_status(
+    draft: ValidatorOutput, issues: Sequence[ValidationIssueDraft], checks: list[dict[str, str]]
+) -> str:
+    """The verdict the report holds, from what was found rather than from the model's word alone.
+
+    A pass needs no issue of high or medium severity and no check that failed; a remark of low
+    severity does not block a pass unless the model judged the document failing over it."""
+    blocking = any(issue.severity in {"high", "medium"} for issue in issues)
+    failed_check = any(row["result"] == "failed" for row in checks)
+    if blocking or failed_check or (draft.status == "fail" and issues):
+        return "fail"
+    return "pass"
+
+
+def _carry_previous(
+    sink: ArtifactSink,
+    previous: Sequence[ItemRecord],
+    draft: ValidatorOutput,
+    code_refs: Mapping[str, str],
+) -> tuple[list[ValidationIssueDraft], dict[str, str]]:
+    """Settle every open issue of the last pass: fixed, or carried into this report.
+
+    An issue of the last pass is closed as `fixed` only when this pass says so: by the model's
+    verdict, or, for an issue the code found, because the code no longer finds it. An issue the
+    pass did not mention, or said is still open without listing it again, is carried into this
+    report as it was, so a problem never leaves the report by being forgotten. Returns the issues to
+    add, and which new issue carries which old one (by ref)."""
+    verdicts = {entry.issue: entry for entry in draft.previous}
+    carried_by = {
+        str(issue.carries): str(issue.ref) for issue in draft.issues if issue.carries is not None
+    }
+    added: list[ValidationIssueDraft] = []
+    for item in previous:
+        key = str(item["key"])
+        content = item["content"]
+        title = str(content.get("title"))
+        if validation_checks.is_code_title(title):
+            if title in code_refs:
+                carried_by[key] = code_refs[title]
+            else:
+                _close_issue(sink, item, "fixed")
+            continue
+        verdict = verdicts.get(key)
+        if verdict is not None and verdict.status == "fixed" and key not in carried_by:
+            _close_issue(sink, item, "fixed")
+            continue
+        if key in carried_by:
+            continue
+        ref = f"carried-{key}"
+        added.append(
+            ValidationIssueDraft(
+                ref=ref,
+                title=cast("Any", title),
+                category=str(content.get("category") or "specification"),
+                severity=cast("Any", content.get("severity") or "medium"),
+                description=str(content.get("description") or ""),
+                suggestion=cast("str | None", content.get("suggestion")),
+                flags=[
+                    str(target)
+                    for link in item["links"]
+                    if link["link_type"] == "flags"
+                    for target in link["targets"]
+                ],
+            )
+        )
+        carried_by[key] = ref
+    return added, carried_by
+
+
+def _close_issue(sink: ArtifactSink, item: ItemRecord, status: str) -> None:
+    sink.update_item_content(
+        str(item["item_id"]),
+        {**item["content"], "status": status},
+        reason="generated",
+        by_user=False,
+    )
+
+
+def _reviewed_status(
+    llm_status: str,
+    issues: Sequence[ValidationIssueDraft],
+    code_issues: Sequence[ValidationIssueDraft],
+    counts: tuple[int, int, int],
+) -> str:
+    """The verdict after the decision layer reviewed it."""
+    requirement_count, backlog_count, iteration = counts
+    # Gate point 3/3 — validation_status_review: the bounded decision layer
+    # (Jev/mock via DECISION_PROVIDER, off by default) reviews the verdict; a high-confidence
+    # override can fail a passing report, and can pass a failing one only when nothing the
+    # code found and no issue of high severity stands against it.
+    status_spec = DecisionSpec(
+        name="validation_passes",
+        kind="noul",
+        criteria=(
+            "taken together, the artifacts satisfy all nine validation dimensions "
+            "(completeness, consistency, ambiguity, correctness, feasibility, "
+            "testability, traceability, stakeholder coverage, conflicts) — true passes"
+        ),
+        default=(llm_status == "pass"),
+    )
+    human_spec = DecisionSpec(
+        name="needs_human_attention",
+        kind="noul",
+        criteria=(
+            "the validation verdict is close, contested or consequential enough "
+            "that a human reviewer should look at it before it is accepted"
+        ),
+        default=False,
+    )
+    decision_result = run_decision(
+        "validation_status_review",
+        {
+            "llm_verdict": llm_status,
+            "llm_issues": [
+                {
+                    "category": issue.category,
+                    "severity": issue.severity,
+                    "description": issue.description,
+                }
+                for issue in issues
+            ],
+            "requirement_count": requirement_count,
+            "backlog_count": backlog_count,
+            "iteration_count": iteration,
+        },
+        [status_spec, human_spec],
+    )
+    final_status = llm_status
+    if decision_result is not None:
+        policy = policy_from_environment()
+        status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
+        human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)
+        verdict = decision_result.value("validation_passes")
+        overridable = not code_issues and not any(issue.severity == "high" for issue in issues)
+        if status_applied.action in {"auto", "applied_unrated"} and verdict is not None:
+            if not verdict:
+                final_status = "fail"
+            elif overridable:
+                final_status = "pass"
+        bits = [f"llm={llm_status}", f"final={final_status}"]
+        if human_applied.needs_human:
+            bits.append("flagged for human attention")
+        _log_decision(
+            "validator",
+            "validation_status_review",
+            decision_result,
+            [status_applied, human_applied],
+            f"{decision_result.provider} reviewed the validation verdict ({' · '.join(bits)})",
+        )
+
+    return final_status
+
+
+def _normalize_categories(issues: Sequence[ValidationIssueDraft]) -> None:
+    """A category outside the value list reads as the closest stage word."""
+    # validation_category is an enum (value list): a model value outside the
+    # list maps to the closest stage word — the field is required (str).
+    _vc_allowed = frozenset(
+        str(entry["key"]) for entry in get_value_lists().get("validation_category", [])
+    )
+    if _vc_allowed:
+        for issue in issues:
+            if str(issue.category) not in _vc_allowed:
+                original = str(issue.category)
+                matched = match_plan_value(original, sorted(_vc_allowed))
+                issue.category = matched if matched is not None else "specification"
+                logger.warning(
+                    "validator category normalized",
+                    ref=str(issue.ref),
+                    dropped=original,
+                    mapped=str(issue.category),
+                )
+
+
 @safe_node
 def validator_node(
     state: REState,
@@ -3194,6 +3923,16 @@ def validator_node(
         if entry["kind"] in {"ambiguity_issue", "conflict"}
         and str(entry["content"].get("status")) == "open"
     ]
+    previous = _previous_issues(sink, state)
+
+    # The checks the code makes: the links of the trace, and the shapes that always fail a test.
+    findings = validation_checks.trace_findings(
+        spec_items,
+        backlog_items,
+        {str(entry["key"]) for entry in analysis_items if entry["kind"] == "analyzed_requirement"},
+    )
+    code_issues = [*_code_issue_drafts(findings), *untestable_issues(spec_items)]
+    code_refs = {str(issue.title): str(issue.ref) for issue in code_issues}
 
     iteration = int(state["iteration_count"]) + 1
     draft: ValidatorOutput = _invoke(
@@ -3202,79 +3941,40 @@ def validator_node(
         ValidatorOutput,
         {
             "output_language": _language(cfg),
+            "idea": str(state.get("initial_intent") or ""),
+            "checklist": validation_checks.checklist_lines(),
             "specification": _specification_for_validation(spec_record, spec_items),
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
+            "previous_issues": prompt_views(
+                [
+                    item
+                    for item in previous
+                    if not validation_checks.is_code_title(str(item["content"].get("title")))
+                ]
+            )
+            or "(none: this is the first pass)",
             "iteration": str(iteration),
         },
     )
 
-    # The shapes that always fail a test are checked here, so a model that looked past one cannot
-    # pass it: the issues join the report and the run takes the rework path it already has.
-    _fail_on_untestable(draft, spec_items)
-
-    # Gate point 3/3 — validation_status_review: the bounded decision layer
-    # (Jev/mock via DECISION_PROVIDER, off by default) reviews the validator's
-    # verdict; a high-confidence override can pass or fail the run, a
-    # low-confidence one keeps the LLM's, a very low one flags human review.
-    status_spec = DecisionSpec(
-        name="validation_passes",
-        kind="noul",
-        criteria=(
-            "taken together, the artifacts satisfy all nine validation dimensions "
-            "(completeness, consistency, ambiguity, correctness, feasibility, "
-            "testability, traceability, stakeholder coverage, conflicts) — true passes"
-        ),
-        default=(draft.status == "pass"),
-    )
-    human_spec = DecisionSpec(
-        name="needs_human_attention",
-        kind="noul",
-        criteria=(
-            "the validation verdict is close, contested or consequential enough "
-            "that a human reviewer should look at it before it is accepted"
-        ),
-        default=False,
-    )
-    decision_result = run_decision(
-        "validation_status_review",
-        {
-            "llm_verdict": draft.status,
-            "llm_issues": [
-                {
-                    "category": issue.category,
-                    "severity": issue.severity,
-                    "description": issue.description,
-                }
-                for issue in draft.issues
-            ],
-            "requirement_count": len(spec_items),
-            "backlog_count": len(backlog_items),
-            "iteration_count": iteration,
-        },
-        [status_spec, human_spec],
-    )
-    final_status = draft.status
-    status_applied: AppliedDecision | None = None
-    human_applied: AppliedDecision | None = None
-    if decision_result is not None:
-        policy = policy_from_environment()
-        status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
-        human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)
-        verdict = decision_result.value("validation_passes")
-        if status_applied.action in {"auto", "applied_unrated"} and verdict is not None:
-            final_status = "pass" if verdict else "fail"
-        applied_items = [item for item in (status_applied, human_applied) if item is not None]
-        bits = [f"llm={draft.status}", f"final={final_status}"]
-        if human_applied is not None and human_applied.needs_human:
-            bits.append("flagged for human attention")
-        _log_decision(
-            "validator",
-            "validation_status_review",
-            decision_result,
-            applied_items,
-            f"{decision_result.provider} reviewed the validation verdict ({' · '.join(bits)})",
+    model_results = {
+        str(check.check).strip().upper(): (
+            _normalized_check(check)["result"],
+            str(check.note),
         )
+        for check in draft.checks
+    }
+    checks = validation_checks.check_results(
+        model_results, findings, len(untestable_issues(spec_items))
+    )
+    carried_issues, carried_by = _carry_previous(sink, previous, draft, code_refs)
+    issues: list[ValidationIssueDraft] = [*draft.issues, *code_issues, *carried_issues]
+    llm_status = _final_status(draft, issues, checks)
+
+    final_status = _reviewed_status(
+        llm_status, issues, code_issues, (len(spec_items), len(backlog_items), iteration)
+    )
 
     known: Known = {
         entry["key"]: {
@@ -3285,44 +3985,22 @@ def validator_node(
         }
         for entry in spec_items + backlog_items
     }
-    # validation_category is an enum (value list): a model value outside the
-    # list maps to the closest stage word — the field is required (str).
-    _vc_allowed = frozenset(
-        str(entry["key"]) for entry in get_value_lists().get("validation_category", [])
-    )
-    if _vc_allowed:
-        for issue in draft.issues:
-            if str(issue.category) not in _vc_allowed:
-                original = str(issue.category)
-                matched = match_plan_value(original, sorted(_vc_allowed))
-                issue.category = matched if matched is not None else "specification"
-                logger.warning(
-                    "validator category normalized",
-                    ref=str(issue.ref),
-                    dropped=original,
-                    mapped=str(issue.category),
-                )
+    _normalize_categories(issues)
     report = sink.create_artifact(
         state["project_id"],
         "validation_report",
         title=f"Validation report, iteration {iteration}",
-        content={
-            "iteration": iteration,
-            "status": final_status,
-            "checks": [_normalized_check(check) for check in draft.checks],
-        },
-        summary=f"{len(draft.issues)} issue(s)",
+        content={"iteration": iteration, "status": final_status, "checks": checks},
+        summary=f"{len(issues)} issue(s)",
     )
-    for issue in draft.issues:
-        content = issue.model_dump(mode="json", exclude={"ref", "flags"})
+    written: dict[str, str] = {}
+    for issue in issues:
+        content = issue.model_dump(mode="json", exclude={"ref", "flags", "carries"})
         content["status"] = "open"  # the schema's readOnly lifecycle field (§2.3)
-        item_ref = sink.add_item(
-            report["artifact_id"],
-            "validation_issue",
-            content,
-            ref=issue.ref,
+        item = dict(
+            sink.add_item(report["artifact_id"], "validation_issue", content, ref=issue.ref)
         )
-        item = dict(item_ref)
+        written[str(issue.ref)] = str(item["item_id"])
         # flags cite item keys: a model word that isn't a key is dropped
         # (logged) — the model sometimes writes a topic word like "backlog"
         # instead of a specific item key such as "US-001".
@@ -3335,6 +4013,14 @@ def validator_node(
                 dropped=_dropped_flags,
             )
         _link_each(sink, str(item["item_id"]), "flags", known, _valid_flags)
+    # A carried issue supersedes the one of the last pass that it is, so the history of a problem
+    # reads as one line and no count takes it twice.
+    previous_ids = {str(item["key"]): str(item["item_id"]) for item in previous}
+    for old_key, new_ref in carried_by.items():
+        if old_key in previous_ids and new_ref in written:
+            sink.add_link(
+                source_id=written[new_ref], target_id=previous_ids[old_key], link_type="supersedes"
+            )
 
     updates: dict[str, Any] = {
         "validation_report": dict(report),
@@ -3356,7 +4042,7 @@ def validator_node(
                     "kind": "finding",
                     "text": (
                         f"Delivered with open issues: the validation did not pass after "
-                        f"{iteration} round(s), and {len(draft.issues)} issue(s) of the last "
+                        f"{iteration} round(s), and {len(issues)} issue(s) of the last "
                         "report are still open."
                     ),
                 }

@@ -1141,6 +1141,15 @@ def recover_runs(engine: Engine) -> list[UUID]:
                 step.status = "failed"
                 step.error = run.error_message
                 step.finished_at = _now()
+                # What the lost step wrote before the restart is half a document: the project is
+                # put back to how it was before the step, as when a step fails.
+                session.flush()
+                restore.bring_back(
+                    session,
+                    run.project_id,
+                    step,
+                    Origin.of_agent(agent_role=step.agent_role, run_id=run.id),
+                )
             sink = SqlArtifactSink(engine, run_id=run.id)
             sink.bind(session)
             sink.emit(

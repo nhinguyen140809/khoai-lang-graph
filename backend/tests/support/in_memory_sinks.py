@@ -409,13 +409,16 @@ class InMemoryArtifactSink:
                 self._raise(
                     [Violation("no cycle", f"{link_type} would loop back to {source['key']}")]
                 )
-        if any(
-            row["source_id"] == source_id
-            and row["target_id"] == target_id
-            and row["link_type"] == link_type
+        # As the store does: the same link written again replaces the one before it.
+        self.links = [
+            row
             for row in self.links
-        ):
-            self._raise([Violation("no duplicate", f"{link_type} already links these items")])
+            if not (
+                row["source_id"] == source_id
+                and row["target_id"] == target_id
+                and row["link_type"] == link_type
+            )
+        ]
         self.links.append(
             {
                 "source_id": source_id,
@@ -428,6 +431,17 @@ class InMemoryArtifactSink:
                 "note": note,
             }
         )
+
+    def remove_link(self, *, source_id: str, target_id: str, link_type: str) -> None:
+        self.links = [
+            row
+            for row in self.links
+            if not (
+                row["source_id"] == source_id
+                and row["target_id"] == target_id
+                and row["link_type"] == link_type
+            )
+        ]
 
     def plan_values(self, project_id: str, reference: str) -> list[str]:
         plan = self.read_artifact(project_id, "elicitation_plan")
