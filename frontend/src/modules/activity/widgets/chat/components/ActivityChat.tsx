@@ -27,7 +27,10 @@ export function ActivityChat({ projectId }: { projectId: string }) {
       {({ thread, run, review, isEmpty, body }) => (
         <>
           <ChatBody {...body} />
-          {review !== null && <ChatColumn className="pt-4">{review}</ChatColumn>}
+          {/* The review leaves the chat a share of the height, and scrolls inside what is left. */}
+          {review !== null && (
+            <ChatColumn className="flex max-h-3/5 min-h-0 flex-col pt-4">{review}</ChatColumn>
+          )}
           <ChatColumn className={cn('pb-1', review === null ? 'pt-4' : 'pt-2')}>
             <ActivityPrompt
               projectId={projectId}

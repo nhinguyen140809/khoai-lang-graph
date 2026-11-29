@@ -25,7 +25,8 @@ interface AnswerReviewFormProps {
 /**
  * The answer to a review, one thing at a time: each of its questions on a step of its own, then
  * its options in a column. An option that needs feedback carries its box inside it, ready to
- * write in as soon as it is chosen, and one send finishes the whole answer.
+ * write in as soon as it is chosen, and one send finishes the whole answer. A step too tall for the
+ * screen scrolls inside the form.
  */
 export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
   const { form, selectOption, send, sendOnKey, isPending, keys } = useAnswerReviewForm(
@@ -43,41 +44,50 @@ export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
   return (
     // Not a form of its own: each question is drawn in a form by the questionnaire, and a form
     // cannot hold a form. Enter and the button send the answer from here.
-    <div ref={formRef} aria-keyshortcuts={keys} className="flex flex-col gap-2">
+    <div ref={formRef} aria-keyshortcuts={keys} className="flex min-h-0 flex-col gap-2">
       {hasOptions && questions.length > 0 && (
         <p className="text-xs font-medium text-muted-foreground">{words.agentAsks}</p>
       )}
-      {/* The step that is shown slides out before the next one slides in from the side it comes from: forward from the right, back from the left. */}
-      <DirectionalSwap
-        swapKey={step}
-        direction={direction}
-        mode="wait"
-        distance={0.08}
-        duration={250}
+      {/* The step takes a share of the height of the screen at most, less where the place of the form
+          leaves less, and scrolls past it, so that a long one leaves the send, and the page around
+          the form, in sight. The room around it, taken back by a margin, keeps the ring of a focus
+          whole. */}
+      <div
+        data-slot="answer-step"
+        className="-m-1 max-h-(--review-step-max-height) min-h-24 overflow-y-auto p-1"
       >
-        <div ref={focusStep} className="flex flex-col gap-2">
-          {question !== undefined ? (
-            <QuestionStep
-              key={question.key}
-              question={question}
-              control={form.control}
-              nav={stepNav}
-            />
-          ) : (
-            <OptionsStep
-              options={interrupt.options}
-              chosen={form.watch('option')}
-              feedback={form.watch('feedback')}
-              nav={stepCount > 1 ? stepNav : null}
-              onSelect={selectOption}
-              onFeedback={(text) => {
-                form.setValue('feedback', text)
-              }}
-              onFeedbackKey={sendOnKey}
-            />
-          )}
-        </div>
-      </DirectionalSwap>
+        {/* The step that is shown slides out before the next one slides in from the side it comes from: forward from the right, back from the left. */}
+        <DirectionalSwap
+          swapKey={step}
+          direction={direction}
+          mode="wait"
+          distance={0.08}
+          duration={250}
+        >
+          <div ref={focusStep} className="flex flex-col gap-2">
+            {question !== undefined ? (
+              <QuestionStep
+                key={question.key}
+                question={question}
+                control={form.control}
+                nav={stepNav}
+              />
+            ) : (
+              <OptionsStep
+                options={interrupt.options}
+                chosen={form.watch('option')}
+                feedback={form.watch('feedback')}
+                nav={stepCount > 1 ? stepNav : null}
+                onSelect={selectOption}
+                onFeedback={(text) => {
+                  form.setValue('feedback', text)
+                }}
+                onFeedbackKey={sendOnKey}
+              />
+            )}
+          </div>
+        </DirectionalSwap>
+      </div>
       {form.formState.errors.feedback != null && (
         <p className="text-xs text-destructive">{form.formState.errors.feedback.message}</p>
       )}

@@ -13,6 +13,7 @@ import { Actor } from '@/shared/components/act'
 import { Button } from '@/shared/components/ui/button'
 import { fillSentence, listSentenceNodes } from '@/shared/lib/text'
 import { toneClasses } from '@/shared/lib/tone'
+import { useView } from '@/shared/lib/view'
 
 import { activityChatMessages, pendingActSlots } from '../../activity-chat.constants'
 
@@ -23,7 +24,9 @@ import { activityChatMessages, pendingActSlots } from '../../activity-chat.const
  * changes of the run and of the card stay silent. An outline in the secondary color sets it apart
  * as what waits for the user, and the agent that waits stands on its top corner, in the mood of
  * waiting with the act of the interrupt around it (a question, a page read), above and beside it only, so that it does not cover the card, where the sign of the interrupt would take room from the card; a card whose agent is not
- * known keeps that sign inside.
+ * known keeps that sign inside. Where the place that holds it bounds its height, the step of the
+ * answer scrolls and the rest of the card stays. The developer view, whose frame leaves less
+ * height, draws it closer: a smaller agent and less room around its parts.
  */
 export function PendingReview({
   interrupt,
@@ -37,18 +40,23 @@ export function PendingReview({
 }) {
   const agentRole = useRunLastWork(run)?.agentRole
   const hasAgent = agentRole !== undefined && agentRole !== ''
+  const isCompact = useView() === 'developer'
 
   return (
     <div
       ref={ref}
       tabIndex={-1}
       data-purpose={interrupt.purpose}
-      className={cn('group/pending relative pt-14 outline-none', toneClasses.secondary)}
+      data-compact={isCompact || undefined}
+      className={cn(
+        'group/pending relative flex min-h-0 flex-col pt-14 outline-none data-compact:pt-8',
+        toneClasses.secondary,
+      )}
     >
       {hasAgent && (
         <Actor
           seed={agentRole}
-          size="2xl"
+          size={isCompact ? 'xl' : '2xl'}
           mood="waiting"
           acts={interruptActs[interrupt.purpose]}
           slots={pendingActSlots[interrupt.purpose]}
@@ -74,8 +82,8 @@ function ReviewCard({
   const Mark = look.icon
 
   return (
-    <div className="flex flex-col divide-y-2 divide-(--tone-border) rounded-xl border-2 border-(--tone-border) bg-card/70 text-card-foreground shadow-lg supports-backdrop-filter:backdrop-blur">
-      <div className="flex flex-col gap-1.5 px-4 py-3">
+    <div className="flex min-h-0 flex-col divide-y-2 divide-(--tone-border) rounded-xl border-2 border-(--tone-border) bg-card/70 text-card-foreground shadow-lg supports-backdrop-filter:backdrop-blur">
+      <div className="flex flex-col gap-1.5 px-4 py-3 group-data-compact/pending:gap-1 group-data-compact/pending:py-2">
         <div className="flex items-start gap-3">
           {/* The look of the interrupt decides the color of both its signs, whatever it is. */}
           {hasSign && (
@@ -106,7 +114,7 @@ function ReviewCard({
           </p>
         )}
       </div>
-      <div className="px-3 py-3">
+      <div className="flex min-h-0 flex-col px-3 py-3 group-data-compact/pending:py-2">
         <AnswerReviewForm key={interrupt.id} interrupt={interrupt} run={run} />
       </div>
     </div>
