@@ -4,8 +4,21 @@ import { buildRun } from '@/mocks/runs/fixtures/runs.fixtures'
 import type { LatestStepNote } from '@/modules/activity/entities'
 import type { Run, WorkEntry } from '@/modules/run/entities'
 
-import { stageLoadOf, stageScaleOf, stageViewOf } from '../stage.utils'
-import { stageHeight, stageLeastScale } from '../work-area.constants'
+import {
+  actorIdOf,
+  bubbleSideOf,
+  stageLoadOf,
+  stagePartsOf,
+  stageScaleOf,
+  stageViewOf,
+  walkPaceOf,
+} from '../stage.utils'
+import {
+  stageColumns,
+  stageHeight,
+  stageLeastScale,
+  stageTalkColumns,
+} from '../work-area.constants'
 
 const runIn = (status: Run['status']) =>
   buildRun({ id: 'r1', thread_id: 't1', project_id: 'p1', number: 1, status })
@@ -115,5 +128,61 @@ describe('stageLoadOf', () => {
     { name: 'there is no run', run: null, chat: 'empty', progress: 'success', load: 'ready' },
   ] as const)('is $load when $name', ({ run: onScreen, chat, progress, load }) => {
     expect(stageLoadOf({ run: onScreen, chat, progress })).toBe(load)
+  })
+})
+
+describe('walkPaceOf', () => {
+  it.each([
+    { status: 'running', isCovered: false, pace: 'wander' },
+    { status: 'succeeded', isCovered: false, pace: 'wander' },
+    { status: undefined, isCovered: false, pace: 'wander' },
+    { status: 'interrupted', isCovered: false, pace: 'home' },
+    { status: 'failed', isCovered: false, pace: 'home' },
+    { status: 'running', isCovered: true, pace: 'hold' },
+  ] as const)('is $pace for a $status run, covered: $isCovered', ({ status, isCovered, pace }) => {
+    expect(walkPaceOf(status, isCovered)).toBe(pace)
+  })
+})
+
+describe('actorIdOf', () => {
+  it('keeps the actors of one project apart from those of another', () => {
+    expect(actorIdOf('one', 'analyst')).not.toBe(actorIdOf('other', 'analyst'))
+    expect(actorIdOf('one', 'analyst')).not.toBe(actorIdOf('one', 'interviewer'))
+  })
+})
+
+describe('stagePartsOf', () => {
+  it('gives the agent alone the whole width, from the middle', () => {
+    const { agent } = stagePartsOf(undefined, false)
+
+    expect(agent.home.column).toBe(0)
+    expect(agent.area.columns).toEqual([-stageColumns, stageColumns])
+  })
+
+  it('keeps the agent left and the persona right of the middle', () => {
+    const { agent, guest } = stagePartsOf(undefined, true)
+
+    expect(agent.area.columns).toEqual([-stageTalkColumns, -1])
+    expect(guest.area.columns).toEqual([1, stageTalkColumns])
+  })
+
+  it('walks fewer columns in a narrow stage, one at least', () => {
+    expect(stagePartsOf(760, false).agent.area.columns).toEqual([-2, 2])
+    expect(stagePartsOf(200, false).agent.area.columns).toEqual([-1, 1])
+  })
+})
+
+describe('bubbleSideOf', () => {
+  const near = (column: number) => ({ column, row: 0 })
+
+  it.each([
+    { name: 'right of an agent alone in the middle', agent: 0, guest: undefined, side: 'right' },
+    { name: 'left of an agent alone on the right', agent: 2, guest: undefined, side: 'left' },
+    { name: 'left of an agent close to the persona', agent: -1, guest: 1, side: 'left' },
+    { name: 'right of an agent far from the persona', agent: -3, guest: 2, side: 'right' },
+  ])('is on the $name', ({ agent, guest, side }) => {
+    const cells = { agent: near(agent), guest: guest === undefined ? undefined : near(guest) }
+
+    expect(bubbleSideOf({ width: 1370, ...cells })).toBe(side)
   })
 })

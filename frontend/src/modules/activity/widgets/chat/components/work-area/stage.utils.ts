@@ -5,12 +5,25 @@ import {
   type WorkEntry,
   workMoodOf,
 } from '@/modules/run/entities'
+import {
+  placeOf,
+  sceneActorSize,
+  type SceneCell,
+  sceneColumnWidth,
+  type WalkPace,
+} from '@/shared/components/background'
 import type { Mood } from '@/shared/components/face'
 import { clamp } from '@/shared/lib/numbers'
 
 import type { ChatState } from '../../chat-state.types'
-import { stageHeight, stageLeastScale } from './work-area.constants'
-import type { StageLoad, StageView } from './work-area.types'
+import {
+  stageColumns,
+  stageHeight,
+  stageLeastScale,
+  stageRows,
+  stageTalkColumns,
+} from './work-area.constants'
+import type { BubbleSide, StageLoad, StagePart, StageView } from './work-area.types'
 
 /** The phase of a run that is at work now; none while the run does not work. */
 function phaseAtWorkOf(run: Run | null, work: WorkEntry | undefined): WorkEntry | undefined {
@@ -83,4 +96,67 @@ export function stageLoadOf({
 }): StageLoad {
   if (run !== null) return progress === 'success' ? 'ready' : progress
   return chat === 'pending' || chat === 'error' ? chat : 'ready'
+}
+
+/**
+ * How the actors of the stage move: they stand where they are while the chat covers them, stand at
+ * home while the work waits for the user or has failed, where what they say is read, and else walk
+ * about, at work or idle.
+ */
+export function walkPaceOf(status: Run['status'] | undefined, isCovered: boolean): WalkPace {
+  if (isCovered) return 'hold'
+  return status !== undefined && saysStatus.includes(status) ? 'home' : 'wander'
+}
+
+/** The id that an actor of the stage of a project walks by, one among all the scenes. */
+export function actorIdOf(projectId: string, key: string): string {
+  return `${projectId}:${key}`
+}
+
+/** How many columns to each side of the middle fit a stage of a width, at least one and at most as many as asked. */
+function reachOf(width: number | undefined, most: number): number {
+  if (width === undefined) return most
+  const fitting = Math.floor((width - sceneActorSize.width) / 2 / sceneColumnWidth)
+  return clamp(fitting, { min: 1, max: most })
+}
+
+/**
+ * Where the actors of a stage of a width walk: the agent over the whole of it when it is alone, and
+ * with a persona the agent on the left and the persona on the right, so that they stay face to face.
+ */
+export function stagePartsOf(
+  width: number | undefined,
+  hasGuest: boolean,
+): { agent: StagePart; guest: StagePart } {
+  const reach = reachOf(width, hasGuest ? stageTalkColumns : stageColumns)
+  return {
+    agent: {
+      home: { column: hasGuest ? -1 : 0, row: 0 },
+      area: { columns: [-reach, hasGuest ? -1 : reach], rows: stageRows },
+    },
+    guest: { home: { column: 1, row: 0 }, area: { columns: [1, reach], rows: stageRows } },
+  }
+}
+
+/**
+ * The side of the agent that has more room for what it says, from the cells of the actors: up to
+ * the persona on its right, if any, else up to the edge of a stage of that width.
+ */
+export function bubbleSideOf({
+  width,
+  agent,
+  guest,
+}: {
+  width: number | undefined
+  agent: SceneCell
+  guest: SceneCell | undefined
+}): BubbleSide {
+  const agentX = placeOf(agent).x
+  const guestX = guest === undefined ? undefined : placeOf(guest).x
+  const half = width === undefined ? Number.MAX_SAFE_INTEGER : width / 2
+  const figureHalf = sceneActorSize.figure / 2
+  const rightEdge = guestX === undefined ? half : guestX - figureHalf
+  const leftRoom = agentX - figureHalf + half
+  const rightRoom = rightEdge - (agentX + figureHalf)
+  return rightRoom >= leftRoom ? 'right' : 'left'
 }

@@ -1,5 +1,6 @@
 import type { LatestStepNote } from '@/modules/activity/entities'
 import type { ModelCatalogEntry } from '@/modules/llm-model/entities'
+import type { SceneCell, WalkArea } from '@/shared/components/background'
 import type { FaceSpec, Mood } from '@/shared/components/face'
 
 /** One agent of a workflow, as the rail of the work area shows it. */
@@ -74,3 +75,9 @@ export type StageLoad = 'pending' | 'error' | 'ready'
 
 /** The side of an actor on the stage that what it says stands at. */
 export type BubbleSide = 'left' | 'right'
+
+/** Where one actor of the stage walks, and where it stands at home. */
+export interface StagePart {
+  home: SceneCell
+  area: WalkArea
+}
