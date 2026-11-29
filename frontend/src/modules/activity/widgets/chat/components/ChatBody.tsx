@@ -2,7 +2,7 @@
 
 import { cn } from 'cn'
 import { ActivityIcon } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 
 import { entryAnchorId } from '@/modules/activity/entities'
 import type { Run } from '@/modules/run/entities'
@@ -69,7 +69,7 @@ function ChatMessages({
 }: ChatBodyProps) {
   if (state === 'empty') {
     return (
-      <div className="flex min-h-0 flex-1 flex-col">
+      <ChatFill>
         <div className="flex flex-1 items-center justify-center">
           <EmptyState
             icon={ActivityIcon}
@@ -77,12 +77,22 @@ function ChatMessages({
             description={activityChatMessages.emptyDescription}
           />
         </div>
-      </div>
+      </ChatFill>
     )
   }
-  if (state === 'pending') return <ChatLoading />
+  if (state === 'pending') {
+    return (
+      <ChatFill>
+        <ChatLoading />
+      </ChatFill>
+    )
+  }
   if (state === 'error') {
-    return <ErrorState message={activityChatMessages.loadError} onRetry={onRetry} />
+    return (
+      <ChatFill>
+        <ErrorState message={activityChatMessages.loadError} onRetry={onRetry} />
+      </ChatFill>
+    )
   }
   return (
     <MessageScrollerProvider autoScroll>
@@ -118,6 +128,18 @@ function ChatMessages({
         <MessageScrollerButton />
       </MessageScroller>
     </MessageScrollerProvider>
+  )
+}
+
+/**
+ * What stands in the place of the messages: it takes all the height that they would, so that what
+ * follows the body, such as the prompt, stays at the foot, and scrolls where that is too little.
+ */
+function ChatFill({ children }: { children: ReactNode }) {
+  return (
+    <div data-slot="chat-fill" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      {children}
+    </div>
   )
 }
 
