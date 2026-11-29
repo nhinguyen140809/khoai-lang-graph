@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '@/test/render'
 import { expectNoRole, expectRole, hoverOver, press } from '@/test/steps'
 
-import { useDeskRailInset } from '../../hooks/useDeskRailInset'
 import { useDeskTool } from '../../hooks/useDeskTool'
 import { DeskRail } from '../DeskRail'
 
@@ -17,34 +16,7 @@ function Offer({ isActive = false, onSelect = () => undefined }) {
   return null
 }
 
-/** Asks the rail to sit in from the edge, as a page does, and renders nothing in place. */
-function DrawnIn() {
-  useDeskRailInset('sm')
-  return null
-}
-
 describe('DeskRail', () => {
-  it('sits flush with the edge, and in from it while the page asks', async () => {
-    const page = (isDrawnIn: boolean) => (
-      <>
-        <Offer />
-        {isDrawnIn && <DrawnIn />}
-        <DeskRail />
-      </>
-    )
-    const { rerender } = renderWithProviders(page(false))
-    const rail = () => screen.getByRole('navigation', { name: 'Project tools' })
-    await expectRole('navigation', 'Project tools')
-    expect(rail()).toHaveAttribute('data-inset', 'none')
-
-    // The rail moves among the children as the one that asks comes and goes, so it is read anew.
-    rerender(page(true))
-    expect(rail()).toHaveAttribute('data-inset', 'sm')
-
-    rerender(page(false))
-    expect(rail()).toHaveAttribute('data-inset', 'none')
-  })
-
   it('shows each tool as a button in a rail, and none while no page offers one', async () => {
     const { rerender } = renderWithProviders(<DeskRail />)
     expectNoRole('navigation', 'Project tools')

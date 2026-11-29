@@ -39,6 +39,12 @@
     'Mona Sans Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-code: 'Noto Sans Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 
+  /* How far down the screen the column of the pages of the account starts. */
+  --auth-top-offset: 12svh;
+
+  /* The most of the height of the screen that one step of a review takes before it scrolls. */
+  --review-step-max-height: 30svh;
+
   --background: #fafafd;
   --foreground: #403f53;
   /* The color of the eyes and the brows of a face: the dark color that the interface puts on bright colors, in both themes. */

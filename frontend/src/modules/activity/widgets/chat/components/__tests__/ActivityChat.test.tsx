@@ -116,6 +116,18 @@ describe('ActivityChat', () => {
     expect(listed.map(({ id }) => id)).toContain(uiCommandIds.openSettings)
   })
 
+  it.each(['loading', 'error'])(
+    'keeps the prompt at the foot while the messages are %s',
+    async (scenario) => {
+      openPage(`/?mock-messages=${scenario}`)
+      const { container } = renderWithProviders(<ActivityChat projectId={projectIds.mentor} />)
+
+      await waitFor(() => {
+        expect(container.querySelector('[data-slot="chat-fill"]')).toHaveClass('flex-1')
+      })
+    },
+  )
+
   it('shows the prompt under the chat', async () => {
     renderWithProviders(<ActivityChat projectId={projectIds.mentor} />)
 
