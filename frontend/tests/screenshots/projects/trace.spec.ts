@@ -68,7 +68,7 @@ screenshots('Trace', (shot) => {
     })
     await outOfDate.nth(1).click()
     await page.getByRole('menuitem', { name: 'Show quotes' }).click()
-    const strip = page.locator('[data-slot="alert"]').nth(1)
+    const strip = page.locator('[data-slot="alert"]')
     await expect(strip).toContainText('filter mentors by field of study')
     await expect(strip).toContainText('searches mentors by field')
     await expect(strip.locator('[data-slot="quote-excerpt"]')).toHaveCount(2)

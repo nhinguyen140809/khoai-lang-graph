@@ -129,7 +129,11 @@ screenshots('Project', (shot) => {
   })
 
   statusShot('waiting for you', mentor, 'Waiting for you: Reviewing the analysis')
-  statusShot('working', `${mentor}?mock-run-status=running`, 'Working: Analysing the interviews')
+  // The chat says the same words, so the status bar is read by its link.
+  statusShot('working', `${mentor}?mock-run-status=running`, {
+    role: 'link',
+    name: 'Working: Analysing the interviews',
+  })
   statusShot('done', `${mentor}?mock-run-status=done`, {
     role: 'link',
     name: /^Done/,

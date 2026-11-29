@@ -1,6 +1,6 @@
 import type { ContentValues } from '@/modules/workflow/entities'
 
-import definition from '../../workflow/requirements_engineering.v2.json'
+import definition from '../../workflow/requirements_engineering.v2.json' with { type: 'json' }
 import type { ArtifactSpec, ItemSpec } from '../artifacts.types'
 
 // The artifacts of the mentor platform, as the run of the API examples made them: the elicitation
