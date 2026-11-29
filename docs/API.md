@@ -151,7 +151,7 @@ An artifact and an item each carry `version`. An update sends the version it was
 
 ### Idempotency
 
-`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe.
+`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe. A key is bound to its request: the same key sent to another path, or to the same path with another body (compared as JSON, whatever the order of its fields), answers `422 validation_failed` at `Idempotency-Key`, so that a replay never answers a request that asked for something else.
 
 ### Rate limits and budgets
 
@@ -461,6 +461,7 @@ Run body, `GET /runs/5f2d...`, while the run waits at the analysis review. It is
   "error": null,
   "usage": { "input_tokens": 48210, "output_tokens": 9930, "cache_read_tokens": 31500, "cache_write_tokens": 6200, "cost_usd": 0.42, "duration_ms": 214000 },
   "trace_id": "b81c...",
+  "validation_status": null,
   "step_count": 67,
   "last_event_id": 246,
   "started_at": "2026-10-06T08:30:01Z",

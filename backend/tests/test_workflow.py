@@ -1561,7 +1561,9 @@ def test_the_loops_leave_the_steps_that_the_rest_of_the_run_needs() -> None:
     assert nodes._interview_budget_spent(state, config_with(needed - 1))
 
 
-def test_a_rework_after_validation_is_told_what_blocks_and_only_counts_the_remarks() -> None:
+def test_a_rework_after_validation_is_told_what_blocks_first_and_the_remarks_after() -> None:
+    """Run Q11: a remark of low severity was only counted, the rework left it, and the next
+    validation judged it high with no round left. The remarks are listed, after what blocks."""
     sink = InMemoryArtifactSink()
     report = sink.create_artifact(
         "p1",
@@ -1569,7 +1571,7 @@ def test_a_rework_after_validation_is_told_what_blocks_and_only_counts_the_remar
         title="Validation report",
         content={"iteration": 1, "status": "fail", "checks": []},
     )
-    for severity, title in (("high", "Blocker"), ("low", "Remark one"), ("low", "Remark two")):
+    for severity, title in (("low", "Remark one"), ("high", "Blocker"), ("low", "Remark two")):
         sink.add_item(
             report["artifact_id"],
             "validation_issue",
@@ -1586,6 +1588,6 @@ def test_a_rework_after_validation_is_told_what_blocks_and_only_counts_the_remar
 
     directive = nodes.validation_directive(sink, {"validation_report": report})
 
-    assert "Blocker" in directive
-    assert "Remark one" not in directive
-    assert "2 minor remark(s)" in directive
+    assert directive.index("Blocker") < directive.index("Remarks of low severity")
+    assert directive.index("Remarks of low severity") < directive.index("Remark one")
+    assert "Remark two" in directive

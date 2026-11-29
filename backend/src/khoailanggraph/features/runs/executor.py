@@ -753,6 +753,18 @@ class RunWalker:
         self.session.refresh(self.run, attribute_names=["status"])
         return self.run.status == "cancelled"
 
+    def _validation_status(self, state: dict[str, Any]) -> str | None:
+        """The verdict of the last validation report this run wrote, or None when it wrote none:
+        a run succeeds when its walk ends, also with a document that did not pass."""
+        ref = state.get("validation_report")
+        if not ref:
+            return None
+        row = self.session.get(ArtifactRow, UUID(str(ref["artifact_id"])))
+        if row is None or row.created_run_id != self.run.id:
+            return None
+        status = json.loads(row.content_json).get("status")
+        return str(status) if status in {"pass", "fail"} else None
+
     def _pending_messages(self) -> list[MessageRow]:
         return list(
             self.session.scalars(
@@ -1028,6 +1040,7 @@ class RunWalker:
                 str(error.get("message") or "the workflow failed"),
             )
         run.status = "failed" if failed else "succeeded"
+        run.validation_status = self._validation_status(current)
         run.finished_at = _now()
         run.usage_json = _dumps(self.run_usage)
         sink = self.sink

@@ -206,11 +206,12 @@ async def send_message(
     key = request.headers.get("Idempotency-Key")
     scope = f"POST {request.url.path}"
     user_id = UUID(str(user.id))
-    stored = await idempotency.find_response(db, user_id, key, scope)
+    digest = await idempotency.fingerprint(request)
+    stored = await idempotency.find_response(db, user_id, key, scope, digest)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     result = await _send(request, db, user, thread, body)
-    await idempotency.store_response(db, user_id, key, scope, 201, result)
+    await idempotency.store_response(db, user_id, key, scope, 201, result, digest)
     return JSONResponse(status_code=201, content=result)
 
 
@@ -521,7 +522,8 @@ async def resume_run(
     user_id = UUID(str(user.id))
     key = request.headers.get("Idempotency-Key")
     scope = f"POST {request.url.path}"
-    stored = await idempotency.find_response(db, user_id, key, scope)
+    digest = await idempotency.fingerprint(request)
+    stored = await idempotency.find_response(db, user_id, key, scope, digest)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
@@ -575,7 +577,7 @@ async def resume_run(
     await _start_job(request, run_id, resume_interrupt=interrupt.id)
     await db.refresh(run)
     result = service.runs_output(run).model_dump(mode="json")
-    await idempotency.store_response(db, user_id, key, scope, 202, result)
+    await idempotency.store_response(db, user_id, key, scope, 202, result, digest)
     return JSONResponse(status_code=202, content=result)
 
 
@@ -601,7 +603,8 @@ async def retry_run(
     user_id = UUID(str(user.id))
     key = request.headers.get("Idempotency-Key")
     scope = f"POST {request.url.path}"
-    stored = await idempotency.find_response(db, user_id, key, scope)
+    digest = await idempotency.fingerprint(request)
+    stored = await idempotency.find_response(db, user_id, key, scope, digest)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
@@ -656,7 +659,7 @@ async def retry_run(
     await _start_job(request, retry.id)
     await db.refresh(retry)
     result = service.runs_output(retry).model_dump(mode="json")
-    await idempotency.store_response(db, user_id, key, scope, 202, result)
+    await idempotency.store_response(db, user_id, key, scope, 202, result, digest)
     return JSONResponse(status_code=202, content=result)
 
 

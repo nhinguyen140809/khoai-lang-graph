@@ -483,6 +483,7 @@ Each choice therefore has one place per level: models are chosen in ModelSetting
 | `error` | RunError? | `{ code: string, message: string, stage: Stage }` |
 | `usage` | Usage | Totals over all steps, see below |
 | `trace_id` | string? | Id in the tracing tool |
+| `validation_status` | enum? | `pass` or `fail`: the verdict of the last validation report the run wrote; null when it wrote none. `status` says whether the walk ended; this says whether its document passed, so a `succeeded` run can carry `fail` |
 | `step_count` | int | Derived. Number of steps of the run so far, which is also the `sequence` of its latest step; 0 before the first step |
 | `last_event_id` | int | Derived. Sequence of the newest event of the run; a client continues the event stream from it |
 | `started_at` | datetime? | |
@@ -546,7 +547,7 @@ The event log is the durable record of a run: the stream endpoint replays it aft
 
 ### Interrupt (MVP)
 
-A pause in which the run asks the user for input. A checkpoint node creates one each time the run reaches it, so a checkpoint reached again after a rework loop creates a new interrupt. A run has at most one pending interrupt. The fields are the same for every checkpoint; what differs between checkpoints is data: the prompt, the options, the questions and the artifacts under review.
+A pause in which the run asks the user for input. A checkpoint node creates one each time the run reaches it, so a checkpoint reached again after a rework loop creates a new interrupt. A checkpoint with nothing to show, an `ask` for which the agent has no question or a `review` none of whose documents exists, creates none: the run continues with its default. A run has at most one pending interrupt. The fields are the same for every checkpoint; what differs between checkpoints is data: the prompt, the options, the questions and the artifacts under review.
 
 | Field | Type | Notes |
 |---|---|---|

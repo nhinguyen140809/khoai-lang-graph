@@ -8,12 +8,13 @@ replaced. These tests hold the rules that keep a report honest from one pass to 
 
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents.requirements_engineering import nodes
+from khoailanggraph.agents.requirements_engineering import nodes, review
 from khoailanggraph.agents.requirements_engineering import validation as checks
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.outputs import ValidatorOutput
@@ -293,8 +294,10 @@ def _question(key: str) -> Any:
     return SimpleNamespace(key=key)
 
 
-def _answer(issue: str, action: str, *items: str) -> Any:
-    return SimpleNamespace(issue=issue, action=action, items=list(items), note="")
+def _answer(issue: str, action: str, *items: str, question: str | None = None) -> Any:
+    return SimpleNamespace(
+        issue=issue, action=action, items=list(items), question=question, note=""
+    )
 
 
 def test_a_rework_answers_each_issue_and_asks_the_decisions_first() -> None:
@@ -314,7 +317,7 @@ def test_a_rework_answers_each_issue_and_asks_the_decisions_first() -> None:
         answers=[
             _answer("VAL-001", "changed", "REQ-001"),
             _answer("VAL-002", "changed", "REQ-002"),  # claims a change it did not write
-            _answer("VAL-003", "asked", "mood_source"),
+            _answer("VAL-003", "asked", "REQ-003", question="mood_source"),
             _answer("VAL-004", "asked", "colour"),  # no such question
         ],  # VAL-005 is not answered
     )
@@ -420,3 +423,309 @@ def test_the_same_words_written_again_are_no_new_version() -> None:
 
     assert not sink.updated
     assert item["version"] == 3
+
+
+def test_the_validator_reads_what_the_user_answered() -> None:
+    """Run Q8: the user picked "at least 95 of 100 requests" at a question of the review, and the
+    validator, which read only the idea, sent the number back as one no source gave. It now reads
+    every answer of the run; an answer the run took by itself is no answer of the user."""
+    seen: list[str] = []
+
+    class _ReadingValidator(DemoData):
+        @staticmethod
+        def ValidatorOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            seen.append(user)
+            return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
+
+    _run(_ReadingValidator())
+
+    assert seen
+    assert all("<decisions>" in user for user in seen)
+    picked = {
+        "node": "ask_spec",
+        "option": "",
+        "feedback": "What the user decided at the review:\n- What share must be fast? At least 95",
+        "automatic": False,
+    }
+    taken = {**picked, "feedback": "- Taken by itself? Yes", "automatic": True}
+    decisions = nodes._user_decisions({"checkpoint_outcomes": [picked, taken, picked]})
+    assert decisions == "- What share must be fast? At least 95"
+
+
+def test_the_review_of_a_validation_rework_has_room_for_six_questions() -> None:
+    """Run Q9: eight decisions to ask and room for three, so the rest failed the next
+    validation. Only the review of a validation rework has the larger room."""
+    asked = [{"key": f"q{n}", "kind": "free_text", "prompt": f"Question {n}?"} for n in range(1, 9)]
+    spec = {"prompt": "", "options": [], "questions": [], "agent_questions": True}
+
+    usual = review.checkpoint_review(spec, {"questions": asked})
+    rework = review.checkpoint_review(spec, {"questions": asked, "validation_rework": True})
+
+    assert [q["key"] for q in usual["questions"]] == ["q1", "q2", "q3"]
+    assert [q["key"] for q in rework["questions"]] == ["q1", "q2", "q3", "q4", "q5", "q6"]
+
+
+def test_the_questions_of_the_most_severe_issues_go_first() -> None:
+    low = _issue("VAL-001", "REQ-001")
+    low["content"]["severity"] = "medium"
+    issues = [low, _issue("VAL-002", "REQ-002")]
+    draft = SimpleNamespace(
+        requirements=[],
+        review=SimpleNamespace(
+            questions=[_question("other"), _question("medium"), _question("high")]
+        ),
+        answers=[
+            _answer("VAL-001", "asked", question="medium"),
+            _answer("VAL-002", "asked", question="high"),
+        ],
+    )
+
+    nodes._check_the_answers(cast("Any", _Notes()), draft, issues)
+
+    assert [q.key for q in draft.review.questions] == ["high", "medium", "other"]
+
+
+class _AskingEngineer(DemoData):
+    """The usual engineer, with a review that asks one question on every pass."""
+
+    def EngineerOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        output = dict(DemoData.EngineerOutput(system, user, call_number))
+        output["review"] = {
+            "prompt": "Please review.",
+            "questions": [{"key": f"q{call_number}", "kind": "free_text", "prompt": "Which?"}],
+        }
+        return output
+
+
+def test_only_the_review_the_validation_rework_wrote_is_marked() -> None:
+    passes: list[bool] = []
+    real = nodes._spec_review
+
+    def spy(state: Any, draft: Any, rework: bool) -> dict[str, Any]:
+        passes.append(rework)
+        return real(state, draft, rework)
+
+    with patch.object(nodes, "_spec_review", spy):
+        _sink, final = _run(_AskingEngineer())
+
+    assert passes[0] is False
+    assert passes[-1] is True
+    assert final["review_briefs"]["checkpoint_spec"]["validation_rework"] is True
+
+
+class _CoveringBacklog(DemoData):
+    """The usual backlog, whose follow-up call writes the missing story, rewrites a story of the
+    first answer and adds one that covers nothing missing."""
+
+    def BacklogOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        if "Return only those items, and keep the frame of the backlog" not in user:
+            return dict(DemoData.BacklogOutput(system, user, call_number))
+        base = dict(DemoData.BacklogOutput(system, "", 1))
+        story = base["items"][0]
+        return {
+            **base,
+            "product_goal": "Another goal.",
+            "items": [
+                {**story, "ref": "US-001", "title": "Rewritten", "derived_from": ["REQ-004"]},
+                {**story, "ref": "N1", "title": "Missing", "derived_from": ["REQ-004"]},
+                {**story, "ref": "N2", "title": "Covers nothing", "derived_from": ["REQ-001"]},
+            ],
+        }
+
+
+def _stories(sink: InMemoryArtifactSink) -> dict[str, dict[str, Any]]:
+    return {
+        str(item["content"]["title"]): item for item in sink.items if item["kind"] == "backlog_item"
+    }
+
+
+def test_a_requirement_with_no_story_is_asked_for_before_the_validation() -> None:
+    """Run Q10: the first backlog call wrote one epic and no story, and the validator spent a
+    whole round saying eighteen requirements had none. The node asks once more for them and
+    writes only the new items that implement them."""
+    sink, final = _run(_CoveringBacklog())
+
+    assert final["status"] == "succeeded"
+    first = _issues_of(sink, _reports(sink)[0])
+    assert not [i for i in first if str(i["content"]["title"]).startswith("No story implements")]
+    stories = _stories(sink)
+    assert "Missing" in stories
+    assert "Covers nothing" not in stories
+    assert "Rewritten" not in stories
+    assert stories["Search mentors by skill"]["version"] == 1
+
+
+def test_a_requirement_still_without_a_story_is_said_and_left_to_the_validator() -> None:
+    sink, _final = _run(DemoData())
+
+    first = _issues_of(sink, _reports(sink)[0])
+    assert [i for i in first if str(i["content"]["title"]).startswith("No story implements")]
+    # Once, in the first pass: the rework replaces that requirement, and a replaced one is not
+    # asked for again (run Q11 asked for twelve of them).
+    said = [n for n in sink.notes if "also after asking for it again" in str(n.get("text"))]
+    assert len(said) == 1
+
+
+class _FlaggedStory(_CoveringBacklog):
+    """A validator that finds one story weak, and a backlog manager that writes it again only
+    when asked for it by key, together with a story nobody asked for."""
+
+    @staticmethod
+    def ValidatorOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        if call_number > 1:
+            return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
+        return {
+            "status": "fail",
+            "checks": _CHECKS_PASSED,
+            "issues": [
+                {
+                    "ref": "V1",
+                    "title": "The search story is weak",
+                    "category": "backlog",
+                    "severity": "medium",
+                    "description": "Its criteria do not say what a skill is.",
+                    "suggestion": "Name the skills.",
+                    "flags": ["US-001"],
+                }
+            ],
+        }
+
+    def BacklogOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        if "still as it read" not in user:
+            return dict(DemoData.BacklogOutput(system, user, call_number))
+        base = dict(DemoData.BacklogOutput(system, "", 1))
+        weak, other = base["items"][0], base["items"][1]
+        return {
+            **base,
+            "items": [
+                {**weak, "ref": "US-001", "title": "Search by a named skill"},
+                {**other, "ref": "US-002", "title": "Not asked for"},
+            ],
+        }
+
+
+def test_a_story_a_validation_issue_flags_and_the_rework_leaves_is_asked_for_again() -> None:
+    """Run Q11: the rework of the backlog left the flagged story as it was, and the next
+    validation reported it again, with no round left."""
+    sink, _final = _run(_FlaggedStory())
+
+    stories = _stories(sink)
+    assert stories["Search by a named skill"]["key"] == "US-001"
+    assert stories["Search by a named skill"]["version"] == 2
+    assert "Not asked for" not in stories
+
+
+def test_a_flagged_item_that_was_written_again_is_not_asked_for() -> None:
+    before = [_story("US-001", 1), _story("US-002", 1), _story("US-003", 1)]
+    now = [_story("US-001", 2), _story("US-002", 1)]  # US-003 was replaced
+    low = _issue("VAL-002", "US-002")
+    low["content"]["severity"] = "low"
+    blocking = _issue("VAL-001", "US-001", "US-002", "US-003")
+
+    left = nodes._left_as_found([blocking, low], before, now)
+
+    assert {key: [i["key"] for i in found] for key, found in left.items()} == {
+        "US-002": ["VAL-001"]
+    }
+
+
+def _story(key: str, version: int) -> Any:
+    return {"key": key, "version": version}
+
+
+def test_the_rework_may_change_what_a_remark_flags() -> None:
+    """A remark the rework is told of is one it is held to: its items may be written again."""
+    sink = InMemoryArtifactSink()
+    report = sink.create_artifact(
+        "p1",
+        "validation_report",
+        title="Validation report",
+        content={"iteration": 1, "status": "fail", "checks": []},
+    )
+    for severity in ("medium", "low"):
+        sink.add_item(
+            report["artifact_id"],
+            "validation_issue",
+            {
+                "title": severity,
+                "category": "specification",
+                "severity": severity,
+                "description": "Described.",
+                "suggestion": None,
+                "status": "open",
+            },
+            ref=severity,
+        )
+
+    issues = nodes._issues_of_the_rework(sink, {"validation_report": report})
+
+    assert [issue["content"]["severity"] for issue in issues] == ["medium", "low"]
+
+
+def test_the_validator_reads_what_the_replaced_requirements_required() -> None:
+    """Run Q11: a replacement dropped a behaviour of the idea, and the validator saw only the
+    requirement that stood. It reads the replaced ones, with what replaced them."""
+    seen: list[str] = []
+
+    class _ReadingValidator(DemoData):
+        @staticmethod
+        def ValidatorOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            seen.append(user.split("<replaced>", 1)[-1].split("</replaced>", 1)[0])
+            return dict(DemoData.ValidatorOutput(system, user, call_number))
+
+    _run(_ReadingValidator())
+
+    assert len(seen) == 2
+    assert seen[0].strip() == "(none)"
+    assert '"key": "REQ-004"' in seen[1]
+    assert '"replaced_by": "REQ-006"' in seen[1]
+    assert '"statement": ' in seen[1]
+    assert "C11" in checks.checklist_lines()
+
+
+class _RewritingEngineer(DemoData):
+    """A rework that changes the flagged requirement under its own key, and a validator whose
+    reading of the earlier wording is kept."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.seen: list[str] = []
+
+    def EngineerOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        draft = dict(DemoData.EngineerOutput(system, user, call_number))
+        if call_number > 1:
+            draft["requirements"] = [
+                {**draft["requirements"][0], "ref": "REQ-004", "supersedes": []}
+            ]
+        return draft
+
+    def ValidatorOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.seen.append(user.split("<replaced>", 1)[-1].split("</replaced>", 1)[0].strip())
+        return dict(DemoData.ValidatorOutput(system, user, call_number))
+
+
+def test_the_validator_reads_what_a_rewritten_requirement_said_before() -> None:
+    """Run Q12: a rework dropped a condition of a requirement it changed under its own key. The
+    next pass reads the earlier wording; a pass after it does not read it again."""
+    data = _RewritingEngineer()
+
+    _sink, final = _run(data)
+
+    assert data.seen[0] == "(none)"
+    line = json.loads(data.seen[1])
+    assert line["key"] == "REQ-004"
+    assert line["rewritten"] is True
+    assert line["statement"] == (
+        "The user interface of the platform shall be simple and fast to use."
+    )
+    assert final["earlier_wording"] == {}
+
+
+def test_only_a_change_of_what_is_asked_counts_as_rewritten() -> None:
+    kept = _item("REQ-001", "spec_requirement", [], statement="Old words.", rationale="A.")
+    before = {"REQ-001": nodes._wording(kept)}
+    same = _item("REQ-001", "spec_requirement", [], statement="Old words.", rationale="B.")
+    changed = _item("REQ-001", "spec_requirement", [], statement="New words.", rationale="A.")
+
+    assert nodes._rewritten(before, [same]) == {}
+    assert nodes._rewritten(before, [changed]) == before

@@ -429,6 +429,7 @@ Table runs {
   cost_usd numeric [not null, default: 0]
   duration_ms bigint [not null, default: 0]
   trace_id text
+  validation_status text [note: 'pass or fail: the verdict of the last validation report the run wrote; null when it wrote none']
   started_at timestamptz
   finished_at timestamptz
   created_at timestamptz [not null]

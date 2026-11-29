@@ -17,6 +17,9 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 MAX_QUESTIONS = 3
+# The review of the rework that a failed validation sent back. Each issue that is the user's to
+# decide needs its own question, and one left out stays open in the next validation.
+MAX_REWORK_QUESTIONS = 6
 MIN_CHOICES = 2
 MAX_CHOICES = 4
 PROMPT_LENGTH = 300
@@ -41,7 +44,9 @@ def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) 
     """The prompt, the options and the questions of a checkpoint for this case.
 
     Without a brief, or for what the brief leaves out, the definition's own words stand. Questions
-    of the agent come only when the checkpoint allows them (`agent_questions`)."""
+    of the agent come only when the checkpoint allows them (`agent_questions`), at most
+    `MAX_QUESTIONS`, or `MAX_REWORK_QUESTIONS` when the brief is that of a rework the validation
+    sent back (`validation_rework`, which the server sets and the model cannot)."""
     brief = brief or {}
     prompt = _text(brief.get("prompt"), PROMPT_LENGTH) or str(spec.get("prompt", ""))
     suggestions = {
@@ -67,6 +72,7 @@ def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) 
     if spec.get("agent_questions"):
         taken = {str(question["key"]) for question in questions}
         asked = 0
+        room = MAX_REWORK_QUESTIONS if brief.get("validation_rework") else MAX_QUESTIONS
         for raw in brief.get("questions") or []:
             question = agent_question(raw, taken)
             if question is None:
@@ -74,7 +80,7 @@ def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) 
             taken.add(question["key"])
             questions.append(question)
             asked += 1
-            if asked == MAX_QUESTIONS:
+            if asked == room:
                 break
     return {"prompt": prompt, "options": options, "questions": questions}
 

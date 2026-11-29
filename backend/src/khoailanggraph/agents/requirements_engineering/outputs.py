@@ -216,7 +216,8 @@ class ReviewOutput(_Output):
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
-            "At most three questions about decisions that only the user can make and that you "
+            "At most three questions (six when the requirement engineer reworks a failed "
+            "validation) about decisions that only the user can make and that you "
             "cannot settle from what you read, for example which of two conflicting wishes wins. "
             "Do not ask what you can decide yourself, and never ask the same thing twice. Make "
             "each one a choice that you propose, with your own assumption as the default, so "
@@ -917,15 +918,22 @@ class IssueAnswerDraft(_Output):
     action: Literal["changed", "asked", "decided"] = Field(
         description=(
             "`changed`: the items in `items` now say what fixes the issue. `asked`: the question "
-            "with the key in `items` asks the user to decide it. `decided`: the frame of the "
+            "named in `question` asks the user to decide it. `decided`: the frame of the "
             "specification (scope, out of scope or definitions) now settles it, with the reason."
         )
     )
     items: list[str] = Field(
         default_factory=list,
         description=(
-            "For `changed`, the keys of the requirements written again (an existing key, or the "
-            "key a new item supersedes); for `asked`, the key of the question."
+            "The keys of the requirements the answer is about: for `changed`, the ones written "
+            "again (an existing key, or the key a new item supersedes)."
+        ),
+    )
+    question: str | None = Field(
+        default=None,
+        description=(
+            "For `asked`, the `key` of the question of `review.questions` that asks it, not the "
+            "key of a requirement."
         ),
     )
     note: str = Field(description="One sentence: what this pass did about the issue.")

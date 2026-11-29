@@ -1558,6 +1558,10 @@ def _backlog(system: str, user: str, call_number: int) -> dict[str, Any]:
             ["US-2"],
         ),
     ]
+    if "Return only those items, and keep the frame of the backlog" in user:
+        # The follow-up call: this model writes nothing more, so the validator still finds what
+        # was left and the rework of the storyline fills it.
+        return frame([])
     if call_number <= 1:
         return frame(items_v1)
     # Rework pass (§2.3): only the NEW story returns; the unchanged four stay.
@@ -1585,7 +1589,7 @@ def _backlog(system: str, user: str, call_number: int) -> dict[str, Any]:
     )
 
 
-_CHECK_IDS = [f"C{number:02d}" for number in range(1, 11)]
+_CHECK_IDS = [f"C{number:02d}" for number in range(1, 12)]
 _CHECKS_PASSED = [
     {"check": check, "result": "passed", "note": "The documents hold what this check asks for."}
     for check in _CHECK_IDS

@@ -63,13 +63,23 @@ MODEL_CHECKS: tuple[Check, ...] = (
         "C08",
         "Every number a requirement sets comes from a source, or is named as a decision for the "
         "user",
-        "a limit the author chose because no one gave one is a decision the user has to take",
+        "a limit the author chose because no one gave one is a decision the user has to take; a "
+        "number the user picked in <decisions> has a source",
     ),
     Check(
         "C09",
         "The acceptance criteria of each story make the criteria of its requirement measurable",
     ),
     Check("C10", "The open issues of the analysis are named and judged"),
+    Check(
+        "C11",
+        "What a requirement asked for before it was replaced or rewritten is still asked for, "
+        "or changed on purpose",
+        "compare each entry of <replaced> with the requirement that stands in its place: every "
+        "behaviour and limit it asked for is still asked for, under the same conditions, unless "
+        "an answer in <decisions>, the scope or an issue of the last pass called for the change; "
+        "passed when <replaced> holds none",
+    ),
 )
 
 # The checks the code makes from the items and their links.

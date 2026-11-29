@@ -14,9 +14,15 @@ inputs:
   - name: idea
     part: user
     description: The idea of the user that the documents are written for, in the user's words.
+  - name: decisions
+    part: user
+    description: What the user answered in this run, at the questions and the reviews, one line each; a note instead when the user answered none.
   - name: specification
     part: user
     description: The frame of the specification (purpose, scope, out of scope, definitions) as its first line, then its requirements, one JSON object per line, sorted by key.
+  - name: replaced
+    part: user
+    description: What requirements said before they were replaced, or before the rework of the last pass wrote them again, one JSON object per line, sorted by key. A note instead when there are none.
   - name: backlog
     part: user
     description: Prompt views of the backlog, one JSON object per line, sorted by key.
@@ -52,7 +58,9 @@ Say whether the specification and the backlog, taken together, are good enough f
 ## Inputs
 
 - `<idea>`: what the user asked for; the documents must cover it or say what they leave out.
+- `<decisions>`: what the user answered in this run. A number or a choice that the user picked here comes from the user, as a source does: it is not the author's choice, and it is not a decision still to take.
 - `<specification>`: the frame of the specification and its requirements, with the definitions of their terms, their acceptance criteria and their links.
+- `<replaced>`: earlier wording that no longer holds: of a requirement that another replaced (`replaced_by` names it), or of one that the rework of the last pass wrote again under its key (`rewritten`). Judge it only for what check C11 asks, and flag the requirement that stands in its place, never a replaced one.
 - `<backlog>`: the backlog items, with their acceptance criteria and links.
 - `<open_issues>`: the ambiguity issues and conflicts of the analysis that are still open.
 - `<previous_issues>`: what the last pass found and is still open.
@@ -127,9 +135,17 @@ From a food bank product, in its second pass. A weak issue says what is wrong wi
 {{ idea }}
 </idea>
 
+<decisions>
+{{ decisions }}
+</decisions>
+
 <specification>
 {{ specification }}
 </specification>
+
+<replaced>
+{{ replaced }}
+</replaced>
 
 <backlog>
 {{ backlog }}

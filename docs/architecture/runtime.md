@@ -131,6 +131,8 @@ The rework loop limit does not fail a run: when it is reached, the workflow stop
 
 Output of an agent that breaks an integrity rule in a part that can be left out does not fail the step either: a link to a key that no item has, a quote that is not the words of the item it quotes, a document that no search returned, and an evidence quote that a persona retyped are dropped or replaced by the stored words, and the step writes a note that says what was left out. A step that fails for another reason takes back what it wrote before it stopped, as a retry of that step would, so no half document stays in the project.
 
+A reply that runs into a loop is stopped while it streams: when its last 4,000 characters hold no more than four different ones, the call ends with an error and is made again, up to the same number of attempts as a reply that cannot be parsed. Without this the call runs to the output token limit, which on a real run took nine minutes twice and used up the time limit of the step. The tokens of a call stopped this way are not reported by the provider, so the usage of the run does not count them.
+
 ### Cancellation
 
 The user cancels with `POST /runs/{run_id}/cancel`. The open call to the LLM provider is closed, the run becomes `cancelled`, and the event stream sends `done`. Items already written stay; tokens already generated are paid.

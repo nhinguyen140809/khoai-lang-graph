@@ -85,12 +85,9 @@ async def test_the_same_answer_sent_twice_with_one_key_is_one_decision(
     assert len(await _decisions(app, run["id"])) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="D5.4: a key reused with another body replays the first response instead of "
-    "refusing the request; the key keeps no fingerprint of its body (filed, not fixed).",
-)
 async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient) -> None:
+    """D5.4: a key reused with another body replayed the first response, so the second answer
+    was neither applied nor refused. The key keeps the digest of its body."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
     interrupt = await _pending(client, run["id"])
@@ -398,3 +395,42 @@ async def test_a_message_sent_while_the_run_waits_is_delivered_after_the_answer(
     steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
     router_steps = [step for step in steps["items"] if step["node"] == "intent_router"]
     assert any(step["id"] == delivered["delivered_in_step_id"] for step in router_steps)
+
+
+def test_a_review_of_a_document_that_does_not_exist_does_not_pause() -> None:
+    """D1.6: a review checkpoint with nothing to review used to pause the run on nothing."""
+    from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink  # noqa: PLC0415
+    from test_workflow import fake_config, run_state  # noqa: PLC0415
+
+    state = run_state()
+    state["run_config"]["review_checkpoints"] = ["checkpoint_personas"]
+
+    update = nodes.checkpoint_personas(
+        state, fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+    )
+
+    assert update.get("status") != "interrupted"
+    (outcome,) = update["checkpoint_outcomes"]
+    assert outcome["automatic"] is True
+    assert outcome["silent"] is True
+
+
+async def test_a_run_says_whether_its_document_passed_the_validation(client: AsyncClient) -> None:
+    """D5.2: a run whose validation failed ended `succeeded` with nothing to tell a reader that the
+    document was not accepted. `validation_status` carries the verdict of the last report the run
+    wrote; `status` still says only whether the walk ended."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, []))["run"]
+
+    body = (await client.get(f"{API}/runs/{run['id']}")).json()
+
+    assert body["status"] == "succeeded"
+    reports = (
+        await client.get(
+            f"{API}/projects/{body['project_id']}/artifacts",
+            params={"kind": "validation_report"},
+        )
+    ).json()["items"]
+    last = max(reports, key=lambda report: report["created_at"])
+    assert body["validation_status"] == last["content"]["status"]
+    assert body["validation_status"] in {"pass", "fail"}

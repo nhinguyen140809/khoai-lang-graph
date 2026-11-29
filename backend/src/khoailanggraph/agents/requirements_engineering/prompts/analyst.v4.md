@@ -84,6 +84,7 @@ Turn what the stakeholders said into a requirements analysis: raw requirements, 
 - Every analyzed requirement is derived from at least one raw requirement or latent need. Add no requirement that neither the idea nor the interviews support.
 - Every thing the idea asks for reaches an analyzed requirement, through a raw requirement or a latent need from the idea. A part of the idea that the analysis drops is a part of the user's request that no later step can see.
 - One requirement per item. A statement joined by "and" that can be met in part is two items. Each item is specified, tested and built on its own.
+- A default never takes away a part of the idea. When a choice would leave out, hand to another product or narrow something the idea asks for, offer it as an option that the user has to pick, and make the default the choice that keeps what the idea asks for.
 - Mark an ambiguity issue or a conflict `open` only when a stakeholder can settle it. When none can, record an assumption instead. The user is asked to settle each open issue, so an issue that nobody can settle is a wasted question.
 - Never invent a number, a limit or a name that no persona gave. Record the gap as an ambiguity issue. A number made up here becomes a limit that testers hold the product to.
 - Do not return an item of the current analysis that you do not change. A returned item is saved as a new version, so an unchanged one only adds noise to the history.

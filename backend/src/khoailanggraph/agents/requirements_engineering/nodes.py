@@ -22,6 +22,7 @@ the prototype); LangGraph control flow (a checkpoint's `interrupt`) passes
 through untouched. Nothing here imports FastAPI or the features layer.
 """
 
+import copy
 import json
 import re
 import time
@@ -95,7 +96,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import get_chat_model, resolve_model_id
-from khoailanggraph.llm.usage import UsageHandler
+from khoailanggraph.llm.usage import RunawayReplyError, UsageHandler
 from khoailanggraph.tools.research import research_queries, research_search_of
 
 if TYPE_CHECKING:
@@ -182,6 +183,21 @@ def _decisions_of(state: REState, checkpoint: str) -> str:
     return _instruction(latest, "\n".join(lines))
 
 
+def _user_decisions(state: Mapping[str, Any]) -> str:
+    """Every answer the user gave in this run, at a question or a review, each line once.
+
+    A number the user picked at a question is not the author's choice: the validator, which judges
+    whether each number has a source, must read these, or it sends back what the user decided."""
+    lines: list[str] = []
+    for outcome in state.get("checkpoint_outcomes", []):
+        if outcome.get("automatic"):
+            continue
+        for line in str(outcome.get("feedback") or "").splitlines():
+            if line.startswith("- ") and line not in lines:
+                lines.append(line)
+    return "\n".join(lines)
+
+
 def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
     """What the last validation pass found wrong, as the instruction of a rework.
 
@@ -197,26 +213,31 @@ def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
         for item in sink.read_items(str(ref["artifact_id"]))
         if str(item["content"].get("status")) == "open"
     ]
-    blocking = [item for item in issues if item["content"].get("severity") != "low"]
+    ordered = sorted(issues, key=_severity_rank)
+    blocking = [item for item in ordered if item["content"].get("severity") != "low"]
+    remarks = [item for item in ordered if item["content"].get("severity") == "low"]
     lines = [_issue_line(item) for item in blocking]
-    minor = len(issues) - len(blocking)
-    if minor:
-        # A rework that is handed every remark rewrites the document around them and grows it;
-        # the remarks of low severity are counted, so the rework fixes what blocks the build.
-        lines.append(f"- and {minor} minor remark(s) of low severity, which this round may leave.")
+    if remarks:
+        # A remark left out of the rework can come back judged higher, with no round left; the
+        # rework is held to the items the issues flag, so a remark cannot grow the document.
+        lines.append(
+            "Remarks of low severity, after the points above: settle each with the smallest "
+            "change that does it."
+        )
+        lines.extend(_issue_line(item) for item in remarks)
     return "\n".join(lines)
 
 
 def _issues_of_the_rework(sink: ArtifactSink, state: Mapping[str, Any]) -> list[ItemRecord]:
-    """The open issues of the last validation that block the build: the ones the rework that it
-    sent back must answer, each by its key."""
+    """The open issues of the last validation: the ones the rework that it sent back answers,
+    each by its key."""
     ref = state.get("validation_report")
     if not ref:
         return []
     return [
         item
         for item in sink.read_items(str(ref["artifact_id"]))
-        if str(item["content"].get("status")) == "open" and item["content"].get("severity") != "low"
+        if str(item["content"].get("status")) == "open"
     ]
 
 
@@ -229,14 +250,19 @@ def _flagged(issue: ItemRecord) -> set[str]:
     }
 
 
+def _severity_rank(issue: ItemRecord) -> int:
+    """Where an issue stands when the most severe go first: 0 high, 1 medium, 2 the rest."""
+    return {"high": 0, "medium": 1}.get(str(issue["content"].get("severity")), 2)
+
+
 def _check_the_answers(sink: ArtifactSink, draft: Any, issues: Sequence[ItemRecord]) -> None:
     """Hold a rework to the issues that sent it back.
 
     Each issue is answered by its key: `changed` names requirements that this pass writes again,
     `asked` a question that the review carries, `decided` the frame. An issue left unanswered and
     an answer that names no item the pass changed or no question it asks are said in the step, and
-    the questions that ask a decision of an issue go first, so that the review, which has room for
-    few, carries them."""
+    the questions that ask a decision of an issue go first, the most severe issue first, so that
+    the review, which has room for only so many, carries them."""
     if not issues:
         return
     changed = {str(entry.ref) for entry in draft.requirements} | {
@@ -247,7 +273,7 @@ def _check_the_answers(sink: ArtifactSink, draft: Any, issues: Sequence[ItemReco
     asked = {str(question.key) for question in questions}
     answers = {str(answer.issue): answer for answer in draft.answers}
     first: list[str] = []
-    for issue in issues:
+    for issue in sorted(issues, key=_severity_rank):
         key = str(issue["key"])
         answer = answers.get(key)
         if answer is None:
@@ -262,19 +288,23 @@ def _check_the_answers(sink: ArtifactSink, draft: Any, issues: Sequence[ItemReco
                 issue=key,
             )
         elif answer.action == "asked":
-            if named & asked:
-                first.extend(sorted(named & asked))
+            wanted = named | ({str(answer.question)} if answer.question else set())
+            if wanted & asked:
+                first.extend(sorted(wanted & asked))
             else:
                 _report_dropped(
                     sink,
                     f"The rework says it asks the user about the issue {key}, and its review has "
-                    f"no such question (it names {', '.join(sorted(named)) or 'nothing'}; the "
+                    f"no such question (it names {', '.join(sorted(wanted)) or 'nothing'}; the "
                     f"review asks {', '.join(sorted(asked)) or 'nothing'}).",
                     issue=key,
                 )
     if review_brief is not None and first:
         review_brief.questions = sorted(
-            questions, key=lambda question: str(question.key) not in first
+            questions,
+            key=lambda question: (
+                first.index(str(question.key)) if str(question.key) in first else len(first)
+            ),
         )
 
 
@@ -292,12 +322,24 @@ def _a_rework_of_the_validation(state: Mapping[str, Any], issues: Sequence[ItemR
 
 def _hold_the_rework(
     sink: ArtifactSink, state: Mapping[str, Any], draft: Any, current: Mapping[str, Any]
-) -> None:
-    """The rules of the rework that a failed validation sent back; nothing on another pass."""
+) -> bool:
+    """The rules of the rework that a failed validation sent back; nothing on another pass.
+    Whether this pass is one."""
     issues = _issues_of_the_rework(sink, state)
-    if _a_rework_of_the_validation(state, issues):
-        _check_the_answers(sink, draft, issues)
-        _hold_to_the_flagged(sink, draft, issues, current)
+    if not _a_rework_of_the_validation(state, issues):
+        return False
+    _check_the_answers(sink, draft, issues)
+    _hold_to_the_flagged(sink, draft, issues, current)
+    return True
+
+
+def _spec_review(state: REState, draft: Any, rework: bool) -> dict[str, Any]:
+    """The review of the specification that the engineer wrote, marked when it is that of a
+    rework the validation sent back, which has room for more questions."""
+    update = _review_for(state, "checkpoint_spec", draft)
+    if rework and update:
+        update["review_briefs"]["checkpoint_spec"]["validation_rework"] = True
+    return update
 
 
 def _hold_to_the_flagged(
@@ -477,21 +519,31 @@ def _chat_turn(
     model: Any,
     messages: list[BaseMessage],
 ) -> AIMessage:
-    """One turn of a conversation with a model that has tools, counted like any other call."""
+    """One turn of a conversation with a model that has tools, counted like any other call. A turn
+    stopped because the model ran into a loop is asked again."""
     gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
     model_id = resolve_model_id(role, cast("Mapping[str, Any]", config))
-    if gate is not None:
-        gate.before_call(role)
-    handler = UsageHandler(
-        on_text=None if gate is None else (lambda text: gate.record_text(role, text))
-    )
-    started = time.monotonic()
-    try:
-        return cast("AIMessage", model.invoke(messages, config={"callbacks": [handler]}))
-    finally:
+    last_error: RunawayReplyError | None = None
+    for attempt in range(_LLM_PARSE_ATTEMPTS):
         if gate is not None:
-            elapsed = int((time.monotonic() - started) * 1000)
-            gate.record_call(role, model_id, handler.usage(model_id, elapsed))
+            gate.before_call(role)
+        handler = UsageHandler(
+            on_text=None if gate is None else (lambda text: gate.record_text(role, text))
+        )
+        started = time.monotonic()
+        try:
+            return cast("AIMessage", model.invoke(messages, config={"callbacks": [handler]}))
+        except RunawayReplyError as exc:
+            last_error = exc
+            logger.warning("llm retry", role=role, attempt=attempt + 1, error=str(exc))
+        finally:
+            if gate is not None:
+                elapsed = int((time.monotonic() - started) * 1000)
+                gate.record_call(role, model_id, handler.usage(model_id, elapsed))
+    if last_error is None:  # unreachable: the loop always ran at least once
+        msg = f"{role} produced no answer"
+        raise RuntimeError(msg)
+    raise last_error
 
 
 # ---------------------------------------------------------------------------
@@ -3290,6 +3342,7 @@ def requirement_engineer_node(
     current_keys: dict[str, dict[str, Any]] = {
         str(entry["key"]): dict(entry) for entry in current_items
     }
+    said_before = {str(entry["key"]): _wording(entry) for entry in current_items}
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     # Only verified analysis flows back into the law the way analyst.v1 demands.
@@ -3344,7 +3397,7 @@ def requirement_engineer_node(
     )
 
     _normalize_engineer_quality(draft)
-    _hold_the_rework(sink, state, draft, current_keys)
+    rework = _hold_the_rework(sink, state, draft, current_keys)
     _ask_once_a_round(draft, state, "ask_spec")
 
     # Gate point 2/3 — spec_type_priority_review: the bounded decision layer
@@ -3490,8 +3543,121 @@ def requirement_engineer_node(
     return {
         "requirement_specification": written,
         "current_stage": "specification",
-        **_review_for(state, "checkpoint_spec", draft),
+        "earlier_wording": _earlier_wording(sink, state, rework, current_items, said_before),
+        **_spec_review(state, draft, rework),
     }
+
+
+def _requirements_without_story(
+    spec_items: Sequence[ItemRecord], backlog_items: Sequence[ItemRecord]
+) -> list[ItemRecord]:
+    """The requirements that no item of the backlog is derived from."""
+    implemented = {
+        str(target)
+        for item in backlog_items
+        for link in item["links"]
+        if link["link_type"] == "derived_from"
+        for target in link["targets"]
+    }
+    return [entry for entry in spec_items if str(entry["key"]) not in implemented]
+
+
+def _left_as_found(
+    issues: Sequence[ItemRecord],
+    before: Sequence[ItemRecord],
+    now: Sequence[ItemRecord],
+) -> dict[str, list[ItemRecord]]:
+    """The items of the backlog that a blocking issue flags and that are still as the validator
+    read them, each with the issues that flag it."""
+    standing = {str(item["key"]): int(item["version"]) for item in now}
+    left: dict[str, list[ItemRecord]] = {}
+    for item in before:
+        key = str(item["key"])
+        if standing.get(key) != int(item["version"]):
+            continue
+        found = [
+            issue
+            for issue in issues
+            if issue["content"].get("severity") != "low" and key in _flagged(issue)
+        ]
+        if found:
+            left[key] = found
+    return left
+
+
+def _backlog_follow_up_directive(
+    gaps: Sequence[ItemRecord], left: Mapping[str, Sequence[ItemRecord]]
+) -> str:
+    parts: list[str] = []
+    if gaps:
+        listed = "\n".join(f"- {entry['key']}: {entry['content'].get('title')}" for entry in gaps)
+        parts.append(
+            "The backlog has no story for these requirements, so the work to build them is not "
+            "planned:\n"
+            f"{listed}\n"
+            "Write the user stories that implement each of them, derived from it."
+        )
+    if left:
+        listed = "\n".join(
+            f"{key}:\n" + "\n".join(_issue_line(issue) for issue in found)
+            for key, found in left.items()
+        )
+        parts.append(
+            "The validation found these items of the backlog, and they are still as it read "
+            "them:\n"
+            f"{listed}\n"
+            "Write each of them again under its own key, so that its criteria say what fixes "
+            "the issue."
+        )
+    parts.append("Return only those items, and keep the frame of the backlog as it is.")
+    return "\n\n".join(parts)
+
+
+def _write_backlog_items(
+    sink: ArtifactSink,
+    artifact_id: str,
+    drafts: Sequence[Any],
+    current_items: Sequence[ItemRecord],
+    known: Known,
+) -> list[dict[str, Any]]:
+    """Write the items of one answer of the backlog manager, with their links."""
+    current_keys: dict[str, dict[str, Any]] = {
+        str(entry["key"]): dict(entry) for entry in current_items
+    }
+    written: list[dict[str, Any]] = []
+    placeholder: dict[str, dict[str, Any]] = {}
+    for draft_item in drafts:
+        content = draft_item.model_dump(
+            mode="json",
+            exclude={"ref", "supersedes", "derived_from", "depends_on"},
+        )
+        existing = current_keys.get(str(draft_item.ref))
+        # A story already in flight keeps the state it reached: a rework changes its words, not
+        # how far the team has got with it.
+        content["delivery_status"] = (
+            str(existing["content"].get("delivery_status") or "todo")
+            if existing is not None
+            else "todo"
+        )
+        item = write_or_update(
+            sink,
+            artifact_id,
+            "backlog_item",
+            content,
+            ref=str(draft_item.ref),
+            current=current_keys,
+            supersedes=draft_item.supersedes,
+        )
+        known[str(draft_item.ref)] = item
+        known[str(item["key"])] = item
+        placeholder[draft_item.ref] = item
+        written.append(item)
+        _link_each(sink, str(item["item_id"]), "derived_from", known, draft_item.derived_from)
+        _supersede_each(sink, current_keys, str(item["item_id"]), draft_item.supersedes)
+    depends_known: Known = {**_refs_of(current_items), **placeholder}
+    for draft_item, item in zip(drafts, written, strict=True):
+        _link_each(sink, str(item["item_id"]), "depends_on", depends_known, draft_item.depends_on)
+    return written
 
 
 @safe_node
@@ -3510,9 +3676,6 @@ def backlog_manager_node(
 
     backlog_record = sink.read_artifact(state["project_id"], "product_backlog")
     current_items = live_items(sink, backlog_record)
-    current_keys: dict[str, dict[str, Any]] = {
-        str(entry["key"]): dict(entry) for entry in current_items
-    }
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     draft: BacklogOutput = _invoke(
@@ -3573,39 +3736,68 @@ def backlog_manager_node(
         )
         artifact_id = str(created["artifact_id"])
 
-    written: list[dict[str, Any]] = []
-    placeholder: dict[str, dict[str, Any]] = {}
-    for draft_item in draft.items:
-        content = draft_item.model_dump(
-            mode="json",
-            exclude={"ref", "supersedes", "derived_from", "depends_on"},
+    written = _write_backlog_items(sink, artifact_id, draft.items, current_items, known)
+
+    def follow_up() -> None:
+        """One more call, named by key, for what the first answer left undone: a requirement with
+        no story, and in the rework of a failed validation an item an issue flags that is still
+        as the validator read it. Either one fails the next validation."""
+        backlog = live_items(sink, sink.read_artifact(state["project_id"], "product_backlog"))
+        # A requirement that another replaced needs no story: the validator does not ask for
+        # one either.
+        standing = live_items(sink, spec_record)
+        gaps = _requirements_without_story(standing, backlog)
+        issues = _issues_of_the_rework(sink, state)
+        if not _a_rework_of_the_validation(state, issues):
+            issues = []
+        left = _left_as_found(issues, current_items, backlog)
+        if not gaps and not left:
+            return
+        again: BacklogOutput = _invoke(
+            "backlog_manager",
+            runnable_config,
+            BacklogOutput,
+            {
+                "output_language": _language(cfg),
+                "specification": spec_lines,
+                "current_backlog": prompt_views(backlog) if backlog else "(empty)",
+                "directive": _instruction(
+                    _decisions_of(state, "checkpoint_spec"),
+                    _backlog_follow_up_directive(gaps, left),
+                ),
+            },
         )
-        existing = current_keys.get(str(draft_item.ref))
-        # A story already in flight keeps the state it reached: a rework changes its words, not
-        # how far the team has got with it.
-        content["delivery_status"] = (
-            str(existing["content"].get("delivery_status") or "todo")
-            if existing is not None
-            else "todo"
-        )
-        item = write_or_update(
-            sink,
-            artifact_id,
-            "backlog_item",
-            content,
-            ref=str(draft_item.ref),
-            current=current_keys,
-            supersedes=draft_item.supersedes,
-        )
-        known[str(draft_item.ref)] = item
-        known[str(item["key"])] = item
-        placeholder[draft_item.ref] = item
-        written.append(item)
-        _link_each(sink, str(item["item_id"]), "derived_from", known, draft_item.derived_from)
-        _supersede_each(sink, current_keys, str(item["item_id"]), draft_item.supersedes)
-    depends_known: Known = {**_refs_of(current_items), **placeholder}
-    for draft_item, item in zip(draft.items, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", depends_known, draft_item.depends_on)
+        wanted = {str(entry["key"]) for entry in gaps}
+        taken = {str(entry["key"]) for entry in backlog}
+        # Only what was asked: the items to write again, and new stories for the gaps. What else
+        # the first answer wrote stays as it is.
+        added = [
+            item
+            for item in again.items
+            if str(item.ref) in left
+            or set(item.supersedes) & set(left)
+            or (str(item.ref) not in taken and wanted & {_key_of(ref) for ref in item.derived_from})
+        ]
+        for item in added:
+            item.supersedes = [key for key in item.supersedes if key in left]
+        written.extend(_write_backlog_items(sink, artifact_id, added, backlog, known))
+        now = live_items(sink, sink.read_artifact(state["project_id"], "product_backlog"))
+        for entry in _requirements_without_story(standing, now):
+            _report_dropped(
+                sink,
+                f"No story implements the requirement '{entry['content'].get('title')}', also "
+                "after asking for it again.",
+                ref=str(entry["key"]),
+            )
+        for key in _left_as_found(issues, current_items, now):
+            _report_dropped(
+                sink,
+                f"The backlog item {key} is still as the validation found it, also after asking "
+                "for it again.",
+                ref=key,
+            )
+
+    follow_up()
 
     _tell_user(sink, draft)
     return {"product_backlog": written, "current_stage": "backlog"}
@@ -3695,6 +3887,64 @@ def _specification_for_validation(record: ArtifactRecord | None, items: list[Ite
         lines.append(json.dumps(frame, ensure_ascii=False))
     lines.append(prompt_views(items))
     return "\n".join(lines)
+
+
+_WORDING = ("statement", "acceptance_criteria", "fit_criterion")
+
+
+def _wording(item: ItemRecord) -> dict[str, Any]:
+    """What a requirement asks for, in the fields a tester holds the product to."""
+    return {field: copy.deepcopy(item["content"].get(field)) for field in _WORDING}
+
+
+def _rewritten(before: Mapping[str, Any], now: Sequence[ItemRecord]) -> dict[str, dict[str, Any]]:
+    """The requirements that say something else than before under the same key, as they said it."""
+    return {
+        str(item["key"]): before[str(item["key"])]
+        for item in now
+        if str(item["key"]) in before and _wording(item) != before[str(item["key"])]
+    }
+
+
+def _earlier_wording(
+    sink: ArtifactSink,
+    state: Mapping[str, Any],
+    rework: bool,
+    items: Sequence[ItemRecord],
+    before: Mapping[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """What the next validation compares with: the wording of every requirement that the rework of
+    a failed validation changed under its key. The oldest is kept, because a rework may write one
+    twice, before and after the answers of the user. A change that a review or a message of the
+    user asked for is not compared."""
+    earlier = dict(state.get("earlier_wording") or {})
+    if not rework:
+        return earlier
+    now = [sink.read_item(str(item["item_id"])) for item in items]
+    return {**_rewritten(before, now), **earlier}
+
+
+def _replaced_for_validation(
+    sink: ArtifactSink,
+    record: ArtifactRecord | None,
+    earlier: Mapping[str, Mapping[str, Any]],
+) -> str:
+    """What requirements said before another replaced them, or before the rework of the last
+    validation wrote them again, one line each.
+
+    The validator reads the standing requirements, so a behaviour or a condition that a change
+    left out was gone without a trace: it can only be missed by one who sees what was there."""
+    items = [] if record is None else sink.read_items(str(record["artifact_id"]))
+    successors = _successors(items)
+    lines = []
+    for item in sorted(items, key=lambda entry: str(entry["key"])):
+        key = str(item["key"])
+        if item["review_status"] == "superseded":
+            said = earlier.get(key) or _wording(item)
+            lines.append({"key": key, **said, "replaced_by": successors.get(key)})
+        elif key in earlier and _wording(item) != earlier[key]:
+            lines.append({"key": key, **earlier[key], "rewritten": True})
+    return "\n".join(json.dumps(line, ensure_ascii=False) for line in lines) or "(none)"
 
 
 def _previous_issues(sink: ArtifactSink, state: Mapping[str, Any]) -> list[ItemRecord]:
@@ -3942,8 +4192,12 @@ def validator_node(
         {
             "output_language": _language(cfg),
             "idea": str(state.get("initial_intent") or ""),
+            "decisions": _user_decisions(state) or "(none: the user answered no question)",
             "checklist": validation_checks.checklist_lines(),
             "specification": _specification_for_validation(spec_record, spec_items),
+            "replaced": _replaced_for_validation(
+                sink, spec_record, state.get("earlier_wording") or {}
+            ),
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
             "previous_issues": prompt_views(
@@ -4051,7 +4305,12 @@ def validator_node(
     else:
         updates["current_stage"] = "validation"
     _tell_user(sink, draft)
-    return {**updates, "response_validator_status": final_status}
+    return {
+        **updates,
+        "response_validator_status": final_status,
+        # Compared by this pass; the next rework keeps its own.
+        "earlier_wording": {},
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -4140,6 +4399,10 @@ def make_checkpoint(
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
                     return _take_default(node_id, stage, options)
                 asked = {"prompt": spec["prompt"], "options": options, "questions": questions}
+            elif not records:
+                # A review of a document that does not exist has nothing to show: the run goes on
+                # with the default, recorded as silent, instead of a pause on nothing.
+                return _take_default(node_id, stage, options)
             else:
                 asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
             payload: dict[str, object] = {

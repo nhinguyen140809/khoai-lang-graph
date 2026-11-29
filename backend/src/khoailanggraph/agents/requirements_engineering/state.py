@@ -96,6 +96,9 @@ class REState(TypedDict):
     interrupt_payload: dict[str, object] | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
     review_briefs: dict[str, dict[str, Any]]
+    # What each requirement said before a rework of a failed validation wrote it again, by key,
+    # until the next validation pass has compared the two.
+    earlier_wording: dict[str, dict[str, Any]]
 
     # — run bookkeeping —
     active_persona_index: int
@@ -143,6 +146,7 @@ def make_initial_state(
         start_at="",
         interrupt_payload=None,
         review_briefs={},
+        earlier_wording={},
         active_persona_index=0,
         interview_turn=0,
         interviewer_stop=False,
