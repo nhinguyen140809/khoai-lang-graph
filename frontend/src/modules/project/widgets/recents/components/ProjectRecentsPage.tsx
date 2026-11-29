@@ -44,7 +44,7 @@ export function ProjectRecentsPage() {
   return (
     <section
       aria-labelledby={headingId}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-4 px-6 pt-6 pb-8"
+      className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 px-6 pt-6 pb-8"
     >
       <h1 id={headingId} className="text-xl font-semibold">
         {projectRecentsMessages.title}
@@ -54,7 +54,7 @@ export function ProjectRecentsPage() {
         onValueChange={(value) => {
           setStatus(value === 'archived' ? 'archived' : 'active')
         }}
-        className="gap-4"
+        className="flex-1 gap-4"
       >
         <div className="flex flex-wrap items-center gap-2">
           <TabsList>
@@ -76,7 +76,7 @@ export function ProjectRecentsPage() {
           </div>
         </div>
         {tabStatuses.map((tab) => (
-          <TabsContent key={tab} value={tab}>
+          <TabsContent key={tab} value={tab} className="flex flex-col">
             <ProjectList
               status={tab}
               search={search}

@@ -73,9 +73,11 @@ export function ProjectList({ status, search, filters, onClearFilters }: Project
   }
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-1 flex-col gap-2">
+      {/* It takes the rest of the page, so that it stands in its middle, with its light whole. */}
       {matching.length === 0 && isEmptiedByFilters && (
         <EmptyState
+          className="flex-1"
           icon={FunnelXIcon}
           title={projectFilterMessages.noMatch}
           description={projectFilterMessages.noMatchHint}
