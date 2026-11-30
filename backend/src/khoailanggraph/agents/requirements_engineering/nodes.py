@@ -26,6 +26,7 @@ import copy
 import json
 import re
 import time
+from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
 from functools import wraps
@@ -1402,15 +1403,7 @@ def _scale_questions(state: REState, cfg: Any, proposal: Any) -> list[dict[str, 
     them and nobody has set them: not the user in the settings, and not an earlier answer."""
     if proposal is None or state.get("research_scale") or state.get("scale_in_settings"):
         return []
-    parameters = cfg.parameters
-    return [
-        scale.question(
-            proposal,
-            (parameters.target_personas_num, parameters.target_sources_num),
-            parameters.max_turns,
-            str(cfg.output_language),
-        )
-    ]
+    return [scale.question(proposal, cfg.parameters.max_turns, str(cfg.output_language))]
 
 
 def _wanted(state: Mapping[str, Any], cfg: Any, name: str) -> int:
@@ -1862,6 +1855,75 @@ def _check_groups(
     draft.stakeholder_groups = kept_groups
 
 
+_UNHEARD_WORDS = {
+    "en": (
+        "Fewer than two interviewees speak for: {kinds}. The documents record no further view "
+        "of them; ask for more documents or more interviewees to hear another side.",
+        "none",
+    ),
+    "vi": (
+        "Chưa đủ hai người đại diện cho: {kinds}. Tài liệu không ghi thêm góc nhìn nào của họ; "
+        "hãy yêu cầu thêm tài liệu hoặc thêm người để nghe góc nhìn khác.",
+        "chưa có",
+    ),
+}
+
+
+def _report_unheard_views(
+    sink: ArtifactSink, kinds: Sequence[str], items: Sequence[ItemRecord], language: str
+) -> None:
+    """Tell the user which kinds of person of the plan fewer than two interviewees speak for."""
+    heard = Counter(
+        match_plan_value(str(item["content"].get("stakeholder_type", "")), list(kinds))
+        for item in items
+        if item["kind"] == "persona"
+    )
+    message, none = _UNHEARD_WORDS.get(language, _UNHEARD_WORDS["en"])
+    short = [
+        f"{kind} ({heard[kind] or none})" for kind in kinds if heard[kind] < scale.FEWEST_VIEWS
+    ]
+    if short:
+        sink.add_report(message.format(kinds=", ".join(short)))
+
+
+def _with_views_of_their_own(
+    sink: ArtifactSink,
+    personas: Sequence[Any],
+    observations: Collection[str],
+    kinds: Sequence[str],
+    *,
+    first_pass: bool,
+) -> list[Any]:
+    """The drafted interviewees that have a view of their own. A persona that rests on no
+    observation beyond those another one rests on has no view of its own to give, and is left out
+    with a note. Only a first pass is held to this: a later one stands on words of the user, who
+    may ask for a second voice on the same evidence."""
+    if not first_pass:
+        return list(personas)
+    kept: list[Any] = []
+    taken: list[tuple[str, set[str]]] = []
+    for persona in personas:
+        grounds = {*persona.grounded_in, *(entry.observation for entry in persona.evidence)}
+        grounds &= set(observations)
+        # One without a grounded observation, or of a kind outside the plan, is not written, so it
+        # takes no view from another.
+        written = grounds and (
+            not kinds or match_plan_value(str(persona.stakeholder_type), list(kinds))
+        )
+        theirs = next((name for name, held in taken if grounds <= held), "") if written else ""
+        if theirs:
+            _report_dropped(
+                sink,
+                f"{persona.name} was left out: no observation sets this view apart from that of "
+                f"{theirs}.",
+            )
+            continue
+        if written:
+            taken.append((str(persona.name), grounds))
+        kept.append(persona)
+    return kept
+
+
 def _check_persona_grounding(
     persona: Any,
     known_observations: dict[str, ItemRecord],
@@ -2165,7 +2227,7 @@ def _only_writes_the_answers(
 
 
 # The most interviewees one run makes, also when the user asks for more than the run parameters.
-MAX_PERSONAS = 10
+MAX_PERSONAS = scale.MOST_PEOPLE
 
 
 def _ask_once(draft: Any, answered: str) -> None:
@@ -2296,6 +2358,9 @@ def persona_generator_node(
     personas = _keep_the_interviewees_of_the_user(sink, str(state["project_id"]), draft)
     written: dict[str, Any] = {}
     replaced: set[str] = set()
+    draft.personas = _with_views_of_their_own(
+        sink, draft.personas, known_observations, allowed, first_pass=not interviewees
+    )
     for persona_draft in draft.personas:
         # The generator sometimes cites a key it invented (INTENT-001) or alters
         # the quote when the corpus is thin. Drop what cannot be grounded; a
@@ -2394,6 +2459,7 @@ def persona_generator_node(
         msg = "every persona cited unknown observations; nothing grounded to write"
         raise ValueError(msg)
     now = sink.read_artifact(state["project_id"], "persona_catalog")
+    _report_unheard_views(sink, allowed, live_items(sink, now), str(cfg.output_language))
     return {
         **_answered(
             sink,

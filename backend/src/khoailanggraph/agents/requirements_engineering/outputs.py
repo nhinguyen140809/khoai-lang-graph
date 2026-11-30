@@ -645,25 +645,35 @@ class PlannerOutput(ElicitationPlanContent, _Narrated):
     )
 
 
+class ScaleGroupDraft(_Output):
+    """One kind of person the research needs, and the views its people differ on."""
+
+    stakeholder: str = Field(
+        description="The kind of person, in at most four words and in the output language."
+    )
+    viewpoints: list[str] = Field(
+        min_length=1,
+        description=(
+            "Two or three views that people of this kind hold and would argue about for this "
+            "idea, each in a few words. One only when the kind cannot disagree about it."
+        ),
+    )
+
+
 class ScaleDraft(_Output):
     """How large the research of this idea should be, as the planner proposes it."""
 
-    personas: int = Field(
+    groups: list[ScaleGroupDraft] = Field(
+        min_length=1,
         description=(
-            "How many stakeholders to interview, from 1 to 10: one for each kind of person whose "
-            "wishes this idea needs and who would say something the others would not."
-        )
+            "Every kind of person whose wishes this idea needs, the most important first. The "
+            "server counts the interviewees from their views."
+        ),
     )
     sources: int = Field(
         description=(
             "How many documents to read, from 1 to 10: enough that each of those kinds of person "
             "is likely to speak in one of them."
-        )
-    )
-    reason: str = Field(
-        description=(
-            "Who these people are and why this many: one sentence of at most 80 characters, in "
-            "plain words and in the output language."
         )
     )
 

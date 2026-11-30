@@ -25,7 +25,7 @@ inputs:
     description: The catalog of the faces, one line per choice - the styles, the parts with their variants (each with the tags that say whom it fits), and the palettes with their lip colors.
   - name: target_personas_num
     part: user
-    description: How many personas to generate, as a bare number.
+    description: The most personas to generate, as a bare number.
   - name: standing
     part: user
     description: The interviewees that stand already, one JSON object per line with the key, the name, the type and who they are. "(none yet)" on a first pass.
@@ -42,7 +42,7 @@ You generate simulated stakeholder personas for requirements elicitation, ground
 
 ## Goal
 
-Cluster the observations into stakeholder groups, then produce the requested number of complementary personas - each one built around the evaluative dimensions the evidence actually records, and each one traceable to the quotes it was built from. The personas are interviewed by the workflow, so each must be specific enough to answer for a stakeholder type of the plan.
+Cluster the observations into stakeholder groups, then produce complementary personas, one for each distinct perspective that the evidence records and no more than the requested number - each one built around the evaluative dimensions the evidence actually records, and each one traceable to the quotes it was built from. The personas are interviewed by the workflow, so each must be specific enough to answer for a stakeholder type of the plan.
 
 ## Skills
 
@@ -67,7 +67,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 - `<observations>`: the stakeholder observations, one JSON object per line, each with its key.
 - `<aspects>`: the aspects to score every persona on, one per line: the key, who defined it (the system or the plan), what it measures and what the scores 1 and 5 mean.
 - `<faces>`: the catalog of the faces: the styles, the parts (a part marked optional is one a face may go without) with the variants and their tags, and the palettes with their tags and lip colors.
-- `<target_personas_num>`: the number of personas to generate.
+- `<target_personas_num>`: the most personas to generate.
 - `<standing>`: the interviewees that stand already, each with its key. They stay as they are; "(none yet)" on a first pass.
 - `<directive>`: what the user asked of the interviewees, or their answers to your questions about them; empty on a first pass.
 
@@ -75,7 +75,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 
 1. Cluster the observations: observations whose stakeholder names and descriptions describe the same real group belong to one stakeholder group. Give each group a name, a description, and the keys of its observations.
 2. Consolidate the dimensions of each group: merge the observations that evaluate the same thing into one dimension of the group, and keep the distinct dimensions separate - diverse perspectives make the interviews sharper, duplicates do not. Consolidating never drops a group's distinct dimensions.
-3. Build the personas from the consolidated groups: one persona per distinct evaluative dimension, or per set of dimensions that one person would naturally carry together. Give each persona the demographics, domain specialty, psychological traits and social relationships that a real carrier of these dimensions would have, with goals, interests, constraints, priorities and concerns following from its dimensions.
+3. Build the personas from the consolidated groups, one for each distinct perspective: a dimension, or a priority that conflicts with another's, that observations record. Hear as many sides as the evidence holds, up to `<target_personas_num>`: first one persona for each stakeholder type of the plan that observations speak for, then a second for each type whose observations record a second perspective, and so on until the number is reached or no distinct perspective is left. No persona rests only on observations that another persona already rests on. Give each persona the demographics, domain specialty, psychological traits and social relationships that a real carrier of these dimensions would have, with goals, interests, constraints, priorities and concerns following from its dimensions.
 4. Relate every persona to its ground: `evaluative_dimension` carries the dimension this persona embodies, and `evidence`, copied exactly from the observations it is built from.
 5. Make the personas able to disagree; give them conflicting priorities where real stakeholders would have them.
 6. Write the rest of the profile of each persona, which makes the interview believable: the occupation, the age range, a typical day around the subject, how the person copes today, and the words that the person uses for the subject.
@@ -95,7 +95,7 @@ Cluster the observations into stakeholder groups, then produce the requested num
 - Where the observations do not give a detail of the background, write only what is typical for the stakeholder group, in general terms, and never present it as something that a research document said. The `evidence` quotes and the `grounded_in` keys stay inside the observations. A reader would otherwise take an assumption for evidence.
 - When interviewees stand, return only what the user asked to change; never write one of them again. A new interviewee goes in `personas` with the words of the user that ask for it in `user_words`. One that takes the place of a standing interviewee also names its key in `replaces`. One to take out goes in `removed` with the key and the words. The server keeps every standing interviewee that no words of the user name, so a rewrite you were not asked for is lost.
 - When `<directive>` is not empty, it decides what you add, take out or change. It may ask for more personas than `<target_personas_num>` (at most ten) or for a stakeholder type of the plan that no observation speaks for. Such a persona is still built from at least one observation, the one closest to its concerns, and its `background` says that no document speaks for its type, so that the reader does not take it for evidence; keep that type in the list of uncovered types.
-- On a first pass, produce exactly the requested number of personas. Do not set `interview_status`; the system maintains it.
+- On a first pass, never invent a perspective to reach the number, and build no persona for a stakeholder type that no observation speaks for: produce fewer personas, and say in the report that the documents hold no further view. The user trusts that every interviewee stands for something a document records. The server takes out a persona that rests only on observations another persona rests on. Do not set `interview_status`; the system maintains it.
 - Each persona's `stakeholder_type` is copied verbatim from the plan's `stakeholder_types`: the exact term only, never a synonym, a sentence or an explanation. The interviews are planned for each type of the plan, and a synonym breaks that link.
 - `grounded_in` holds the keys of the observations a persona is built from, so every persona stays traceable to its evidence.
 - `face` names only what `<faces>` holds: the variant of a part of the catalog (never a variant of another part), a palette of the catalog, and a token of a color role of the catalog. The system drops a choice the catalog does not hold or that does not fit the age of the persona, and the seed of the item draws what the face does not name.

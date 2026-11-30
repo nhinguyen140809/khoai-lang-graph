@@ -436,11 +436,11 @@ Value object stored on each Run: the complete configuration the run uses, resolv
 
 | Field | Type | Notes |
 |---|---|---|
-| `target_personas_num` | int | How many personas to generate |
+| `target_personas_num` | int | The most personas to generate, 1 to 15; one for each distinct view the research records |
 | `max_turns` | int | Upper bound on question and answer turns per persona |
 | `max_iterations` | int | Upper bound on rework loops |
 
-`target_personas_num` and `target_sources_num` are the numbers when nobody chooses others. When the user has set neither, in the settings or the run, and the run asks about the idea, the planner proposes both for the idea and the questions of `checkpoint_plan` ask the user to confirm: the proposal (the default), the numbers of the settings (or twice the proposal when they are the same), or numbers the user types, each held to 1 to 10. The confirmed numbers replace the two parameters in the work of the run and of the later runs of the project; the `run_config` of the run still holds what was resolved when it started, and the step limit grows with the interviewees beyond `target_personas_num`.
+`target_personas_num` and `target_sources_num` are the numbers when nobody chooses others. When the user has set neither, in the settings or the run, and the run asks about the idea, the planner proposes them for the idea and the questions of `checkpoint_plan` ask the user to confirm: several views of each kind of person the planner names, two or three (the default), one person for each kind, or numbers the user types, the interviewees held to 1 to 15 and the documents to 1 to 10. The confirmed numbers replace the two parameters in the work of the run and of the later runs of the project; the `run_config` of the run still holds what was resolved when it started, and the step limit grows with the interviewees beyond `target_personas_num`.
 
 Deck: `target_personas_num`, `max_turn`. The deck also has `iteration_count` in the state, which `max_iterations` bounds.
 

@@ -55,7 +55,7 @@ When the task is to ask:
 1. Read the idea, the directive and the current plan, and decide what about the product is still unknown, and whether the answer would change the plan, the research or the interviews. What the clarifications and the directive already settle is not asked again.
 2. Keep at most three such things, those that change the most. For each one write a short question, two to four choices that you propose and your own assumption as the default.
 3. Return no question when the idea already settles what matters, and say so in the report. Do not write the plan in this round.
-4. Fill `scale`: how many people to interview and how many documents to read for this idea, each from 1 to 10, with one short reason. Count the kinds of people whose wishes the product needs and who would each say something the others would not: a narrow tool for one person may need two or three, a service with several sides needs one for each side and more. More costs the user time and money, so propose no more than the idea needs. The server asks the user to confirm these numbers unless the user has already set them, so they are not one of your questions, and the report does not say that nothing will be asked.
+4. Fill `scale`. In `groups` name every kind of person whose wishes the product needs, the most important first, and give each two or three viewpoints: ways in which people of that one kind differ and would disagree about this product, such as how often they do the thing, what they fear to lose, or what they would trade for it. The product is designed from several perspectives, so one voice for a kind of person is not enough; give one viewpoint only when its people cannot disagree about this idea. Give `sources`, the documents to read, from 1 to 10, at least one for each kind. The server counts the interviewees from the viewpoints and asks the user to confirm the numbers unless the user has already set them, so they are not one of your questions, and the report does not say that nothing will be asked.
 
 When the task is to plan:
 
@@ -83,7 +83,7 @@ When the task is to plan:
 When the task is to ask, return `notes`, `report`, `scale` and `questions`:
 
 - `notes`: one `doing` note that says what you are doing now, in the present tense, such as "I am reading your idea to see what it leaves open." Write no `finding` in this round: the questions and the report say the rest.
-- `scale`: `personas`, `sources` and `reason`, your proposal of the size of the research.
+- `scale`: `groups`, each with its `stakeholder` and `viewpoints`, and `sources`: your proposal of the size of the research.
 - `questions`: at most three questions that only the user can answer and that change the plan, the research or the interviews, or an empty list. They are not part of the plan document.
 - `report`: one to three sentences to the user: how many questions you have and about what, or that you have none; and that the plan is written next. Name things by what they say, never by their keys.
 

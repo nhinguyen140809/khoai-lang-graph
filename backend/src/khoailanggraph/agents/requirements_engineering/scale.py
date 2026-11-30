@@ -1,8 +1,10 @@
 """How many people a run interviews and how many documents it reads.
 
 The numbers of the run settings are the same for every idea. When the user has set none, the
-planner proposes them for this idea, the user confirms them at the questions about the idea, and
-the answer holds for the project. Numbers that the user set themselves always stand.
+planner names the kinds of people this idea needs and the views on which the people of one kind
+differ, the code counts the interviewees from them, the user confirms the numbers at the questions
+about the idea, and the answer holds for the project. Numbers that the user set themselves always
+stand.
 """
 
 from __future__ import annotations
@@ -11,17 +13,22 @@ import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
 QUESTION_KEY = "research_scale"
-# The bounds of `target_personas_num` and `target_sources_num` in the definition.
+# The highest `target_personas_num` and `target_sources_num` of the definition.
 LOWEST = 1
-HIGHEST = 10
+MOST_PEOPLE = 15
+MOST_DOCUMENTS = 10
+# The views of one kind of person that a proposal counts: at least two, so that the kind can be
+# heard disagreeing, and no more than three, so that every kind finds room.
+FEWEST_VIEWS = 2
+MOST_VIEWS = 3
 # The parameters that the choice replaces, by the name it is kept under.
 PARAMETERS = {"personas": "target_personas_num", "sources": "target_sources_num"}
 
 # The longest description of a choice that a review shows.
-_DESCRIPTION_LENGTH = 120
+_DESCRIPTION_LENGTH = 200
 
 _CHOICE = re.compile(r"^p(\d+)_s(\d+)$")
 _PEOPLE = r"(\d+)\s*(?:interviewees?|personas?|people|persons?|users?|người)"
@@ -30,27 +37,52 @@ _DOCUMENTS = r"(\d+)\s*(?:documents?|sources?|docs?|tài liệu|nguồn)"
 _WORDS = {
     "en": {
         "prompt": "How many people should I interview, and how many documents should I read?",
-        "choice": "{personas} interviewees, {sources} documents",
+        "choice": "Up to {personas} interviewees, {sources} documents",
         "suggested": " (suggested)",
         "cost": "Up to {turns} interview questions.",
+        "views": "Views of each kind: {kinds}.",
+        "one": "One for each kind of person, so you hear one view of each.",
         "other": "Other numbers, please tell me",
-        "chosen": "I will read up to {sources} documents and interview {personas} people.",
+        "chosen": "I will read up to {sources} documents and interview up to {personas} "
+        "people, one for each view the documents record.",
         "ask": "Before I plan, please confirm how large the research should be.",
     },
     "vi": {
         "prompt": "Tôi nên phỏng vấn bao nhiêu người và đọc bao nhiêu tài liệu?",
-        "choice": "{personas} người, {sources} tài liệu",
+        "choice": "Tối đa {personas} người, {sources} tài liệu",
         "suggested": " (đề xuất)",
         "cost": "Tối đa {turns} câu hỏi phỏng vấn.",
+        "views": "Số góc nhìn mỗi loại người: {kinds}.",
+        "one": "Mỗi loại một người, nên mỗi loại chỉ có một góc nhìn.",
         "other": "Số khác, tôi sẽ ghi rõ",
-        "chosen": "Tôi sẽ đọc tối đa {sources} tài liệu và phỏng vấn {personas} người.",
+        "chosen": "Tôi sẽ đọc tối đa {sources} tài liệu và phỏng vấn tối đa "
+        "{personas} người, mỗi người một góc nhìn có trong tài liệu.",
         "ask": "Trước khi lập kế hoạch, bạn xác nhận giúp quy mô khảo sát nhé.",
     },
 }
 
 
-def bounded(number: int) -> int:
-    return max(LOWEST, min(HIGHEST, number))
+def bounded(number: int, highest: int = MOST_PEOPLE) -> int:
+    return max(LOWEST, min(highest, number))
+
+
+def views_of(groups: Sequence[Any]) -> list[tuple[str, int]]:
+    """How many interviewees each kind of person of a proposal takes: one for each of its views,
+    two at least and three at most. Past the most a run interviews, every kind keeps its first
+    view before any kind takes a further one."""
+    wanted = [
+        (
+            " ".join(str(group.stakeholder).split()),
+            max(FEWEST_VIEWS, min(MOST_VIEWS, len(set(group.viewpoints)))),
+        )
+        for group in groups
+    ]
+    counts = [0] * len(wanted)
+    for view in range(1, MOST_VIEWS + 1):
+        for index, (_, views) in enumerate(wanted):
+            if view <= views and sum(counts) < MOST_PEOPLE:
+                counts[index] += 1
+    return [(name, count) for (name, _), count in zip(wanted, counts, strict=True)]
 
 
 def chosen_text(personas: int, sources: int, language: str) -> str:
@@ -71,37 +103,37 @@ def _cut(text: str, limit: int) -> str:
     return text[: limit - 1].rsplit(" ", 1)[0].rstrip(",;:.") + "…"
 
 
-def question(
-    proposal: Any, defaults: tuple[int, int], max_turns: int, language: str
-) -> dict[str, Any]:
-    """The question about the numbers, as an interrupt carries a question: the proposal of the
-    planner as the default, the numbers of the settings beside it, or twice the proposal when
-    they are the same, and room for other numbers.
+def question(proposal: Any, max_turns: int, language: str) -> dict[str, Any]:
+    """The question about the numbers, as an interrupt carries a question: several views of each
+    kind of person the planner names as the default, one person for each kind beside it, and room
+    for other numbers.
 
-    `proposal` has `personas`, `sources` and `reason`; `defaults` are the numbers of the
-    settings."""
+    `proposal` has `groups`, each with a `stakeholder` and its `viewpoints`, and `sources`."""
     words = _WORDS.get(language, _WORDS["en"])
-    suggested = (bounded(int(proposal.personas)), bounded(int(proposal.sources)))
-    other = defaults
-    if other == suggested:
-        other = (bounded(suggested[0] * 2), bounded(suggested[1] * 2))
-    if other == suggested:
-        other = (bounded(suggested[0] // 2), bounded(suggested[1] // 2))
-    reason = " ".join(str(proposal.reason).split())
+    views = views_of(proposal.groups)
+    kinds = bounded(len(views))
+    full = bounded(sum(count for _, count in views))
+    # A document for each kind of person at the least, so that each is likely to speak in one.
+    sources = bounded(max(int(proposal.sources), len(views)), MOST_DOCUMENTS)
+    named = ", ".join(f"{name} {count}" for name, count in views if count)
+    other = (kinds, words["one"]) if kinds < full else (bounded(full // 2), "")
     choices = []
-    for (personas, sources), is_suggested in ((suggested, True), (other, False)):
-        label = words["choice"].format(personas=personas, sources=sources)
-        cost = words["cost"].format(turns=personas * max_turns)
+    for people, about, is_suggested in (
+        (full, words["views"].format(kinds=named), True),
+        (other[0], other[1], False),
+    ):
+        label = words["choice"].format(personas=people, sources=sources)
+        cost = words["cost"].format(turns=people * max_turns)
         choices.append(
             {
-                "key": f"p{personas}_s{sources}",
+                "key": f"p{people}_s{sources}",
                 "label": label + (words["suggested"] if is_suggested else ""),
                 "requires_text": False,
-                "description": _cut(f"{cost} {reason}".strip(), _DESCRIPTION_LENGTH)
-                if is_suggested
-                else cost,
+                "description": _cut(f"{cost} {about}".strip(), _DESCRIPTION_LENGTH),
             }
         )
+    if choices[0]["key"] == choices[1]["key"]:
+        del choices[1]
     choices.append({"key": "other", "label": words["other"], "requires_text": True})
     return {
         "key": QUESTION_KEY,
@@ -134,10 +166,11 @@ def chosen(asked: Mapping[str, Any], answer: Mapping[str, Any] | None) -> dict[s
     if people:
         found["personas"] = bounded(int(people[1]))
     if documents:
-        found["sources"] = bounded(int(documents[1]))
+        found["sources"] = bounded(int(documents[1]), MOST_DOCUMENTS)
     if not people and not documents:
-        numbers = [bounded(int(entry)) for entry in re.findall(r"\d+", text)]
-        found.update(zip(("personas", "sources"), numbers, strict=False))
+        limits = (("personas", MOST_PEOPLE), ("sources", MOST_DOCUMENTS))
+        for (name, highest), entry in zip(limits, re.findall(r"\d+", text), strict=False):
+            found[name] = bounded(int(entry), highest)
     return found
 
 
@@ -150,8 +183,9 @@ def _numbers_of(keys: list[Any]) -> dict[str, int]:
 
 
 __all__ = [
-    "HIGHEST",
     "LOWEST",
+    "MOST_DOCUMENTS",
+    "MOST_PEOPLE",
     "PARAMETERS",
     "QUESTION_KEY",
     "ask_text",
@@ -159,4 +193,5 @@ __all__ = [
     "chosen",
     "chosen_text",
     "question",
+    "views_of",
 ]
