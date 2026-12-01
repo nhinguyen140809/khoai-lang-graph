@@ -291,6 +291,15 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
     return "\n".join([ANSWERS_HEADING, *lines])
 
 
+def own_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
+    """What an answer says in words: the labels of the choices and what was typed, without the
+    label of "something else", which says nothing itself; the number of a number question."""
+    chosen = [key for key in answer.get("choice_keys") or [] if str(key) != OTHER_KEY]
+    words = _answer_words(question, {**answer, "choice_keys": chosen})
+    number = answer.get("number")
+    return words or ("" if number is None else str(number))
+
+
 def _where(question: Mapping[str, Any]) -> str:
     """The open point an answer is about, and where it is, for the step that has to fix it."""
     about = question.get("about")

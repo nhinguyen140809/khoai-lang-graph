@@ -47,10 +47,7 @@ _WORDS = {
         "are for it.",
         "needs": "Type {needs}.",
         "condition": "To pass: {condition}",
-        "missing": "You answered this, and it is still not met: {note}",
-        "unmet": "You answered this, and the check still lists it.",
-        "twice": "You asked for this change {count} times, so it blocks nothing any more. Ask "
-        "again only if you want another repair.",
+        "settles": "What would settle it: {condition}",
         "dismiss": "Not a problem, close it",
         "dismissed": "This is not a problem: close it and leave the document as it is.",
         "assume": "Is this assumption right: {title}?",
@@ -83,10 +80,7 @@ _WORDS = {
         "decided_as_is": "Tôi quyết định: {choice} Đóng điểm này và giữ nguyên tài liệu ở điểm đó.",
         "needs": "Nhập {needs}.",
         "condition": "Để đạt: {condition}",
-        "missing": "Bạn đã trả lời điểm này nhưng vẫn chưa đạt: {note}",
-        "unmet": "Bạn đã trả lời điểm này nhưng bước kiểm tra vẫn còn nêu.",
-        "twice": "Bạn đã yêu cầu sửa điểm này {count} lần nên nó không chặn nữa. Chỉ yêu cầu "
-        "lại nếu bạn muốn sửa thêm.",
+        "settles": "Điều giải quyết được điểm này: {condition}",
         "dismiss": "Không phải lỗi, đóng lại",
         "dismissed": "Đây không phải lỗi: đóng lại và giữ nguyên tài liệu.",
         "assume": "Giả định này có đúng không: {title}?",
@@ -297,27 +291,14 @@ def notes_of(
     return found
 
 
-def standing_note(  # noqa: PLR0913 - each thing a point can say of where it stands
-    language: str,
-    *,
-    remark: bool,
-    repairs: int,
-    condition: str = "",
-    missing: str | None = None,
-    answered: int = 0,
-) -> list[str]:
-    """Where a point stands: what it takes to pass, what the user's answer left undone, a remark,
-    or repaired as often as a run does by itself. `missing` is None for a point the user has not
-    answered, else what the check says is still not met, empty when it gave no reason. `answered`
-    counts the user's requests to change it, when those are as many as make it block nothing."""
+def standing_note(language: str, *, remark: bool, repairs: int, condition: str = "") -> list[str]:
+    """Where a point stands: what it takes to pass, for one that blocks, or what would settle a
+    remark; that it is a remark, or that it was repaired as often as a run does by itself."""
     words = _words(language)
-    found = [words["condition"].format(condition=condition)] if condition else []
-    if missing is not None:
-        found.append(words["missing"].format(note=missing) if missing else words["unmet"])
+    asks = "settles" if remark else "condition"
+    found = [words[asks].format(condition=condition)] if condition else []
     if remark:
         found.append(words["remark"])
-    if answered:
-        found.append(words["twice"].format(count=answered))
     if repairs:
         found.append(words["capped"].format(count=repairs))
     return found

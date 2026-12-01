@@ -108,12 +108,11 @@ def route_after_spec(state: REState) -> str:
 def route_after_validator(state: REState) -> str:
     """`validator → {__end__, backlog_manager, ask_open_issues}`: what the backlog manager can
     fix goes back to it. A specification the user approved is never written again without them, so
-    for what else is open the user is asked, or, in a run that asks nothing, the run ends."""
+    for what else is open the user is asked. The validator marks the run succeeded when there is
+    nothing to repair and nothing to ask."""
     if route_error(state):
         return route_error(state)
     if state.get("status") == "succeeded":
-        return END
-    if str(state.get("response_validator_status", "")) != "fail":
         return END
     return "backlog_manager" if state.get("repairing") == "backlog" else "ask_open_issues"
 
@@ -185,9 +184,9 @@ def _route_after_ask(review_node: str) -> Callable[[REState], str]:
 
 
 def route_after_ask_personas(state: REState) -> str:
-    """`ask_personas → {checkpoint_personas, persona_generator}`: answers that change what the
-    persona generator proposed send it back to make the interviewees again, once; the review of
-    the personas follows. Answers that keep its proposal go straight on to the review."""
+    """`ask_personas → {checkpoint_personas, persona_generator}`: what the user answered sends it
+    back to the persona generator, once, whether they picked its default or another choice; the
+    review of the personas follows. With no answer the review follows at once."""
     if route_error(state):
         return route_error(state)
     for outcome in reversed(state.get("checkpoint_outcomes", [])):

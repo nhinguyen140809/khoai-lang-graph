@@ -66,8 +66,8 @@ class Request:
 def _step_of(outcome: Mapping[str, Any]) -> str | None:
     """The step that answers what the user said at a checkpoint, None when no step has to.
 
-    "Something else" becomes a message, which the router sends to its step. Answers that left the
-    agent's own assumptions as they were send no step back to work."""
+    "Something else" becomes a message, which the router sends to its step. A question the user
+    left out sends no step back to work."""
     node = str(outcome.get("node"))
     option = str(outcome.get("option") or "")
     if option == review.OTHER_OPTION_KEY:
@@ -165,6 +165,24 @@ def claimed(answers: Iterable[Any], open_requests: Sequence[Request]) -> set[str
     }
 
 
+def reached(answers: Iterable[Any], open_requests: Sequence[Request]) -> set[str]:
+    """The items that a pass may change or replace although they stand on what the user decided:
+    for an answer to an open point, the point and the items it is about; for any other request, the
+    items the pass says it changed for it."""
+    given = {str(answer.request): answer for answer in answers}
+    found: set[str] = set()
+    for request in open_requests:
+        answer = given.get(request.key)
+        if answer is None or answer.action != "applied":
+            continue
+        point = point_of(request.text)
+        if point is None:
+            found |= {str(item) for item in answer.items}
+        else:
+            found |= {point[0], *point[1]}
+    return found
+
+
 def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows of the pass
     answers: Iterable[Any],
     open_requests: Sequence[Request],
@@ -173,6 +191,7 @@ def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows o
     standing: Collection[str],
     frame_changed: bool,
     unmet: Mapping[str, Unmet] | None = None,
+    earlier: Collection[str] | None = None,
 ) -> tuple[dict[str, dict[str, str]], list[str]]:
     """Which open requests this pass settled, and what the user is told about each.
 
@@ -180,7 +199,10 @@ def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows o
     draft; `standing` the ones the document holds after it. An answer settles its request only
     when it holds: `applied` when something it names changed, `already_met` when what it names
     stands, `declined` or `for_backlog` when it says why. `unmet` names the requests that the
-    run knows were not carried out, with what is missing and the claims that this refutes."""
+    run knows were not carried out, with what is missing and the claims that this refutes.
+    `earlier` names the items the document held before the pass: with it, an answer to an open
+    point is applied only when the pass changed the point or an item it is about, or wrote a new
+    one, since a change elsewhere does not carry it out."""
     given = {str(answer.request): answer for answer in answers}
     settled: dict[str, dict[str, str]] = {}
     notes: list[str] = []
@@ -201,6 +223,13 @@ def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows o
         if action == "applied":
             holds = bool(items & set(changed)) or (answer.frame and frame_changed)
             said, failed = "Applied", "said to be applied, but nothing it names changed"
+            if (
+                holds
+                and not (answer.frame and frame_changed)
+                and _misses(request, changed, earlier)
+            ):
+                holds = False
+                failed = "said to be applied, but nothing the point is about changed"
         elif action == "already_met":
             holds = answer.frame or (bool(items) and items <= set(standing))
             said, failed = "Already met", "said to be met, but it names nothing that stands"
@@ -217,6 +246,14 @@ def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows o
             settled[key] = {"action": action, "note": why}
         notes.append(f'{said}: "{about}". {why}'.rstrip())
     return settled, notes
+
+
+def _misses(request: Request, changed: Collection[str], earlier: Collection[str] | None) -> bool:
+    """Whether a pass left alone everything an answer to a point is about, and wrote nothing new."""
+    point = point_of(request.text)
+    if point is None or not point[1] or earlier is None:
+        return False
+    return not ({point[0], *point[1]} & set(changed) or set(changed) - set(earlier))
 
 
 def _what_was_done(
@@ -268,5 +305,6 @@ __all__ = [
     "listing",
     "open_requests",
     "point_of",
+    "reached",
     "requests_of",
 ]

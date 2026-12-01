@@ -12,7 +12,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Collection, Iterable, Mapping, Sequence
 
 ISSUE_KINDS = ("ambiguity_issue", "conflict")
 # The shortest quote that can ground a claim: a word or two is in any text.
@@ -31,11 +31,15 @@ _WORDS = {
     "en": {
         "none": "No issue of the analysis is open.",
         "open": "Still open: {ambiguities} unclear point(s) and {conflicts} conflict(s).",
+        "answered": "{count} of them you answered; they are not asked again. To change one, "
+        "ask for changes and say how.",
         "assumed": "{count} assumption(s) of the analysis are not confirmed.",
     },
     "vi": {
         "none": "Bản phân tích không còn vấn đề nào mở.",
         "open": "Còn mở: {ambiguities} điểm chưa rõ và {conflicts} mâu thuẫn.",
+        "answered": "{count} điểm trong đó bạn đã trả lời nên không hỏi lại. Muốn đổi, hãy "
+        "yêu cầu sửa và ghi cách sửa.",
         "assumed": "{count} giả định của bản phân tích chưa được xác nhận.",
     },
 }
@@ -118,14 +122,19 @@ def open_issues(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     ]
 
 
-def count_line(items: Sequence[Mapping[str, Any]], language: str) -> str:
-    """How many issues are open, as the user is told."""
+def count_line(
+    items: Sequence[Mapping[str, Any]], language: str, answered: Collection[str] = ()
+) -> str:
+    """How many issues are open, as the user is told, and how many of those the user answered."""
     words = _WORDS.get(language, _WORDS["en"])
     found = open_issues(items)
     if not found:
         return words["none"]
     conflicts = sum(item["kind"] == "conflict" for item in found)
-    return words["open"].format(ambiguities=len(found) - conflicts, conflicts=conflicts)
+    line = words["open"].format(ambiguities=len(found) - conflicts, conflicts=conflicts)
+    if kept := sum(str(item["key"]) in answered for item in found):
+        line += f" {words['answered'].format(count=kept)}"
+    return line
 
 
 __all__ = [

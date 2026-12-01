@@ -621,13 +621,11 @@ async def test_a_new_question_that_replaces_a_decided_point_is_not_answered_for_
     assert issues["AMB-001"]["status"] == "resolved", "the decided point stands"
     assert "Within five seconds" in issues["AMB-001"]["resolution"]
     assert issues["AMB-002"]["status"] == "open", "an answer to another question settles nothing"
-    again = await _pending(client, run_id)
-    assert again["node"] == "ask_analysis", "a point raised by this pass is asked at once"
-    assert [question["key"] for question in again["questions"]] == ["open_amb_002"]
-    flow.rewrite = None
-    await _resume(client, run_id, again, answers={"open_amb_002": {"choice_keys": ["reading_2"]}})
-    assert "It keeps none" in (await _issues(client, run_id))["AMB-002"]["resolution"]
-    assert (await _pending(client, run_id))["node"] == "checkpoint_analysis"
+    review_now = await _pending(client, run_id)
+    assert review_now["node"] == "checkpoint_analysis", "one round: a new point waits at the review"
+    listed = [question["about"]["key"] for question in review_now["questions"]]
+    assert "AMB-002" in listed
+    assert "AMB-001" not in listed, "what was answered is not asked again"
 
 
 async def test_the_later_words_of_the_user_replace_what_they_decided_before(
@@ -679,8 +677,27 @@ async def test_a_point_left_to_a_round_that_asked_nothing_is_the_users_again(
     )
 
     again = await _pending(client, run_id)
-    assert again["node"] == "ask_analysis", "no round waits for the point: it is asked"
-    assert "Not asked" not in await _notes(client, run_id)
+    assert again["node"] == "checkpoint_analysis", "one round: a redo asks nothing again"
+    assert "AMB-001" in [question["about"]["key"] for question in again["questions"]]
+
+
+async def test_a_redo_of_the_analysis_does_not_ask_again_what_was_left_empty(
+    client: AsyncClient, flow: _Flow
+) -> None:
+    """A real run: the user left three points empty at the review, asked for a redo, and was
+    stopped by questions about the same three."""
+    _thread_id, run_id = await _start(client, ANALYSIS)
+    asked = await _pending(client, run_id)
+    await _resume(client, run_id, asked)
+    review_now = await _pending(client, run_id)
+    flow.ask_again = True
+
+    await _resume(client, run_id, review_now, option="reject_reanalyse", feedback="Shorten it.")
+
+    again = await _pending(client, run_id)
+    assert again["node"] == "checkpoint_analysis"
+    interrupts = (await client.get(f"{API}/runs/{run_id}/interrupts")).json()["items"]
+    assert [item["node"] for item in interrupts].count("ask_analysis") == 1
 
 
 async def test_an_item_that_replaces_one_of_another_kind_does_not_fail_the_run(
@@ -878,6 +895,8 @@ async def test_adding_an_interviewee_keeps_the_others_and_interviews_only_the_ne
 async def test_the_specification_is_repaired_once_before_its_review(
     client: AsyncClient, flow: _Flow
 ) -> None:
+    """A fact the code holds, a requirement that cannot be tested, is repaired once. What the
+    model finds is a remark that the review lists."""
     flow.spec_issue = "specification"
 
     _thread_id, run_id = await _start(client, ["checkpoint_spec"])
@@ -887,7 +906,8 @@ async def test_the_specification_is_repaired_once_before_its_review(
     ran = await _nodes_run(client, run_id)
     assert ran.count("spec_check") == 2
     assert flow.passes["engineer"] == 2
-    assert "The check of the specification left" in review_now["prompt"]
+    assert "The check of the specification passed." in review_now["prompt"]
+    assert "remark(s)" in review_now["prompt"]
     listed = [entry["about"]["title"] for entry in review_now["questions"]]
     assert [title for title in listed if title.startswith("A point that stays open")]
     assert "backlog_manager" not in ran
@@ -974,7 +994,7 @@ async def test_an_approved_specification_is_not_written_again_by_the_validation(
     assert left.status_code == 202, left.text
     run = await _run_of(client, run_id)
     assert (run["status"], run["current_stage"]) == ("succeeded", "done")
-    assert run["validation_status"] == "fail"
+    assert run["validation_status"] == "pass", "what the model finds fails nothing by itself"
     assert flow.passes["engineer"] == written, "nothing answered: nothing is written again"
 
 
@@ -985,13 +1005,12 @@ async def test_a_run_that_asks_nothing_says_how_to_go_on(client: AsyncClient, fl
     thread_id, run_id = await _start(client, [])
 
     run = await _run_of(client, run_id)
-    assert (run["status"], run["validation_status"]) == ("succeeded", "fail")
+    assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
     thread = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
     told = thread[-1]["content"]
     assert told.startswith("What you can do next:"), "the run says how to go on"
     assert "\n- A point that stays open" in told
     assert "\n\nTo have them changed, send a message" in told, "a paragraph of its own"
-    assert "in the specification you approved" in await _notes(client, run_id)
 
 
 async def test_a_point_answered_after_the_last_check_is_fixed_and_reviewed_again(
@@ -1001,7 +1020,6 @@ async def test_a_point_answered_after_the_last_check_is_fixed_and_reviewed_again
     run_id, asked, written = await _at_the_open_points(client, flow, "specification")
     point = asked["questions"][0]
     assert [choice["key"] for choice in point["choices"]] == ["suggested", "other", "dismiss"]
-    flow.spec_issue = "specification"  # the check sends the fix back once
     flow.answers_requests = True
 
     await _resume(client, run_id, asked, answers={point["key"]: {"choice_keys": ["suggested"]}})
@@ -1010,11 +1028,8 @@ async def test_a_point_answered_after_the_last_check_is_fixed_and_reviewed_again
     read = flow.directives["engineer"][written]
     assert "Fix it as suggested: Say that a search answers within two seconds." in read
     assert f"(point {point['about']['key']}" in read
-    repair = flow.directives["engineer"][written + 1]
-    assert "Say that a search answers within two seconds." in repair, "still decided"
     again = await _pending(client, run_id)
     assert again["node"] == "checkpoint_spec", "a changed specification is the user's to approve"
-    flow.spec_issue = None
     stories = len(flow.directives.get("backlog", []))
     await _resume(client, run_id, again, option="ok")
     assert "Say that a search answers within two seconds." in flow.directives["backlog"][stories]
@@ -1376,7 +1391,7 @@ async def test_a_point_kept_open_over_rewritten_words_is_judged_again_and_marked
 
     asked_twice = [text for text in checker.read[passes:] if "open without describing" in text]
     assert asked_twice, "the check that repeats itself is asked once more"
-    described = _point(again, "The speed has no number")["about"]["description"]
+    described = _point(again, "The booking time is not said")["about"]["description"]
     assert "may be settled already" in described
 
 
@@ -1391,10 +1406,9 @@ def _rewrites_the_first(flow: _Flow) -> None:
     _engineer_writes(flow, rewrite)
 
 
-async def test_a_repair_takes_what_is_new_and_not_what_the_user_left(
+async def test_a_point_a_later_check_finds_is_listed_and_repairs_nothing(
     client: AsyncClient, flow: _Flow
 ) -> None:
-    # A later check blocks with a new point only where a change is, so the change is made.
     _rewrites_the_first(flow)
     checker = _Checker()
     flow.ValidatorOutput = checker  # type: ignore[method-assign]
@@ -1407,11 +1421,11 @@ async def test_a_repair_takes_what_is_new_and_not_what_the_user_left(
 
     picked = {point["key"]: {"choice_keys": ["choice_1"]}}
     await _resume(client, run_id, review_now, option="not_ok", answers=picked)
-    await _through_the_questions(client, run_id)
+    again = await _through_the_questions(client, run_id)
 
-    repair = flow.directives["engineer"][written + 1]
-    assert "A new gap appears" in repair
-    assert "The booking time is not said" not in repair
+    assert flow.passes["engineer"] == written + 1, "the user's choice is the only pass"
+    assert "The booking time is not said" not in flow.directives["engineer"][written]
+    assert _point(again, "A new gap appears")
 
 
 async def test_a_finding_of_the_code_that_the_user_closes_does_not_come_back(

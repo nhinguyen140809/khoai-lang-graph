@@ -7,8 +7,11 @@ deleted. The code holds the agents to this; telling them is not enough.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+
+from khoailanggraph.agents.requirements_engineering.decided import ISSUE_KINDS
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
@@ -177,6 +180,86 @@ def newcomers(
     return kept, told
 
 
+def stands_on_the_user(item: Mapping[str, Any]) -> bool:
+    """Whether an item stands on what the user did: they wrote or edited it, a pass wrote it to
+    carry out their words, or they confirmed it, as they do an assumption. An open issue is a
+    question and no decision, so it is none."""
+    if item.get("kind") in ISSUE_KINDS:
+        return False
+    confirmed = (item.get("content") or {}).get("validation_status") == "confirmed"
+    return bool(item.get("by_user") or item.get("from_answer")) or confirmed
+
+
+_STORY_FIELDS = ("as_a", "i_want", "so_that", "acceptance_criteria")
+
+
+def _stated(content: Mapping[str, Any]) -> str:
+    """What an item, or a draft of one, states: its statement or description, the sentence and
+    the criteria of a story, and for one with neither, such as an epic, its title."""
+    if said := content.get("statement") or content.get("description"):
+        return _normal(said)
+    if any(content.get(name) for name in _STORY_FIELDS):
+        story = [content.get(name) for name in _STORY_FIELDS]
+        return _normal(json.dumps(story, ensure_ascii=False, sort_keys=True))
+    return _normal(content.get("title") or content.get("name"))
+
+
+def _words_of_draft(draft: Any) -> str:
+    dump = getattr(draft, "model_dump", None)
+    return _stated(dump(mode="json") if dump else vars(draft))
+
+
+def _words_of_item(item: Mapping[str, Any]) -> str:
+    return _stated(item.get("content") or {})
+
+
+def keep_decided(
+    drafts: Sequence[Any], items: Sequence[ItemRecord], reached: Collection[str]
+) -> tuple[list[Any], list[str]]:
+    """Hold the drafts of a pass to what stands on a decision of the user, and what they are told.
+
+    Such an item says something else, or is replaced, only when its key is among `reached`: what a
+    request of theirs, or a point being repaired, is about. A draft that would rewrite it is not
+    written. A draft that would replace it by an item of another name is written beside it, so that
+    nothing of the user is lost without them. The same words again change nothing."""
+    held = {
+        str(item["key"]): item
+        for item in items
+        if item["review_status"] != "superseded"
+        and str(item["key"]) not in reached
+        and stands_on_the_user(item)
+    }
+    kept: list[Any] = []
+    told: list[str] = []
+    for draft in drafts:
+        words = _words_of_draft(draft)
+        title = _normal(getattr(draft, "title", None) or getattr(draft, "name", None))
+        same_item = held.get(str(draft.ref))
+        replaced = [str(key) for key in getattr(draft, "supersedes", None) or []]
+        guarded = [key for key in replaced if key in held and _words_of_item(held[key]) != words]
+        rewritten = (
+            same_item
+            if same_item is not None and _words_of_item(same_item) != words
+            else next((held[key] for key in guarded if title == _normal(title_of(held[key]))), None)
+        )
+        if rewritten is not None:
+            told.append(
+                f"{rewritten['key']} {title_of(rewritten)} stands on what you decided, and no "
+                "request of yours asks to change it: the change was not written."
+            )
+            continue
+        if guarded:
+            draft.supersedes = [key for key in draft.supersedes if str(key) not in guarded]
+            told += [
+                f"{key} {title_of(held[key])} stands on what you decided, so it was not "
+                f'replaced; "{getattr(draft, "title", draft.ref)}" was written beside it. Say '
+                "which one holds if they disagree."
+                for key in guarded
+            ]
+        kept.append(draft)
+    return kept, told
+
+
 def listing(items: Sequence[ItemRecord], deleted: Sequence[ItemRecord]) -> str:
     """What an agent that writes a document is told of the user's own work, empty when none."""
     parts: list[str] = []
@@ -210,9 +293,11 @@ def listing(items: Sequence[ItemRecord], deleted: Sequence[ItemRecord]) -> str:
 __all__ = [
     "LIFECYCLE_FIELDS",
     "Held",
+    "keep_decided",
     "listing",
     "newcomers",
     "own_items",
     "respect",
+    "stands_on_the_user",
     "title_of",
 ]

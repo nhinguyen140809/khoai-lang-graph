@@ -137,8 +137,8 @@ def test_an_issue_the_next_pass_does_not_settle_is_carried_into_its_report() -> 
         and link["target_id"] == old["item_id"]
         for link in sink.links
     )
-    # A forgotten problem is not a pass: the report that carries it fails.
-    assert second["content"]["status"] == "fail"
+    # The problem is the model's judgment: carried as open, it fails nothing by itself.
+    assert second["content"]["status"] == "pass"
 
 
 def test_an_issue_the_next_pass_settles_as_fixed_is_closed_and_not_counted_again() -> None:
@@ -241,14 +241,13 @@ def test_the_decision_layer_cannot_pass_a_report_with_a_high_issue() -> None:
     assert verdict == "fail"
 
 
-def test_a_low_remark_alone_does_not_fail_a_report_the_model_passes() -> None:
+def test_a_point_of_the_model_alone_does_not_fail_a_report() -> None:
     """The verdict follows the points that block, not the word of the model."""
-    full = rounds.Look(final=False, full_spec=True, full_backlog=False)
+    point = _draft("fail", "high").issues[0]
 
-    assert not rounds.blocks(rounds.Point("low"), full)
-    assert rounds.blocks(rounds.Point("medium"), full)
+    assert not nodes._is_certain(point)
     assert rounds.verdict([]) == "pass"
-    assert rounds.verdict([_draft("pass", "medium").issues[0]]) == "fail"
+    assert rounds.verdict([point]) == "fail"
 
 
 def _asking(*questions: str) -> Any:
@@ -576,55 +575,6 @@ def test_a_requirement_still_without_a_story_is_said_and_left_to_the_validator()
     # asked for again (run Q11 asked for twelve of them).
     said = [n for n in sink.notes if "also after asking for it again" in str(n.get("text"))]
     assert len(said) == 1
-
-
-class _FlaggedStory(_CoveringBacklog):
-    """A validator that finds one story weak, and a backlog manager that writes it again only
-    when asked for it by key, together with a story nobody asked for."""
-
-    @staticmethod
-    def ValidatorOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
-        if "The specification alone" in user or "<iteration>\n1\n</iteration>" not in user:
-            return {"status": "pass", "checks": _CHECKS_PASSED, "issues": []}
-        return {
-            "status": "fail",
-            "checks": _CHECKS_PASSED,
-            "issues": [
-                {
-                    "ref": "V1",
-                    "title": "The search story is weak",
-                    "category": "backlog",
-                    "severity": "medium",
-                    "description": "Its criteria do not say what a skill is.",
-                    "suggestion": "Name the skills.",
-                    "flags": ["US-001"],
-                }
-            ],
-        }
-
-    def BacklogOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
-        if "still as it read" not in user:
-            return dict(DemoData.BacklogOutput(system, user, call_number))
-        base = dict(DemoData.BacklogOutput(system, "", 1))
-        weak, other = base["items"][0], base["items"][1]
-        return {
-            **base,
-            "items": [
-                {**weak, "ref": "US-001", "title": "Search by a named skill"},
-                {**other, "ref": "US-002", "title": "Not asked for"},
-            ],
-        }
-
-
-def test_a_story_a_validation_issue_flags_and_the_rework_leaves_is_asked_for_again() -> None:
-    """Run Q11: the rework of the backlog left the flagged story as it was, and the next
-    validation reported it again, with no round left."""
-    sink, _final = _run(_FlaggedStory())
-
-    stories = _stories(sink)
-    assert stories["Search by a named skill"]["key"] == "US-001"
-    assert stories["Search by a named skill"]["version"] == 2
-    assert "Not asked for" not in stories
 
 
 def test_a_flagged_item_that_was_written_again_is_not_asked_for() -> None:

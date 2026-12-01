@@ -372,6 +372,71 @@ def test_research_gates_keep_the_truth_and_report_the_lie() -> None:
                 assert entry["quote"] == mined[entry["observation"]], "evidence is the mined words"
 
 
+def test_the_interviewer_is_told_that_the_limit_is_not_reached() -> None:
+    """In words, not by an empty tag, which a real model read as a reached limit."""
+    seen: list[str] = []
+
+    class _Listens(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            seen.append(user)
+            return DemoData.InterviewerTurnOutput(system, user, call_number)
+
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _Listens()):
+        reset_model_cache()
+        build_re_graph().invoke(
+            run_state(), config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert "<limit_reached>\nno\n</limit_reached>" in seen[0]
+    assert all("<limit_reached>\n\n" not in user for user in seen)
+
+
+class _KeepsNothing(DemoData):
+    @staticmethod
+    def CorpusBuilderOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+        return {**_corpus(system, user, call_number), "sources": [], "report": "Nothing fits."}
+
+
+def test_a_research_that_keeps_nothing_stops_there_and_says_why() -> None:
+    """A real run read the pages the curation had turned down, and failed two steps later."""
+    sink = InMemoryArtifactSink()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _KeepsNothing()):
+        reset_model_cache()
+        final = build_re_graph().invoke(
+            run_state(), config=fake_config(sink, InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert final["status"] == "failed"
+    assert "corpus_builder" in str(final["error"])
+    assert "Nothing fits." in str(final["error"])
+    assert not [item for item in sink.items if item["kind"] == "source_document"]
+
+
+def test_the_documents_of_the_user_are_read_when_the_research_keeps_nothing() -> None:
+    sink = InMemoryArtifactSink()
+    upload = {
+        "title": "Mentoring inbox notes",
+        "url": "upload://mentoring-inbox.md",
+        "publisher": "upload",
+        "year": "",
+        "text": "Staff answer the same ten questions every term.",
+    }
+    base = fake_config(sink, InMemoryDirectiveSink())
+    config: RunnableConfig = {
+        "configurable": {**base["configurable"], "project_documents": lambda _id: [upload]}
+    }
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _KeepsNothing()):
+        reset_model_cache()
+        build_re_graph().invoke(run_state(), config=config)
+    reset_model_cache()
+
+    urls = [i["content"]["url"] for i in sink.items if i["kind"] == "source_document"]
+    assert urls == ["upload://mentoring-inbox.md"]
+
+
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
     """The upload half of the research corpus (docs/API.md §5): member
     documents render as `upload://` hits the curator keeps first, mining

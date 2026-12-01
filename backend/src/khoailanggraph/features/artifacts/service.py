@@ -617,6 +617,10 @@ class SqlArtifactSink:
             links=records,
             by_user=self._by_user(entry),
         )
+        if self.session.scalar(
+            select(RevisionAnswerRow.item_id).where(RevisionAnswerRow.item_id == entry.id).limit(1)
+        ):
+            record["from_answer"] = True
         if entry.parent_item_id is not None:
             parent = self.session.get(ArtifactItemRow, entry.parent_item_id)
             if parent is not None and parent.deleted_at is None:

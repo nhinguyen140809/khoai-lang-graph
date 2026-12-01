@@ -45,8 +45,7 @@ class CheckpointOutcome(TypedDict):
     feedback: str
     # True when the checkpoint was not in `review_checkpoints` and took its default option.
     automatic: bool
-    # True when an answer of the user differs from the default answer of its question: the user
-    # changed what the agent proposed, and the step that asked acts on it again.
+    # True when the user gave an answer the step that asked has to act on.
     changed: NotRequired[bool]
     # The issues of the analysis whose questions the user left to the interviewees.
     to_interviews: NotRequired[list[str]]
@@ -129,6 +128,11 @@ class REState(TypedDict):
     # For each issue of the analysis that an answer of the user settles, by key: the question
     # with the answer.
     settled_issues: dict[str, str]
+    # For each issue of the analysis the user answered in their own words, by key: the line of
+    # that answer. It is not asked again, and it closes once a step carried the answer out.
+    typed_points: dict[str, str]
+    # The items of the analysis that the user had taken out, by key, each with its title.
+    taken_out: dict[str, str]
     # The issues of the check that the user left as they are, by key, each with its title and the
     # items it is about: no repair that runs by itself takes them.
     left_points: dict[str, dict[str, Any]]
@@ -143,8 +147,6 @@ class REState(TypedDict):
     pass_conditions: dict[str, str]
     # For an open issue of the check, by key: how many times the user asked for it to be changed.
     answered_points: dict[str, int]
-    # For an issue the user answered and the check finds still open, by key: what is missing.
-    missing_notes: dict[str, str]
     # For an issue the user answered with a value they typed, by key: the numbers of the value
     # and those each flagged item held then, so that the code knows when it is written.
     awaited_values: dict[str, dict[str, Any]]
@@ -240,12 +242,13 @@ def make_initial_state(
         asked_again=[],
         read_messages=[],
         settled_issues={},
+        typed_points={},
+        taken_out={},
         left_points={},
         dismissed_points={},
         point_choices={},
         pass_conditions={},
         answered_points={},
-        missing_notes={},
         awaited_values={},
         described_as={},
         stale_points={},

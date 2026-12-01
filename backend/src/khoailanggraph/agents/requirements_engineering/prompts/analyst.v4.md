@@ -115,7 +115,8 @@ Turn what the stakeholders said into a requirements analysis: raw requirements, 
 - `involves`: for analyzed requirements and latent needs, the personas who want them; for conflicts, the personas on each side.
 - `concerns`: for assumptions, ambiguity issues and conflicts, the requirements they are about, each a key, or `{ "item": "<key>", "target_quote": "<words of the requirement>" }` when the issue is about some words of it.
 - `resolved_by`: for an issue you resolve, the key of the message that settles it, or `{ "message": "<message key>", "target_quote": "<words of the answer>" }`. Set `status` to `resolved` and write the `resolution`.
-- `supersedes`: for a new item that replaces items of the current analysis, the keys of the replaced ones. Use it whenever the meaning of an item changes, it is split, or several items are merged.
+- `supersedes`: for a new item that replaces items of the current analysis, the keys of the replaced ones. Use it whenever the meaning of an item changes, it is split, or several items are merged. An item that stands on what the user decided is replaced or changed only for a request of theirs that is about it: name its key in the `items` of that request.
+- `withdrawn`: the raw requirements, analyzed requirements, latent needs and assumptions the user asks to have removed with nothing written in their place, each with `item`, `reason` and `asked_by_user`, their words copied exactly. Leaving an item out of the answer keeps it, and saying in the report that it is gone does not take it out. List each key you take out in the `items` of that request. Empty when you take none out.
 - A new latent need has `disposition` `open`. Set it to `promoted` when an analyzed requirement is derived from it.
 - A new assumption has `validation_status` `unverified`.
 

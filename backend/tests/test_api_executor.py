@@ -593,7 +593,8 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
     finished = (await client.get(f"{API}/runs/{run['id']}")).json()
     assert finished["status"] == "succeeded"
     # The planner comes back with the answers as a part of the idea and writes the plan.
-    assert "How do students sign in?: own" in seen_by_the_plan[0]
+    # In the words of the choice, not its key.
+    assert "How do students sign in?: With an account of this app" in seen_by_the_plan[0]
     steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
     assert [step["node"] for step in steps["items"]][:5] == [
         "intent_router",
@@ -794,18 +795,22 @@ async def test_an_answer_that_changes_the_interviewees_makes_them_again(
     assert found.count("superseded") == 1, "only the one the answer replaces leaves"
 
 
-async def test_an_answer_that_keeps_the_proposal_goes_straight_to_the_review(
-    client: AsyncClient,
+@pytest.mark.parametrize(("answered", "passes"), [(True, 2), (False, 1)], ids=["sent", "left out"])
+async def test_only_a_question_left_out_asks_the_step_for_nothing(
+    client: AsyncClient, answered: bool, passes: int
 ) -> None:
+    """A default the user sends is what they ask for: an agent may offer as its default something
+    it has not done (test run of 2026-12-01: three interviewees were never added)."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["ask_personas"]))["run"]
     ask = await _pending(client, run["id"])
     (question,) = [q for q in ask["questions"] if q["key"] == "focus"]
 
-    await _resume(client, run["id"], ask, answers={"focus": question["default_answer"]})
+    answers = {"focus": question["default_answer"]} if answered else {}
+    await _resume(client, run["id"], ask, answers=answers)
 
     steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
-    assert [step["node"] for step in steps["items"]].count("persona_generator") == 1
+    assert [step["node"] for step in steps["items"]].count("persona_generator") == passes
 
 
 async def test_the_answers_about_the_specification_are_written_into_it_before_the_review(
