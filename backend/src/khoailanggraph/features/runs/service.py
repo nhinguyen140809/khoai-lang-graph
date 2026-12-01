@@ -141,6 +141,20 @@ def message_output(row: MessageRow) -> schemas.Message:
     )
 
 
+def _answers_output(stored: Mapping[str, Any]) -> dict[str, Any]:
+    """Every answer with all the fields of an answer. A request may leave out those it does not
+    fill, and a client reads all of them."""
+    answers: dict[str, Any] = {}
+    for key, sent in stored.items():
+        answer = sent or {}
+        answers[key] = {
+            "choice_keys": answer.get("choice_keys") or [],
+            "text": answer.get("text"),
+            "number": answer.get("number"),
+        }
+    return answers
+
+
 def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> schemas.Interrupt:
     """An interrupt with its options, questions and decision; a question written without a
     source is one of the definition."""
@@ -170,7 +184,7 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
         else schemas.InterruptDecision(
             option=decision.option,
             feedback=decision.feedback,
-            answers=json.loads((decision.answers_json or b"{}").decode("utf-8")),
+            answers=_answers_output(json.loads((decision.answers_json or b"{}").decode("utf-8"))),
             decided_by=str(decision.decided_by) if decision.decided_by else None,
             decided_at=decision.created_at,
         ),

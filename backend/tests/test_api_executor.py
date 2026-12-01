@@ -632,6 +632,26 @@ async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continu
     assert ask["decision"]["answers"]["focus"]["choice_keys"] == ["mentors"]
 
 
+async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
+    client: AsyncClient,
+) -> None:
+    """The chat could not load a run whose answers had been sent that way."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["ask_personas"]))["run"]
+    interrupt = await _pending(client, run["id"])
+
+    accepted = await _resume(
+        client, run["id"], interrupt, answers={"focus": {"choice_keys": ["mentors"]}}
+    )
+
+    assert accepted.status_code == 202
+    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    ask = next(item for item in interrupts if item["node"] == "ask_personas")
+    assert ask["decision"]["answers"] == {
+        "focus": {"choice_keys": ["mentors"], "text": None, "number": None}
+    }
+
+
 async def test_something_else_needs_words_and_goes_to_the_intent_router_as_a_message(
     client: AsyncClient,
 ) -> None:

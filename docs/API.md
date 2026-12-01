@@ -714,6 +714,9 @@ The answers in the resume body; the user picked "Someone else", so the text expl
   "modified_items": []
 }
 ```
+
+A request may leave out the fields of an answer that it does not fill. The `decision` of an interrupt always gives each answer with all three.
+
 - Resume on an interrupt that is already resolved answers `409 invalid_state`.
 
 ### Artifacts and items
