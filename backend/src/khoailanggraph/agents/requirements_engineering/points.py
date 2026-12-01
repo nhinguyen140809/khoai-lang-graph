@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import review
+from khoailanggraph.agents.requirements_engineering import decided, review
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -255,11 +255,16 @@ def assumption_points(items: Sequence[Mapping[str, Any]], language: str) -> list
 
 
 def unconfirmed(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The assumptions that wait for the user: those that stand, that nobody has confirmed and
+    that do not stand where the user corrected one. `items` are those of the analysis with the
+    replaced ones."""
     return [
         item
         for item in items
         if item["kind"] == "assumption"
+        and item.get("review_status") != "superseded"
         and str(item["content"].get("validation_status")) == "unverified"
+        and not decided.after_a_correction(item, items)
     ]
 
 

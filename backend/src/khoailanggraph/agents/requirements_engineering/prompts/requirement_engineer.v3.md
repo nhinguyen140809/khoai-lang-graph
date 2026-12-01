@@ -64,7 +64,7 @@ Write the formal, testable requirement specification from the analyzed requireme
 - `<idea>`: what the user asked for, in the user's words. The specification is the answer to it.
 - `<analyzed_requirements>`: the analyzed requirements, each with one clear statement, its type, its quality category, its priority and its rationale.
 - `<latent_needs>`: the inferred needs, with their reasoning and confidence.
-- `<assumptions>`: what was taken as true where nobody said it, and what changes if each is wrong. Its `validation_status` says where it stands: `confirmed` is decided, so build on it, never call it unconfirmed and ask nothing about it; only an `unverified` one still waits for the user.
+- `<assumptions>`: what was taken as true where nobody said it, and what changes if each is wrong. Its `validation_status` says where it stands: `confirmed` is decided, so build on it, never call it unconfirmed and ask nothing about it; only an `unverified` one still waits for the user. One marked `follows_correction` was written after the user corrected it: build on it and ask nothing about it.
 - `<conflicts>`: the requirements and wishes that cannot all hold.
 - `<open_questions>`: the ambiguities and conflicts of the analysis that nobody has settled yet.
 - `<current_specification>`: the requirements of the specification so far. Empty on the first pass.

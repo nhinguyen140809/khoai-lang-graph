@@ -4365,6 +4365,11 @@ def _normalize_engineer_derived_from(
         spec_draft.derived_from = lawful
 
 
+def _with_the_replaced(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRecord]:
+    """The items of an artifact with those that were replaced."""
+    return [] if record is None else sink.read_items(str(record["artifact_id"]))
+
+
 def live_items(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRecord]:
     """The items of an artifact without the superseded history.
 
@@ -4993,6 +4998,20 @@ def _close_resolved(
             )
 
 
+def _assumption_views(items: Sequence[ItemRecord]) -> str:
+    """The assumptions that stand, as the engineer reads them: one written after the user
+    corrected it says so. `items` are those of the analysis with the replaced ones."""
+    lines = []
+    for item in sorted(items, key=lambda entry: str(entry["key"])):
+        if item["kind"] != "assumption" or item["review_status"] == "superseded":
+            continue
+        view = prompt_view(item)
+        if decided.after_a_correction(item, items):
+            view["follows_correction"] = True
+        lines.append(json.dumps(view, ensure_ascii=False))
+    return "\n".join(lines)
+
+
 @safe_node
 def requirement_engineer_node(
     state: REState,
@@ -5057,10 +5076,7 @@ def requirement_engineer_node(
                 ]
             )
             or "(none)",
-            "assumptions": prompt_views(
-                [entry for entry in standing if entry["kind"] == "assumption"]
-            )
-            or "(none)",
+            "assumptions": _assumption_views(analysis_items) or "(none)",
             "conflicts": prompt_views(
                 [
                     entry
@@ -7380,6 +7396,12 @@ def _settled_for_validation(items: Sequence[ItemRecord]) -> str:
         for item in standing
         if item["kind"] == "assumption" and item["content"].get("validation_status") == "confirmed"
     ]
+    lines += [
+        f"- {item['content'].get('title')}: this assumption was written after the user corrected "
+        f"it: {' '.join(str(item['content'].get('statement')).split())}"
+        for item in standing
+        if decided.after_a_correction(item, items)
+    ]
     return "\n".join(lines) or "(none)"
 
 
@@ -7867,7 +7889,7 @@ def _points_of_a_review(
         [item for item in decided.open_issues(live) if str(item["key"]) not in answered], language
     )
     if node_id == "checkpoint_analysis":
-        found += points.assumption_points(live, language)
+        found += points.assumption_points(_with_the_replaced(sink, analysis), language)
     return found
 
 
@@ -7990,8 +8012,15 @@ def _what_is_asked(
         if decided.open_issues(live):
             first.append(decided.count_line(live, language, _answered_issues(state, live)))
     else:
-        assumed = decided.assumed_line(len(points.unconfirmed(live)), language)
-        first = [assumed, decided.count_line(live, language, _answered_issues(state, live))]
+        every = _with_the_replaced(sink, analysis)
+        corrected = sorted(
+            str(item["key"]) for item in live if decided.after_a_correction(item, every)
+        )
+        first = [
+            decided.corrected_line(corrected, language),
+            decided.assumed_line(len(points.unconfirmed(every)), language),
+            decided.count_line(live, language, _answered_issues(state, live)),
+        ]
     for line in filter(None, first):
         reviewed["prompt"] = review.with_first_line(line, reviewed["prompt"])
     reviewed["questions"] = [

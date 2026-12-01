@@ -34,6 +34,8 @@ _WORDS = {
         "answered": "{count} of them you answered; they are not asked again. To change one, "
         "ask for changes and say how.",
         "assumed": "{count} assumption(s) of the analysis are not confirmed.",
+        "corrected": "Written after your correction, so not asked: {keys}. To change one, ask "
+        "for changes and say how.",
     },
     "vi": {
         "none": "Bản phân tích không còn vấn đề nào mở.",
@@ -41,6 +43,8 @@ _WORDS = {
         "answered": "{count} điểm trong đó bạn đã trả lời nên không hỏi lại. Muốn đổi, hãy "
         "yêu cầu sửa và ghi cách sửa.",
         "assumed": "{count} giả định của bản phân tích chưa được xác nhận.",
+        "corrected": "Viết sau khi bạn sửa nên không hỏi lại: {keys}. Muốn đổi, hãy yêu cầu "
+        "sửa và ghi cách sửa.",
     },
 }
 
@@ -146,6 +150,42 @@ __all__ = [
     "quoted",
     "settled_by_the_user",
 ]
+
+
+def after_a_correction(item: Mapping[str, Any], items: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether an assumption nobody confirmed stands where the user said one is wrong: it is that
+    one written again, or it takes the place of it, directly or through others. The user has said
+    what is true there, so it is not put to them as a question. `items` are those of the analysis
+    with the replaced ones."""
+    if item.get("kind") != "assumption":
+        return False
+    if (item.get("content") or {}).get("validation_status") != "unverified":
+        return False
+    by_key = {str(entry["key"]): entry for entry in items}
+    seen: set[str] = set()
+    waiting = [str(item["key"])]
+    while waiting:
+        key = waiting.pop()
+        entry = by_key.get(key)
+        if entry is None or key in seen:
+            continue
+        seen.add(key)
+        if entry.get("corrected"):
+            return True
+        waiting += [
+            str(target)
+            for link in entry.get("links", [])
+            if link["link_type"] == "supersedes"
+            for target in link["targets"]
+        ]
+    return False
+
+
+def corrected_line(keys: Sequence[str], language: str) -> str:
+    """Which assumptions are not asked because the user corrected what stands there, empty when
+    none."""
+    words = _WORDS.get(language, _WORDS["en"])
+    return words["corrected"].format(keys=", ".join(keys)) if keys else ""
 
 
 def assumed_line(count: int, language: str) -> str:

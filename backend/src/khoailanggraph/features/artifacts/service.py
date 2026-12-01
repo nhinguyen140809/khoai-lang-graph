@@ -621,6 +621,8 @@ class SqlArtifactSink:
             select(RevisionAnswerRow.item_id).where(RevisionAnswerRow.item_id == entry.id).limit(1)
         ):
             record["from_answer"] = True
+        if str(entry.kind) == "assumption" and self._corrected_by_user(entry):
+            record["corrected"] = True
         if entry.parent_item_id is not None:
             parent = self.session.get(ArtifactItemRow, entry.parent_item_id)
             if parent is not None and parent.deleted_at is None:
@@ -669,6 +671,24 @@ class SqlArtifactSink:
             if last is not None and last.change_reason == "deleted" and _by_hand(last):
                 found.append(self._item_record(row))
         return found
+
+    def _corrected_by_user(self, entry: ArtifactItemRow) -> bool:
+        """Whether the user said at a review that this assumption is wrong, and has neither
+        confirmed it since nor gone back to a version from before."""
+        revisions = self.session.scalars(
+            select(ItemRevisionRow)
+            .where(ItemRevisionRow.item_id == entry.id)
+            .order_by(ItemRevisionRow.version)
+        ).all()
+        corrected = False
+        for revision in revisions:
+            content = _loads(revision.snapshot_json).get("content", {})
+            wrong = content.get("validation_status") == "invalidated"
+            if revision.change_reason == "reviewed" and revision.changed_actor == "user":
+                corrected = wrong
+            elif revision.change_reason == "restored":
+                corrected = corrected and wrong
+        return corrected
 
     def _by_user(self, entry: ArtifactItemRow) -> str:
         """`added` for an item the user wrote; `edited` while the words of their last edit are

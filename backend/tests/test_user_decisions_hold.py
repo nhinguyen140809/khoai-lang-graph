@@ -10,7 +10,15 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents.requirements_engineering import hand, ledger, nodes, review, scale
+from khoailanggraph.agents.requirements_engineering import (
+    decided,
+    hand,
+    ledger,
+    nodes,
+    points,
+    review,
+    scale,
+)
 from khoailanggraph.features.runs import executor
 from support.fake_data import DemoData
 from test_api_executor import API, _pending, _resume, _send, _thread, app, client
@@ -344,3 +352,151 @@ def test_the_check_is_told_which_assumptions_are_confirmed() -> None:
 
     assert "this assumption is confirmed: Reminders go by text message." in settled
     assert "tablet" not in settled
+
+
+def _assumption(key: str, *replaces: str, status: str = "unverified", **more: Any) -> Any:
+    links = [{"link_type": "supersedes", "targets": [*replaces]}] if replaces else []
+    content = {"title": key, "statement": key, "validation_status": status}
+    return _item(key, key, content=content, links=links, **more)
+
+
+_WRONG: dict[str, Any] = {
+    "status": "invalidated",
+    "review_status": "superseded",
+    "corrected": True,
+}
+
+
+@pytest.mark.parametrize(
+    ("items", "waiting"),
+    [
+        ([_assumption("ASM-001", **_WRONG), _assumption("ASM-002", "ASM-001")], []),
+        (
+            [
+                _assumption("ASM-001", **_WRONG),
+                _assumption("ASM-002", "ASM-001", review_status="superseded"),
+                _assumption("ASM-003", "ASM-002"),
+            ],
+            [],
+        ),
+        ([_assumption("ASM-001", corrected=True)], []),
+        (
+            [
+                _assumption("ASM-001", status="invalidated", review_status="superseded"),
+                _assumption("ASM-002", "ASM-001"),
+            ],
+            ["ASM-002"],
+        ),
+        (
+            [_assumption("ASM-001", **_WRONG), _assumption("ASM-002")],
+            ["ASM-002"],
+        ),
+        ([_assumption("ASM-001", review_status="superseded")], []),
+    ],
+    ids=[
+        "it takes the place of the corrected one",
+        "through another",
+        "the corrected one written again",
+        "found wrong by no word of theirs",
+        "another beside it",
+        "a replaced one",
+    ],
+)
+def test_what_stands_where_the_user_corrected_is_not_asked(
+    items: list[Any], waiting: list[str]
+) -> None:
+    """A real run asked the user to confirm what it wrote after their own correction."""
+    asked = points.assumption_points(items, "en")
+
+    assert [question["about"]["key"] for question in asked] == waiting
+
+
+def test_the_check_and_the_engineer_are_told_what_follows_a_correction() -> None:
+    items = [_assumption("ASM-001", **_WRONG), _assumption("ASM-002", "ASM-001")]
+
+    assert "written after the user corrected it: ASM-002" in nodes._settled_for_validation(items)
+    assert '"follows_correction": true' in nodes._assumption_views(items)
+    assert "ASM-001" not in nodes._assumption_views(items[:1])
+    assert "ASM-002" in decided.corrected_line(["ASM-002"], "vi")
+
+
+@pytest.mark.parametrize("same_key", [False, True], ids=["in its place", "under the same key"])
+async def test_a_corrected_assumption_written_again_is_not_asked_again(
+    client: AsyncClient, same_key: bool
+) -> None:
+    truth = "It is the restaurant that only chills the food."
+    new = "The restaurant can chill the food."
+    target: list[str] = []
+
+    class _WritesItAgain(DemoData):
+        def AnalystOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            draft = dict(DemoData.AnalystOutput(system, user, 1))
+            if not target or truth not in user:
+                return draft
+            old = dict(draft["assumptions"][0])
+            for name in (
+                "raw_requirements",
+                "analyzed_requirements",
+                "latent_needs",
+                "ambiguity_issues",
+                "conflicts",
+            ):
+                draft[name] = []
+            draft["assumptions"] = [
+                {
+                    **old,
+                    "ref": target[0] if same_key else "ASM-NEW",
+                    "supersedes": [] if same_key else [target[0]],
+                    "statement": new,
+                    "validation_status": "unverified",
+                }
+            ]
+            return draft
+
+    async def assumptions() -> list[dict[str, Any]]:
+        listed = (await client.get(f"{API}/projects/{project}/artifacts")).json()["items"]
+        found = next(a for a in listed if a["kind"] == "requirements_analysis")
+        url = f"{API}/artifacts/{found['id']}/items"
+        every = (await client.get(url, params={"limit": 200})).json()["items"]
+        return [item for item in every if item["kind"] == "assumption"]
+
+    def asked_about(waiting: dict[str, Any]) -> list[str]:
+        return [
+            question["about"]["key"]
+            for question in waiting["questions"]
+            if (question.get("about") or {}).get("kind") == "assumption"
+        ]
+
+    llm_factory.reset_model_cache()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _WritesItAgain()):
+        thread_id = await _thread(client)
+        run_id = str((await _send(client, thread_id, ["checkpoint_analysis"]))["run"]["id"])
+        waiting = await _pending(client, run_id)
+        while waiting["node"] != "checkpoint_analysis":
+            assert (await _resume(client, run_id, waiting)).status_code == 202
+            waiting = await _pending(client, run_id)
+        project = (await client.get(f"{API}/runs/{run_id}")).json()["project_id"]
+        target.append(asked_about(waiting)[0])
+        question = next(
+            q["key"] for q in waiting["questions"] if (q.get("about") or {}).get("key") == target[0]
+        )
+
+        sent = await _resume(
+            client,
+            run_id,
+            waiting,
+            option="reject_reanalyse",
+            answers={question: {"choice_keys": ["other"], "text": truth}},
+        )
+        assert sent.status_code == 202, sent.text
+        again = await _pending(client, run_id)
+        while again["node"] != "checkpoint_analysis":
+            assert (await _resume(client, run_id, again)).status_code == 202
+            again = await _pending(client, run_id)
+        written = next(i for i in await assumptions() if i["content"]["statement"] == new)
+    llm_factory.reset_model_cache()
+
+    assert (written["key"] == target[0]) is same_key
+    assert written["content"]["validation_status"] == "unverified", "nobody confirmed it"
+    assert written["key"] not in asked_about(again)
+    assert f"not asked: {written['key']}" in again["prompt"]
