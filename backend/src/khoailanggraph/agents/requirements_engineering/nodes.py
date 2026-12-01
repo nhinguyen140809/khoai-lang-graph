@@ -492,6 +492,26 @@ def _decided_earlier(state: Mapping[str, Any]) -> str:
     )
 
 
+def _decided_elsewhere(state: Mapping[str, Any], *shown: str) -> str:
+    """What the user answered to questions of this run that is not in `shown`, the decisions an
+    agent already reads. An agent that asks the user is told every answer, so that it asks none
+    again. What they wrote beside the answers is left out: a change they asked for belongs to the
+    pass that makes it."""
+    read = set(_as_lines(shown))
+    answered = [text.partition(review.ANSWERS_HEADING)[2] for text in _decisions_written(state)]
+    lines = [line for line in _as_lines(answered) if line not in read]
+    if not lines:
+        return ""
+    return "\n".join(
+        [
+            "What the user answered at the other points of this run, oldest first. It holds unless "
+            "they have said otherwise since: do not ask about it again, and it asks for no new "
+            "change by itself:",
+            *lines,
+        ]
+    )
+
+
 # The checkpoints whose user answers the open issues of a validation report one by one.
 REPORT_POINT_CHECKPOINTS = frozenset({"checkpoint_spec", "ask_open_issues"})
 
@@ -1648,20 +1668,28 @@ def _stop_prior_failure(state: REState) -> bool:
     return bool(state.get("status") == "failed")
 
 
-def _search_for_corpus(
-    state: REState,
-    config: RunnableConfig | None,
-    search: Callable[..., list[dict[str, Any]]],
-    plan_json: str,
-    target: int,
-) -> list[dict[str, Any]]:
+@dataclass(frozen=True)
+class _Research:
+    """What each search for the corpus of one run works from."""
+
+    state: REState
+    config: RunnableConfig | None
+    search: Callable[..., list[dict[str, Any]]]
+    plan_json: str
+    uploaded: Sequence[dict[str, Any]]
+
+
+def _search_for_corpus(research: _Research, target: int, turned_down: str) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, for the plan."""
+    config = research.config
     model = get_chat_model("corpus_builder", config or {}).bind_tools([corpus_search.SearchWeb])
     sink = _sink(config or {})
     return corpus_search.run_search_loop(
         lambda messages: _chat_turn("corpus_builder", config, model, messages),
-        search,
-        corpus_search.task_messages(str(state["initial_intent"]), plan_json, target),
+        research.search,
+        corpus_search.task_messages(
+            str(research.state["initial_intent"]), research.plan_json, target, turned_down
+        ),
         on_search=lambda note: sink.add_notes([note]),
     )
 
@@ -1669,17 +1697,13 @@ def _search_for_corpus(
 # How much of each hit the curation step reads: enough to judge whether stakeholders speak in it.
 CURATION_PREVIEW_CHARS = 1200
 
-# The shortest text a document must hold for the miner to find voices in it: a search snippet of a
-# page the search could not read is one sentence, and three such were a whole corpus on real runs.
-READABLE_DOCUMENT_CHARS = 400
-
 
 def _readable_first(
     sink: ArtifactSink, found: list[dict[str, Any]], wanted: int
 ) -> list[dict[str, Any]]:
     """The hits the curation may choose from: those with a text to mine, when there are enough of
     them for the corpus; otherwise every hit, so that a thin search still gives a corpus."""
-    readable = [hit for hit in found if len(str(hit.get("text", ""))) >= READABLE_DOCUMENT_CHARS]
+    readable = [hit for hit in found if corpus_search.can_be_read(hit)]
     if len(readable) < max(1, wanted) or len(readable) == len(found):
         return found
     _report_dropped(
@@ -1689,6 +1713,63 @@ def _readable_first(
         kept=len(readable),
     )
     return readable
+
+
+def _search_and_choose(
+    research: _Research, *, turned_down: str = "", seen: Collection[str] = ()
+) -> tuple[CorpusBuilderOutput, list[dict[str, Any]]]:
+    """One search for the plan and the choice of documents from it, with the hits it chose from.
+    `seen` are the pages of an earlier search, which were judged then."""
+    state, config = research.state, research.config
+    cfg = _run_config(state)
+    sink = _sink(config or {})
+    wanted = _wanted(state, cfg, "sources")
+    found = _search_for_corpus(research, wanted, turned_down)
+    if not found:
+        # The agent searched for nothing (a model that never calls the tool): fall back to the
+        # queries that the plan itself suggests, so that a run still has documents to choose from.
+        _record, topics, stakeholder_types = _plan_terms(sink, state)
+        found = research.search(
+            research_queries(topics, stakeholder_types, state["initial_intent"])
+        )
+    found = [hit for hit in found if str(hit.get("url", "")) not in seen]
+    found = _readable_first(sink, found, wanted - len(research.uploaded))
+    hits = [*research.uploaded, *found]
+    known_urls = {str(hit.get("url", "")) for hit in hits}
+    # The curation step reads a preview of every hit, so that eighty pages fit one prompt.
+    hits_lines = (
+        "\n".join(
+            json.dumps(
+                {**hit, "text": str(hit.get("text", "") or "")[:CURATION_PREVIEW_CHARS]},
+                ensure_ascii=False,
+            )
+            for hit in hits
+        )
+        or "(no hits)"
+    )
+    draft: CorpusBuilderOutput = _invoke(
+        "corpus_builder",
+        config or {},
+        CorpusBuilderOutput,
+        {
+            "output_language": _language(cfg),
+            "intent": state["initial_intent"],
+            "plan": research.plan_json,
+            "target_sources_num": str(wanted),
+            "search_results": hits_lines,
+        },
+    )
+    outside = [source.url for source in draft.sources if source.url not in known_urls]
+    if outside:
+        # A document that no search returned and no member uploaded is never kept: it is dropped
+        # and reported, and the real ones the model chose stay.
+        draft.sources = [source for source in draft.sources if source.url in known_urls]
+        _report_dropped(
+            sink,
+            f"{len(outside)} document(s) that no search returned were left out of the corpus.",
+            urls=outside,
+        )
+    return draft, hits
 
 
 def _uploaded_source(hit: Mapping[str, Any], index: int) -> NewSource:
@@ -1732,7 +1813,7 @@ def corpus_builder_node(
             str(cfg.output_language),
         )
         sink.add_notes([{"kind": "finding", "text": text}])
-    plan_record, topics, stakeholder_types = _plan_terms(sink, state)
+    plan_record = _plan_terms(sink, state)[0]
 
     search = research_search_of(config or {})
     documents_tool = _configurable(config).get("project_documents")
@@ -1742,51 +1823,21 @@ def corpus_builder_node(
         if plan_record is not None
         else "(no plan; cover the intent's obvious stakeholder types)"
     )
-    found = _search_for_corpus(state, config, search, plan_json, _wanted(state, cfg, "sources"))
-    if not found:
-        # The agent searched for nothing (a model that never calls the tool): fall back to the
-        # queries that the plan itself suggests, so that a run still has documents to choose from.
-        found = search(research_queries(topics, stakeholder_types, state["initial_intent"]))
-    found = _readable_first(sink, found, _wanted(state, cfg, "sources") - len(uploaded))
-    hits = [*uploaded, *found]
-    known_urls = {str(hit.get("url", "")) for hit in hits}
-    # The text of each page as the search read it. The curation step reads a preview of every hit,
-    # so that eighty pages fit one prompt; the source keeps the whole text, taken from the hit and
-    # never from what the model copied, so the miner reads the document and not a retyped piece.
-    page_text = {str(hit.get("url", "")): str(hit.get("text", "") or "") for hit in hits}
-    hits_lines = (
-        "\n".join(
-            json.dumps(
-                {**hit, "text": str(hit.get("text", "") or "")[:CURATION_PREVIEW_CHARS]},
-                ensure_ascii=False,
-            )
-            for hit in hits
+    research = _Research(state, config, search, plan_json, uploaded)
+    draft, hits = _search_and_choose(research)
+    if not draft.sources and not uploaded:
+        # The agent searches again, told why nothing was kept: one search may have gone only
+        # where no page can be read, or after the wrong people.
+        sink.add_notes(
+            [
+                {
+                    "kind": "finding",
+                    "text": "No page of the search was kept, so the research searches once more.",
+                }
+            ]
         )
-        or "(no hits)"
-    )
-
-    draft: CorpusBuilderOutput = _invoke(
-        "corpus_builder",
-        config or {},
-        CorpusBuilderOutput,
-        {
-            "output_language": _language(cfg),
-            "intent": state["initial_intent"],
-            "plan": plan_json,
-            "target_sources_num": str(_wanted(state, cfg, "sources")),
-            "search_results": hits_lines,
-        },
-    )
-    outside = [source.url for source in draft.sources if source.url not in known_urls]
-    if outside:
-        # A document that no search returned and no member uploaded is never kept: it is dropped
-        # and reported, and the real ones the model chose stay (the fallback below takes over when
-        # none is left).
-        draft.sources = [source for source in draft.sources if source.url in known_urls]
-        _report_dropped(
-            sink,
-            f"{len(outside)} document(s) that no search returned were left out of the corpus.",
-            urls=outside,
+        draft, hits = _search_and_choose(
+            research, turned_down=draft.report, seen={str(hit.get("url", "")) for hit in hits}
         )
 
     if not draft.sources and uploaded:
@@ -1821,6 +1872,9 @@ def corpus_builder_node(
         content={"selection_rationale": draft.selection_rationale},
         summary=f"{len(draft.sources)} documents",
     )
+    # The source keeps the whole text of its page, taken from the hit and never from what the
+    # model copied, so that the miner reads the document and not a retyped piece.
+    page_text = {str(hit.get("url", "")): str(hit.get("text", "") or "") for hit in hits}
     sources: list[ItemRefDict] = []
     for source in draft.sources:
         content = source.model_dump(mode="json", exclude={"ref"})
@@ -2446,11 +2500,13 @@ def _persona_directive(state: REState, config: Mapping[str, Any]) -> str:
             routed = str(latest["instruction"])
     sink = _sink(config)
     record = sink.read_artifact(state["project_id"], "persona_catalog")
+    own = _decisions_of(state, "checkpoint_personas")
     return _instruction(
         _decided_earlier(state),
-        _decisions_of(state, "checkpoint_personas"),
+        own,
         routed,
         _own_work(sink, record),
+        _decided_elsewhere(state, own),
     )
 
 
@@ -3561,6 +3617,7 @@ def analyst_node(
     earlier_record = sink.read_artifact(state["project_id"], "requirements_analysis")
     earlier_frame = None if earlier_record is None else dict(earlier_record["content"])
     earlier_items = live_items(sink, earlier_record)
+    own_decisions = _decisions_of(state, "checkpoint_analysis")
     analysis: AnalystOutput = _invoke(
         "analyst",
         runnable_config,
@@ -3574,10 +3631,11 @@ def analyst_node(
             "current_analysis": current_lines,
             "directive": _instruction(
                 _decided_earlier(state),
-                _decisions_of(state, "checkpoint_analysis"),
+                own_decisions,
                 _directive_for(state, runnable_config, "checkpoint_analysis", ANALYSIS_STEPS),
                 _own_work(sink, analysis_record, taken_out),
                 ledger.listing(asked_of_the_user),
+                _decided_elsewhere(state, own_decisions),
             ),
         },
     )
@@ -5031,6 +5089,11 @@ def requirement_engineer_node(
                 hand.listing(current_items, deleted),
                 _their_words(state, runnable_config),
                 ledger.listing(asked_of_the_user),
+                _decided_elsewhere(
+                    state,
+                    _decisions_of(state, "checkpoint_analysis"),
+                    _decisions_of(state, "checkpoint_spec"),
+                ),
             ),
         },
     )
@@ -7297,14 +7360,25 @@ def _followed(awaited: Mapping[str, Any], standing: Sequence[ItemRecord]) -> dic
 
 
 def _settled_for_validation(items: Sequence[ItemRecord]) -> str:
-    """What the analysis settled, by the user or from the interviews, one line each."""
+    """What the analysis settled, by the user or from the interviews, one line each: the issues
+    that were resolved and the assumptions that were confirmed."""
+    standing = [
+        item
+        for item in sorted(items, key=lambda entry: str(entry["key"]))
+        if item["review_status"] != "superseded"
+    ]
     lines = [
         f"- {item['content'].get('title')}: {' '.join(str(item['content']['resolution']).split())}"
-        for item in sorted(items, key=lambda entry: str(entry["key"]))
+        for item in standing
         if item["kind"] in decided.ISSUE_KINDS
-        and item["review_status"] != "superseded"
         and item["content"].get("status") == "resolved"
         and item["content"].get("resolution")
+    ]
+    lines += [
+        f"- {item['content'].get('title')}: this assumption is confirmed: "
+        f"{' '.join(str(item['content'].get('statement')).split())}"
+        for item in standing
+        if item["kind"] == "assumption" and item["content"].get("validation_status") == "confirmed"
     ]
     return "\n".join(lines) or "(none)"
 

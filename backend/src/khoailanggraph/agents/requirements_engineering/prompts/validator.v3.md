@@ -78,7 +78,7 @@ Say whether the specification and the backlog, taken together, are good enough f
 - `<replaced>`: earlier wording that no longer holds: of a requirement that another replaced (`replaced_by` names it), or of one that the rework of the last pass wrote again under its key (`rewritten`). An entry with `withdrawn_by_the_user` is a requirement the user asked to take out, with the reason: nothing stands in its place, it is not missing, and an issue of the last pass about it is fixed. Judge `<replaced>` only for what check C11 asks, and flag the requirement that stands in a replaced one's place, never a replaced one.
 - `<backlog>`: the backlog items, with their acceptance criteria and links.
 - `<open_issues>`: the ambiguity issues and conflicts of the analysis that are still open.
-- `<settled>`: those that were settled, by the user or from what the interviewees said. What one settles is decided: do not report it as unconfirmed or as still to be decided.
+- `<settled>`: those that were settled, by the user or from what the interviewees said, and the assumptions that are confirmed. What one settles is decided: do not report it as unconfirmed or as still to be decided, also where a document still calls it so; report that wording instead, as a statement that no longer holds.
 - `<previous_issues>`: what the last pass found and is still open.
 - `<iteration>`: which validation pass this is.
 

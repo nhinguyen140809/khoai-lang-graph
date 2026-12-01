@@ -22,13 +22,13 @@ import html
 import json
 import re
 import time
-import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
+from http.client import HTTPException
 from typing import TYPE_CHECKING, Any
 
 import structlog
@@ -45,6 +45,10 @@ _TAVILY_URL = "https://api.tavily.com/search"
 
 
 logger = structlog.get_logger(__name__)
+
+# What a request to a page or a source can fail with. `OSError` holds the errors of urllib, a time
+# out and a connection that was reset; a reply that breaks off is an `HTTPException`.
+_REQUEST_FAILED = (OSError, HTTPException)
 
 
 def _tavily_body(api_key: str, query: str, options: Mapping[str, Any]) -> dict[str, Any]:
@@ -322,7 +326,7 @@ def _fetch_page_text(url: str) -> str:
     try:
         with urllib.request.urlopen(request, timeout=15) as response:
             page = response.read(200_000).decode("utf-8", errors="replace")
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+    except _REQUEST_FAILED:
         return ""
     return extract_page_text(page)
 
@@ -351,7 +355,7 @@ def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
                 timeout=15,
             ) as response:
                 page = response.read().decode("utf-8", errors="replace")
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        except _REQUEST_FAILED:
             continue
         for title, url, snippet in parse_duckduckgo_html(page):
             if url in seen_urls:
@@ -411,7 +415,7 @@ def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
                 timeout=15,
             ) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        except _REQUEST_FAILED:
             continue
         for result in payload.get("query", {}).get("search", []):
             title = str(result.get("title", ""))
@@ -452,7 +456,7 @@ def _wiki_page_text(title: str) -> str:
             timeout=15,
         ) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+    except _REQUEST_FAILED:
         return ""
     pages = payload.get("query", {}).get("pages", {})
     for page in pages.values():
@@ -594,7 +598,7 @@ def openalex_research_search(
         try:
             with urllib.request.urlopen(request, timeout=_ACADEMIC_REQUEST_S) as response:
                 payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError):
+        except (*_REQUEST_FAILED, ValueError):
             continue
         for work in payload.get("results", []):
             url = str(work.get("doi") or work.get("id") or "")
@@ -665,7 +669,7 @@ def arxiv_research_search(
         try:
             with urllib.request.urlopen(request, timeout=_ACADEMIC_REQUEST_S) as response:
                 feed = response.read().decode("utf-8", errors="replace")
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        except _REQUEST_FAILED:
             continue
         for hit in parse_arxiv_atom(feed):
             if hit["url"] not in seen_urls:

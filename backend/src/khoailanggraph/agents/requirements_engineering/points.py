@@ -67,8 +67,9 @@ _WORDS = {
         "whole specification again?",
         "recheck_no": "No, check what changed",
         "recheck_yes": "Yes, check all of it again",
-        "not_asked": "Not asked here, as it is a new subject: {question} To have it decided, "
-        "ask for changes and write your answer.",
+        "not_asked": "The agent also suggested a question that was not asked. You may have "
+        "answered it already, and you can leave it: {question} To decide it, ask for changes "
+        "and write your answer.",
         "not_asked_more": "(One of {count} such questions; the step log lists them.)",
     },
     "vi": {
@@ -100,8 +101,8 @@ _WORDS = {
         "đặc tả?",
         "recheck_no": "Không, chỉ kiểm phần đã đổi",
         "recheck_yes": "Có, soát lại toàn bộ",
-        "not_asked": "Chưa hỏi ở đây vì là chủ đề mới: {question} Muốn quyết định, hãy yêu cầu "
-        "sửa và ghi câu trả lời của bạn.",
+        "not_asked": "Agent còn gợi ý một câu không được hỏi. Có thể bạn đã trả lời rồi, bỏ "
+        "qua được: {question} Muốn quyết, hãy yêu cầu sửa và ghi câu trả lời của bạn.",
         "not_asked_more": "(Một trong {count} câu như vậy; nhật ký bước có ghi đủ.)",
     },
 }

@@ -221,7 +221,10 @@ def keep_decided(
     Such an item says something else, or is replaced, only when its key is among `reached`: what a
     request of theirs, or a point being repaired, is about. A draft that would rewrite it is not
     written. A draft that would replace it by an item of another name is written beside it, so that
-    nothing of the user is lost without them. The same words again change nothing."""
+    nothing of the user is lost without them. The same words again change nothing.
+
+    An assumption is a question to the user, so one that would take the place of a decided
+    assumption, or says it again, is not written at all: beside it, they would be asked again."""
     held = {
         str(item["key"]): item
         for item in items
@@ -236,6 +239,13 @@ def keep_decided(
         title = _normal(getattr(draft, "title", None) or getattr(draft, "name", None))
         same_item = held.get(str(draft.ref))
         replaced = [str(key) for key in getattr(draft, "supersedes", None) or []]
+        if settled := _asked_again(draft, words, replaced, held):
+            told.append(
+                f"{settled['key']} {title_of(settled)} stands on what you decided, so "
+                f'"{getattr(draft, "title", draft.ref)}" was not written in its place or beside '
+                "it. To change it, ask for changes and say how."
+            )
+            continue
         guarded = [key for key in replaced if key in held and _words_of_item(held[key]) != words]
         rewritten = (
             same_item
@@ -258,6 +268,19 @@ def keep_decided(
             ]
         kept.append(draft)
     return kept, told
+
+
+def _asked_again(
+    draft: Any, words: str, replaced: Sequence[str], held: Mapping[str, ItemRecord]
+) -> ItemRecord | None:
+    """The decided assumption that a draft under another key would put to the user again."""
+    ref = str(draft.ref)
+    for key, item in held.items():
+        if item.get("kind") != "assumption" or key == ref:
+            continue
+        if key in replaced or _words_of_item(item) == words:
+            return item
+    return None
 
 
 def listing(items: Sequence[ItemRecord], deleted: Sequence[ItemRecord]) -> str:

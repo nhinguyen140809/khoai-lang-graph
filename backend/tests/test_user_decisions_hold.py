@@ -45,20 +45,64 @@ _CONFIRMED = {
 }
 
 
+_CONFIRMED_AS_STATED = {
+    "content": {
+        "title": "Reminders",
+        "statement": "Reminders go by text message.",
+        "validation_status": "confirmed",
+    }
+}
+
+
 @pytest.mark.parametrize(
     "more",
-    [{"by_user": "edited"}, {"from_answer": True}, _CONFIRMED],
-    ids=["they edited it", "written from their words", "they confirmed it"],
+    [{"by_user": "edited"}, {"from_answer": True}],
+    ids=["they edited it", "written from their words"],
 )
 def test_an_item_the_user_decided_is_not_replaced_unasked(more: dict[str, Any]) -> None:
-    held = _item("ASM-002", "Staff use one tablet.", **more)
-    other = _draft("N1", "Orders are printed.", "Printing", "ASM-002")
+    held = _item("AR-002", "Staff use one tablet.", kind="analyzed_requirement", **more)
+    other = _draft("N1", "Orders are printed.", "Printing", "AR-002")
 
     kept, told = hand.keep_decided([other], [held], set())
 
     assert kept == [other], "the new item is written beside it"
     assert other.supersedes == []
+    assert "AR-002" in told[0]
+
+
+@pytest.mark.parametrize(
+    "more",
+    [{"by_user": "edited"}, {"from_answer": True}, _CONFIRMED],
+    ids=["they edited it", "written from their words", "they confirmed it"],
+)
+@pytest.mark.parametrize(
+    "draft",
+    [
+        ("N1", "Staff use one shared tablet.", "A tablet", "ASM-002"),
+        ("N1", "Staff use one tablet.", "A tablet", "ASM-002"),
+        ("N1", "Staff use one tablet.", "A tablet"),
+    ],
+    ids=["a word more in its place", "the same words in its place", "the same words beside it"],
+)
+def test_a_decided_assumption_is_not_put_to_the_user_again(
+    more: dict[str, Any], draft: tuple[str, ...]
+) -> None:
+    """A real run wrote a confirmed assumption again with a word more, and asked it again."""
+    held = _item("ASM-002", "Staff use one tablet.", **more)
+    again = _draft(*draft)
+
+    kept, told = hand.keep_decided([again], [held], set())
+
+    assert kept == []
     assert "ASM-002" in told[0]
+    assert hand.keep_decided([again], [held], {"ASM-002"})[0] == [again], "asked for by the user"
+
+
+def test_another_assumption_is_written() -> None:
+    held = _item("ASM-002", "Staff use one tablet.", **_CONFIRMED)
+    other = _draft("N1", "Orders are printed.", "Printing")
+
+    assert hand.keep_decided([other], [held], set()) == ([other], [])
 
 
 def test_an_item_the_user_decided_is_not_rewritten_unasked() -> None:
@@ -287,3 +331,16 @@ def test_a_source_that_was_replaced_is_linked_as_what_stands_for_it() -> None:
 
     assert spec.derived_from == ["AR-024"]
     assert "AR-020" in str(told), "one that nothing stands for is left out and said"
+
+
+def test_the_check_is_told_which_assumptions_are_confirmed() -> None:
+    """A real run asked again how a reminder arrives, after the user confirmed the assumption."""
+    items = [
+        _item("ASM-001", "Reminders go by text message.", **_CONFIRMED_AS_STATED),
+        _item("ASM-002", "Staff use one tablet."),
+    ]
+
+    settled = nodes._settled_for_validation(items)
+
+    assert "this assumption is confirmed: Reminders go by text message." in settled
+    assert "tablet" not in settled
