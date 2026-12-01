@@ -49,6 +49,11 @@ export const revisionMessages = {
   version: (version: number) => `Version ${String(version)}`,
   byAuthor: (author: string) => `by ${author}`,
   you: 'You',
+  fromYourWords: (items: string) => `From what you asked, in ${items}`,
+  moved: (from: string | null, to: string | null) => {
+    if (to === null) return `Taken out of ${from ?? 'its parent'}`
+    return from === null ? `Put under ${to}` : `Moved from ${from} to ${to}`
+  },
   theAgents: 'The agents',
   showChanges: 'Show changes',
   firstVersion: 'Version 1 is the first one.',

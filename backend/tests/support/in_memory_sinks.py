@@ -52,6 +52,7 @@ class InMemoryArtifactSink:
         self.written: list[str] = []  # references of the current response pass
         self.agent_role: str | None = None
         self.reports: list[dict[str, Any]] = []
+        self.answered: list[dict[str, Any]] = []
         self.notes: list[dict[str, Any]] = []
         self._touched_artifacts: dict[str, None] = {}
         self._touched_items: dict[str, None] = {}
@@ -63,6 +64,9 @@ class InMemoryArtifactSink:
 
     def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
         self.notes.extend({"agent_role": self.agent_role, **note} for note in notes)
+
+    def record_answers(self, answers: Sequence[Mapping[str, Any]]) -> None:
+        self.answered.extend(dict(answer) for answer in answers)
 
     def add_report(self, content: str) -> None:
         self.reports.append(
@@ -220,7 +224,7 @@ class InMemoryArtifactSink:
             )
             for name, slot in merged.items()
         ]
-        return ItemRecord(
+        record = ItemRecord(
             item_id=entry["item_id"],
             kind=entry["kind"],
             key=entry["key"],
@@ -229,6 +233,12 @@ class InMemoryArtifactSink:
             content=dict(entry["content"]),
             links=records,
         )
+        for parent in self.items:
+            if parent["item_id"] == entry.get("parent_id"):
+                record["parent"] = parent["key"]
+        if entry.get("placed_by_user"):
+            record["placed_by_user"] = True
+        return record
 
     @staticmethod
     def _item_ref(entry: dict[str, Any]) -> ItemRef:
@@ -350,6 +360,28 @@ class InMemoryArtifactSink:
                 )
                 entry["content"] = merged
                 entry["version"] += 1
+                return self._item_ref(entry)
+        msg = f"no item {item_id}"
+        raise KeyError(msg)
+
+    def set_parent(self, item_id: str, parent_id: str | None) -> ItemRef:
+        for entry in self.items:
+            if entry["item_id"] == item_id:
+                if entry.get("parent_id") != parent_id:
+                    parent = next((e for e in self.items if e["item_id"] == parent_id), None)
+                    if parent_id is not None:
+                        assert parent is not None, f"no item {parent_id}"
+                        self._raise(
+                            domain_rules.check_parent(
+                                str(parent["kind"]),
+                                str(entry["kind"]),
+                                str(self._artifact_row(entry["artifact_id"])["kind"]),
+                            )
+                        )
+                    entry["parent_id"] = parent_id
+                    entry["version"] += 1
+                    self._touched_artifacts[str(entry["artifact_id"])] = None
+                    self._touched_items[str(entry["item_id"])] = None
                 return self._item_ref(entry)
         msg = f"no item {item_id}"
         raise KeyError(msg)

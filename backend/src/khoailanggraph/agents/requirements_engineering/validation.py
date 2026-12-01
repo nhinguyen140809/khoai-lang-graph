@@ -94,13 +94,14 @@ CODE_CHECKS: tuple[Check, ...] = (
     ),
     Check("T04", "No story or epic points at a requirement that was replaced"),
     Check("T05", "Every requirement can be tested"),
+    Check("T06", "Every epic holds at least one user story"),
 )
 
 ALL_CHECKS: tuple[Check, ...] = MODEL_CHECKS + CODE_CHECKS
 
 # The checks about stories. The check of the specification, made before the user reviews it, leaves
 # them out: no backlog is written yet.
-BACKLOG_CHECKS = frozenset({"C09", "T01", "T02", "T04"})
+BACKLOG_CHECKS = frozenset({"C09", "T01", "T02", "T04", "T06"})
 # The categories of the issues that the backlog manager can fix without touching a specification
 # the user approved.
 BACKLOG_CATEGORIES = frozenset({"backlog", "traceability"})
@@ -151,10 +152,10 @@ def trace_findings(
     backlog_items: Sequence[ItemRecord],
     analysis_keys: set[str],
 ) -> list[Finding]:
-    """The traceability checks T01 to T04, read off the live items and their `derived_from`
-    links: a requirement no story implements, a story that implements no requirement of the
-    specification, a requirement that comes from no analysis item, and a link to a requirement that
-    was replaced."""
+    """The checks T01 to T04 and T06, read off the live items, their `derived_from` links and the
+    epics of the stories: a requirement no story implements, a story that implements no requirement
+    of the specification, a requirement that comes from no analysis item, a link to a requirement
+    that was replaced, and an epic that holds no story."""
     live = {str(item["key"]): item for item in spec_items}
     implemented: set[str] = set()
     findings: list[Finding] = []
@@ -215,7 +216,35 @@ def trace_findings(
                     category="specification",
                 )
             )
+    for epic in epics_without_story(backlog_items):
+        key = str(epic["key"])
+        title = str(epic["content"].get("title") or key)
+        findings.append(
+            Finding(
+                "T06",
+                key,
+                f"{key} holds no user story",
+                f"{key} '{title}' is an epic that no user story belongs to, so it groups no work.",
+                "Put the stories that serve its goal in it, or take the epic out.",
+                category="backlog",
+                severity="medium",
+            )
+        )
     return findings
+
+
+def epics_without_story(backlog_items: Sequence[ItemRecord]) -> list[ItemRecord]:
+    """The epics among the live items of a backlog that no user story belongs to."""
+    held = {
+        str(item.get("parent"))
+        for item in backlog_items
+        if item["content"].get("item_type") == "user_story"
+    }
+    return [
+        item
+        for item in backlog_items
+        if item["content"].get("item_type") == "epic" and str(item["key"]) not in held
+    ]
 
 
 def check_results(
@@ -262,10 +291,18 @@ _CODE_TITLE = re.compile(
     r"|\S+ points at a requirement that is not in the specification"
     r"|\S+ implements no requirement"
     r"|\S+ comes from no analysis item"
-    r"|\S+ cannot be tested)$"
+    r"|\S+ holds no user story"
+    r"|\S+ cannot be tested"
+    r"|Check not passed: .+)$"
 )
 
 
+def is_bare_epic_title(title: str) -> bool:
+    """Whether an issue with this title is the code's finding of an epic that holds no story."""
+    return title.endswith(" holds no user story") and is_code_title(title)
+
+
 def is_code_title(title: str) -> bool:
-    """Whether an issue with this title was found by a check of the code."""
+    """Whether an issue with this title was raised by the code: a finding of a check of the code,
+    or a check of the list that failed with nothing to act on."""
     return bool(_CODE_TITLE.match(title))

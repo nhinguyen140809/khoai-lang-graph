@@ -30,16 +30,32 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
+from langgraph.graph import END
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering import review, routing, scale, validation
+from khoailanggraph.agents.requirements_engineering import (
+    points,
+    review,
+    rounds,
+    routing,
+    scale,
+    validation,
+)
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.nodes import decisions_to_keep
+from khoailanggraph.agents.requirements_engineering.nodes import (
+    decisions_to_keep,
+    live_items,
+    spec_snapshot,
+)
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
-from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
+from khoailanggraph.agents.requirements_engineering.state import (
+    CheckpointOutcome,
+    REState,
+    make_initial_state,
+)
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
@@ -153,7 +169,7 @@ def _keep_what_the_answers_settle(
     brief = state.get("review_briefs", {}).get(str(spec.get("asks_before") or node), {})
     issues = {
         str(entry["key"]): str(entry["issue"])
-        for entry in brief.get("questions") or []
+        for entry in [*(brief.get("questions") or []), *questions]
         if entry.get("issue")
     }
     settled = dict(state.get("settled_issues") or {})
@@ -167,7 +183,9 @@ def _keep_what_the_answers_settle(
             to_interviews.append(issues[key])
             settled.pop(issues[key], None)
             continue
-        words = review.describe_answers([question], {key: answer}).partition("\n")[2]
+        # The resolution holds the words of the answer, without where the point is.
+        plain = {name: value for name, value in question.items() if name != "about"}
+        words = review.describe_answers([plain], {key: answer}).partition("\n")[2]
         if words and answer.get("choice_keys"):
             settled[issues[key]] = words.removeprefix("- ")
     state["settled_issues"] = settled
@@ -182,6 +200,72 @@ def _read_as_words(
     too, since it may say more than the numbers."""
     typed = bool((answers.get(scale.QUESTION_KEY) or {}).get("text"))
     return [entry for entry in questions if typed or entry.get("key") != scale.QUESTION_KEY]
+
+
+def _keep_the_points(
+    outcome: CheckpointOutcome,
+    questions: list[dict[str, Any]],
+    answers: Mapping[str, Any],
+    typed: str,
+) -> None:
+    """Which open points the user asked to have changed, which answers ask for nothing, what they
+    typed, and, after the last check, the step that fixes the changes: the backlog manager when
+    every one is about the backlog, else the requirement engineer. `typed` is the feedback the
+    user wrote."""
+    written = [
+        str(answer.get("text") or "").strip()
+        for answer in answers.values()
+        if isinstance(answer, dict)
+    ]
+    if words := [text for text in (typed.strip(), *written) if text]:
+        outcome["typed"] = words
+    # What they ask that no open point is about is a request of its own, which the checks verify.
+    own = [
+        line
+        for question in questions
+        if question.get("key") == points.OTHER_CHANGES_KEY
+        and points.is_answered(answers.get(points.OTHER_CHANGES_KEY))
+        for line in review.describe_answers([question], answers).splitlines()[1:]
+    ]
+    if own:
+        outcome["own"] = own
+    answered = [question["about"] for question in points.changes(questions, answers)]
+    if answered:
+        outcome["points"] = [str(about["key"]) for about in answered]
+    no_change = [
+        line
+        for question in points.kept(questions, answers)
+        for line in review.describe_answers([question], answers).splitlines()[1:]
+    ]
+    if no_change:
+        outcome["no_change"] = no_change
+    spec = workflow_definition.nodes().get(str(outcome["node"]), {})
+    if "revises" not in spec:
+        return
+    general = points.is_answered(answers.get(points.OTHER_CHANGES_KEY)) or bool(
+        typed.strip() and not answered
+    )
+    if not answered and not general:
+        outcome["revise"] = ""
+    elif not general and all(
+        str(about.get("category")) in validation.BACKLOG_CATEGORIES for about in answered
+    ):
+        outcome["revise"] = "backlog_manager"
+    else:
+        outcome["revise"] = "requirement_engineer"
+
+
+def _keep_the_recheck(
+    state: REState, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Whether the user asked for the whole specification to be checked again; the server applies
+    it, so the question is left out of what the agents read. Returns the other questions."""
+    for entry in questions:
+        if entry.get("key") == points.RECHECK_KEY:
+            answer = answers.get(points.RECHECK_KEY) or {}
+            state["full_recheck"] = points.RECHECK_YES in (answer.get("choice_keys") or [])
+            state["recheck_offered"] = True
+    return [entry for entry in questions if entry.get("key") != points.RECHECK_KEY]
 
 
 def _keep_the_scale(
@@ -576,15 +660,12 @@ class RunWalker:
         walk goes on at. With `replay`, a retry applies a decision again: what it wrote the first
         time (the message of the user, the redo instruction) is used as it is."""
         option = str(decision.option or "")
-        asked = _loads(interrupt.questions_json) or []
-        decided = review.describe_answers(
-            _read_as_words(asked, _loads(decision.answers_json) or {}),
-            _loads(decision.answers_json) or {},
-        )
-        _keep_the_scale(state, asked, _loads(decision.answers_json) or {})
-        to_interviews = _keep_what_the_answers_settle(
-            state, interrupt.node, asked, _loads(decision.answers_json) or {}
-        )
+        given = dict(_loads(decision.answers_json) or {})
+        asked = _keep_the_recheck(state, _loads(interrupt.questions_json) or [], given)
+        given.pop(points.RECHECK_KEY, None)
+        decided = review.describe_answers(_read_as_words(asked, given), given)
+        _keep_the_scale(state, asked, given)
+        to_interviews = _keep_what_the_answers_settle(state, interrupt.node, asked, given)
         feedback = "\n\n".join(part for part in (decision.feedback or "", decided) if part)
         state["checkpoint_outcomes"] = [
             *state["checkpoint_outcomes"],
@@ -593,22 +674,22 @@ class RunWalker:
                 "option": option,
                 "feedback": feedback,
                 "automatic": False,
-                "changed": _changed_the_proposal(
-                    _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
-                ),
+                "changed": _changed_the_proposal(asked, given),
             },
         ]
         if to_interviews:
             state["checkpoint_outcomes"][-1]["to_interviews"] = to_interviews
+        _keep_the_points(
+            state["checkpoint_outcomes"][-1], asked, given, str(decision.feedback or "")
+        )
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
-        answers = _loads(decision.answers_json or b"{}")
         prompts = {
             str(q.get("key")): str(q.get("prompt", q.get("key")))
             for q in _loads(interrupt.questions_json or b"[]")
         }
         clarifications = []
-        for key, answer in (answers or {}).items():
+        for key, answer in given.items():
             if not isinstance(answer, dict) or (
                 key == scale.QUESTION_KEY and not answer.get("text")
             ):
@@ -624,16 +705,29 @@ class RunWalker:
             (entry for entry in _loads(interrupt.options_json) if entry["key"] == option), {}
         )
         self.sink.user_id = decision.decided_by
+        self._apply_the_points(
+            state,
+            interrupt.node,
+            asked,
+            given,
+            approved=bool(chosen.get("approves")),
+            typed=str(decision.feedback or ""),
+        )
         if chosen.get("approves"):
             for ref in _loads(interrupt.artifacts_json) or []:
                 self.sink.approve_artifact(str(ref["artifact_id"]))
         target = routing.next_after_checkpoint(interrupt.node, state)
+        if target == END:
+            # The user asked for nothing more: the documents are delivered as they are.
+            state["status"] = "succeeded"
+            state["current_stage"] = "done"
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
         if option == routing.OTHER_OPTION:
             # Something else: the words of the user are a message of the thread, which goes to the
             # intent router, and the router writes the directive for the step that does the work.
             if not replay:
-                self._say_something_else(decision.feedback or "")
+                # With what they said about the open points, which is part of their words.
+                self._say_something_else(feedback)
         elif option and not chosen.get("approves"):
             written = (
                 self.session.scalar(
@@ -669,6 +763,170 @@ class RunWalker:
         state["start_at"] = target
         self.run.current_stage = str(state["current_stage"])
 
+    def _apply_the_points(
+        self,
+        state: REState,
+        node: str,
+        questions: list[dict[str, Any]],
+        answers: Mapping[str, Any],
+        *,
+        approved: bool,
+        typed: str,
+    ) -> None:
+        """Do what the answers about open points say of the documents themselves: close the points
+        of the check the user says are none or accepts, confirm the assumptions they keep, mark
+        wrong the ones they correct, aim the next repair at the points they chose, remember the
+        points they left, which no repair takes by itself, and judge the report again by what is
+        still open."""
+        kept = points.kept(questions, answers)
+        report = state.get("validation_report")
+        for question in kept:
+            about = question["about"]
+            if points.kind_of(about) != points.CHECK or not report:
+                continue
+            self._mark_item(str(report["artifact_id"]), str(about["key"]), "status", "dismissed")
+            key = str(about["key"])
+            state["dismissed_points"] = {
+                **(state.get("dismissed_points") or {}),
+                key: points.held(about),
+            }
+            self._drop_the_requests(state, key)
+        analysis = self.sink.read_artifact(state["project_id"], "requirements_analysis")
+        for question in [*kept, *points.changes(questions, answers)]:
+            about = question["about"]
+            if points.kind_of(about) != points.ASSUMPTION or analysis is None:
+                continue
+            status = "confirmed" if question in kept else "invalidated"
+            self._mark_item(
+                str(analysis["artifact_id"]), str(about["key"]), "validation_status", status
+            )
+        general = bool(typed.strip()) or points.is_answered(answers.get(points.OTHER_CHANGES_KEY))
+        state["left_points"] = points.left_after(
+            state.get("left_points") or {},
+            questions,
+            answers,
+            approved=approved,
+            general=general,
+        )
+        chosen = [
+            str(question["about"]["key"])
+            for question in points.changes(questions, answers)
+            if points.kind_of(question["about"]) == points.CHECK
+        ]
+        if chosen and not approved:
+            state["targeted_points"] = chosen
+            self._keep_what_was_asked(state, questions, answers)
+        if node == "checkpoint_spec" and approved:
+            self._accept_what_is_open(state)
+        if kept or (node == "checkpoint_spec" and approved):
+            self._judge_again(state)
+
+    def _keep_what_was_asked(
+        self, state: REState, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+    ) -> None:
+        """Count, for each point of the check, how often the user asked for it to be changed,
+        and keep the value they typed for it with what its items held then."""
+        asked = dict(state.get("answered_points") or {})
+        awaited = dict(state.get("awaited_values") or {})
+        texts: dict[str, str] | None = None
+        for question in points.changes(questions, answers):
+            about = question["about"]
+            if points.kind_of(about) != points.CHECK:
+                continue
+            key = str(about["key"])
+            asked[key] = int(asked.get(key, 0)) + 1
+            typed = points.typed_value(question, answers.get(str(question["key"])))
+            numbers = sorted(rounds.numbers_in(typed))
+            if not numbers:
+                awaited.pop(key, None)
+                continue
+            if texts is None:
+                texts = {
+                    str(item["key"]): rounds.words_of(item["content"])
+                    for kind in ("requirement_specification", "product_backlog")
+                    if (record := self.sink.read_artifact(state["project_id"], kind)) is not None
+                    for item in live_items(self.sink, record)
+                }
+            awaited[key] = {
+                "numbers": numbers,
+                "had": {
+                    str(item): sorted(rounds.numbers_in(texts[str(item)]))
+                    for item in about.get("items") or []
+                    if str(item) in texts
+                },
+            }
+        state["answered_points"], state["awaited_values"] = asked, awaited
+
+    def _drop_the_requests(self, state: REState, key: str) -> None:
+        """The requests that a closed point stood for are settled: the user took them back."""
+        standing = dict(state.get("request_points") or {})
+        if key not in standing:
+            return
+        handled = dict(state.get("handled_requests") or {})
+        for request in standing.pop(key):
+            handled[request] = {"action": "declined", "note": "You closed the point."}
+        state["request_points"], state["handled_requests"] = standing, handled
+
+    def _accept_what_is_open(self, state: REState) -> None:
+        """An approval of the specification accepts what its check left open, all but the points
+        of high severity, which the check of the finished documents asks about. A specification
+        approved in a run saved before the checks kept what they read counts as checked."""
+        record = self.sink.read_artifact(state["project_id"], "requirement_specification")
+        if record is not None and not state.get("checked_spec"):
+            state["checked_spec"] = spec_snapshot(record, live_items(self.sink, record))
+        report = state.get("validation_report")
+        if not report or str(report.get("title")) != validation.SPEC_CHECK_TITLE:
+            return
+        accepted = dict(state.get("accepted_points") or {})
+        for item in self.sink.read_items(str(report["artifact_id"])):
+            content = item["content"]
+            if content.get("status") == "open" and content.get("severity") != "high":
+                accepted[str(item["key"])] = {
+                    "title": str(content.get("title")),
+                    "items": [
+                        str(target)
+                        for link in item["links"]
+                        if link["link_type"] == "flags"
+                        for target in link["targets"]
+                    ],
+                }
+        state["accepted_points"] = accepted
+
+    def _judge_again(self, state: REState) -> None:
+        """A report passes when no open point of it blocks: closing or accepting the last one
+        makes it pass, without another check."""
+        report = state.get("validation_report")
+        if not report:
+            return
+        remarks = state.get("remarks")
+        accepted = state.get("accepted_points") or {}
+        for item in self.sink.read_items(str(report["artifact_id"])):
+            key, content = str(item["key"]), item["content"]
+            if content.get("status") != "open" or key in accepted:
+                continue
+            if remarks is None and content.get("severity") != "low":
+                return
+            if remarks is not None and key not in remarks:
+                return
+        row = self.session.get(ArtifactRow, UUID(str(report["artifact_id"])))
+        if row is None:
+            return
+        if json.loads(row.content_json).get("status") != "pass":
+            state["validation_report"] = self.sink.update_artifact_content(
+                str(report["artifact_id"]), {"status": "pass"}
+            )
+        state["response_validator_status"] = "pass"
+
+    def _mark_item(self, artifact_id: str, key: str, field: str, value: str) -> None:
+        for item in self.sink.read_items(artifact_id):
+            if str(item["key"]) == key and item["content"].get(field) != value:
+                self.sink.update_item_content(
+                    str(item["item_id"]),
+                    {**item["content"], field: value},
+                    reason="reviewed",
+                    by_user=True,
+                )
+
     @staticmethod
     def _settle_asked_idea(
         node: str, target: str, state: REState, clarifications: list[str]
@@ -680,7 +938,7 @@ class RunWalker:
         with the message, so that it reads the message together with the answers, even when the
         user left them blank."""
         spec = workflow_definition.nodes().get(node, {})
-        if spec.get("purpose") != "ask" or "asks_before" in spec:
+        if spec.get("purpose") != "ask" or "asks_before" in spec or "revises" in spec:
             return
         text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
         if target == "intent_router":

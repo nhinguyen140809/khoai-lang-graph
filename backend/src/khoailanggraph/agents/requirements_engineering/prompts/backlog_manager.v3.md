@@ -38,7 +38,7 @@ Turn every specified requirement into actionable backlog items - epics and user 
 ## Inputs
 
 - `<specification>`: the specified requirements, with their priorities and acceptance criteria.
-- `<current_backlog>`: the backlog so far. Empty on the first pass.
+- `<current_backlog>`: the backlog so far; `epic` on a story is the key of the epic it belongs to. Empty on the first pass.
 - `<directive>`: what this pass must address, with the requests of the user listed by id when some wait for an answer. What the user asked comes oldest first; where two of their requests differ, the later one holds. Empty on the first pass.
 
 ## Procedure
@@ -46,7 +46,7 @@ Turn every specified requirement into actionable backlog items - epics and user 
 1. If the directive is not empty, read it first and address its points in this pass.
 2. Write the frame of the backlog: the product goal it works toward and how the order of the items was decided.
 3. Express each requirement as one or more user stories: "As a <role>, I want <goal>, so that <benefit>". Split compound requirements into separate stories.
-4. Group large stories under an epic when several stories serve one goal.
+4. Group the stories that serve one goal under an epic: write the epic, and set `epic` of each of its stories to the key or the ref of the epic. Every epic holds at least one story, and a story belongs to one epic at most; one that serves no shared goal has `epic` null and stands on its own.
 5. Write acceptance criteria in Given/When/Then form, concrete enough to test.
 6. Align each item's priority with its source requirement, estimate story points, and link each item to the requirements it implements with `derived_from`.
 7. On a rework pass, start from the current backlog and the directive. To change what an item says, create a new item that supersedes it; add only what is new or changed. An item you name by the key it already has is that item, so returning it changes it instead of writing it again.
@@ -60,7 +60,8 @@ Turn every specified requirement into actionable backlog items - epics and user 
 - Write every text field in {{ output_language }}. Keep keys and allowed values exactly as given.
 - Do not copy a requirement statement as a story title; write it from the user's point of view. A requirement is written for testers, and a story is read by the people who will use the product.
 - Every story implements at least one requirement (`derived_from`); every requirement is implemented by at least one story. A requirement without a story is never built, and a story without a requirement has no reason to be built.
-- An epic has a title and criteria but its `as_a`, `i_want` and `so_that` are null.
+- An epic has a title and criteria but its `as_a`, `i_want`, `so_that` and `epic` are null.
+- A story of the backlog stays in its epic when you leave `epic` null. To move it, return it with `epic` naming the other epic; to take it out of every epic, return it with `epic` set to `none`.
 
 ## Output
 

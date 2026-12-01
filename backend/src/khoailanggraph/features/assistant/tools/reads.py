@@ -13,11 +13,12 @@ from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import aliased
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS, RunParameters
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.artifacts.service import (
     item_title,
     item_trace,
@@ -216,6 +217,23 @@ def _is_open(row: ArtifactItemRow) -> bool:
     return isinstance(status, str) and status in _OPEN_STATUS
 
 
+async def _replaced_ids(ctx: ToolContext) -> set[UUID]:
+    """The items that a newer one replaced. An issue that a later check wrote again keeps its open
+    status, so the `supersedes` link is what says that the newer one is the one to settle."""
+    newer = aliased(ArtifactItemRow)
+    found = await ctx.session.scalars(
+        select(TraceLinkRow.target_item_id)
+        .join(newer, newer.id == TraceLinkRow.source_item_id)
+        .where(
+            TraceLinkRow.project_id == ctx.project.id,
+            TraceLinkRow.link_type == "supersedes",
+            TraceLinkRow.deleted_at.is_(None),
+            newer.deleted_at.is_(None),
+        )
+    )
+    return set(found.all())
+
+
 async def open_issues(ctx: ToolContext, key: str | None) -> str:
     """What still blocks the work: the open findings and the last validation verdict."""
     report = await _latest_artifact(ctx, "validation_report")
@@ -232,12 +250,14 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:
                 ArtifactItemRow.project_id == ctx.project.id,
                 ArtifactItemRow.kind.in_(ISSUE_KINDS),
                 ArtifactItemRow.deleted_at.is_(None),
+                ArtifactItemRow.review_status != "superseded",
             )
             .order_by(ArtifactItemRow.updated_at.desc())
             .limit(200)
         )
     ).all()
-    opened = [row for row in rows if _is_open(row)][:ISSUE_LIMIT]
+    replaced = await _replaced_ids(ctx)
+    opened = [row for row in rows if _is_open(row) and row.id not in replaced][:ISSUE_LIMIT]
     if not opened:
         lines.append("nothing is open")
         return _cap("\n".join(lines))
@@ -261,10 +281,13 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
     trace = await item_trace(ctx.session, UUID(str(row.id)), direction="both", depth=2)
-    if not trace.links:
+    if not trace.links and not trace.parts:
         return f"{row.key} has no trace link."
     by_id = {item.id: item for item in trace.items}
     lines = [f"{len(trace.links)} links reach {len(trace.items)} items:"]
+    for held in trace.parts:
+        part, whole = by_id[held.part_item_id], by_id[held.whole_item_id]
+        lines.append(f"- {part.key} is part of {whole.key}")
     for link in trace.links:
         source = by_id.get(link.source_item_id)
         target = by_id.get(link.target_item_id)

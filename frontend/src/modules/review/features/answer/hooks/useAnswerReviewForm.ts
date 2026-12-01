@@ -11,7 +11,14 @@ import { ariaKeyShortcuts, isHotkeyPressed } from '@/shared/lib/hotkey'
 import { sendFeedbackHotkey } from '../answer-review.constants'
 import { answerReviewFormSchema } from '../answer-review.schema'
 import type { AnswerReviewFormValues } from '../answer-review.types'
-import { defaultOption, feedbackAfterSelect, initialAnswers } from '../answer-review.utils'
+import {
+  defaultOption,
+  emptyAnswer,
+  feedbackAfterSelect,
+  initialAnswers,
+  isChangeRequest,
+  notedPointCount,
+} from '../answer-review.utils'
 import { useAnswerReview } from './useAnswerReview'
 
 /**
@@ -35,8 +42,25 @@ export function useAnswerReviewForm(interrupt: Interrupt, run: Run) {
   const selectOption = (option: InterruptOption) => {
     if (isBusy) return
     const previous = interrupt.options.find(({ key }) => key === form.getValues('option'))
-    form.setValue('feedback', feedbackAfterSelect(form.getValues('feedback'), previous, option))
+    const hasNotes = notedPointCount(interrupt.questions, form.getValues('answers')) > 0
+    form.setValue(
+      'feedback',
+      feedbackAfterSelect(form.getValues('feedback'), previous, option, hasNotes),
+    )
     form.setValue('option', option.key)
+    // What was wrong with the option before says nothing about this one.
+    form.clearErrors(['option', 'feedback'])
+  }
+
+  const clearNotes = () => {
+    // What only keeps a point as it is goes with any option, so it stays.
+    const answers = form.getValues('answers')
+    for (const question of interrupt.questions) {
+      if (isChangeRequest(question, answers[question.key])) {
+        form.setValue(`answers.${question.key}`, emptyAnswer)
+      }
+    }
+    form.clearErrors()
   }
 
   const send = form.handleSubmit((values) => {
@@ -53,6 +77,7 @@ export function useAnswerReviewForm(interrupt: Interrupt, run: Run) {
   return {
     form,
     selectOption,
+    clearNotes,
     send,
     sendOnKey,
     isPending: isBusy,

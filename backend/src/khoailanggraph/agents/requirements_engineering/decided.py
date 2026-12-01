@@ -31,10 +31,12 @@ _WORDS = {
     "en": {
         "none": "No issue of the analysis is open.",
         "open": "Still open: {ambiguities} unclear point(s) and {conflicts} conflict(s).",
+        "assumed": "{count} assumption(s) of the analysis are not confirmed.",
     },
     "vi": {
         "none": "Bản phân tích không còn vấn đề nào mở.",
         "open": "Còn mở: {ambiguities} điểm chưa rõ và {conflicts} mâu thuẫn.",
+        "assumed": "{count} giả định của bản phân tích chưa được xác nhận.",
     },
 }
 
@@ -44,12 +46,19 @@ def claims_the_user(text: str | None) -> bool:
     return bool(_CLAIM.search(" ".join(str(text or "").split())))
 
 
-def quoted(quote: str | None, said: Iterable[str]) -> str:
-    """The quote as it is kept when the user said these words (`said`), else empty."""
+def quoted(quote: str | None, said: Iterable[str], typed: Iterable[str] = ()) -> str:
+    """The quote as it is kept when the user said these words (`said`), else empty.
+
+    A short quote is in any text, so it counts only when it is the whole of something the user
+    typed (`typed`): "1 month" as their answer grounds a claim, whatever its length."""
     wanted = " ".join(str(quote or "").split()).strip("\"'. ")
-    if len(wanted) < MIN_QUOTE:
+    if not wanted:
         return ""
     folded = wanted.casefold()
+    if any(folded == " ".join(text.split()).strip("\"'. ").casefold() for text in typed):
+        return wanted
+    if len(wanted) < MIN_QUOTE:
+        return ""
     return wanted if any(folded in " ".join(text.split()).casefold() for text in said) else ""
 
 
@@ -128,3 +137,9 @@ __all__ = [
     "quoted",
     "settled_by_the_user",
 ]
+
+
+def assumed_line(count: int, language: str) -> str:
+    """How many assumptions wait for the user, empty when none does."""
+    words = _WORDS.get(language, _WORDS["en"])
+    return words["assumed"].format(count=count) if count else ""

@@ -14,6 +14,7 @@ import { useRailFit } from '../hooks/useRailFit'
 import { useCurrentWorkAgent, useWorkAgents } from '../hooks/useWorkAgents'
 import { agentMenuCloseMs, agentMenuOpenMs, workAreaMessages } from '../work-area.constants'
 import type { WorkAgent } from '../work-area.types'
+import { oneFaceForEachRole } from '../work-area.utils'
 import { AgentMenu } from './AgentMenu'
 
 interface AgentRailProps {
@@ -40,7 +41,8 @@ export function AgentRail({ run, projectId, isAgentKnown }: AgentRailProps) {
   // sit beside.
   const [openKey, setOpenKey] = useState<string | null>(null)
   const { surfaceRef, scrollerRef, contentRef, scale, maxLength } = useRailFit()
-  const shown = [...agents.main, ...agents.assistance]
+  const assistance = oneFaceForEachRole(agents.assistance)
+  const shown = [...oneFaceForEachRole(agents.main), ...assistance]
 
   if (shown.length === 0) return null
 
@@ -79,7 +81,7 @@ export function AgentRail({ run, projectId, isAgentKnown }: AgentRailProps) {
                 <Fragment key={agent.role}>
                   {/* The agents of the two workflows sit apart by a line: the ones that work on
                       the project above, the one that answers a message about the app under. */}
-                  {agent === agents.assistance[0] && (
+                  {agent === assistance[0] && (
                     <span aria-hidden className="my-2 h-px w-6 bg-foreground/15" />
                   )}
                   <div data-fisheye-item data-fisheye-key={agent.role}>

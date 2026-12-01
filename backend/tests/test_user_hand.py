@@ -199,11 +199,21 @@ async def test_a_requirement_the_user_added_has_the_user_as_its_source(
     assert not any(f"{key} comes from no analysis item" == title for title in titles), titles
 
 
+async def _leave_open_points(client: AsyncClient, run_id: str) -> None:
+    """Answer nothing at the questions about what the last check left open, which ends the run."""
+    if (await client.get(f"{API}/runs/{run_id}")).json()["status"] == "interrupted":
+        waiting = await client.get(f"{API}/runs/{run_id}/interrupts", params={"status": "pending"})
+        left = waiting.json()["items"][0]
+        assert left["node"] == "ask_open_issues"
+        assert (await _resume(client, run_id, left)).status_code == 202
+
+
 async def test_an_approval_alone_does_not_make_an_item_the_users(
     client: AsyncClient, model: _Rewriting
 ) -> None:
     run_id, review = await _review(client)
     await _resume(client, run_id, review, option="ok")
+    await _leave_open_points(client, run_id)
     thread_id = (await client.get(f"{API}/runs/{run_id}")).json()["thread_id"]
     passes = len(model.directives)
 

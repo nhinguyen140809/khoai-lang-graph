@@ -22,11 +22,14 @@ MAX_QUESTIONS = 3
 MAX_REWORK_QUESTIONS = 6
 MIN_CHOICES = 2
 MAX_CHOICES = 4
-PROMPT_LENGTH = 300
+# The most a client is sent. The agents are asked for less (`outputs`), so that what runs a little
+# over is still read whole.
+PROMPT_LENGTH = 600
 DESCRIPTION_LENGTH = 200
-QUESTION_LENGTH = 140
+QUESTION_LENGTH = 240
 CHOICE_LENGTH = 60
-FEEDBACK_LENGTH = 300
+FEEDBACK_LENGTH = 600
+_SENTENCE_END = re.compile(r"[.!?…](?=\s|$)")
 
 _KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 OTHER_KEY = "other"
@@ -42,11 +45,19 @@ _INTERVIEWEES = {
 
 
 def _text(value: object, limit: int) -> str:
-    """A text of the model, trimmed and cut at `limit` characters."""
-    return str(value or "").strip()[:limit].strip()
+    """A text of the model, trimmed. One longer than `limit` is cut after its last whole sentence,
+    when that keeps at least half of the room, and otherwise between words and marked."""
+    text = str(value or "").strip()
+    if len(text) <= limit:
+        return text
+    ends = [found.end() for found in _SENTENCE_END.finditer(text[: limit + 1])]
+    whole = [end for end in ends if end <= limit]
+    if whole and whole[-1] >= limit // 2:
+        return text[: whole[-1]].strip()
+    return cut_between_words(text, limit)
 
 
-def _cut_between_words(value: object, limit: int) -> str:
+def cut_between_words(value: object, limit: int) -> str:
     """A text trimmed to `limit` characters, cut between words and marked where it is cut."""
     text = " ".join(str(value or "").split())
     if len(text) <= limit:
@@ -63,11 +74,12 @@ _OPEN_POINT = {
 
 
 def open_point_question(
-    key: str, title: str, readings: Sequence[object], language: str
+    key: str, title: str, readings: Sequence[object], language: str, *, asked: str = ""
 ) -> dict[str, Any]:
-    """The question about the open issue `key`, made from the issue itself: its readings, or the
-    resolutions proposed for it, are the choices. It has no default, since only the user may
-    decide it; with fewer readings than a choice needs, the user writes the answer."""
+    """The question about the open issue `key`, made from the issue itself: the question it asks
+    (`asked`), or one around its title when it asks none, with its readings, or the resolutions
+    proposed for it, as the choices. It has no default, since only the user may decide it; with
+    fewer readings than a choice needs, the user writes the answer."""
     template = _OPEN_POINT.get(language, _OPEN_POINT["en"])
     room = QUESTION_LENGTH - len(template.format(title=""))
     texts = list(
@@ -76,7 +88,7 @@ def open_point_question(
     texts = texts[:MAX_CHOICES]
     choices = []
     for number, text in enumerate(texts, start=1):
-        label = _cut_between_words(text, CHOICE_LENGTH)
+        label = cut_between_words(text, CHOICE_LENGTH)
         choice = {"key": f"reading_{number}", "label": label}
         if label != text:
             choice["description"] = text
@@ -84,7 +96,9 @@ def open_point_question(
     return {
         "key": "open_" + re.sub(r"[^a-z0-9]", "_", key.lower())[:35],
         "kind": "single_select" if len(choices) >= MIN_CHOICES else "free_text",
-        "prompt": template.format(title=_cut_between_words(title, room)),
+        "prompt": cut_between_words(asked, QUESTION_LENGTH)
+        if asked.strip()
+        else template.format(title=cut_between_words(title, room)),
         "choices": choices if len(choices) >= MIN_CHOICES else [],
         "default_choice_keys": [],
         "open_default": True,
@@ -205,7 +219,7 @@ def _choices(raw: object) -> list[dict[str, Any]]:
             continue
         key = str(entry.get("key") or "")
         whole = " ".join(str(entry.get("label") or "").split())
-        label = _cut_between_words(whole, CHOICE_LENGTH)
+        label = cut_between_words(whole, CHOICE_LENGTH)
         if not _KEY.match(key) or key in seen or key == INTERVIEWEES_KEY or not label:
             continue
         seen.add(key)
@@ -214,7 +228,7 @@ def _choices(raw: object) -> list[dict[str, Any]]:
         if label != whole and not description.startswith(whole):
             # What a label has no room for is what the user picks too: it opens the description.
             description = f"{whole.rstrip('.')}. {description}"
-        description = _cut_between_words(description, DESCRIPTION_LENGTH)
+        description = cut_between_words(description, DESCRIPTION_LENGTH)
         if description:
             choice["description"] = description
         choices.append(choice)
@@ -271,16 +285,28 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
         answer = answers.get(str(question["key"])) or question.get("default_answer") or {}
         text = _answer_words(question, answer)
         if text:
-            lines.append(f"- {question['prompt']} {text}")
+            lines.append(f"- {question['prompt']} {text}{_where(question)}")
     if not lines:
         return ""
     return "\n".join([ANSWERS_HEADING, *lines])
 
 
+def _where(question: Mapping[str, Any]) -> str:
+    """The open point an answer is about, and where it is, for the step that has to fix it."""
+    about = question.get("about")
+    if not about:
+        return ""
+    items = ", ".join(about.get("items") or [])
+    return f" (point {about['key']}" + (f", in {items})" if items else ")")
+
+
 def _answer_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
     # A label that was cut is read with its description, so that no decision is kept half said.
+    # A choice that stands for longer words (`says`) is read as those words.
     labels = {
-        str(choice["key"]): f"{choice['label']} ({choice['description']})"
+        str(choice["key"]): str(choice["says"])
+        if choice.get("says")
+        else f"{choice['label']} ({choice['description']})"
         if str(choice["label"]).endswith("…") and choice.get("description")
         else str(choice["label"])
         for choice in question.get("choices", [])

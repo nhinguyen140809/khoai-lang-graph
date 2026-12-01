@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from datetime import UTC, datetime
 from functools import lru_cache
+from itertools import pairwise
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
@@ -23,6 +24,7 @@ from sqlalchemy.orm import Session, aliased
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering.hand import LIFECYCLE_FIELDS
 from khoailanggraph.agents.requirements_engineering.ports import (
+    AnsweredChange,
     ArtifactRecord,
     ItemRecord,
     LinkRecord,
@@ -47,6 +49,7 @@ from khoailanggraph.features.artifacts.models import (
     ArtifactRevisionRow,
     ArtifactRow,
     ItemRevisionRow,
+    RevisionAnswerRow,
     TraceLinkRow,
 )
 from khoailanggraph.features.projects.models import ProjectKeyCounterRow
@@ -376,6 +379,41 @@ class SqlArtifactSink:
         }
 
     # — artifact side —
+    def record_answers(self, answers: Sequence[AnsweredChange]) -> None:
+        """Keep the words of the user with the last version of each item that this step wrote
+        for them; a run without a step keeps nothing."""
+        if self.run_id is None or self.step_id is None or not answers:
+            return
+        written = {
+            str(key): (item_id, int(version))
+            for key, item_id, version in self.session.execute(
+                select(
+                    ArtifactItemRow.key,
+                    ItemRevisionRow.item_id,
+                    func.max(ItemRevisionRow.version),
+                )
+                .join(ArtifactItemRow, ArtifactItemRow.id == ItemRevisionRow.item_id)
+                .where(ItemRevisionRow.changed_step_id == self.step_id)
+                .group_by(ArtifactItemRow.key, ItemRevisionRow.item_id)
+            )
+        }
+        for answer in answers:
+            for item_key in answer["items"]:
+                if item_key not in written:
+                    continue
+                item_id, version = written[item_key]
+                self.session.merge(
+                    RevisionAnswerRow(
+                        item_id=item_id,
+                        version=version,
+                        run_id=self.run_id,
+                        request_key=answer["request"],
+                        words=answer["words"],
+                        step_id=self.step_id,
+                    )
+                )
+        self.session.flush()
+
     def create_artifact(
         self,
         project_id: str,
@@ -569,7 +607,7 @@ class SqlArtifactSink:
             LinkRecord(link_type=link_type, targets=slot["targets"], quotes=slot["quotes"])
             for link_type, slot in grouped.items()
         ]
-        return ItemRecord(
+        record = ItemRecord(
             item_id=str(entry.id),
             kind=str(entry.kind),
             key=str(entry.key),
@@ -579,6 +617,30 @@ class SqlArtifactSink:
             links=records,
             by_user=self._by_user(entry),
         )
+        if entry.parent_item_id is not None:
+            parent = self.session.get(ArtifactItemRow, entry.parent_item_id)
+            if parent is not None and parent.deleted_at is None:
+                record["parent"] = str(parent.key)
+        # Only the place of a backlog item is an agent's to change, so only it is asked about.
+        if str(entry.kind) == "backlog_item" and self._placed_by_user(entry):
+            record["placed_by_user"] = True
+        return record
+
+    def _placed_by_user(self, entry: ArtifactItemRow) -> bool:
+        """Whether the last change of the item's parent was made by the user, by hand."""
+        revisions = self.session.scalars(
+            select(ItemRevisionRow)
+            .where(ItemRevisionRow.item_id == entry.id)
+            .order_by(ItemRevisionRow.version)
+        ).all()
+        placed = False
+        before: object = None
+        for number, revision in enumerate(revisions):
+            parent = _loads(revision.snapshot_json).get("parent_item_id")
+            if parent != before or (number == 0 and parent is not None):
+                placed = _by_hand(revision)
+            before = parent
+        return placed
 
     def read_item(self, item_id: str) -> ItemRecord:
         entry = self.session.get(ArtifactItemRow, UUID(item_id))
@@ -783,6 +845,56 @@ class SqlArtifactSink:
             key=str(entry.key),
             version=entry.version,
         )
+
+    def set_parent(self, item_id: str, parent_id: str | None) -> ItemRef:
+        entry = self.session.get(ArtifactItemRow, UUID(item_id))
+        if entry is None:
+            msg = f"no item {item_id}"
+            raise KeyError(msg)
+        wanted = None if parent_id is None else UUID(parent_id)
+        ref = ItemRef(
+            item_id=str(entry.id),
+            kind=str(entry.kind),
+            key=str(entry.key),
+            version=entry.version,
+        )
+        if entry.parent_item_id == wanted:
+            return ref
+        artifact = self._artifact_row(str(entry.artifact_id))
+        if wanted is not None:
+            parent = self.session.get(ArtifactItemRow, wanted)
+            if parent is None or parent.artifact_id != entry.artifact_id or wanted == entry.id:
+                msg = f"{entry.key} cannot sit inside {parent_id}"
+                raise ValueError(msg)
+            self._raise(
+                domain_rules.check_parent(str(parent.kind), str(entry.kind), str(artifact.kind))
+            )
+        # The place among its new siblings, counted before it counts as one of them.
+        entry.position = self._next_position(entry.artifact_id, parent_id)
+        entry.parent_item_id = wanted
+        entry.version += 1
+        by = self._origin()
+        origins.write(entry, "updated", by)
+        entry.updated_at = utcnow()
+        self.session.flush()
+        self._write_item_revision(entry, "rework", by)
+        bump_artifact(self.session, artifact, "rework", by)
+        self._touched_artifacts[artifact.id] = None
+        self._touched_items[entry.id] = None
+        self.emit(
+            "artifact_delta",
+            {
+                "artifact_id": str(artifact.id),
+                "delta": None,
+                "version": artifact.version,
+                "item_id": str(entry.id),
+                "item_key": str(entry.key),
+                "change": "item_updated",
+            },
+            step_id=self.step_id,
+        )
+        ref["version"] = entry.version
+        return ref
 
     def mark_item_superseded(self, item_id: str) -> ItemRef:
         entry = self.session.get(ArtifactItemRow, UUID(item_id))
@@ -1271,6 +1383,15 @@ def item_title(row: ArtifactItemRow) -> str:
     return value if isinstance(value, str) and value.strip() else str(row.key)
 
 
+def _whole_of(row: ArtifactItemRow, by_id: Mapping[str, ArtifactItemRow]) -> str | None:
+    """The id of the live item that holds this one as a whole holds a part: its parent, when that
+    is an item of the same kind. A section only orders a document."""
+    if row.parent_item_id is None or row.kind == "section":
+        return None
+    parent = by_id.get(str(row.parent_item_id))
+    return str(parent.id) if parent is not None and parent.kind == row.kind else None
+
+
 async def _graph_of(
     session: AsyncSession, project_id: UUID
 ) -> tuple[traceability.Graph, dict[str, ArtifactItemRow]]:
@@ -1296,6 +1417,7 @@ async def _graph_of(
             version=row.version,
             review_status=str(row.review_status),
             title=item_title(row),
+            part_of=_whole_of(row, by_id),
         )
         for key, row in by_id.items()
     }
@@ -1344,6 +1466,8 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
             )
         ).all()
     )
+    answers = await _answers_of(session, {item_id: str(row.key)})
+    moves = await _moves_of(session, history)
     return [
         schemas.ItemRevision(
             version=entry.version,
@@ -1351,9 +1475,38 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
             changed_by=_origin_view(origins.read(entry, "changed")),
             created_at=entry.created_at,
             content=_loads(entry.snapshot_json or b"{}").get("content", {}),
+            answers=_answer_views(answers.get((str(item_id), entry.version), [])),
+            moved=moves.get(entry.version),
         )
         for entry in history
     ]
+
+
+async def _moves_of(
+    session: AsyncSession, history: Sequence[ItemRevisionRow]
+) -> dict[int, schemas.RevisionMove]:
+    """The versions that put their item under another parent, from the whole history, newest
+    first."""
+    parents = [
+        (entry.version, _loads(entry.snapshot_json or b"{}").get("parent_item_id"))
+        for entry in history
+    ]
+    changed = [
+        (version, before, after)
+        for (version, after), (_older, before) in pairwise(parents)
+        if before != after
+    ]
+    ids = {UUID(parent) for _v, *ends in changed for parent in ends if parent}
+    if not ids:
+        return {}
+    named = await session.execute(
+        select(ArtifactItemRow.id, ArtifactItemRow.key).where(ArtifactItemRow.id.in_(ids))
+    )
+    keys = {str(item): str(key) for item, key in named.all()}
+    return {
+        version: schemas.RevisionMove(from_key=keys.get(str(before)), to_key=keys.get(str(after)))
+        for version, before, after in changed
+    }
 
 
 def _parse_direction(direction: str) -> traceability.Direction:
@@ -1375,12 +1528,10 @@ async def _trace_of(
     depth: int | None,
 ) -> schemas.Trace:
     graph, rows = await _graph_of(session, project_id)
-    nodes, edges = traceability.trace(
-        graph,
-        [start for start in starts if start in graph.nodes],
-        _parse_direction(direction),
-        depth,
-    )
+    known = [start for start in starts if start in graph.nodes]
+    way = _parse_direction(direction)
+    reached, edges = traceability.trace(graph, known, way, depth)
+    nodes, held = traceability.parts(graph, known, way, reached)
     links = {str(link.id): link for link, _s, _t in await _live_links(session, project_id)}
     return schemas.Trace(
         items=[
@@ -1396,6 +1547,7 @@ async def _trace_of(
             for node in nodes
         ],
         links=[link_view(links[edge.id]) for edge in edges],
+        parts=[schemas.TracePart(part_item_id=part, whole_item_id=whole) for part, whole in held],
     )
 
 
@@ -1413,6 +1565,20 @@ async def artifact_revisions(
             .order_by(ArtifactRevisionRow.version.desc())
         )
     ).all()
+    arrived = _answers_by_version(
+        history,
+        await _answers_of(
+            session,
+            {
+                item_id: str(key)
+                for item_id, key in await session.execute(
+                    select(ArtifactItemRow.id, ArtifactItemRow.key).where(
+                        ArtifactItemRow.artifact_id == artifact_id
+                    )
+                )
+            },
+        ),
+    )
     return [
         schemas.ArtifactRevision(
             version=entry.version,
@@ -1420,8 +1586,62 @@ async def artifact_revisions(
             changed_by=_origin_view(origins.read(entry, "changed")),
             created_at=entry.created_at,
             content=_loads(entry.snapshot_json or b"{}").get("content", {}),
+            answers=_answer_views(arrived.get(entry.version, [])),
         )
         for entry in history
+    ]
+
+
+# The words of the user kept with versions of items, by item id and version, each with the key of
+# the item.
+Answers = dict[tuple[str, int], list[tuple[str, RevisionAnswerRow]]]
+
+
+async def _answers_of(session: AsyncSession, keys: Mapping[UUID, str]) -> Answers:
+    """What the user said that led to versions of these items (`keys`: item id to item key)."""
+    found: Answers = {}
+    rows = await session.scalars(
+        select(RevisionAnswerRow)
+        .where(RevisionAnswerRow.item_id.in_(list(keys)))
+        .order_by(RevisionAnswerRow.created_at, RevisionAnswerRow.request_key)
+    )
+    for row in rows:
+        found.setdefault((str(row.item_id), row.version), []).append((keys[row.item_id], row))
+    return found
+
+
+def _answers_by_version(
+    history: Sequence[ArtifactRevisionRow], answers: Answers
+) -> dict[int, list[tuple[str, RevisionAnswerRow]]]:
+    """For each version of an artifact, the words behind the item versions that came in with it:
+    those it holds and the version before it did not. An item it no longer holds, because the
+    step took it away, counts at the first version without it."""
+    found: dict[int, list[tuple[str, RevisionAnswerRow]]] = {}
+    before: dict[str, int] = {}
+    for entry in sorted(history, key=lambda row: row.version):
+        now = {
+            str(item["item_id"]): int(item["version"])
+            for item in _loads(entry.item_versions_json or b"[]")
+        }
+        came = [pair for pair in now.items() if before.get(pair[0]) != pair[1]]
+        came += [(item, version + 1) for item, version in before.items() if item not in now]
+        for pair in came:
+            if pair in answers:
+                found.setdefault(entry.version, []).extend(answers[pair])
+        before = now
+    return found
+
+
+def _answer_views(found: Sequence[tuple[str, RevisionAnswerRow]]) -> list[schemas.RevisionAnswer]:
+    """One entry for each thing the user said, with the keys of the items it changed."""
+    said: dict[tuple[str, str], tuple[RevisionAnswerRow, set[str]]] = {}
+    for item_key, row in found:
+        said.setdefault((str(row.run_id), row.request_key), (row, set()))[1].add(item_key)
+    return [
+        schemas.RevisionAnswer(
+            run_id=str(row.run_id), request=row.request_key, words=row.words, items=sorted(keys)
+        )
+        for row, keys in said.values()
     ]
 
 

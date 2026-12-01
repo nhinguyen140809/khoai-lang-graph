@@ -18,6 +18,22 @@ const changeReasons = [
 
 export type ChangeReason = (typeof changeReasons)[number]
 
+/** Something the user asked or decided that led to a version, with the keys of the items. */
+const revisionAnswerSchema = z.object({
+  run_id: z.string(),
+  request: z.string(),
+  words: z.string(),
+  items: z.array(z.string()),
+})
+
+/** That a version put an item under another parent, by the keys of the two; null is no parent. */
+const revisionMoveSchema = z.object({
+  from_key: z.string().nullable(),
+  to_key: z.string().nullable(),
+})
+
+export type RevisionMove = z.infer<typeof revisionMoveSchema>
+
 /** One version of an artifact or of an item. */
 export const revisionSchema = z.object({
   version: z.number().int(),
@@ -26,6 +42,10 @@ export const revisionSchema = z.object({
   created_at: z.iso.datetime(),
   /** The content at this version, to compare it with the next one. */
   content: contentValuesSchema,
+  /** What the user said that led to this version; left out or empty when nothing is kept. */
+  answers: z.array(revisionAnswerSchema).optional(),
+  /** Of an item, set when its parent is not the one of the version before. */
+  moved: revisionMoveSchema.nullable().optional(),
 })
 
 export type Revision = z.infer<typeof revisionSchema>

@@ -83,6 +83,14 @@ def test_checkpoint_options_route_and_default_exactly_once() -> None:
             assert node["options"] == [], node_id
             leaving = [edge for edge in wf.edges() if edge["source"] == node_id]
             assert all(edge["option"] is None for edge in leaving), node_id
+            if "revises" in node:
+                # After the last check: to a step that fixes what the user answered, or the end.
+                assert {str(edge["target"]) for edge in leaving} == {
+                    "requirement_engineer",
+                    "backlog_manager",
+                    "__end__",
+                }, node_id
+                continue
             assert 1 <= len(leaving) <= 3, node_id
             if len(leaving) == 3:
                 targets = {str(edge["target"]) for edge in leaving}

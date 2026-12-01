@@ -3,7 +3,7 @@ import type { ThumbnailLook } from '@/shared/components/thumbnail'
 
 import type { FolderThumbnail } from './folder-thumbnails.types'
 import type { KindView, OutlineNode } from './outline.types'
-import { isBranch } from './outline-path.utils'
+import { isBranch, rowsUnder } from './outline-path.utils'
 
 /** The title of the thumbnail of the page of a document, which holds its own text. */
 export const overviewTitle = 'Overview'
@@ -26,6 +26,7 @@ export function folderThumbnails(
       const schema = kinds.get(node.item.kind)?.schema
       const look: ThumbnailLook =
         schema !== undefined && mediaOf(schema) === 'diagram' ? 'diagram' : 'text'
+      // The items that an item holds follow it, in the same place.
       return [
         {
           id: node.id,
@@ -39,6 +40,7 @@ export function folderThumbnails(
           seed: node.item.kind,
           target: { type: 'item', item: node.item },
         },
+        ...folderThumbnails(rowsUnder(node), kinds),
       ]
     }
     if (folderThumbnails(node.children, kinds).length === 0) return []

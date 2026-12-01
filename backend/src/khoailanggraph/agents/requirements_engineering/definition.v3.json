@@ -354,6 +354,21 @@
       "agent_role": "validator"
     },
     {
+      "id": "ask_open_issues",
+      "kind": "checkpoint",
+      "purpose": "ask",
+      "label": "ask_open_issues",
+      "title": "Fix what the final check found",
+      "stage": "validation",
+      "prompt": "The final check left points open. Say how each one should be fixed; those you leave empty stay open, and with everything empty the run ends.",
+      "review_artifact_kinds": [],
+      "allow_edits": false,
+      "options": [],
+      "questions": [],
+      "agent_questions": false,
+      "revises": "checkpoint_spec"
+    },
+    {
       "id": "__end__",
       "kind": "end",
       "label": "END"
@@ -402,7 +417,11 @@
     { "source": "checkpoint_spec", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
     { "source": "backlog_manager", "target": "validator", "label": null, "conditional": false, "option": null },
     { "source": "validator", "target": "__end__", "label": "pass", "conditional": true, "option": null },
-    { "source": "validator", "target": "backlog_manager", "label": "backlog to fix", "conditional": true, "option": null }
+    { "source": "validator", "target": "backlog_manager", "label": "backlog to fix", "conditional": true, "option": null },
+    { "source": "validator", "target": "ask_open_issues", "label": "open points", "conditional": true, "option": null },
+    { "source": "ask_open_issues", "target": "requirement_engineer", "label": "fix the specification", "conditional": true, "option": null },
+    { "source": "ask_open_issues", "target": "backlog_manager", "label": "fix the backlog", "conditional": true, "option": null },
+    { "source": "ask_open_issues", "target": "__end__", "label": "leave them open", "conditional": true, "option": null }
   ],
   "artifact_kinds": [
     {

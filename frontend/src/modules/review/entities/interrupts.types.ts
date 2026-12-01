@@ -21,9 +21,28 @@ export const questionSources = ['definition', 'agent'] as const
 
 export type QuestionSource = (typeof questionSources)[number]
 
+/** An open issue that a question asks about: what is wrong, where, and the fix suggested for it. */
+export const openPointSchema = z.object({
+  /** The key of the issue item. */
+  key: z.string(),
+  /** Null for an issue of the analysis, which has no category. */
+  category: z.string().nullable(),
+  /** Null for an issue that is not weighed, such as an unclear point of the analysis. */
+  severity: z.enum(['low', 'medium', 'high']).nullable(),
+  title: z.string(),
+  description: z.string(),
+  suggestion: z.string().nullable(),
+  /** The keys of the items the issue is in. */
+  items: z.array(z.string()),
+})
+
+export type OpenPoint = z.infer<typeof openPointSchema>
+
 /** A question of an interrupt: a question of a checkpoint, with who asks it. */
 export const interruptQuestionSchema = checkpointQuestionSchema.extend({
   source: z.enum(questionSources),
+  /** The open issue the question is about; such questions are listed together. */
+  about: openPointSchema.optional(),
 })
 
 export type InterruptQuestion = z.infer<typeof interruptQuestionSchema>

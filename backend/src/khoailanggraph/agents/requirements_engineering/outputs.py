@@ -194,8 +194,9 @@ class ReviewQuestionOutput(_Output):
         default=None,
         description=(
             "When the answer settles an ambiguity or a conflict of the analysis: its key, or the "
-            "ref you gave it in this response. The server closes it with the answer. Null "
-            "otherwise."
+            "ref you gave it in this response. The server closes it with the answer. A question "
+            "that fixes an open point of a check or a request of the user names its key or id. "
+            "Null otherwise."
         ),
     )
 
@@ -1199,8 +1200,8 @@ class EngineerOutput(_Narrated):
     answers: list[IssueAnswerDraft] = Field(
         default_factory=list,
         description=(
-            "On a rework after a validation: one entry for every issue of the directive, by key. "
-            "Empty on any other pass."
+            "On a rework after a check, or of points the user chose: one entry for every issue "
+            "of the directive, by key. Empty on any other pass."
         ),
     )
 
@@ -1224,6 +1225,14 @@ class NewBacklogItem(_Output):
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
     supersedes: list[str] = Field(default_factory=list)
+    epic: str | None = Field(
+        default=None,
+        description=(
+            "For a user story: the key or the ref of the epic it belongs to. Null for a story "
+            "that belongs to none, which leaves a story of the backlog where it is; `none` takes "
+            "it out of its epic. Null for an epic."
+        ),
+    )
 
 
 class BacklogWithdrawalDraft(_Output):
@@ -1282,6 +1291,35 @@ class BacklogOutput(_Narrated):
     )
 
 
+class PointChoiceDraft(_Output):
+    """An answer the user can pick to a point that waits for their decision."""
+
+    text: str = Field(
+        description=(
+            "A whole decision the user can pick, in the output language, such as "
+            '"Three ratings are needed".'
+        )
+    )
+    effect: Literal["change", "accept"] = Field(
+        default="change",
+        description=(
+            "`change` when picking it asks for the documents to be changed so that the pass "
+            "condition holds. `accept` when picking it keeps the documents as they are, such as "
+            "leaving a number to be measured later: the point is then closed."
+        ),
+    )
+    needs: str | None = Field(
+        default=None,
+        description=(
+            "For a `change` that cannot be carried out without something only the user knows (a "
+            "number, a name): what they have to type, in the output language, such as "
+            '"the largest number of taps for one order". The choice then has a box to type it '
+            "in, and cannot be picked until it is filled. Null when `text` already says the whole "
+            "decision: never a confirmation, a repetition, or a note that nothing is to be typed."
+        ),
+    )
+
+
 class ValidationIssueDraft(_Output):
     ref: str
     title: ItemTitle
@@ -1297,12 +1335,44 @@ class ValidationIssueDraft(_Output):
             "still there; null for a problem this pass finds first."
         ),
     )
+    pass_condition: str = Field(
+        default="",
+        description=(
+            "One sentence, in the output language, that says what has to be true in the documents "
+            "for this issue to be closed, such as it can be checked by reading them. Every "
+            "`change` choice of the user must be able to make it true. For an issue of the last "
+            "pass that already has one, repeat it unchanged."
+        ),
+    )
+    user_choices: list[PointChoiceDraft] = Field(
+        default_factory=list,
+        description=(
+            "Only when the fix is a decision that only the user can make: two to four concrete "
+            "answers they can pick from, your recommendation first. A choice that needs a value "
+            "from the user says so in `needs`, never in its words alone. Empty otherwise."
+        ),
+    )
+
+    @field_validator("user_choices", mode="before")
+    @classmethod
+    def _plain_choices(cls, given: object) -> object:
+        """A choice given as its words alone asks for a change."""
+        if not isinstance(given, list):
+            return given
+        return [{"text": entry} if isinstance(entry, str) else entry for entry in given]
 
 
 class PreviousIssueVerdict(_Output):
     issue: str = Field(description="The key of an issue of the last pass, such as VAL-003.")
     status: Literal["fixed", "still_open"]
     note: str = Field(description="One sentence, in the output language, that says why.")
+    quote: str | None = Field(
+        default=None,
+        description=(
+            "For `still_open`: words copied exactly from the documents as they are now that show "
+            "the problem. Null for `fixed`."
+        ),
+    )
 
 
 class ValidationCheckDraft(_Output):

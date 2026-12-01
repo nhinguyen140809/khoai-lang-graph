@@ -106,16 +106,26 @@ def route_after_spec(state: REState) -> str:
 
 
 def route_after_validator(state: REState) -> str:
-    """`validator → {__end__, backlog_manager}`: what the backlog manager can fix goes back to it;
-    a specification the user approved is never written again without them, so anything else ends
-    the run with the issues of the report open."""
+    """`validator → {__end__, backlog_manager, ask_open_issues}`: what the backlog manager can
+    fix goes back to it. A specification the user approved is never written again without them, so
+    for what else is open the user is asked, or, in a run that asks nothing, the run ends."""
     if route_error(state):
         return route_error(state)
     if state.get("status") == "succeeded":
         return END
-    verdict = str(state.get("response_validator_status", ""))
-    if verdict == "fail":
-        return "backlog_manager"
+    if str(state.get("response_validator_status", "")) != "fail":
+        return END
+    return "backlog_manager" if state.get("repairing") == "backlog" else "ask_open_issues"
+
+
+def route_after_open_issues(state: REState) -> str:
+    """`ask_open_issues → {requirement_engineer, backlog_manager, __end__}`: the step that fixes
+    what the user answered; the end when they left every point as it is."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] == "ask_open_issues":
+            return str(outcome.get("revise") or "") or END
     return END
 
 
@@ -230,6 +240,7 @@ CHECKPOINT_ROUTES = {
     "checkpoint_personas": route_after_personas,
     "checkpoint_analysis": route_after_analysis,
     "checkpoint_spec": route_after_spec,
+    "ask_open_issues": route_after_open_issues,
 }
 
 

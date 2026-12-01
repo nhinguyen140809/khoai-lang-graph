@@ -37,6 +37,8 @@ def prompt_view(item: ItemRecord) -> dict[str, Any]:
     """One item in prompt-view form: key, content, outgoing links."""
     view: dict[str, Any] = {"key": item["key"]}
     view.update(_ordered_content(item["kind"], dict(item["content"])))
+    if item["kind"] == "backlog_item" and item.get("parent"):
+        view["epic"] = item["parent"]
     for link in item["links"]:
         view.setdefault(link["link_type"], link["targets"])
     return view

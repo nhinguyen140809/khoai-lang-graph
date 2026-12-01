@@ -131,7 +131,10 @@ async def test_the_review_starts_with_the_count_of_the_open_issues(
     ]
     still = sum(issue["status"] == "open" for issue in issues)
     assert still >= 1
-    expected = "Still open: 0 unclear point(s) and 1 conflict(s). Please look at what I found."
+    expected = (
+        "Still open: 0 unclear point(s) and 1 conflict(s). 2 assumption(s) of the analysis are "
+        "not confirmed. Please look at what I found."
+    )
     assert review["prompt"] == expected
 
 

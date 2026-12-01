@@ -50,6 +50,16 @@ class CheckpointOutcome(TypedDict):
     changed: NotRequired[bool]
     # The issues of the analysis whose questions the user left to the interviewees.
     to_interviews: NotRequired[list[str]]
+    # The open points that the user said something about.
+    points: NotRequired[list[str]]
+    # After the last check: the step that fixes what the user answered, empty when nothing.
+    revise: NotRequired[str]
+    # The lines of the answers that keep something as it is, so that no step has to act on them.
+    no_change: NotRequired[list[str]]
+    # The lines of the answers that ask a change no open point is about, in the user's own words.
+    own: NotRequired[list[str]]
+    # Each thing the user typed at this checkpoint, whole: the feedback and the written answers.
+    typed: NotRequired[list[str]]
 
 
 class REState(TypedDict):
@@ -119,6 +129,55 @@ class REState(TypedDict):
     # For each issue of the analysis that an answer of the user settles, by key: the question
     # with the answer.
     settled_issues: dict[str, str]
+    # The issues of the check that the user left as they are, by key, each with its title and the
+    # items it is about: no repair that runs by itself takes them.
+    left_points: dict[str, dict[str, Any]]
+    # The issues of the check that the user said are none, kept the same way.
+    dismissed_points: dict[str, dict[str, Any]]
+    # For an open issue of the check, by key: the answers the user can pick from, when it waits
+    # for a decision of theirs, each with its words (`text`), whether picking it changes the
+    # documents or accepts them (`effect`), and what the user has to type (`needs`).
+    point_choices: dict[str, list[Any]]
+    # For an open issue of the check, by key: what has to be true for it to be closed, as the
+    # check that found it said, held to by the later ones.
+    pass_conditions: dict[str, str]
+    # For an open issue of the check, by key: how many times the user asked for it to be changed.
+    answered_points: dict[str, int]
+    # For an issue the user answered and the check finds still open, by key: what is missing.
+    missing_notes: dict[str, str]
+    # For an issue the user answered with a value they typed, by key: the numbers of the value
+    # and those each flagged item held then, so that the code knows when it is written.
+    awaited_values: dict[str, dict[str, Any]]
+    # For an open issue of the check, by key: what each item it flags said when it was last
+    # described, as a fingerprint of its words.
+    described_as: dict[str, dict[str, str]]
+    # The open issues whose items changed since and that the last pass did not describe again,
+    # by key, with those items.
+    stale_points: dict[str, list[str]]
+    # The items of the specification, its frame included, and of the backlog as the last check
+    # read them, each as a fingerprint: empty before the first check. What differs from it is what
+    # the next check verifies.
+    checked_spec: dict[str, str]
+    checked_backlog: dict[str, str]
+    # The user asked for the whole specification to be checked again, and whether they were
+    # offered that since the last check.
+    full_recheck: bool
+    recheck_offered: bool
+    # The open issues of the last report that block nothing, by key.
+    remarks: list[str]
+    # The remarks among them that no repair takes by itself: found after the full review, or
+    # accepted by the user.
+    quiet_points: list[str]
+    # For an open issue of the check, by key: how many repairs aimed at it have left it open.
+    fix_rounds: dict[str, int]
+    # The open issues that the repair now under way is aimed at.
+    targeted_points: list[str]
+    # The issues the user approved the specification with, kept as the left ones are.
+    accepted_points: dict[str, dict[str, Any]]
+    # For an open issue that stands for requests of the user, by key: the ids of those requests.
+    request_points: dict[str, list[str]]
+    # The ids of the requests of the user that a check has verified.
+    checked_requests: list[str]
     # After the interviewees changed and interviews had been held: the keys of the ones the next
     # round asks, so that those who stay are not asked the same again. A key of no one ("-") when
     # the round has nobody new to ask. Empty on any other round.
@@ -181,6 +240,26 @@ def make_initial_state(
         asked_again=[],
         read_messages=[],
         settled_issues={},
+        left_points={},
+        dismissed_points={},
+        point_choices={},
+        pass_conditions={},
+        answered_points={},
+        missing_notes={},
+        awaited_values={},
+        described_as={},
+        stale_points={},
+        checked_spec={},
+        checked_backlog={},
+        full_recheck=False,
+        recheck_offered=False,
+        remarks=[],
+        quiet_points=[],
+        fix_rounds={},
+        targeted_points=[],
+        accepted_points={},
+        request_points={},
+        checked_requests=[],
         interview_only=[],
         research_scale={},
         scale_in_settings=False,

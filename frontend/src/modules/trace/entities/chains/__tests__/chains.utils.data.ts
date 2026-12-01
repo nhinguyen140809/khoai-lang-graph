@@ -50,6 +50,7 @@ export const chainTrace: Trace = {
     link('l4', 'raw', 'message', 'evidenced_by'),
     link('l5', 'spec', 'analyzed', 'concerns'),
   ],
+  parts: [],
 }
 
 /** A loop: the analyzed requirement is based on itself through the raw one. */
@@ -72,6 +73,7 @@ export const quotesTrace: Trace = {
       target_quote: 'I ask seniors',
     },
   ],
+  parts: [],
 }
 
 /** One link is out of date: its target moved on; the source of it is the out of date item. */
@@ -87,4 +89,5 @@ export const outOfDateTrace: Trace = {
     link('l2', 'other', 'gone', 'derived_from'),
     link('l3', 'other', 'analyzed', 'derived_from', 2),
   ],
+  parts: [],
 }

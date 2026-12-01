@@ -261,7 +261,7 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 23
+    assert len(node_ids) == 24
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
@@ -282,7 +282,7 @@ def test_get_graph_topology_matches_definition() -> None:
     application_edges = {
         pair
         for pair in edges
-        if not (pair[1] == "__end__" and pair[0] != "validator")
+        if not (pair[1] == "__end__" and pair not in definition_pairs)
         and not (pair[0] == "__start__" and pair not in definition_pairs)
     }
     assert application_edges == definition_pairs

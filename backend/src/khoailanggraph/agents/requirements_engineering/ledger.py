@@ -8,6 +8,7 @@ holds stays open: the next pass of the step is asked again, and the end of the r
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -33,6 +34,18 @@ class Unmet:
 # The engineer's action for a request that is about the backlog: the request waits for its step.
 FOR_BACKLOG = "for_backlog"
 _NOTE_LENGTH = 90
+# How the line of an answer to an open point ends (`review.describe_answers`).
+_POINT = re.compile(r"\(point ([A-Z]+-\d+)(?:, in ([^()]*))?\)$")
+
+
+def point_of(text: str) -> tuple[str, frozenset[str]] | None:
+    """The open point that a request answers, with the items the point is about; None for any
+    other request."""
+    found = _POINT.search(text)
+    if found is None:
+        return None
+    items = (item.strip() for item in (found.group(2) or "").split(","))
+    return found.group(1), frozenset(filter(None, items))
 
 
 @dataclass(frozen=True)
@@ -45,6 +58,9 @@ class Request:
     keys: tuple[str, ...] = ()
     # The step that answers it.
     step: str = ENGINEER
+    # A change the user asked for in their own words, not an answer to a point or a question: the
+    # checks verify it and list it as a point while it is not done.
+    own: bool = False
 
 
 def _step_of(outcome: Mapping[str, Any]) -> str | None:
@@ -65,6 +81,9 @@ def _step_of(outcome: Mapping[str, Any]) -> str | None:
         "ask_analysis": ANALYST if changed else None,
         "checkpoint_analysis": ENGINEER if option == "accept" else ANALYST,
         "ask_spec": ENGINEER if changed else None,
+        # The step that fixes what the user answered about the open issues; none when they left
+        # them all.
+        "ask_open_issues": str(outcome.get("revise") or "") or None,
         # What is said while approving the specification is for what comes next.
         "checkpoint_spec": BACKLOG if option == "ok" else ENGINEER,
     }.get(node)
@@ -78,22 +97,26 @@ def requests_of(
     question, oldest first within the messages and within the checkpoints."""
     found: list[Request] = []
 
-    def add(key: str, text: str, step: str) -> None:
+    def add(key: str, text: str, step: str, *, own: bool = False) -> None:
         said = " ".join(text.split())
         if said:
-            found.append(Request(key, said, (key,), step))
+            found.append(Request(key, said, (key,), step, own))
 
     for number, (target, instruction) in enumerate(messages, start=1):
         # What the interviews are asked to find out, the analyst reports.
-        add(f"M-{number}", instruction, ANALYST if target == "interviewer" else target)
+        add(f"M-{number}", instruction, ANALYST if target == "interviewer" else target, own=True)
     for number, outcome in enumerate(outcomes, start=1):
         step = None if outcome.get("automatic") else _step_of(outcome)
         if step is None:
             continue
         written, _, answers = str(outcome.get("feedback") or "").partition(review.ANSWERS_HEADING)
-        add(f"R-{number}", written, step)
+        add(f"R-{number}", written, step, own=True)
+        # An answer that keeps something as it is asks no step for work.
+        no_change = set(outcome.get("no_change") or [])
+        own = set(outcome.get("own") or [])
         for line_number, line in enumerate(answers.strip().splitlines(), start=1):
-            add(f"A-{number}-{line_number}", line.removeprefix("- "), step)
+            if line not in no_change:
+                add(f"A-{number}-{line_number}", line.removeprefix("- "), step, own=line in own)
     return found
 
 
@@ -112,7 +135,8 @@ def open_requests(
         about = (step, entry.text.casefold())
         before = waiting.get(about)
         keys = (*before.keys, entry.key) if before else (entry.key,)
-        waiting[about] = Request(before.key if before else entry.key, entry.text, keys, step)
+        own = entry.own or (before is not None and before.own)
+        waiting[about] = Request(before.key if before else entry.key, entry.text, keys, step, own)
     return list(waiting.values())
 
 
@@ -168,18 +192,19 @@ def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows o
             continue
         items = {str(item) for item in answer.items}
         why = " ".join(str(answer.note).split())
+        action = _what_was_done(answer, request, changed, frame_changed)
         known = unmet or {}
         lacking = next((known[key] for key in request.keys or (request.key,) if key in known), None)
-        if lacking is not None and answer.action in lacking.refutes:
+        if lacking is not None and action in lacking.refutes:
             notes.append(f'Still open, {lacking.missing}: "{about}".')
             continue
-        if answer.action == "applied":
+        if action == "applied":
             holds = bool(items & set(changed)) or (answer.frame and frame_changed)
             said, failed = "Applied", "said to be applied, but nothing it names changed"
-        elif answer.action == "already_met":
+        elif action == "already_met":
             holds = answer.frame or (bool(items) and items <= set(standing))
             said, failed = "Already met", "said to be met, but it names nothing that stands"
-        elif answer.action == FOR_BACKLOG:
+        elif action == FOR_BACKLOG:
             holds = bool(why)
             said, failed = "Passed to the backlog", "passed on with no reason"
         else:
@@ -189,9 +214,42 @@ def judge(  # noqa: PLR0913 - the answers, the requests and what the run knows o
             notes.append(f'Still open, {failed}: "{about}".')
             continue
         for key in request.keys or (request.key,):
-            settled[key] = {"action": str(answer.action), "note": why}
+            settled[key] = {"action": action, "note": why}
         notes.append(f'{said}: "{about}". {why}'.rstrip())
     return settled, notes
+
+
+def _what_was_done(
+    answer: Any, request: Request, changed: Collection[str], frame_changed: bool
+) -> str:
+    """The action of an answer as the facts of the pass have it: an answer to a point that says
+    the point was met already, although the pass changed an item the point is about, or the frame,
+    carried the answer out, and the history of that change has to say whose words led to it."""
+    action = str(answer.action)
+    point = point_of(request.text)
+    if action != "already_met" or point is None:
+        return action
+    written = {str(item) for item in answer.items} & point[1] & set(changed)
+    return "applied" if written or (answer.frame and frame_changed) else action
+
+
+def changes_made(
+    answers: Iterable[Any],
+    open_requests: Sequence[Request],
+    settled: Mapping[str, Mapping[str, str]],
+    changed: Collection[str],
+) -> list[tuple[Request, list[str]]]:
+    """For each request that this pass settled with a change, the names of what it changed: of the
+    items the answer names, those the pass did change."""
+    given = {str(answer.request): answer for answer in answers}
+    found = []
+    for request in open_requests:
+        if settled.get(request.key, {}).get("action") != "applied":
+            continue
+        items = sorted({str(item) for item in given[request.key].items} & set(changed))
+        if items:
+            found.append((request, items))
+    return found
 
 
 def _short(text: str) -> str:
@@ -204,9 +262,11 @@ __all__ = [
     "FOR_BACKLOG",
     "Request",
     "Unmet",
+    "changes_made",
     "claimed",
     "judge",
     "listing",
     "open_requests",
+    "point_of",
     "requests_of",
 ]

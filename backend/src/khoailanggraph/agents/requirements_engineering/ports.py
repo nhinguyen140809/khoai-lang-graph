@@ -37,6 +37,14 @@ class StaleItemError(Exception):
     """
 
 
+class AnsweredChange(TypedDict):
+    """Words of the user that a node carried out, with the keys of the items it changed for them."""
+
+    request: str
+    words: str
+    items: list[str]
+
+
 class LinkRecord(TypedDict):
     """One outgoing trace link of an item, in prompt-view form."""
 
@@ -59,6 +67,10 @@ class ItemRecord(TypedDict):
     links: list[LinkRecord]
     # `added` for an item the user wrote, `edited` while their last edit of it stands.
     by_user: NotRequired[str]
+    # The key of the item this one sits in, such as the epic of a user story.
+    parent: NotRequired[str]
+    # The user put it where it is, in that item or out of every one: no agent moves it.
+    placed_by_user: NotRequired[bool]
 
 
 class ArtifactRecord(TypedDict):
@@ -115,6 +127,11 @@ class ArtifactSink(Protocol):
     def add_report(self, content: str) -> None:
         """The report of the node, for the user: a message of the chat that refers to the
         artifacts and the items the node wrote."""
+        ...
+
+    def record_answers(self, answers: Sequence[AnsweredChange]) -> None:
+        """Keep which words of the user led to which of the versions the node wrote, for the
+        history of those items. An item that the node did not write is left out."""
         ...
 
     def create_artifact(
@@ -175,6 +192,11 @@ class ArtifactSink(Protocol):
 
     def mark_item_superseded(self, item_id: str) -> ItemRef:
         """Flip an item's review status to superseded (a rework replacement)."""
+        ...
+
+    def set_parent(self, item_id: str, parent_id: str | None) -> ItemRef:
+        """Put an item inside another one, such as a story in its epic, or at the top level with
+        None: a new version, credited to the agent. Nothing changes when it is there already."""
         ...
 
     def update_item_content(

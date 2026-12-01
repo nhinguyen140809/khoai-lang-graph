@@ -26,10 +26,19 @@ export const traceItemSchema = z.object({
 
 export type TraceItem = z.infer<typeof traceItemSchema>
 
-/** The items that a trace reaches, and the current links between them. */
+/** An item of a trace that another one holds, as an epic holds a user story; it is no trace link. */
+export const tracePartSchema = z.object({
+  part_item_id: z.string(),
+  whole_item_id: z.string(),
+})
+
+export type TracePart = z.infer<typeof tracePartSchema>
+
+/** The items that a trace reaches, the current links between them, and which are parts of others. */
 export const traceSchema = z.object({
   items: z.array(traceItemSchema),
   links: z.array(traceLinkSchema),
+  parts: z.array(tracePartSchema),
 })
 
 export type Trace = z.infer<typeof traceSchema>

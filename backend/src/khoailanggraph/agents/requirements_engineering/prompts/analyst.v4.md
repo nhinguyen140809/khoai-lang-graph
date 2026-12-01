@@ -104,7 +104,7 @@ Turn what the stakeholders said into a requirements analysis: raw requirements, 
 - `interpretations` of an ambiguity issue: the different readings of the wording, one in each entry, so that the user can settle it by choosing one.
 - `resolution_strategy` of a conflict that you resolve: how it was settled, one of the values the field lists. Null while it is open.
 - `requests`: one entry for each request of the user that the directive lists by id: `request`, `action`, `items`, `frame` and a `note` of one sentence. Empty when it lists none.
-- `review`: the prompt, the suggested feedback and the questions of the review that follows this step. Leave it out when it has nothing to add to the usual question.
+- `review`: the prompt, the suggested feedback and the questions of the review that follows this step. Leave it out when it has nothing to add to the usual question. An assumption is not an open point: when the prompt speaks of one, call it an assumption and say what you assumed. The server lists the open points and the assumptions itself.
 - `report`: one to three sentences to the user about what this analysis did and what it found; the server turns them into a message of the chat.
 - `summary`: one or two sentences about what the analysis says, for the top of the artifact; describe the content, not what you did, which is the `report`. Leave it out when you only change a few items of an existing one.
 - New items have a `ref` unique in this response, such as `R1` or `A3`.

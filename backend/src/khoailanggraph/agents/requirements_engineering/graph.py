@@ -28,6 +28,7 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
     analyst_node,
     ask_analysis,
     ask_message,
+    ask_open_issues,
     ask_personas,
     ask_spec,
     backlog_manager_node,
@@ -109,11 +110,13 @@ def build_re_graph(
     builder.add_node("validator", validator_node)
     builder.add_node("intent_router", intent_router_node)
     builder.add_node("ask_message", ask_message)
+    builder.add_node("ask_open_issues", ask_open_issues)
 
     builder.add_conditional_edges(
         START,
         routing.route_start,
-        [name for name in NODE_NAMES if name not in {"__start__", "__end__"}],
+        # A resumed walk whose answers ask for nothing more starts at the end.
+        [*(name for name in NODE_NAMES if name not in {"__start__", "__end__"}), END],
     )
     builder.add_conditional_edges(
         "intent_router",
@@ -191,6 +194,11 @@ def build_re_graph(
     builder.add_conditional_edges(
         "validator",
         routing.route_after_validator,
-        [END, "backlog_manager"],
+        [END, "backlog_manager", "ask_open_issues"],
+    )
+    builder.add_conditional_edges(
+        "ask_open_issues",
+        routing.route_after_open_issues,
+        ["requirement_engineer", "backlog_manager", END],
     )
     return builder.compile(checkpointer=checkpointer)

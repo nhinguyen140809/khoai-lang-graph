@@ -391,7 +391,9 @@ async def test_what_the_user_decided_holds_in_the_runs_that_follow(
     await _resume(client, run["id"], review, option="ok", feedback="The product stays free.")
     while (await client.get(f"{API}/runs/{run['id']}")).json()["status"] == "interrupted":
         review = await _pending(client, run["id"])
-        assert (await _resume(client, run["id"], review, option="ok")).status_code == 202
+        # The questions about what the last check left open have no option: leave them empty.
+        body = {"option": "ok"} if review["options"] else {}
+        assert (await _resume(client, run["id"], review, **body)).status_code == 202
     model.directives.clear()
     model.decisions.clear()
 

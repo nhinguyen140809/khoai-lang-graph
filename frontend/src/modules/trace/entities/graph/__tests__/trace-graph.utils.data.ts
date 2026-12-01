@@ -47,9 +47,11 @@ export function traceLink(
 export function traceWith({
   items = [],
   links = [],
+  parts = [],
 }: {
   items?: TraceItem[]
   links?: TraceLink[]
+  parts?: Trace['parts']
 } = {}): Trace {
-  return { items, links }
+  return { items, links, parts }
 }

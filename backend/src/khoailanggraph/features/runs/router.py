@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
+from khoailanggraph.agents.requirements_engineering import points
 from khoailanggraph.api import deps, idempotency
 from khoailanggraph.api.errors import ApiError
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
@@ -545,7 +546,9 @@ async def resume_run(
     questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
     problems = [
-        *resume_rules.option_problems(options, body.option, body.feedback),
+        *resume_rules.option_problems(
+            options, body.option, body.feedback, len(points.changes(questions, body.answers))
+        ),
         *resume_rules.answer_problems(questions, body.answers),
         *item_problems,
     ]

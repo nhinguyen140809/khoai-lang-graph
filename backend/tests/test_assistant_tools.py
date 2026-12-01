@@ -12,7 +12,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
@@ -269,6 +269,47 @@ async def test_open_issues_reads_the_open_findings_only(
     assert "VLI-001" in text
     assert "VLI-002" not in text, "a fixed finding is not open"
     assert "high" in text
+
+
+async def test_open_issues_leaves_out_an_issue_that_a_newer_one_replaced(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    """A check that writes a problem again keeps the earlier issue open, so a run showed eight
+    open issues where one was left."""
+    session, project, user = seeded
+    newer = await session.scalar(select(ArtifactItemRow).where(ArtifactItemRow.key == "VLI-001"))
+    assert newer is not None
+    earlier = [
+        ArtifactItemRow(
+            artifact_id=newer.artifact_id,
+            project_id=project.id,
+            kind="validation_issue",
+            key=key,
+            content_json=json.dumps({"title": "Said before", "status": "open"}).encode("utf-8"),
+            version=1,
+            review_status=review_status,
+        )
+        for key, review_status in (("VLI-003", "draft"), ("VLI-004", "superseded"))
+    ]
+    session.add_all(earlier)
+    await session.flush()
+    session.add(
+        TraceLinkRow(
+            project_id=project.id,
+            link_type="supersedes",
+            source_item_id=newer.id,
+            target_item_id=earlier[0].id,
+            target_version=1,
+        )
+    )
+    await session.commit()
+
+    text = await _tool(session, project, user, "open_issues")
+
+    assert "1 open:" in text
+    assert "VLI-001" in text
+    assert "VLI-003" not in text
+    assert "VLI-004" not in text
 
 
 async def test_latest_run_explains_the_failure(

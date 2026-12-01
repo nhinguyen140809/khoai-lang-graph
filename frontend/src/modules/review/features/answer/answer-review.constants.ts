@@ -27,6 +27,16 @@ export const answerReviewMessages = {
   chooseOption: 'Choose an option.',
   agentAsks: 'The agents also ask:',
   recommended: '(Recommended)',
+  openPoints: (count: number) => `Open points (${String(count)})`,
+  openPointsHint: 'Say how to fix the ones you want changed. A point you leave empty stays open.',
+  clearPoint: 'Clear',
+  clearPointOf: (title: string) => `Clear the answer about "${title}"`,
+  clearNotes: 'Clear the notes',
+  notesGo: (count: number) =>
+    `You wrote notes on ${String(count)} open point(s). Choose an option that asks for changes to send them.`,
+  notesNotSent: (count: number) =>
+    `You wrote notes on ${String(count)} open point(s), and approving does not send them. Choose an option that asks for changes, or clear the notes.`,
+  incompleteElsewhere: (problem: string) => `An answer on another step is not complete. ${problem}`,
   moreAbout: 'More about your choice for',
 } as const
 

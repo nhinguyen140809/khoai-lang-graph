@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, cast
 from unittest.mock import patch
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents.requirements_engineering import nodes, review
+from khoailanggraph.agents.requirements_engineering import nodes, review, rounds
 from khoailanggraph.agents.requirements_engineering import validation as checks
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.outputs import ValidatorOutput
@@ -242,12 +242,13 @@ def test_the_decision_layer_cannot_pass_a_report_with_a_high_issue() -> None:
 
 
 def test_a_low_remark_alone_does_not_fail_a_report_the_model_passes() -> None:
-    draft = _draft("pass", "low")
-    rows = [{"check": "x", "result": "passed", "note": ""}]
-    assert nodes._final_status(draft, draft.issues, rows) == "pass"
-    assert nodes._final_status(_draft("pass", "medium"), _draft("pass", "medium").issues, rows) == (
-        "fail"
-    )
+    """The verdict follows the points that block, not the word of the model."""
+    full = rounds.Look(final=False, full_spec=True, full_backlog=False)
+
+    assert not rounds.blocks(rounds.Point("low"), full)
+    assert rounds.blocks(rounds.Point("medium"), full)
+    assert rounds.verdict([]) == "pass"
+    assert rounds.verdict([_draft("pass", "medium").issues[0]]) == "fail"
 
 
 def _asking(*questions: str) -> Any:
