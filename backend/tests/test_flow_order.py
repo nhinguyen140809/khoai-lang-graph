@@ -442,6 +442,114 @@ async def _issues(client: AsyncClient, run_id: str) -> dict[str, dict[str, Any]]
     }
 
 
+def _requirement(ref: str, derived_from: list[str], *replaces: str) -> dict[str, Any]:
+    return {
+        "ref": ref,
+        "title": f"Requirement {ref}",
+        "statement": f"The platform shall do what {ref} says.",
+        "type": "functional",
+        "quality_category": None,
+        "priority": "must",
+        "rationale": "The review asked for it.",
+        "derived_from": derived_from,
+        "involves": [],
+        "supersedes": list(replaces),
+    }
+
+
+async def _linked(app: FastAPI, run_id: str, link_type: str) -> dict[str, dict[str, str | None]]:
+    """The live links of one type of the project of a run: the keys each item links to, with the
+    note of each link."""
+    async with app.state.session_factory() as session:
+        run = await session.get(RunRow, UUID(run_id))
+        assert run is not None
+        rows = await session.scalars(
+            select(ArtifactItemRow).where(ArtifactItemRow.project_id == run.project_id)
+        )
+        keys = {row.id: str(row.key) for row in rows}
+        links = await session.scalars(
+            select(TraceLinkRow).where(
+                TraceLinkRow.project_id == run.project_id,
+                TraceLinkRow.link_type == link_type,
+                TraceLinkRow.deleted_at.is_(None),
+            )
+        )
+        found: dict[str, dict[str, str | None]] = {}
+        for link in links:
+            source = found.setdefault(keys[link.source_item_id], {})
+            source[keys[link.target_item_id]] = link.note
+    return found
+
+
+async def test_a_later_pass_of_the_analyst_links_to_the_items_that_stand(
+    client: AsyncClient, app: FastAPI, flow: _Flow
+) -> None:
+    """A pass that writes an answer in names items of the analysis it did not write itself. The
+    links to them are kept, and a requirement that replaces another and names no source keeps the
+    sources of the one it replaces."""
+
+    def rewrite(draft: dict[str, Any], _issue: dict[str, Any]) -> None:
+        draft["analyzed_requirements"] = [
+            _requirement("N1", ["RAW-002"]),
+            # An analyzed requirement is no source: the link is not allowed and is left out.
+            _requirement("N2", ["AR-001"], "AR-001"),
+            _requirement("N3", ["RAW-003"], "AR-003"),
+        ]
+        assumption = DemoData.AnalystOutput("", "", 1)["assumptions"][0]
+        draft["assumptions"] = [
+            {**assumption, "ref": "S9", "statement": "A new gap.", "concerns": ["AR-002"]}
+        ]
+
+    _thread_id, run_id = await _start(client, ANALYSIS)
+    asked = await _pending(client, run_id)
+    before = await _linked(app, run_id, "derived_from")
+    flow.rewrite = rewrite
+
+    await _resume(client, run_id, asked, answers={"speed": {"choice_keys": ["five"]}})
+    await _pending_review(client, run_id)
+
+    sources = await _linked(app, run_id, "derived_from")
+    assert set(sources["AR-007"]) == {"RAW-002"}
+    assert set(sources["AR-008"]) == set(before["AR-001"])
+    assert "AR-001" in str(sources["AR-008"]["RAW-001"]), "the link says where it comes from"
+    assert set(sources["AR-009"]) == {"RAW-003"}, "a source it names itself is not added to"
+    concerns = await _linked(app, run_id, "concerns")
+    assert ["AR-002"] in [list(targets) for targets in concerns.values()]
+    assert "AR-008 names no source" in await _notes(client, run_id)
+
+
+async def test_a_requirement_born_of_an_answer_is_not_listed_as_without_a_source(
+    client: AsyncClient, flow: _Flow
+) -> None:
+    def rewrite(draft: dict[str, Any], _issue: dict[str, Any]) -> None:
+        request = re.findall(r"\bA-\d+-\d+\b", flow.analyst_read[-1]["directive"])[0]
+        draft["analyzed_requirements"] = [
+            _requirement("N1", ["AR-001"]),
+            _requirement("N2", ["AR-001"]),
+        ]
+        draft["requests"] = [
+            {
+                "request": request,
+                "action": "applied",
+                "items": ["N1"],
+                "frame": False,
+                "note": "Written in.",
+            }
+        ]
+
+    _thread_id, run_id = await _start(client, ANALYSIS)
+    asked = await _pending(client, run_id)
+    flow.rewrite = rewrite
+
+    await _resume(client, run_id, asked, answers={"speed": {"choice_keys": ["five"]}})
+    await _pending_review(client, run_id)
+
+    project = (await _run_of(client, run_id))["project_id"]
+    coverage = (await client.get(f"{API}/projects/{project}/traceability/coverage")).json()
+    gaps = {gap["key"]: gap for gap in coverage["gaps"]}
+    assert [item["key"] for item in gaps["no_source"]["items"]] == ["AR-008"]
+
+
 def _written_again(ref: str, title: str | None = None, **changes: Any) -> Any:
     """A pass that writes the issue of the first pass again under `ref`, as replacing it."""
 

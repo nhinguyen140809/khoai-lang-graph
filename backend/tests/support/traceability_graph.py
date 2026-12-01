@@ -8,13 +8,15 @@ from __future__ import annotations
 from khoailanggraph.features.artifacts.traceability import Edge, Graph, Node
 
 
-def graph(
+def graph(  # noqa: PLR0913 - each argument sets one thing about the items
     items: list[tuple[str, str]],
     links: list[tuple[str, str, str]],
     *,
     versions: dict[str, int] | None = None,
     link_versions: dict[tuple[str, str, str], int] | None = None,
     superseded: frozenset[str] = frozenset(),
+    added_by_user: frozenset[str] = frozenset(),
+    born_of_an_answer: frozenset[str] = frozenset(),
 ) -> Graph:
     """Items named by key (the key is the id too) and the links between them."""
     versions = versions or {}
@@ -27,6 +29,8 @@ def graph(
             version=versions.get(key, 1),
             review_status="superseded" if key in superseded else "draft",
             title=f"title of {key}",
+            added_by_user=key in added_by_user,
+            born_of_an_answer=key in born_of_an_answer,
         )
         for key, kind in items
     }

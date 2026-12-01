@@ -933,7 +933,7 @@ A requirement after analysis: merged, classified and prioritized.
 | `priority` | string | From the value list `priority`; version 1: `must`, `should`, `could`, `wont` |
 | `rationale` | string | Why it matters |
 
-Links: `derived_from` to the raw requirements and latent needs it was built from; `involves` to the personas that want it.
+Links: `derived_from` to the raw requirements and latent needs it was built from; `involves` to the personas that want it. A requirement that replaces others and names no source is linked to their sources, and each such link carries a note that names the requirement it comes from.
 
 ### LatentNeed (MVP)
 
@@ -1317,7 +1317,7 @@ flowchart RL
 | "Why does this requirement exist?" on any item | Backward links down to the interview quote |
 | "What is affected if I change this?" on any item | Forward links up to backlog items |
 | Coverage: requirements with no backlog item | SpecRequirement with no incoming `derived_from` |
-| Orphans: requirements with no source | SpecRequirement or AnalyzedRequirement with no outgoing `derived_from` |
+| Orphans: requirements with no source | SpecRequirement or AnalyzedRequirement with no outgoing `derived_from`, unless the user wrote it. An AnalyzedRequirement also has a source when an answer of the user is kept with what the step that created it wrote, or when it replaces one that has such a source |
 | Open issues on an item | Incoming `concerns` and `flags` links whose source is still open |
 | Traceability matrix | All `derived_from` links, grouped by kind |
 

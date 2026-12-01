@@ -3544,6 +3544,8 @@ def analyst_node(
         str(entry["key"]): dict(entry) for entry in current_items
     }
     current_lines = prompt_views(current_items) if current_items else "(empty)"
+    # A pass names the items that stand, not only those it writes itself.
+    known |= _refs_of(current_items)
 
     asked_of_the_user = _open_requests(state, runnable_config, ledger.ANALYST)
     earlier_record = sink.read_artifact(state["project_id"], "requirements_analysis")
@@ -3692,6 +3694,7 @@ def analyst_node(
         _link_each(sink, item["item_id"], "derived_from", known, analyzed_draft.derived_from)
         _link_each(sink, item["item_id"], "involves", known, analyzed_draft.involves)
         _supersede_each(sink, current_keys, item["item_id"], analyzed_draft.supersedes)
+        _keep_the_sources_of_the_replaced(sink, artifact_id, item, analyzed_draft.supersedes, known)
 
     _normalize_concerns(analysis, known)
     for assumption in analysis.assumptions:
@@ -4250,6 +4253,54 @@ def _successors(items: Sequence[ItemRecord]) -> dict[str, str]:
         if new in live:
             result[old] = new
     return result
+
+
+def _keep_the_sources_of_the_replaced(
+    sink: ArtifactSink,
+    artifact_id: str,
+    item: Mapping[str, Any],
+    replaced: Sequence[str],
+    known: Known,
+) -> None:
+    """An analyzed requirement that names no source and replaces others rests on what they
+    rested on: it is derived from their sources, or from what stands in the place of those, and
+    each link says where it comes from."""
+    if any(
+        link["link_type"] == "derived_from" for link in sink.read_item(item["item_id"])["links"]
+    ):
+        return
+    standing = sink.read_items(artifact_id)
+    successors = _successors(standing)
+    sources: dict[str, str] = {}
+    for old in standing:
+        if str(old["key"]) not in replaced or old["kind"] != "analyzed_requirement":
+            continue
+        for link in old["links"]:
+            if link["link_type"] != "derived_from":
+                continue
+            for target in map(str, link["targets"]):
+                key = successors.get(target, target)
+                if known.get(key, {}).get("kind") in _AR_OR_RAW:
+                    sources.setdefault(key, str(old["key"]))
+    if not sources:
+        return
+    for key, old_key in sources.items():
+        _add_link(
+            sink,
+            source_id=item["item_id"],
+            target_id=known[key]["item_id"],
+            link_type="derived_from",
+            note=f"Kept from {old_key}, which this requirement replaces.",
+        )
+    sink.add_notes(
+        [
+            {
+                "kind": "finding",
+                "text": f"{item['key']} names no source, so it keeps those of "
+                f"{', '.join(dict.fromkeys(sources.values()))}, which it replaces.",
+            }
+        ]
+    )
 
 
 _QUOTED = re.compile(r'["\u201c]([^"\u201d]{3,})["\u201d]')
