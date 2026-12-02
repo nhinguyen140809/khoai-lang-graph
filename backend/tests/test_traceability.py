@@ -93,6 +93,71 @@ def test_the_coverage_lists_what_has_no_story_and_no_source() -> None:
     assert gaps["needs_review"]["items"] == []
 
 
+@pytest.mark.parametrize(
+    ("added", "answered", "listed"),
+    [
+        ([], [], ["AR-new", "AR-old", "REQ-bare"]),
+        # An answer of the user is a source of the analysis, also for what is written in its
+        # place later; a requirement of the specification is derived from the analysis.
+        ([], ["AR-old", "REQ-bare"], ["REQ-bare"]),
+        ([], ["AR-new"], ["AR-old", "REQ-bare"]),
+        # A requirement the user wrote has them as its source, at either level.
+        (["AR-old", "REQ-bare"], [], []),
+    ],
+    ids=["nothing said", "an answer before", "an answer now", "written by the user"],
+)
+def test_the_words_of_the_user_are_a_source(
+    added: list[str], answered: list[str], listed: list[str]
+) -> None:
+    items = [
+        ("REQ-bare", "spec_requirement"),
+        ("AR-old", "analyzed_requirement"),
+        ("AR-new", "analyzed_requirement"),
+    ]
+    made = graph(
+        items,
+        [("AR-new", "AR-old", "supersedes")],
+        added_by_user=frozenset(added),
+        born_of_an_answer=frozenset(answered),
+    )
+
+    gaps = {gap["key"]: gap for gap in traceability.coverage(made, CHAIN)["gaps"]}
+
+    assert sorted(item["key"] for item in gaps["no_source"]["items"]) == listed
+
+
+def test_a_replaced_item_is_not_shown_as_one_that_is_used() -> None:
+    items = [
+        *ITEMS,
+        ("US-old", "backlog_item"),
+        ("REQ-old", "spec_requirement"),
+        ("REQ-new", "spec_requirement"),
+    ]
+    links = [
+        *LINKS,
+        ("US-old", "REQ-new", "derived_from"),
+        ("US-old", "REQ1", "derived_from"),
+        ("REQ-new", "REQ-old", "supersedes"),
+    ]
+    made = graph(
+        items,
+        links,
+        superseded=frozenset({"US-old", "REQ-old"}),
+        link_versions={("US-old", "REQ1", "derived_from"): 0},
+    )
+
+    gaps = {gap["key"]: gap for gap in traceability.coverage(made, CHAIN)["gaps"]}
+    rows = traceability.matrix(made, CHAIN)["rows"]
+    shown = {cell["key"] for row in rows for cells in row["cells"].values() for cell in cells}
+
+    # A requirement whose only story was replaced has no story.
+    assert [item["key"] for item in gaps["no_backlog_item"]["items"]] == ["REQ2", "REQ-new"]
+    assert [item["key"] for item in gaps["no_source"]["items"]] == ["REQ2", "REQ-new"]
+    assert gaps["needs_review"]["items"] == []
+    assert shown.isdisjoint({"US-old", "REQ-old"})
+    assert "REQ-new" in shown
+
+
 def test_a_link_made_from_an_older_version_needs_a_check() -> None:
     changed = graph(
         ITEMS,

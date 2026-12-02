@@ -32,6 +32,9 @@ class Node:
     # The id of the item of its own kind that holds this one, as an epic holds a story; None for
     # an item that no item holds. A section that holds items is no such item.
     part_of: str | None = None
+    added_by_user: bool = False
+    # Whether words the user said are kept with what the step that created the item wrote.
+    born_of_an_answer: bool = False
 
 
 @dataclass(frozen=True)
@@ -167,6 +170,10 @@ class Graph:
     def of_kinds(self, kinds: list[str]) -> list[Node]:
         return [node for node in self.nodes.values() if node.kind in kinds]
 
+    def in_effect(self, kinds: list[str]) -> list[Node]:
+        """The items of these kinds that nothing has replaced."""
+        return [node for node in self.of_kinds(kinds) if node.review_status != "superseded"]
+
 
 def _distinct(nodes: list[Node]) -> list[Node]:
     return list({node.id: node for node in nodes}.values())
@@ -207,12 +214,12 @@ def matrix(graph: Graph, chain: Chain) -> dict[str, Any]:
             return [own]
         return [{**own, **rest} for item in derived for rest in rows_from(item, below)]
 
-    rows = [cells for node in graph.of_kinds(chain.levels[0]) for cells in rows_from(node, 0)]
+    rows = [cells for node in graph.in_effect(chain.levels[0]) for cells in rows_from(node, 0)]
     for level in range(1, last):
         placed = {cell["item_id"] for row in rows for cell in row.get(columns[level]["key"], [])}
         rows += [
             cells
-            for node in graph.of_kinds(chain.levels[level])
+            for node in graph.in_effect(chain.levels[level])
             if node.id not in placed
             for cells in rows_from(node, level)
         ]
@@ -226,24 +233,50 @@ def _isout_of_date(edge: Edge, target: Node) -> bool:
     return edge.target_version < target.version or target.review_status == "superseded"
 
 
+def _rests_on_the_user(graph: Graph, node: Node, chain: Chain) -> bool:
+    """Whether the words of the user are the source of a requirement. One they wrote has them as
+    its source. An analyzed requirement also rests on an answer that led to it, or to one it
+    replaced; a requirement of the specification is derived from the analysis."""
+    if node.added_by_user:
+        return True
+    if node.kind not in chain.levels[-2]:
+        return False
+    seen: set[str] = set()
+    waiting = [node]
+    while waiting:
+        current = waiting.pop()
+        if current.added_by_user or current.born_of_an_answer:
+            return True
+        seen.add(current.id)
+        waiting += [old for old in graph.targets_of(current, "supersedes") if old.id not in seen]
+    return False
+
+
 def coverage(graph: Graph, chain: Chain) -> dict[str, Any]:
     """The items that need attention, by the reason: each gap is a list of items and the
     words that say why, as the user reads them."""
     top = chain.top_kinds[0]
     no_backlog = [
         node
-        for node in graph.of_kinds(chain.built_from_top_kinds)
-        if not any(source.kind in chain.top_kinds for source in graph.sources_of(node, DERIVATION))
+        for node in graph.in_effect(chain.built_from_top_kinds)
+        if not any(
+            source.kind in chain.top_kinds and source.review_status != "superseded"
+            for source in graph.sources_of(node, DERIVATION)
+        )
     ]
     no_source = [
         node
-        for node in graph.of_kinds(chain.derived_kinds)
-        if not graph.targets_of(node, DERIVATION)
+        for node in graph.in_effect(chain.derived_kinds)
+        if not graph.targets_of(node, DERIVATION) and not _rests_on_the_user(graph, node, chain)
     ]
     stale: dict[str, list[dict[str, Any]]] = {}
     for edge in graph.edges:
         target = graph.nodes[edge.target]
-        if edge.link_type in CHAIN_LINK_TYPES and _isout_of_date(edge, target):
+        if (
+            edge.link_type in CHAIN_LINK_TYPES
+            and graph.nodes[edge.source].review_status != "superseded"
+            and _isout_of_date(edge, target)
+        ):
             stale.setdefault(edge.source, []).append(
                 {
                     "target": summary(target),
@@ -267,7 +300,10 @@ def coverage(graph: Graph, chain: Chain) -> dict[str, Any]:
             {
                 "key": "no_source",
                 "title": "Requirements without a source",
-                "description": "These requirements are not based on any need from the interviews.",
+                "description": (
+                    "These requirements are not based on a need from the interviews or the idea, "
+                    "nor on an answer of yours."
+                ),
                 "items": [summary(node) for node in no_source],
             },
             {

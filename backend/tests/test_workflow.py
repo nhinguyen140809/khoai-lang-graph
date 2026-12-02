@@ -20,7 +20,7 @@ import pytest
 from pydantic import BaseModel
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents.requirements_engineering import nodes, routing
+from khoailanggraph.agents.requirements_engineering import nodes, review, routing
 from khoailanggraph.agents.requirements_engineering.outputs import MessageLink
 
 if TYPE_CHECKING:
@@ -370,6 +370,103 @@ def test_research_gates_keep_the_truth_and_report_the_lie() -> None:
         for persona in (i for i in sink.items if i["kind"] == "persona"):
             for entry in persona["content"].get("evidence", []):
                 assert entry["quote"] == mined[entry["observation"]], "evidence is the mined words"
+
+
+def test_the_interviewer_is_told_that_the_limit_is_not_reached() -> None:
+    """In words, not by an empty tag, which a real model read as a reached limit."""
+    seen: list[str] = []
+
+    class _Listens(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            seen.append(user)
+            return DemoData.InterviewerTurnOutput(system, user, call_number)
+
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _Listens()):
+        reset_model_cache()
+        build_re_graph().invoke(
+            run_state(), config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert "<limit_reached>\nno\n</limit_reached>" in seen[0]
+    assert all("<limit_reached>\n\n" not in user for user in seen)
+
+
+class _KeepsNothing(DemoData):
+    @staticmethod
+    def CorpusBuilderOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+        return {**_corpus(system, user, call_number), "sources": [], "report": "Nothing fits."}
+
+
+def test_a_research_that_keeps_nothing_stops_there_and_says_why() -> None:
+    """A real run read the pages the curation had turned down, and failed two steps later."""
+    sink = InMemoryArtifactSink()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _KeepsNothing()):
+        reset_model_cache()
+        final = build_re_graph().invoke(
+            run_state(), config=fake_config(sink, InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert final["status"] == "failed"
+    assert "corpus_builder" in str(final["error"])
+    assert "Nothing fits." in str(final["error"])
+    assert not [item for item in sink.items if item["kind"] == "source_document"]
+
+
+def test_a_research_that_keeps_nothing_searches_once_more() -> None:
+    """A real run searched only where it found nothing to keep, and stopped there."""
+    chosen_from: list[str] = []
+
+    def search(*args: Any) -> list[dict[str, Any]]:
+        found = demo_research_search(*args)
+        if chosen_from:
+            return found
+        return [{**found[0], "url": "https://elsewhere.test/1"}]
+
+    class _KeepsTheSecond(DemoData):
+        @staticmethod
+        def CorpusBuilderOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            chosen_from.append(user)
+            if len(chosen_from) == 1:
+                return _KeepsNothing.CorpusBuilderOutput(system, user, call_number)
+            return _corpus(system, user, 1)
+
+    sink = InMemoryArtifactSink()
+    base = fake_config(sink, InMemoryDirectiveSink())
+    config: RunnableConfig = {"configurable": {**base["configurable"], "research_search": search}}
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _KeepsTheSecond()):
+        reset_model_cache()
+        final = build_re_graph().invoke(run_state(), config=config)
+    reset_model_cache()
+
+    assert len(chosen_from) == 2
+    assert "elsewhere.test" not in chosen_from[1], "a page that was judged is not judged again"
+    assert final["status"] != "failed", final.get("error")
+    assert [item for item in sink.items if item["kind"] == "source_document"]
+
+
+def test_the_documents_of_the_user_are_read_when_the_research_keeps_nothing() -> None:
+    sink = InMemoryArtifactSink()
+    upload = {
+        "title": "Mentoring inbox notes",
+        "url": "upload://mentoring-inbox.md",
+        "publisher": "upload",
+        "year": "",
+        "text": "Staff answer the same ten questions every term.",
+    }
+    base = fake_config(sink, InMemoryDirectiveSink())
+    config: RunnableConfig = {
+        "configurable": {**base["configurable"], "project_documents": lambda _id: [upload]}
+    }
+    with patch.object(llm_factory, "make_demo_data", lambda _name: _KeepsNothing()):
+        reset_model_cache()
+        build_re_graph().invoke(run_state(), config=config)
+    reset_model_cache()
+
+    urls = [i["content"]["url"] for i in sink.items if i["kind"] == "source_document"]
+    assert urls == ["upload://mentoring-inbox.md"]
 
 
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
@@ -1600,3 +1697,38 @@ def test_a_rework_after_validation_is_told_what_blocks_first_and_the_remarks_aft
     assert directive.index("Blocker") < directive.index("Remarks of low severity")
     assert directive.index("Remarks of low severity") < directive.index("Remark one")
     assert "Remark two" in directive
+
+
+def test_an_agent_that_asks_is_told_what_was_decided_at_other_points(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A real run asked again how deposits are taken, answered when the plan was reviewed: the
+    analyst read the decisions of its own review only."""
+    said = "- How are deposits taken? The app only records them"
+    state = run_state()
+    state["checkpoint_outcomes"] = [
+        {
+            "node": "checkpoint_plan",
+            "option": "",
+            "feedback": f"Plan it again.\n\n{review.ANSWERS_HEADING}\n{said}",
+            "automatic": False,
+        }
+    ]
+    directives_read: dict[str, list[str]] = {}
+    invoke = nodes._invoke
+
+    def spy(*args: Any, **kwargs: Any) -> Any:
+        role, variables = args[0], args[3]
+        directives_read.setdefault(role, []).append(str(variables.get("directive", "")))
+        return invoke(*args, **kwargs)
+
+    monkeypatch.setattr(nodes, "_invoke", spy)
+
+    build_re_graph().invoke(
+        state, config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+    )
+
+    for role in ("persona_generator", "analyst", "requirement_engineer"):
+        assert directives_read[role], role
+        assert all(directive.count(said) == 1 for directive in directives_read[role]), role
+        assert not any("Plan it again." in directive for directive in directives_read[role]), role

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import review
+from khoailanggraph.agents.requirements_engineering import decided, review
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -47,10 +47,7 @@ _WORDS = {
         "are for it.",
         "needs": "Type {needs}.",
         "condition": "To pass: {condition}",
-        "missing": "You answered this, and it is still not met: {note}",
-        "unmet": "You answered this, and the check still lists it.",
-        "twice": "You asked for this change {count} times, so it blocks nothing any more. Ask "
-        "again only if you want another repair.",
+        "settles": "What would settle it: {condition}",
         "dismiss": "Not a problem, close it",
         "dismissed": "This is not a problem: close it and leave the document as it is.",
         "assume": "Is this assumption right: {title}?",
@@ -70,8 +67,9 @@ _WORDS = {
         "whole specification again?",
         "recheck_no": "No, check what changed",
         "recheck_yes": "Yes, check all of it again",
-        "not_asked": "Not asked here, as it is a new subject: {question} To have it decided, "
-        "ask for changes and write your answer.",
+        "not_asked": "The agent also suggested a question that was not asked. You may have "
+        "answered it already, and you can leave it: {question} To decide it, ask for changes "
+        "and write your answer.",
         "not_asked_more": "(One of {count} such questions; the step log lists them.)",
     },
     "vi": {
@@ -83,10 +81,7 @@ _WORDS = {
         "decided_as_is": "Tôi quyết định: {choice} Đóng điểm này và giữ nguyên tài liệu ở điểm đó.",
         "needs": "Nhập {needs}.",
         "condition": "Để đạt: {condition}",
-        "missing": "Bạn đã trả lời điểm này nhưng vẫn chưa đạt: {note}",
-        "unmet": "Bạn đã trả lời điểm này nhưng bước kiểm tra vẫn còn nêu.",
-        "twice": "Bạn đã yêu cầu sửa điểm này {count} lần nên nó không chặn nữa. Chỉ yêu cầu "
-        "lại nếu bạn muốn sửa thêm.",
+        "settles": "Điều giải quyết được điểm này: {condition}",
         "dismiss": "Không phải lỗi, đóng lại",
         "dismissed": "Đây không phải lỗi: đóng lại và giữ nguyên tài liệu.",
         "assume": "Giả định này có đúng không: {title}?",
@@ -106,8 +101,8 @@ _WORDS = {
         "đặc tả?",
         "recheck_no": "Không, chỉ kiểm phần đã đổi",
         "recheck_yes": "Có, soát lại toàn bộ",
-        "not_asked": "Chưa hỏi ở đây vì là chủ đề mới: {question} Muốn quyết định, hãy yêu cầu "
-        "sửa và ghi câu trả lời của bạn.",
+        "not_asked": "Agent còn gợi ý một câu không được hỏi. Có thể bạn đã trả lời rồi, bỏ "
+        "qua được: {question} Muốn quyết, hãy yêu cầu sửa và ghi câu trả lời của bạn.",
         "not_asked_more": "(Một trong {count} câu như vậy; nhật ký bước có ghi đủ.)",
     },
 }
@@ -260,11 +255,16 @@ def assumption_points(items: Sequence[Mapping[str, Any]], language: str) -> list
 
 
 def unconfirmed(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
+    """The assumptions that wait for the user: those that stand, that nobody has confirmed and
+    that do not stand where the user corrected one. `items` are those of the analysis with the
+    replaced ones."""
     return [
         item
         for item in items
         if item["kind"] == "assumption"
+        and item.get("review_status") != "superseded"
         and str(item["content"].get("validation_status")) == "unverified"
+        and not decided.after_a_correction(item, items)
     ]
 
 
@@ -297,27 +297,14 @@ def notes_of(
     return found
 
 
-def standing_note(  # noqa: PLR0913 - each thing a point can say of where it stands
-    language: str,
-    *,
-    remark: bool,
-    repairs: int,
-    condition: str = "",
-    missing: str | None = None,
-    answered: int = 0,
-) -> list[str]:
-    """Where a point stands: what it takes to pass, what the user's answer left undone, a remark,
-    or repaired as often as a run does by itself. `missing` is None for a point the user has not
-    answered, else what the check says is still not met, empty when it gave no reason. `answered`
-    counts the user's requests to change it, when those are as many as make it block nothing."""
+def standing_note(language: str, *, remark: bool, repairs: int, condition: str = "") -> list[str]:
+    """Where a point stands: what it takes to pass, for one that blocks, or what would settle a
+    remark; that it is a remark, or that it was repaired as often as a run does by itself."""
     words = _words(language)
-    found = [words["condition"].format(condition=condition)] if condition else []
-    if missing is not None:
-        found.append(words["missing"].format(note=missing) if missing else words["unmet"])
+    asks = "settles" if remark else "condition"
+    found = [words[asks].format(condition=condition)] if condition else []
     if remark:
         found.append(words["remark"])
-    if answered:
-        found.append(words["twice"].format(count=answered))
     if repairs:
         found.append(words["capped"].format(count=repairs))
     return found
