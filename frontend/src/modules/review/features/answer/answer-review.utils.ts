@@ -10,7 +10,7 @@ import type { CheckpointOption, QuestionAnswer } from '@/modules/workflow/entiti
 import { isBlank } from '@/shared/lib/guards'
 
 import { answerStepKeys } from './answer-review.constants'
-import type { AnswerProblem, AnswerReviewFormValues } from './answer-review.types'
+import type { AnswerProblem, AnswerReviewFormValues, AnswerStep } from './answer-review.types'
 
 /** The option that the form starts with: the default one, else the first; none without options. */
 export function defaultOption<T extends CheckpointOption>(options: readonly T[]): T | undefined {
@@ -20,15 +20,54 @@ export function defaultOption<T extends CheckpointOption>(options: readonly T[])
 /**
  * The feedback after the user chooses an option: the feedback that the option suggests, unless the
  * user has written their own, which stays. Feedback is the user's own when it is not empty and is
- * not the suggestion of the option that was chosen before.
+ * not the suggestion of the option that was chosen before. A user who wrote notes on open points
+ * has said what they want, so nothing is suggested beside them.
  */
 export function feedbackAfterSelect(
   current: string,
   previous: InterruptOption | undefined,
   next: InterruptOption,
+  hasNotes = false,
 ): string {
   const isUntouched = isBlank(current) || current === previous?.suggested_feedback
-  return isUntouched ? (next.suggested_feedback ?? '') : current
+  if (!isUntouched) return current
+  return hasNotes ? '' : (next.suggested_feedback ?? '')
+}
+
+/** An answer that says nothing. */
+export const emptyAnswer: QuestionAnswer = { choice_keys: [], text: null, number: null }
+
+/** Whether an answer says anything: a choice, words or a number. */
+export function isAnswered(answer: QuestionAnswer | undefined): boolean {
+  if (answer === undefined) return false
+  return answer.choice_keys.length > 0 || !isBlank(answer.text ?? '') || answer.number !== null
+}
+
+/** Whether an answer about an open point asks for a change: one that only keeps things as they are does not. */
+export function isChangeRequest(
+  question: InterruptQuestion,
+  answer: QuestionAnswer | undefined,
+): boolean {
+  if (question.about === undefined || answer === undefined || !isAnswered(answer)) return false
+  const keeping = new Set(question.choices.filter(({ keeps }) => keeps).map(({ key }) => key))
+  return answer.choice_keys.length === 0 || !answer.choice_keys.every((key) => keeping.has(key))
+}
+
+/** How many open points the user asked to have changed. */
+export function notedPointCount(
+  questions: readonly InterruptQuestion[],
+  answers: Readonly<Record<string, QuestionAnswer>>,
+): number {
+  return questions.filter((question) => isChangeRequest(question, answers[question.key])).length
+}
+
+/** The steps of the questions: each on its own, except the open points, which share one step. */
+export function answerSteps(questions: readonly InterruptQuestion[]): AnswerStep[] {
+  const points = questions.filter(({ about }) => about !== undefined)
+  return questions.flatMap((question): AnswerStep[] => {
+    if (question.about === undefined) return [{ kind: 'question', question }]
+    return question === points[0] ? [{ kind: 'points', questions: points }] : []
+  })
 }
 
 /** The answers that the form starts with: the default answer of each question. */
@@ -36,10 +75,7 @@ export function initialAnswers(
   questions: readonly InterruptQuestion[],
 ): Record<string, QuestionAnswer> {
   return Object.fromEntries(
-    questions.map((question) => [
-      question.key,
-      question.default_answer ?? { choice_keys: [], text: null, number: null },
-    ]),
+    questions.map((question) => [question.key, question.default_answer ?? emptyAnswer]),
   )
 }
 

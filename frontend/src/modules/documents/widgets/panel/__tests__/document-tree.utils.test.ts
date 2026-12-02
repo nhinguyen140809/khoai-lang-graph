@@ -221,3 +221,52 @@ describe('the location of the rows', () => {
     expect(nodesWith(null)[`doc:${analysis.id}`]?.location).toEqual([])
   })
 })
+
+describe('documentTreeNodes with an item that holds items', () => {
+  const held: OutlineNode = {
+    type: 'item',
+    id: 'item:held',
+    item: { ...raw, id: 'held', depth: 2 },
+    title: 'A story',
+    status: 'openIssue',
+  }
+  const holder: OutlineNode = {
+    type: 'item',
+    id: 'item:holder',
+    item: { ...raw, id: 'holder', depth: 1 },
+    title: 'An epic',
+    status: 'approved',
+    under: {
+      nodes: [held],
+      statusCounts: [
+        { status: 'approved', count: 1 },
+        { status: 'openIssue', count: 1 },
+      ],
+    },
+  }
+  const nodes = documentTreeNodes({
+    entries,
+    openOutline: { artifactId: analysis.id, nodes: [holder], isUnderReview: true },
+    hrefs,
+    view: 'user',
+    displays: new Map<string, ContentDisplay>(),
+  })
+
+  it('opens the item and draws what it holds under it', () => {
+    expect(nodes['item:holder']).toMatchObject({
+      children: ['item:held'],
+      count: 1,
+      action: { type: 'open', href: itemHref('holder') },
+    })
+    expect(nodes['item:held']).toMatchObject({
+      parentId: 'item:holder',
+      action: { type: 'open', href: itemHref('held') },
+      location: [analysis.title, 'An epic'],
+    })
+  })
+
+  it('says, collapsed, what the items under it ask', () => {
+    expect(nodes['item:holder']?.collapsedLook.level).toBe(nodes['item:held']?.look.level)
+    expect(nodes['item:holder']?.look.level).not.toBe(nodes['item:held']?.look.level)
+  })
+})

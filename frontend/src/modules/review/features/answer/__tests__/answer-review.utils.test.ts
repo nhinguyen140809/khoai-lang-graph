@@ -7,6 +7,7 @@ import type { CheckpointOption, QuestionAnswer } from '@/modules/workflow/entiti
 import {
   answerProblem,
   answersOf,
+  answerSteps,
   defaultOption,
   feedbackAfterSelect,
   initialAnswers,
@@ -18,6 +19,7 @@ import {
   isTextLine,
   modifiedItemsOf,
   neighborOf,
+  notedPointCount,
   resumeRunBody,
   stepKeyOf,
 } from '../answer-review.utils'
@@ -53,6 +55,65 @@ describe('defaultOption', () => {
     const second = options.find(({ key }) => key === 'reject')
     expect(defaultOption(second === undefined ? [] : [second])?.key).toBe('reject')
     expect(defaultOption<CheckpointOption>([])).toBeUndefined()
+  })
+})
+
+const point = (key: string) =>
+  question({
+    key,
+    required: false,
+    about: {
+      key,
+      category: null,
+      severity: null,
+      title: key,
+      description: '',
+      suggestion: null,
+      items: [],
+    },
+  })
+
+describe('answerSteps', () => {
+  it('puts the open points on one step, where the first of them stands', () => {
+    const steps = answerSteps([
+      question({ key: 'before' }),
+      point('one'),
+      point('two'),
+      question({ key: 'after' }),
+    ])
+
+    expect(steps.map(({ kind }) => kind)).toEqual(['question', 'points', 'question'])
+    expect(steps[1]).toMatchObject({ questions: [{ key: 'one' }, { key: 'two' }] })
+  })
+})
+
+describe('notedPointCount', () => {
+  it('counts the open points that say something, and no other question', () => {
+    const questions = [question({ key: 'users' }), point('one'), point('two'), point('three')]
+
+    expect(
+      notedPointCount(questions, {
+        users: answer({ choice_keys: ['students'] }),
+        one: answer({ text: '  ' }),
+        two: answer({ choice_keys: ['suggested'] }),
+        three: answer({ text: 'Ask once.' }),
+      }),
+    ).toBe(2)
+  })
+
+  it('leaves out an answer that only keeps a point as it is', () => {
+    const closing = question({
+      ...point('one'),
+      choices: [
+        { key: 'dismiss', label: 'Not a problem, close it', requires_text: false, keeps: true },
+        { key: 'other', label: 'Write how to fix it', requires_text: true },
+      ],
+    })
+
+    expect(notedPointCount([closing], { one: answer({ choice_keys: ['dismiss'] }) })).toBe(0)
+    expect(
+      notedPointCount([closing], { one: answer({ choice_keys: ['other'], text: 'Say two.' }) }),
+    ).toBe(1)
   })
 })
 

@@ -132,24 +132,10 @@ class _Narrated(_Output):
 
 
 class ReviewOptionOutput(_Output):
-    """What a node suggests for one answer of the review after it."""
+    """What a node suggests the user types for one answer of the review after it. The words of
+    the option itself are the definition's, since they say where the option leads."""
 
     key: str = Field(description="The key of one option of the review, as it is given to you.")
-    label: str | None = Field(
-        default=None,
-        description=(
-            "What the option says in this case, at most 40 characters, in the output language, "
-            "in plain text. Leave it out to keep the usual words."
-        ),
-    )
-    description: str | None = Field(
-        default=None,
-        description=(
-            "What happens if the user picks this option, in one sentence of at most 120 "
-            "characters, in the output language, in plain text, for example which conflicts the "
-            "analysis will settle. Leave it out when the label already says it."
-        ),
-    )
     suggested_feedback: str | None = Field(
         default=None,
         description=(
@@ -159,6 +145,14 @@ class ReviewOptionOutput(_Output):
             "none."
         ),
     )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _words_are_the_definitions(cls, value: object) -> object:
+        """A label or a description that a reply still gives is left out."""
+        if isinstance(value, dict):
+            return {k: v for k, v in value.items() if k not in {"label", "description"}}
+        return value
 
 
 class ReviewChoiceOutput(_Output):
@@ -196,6 +190,15 @@ class ReviewQuestionOutput(_Output):
             "Always give it, so that the user can accept the review without answering."
         ),
     )
+    issue: str | None = Field(
+        default=None,
+        description=(
+            "When the answer settles an ambiguity or a conflict of the analysis: its key, or the "
+            "ref you gave it in this response. The server closes it with the answer. A question "
+            "that fixes an open point of a check or a request of the user names its key or id. "
+            "Null otherwise."
+        ),
+    )
 
 
 class ReviewOutput(_Output):
@@ -205,9 +208,9 @@ class ReviewOutput(_Output):
     prompt: str = Field(
         description=(
             "One to three sentences to the user, at most 300 characters, in the output language: "
-            "what to look at in this review, with what you found, for example how many conflicts "
-            "are still open and what they are about. Plain words, never keys, in plain text "
-            "without Markdown."
+            "what to look at in this review, with what you found, for example what the open "
+            "conflicts are about. Do not count the open issues: the server writes that count. "
+            "Plain words, never keys, in plain text without Markdown."
         )
     )
     options: list[ReviewOptionOutput] = Field(
@@ -217,7 +220,8 @@ class ReviewOutput(_Output):
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
-            "At most three questions about decisions that only the user can make and that you "
+            "At most three questions (six when the requirement engineer reworks a failed "
+            "validation) about decisions that only the user can make and that you "
             "cannot settle from what you read, for example which of two conflicting wishes wins. "
             "Do not ask what you can decide yourself, and never ask the same thing twice. Make "
             "each one a choice that you propose, with your own assumption as the default, so "
@@ -308,6 +312,33 @@ class MessageLink(_Output):
 
 # A link names the item by its key or ref; an object adds the words the link is about.
 LinkRef = str | ItemLink
+
+
+class RequestAnswerDraft(_Output):
+    """What this pass did about one request of the user."""
+
+    request: str = Field(description="The id of the request, as the directive gives it.")
+    action: Literal["applied", "already_met", "declined"] = Field(
+        description=(
+            "`applied`: this pass changed what it asks, in the items of `items` or in the frame. "
+            "`already_met`: the document already did what it asks. `declined`: it is not "
+            "done, and the note says why."
+        )
+    )
+    items: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The keys or refs of the items the answer is about: those written, replaced or taken "
+            "out for `applied`, those that already do it for `already_met`."
+        ),
+    )
+    frame: bool = Field(
+        default=False,
+        description="True when the answer is about the frame of the document, not about an item.",
+    )
+    note: str = Field(
+        description="One sentence to the user, in the output language: what was done, or why not."
+    )
 
 
 class NewPersona(_Output):
@@ -467,6 +498,20 @@ class NewPersonaV2(_Output):
     priorities: list[str]
     concerns: list[str]
     behavioral_tendencies: str
+    replaces: str | None = Field(
+        default=None,
+        description=(
+            "Only when the interviewee takes the place of one that stands, because the user asked "
+            "to change that one: its key. Null for another interviewee."
+        ),
+    )
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When interviewees stand already: the words of the user that ask for this one, copied "
+            "exactly from what they typed or picked. Null on a first pass."
+        ),
+    )
     scores: list[PersonaScoreOutput] = Field(
         description="One score for each aspect that is listed for you, the system's and the plan's."
     )
@@ -480,6 +525,13 @@ class StakeholderGroup(_Output):
     name: str
     description: str
     observations: list[str] = Field(min_length=1)
+
+
+class RemovedPersonaDraft(_Output):
+    """An interviewee that stands and that the user asked to take out."""
+
+    persona: str = Field(description="The key of the interviewee to take out.")
+    user_words: str = Field(description="The words of the user that ask for it, copied exactly.")
 
 
 class GeneratorOutputV2(_Narrated):
@@ -497,6 +549,20 @@ class GeneratorOutputV2(_Narrated):
     stakeholder_groups: list[StakeholderGroup]
     uncovered_stakeholder_types: list[str]
     personas: list[NewPersonaV2]
+    removed: list[RemovedPersonaDraft] = Field(
+        default_factory=list,
+        description=(
+            "The interviewees that stand and that the user asked to take out. Empty on a first "
+            "pass, and when the user asked to take out none."
+        ),
+    )
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
 
 
 def generator_output_for(
@@ -571,6 +637,46 @@ class PlannerOutput(ElicitationPlanContent, _Narrated):
 
     report: Report
     summary: Summary
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
+
+
+class ScaleGroupDraft(_Output):
+    """One kind of person the research needs, and the views its people differ on."""
+
+    stakeholder: str = Field(
+        description="The kind of person, in at most four words and in the output language."
+    )
+    viewpoints: list[str] = Field(
+        min_length=1,
+        description=(
+            "Two or three views that people of this kind hold and would argue about for this "
+            "idea, each in a few words. One only when the kind cannot disagree about it."
+        ),
+    )
+
+
+class ScaleDraft(_Output):
+    """How large the research of this idea should be, as the planner proposes it."""
+
+    groups: list[ScaleGroupDraft] = Field(
+        min_length=1,
+        description=(
+            "Every kind of person whose wishes this idea needs, the most important first. The "
+            "server counts the interviewees from their views."
+        ),
+    )
+    sources: int = Field(
+        description=(
+            "How many documents to read, from 1 to 10: enough that each of those kinds of person "
+            "is likely to speak in one of them."
+        )
+    )
 
 
 class PlannerQuestionsOutput(_Narrated):
@@ -578,6 +684,13 @@ class PlannerQuestionsOutput(_Narrated):
     leaves open, or none. The questions are not a part of the plan document."""
 
     report: Report
+    scale: ScaleDraft | None = Field(
+        default=None,
+        description=(
+            "Your proposal of how many people to interview and documents to read for this idea. "
+            "The server asks the user to confirm it, so it is not one of your questions."
+        ),
+    )
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
@@ -762,6 +875,9 @@ AmbiguityType = _enum("ambiguity_type", ("lexical", "syntactic", "semantic", "va
 ConflictType = _enum(
     "conflict_type", ("between_requirements", "between_stakeholders", "with_constraint")
 )
+ResolutionStrategy = _enum(
+    "resolution_strategy", ("prioritize", "compromise", "split", "alternative", "drop")
+)
 
 
 class AnalyzedRequirementDraft(_Output):
@@ -784,7 +900,13 @@ class LatentNeedDraft(_Output):
     reasoning: str
     confidence: Literal["low", "medium", "high"]
     disposition: Literal["open", "promoted", "dismissed"] = "open"
-    evidenced_by: list[EvidencedBy] = Field(min_length=1)
+    evidenced_by: list[EvidencedBy] = Field(
+        default_factory=list,
+        description=(
+            "The messages the need is inferred from. Empty only for a need of the idea that no "
+            "interviewee spoke about, whose reasoning then quotes the words of the idea."
+        ),
+    )
     involves: list[str]
     supersedes: list[str] = Field(default_factory=list)
 
@@ -832,6 +954,14 @@ class AmbiguityIssueDraft(_Output):
     resolution: str | None
     concerns: list[LinkRef]
     resolved_by: str | MessageLink | None
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When what the user said or answered settles it: their own words that do, copied "
+            "exactly. Null otherwise. A resolution that says the user decided something is kept "
+            "only with these words."
+        ),
+    )
     supersedes: list[str] = Field(default_factory=list)
 
 
@@ -844,7 +974,7 @@ class ConflictDraft(_Output):
     proposed_resolutions: list[str]
     status: Literal["open", "resolved", "dismissed"]
     resolution: str | None
-    resolution_strategy: str | None = Field(
+    resolution_strategy: ResolutionStrategy | None = Field(  # type: ignore[valid-type]
         default=None,
         description=(
             "When the conflict is resolved, how it was settled: one of "
@@ -855,7 +985,24 @@ class ConflictDraft(_Output):
     concerns: list[LinkRef]
     involves: list[str]
     resolved_by: str | MessageLink | None
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When what the user said or answered settles it: their own words that do, copied "
+            "exactly. Null otherwise. A resolution that says the user decided something is kept "
+            "only with these words."
+        ),
+    )
     supersedes: list[str] = Field(default_factory=list)
+
+    @field_validator("resolution_strategy", mode="before")
+    @classmethod
+    def _a_method_of_the_list(cls, value: object) -> object:
+        """A method the model worded its own way (`user_decision`) is not stated: no key of the
+        list can be read from it, and `resolution` says how the conflict was settled."""
+        entries = workflow_definition.value_lists().get("resolution_strategy", [])
+        keys = {str(entry["key"]) for entry in entries}
+        return value if not keys or (isinstance(value, str) and value in keys) else None
 
 
 class AnalystOutput(_Narrated):
@@ -876,6 +1023,13 @@ class AnalystOutput(_Narrated):
     conflicts: list[ConflictDraft]
     key_findings: list[str]
     open_questions: list[str]
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
 
 
 class Definition(_Output):
@@ -896,6 +1050,14 @@ class ResolutionDraft(_Output):
             "the answer a reader would otherwise still be looking for."
         )
     )
+    user_words: str | None = Field(
+        default=None,
+        description=(
+            "When what the user said or answered settles it: their own words that do, copied "
+            "exactly. Null otherwise. A resolution that says the user decided something is kept "
+            "only with these words."
+        ),
+    )
 
 
 class NewSpecRequirement(_Output):
@@ -912,6 +1074,88 @@ class NewSpecRequirement(_Output):
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
     supersedes: list[str] = Field(default_factory=list)
+
+
+class IssueAnswerDraft(_Output):
+    """How a rework answers one issue of the validation that sent it back."""
+
+    issue: str = Field(description="The key of the issue, as the directive gives it (VAL-…).")
+    action: Literal["changed", "asked", "decided"] = Field(
+        description=(
+            "`changed`: the items in `items` now say what fixes the issue. `asked`: the question "
+            "named in `question` asks the user to decide it. `decided`: the frame of the "
+            "specification (scope, out of scope or definitions) now settles it, with the reason."
+        )
+    )
+    items: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The keys of the requirements the answer is about: for `changed`, the ones written "
+            "again or taken out (an existing key, or the key a new item supersedes)."
+        ),
+    )
+    question: str | None = Field(
+        default=None,
+        description=(
+            "For `asked`, the `key` of the question of `review.questions` that asks it, not the "
+            "key of a requirement."
+        ),
+    )
+    note: str = Field(description="One sentence: what this pass did about the issue.")
+
+
+class WithdrawalDraft(_Output):
+    """A requirement that the specification no longer holds, with nothing written in its place."""
+
+    requirement: str = Field(description="The key of the requirement to take out.")
+    reason: str = Field(
+        description="One sentence, in the output language, that says why it is taken out."
+    )
+    asked_by_user: str | None = Field(
+        default=None,
+        description=(
+            "When the user asked for it: their words that ask, copied exactly from what they "
+            "typed in a message, or wrote or picked at a review, never the words of a restated "
+            "instruction, a question or an issue."
+        ),
+    )
+    covered_by: str | None = Field(
+        default=None,
+        description=(
+            "When another standing requirement already says all of what this one says: its key. "
+            "The two are merged."
+        ),
+    )
+
+
+class SpecificationRequestAnswerDraft(_Output):
+    """What this pass did about one request of the user."""
+
+    request: str = Field(description="The id of the request, as the directive gives it.")
+    action: Literal["applied", "already_met", "declined", "for_backlog"] = Field(
+        description=(
+            "`applied`: this pass changed what it asks, in the items of `items` or in the frame. "
+            "`already_met`: the specification already did what it asks. `declined`: it is not "
+            "done, and the note says why. `for_backlog`: it asks for a change of the backlog, "
+            "which a later step makes."
+        )
+    )
+    items: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The keys of the requirements the answer is about: those written, replaced or taken "
+            "out for `applied`, those that already do it for `already_met`."
+        ),
+    )
+    frame: bool = Field(
+        default=False,
+        description=(
+            "True when the answer is about the purpose, the scope, out of scope or the definitions."
+        ),
+    )
+    note: str = Field(
+        description="One sentence to the user, in the output language: what was done, or why not."
+    )
 
 
 class EngineerOutput(_Narrated):
@@ -931,11 +1175,33 @@ class EngineerOutput(_Narrated):
     out_of_scope: list[str]
     definitions: list[Definition]
     requirements: list[NewSpecRequirement]
+    withdrawn: list[WithdrawalDraft] = Field(
+        default_factory=list,
+        description=(
+            "The requirements this pass takes out: only one that the user asks to take out, or, "
+            "in a rework after a validation, one that an issue flags and another requirement "
+            "already says. Leave it empty otherwise."
+        ),
+    )
+    requests: list[SpecificationRequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
     resolutions: list[ResolutionDraft] = Field(
         default_factory=list,
         description=(
             "The open questions of the analysis that these requirements settle, one entry each. "
             "Leave it empty when this pass settles none."
+        ),
+    )
+    answers: list[IssueAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "On a rework after a check, or of points the user chose: one entry for every issue "
+            "of the directive, by key. Empty on any other pass."
         ),
     )
 
@@ -959,6 +1225,38 @@ class NewBacklogItem(_Output):
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
     supersedes: list[str] = Field(default_factory=list)
+    epic: str | None = Field(
+        default=None,
+        description=(
+            "For a user story: the key or the ref of the epic it belongs to. Null for a story "
+            "that belongs to none, which leaves a story of the backlog where it is; `none` takes "
+            "it out of its epic. Null for an epic."
+        ),
+    )
+
+
+class BacklogWithdrawalDraft(_Output):
+    """An item that the backlog no longer holds, with nothing written in its place."""
+
+    item: str = Field(description="The key of the backlog item to take out.")
+    reason: str = Field(
+        description="One sentence, in the output language, that says why it is taken out."
+    )
+    asked_by_user: str | None = Field(
+        default=None,
+        description=(
+            "When the user asked for it: their words that ask, copied exactly from what they "
+            "typed in a message, or wrote or picked at a review, never the words of a restated "
+            "instruction, a question or an issue."
+        ),
+    )
+    covered_by: str | None = Field(
+        default=None,
+        description=(
+            "When another standing item already says all of what this one says: its key. The two "
+            "are merged."
+        ),
+    )
 
 
 class BacklogOutput(_Narrated):
@@ -976,6 +1274,50 @@ class BacklogOutput(_Narrated):
         )
     )
     items: list[NewBacklogItem]
+    withdrawn: list[BacklogWithdrawalDraft] = Field(
+        default_factory=list,
+        description=(
+            "The items this pass takes out: only one that the user asks to take out, or, in a "
+            "rework after a validation, one that an issue flags and another item already says. "
+            "Leave it empty otherwise."
+        ),
+    )
+    requests: list[RequestAnswerDraft] = Field(
+        default_factory=list,
+        description=(
+            "One entry for every request of the user that the directive lists by id. Empty when "
+            "it lists none."
+        ),
+    )
+
+
+class PointChoiceDraft(_Output):
+    """An answer the user can pick to a point that waits for their decision."""
+
+    text: str = Field(
+        description=(
+            "A whole decision the user can pick, in the output language, such as "
+            '"Three ratings are needed".'
+        )
+    )
+    effect: Literal["change", "accept"] = Field(
+        default="change",
+        description=(
+            "`change` when picking it asks for the documents to be changed so that the pass "
+            "condition holds. `accept` when picking it keeps the documents as they are, such as "
+            "leaving a number to be measured later: the point is then closed."
+        ),
+    )
+    needs: str | None = Field(
+        default=None,
+        description=(
+            "For a `change` that cannot be carried out without something only the user knows (a "
+            "number, a name): what they have to type, in the output language, such as "
+            '"the largest number of taps for one order". The choice then has a box to type it '
+            "in, and cannot be picked until it is filled. Null when `text` already says the whole "
+            "decision: never a confirmation, a repetition, or a note that nothing is to be typed."
+        ),
+    )
 
 
 class ValidationIssueDraft(_Output):
@@ -986,14 +1328,56 @@ class ValidationIssueDraft(_Output):
     description: str
     suggestion: str | None
     flags: list[LinkRef]
+    carries: str | None = Field(
+        default=None,
+        description=(
+            "The key of the issue of the last pass that this issue is, when the same problem is "
+            "still there; null for a problem this pass finds first."
+        ),
+    )
+    pass_condition: str = Field(
+        default="",
+        description=(
+            "One sentence, in the output language, that says what has to be true in the documents "
+            "for this issue to be closed, such as it can be checked by reading them. Every "
+            "`change` choice of the user must be able to make it true. For an issue of the last "
+            "pass that already has one, repeat it unchanged."
+        ),
+    )
+    user_choices: list[PointChoiceDraft] = Field(
+        default_factory=list,
+        description=(
+            "Only when the fix is a decision that only the user can make: two to four concrete "
+            "answers they can pick from, your recommendation first. A choice that needs a value "
+            "from the user says so in `needs`, never in its words alone. Empty otherwise."
+        ),
+    )
+
+    @field_validator("user_choices", mode="before")
+    @classmethod
+    def _plain_choices(cls, given: object) -> object:
+        """A choice given as its words alone asks for a change."""
+        if not isinstance(given, list):
+            return given
+        return [{"text": entry} if isinstance(entry, str) else entry for entry in given]
+
+
+class PreviousIssueVerdict(_Output):
+    issue: str = Field(description="The key of an issue of the last pass, such as VAL-003.")
+    status: Literal["fixed", "still_open"]
+    note: str = Field(description="One sentence, in the output language, that says why.")
+    quote: str | None = Field(
+        default=None,
+        description=(
+            "For `still_open`: words copied exactly from the documents as they are now that show "
+            "the problem. Null for `fixed`."
+        ),
+    )
 
 
 class ValidationCheckDraft(_Output):
     check: str = Field(
-        description=(
-            "What you checked, in the output language, such as that every requirement can be "
-            "tested or that every story implements a requirement."
-        )
+        description="The id of the check of the checklist, such as C04, exactly as given."
     )
     result: str = Field(
         description="How the check came out: one of " + _keys_of("check_result") + "."
@@ -1005,16 +1389,23 @@ class ValidatorOutput(_Narrated):
     report: Report
     status: Literal["pass", "fail"]
     checks: list[ValidationCheckDraft] = Field(
-        description=(
-            "Every check that you made, one entry each, so that a pass says what it passed. "
-            "Cover completeness, consistency, testability and traceability."
-        )
+        description="One entry for every check of the checklist, in its order, so that a pass "
+        "says what it passed."
     )
     issues: list[ValidationIssueDraft]
+    previous: list[PreviousIssueVerdict] = Field(
+        default_factory=list,
+        description="One verdict for every issue of the last pass: fixed, or still open.",
+    )
 
 
 ROUTER_TARGETS = Literal[
-    "planner", "interviewer", "analyst", "requirement_engineer", "backlog_manager"
+    "planner",
+    "persona_generator",
+    "interviewer",
+    "analyst",
+    "requirement_engineer",
+    "backlog_manager",
 ]
 
 
@@ -1023,6 +1414,14 @@ class IntentDirectiveOutput(_Narrated):
     target_node: ROUTER_TARGETS
     instruction: str
     about: list[str]
+    ask_again: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Only when the target is the interviewer: the keys of the interviewees that the "
+            "message asks to be interviewed again, such as `PER-001`. Leave the list empty when "
+            "the message names none or asks all of them."
+        ),
+    )
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(

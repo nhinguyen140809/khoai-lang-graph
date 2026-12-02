@@ -12,6 +12,7 @@ definition.
 
 from __future__ import annotations
 
+import re
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 from unittest.mock import patch
 
@@ -204,7 +205,12 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
 
     # Two validation reports: per validator execution (per_project: many).
     reports = [artifact for artifact in sink.artifacts if artifact["kind"] == "validation_report"]
-    assert len(reports) == 2
+    assert [report["title"] for report in reports] == [
+        "Specification check",
+        "Specification check",
+        "Validation report, iteration 1",
+        "Validation report, iteration 2",
+    ]
 
     # Every stored content is valid against its canonical schema + rules.
     value_lists = wf.value_lists()
@@ -255,7 +261,7 @@ def test_get_graph_topology_matches_definition() -> None:
         if isinstance(drawn, dict)
         else {getattr(node, "id", node) for node in drawn.nodes}
     )
-    assert len(node_ids) == 22
+    assert len(node_ids) == 24
     assert "planner" in node_ids
     assert "corpus_builder" in node_ids
     assert "stakeholder_miner" in node_ids
@@ -276,7 +282,7 @@ def test_get_graph_topology_matches_definition() -> None:
     application_edges = {
         pair
         for pair in edges
-        if not (pair[1] == "__end__" and pair[0] != "validator")
+        if not (pair[1] == "__end__" and pair not in definition_pairs)
         and not (pair[0] == "__start__" and pair not in definition_pairs)
     }
     assert application_edges == definition_pairs
@@ -310,14 +316,12 @@ def test_fake_model_returns_instead_of_providers() -> None:
     assert result.question
 
 
-def test_research_gates_fail_the_run_at_the_lying_node() -> None:
-    """Every honesty gate fires at the node that lied (the V5 contract).
+def test_research_gates_keep_the_truth_and_report_the_lie() -> None:
+    """Every honesty gate refuses what the agent invented, and the run goes on with the rest.
 
-    The research chain is plain edges, so a failing node's successors would
-    run anyway and their own surface error would overwrite the root cause's;
-    the `_stop_prior_failure` guard keeps the kept error on the first failing
-    node. Each variant of the demo dataset lies in one place and the run must
-    fail on exactly that node's gate message.
+    An invented document is never stored, and a retyped evidence quote is replaced by the words of
+    the observation it cites. Neither stops the run: the step reports what it left out, so the
+    reader sees it, and the documents that follow are built on what was real.
     """
 
     class InventedUrlsData(DemoData):
@@ -342,24 +346,30 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
             return answer
 
     cases = [
-        # A drifted quote is salvaged from the document and an empty selection falls back to the
-        # top search hits, so neither fails a run any more.
-        (InventedUrlsData, "corpus_builder_node: ", "selected invented documents"),
-        (AlteredEvidenceData, "persona_generator_node: ", "altered the evidence quote of OBS-001"),
+        (InventedUrlsData, "corpus_builder", "no search returned"),
+        (AlteredEvidenceData, "persona_generator", "was retyped"),
     ]
-    for dataset_class, node_prefix, needle in cases:
+    for dataset_class, role, needle in cases:
+        sink = InMemoryArtifactSink()
         with patch.object(llm_factory, "make_demo_data", lambda _name, cls=dataset_class: cls()):
             reset_model_cache()
-            graph = build_re_graph()
-            final = graph.invoke(
-                run_state(),
-                config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink()),
+            final = build_re_graph().invoke(
+                run_state(), config=fake_config(sink, InMemoryDirectiveSink())
             )
         reset_model_cache()
-        assert final["status"] == "failed", (dataset_class.__name__, final)
-        message = str(final["error"]["message"])
-        assert message.startswith(node_prefix), message
-        assert needle in message, message
+        assert final["status"] == "succeeded", (dataset_class.__name__, final.get("error"))
+        notes = [note for note in sink.notes if note.get("agent_role") == role]
+        assert any(needle in str(note["text"]) for note in notes), (dataset_class.__name__, notes)
+        urls = [str(i["content"].get("url")) for i in sink.items if i["kind"] == "source_document"]
+        assert "https://invented.test/doc" not in urls
+        mined = {
+            str(i["key"]): str(i["content"]["evidence"])
+            for i in sink.items
+            if i["kind"] == "stakeholder_observation"
+        }
+        for persona in (i for i in sink.items if i["kind"] == "persona"):
+            for entry in persona["content"].get("evidence", []):
+                assert entry["quote"] == mined[entry["observation"]], "evidence is the mined words"
 
 
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
@@ -438,8 +448,11 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
     assert [entry for entry in sink.items if entry["kind"] == "spec_requirement"]
     assert sink.read_artifact("project-1", "research_corpus") is not None
     reports = [a for a in sink.artifacts if a["kind"] == "validation_report"]
-    assert len(reports) == 1
-    assert reports[0]["content"]["status"] == "pass"
+    assert [report["title"] for report in reports] == [
+        "Specification check",
+        "Validation report, iteration 1",
+    ]
+    assert reports[-1]["content"]["status"] == "pass"
 
 
 def test_invoke_retries_a_degenerate_generation() -> None:
@@ -524,8 +537,10 @@ def test_a_quote_that_is_not_in_the_message_makes_the_sink_refuse_the_link() -> 
         )
 
 
-def test_a_quote_that_is_not_in_the_item_fails_the_node() -> None:
-    """A quote that drifted from the item it quotes stops the run, as altered evidence does."""
+def test_a_quote_that_is_not_in_the_item_keeps_the_link_without_it() -> None:
+    """A quote that is not the words of the item it quotes is dropped and reported; the link stays,
+    because it is the trace and the quote only narrows it. An analyzed requirement that quotes the
+    interview instead of the raw requirement it is derived from is the case seen on real runs."""
     sink = _finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     messages = [entry for entry in sink.items if entry["kind"] == "interview_message"]
@@ -547,17 +562,31 @@ def test_a_quote_that_is_not_in_the_item_fails_the_node() -> None:
         }
     }
     before = len(sink.links)
+    notes_before = len(sink.notes)
 
-    with pytest.raises(ValueError, match="not the words of"):
-        nodes._link_each(
-            sink,
-            str(raw["item_id"]),
-            "evidenced_by",
-            known,
-            [MessageLink(message=str(other["key"]), target_quote="words that nobody said")],
-        )
+    nodes._link_each(
+        sink,
+        str(raw["item_id"]),
+        "evidenced_by",
+        known,
+        [MessageLink(message=str(other["key"]), target_quote="words that nobody said")],
+    )
 
-    assert len(sink.links) == before, "no link is written for a quote that does not hold"
+    assert len(sink.links) == before + 1, "the link is kept"
+    assert sink.links[-1]["target_id"] == str(other["item_id"])
+    assert sink.links[-1]["quote"] is None, "the quote that does not hold is not kept"
+    assert "without its target quote" in str(sink.notes[notes_before:][-1]["text"])
+
+
+def test_a_link_to_an_unknown_key_is_left_out_and_reported() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    before = len(sink.links)
+
+    nodes._link_each(sink, str(raw["item_id"]), "evidenced_by", {}, ["PER-999#1"])
+
+    assert len(sink.links) == before
+    assert "no item has that key" in str(sink.notes[-1]["text"])
 
 
 def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> None:
@@ -1361,3 +1390,213 @@ def test_a_pass_without_a_validation_report_is_told_nothing() -> None:
     sink = _ReportSink([])
 
     assert nodes.validation_directive(cast("ArtifactSink", sink), {"validation_report": None}) == ""
+
+
+def test_a_source_keeps_the_whole_page_although_the_curation_reads_a_preview() -> None:
+    """The curation step reads the first part of every hit, so that many pages fit one prompt; the
+    source it keeps holds the whole text of the page, taken from the hit and not from what the
+    model copied, so that the miner can quote any sentence of it."""
+    sink = InMemoryArtifactSink()
+    long_text = "Parents report that 70% of mentoring questions repeat weekly. " + (
+        "Staff answer the same ten questions every term, and students wait days. " * 60
+    )
+    assert len(long_text) > nodes.CURATION_PREVIEW_CHARS
+
+    def project_documents(project_id: str) -> list[dict[str, object]]:
+        return [
+            {
+                "title": "Mentoring inbox notes",
+                "url": "upload://mentoring-inbox.md",
+                "publisher": "upload",
+                "year": "",
+                "text": long_text,
+            }
+        ]
+
+    base = fake_config(sink, InMemoryDirectiveSink())
+    config: RunnableConfig = {
+        "configurable": {
+            **base["configurable"],
+            "project_documents": project_documents,
+            "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
+        }
+    }
+    build_re_graph().invoke(run_state(), config=config)
+
+    upload = next(
+        entry
+        for entry in sink.items
+        if entry["kind"] == "source_document"
+        and entry["content"]["url"] == "upload://mentoring-inbox.md"
+    )
+    assert upload["content"]["text"] == long_text
+
+
+def test_an_interviewer_that_stops_after_one_answer_is_asked_on() -> None:
+    """A stop before the shortest interview, while the plan still lacks data, is refused once with
+    what is missing; the interview goes on (seen on real runs: one question, then a stop)."""
+    from support.fake_data import _interviewer_turn  # noqa: PLC0415
+
+    told: list[str] = []
+
+    class HastyInterviewerData(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            answers = re.findall(r"^(\S+#\d+) persona:", user, flags=re.MULTILINE)
+            if "Do not stop yet" in user:
+                told.append(user)
+                return _interviewer_turn(system, user, call_number)
+            if len(answers) == 1:
+                return {
+                    "question": "",
+                    "stop": True,
+                    "summary": "A student.",
+                    "report": "Done.",
+                    "covered_by_last_answer": [],
+                    "top_findings": ["x"],
+                    "follow_ups": [],
+                }
+            return _interviewer_turn(system, user, call_number)
+
+    sink = InMemoryArtifactSink()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: HastyInterviewerData()):
+        reset_model_cache()
+        final = build_re_graph().invoke(
+            run_state(), config=fake_config(sink, InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert final["status"] == "succeeded", final.get("error")
+    assert told, "the early stop was refused with what the plan lacks"
+    answers = [
+        item
+        for item in sink.items
+        if item["kind"] == "interview_message" and item["content"]["speaker"] != "interviewer"
+    ]
+    assert len(answers) > 1
+
+
+def test_a_message_about_the_interviewees_goes_to_the_persona_generator() -> None:
+    held = run_state()
+    observation = {"item_id": "o1", "kind": "stakeholder_observation", "key": "OBS-1", "version": 1}
+    held["observations"] = [observation]  # type: ignore[list-item]
+    assert nodes._reachable_target("persona_generator", held) == "persona_generator"
+    assert nodes._reachable_target("persona_generator", run_state()) == "planner"
+    routed = cast("REState", {**held, "routed_target": "persona_generator", "status": "running"})
+    assert routing.route_after_intent_router(routed) == "persona_generator"
+
+
+def test_an_item_that_names_itself_is_not_linked_to_itself() -> None:
+    """A rework draft that keeps the key of the requirement it says it replaces is written as a
+    new version of it; neither `supersedes` nor another link may then point back at itself (seen
+    on a real run as `no self link`, which stopped it)."""
+    sink = _finished_run()
+    spec = next(entry for entry in sink.items if entry["kind"] == "spec_requirement")
+    me = {
+        str(spec["key"]): {
+            "item_id": str(spec["item_id"]),
+            "kind": "spec_requirement",
+            "key": str(spec["key"]),
+            "version": 1,
+        }
+    }
+    before = len(sink.links)
+
+    nodes._supersede_each(sink, me, str(spec["item_id"]), [str(spec["key"])])
+    nodes._link_each(sink, str(spec["item_id"]), "depends_on", me, [str(spec["key"])])
+
+    assert len(sink.links) == before
+    assert _item(sink, str(spec["item_id"]))["review_status"] != "superseded"
+
+
+def test_a_long_interview_is_shown_under_the_keys_it_is_stored_with() -> None:
+    """Twelve messages render in their order, each under its own key: a model that cites the line
+    `PER-001#7` names the seventh message (seen on a real run: the text order put `#10` before
+    `#2`, the lines were renumbered from one, and every cited quote missed its message)."""
+    items = [
+        cast(
+            "Any",
+            {
+                "key": f"PER-001#{number}",
+                "content": {
+                    "speaker": "interviewer" if number % 2 else "PER-001",
+                    "content": f"message {number}",
+                },
+            },
+        )
+        for number in range(12, 0, -1)
+    ]
+
+    lines = transcript_lines("PER-001", items)
+    tail = transcript_lines("PER-001", items[:4])
+
+    assert lines[6] == "PER-001#7 interviewer: message 7"
+    assert lines[9] == "PER-001#10 persona: message 10"
+    assert tail[0] == "PER-001#9 interviewer: message 9", "a tail keeps the keys of its messages"
+
+
+def test_the_corpus_is_chosen_from_documents_that_hold_a_text() -> None:
+    sink = InMemoryArtifactSink()
+    full = [{"url": f"https://f.test/{n}", "text": "y" * 600} for n in range(3)]
+    thin = [{"url": f"https://t.test/{n}", "text": "a snippet"} for n in range(4)]
+
+    kept = nodes._readable_first(sink, [*thin, *full], wanted=3)
+    too_few = nodes._readable_first(sink, [*thin, *full[:1]], wanted=3)
+
+    assert kept == full
+    assert "held only a snippet" in str(sink.notes[-1]["text"])
+    assert len(too_few) == 5, "a thin search still gives a corpus"
+
+
+def test_the_loops_leave_the_steps_that_the_rest_of_the_run_needs() -> None:
+    """A run that cannot finish another round within its step limit ends the round it is in, so it
+    ends with a verdict instead of failing at the limit (seen on a real run: `step_limit_exceeded`
+    on the way to the second validation)."""
+
+    def config_with(left: int) -> dict[str, Any]:
+        return {"configurable": {"steps_left": lambda: left}}
+
+    state = run_state()
+    state["personas"] = [{"item_id": f"p{n}", "key": f"PER-{n}", "version": 1} for n in range(4)]  # type: ignore[typeddict-item]
+    state["active_persona_index"] = 0
+
+    for needed in (nodes.SPEC_REPAIR_STEPS, nodes.BACKLOG_REPAIR_STEPS):
+        assert nodes._room_for(config_with(needed), needed)
+        assert not nodes._room_for(config_with(needed - 1), needed)
+        assert nodes._room_for({}, needed), "a run outside the API has no step limit to keep"
+    # Three personas are still to come: each keeps a turn, and the analysis and one round follow.
+    needed = nodes.AFTER_INTERVIEW_STEPS + 2 * 3 + 2
+    assert not nodes._interview_budget_spent(state, config_with(needed))
+    assert nodes._interview_budget_spent(state, config_with(needed - 1))
+
+
+def test_a_rework_after_validation_is_told_what_blocks_first_and_the_remarks_after() -> None:
+    """Run Q11: a remark of low severity was only counted, the rework left it, and the next
+    validation judged it high with no round left. The remarks are listed, after what blocks."""
+    sink = InMemoryArtifactSink()
+    report = sink.create_artifact(
+        "p1",
+        "validation_report",
+        title="Validation report",
+        content={"iteration": 1, "status": "fail", "checks": []},
+    )
+    for severity, title in (("low", "Remark one"), ("high", "Blocker"), ("low", "Remark two")):
+        sink.add_item(
+            report["artifact_id"],
+            "validation_issue",
+            {
+                "title": title,
+                "category": "specification",
+                "severity": severity,
+                "description": f"{title} described.",
+                "suggestion": "Fix it.",
+                "status": "open",
+            },
+            ref=title,
+        )
+
+    directive = nodes.validation_directive(sink, {"validation_report": report})
+
+    assert directive.index("Blocker") < directive.index("Remarks of low severity")
+    assert directive.index("Remarks of low severity") < directive.index("Remark one")
+    assert "Remark two" in directive

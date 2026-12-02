@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { itemFixtureByKey } from '@/mocks/artifacts/fixtures/artifacts.fixtures'
+import { projectIds } from '@/mocks/shared/db'
 import { itSendsRequests } from '@/test/suites'
 
 import { getArtifactTrace, getItemTrace } from '../chains.api'
@@ -43,6 +45,19 @@ describe('traces api', () => {
       'SRC-001',
     ])
     expect(keysOf(forward)).toEqual(['REQ-001', 'US-001'])
+  })
+
+  it('says the epic of a story, and no link for it', async () => {
+    const story = itemFixtureByKey(projectIds.mentor, 'US-001')
+    const epic = itemFixtureByKey(projectIds.mentor, 'EP-001')
+
+    const trace = await getItemTrace(story.id, { direction: 'both', depth: 1 })
+
+    expect(trace.parts).toEqual([{ part_item_id: story.id, whole_item_id: epic.id }])
+    expect(keysOf(trace)).toContain('EP-001')
+    expect(trace.links.flatMap((link) => [link.source_item_id, link.target_item_id])).not.toContain(
+      epic.id,
+    )
   })
 
   it('stops a chain at the depth that is asked for', async () => {

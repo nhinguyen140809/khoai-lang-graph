@@ -69,7 +69,7 @@ What happens around every node of a run:
 - **Steps.** Nodes execute one after another. Each execution of a node is a run step, with the model it used, its tokens and its cost.
 - **Events.** Every step appends events to the event log of the run: node start and end, generated text, tool calls, artifact changes, interrupts, delivered messages, errors, and the end. The event stream sends them to every open page, and a page that reconnects gets what it missed.
 - **Artifacts.** Steps create and change items; every change adds a version.
-- **Human review.** A checkpoint node creates an interrupt with its options and questions, linked to its step. The run stays `interrupted` until the user chooses an option and answers the questions, and continues along the edge of that option. Questions an agent adds at run time never join this interrupt: they go to an interrupt of their own that asks and nothing else, so a review stays a review and a questionnaire stays a questionnaire. A checkpoint that is not in `review_checkpoints` of the run does not pause: its interrupt is resolved at once with the default option and the default answers, recorded as a decision without a user, so an automatic run, such as an experiment, still shows what it assumed.
+- **Human review.** A checkpoint node creates an interrupt with its options and questions, linked to its step. The run stays `interrupted` until the user chooses an option and answers the questions, and continues along the edge of that option. Questions an agent adds at run time never join this interrupt: they go to an interrupt of their own that asks and nothing else, so a review stays a review and a questionnaire stays a questionnaire. A checkpoint that does not pause in the run (the questions of the agents pause when the reviews they precede are on, see [data shape: RunConfig](../DATA_SHAPE.md)) does not wait: its interrupt is resolved at once with the default option and the default answers, recorded as a decision without a user, so an automatic run, such as an experiment, still shows what it assumed.
 - **Steps, events and interrupts.** Every event of a step, and the interrupt of a checkpoint step, point at their step. The sequence of the events and the sequence of the steps are separate counters of the run.
 - **Rework.** A node, or the user's choice at a checkpoint, issues a directive that sends the workflow back to an earlier node. Each such loop increases the iteration count.
 - **Safe points.** After every node, once its checkpoint is saved, the workflow checks the thread for pending messages, see [section 5](#5-messages-during-a-run).
@@ -85,21 +85,97 @@ What happens to a message sent while a run is unfinished:
 2. At the next safe point, the workflow finds the pending messages of its thread, and the next node becomes the intent router instead of the node that would have come next.
 3. The intent router reads the pending messages, the current artifacts and the position of the run, and chooses a target: the node that should handle the change, from the targets the workflow definition allows. In version 1 these are the planner, the interviewer, the analyst, the requirement engineer and the backlog manager. When a message needs no change of course, for example a remark, the target is the node that would have come next.
 4. The router issues a directive of kind `intent`, with the target node, the intent restated as an instruction, and the items it concerns. The messages become `delivered`, and the event stream sends `message_delivered`.
-5. The run continues at the target node, which reads the directive as it reads a rework directive. The nodes after the target run again, as in a rework round, so artifacts produced before the message are brought up to date as well.
+5. The run continues at the target node, which reads the directive as it reads a rework directive. A step that works again reads what the messages of the run asked of it, oldest first, with the latest rework instruction when it is for that step and what the user wrote at its latest review (the interviewer and the analyst read what was sent to either), so that a later instruction does not take the place of an earlier request. A message sent during the first run is routed like any other; only the message that opens the project is the idea and no instruction. The router never sends the run past the step of work that was about to run when the message came: that step still has what came before it to do, an earlier request among it, and the later step reads the message when the run reaches it. The nodes after the target run again, as in a rework round, so artifacts produced before the message are brought up to date as well.
 
 Delivery status of a user message:
 
 ![Delivery status of a message](diagrams/runtime-message-delivery.drawio.svg)
 
 - A run that is `interrupted` takes no message until the user answers the review; the message is routed at the safe point right after the checkpoint.
-- Messages left pending by a run that succeeded start the next run together, in the order they were sent, and that run begins at the intent router.
+- Messages left pending by a run that succeeded start the next run together, in the order they were sent, and that run begins at the intent router, which reads all of them. A retry of an intent router step reads the messages that step was given, and a retry from an earlier step keeps the instructions of the messages delivered after it: it goes back in the documents, not in what the user asked.
 
 ![Message sent during a run](diagrams/runtime-message-routing.drawio.svg)
+
+### Decisions hold in later runs
+
+A later run starts from the documents of the project, and from what the user decided in the runs before it: what they wrote or picked at a checkpoint and what they typed in a message, one line each, oldest first, at most the newest 80 lines. The planner, the persona generator, the analyst, the requirement engineer and the backlog manager read these lines as part of their directive, marked as holding unless the user has said otherwise since, and the validator reads them among the decisions. They ask for no new change, and they are no ground to take anything out. A request that a run left unanswered is not asked again by itself: the end of that run listed it.
+
+### Changes the user makes in a document
+
+A user edits a document in place while a review waits. The run takes these changes as given: an agent that writes the document again does not write over what the user wrote or edited and does not bring back what they deleted, unless a request of theirs asks for it, and the interviews follow the interviewees as the user left them, see [data shape: what the user wrote stands](../DATA_SHAPE.md#two-levels-artifact-and-item).
+
+### Requests of the user are answered
+
+An instruction that reaches an agent can still be ignored, so every request of the user is accounted for. A request is what a message asked (as the intent router restated it), what the user wrote at a checkpoint, or an answer they gave to a question. Each belongs to the step that answers it:
+
+| What the user said | Step that answers |
+|---|---|
+| A message | The step the router sent it to; for the interviewer, the analyst, who reads what the interviews gave |
+| An answer to the questions about the plan | `planner` |
+| An answer that changed what the agent assumed about the interviewees | `persona_generator` |
+| What was written or answered at the review of the interviewees | `analyst` |
+| An answer that changed what the agent assumed about the analysis | `analyst`, which writes it in before the review; a point left to the interviewees is asked of them instead |
+| What was said while accepting the analysis | `requirement_engineer` |
+| What was said when the analysis was sent back | `analyst` |
+| An answer that changed what the agent assumed about the specification, or what was said when it was sent back | `requirement_engineer` |
+| What was said while approving the specification | `backlog_manager` |
+
+Answers that the run took by itself, and answers that left the assumptions of the agent as they were, are no requests. The step reads its unanswered requests by id and says for each that it applied it (naming the items it wrote, replaced or took out, or the frame of its document), that the document already meets it (naming the items that do), or why it declines. The requirement engineer may also pass a request that is only about the backlog on to the backlog manager. The server holds the answer to what the pass changed: an answer that does not hold, or none, leaves the request open. For an answer to an open point, "already met" with a change to an item the point is about is the answer carried out, and "already met" with no change, while the last check still reports the point, settles nothing; a later check that no longer finds the point settles it. A chat message tells the user the outcome of each, an open one is given to the next pass of its step, and the validation that ends the run lists those still open. A repair held to the issues of a check may also change what an applied request names.
+
+### Interviews held again
+
+A round that comes back to interviews already held is there to ask. When the newest instruction to the interviewer names interviewees, only they are asked again (and any interviewee not interviewed yet). An interviewer that would end such an interview before its first question is told once to ask; a named interviewee is then asked the question it wrote, if it wrote one. A request sent to the interviewer is not settled as `applied` when no question was asked, nor as `applied` or `already_met` when a named interviewee was not asked: the chat says who was left out, and the request stays open. An interview that ends because the run is nearly out of steps is told so, so that it is not reported as the turn limit.
+
+A point the user leaves to the interviewees holds one more round: only the people the point is between, or who want the requirements it is about, are asked, and everyone when it names nobody. When the round is held and the point is still open, it is the user's again: the analyst may ask about it, with the choice to leave it to the interviewees once more. A review sent back for new interviews, or a point left to the interviewees, is not settled as `applied` when no question was asked. The analysis that follows reads which messages are new since the one before: they are marked, and a note counts them.
+
+### Interviewees stay
+
+A later pass of the persona generator keeps every interviewee that stands. It replaces or takes out one only on words of the user that it quotes, and adds one when it quotes such words, or when a request waits and no standing interviewee is of that type; anything else it writes is not stored, and the step says so. After interviews have been held, only the new interviewees are asked. Interviewees the user wrote or edited stay as before.
+
+### Order of questions, checks and reviews
+
+A review always shows the document as the answers before it leave it, and a document the user approved is not written again without them.
+
+1. The analyst asks, at `ask_analysis`, only questions that each settle an open point of the analysis: a question that names no such point, or one the user has settled, is not asked, and the step says so. Each question also offers to leave the point to the interviewees. An open point that no question is about is asked by the server, in words made from the point itself: its readings, or the resolutions proposed for it, are the choices, or the user writes the answer when there are fewer than two. Such a question has no default, since only the user may decide it, and a choice closes the point in code, whatever the agents write afterwards. A review carries at most three questions, conflicts first; the points beyond them are asked in a later pass.
+2. Answers go back to the analyst, which writes them in and asks nothing again, except about a point this pass raised; a point left to the interviewees goes through `rework_elicitation` to a new round, then to the analyst. The review of the analysis follows.
+3. The requirement engineer writes the specification, asks, and writes the answers in.
+4. `spec_check` judges the specification alone. When a point blocks, the engineer repairs it once, held to the issues found; then the review of the specification follows, and its first lines say what the check still holds open.
+5. After the approval the backlog is written and the validator judges both documents. What the backlog manager can fix (blocking issues of category `backlog` or `traceability`) goes back to it. Anything else that is open is asked at `ask_open_issues`; what the user leaves stays open in the report: the run ends `succeeded`, and a last message lists the open points, most severe first, with the fix the validator suggests, and says how to have them changed.
+
+### What a check blocks
+
+The validator says what it finds and how severe it is. Whether that holds up the run is decided by the server, so that the loop ends and the user decides.
+
+| Rule | Detail |
+|---|---|
+| One full review | The first check of the specification, and of the backlog, reviews it whole: what it finds of high or medium severity blocks |
+| Then verification | A later check settles the open points and the requests of the user, and looks at what changed since the last check. A new point blocks only when it is of high severity and lies in what changed, or a change took something away. Anything else new is a remark |
+| Carried points | A point that blocked blocks until it is fixed or the user decides it. A remark starts to block only when a change made it serious |
+| The approved specification | The check after the approval opens it again only for a new point of high severity. Approving accepts the open points of lower severity, as long as what they flag stays as it was |
+| Facts of the code | A finding of the checks of the code, a request not carried out and a check not made block wherever they lie |
+| Two repairs | After two repairs that left a point open, no repair takes it by itself: the user accepts it or asks for another |
+| What it takes to pass | A point says what has to be true for it to be closed. Later checks judge that and cannot add to it |
+| Asked twice | A point the user asked to have changed blocks once more while it is not met, with what is missing. After the second time it is a remark, unless it is a fact of the code |
+| A value the user typed | When a choice asked for a number and every number typed is now written into an item the point flags, where it was not before, the code closes the point. A value named only in the reason of an item does not count |
+| Closing by choice | A proposed answer that keeps the documents as they are closes the point |
+| Requests of the user | A change the user asked for in their own words is verified once. One that is not done becomes a blocking point; the user closes it or asks again, and no repair takes it by itself |
+| Verdict | A report passes when no open point blocks. Closing or accepting the last blocking point makes it pass |
+| Full review again | After a big rework the user may ask for one at `ask_spec` |
+
+A repair, whether a check sent it back or the user only chose points, writes the items the points flag and those its answer to a point names as changed with them, such as another requirement that uses the same term; after a check the engineer asks only what it cannot fix a point without knowing, and nothing about a point the user has already answered. A question about a new subject is not asked: the review of the specification names it before the words of the engineer, so that the user can ask for it.
+
+### Open issues the user settles
+
+A question of a review may name the ambiguity or conflict that its answer settles. Once answered, with a choice or by leaving the default, the server closes that issue with the question and the answer. A point the user decided, by an answer or in words a resolution quotes, stays decided: a later pass cannot open it again, also under a new key that replaces it, and only later words of the user, quoted, decide it anew. An open issue under another title that says it replaces a decided one is another question: both stand, and the new one is not answered with the old answer. One point is one standing item: an issue written again under the title of one that stands keeps its key, and of the copies an earlier pass left, the one written last replaces the others, so that no point is counted twice. An answer typed instead of a choice settles nothing by itself: the step that reads it decides. A resolution that says the user chose, decided or asked something is kept only when it quotes words the user said, which are then written beside it; otherwise the issue stays open and the step says so. What this does not check: that a requirement agrees with what the user decided. The agents are told that the user outranks the interviewees, and the validator is told to report a contradiction.
+
+What this does not check: that the change is the one the user meant, which the reader judges at the review. A step that a run does not come back to leaves its open requests to the list at the end of the run.
+
+A request that sends the run back to the planner makes the plan and the research again in the documents of the project: the earlier sources and observations become `superseded`, and what the user put into the corpus stays.
 
 Bounds:
 
 - Every jump the router makes counts as a rework loop, so it is bounded by the maximum number of loops of the run.
-- The router never targets the persona agent; to ask a persona again, it targets the interviewer.
+- The router never targets the persona agent; to ask a persona again, it targets the interviewer, and names the interviewees the message asks for.
 - Routing costs one LLM call per safe point that finds pending messages; messages that arrive together are routed together.
 
 ## 6. Runs at the same time
@@ -120,14 +196,18 @@ A run becomes `failed` when one of these happens. The error code is stored on th
 | Error code | Cause |
 |---|---|
 | `provider_error` | The LLM provider failed, after the retries and the fallback models of the role |
-| `step_limit_exceeded` | The run reached its maximum number of steps |
+| `step_limit_exceeded` | The run reached its limit of steps: `max_steps`, plus one interview of steps for every interviewee beyond `target_personas_num`, plus the steps of everything the user asked for beyond one pass (a document sent back, an answer that changes one, a new round of interviews, a message sent during the run). The step it stopped before is kept as a failed step, so the run can be retried from it |
 | `cost_limit_exceeded` | The next LLM call would exceed the cost limit of the run |
 | `budget_exceeded` | The next LLM call would exceed the monthly budget of the user |
 | `timeout` | A node or a tool took longer than its time limit |
 | `item_conflict` | Item updates kept conflicting with another run, see [section 6](#6-runs-at-the-same-time) |
 | `server_restarted` | The API process stopped while the run was in a step, see below |
 
-The rework loop limit does not fail a run: when it is reached, the workflow stops looping and continues forward with the current artifacts.
+The rework loop limit does not fail a run: when it is reached, the workflow stops looping and continues forward with the current artifacts. Both loops are bounded by `max_iterations`: the analyst sends the interviews back for open conflicts at most that many times, then the conflicts go to the review of the analysis with a note; the validator sends the backlog back at most that many times, then the run ends `succeeded` with a note that the documents are delivered with the issues of the last report still open. The check of the specification repairs it at most once before each review, and a point is repaired at most twice before the user decides it. Every loop also keeps the steps that the rest of the run needs: an interview ends early when the other personas, the analysis and the specification would not fit otherwise, and the analyst, the check and the validator do not send work back when the round would not fit, so a long run ends with a verdict instead of failing with `step_limit_exceeded`. A repair is told the issues of high and medium severity, each with the items it flags, the words it accuses and the fix the validator suggested; the remarks of low severity follow them. Each validation pass judges the same checklist and settles every open issue of the pass before it, see [Workflow: version 3](../workflow/README.md#3a-version-3).
+
+Output of an agent that breaks an integrity rule in a part that can be left out does not fail the step either: a link to a key that no item has, an item that says it replaces one of another kind, a link that would close a loop of dependencies, a quote that is not the words of the item it quotes, a document that no search returned, and an evidence quote that a persona retyped are dropped or replaced by the stored words, and the step writes a note that says what was left out. A step that fails for another reason takes back what it wrote before it stopped, as a retry of that step would, so no half document stays in the project.
+
+A reply that runs into a loop is stopped while it streams: when its last 4,000 characters hold no more than four different ones, the call ends with an error and is made again, up to the same number of attempts as a reply that cannot be parsed. Without this the call runs to the output token limit, which on a real run took nine minutes twice and used up the time limit of the step. The tokens of a call stopped this way are not reported by the provider, so the usage of the run does not count them.
 
 ### Cancellation
 
@@ -135,7 +215,7 @@ The user cancels with `POST /runs/{run_id}/cancel`. The open call to the LLM pro
 
 ### Retry
 
-`POST /runs/{run_id}/retry` with a step starts a new run from the workflow checkpoint saved before that step. The steps before it are not run again, so their LLM calls are not paid twice. The state saved after each step can be read with `GET /runs/{run_id}/steps/{step_id}/state`, which helps choose the step to retry from. The new run resolves its RunConfig when it starts, as any run does, so the settings saved since the run it retries apply: a run that failed at its cost limit can be retried after the limit is raised.
+`POST /runs/{run_id}/retry` with a step starts a new run from the workflow checkpoint saved before that step. The steps before it are not run again, so their LLM calls are not paid twice. The state saved after each step can be read with `GET /runs/{run_id}/steps/{step_id}/state`, which helps choose the step to retry from. The new run resolves its RunConfig when it starts, as any run does, so the settings saved since the run it retries apply: a run that failed at its cost limit can be retried after the limit is raised. When the step before it is a checkpoint the user decided, the decision is applied to that state again, so a retry does not lose their last answer.
 
 The steps after the chosen one changed the artifacts that the saved state does not know about, so before the new run starts, in one transaction, the backend brings the project back to that point:
 

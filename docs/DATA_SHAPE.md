@@ -90,7 +90,7 @@ These fields are not repeated in the entity tables.
 |---|---|---|---|
 | `id` | UUID | Every entity except UserSettings, ProjectMember and RunEvent, see [identifiers](#identifiers) | |
 | `created_at` | datetime | Every entity | |
-| `updated_at` | datetime | Every entity except the append-only ones: RunEvent, HumanDecision, Directive, TraceLink, ArtifactRevision, ItemRevision, AuthIdentity, ActivityEvent, DocumentChunk | Changes with every update of the row. An append-only entity is never changed after it is created; it is only removed, and a TraceLink is removed by setting `deleted_at`, so it stays readable |
+| `updated_at` | datetime | Every entity except the append-only ones: RunEvent, HumanDecision, Directive, TraceLink, ArtifactRevision, ItemRevision, RevisionAnswer, AuthIdentity, ActivityEvent, DocumentChunk | Changes with every update of the row. An append-only entity is never changed after it is created; it is only removed, and a TraceLink is removed by setting `deleted_at`, so it stays readable |
 | `deleted_at` | datetime? | User, Project, Thread, SourceDocument, Artifact, ArtifactItem, TraceLink | Soft delete: the row stays and is left out of lists. Trace links to a deleted item stay readable |
 
 ModelCatalogEntry has none of these fields, since it is not stored.
@@ -122,7 +122,7 @@ The entities are grouped into six areas. An area is a group that changes togethe
 | Workspace | Project, ProjectMember, SourceDocument, DocumentVersion, DocumentChunk | MVP: Project, SourceDocument, DocumentVersion. Later: the other two |
 | Conversation and execution | Thread, Message, Run, RunStep, RunEvent, Interrupt, HumanDecision, Directive | MVP |
 | Requirements engineering artifacts | Artifact (7 kinds in version 1, 8 in version 2), ArtifactItem (12, 14), ItemEmbedding | MVP: Artifact, ArtifactItem. Later: ItemEmbedding |
-| Cross-cutting | ArtifactRevision, ItemRevision, TraceLink, Comment, Export, ActivityEvent, Notification | MVP: ArtifactRevision, ItemRevision, TraceLink, Export. Later: the other three |
+| Cross-cutting | ArtifactRevision, ItemRevision, RevisionAnswer, TraceLink, Comment, Export, ActivityEvent, Notification | MVP: ArtifactRevision, ItemRevision, RevisionAnswer, TraceLink, Export. Later: the other three |
 
 ### Ownership hierarchy
 
@@ -157,6 +157,7 @@ erDiagram
     ArtifactItem |o--o{ ArtifactItem : "parent of"
     Artifact ||--o{ ArtifactRevision : "has history"
     ArtifactItem ||--o{ ItemRevision : "has history"
+    ItemRevision ||--o{ RevisionAnswer : "carried out"
     ArtifactItem ||--o{ ItemEmbedding : "embedded as (Later)"
     Project ||--o{ TraceLink : contains
     ArtifactItem ||--o{ TraceLink : "source or target"
@@ -426,7 +427,7 @@ Value object stored on each Run: the complete configuration the run uses, resolv
 | Field | Type | Notes |
 |---|---|---|
 | `models` | map\<AgentRole, string\> | `provider:model` for every agent role of the definition version |
-| `review_checkpoints` | string[] | Checkpoint nodes that pause for the user. A checkpoint not in the list continues at once with its default option and default answers, recorded as its decision, see [Interrupt](#interrupt-mvp) |
+| `review_checkpoints` | string[] | Checkpoint nodes that pause for the user. The questions of the agents follow the reviews, since the settings of a user name the reviews: an `ask` checkpoint with `asks_before` also pauses when that review is listed, and one without it (the questions about the idea or about a message) when any review is listed. An empty list pauses nowhere. A checkpoint that does not pause continues at once with its default option and default answers, recorded as its decision, see [Interrupt](#interrupt-mvp) |
 | `output_language` | enum | `en`, `vi`. The output language of the project |
 | `max_steps` | int | Upper bound on executed steps in one run |
 | `max_cost_usd` | number? | The run fails with a clear error when exceeded. Checked before every LLM call. Null means no limit |
@@ -436,9 +437,11 @@ Value object stored on each Run: the complete configuration the run uses, resolv
 
 | Field | Type | Notes |
 |---|---|---|
-| `target_personas_num` | int | How many personas to generate |
+| `target_personas_num` | int | The most personas to generate, 1 to 15; one for each distinct view the research records |
 | `max_turns` | int | Upper bound on question and answer turns per persona |
 | `max_iterations` | int | Upper bound on rework loops |
+
+`target_personas_num` and `target_sources_num` are the numbers when nobody chooses others. When the user has set neither, in the settings or the run, and the run asks about the idea, the planner proposes them for the idea and the questions of `checkpoint_plan` ask the user to confirm: several views of each kind of person the planner names, two or three (the default), one person for each kind, or numbers the user types, the interviewees held to 1 to 15 and the documents to 1 to 10. The confirmed numbers replace the two parameters in the work of the run and of the later runs of the project; the `run_config` of the run still holds what was resolved when it started, and the step limit grows with the interviewees beyond `target_personas_num`.
 
 Deck: `target_personas_num`, `max_turn`. The deck also has `iteration_count` in the state, which `max_iterations` bounds.
 
@@ -483,6 +486,7 @@ Each choice therefore has one place per level: models are chosen in ModelSetting
 | `error` | RunError? | `{ code: string, message: string, stage: Stage }` |
 | `usage` | Usage | Totals over all steps, see below |
 | `trace_id` | string? | Id in the tracing tool |
+| `validation_status` | enum? | `pass` or `fail`: the verdict of the last validation report the run wrote, judged again when the user closes or accepts its points (`pass` once no open point blocks); null when it wrote none. `status` says whether the walk ended; this says whether its document passed, so a `succeeded` run can carry `fail` |
 | `step_count` | int | Derived. Number of steps of the run so far, which is also the `sequence` of its latest step; 0 before the first step |
 | `last_event_id` | int | Derived. Sequence of the newest event of the run; a client continues the event stream from it |
 | `started_at` | datetime? | |
@@ -546,7 +550,7 @@ The event log is the durable record of a run: the stream endpoint replays it aft
 
 ### Interrupt (MVP)
 
-A pause in which the run asks the user for input. A checkpoint node creates one each time the run reaches it, so a checkpoint reached again after a rework loop creates a new interrupt. A run has at most one pending interrupt. The fields are the same for every checkpoint; what differs between checkpoints is data: the prompt, the options, the questions and the artifacts under review.
+A pause in which the run asks the user for input. A checkpoint node creates one each time the run reaches it, so a checkpoint reached again after a rework loop creates a new interrupt. A checkpoint with nothing to show, an `ask` for which the agent has no question or a `review` none of whose documents exists, creates none: the run continues with its default. A run has at most one pending interrupt. The fields are the same for every checkpoint; what differs between checkpoints is data: the prompt, the options, the questions and the artifacts under review.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -565,13 +569,13 @@ A pause in which the run asks the user for input. A checkpoint node creates one 
 
 An interrupt has at least one option or one question. One shape serves every use: a review that decides where the run goes (options and artifacts under review), questions only, or a review with questions. The lists that a use does not need are empty, so an interrupt has no kind field, and its options and questions are stored as JSON in its row, since they are always read and written with it.
 
-`InterruptOption` is `{ key: string, label: string, requires_feedback: bool, approves: bool, is_default: bool, description: string?, suggested_feedback: string? }`. The definition gives the keys and what each option does: it approves or not, it asks for feedback or not, which edge it follows. Every checkpoint has the option `other`, "Something else", which asks for feedback and approves nothing: the words of the user become a message of the thread that goes to the intent router, and the router decides which step does the work again. It has no suggested feedback. The agent node before the checkpoint may word the label (the title of the answer) for the case, add a `description` of at most 120 characters that says what happens if the option is picked, and, for an option that asks for feedback, suggest the `suggested_feedback` that the user can send as it is or change.
+`InterruptOption` is `{ key: string, label: string, requires_feedback: bool, approves: bool, is_default: bool, description: string?, suggested_feedback: string? }`. The definition gives the keys and what each option does: it approves or not, it asks for feedback or not, which edge it follows. Every checkpoint has the option `other`, "Something else", which asks for feedback and approves nothing: the words of the user become a message of the thread that goes to the intent router, and the router decides which step does the work again. It has no suggested feedback. The option keeps the words of the definition, since it leads where the definition says; the agent node before the checkpoint may only suggest, for an option that asks for feedback, the `suggested_feedback` that the user can send as it is or change. The prompt of `checkpoint_analysis` and `checkpoint_spec` starts with the number of open ambiguities and conflicts, which the server counts.
 
 - The workflow definition lists the options of each checkpoint. Each option key matches an outgoing edge of the checkpoint node, so the run continues along the edge of the chosen option.
 - `approves` tells the backend to set the artifacts under review, and their items that are still `draft`, to `approved`.
 - `is_default` marks the option taken without asking. Exactly one option of a checkpoint is the default.
 
-`Question` is `{ key: string, type: enum, prompt: string, required: bool, choices: Choice[], min_selected: int?, max_selected: int?, default_answer: Answer?, source: enum }`, and `Choice` is `{ key: string, label: string, description: string?, requires_text: bool }`, where `description` says what happens if the choice is picked, when its label does not, and is left out when there is none. `Answer` is defined with [HumanDecision](#humandecision-mvp).
+`Question` is `{ key: string, type: enum, prompt: string, required: bool, choices: Choice[], min_selected: int?, max_selected: int?, default_answer: Answer?, source: enum, about: OpenPoint? }`, and `Choice` is `{ key: string, label: string, description: string?, requires_text: bool, keeps: bool? }` (`keeps` marks a choice of an open point that asks for no change, and is left out otherwise), where `description` says what happens if the choice is picked, when its label does not, and is left out when there is none. `Answer` is defined with [HumanDecision](#humandecision-mvp).
 
 | Question field | Rule |
 |---|---|
@@ -582,7 +586,11 @@ An interrupt has at least one option or one question. One shape serves every use
 | `default_answer` | The answer taken without asking, in the same shape as an answer and valid by the same rules. Null only when the question is not required, which means no answer by default. It never contains a choice that requires text, since a default cannot give the explanation |
 | `source` | `definition` for a question listed on the checkpoint node, `agent` for one an agent adds at run time, for example to clarify an intent. An agent gives every question it adds a default: its own assumption |
 
-Answers without a person. Every checkpoint has a default option and every required question a default answer, so a run can continue without anyone answering. When the checkpoint is not in `review_checkpoints` of the run, the run does not pause: the interrupt is created and resolved at once with the default option and the default answers, in a decision without a user. The record then shows what the run assumed, which matters for automatic runs and experiments.
+Open points. A question with `about` asks about one open issue or unconfirmed assumption, and the server writes it, no model. `OpenPoint` is `{ key: string, kind: enum, category: string?, severity: enum?, title: string, description: string, suggestion: string?, items: string[] }`: the key of the item, `kind` (`check`: an issue of a validation report; `analysis`: an ambiguity or a conflict; `assumption`), what is wrong, the keys of the items it is in, and the fix the validation suggests. Such a question is never required and has no default. `checkpoint_analysis` lists the open ambiguities and conflicts, whose readings or proposed resolutions are the choices, and then the assumptions nobody has confirmed (`keep`, which confirms it, or `other` with what is true, which marks it `invalidated`). `checkpoint_spec` lists the open issues of the check of the specification and then those of the analysis; `ask_open_issues` lists the open issues of the last validation report, followed by one free text question, `other_changes`. A question about an issue of a validation report offers the answers the validator proposed for a decision that only the user can make (`choice_1` to `choice_4`) or else `suggested`, when the report suggests a fix; then `other`, which takes the user's words, and `dismiss` (`keeps`), which closes the issue as `dismissed`. A proposed answer either asks for a change or, marked `keeps`, closes the issue with the documents left as they are; one that cannot be carried out without something only the user knows has `requires_text`, and its `description` says what to type. The `description` of the point says, after `To pass:`, what has to be true for it to be closed, in the words of the check that first found it, and for a point the user answered, what is still not met. A question about an unclear point of the analysis is the question the analyst asked. The `description` of such a point also says when its items changed after it was written and the validator did not describe it again, and what the user already answered about its items. An answer that asks for a change reaches the agents as a line that names the issue and its items, a request the step that works on it answers for; an answer with a `keeps` choice reaches them as a decision that asks for no work. A point left empty stays open, and no repair that runs by itself acts on a point the user left empty when they answered others, approved or wrote nothing else.
+
+Blocking points and remarks. Which open issues hold up the pass is decided by the server, see [what a check blocks](architecture/runtime.md#what-a-check-blocks). The `description` of a point that blocks nothing says that it is a remark, and the points that block are listed first. A point that has had its two repairs says so, and its `dismiss` choice is labelled `Accept it as it is`. A point the user asked twice to have changed says so and blocks nothing. A request of the user that a check finds not done is a point of its own, titled `Not done yet: …`; closing it settles the request as declined by the user. After a rework that wrote again or took out at least a fifth of the requirements, and at least five, `ask_spec` also asks the question `full_recheck` (`no`, the default, or `yes`): with `yes` the next check reviews the whole specification again. It asks no step for work.
+
+Answers without a person. Every checkpoint has a default option and every required question a default answer, so a run can continue without anyone answering. When the checkpoint does not pause in the run (see `review_checkpoints` of [RunConfig](#runconfig-mvp)), the run does not pause: the interrupt is created and resolved at once with the default option and the default answers, in a decision without a user. The record then shows what the run assumed, which matters for automatic runs and experiments.
 
 Options in workflow definition version 1:
 
@@ -597,6 +605,8 @@ Options in workflow definition version 1:
 
 All three checkpoints allow edits. In version 1 they ask no questions.
 
+From version 3, `ask_open_issues` follows the validator when the documents did not pass, the backlog manager has nothing left to repair on its own and the step limit leaves room for another round. It pauses a run that pauses at any review, and has no option: with every question left empty the run ends and delivers the documents with the issues open; otherwise it goes on at the backlog manager, when every answered issue is about the backlog, else at the requirement engineer, whose changes the user reviews again.
+
 ### HumanDecision (MVP)
 
 The answer to an interrupt, given by the user or taken from the defaults. Kept permanently; it is part of the history of every artifact and item it touched.
@@ -609,7 +619,7 @@ The answer to an interrupt, given by the user or taken from the defaults. Kept p
 | `option` | string? | Key of the chosen option. Null only when the interrupt has no options |
 | `feedback` | string? | Required when the chosen option requires feedback |
 | `answers` | map\<string, Answer\> | One entry per answered question, by question key |
-| `modified_items` | ItemRef[] | Items the user edited before answering; each points at the new version. Allowed only when the interrupt allows edits. When the chosen option does not approve, these items keep their versions, and the agents read them with the feedback before they write again. The deck calls this field `modified_artifacts` |
+| `modified_items` | ItemRef[] | Items the user edited before answering; each points at the new version. Allowed only when the interrupt allows edits. When the chosen option does not approve, these items keep their versions. What a run does with an item the user wrote, edited or deleted does not depend on this list, see [what the user wrote stands](#two-levels-artifact-and-item). The deck calls this field `modified_artifacts` |
 
 `Answer` is `{ choice_keys: string[], text: string?, number: number? }`, one shape for every question type:
 
@@ -644,8 +654,8 @@ Directive kinds in workflow definition version 1:
 
 | Kind | Item roles | `details` |
 |---|---|---|
-| `rework` | `addressed_to`: a persona to interview again; `about`: an issue that caused the rework | Empty |
-| `intent` | `about`: an item the user's message concerns | Empty |
+| `rework` | `addressed_to`: a persona to interview again; `about`: an issue that caused the rework | `ask` (string[]?): the keys of the interviewees behind the points the user left to them. Left out when every interviewee is asked |
+| `intent` | `about`: an item the user's message concerns | `said` (string[]?): the messages as the user typed them; `ask` (string[]?): the keys of the interviewees the message asks to be interviewed again. Left out when empty |
 
 Deck: `rework_directives` with the instruction text and `addressed_to`.
 
@@ -724,15 +734,18 @@ The two levels correspond to the specification and the specification object of t
 | `draft` | Produced by an agent or edited by the user, not yet reviewed at a checkpoint |
 | `approved` | Accepted at a checkpoint |
 | `rejected` | Rejected at a checkpoint; kept for history |
-| `superseded` | Replaced by another one after rework |
+| `superseded` | Replaced by another one after rework, or taken out by a rework, see below |
 
 Rules between the two levels:
 
 - **Items are stored once.** An artifact does not copy its items into its `content`. The items of an artifact are the items whose `artifact_id` is the artifact; they form a tree through `parent_item_id`, see [sections and nesting](#sections-and-nesting).
 - **Artifact version.** The revision of an artifact stores the list of its items with the version of each, so any earlier state of the whole artifact can be shown again.
 - **Review applies to the artifact.** A checkpoint asks the user to review an artifact. When the chosen option approves, the artifact and every item that is still `draft` get `review_status` `approved`, each as a new version with `change_reason` `reviewed`. An item can also be rejected or edited on its own.
-- **Rework keeps the artifact and replaces items.** A rework round works inside the existing artifact; it does not create a second artifact of the same kind. An agent that changes what an item says, in a rework round, does not edit the item: it creates a new item, with a new key and a `supersedes` link to the old one, and the old item becomes `superseded`. A split creates several new items and a merge one, each linked with `supersedes` to every item it replaces. The old items stay, with their links, so the history of the requirement can be followed. The lifecycle fields below are the exception.
+- **Rework keeps the artifact and replaces items.** A rework round works inside the existing artifact; it does not create a second artifact of the same kind. An agent that changes what an item says, in a rework round, does not edit the item: it creates a new item, with a new key and a `supersedes` link to the old one, and the old item becomes `superseded`. A split creates several new items and a merge one, each linked with `supersedes` to every item it replaces. The old items stay, with their links, so the history of the requirement can be followed. The lifecycle fields below are the exception. A new requirement or story does not replace an item that it also depends on: it builds on that one, so the backend keeps both, and a note of the step says so.
+- **A requirement can be taken out.** The requirement engineer proposes it and the backend accepts it on one of two grounds: it quotes words that the user typed in a message, or wrote or picked at a review (the instruction that the router restates from a message does not count, and a note of the step shows the quote), or an issue of the validation flags the requirement and another one already says all of it. In the second case the two are merged: the one that stays gets a `supersedes` link to the other. In the first the item becomes `superseded` with no such link, its line `<title>: <reason>` is kept in `out_of_scope` of the specification by every later pass until a requirement with that title stands again, the links of the backlog to it are removed, and a story or epic that implements no other standing requirement becomes `superseded` too. The step says in a note what was taken out, and why a proposal was refused. The backend checks that the quoted words are the user's, not that they are about that requirement: the user reads the reason at the review.
+- **A backlog item can be taken out.** The backlog manager proposes it on the same two grounds as for a requirement, and the backend refuses it when no other standing item implements one of its requirements: the requirement is taken out instead. The item becomes `superseded` and keeps its `derived_from` links, nothing depends on it any more, and no later pass writes it again, under its key or its title, unless an answer to a request of the user names it as applied. A merged item gets a `supersedes` link from the one that stays.
 - **The user edits in place.** A user who edits an item, at a checkpoint or outside a run, changes the item itself: it gets a new version with the same key.
+- **What the user wrote stands.** An item is the user's own when they created it by hand, or while the words of their last edit are still its words (lifecycle fields aside); an approval does not make it theirs. When an agent writes the requirements, the analysis or the backlog again, the backend does not write a draft that would change or replace such an item, unless the step that writes it answers a request of the user as applied and names it. It also does not write a draft that brings back an item the user deleted: one with the same title, or with the same sources when no standing item states them. A new set of interviewees keeps the personas of the user. The step says in a note what was not written, and what a request changed. The interviews follow the persona catalog as the user left it: a deleted persona is not interviewed or read, an added one is interviewed after the others, and with none left the step fails and says so. A requirement the user wrote needs no analysis item as its source, and the validator reads which requirements are the user's and which they deleted. The backend compares titles and sources, not meaning: a deleted item written again in other words from other sources is not recognised.
 - **Trace links connect items only.** An artifact is never the source or the target of a trace link.
 
 Lifecycle fields record what happened to an item, not what it says, so an agent updates them in place, as a new version of the same item. In version 1 they are:
@@ -1045,13 +1058,23 @@ The artifact that holds the epics and user stories. The fields below are its `co
 
 The epic of a user story is its `parent_item_id`. An epic, and a story with no epic, sits at the top level or inside a section, ordered by `position`.
 
+The backlog manager names the epic of each story it writes, and the server holds the answer to these rules:
+
+- Only a standing epic of the backlog can hold a story. A name that is none places nothing, and the step says so.
+- A rework that names no epic for a story leaves it where it is; `none` takes it out. A move is a new version of the story, so the history shows it and a request of the user can claim it.
+- A story that replaces another takes its epic. The stories of an epic that was replaced move to its successor; those of an epic that was taken out sit in none.
+- A story the user moved stays where they put it, and the step says so.
+- A backlog with an epic that holds no story is asked for its stories once more; one that stays empty is an issue of the validation (T06). A story with no epic is allowed, and a note counts them.
+
+An epic groups stories. It is not a dependency: `depends_on` says what has to be done first. Nor is it a trace link: a [trace](API.md#trace-body) lists it beside the links, in `parts`, read from `parent_item_id`, and the history of a story says each version that moved it (`moved`).
+
 Links: `derived_from` to the specified requirements it implements; `depends_on` to the backlog items that must be done first.
 
 Deck: the key format `US-001`, the story sentence, and the link to a `REQ` key.
 
 ### ValidationReport and ValidationIssue (MVP)
 
-One report per validator execution. Reports are immutable; a new iteration produces a new report.
+One report per validator execution. Reports are immutable; a new iteration produces a new report. The check of the specification, before its review, writes a report with the title `Specification check`: it leaves out the checks that need a backlog (C09, T01, T02, T04, T06), does not count as an iteration, and is no verdict on the run.
 
 ValidationReport:
 
@@ -1106,6 +1129,19 @@ ItemRevision:
 | `changed_by` | Origin | |
 | `change_reason` | enum | `generated`, `user_edit`, `rework`, `reviewed`, `restored`, `deleted` |
 | `human_decision_id` | ref\<HumanDecision\>? | Set when the change came from a checkpoint |
+
+### RevisionAnswer (MVP)
+
+What the user said that led to a version of an item: an answer to a question or to an open point, what they wrote at a review, or what a message asked. It answers "which of my answers changed this requirement". A row is written only for a request the step says it applied, and only for an item that the answer names and the step did write; an item that is only named gets none. An answer to an open point that the step reports as already met, although the step changed an item the point is about, counts as applied. Rows are never changed or removed, like the revisions they belong to.
+
+| Field | Type | Notes |
+|---|---|---|
+| `item_id`, `version` | ref\<ItemRevision\> | The version that came out of the step: the last one the step wrote of the item |
+| `run_id` | ref\<Run\> | |
+| `step_id` | ref\<RunStep\> | The step that carried the request out |
+| `request_key` | string | The id of the request in the run: `A-…` an answer, `R-…` what was written at a review, `M-…` a message |
+| `words` | string | The request as the step read it: the question with the answer, the words written, or, for a message, the instruction the router restated from it |
+| `created_at` | datetime | |
 
 ### ItemEmbedding (Later)
 
@@ -1198,7 +1234,7 @@ The storage does not enforce the meaning of content or links, so the backend che
 | No self link | Source and target differ |
 | No cycle | Following `derived_from`, `depends_on` or `supersedes` links from an item never returns to it |
 | No duplicate | At most one current link per source, target and `link_type`; removed links do not count |
-| Supersedes | Creating a `supersedes` link sets the `review_status` of its target to `superseded`, in the same transaction. An agent changes only the lifecycle fields of an existing item; any other change in a rework round is a new item that supersedes it |
+| Supersedes | Creating a `supersedes` link sets the `review_status` of its target to `superseded`, in the same transaction; an item can also become `superseded` without one when it is taken out. An agent changes only the lifecycle fields of an existing item; any other change in a rework round is a new item that supersedes it. A validation issue that the next check writes again is the exception: the earlier one keeps its `review_status` and its status, and a list of open issues leaves out an issue that a `supersedes` link points at |
 | Vocabulary | Every name stored as a string (agent role, stage, node, artifact kind, item kind, link type, option, directive kind, item role, export template, value of a value list in content) exists in the workflow definition version in use |
 | Interrupt | At least one option or one question; exactly one default option; question keys unique; the choices and defaults of every question follow the rules of [Interrupt](#interrupt-mvp) |
 | Decision | The option is one of the interrupt's options; feedback is present when required; every answer has the key of a question and matches its type, its choice keys are keys of choices of that question and their number is within `min_selected` and `max_selected`, and text is present when a chosen choice requires it; every required question is answered; edited items belong to the artifacts under review, and only when the interrupt allows edits |
@@ -1343,6 +1379,7 @@ Reads and writes marked (deck) are shown in the deck. The others are inferred fr
 | checkpoint_analysis | the six analyst outputs (deck) | HumanDecision (deck) |
 | requirement engineer | AnalyzedRequirement[], LatentNeed[], Assumption[], resolved issues | SpecRequirement[] (deck) |
 | backlog manager | SpecRequirement[] | BacklogItem[] (deck) |
+| spec_check | SpecRequirement[] | ValidationReport titled `Specification check` |
 | validator | SpecRequirement[], BacklogItem[] (deck: `product_backlog`) | ValidationReport (deck) |
 | intent_router | Pending messages of the thread, the current artifacts | Directive of kind `intent` |
 

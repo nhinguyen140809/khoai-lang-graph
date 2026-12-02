@@ -64,6 +64,9 @@ class RunRow(Base):
     error_stage: Mapped[str | None] = mapped_column(String, nullable=True)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     trace_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The verdict of the last validation of this run: "pass", "fail", or None when the run did not
+    # validate. A run can succeed with a document that did not pass.
+    validation_status: Mapped[str | None] = mapped_column(String, nullable=True)
     step_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_event_id: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     input_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)

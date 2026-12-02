@@ -7,6 +7,36 @@ import { allTraceLinks } from './trace-links.lookup'
 
 // The chains of the trace links, followed from some items.
 
+// The id of the item of its own kind that holds an item, as an epic holds a story; a section only
+// orders a document, so it is no such item.
+function wholeOf(item: ArtifactItem, byId: ReadonlyMap<string, ArtifactItem>): string | null {
+  const parent = item.parent_item_id === null ? undefined : byId.get(item.parent_item_id)
+  if (parent === undefined || item.kind === 'section') return null
+  return parent.kind === item.kind ? parent.id : null
+}
+
+// The parts that a trace says: a start brings the item that holds it going backward, and the items
+// it holds going forward; every pair with both ends among the items of the trace is listed.
+function partsOf(startIds: readonly string[], direction: TraceDirection, reached: Set<string>) {
+  const all = itemsWithDeleted()
+  const byId = new Map(all.map((item) => [item.id, item]))
+  const starts = new Set(startIds)
+  const itemIds = new Set(reached)
+  for (const item of all) {
+    const whole = wholeOf(item, byId)
+    if (whole === null) continue
+    if (direction !== 'forward' && starts.has(item.id)) itemIds.add(whole)
+    if (direction !== 'backward' && starts.has(whole)) itemIds.add(item.id)
+  }
+  const parts = all.flatMap((item) => {
+    const whole = wholeOf(item, byId)
+    return whole !== null && itemIds.has(item.id) && itemIds.has(whole)
+      ? [{ part_item_id: item.id, whole_item_id: whole }]
+      : []
+  })
+  return { itemIds, parts }
+}
+
 /** One way to follow a link: from the item at one end of it to the item at the other end. */
 interface LinkWay {
   leavesFrom: (link: TraceLink) => string
@@ -61,7 +91,8 @@ export function traceFrom(
   depth: number | null,
 ): Trace {
   const followed = waysOf[direction].map((way) => followWay(startIds, way, depth))
-  const itemIds = new Set(followed.flatMap((one) => one.itemIds))
+  const reached = new Set(followed.flatMap((one) => one.itemIds))
+  const { itemIds, parts } = partsOf(startIds, direction, reached)
   const linksById = new Map(
     followed.flatMap((one) => one.links.map((link) => [link.id, link] as const)),
   )
@@ -71,5 +102,6 @@ export function traceFrom(
       .map(toTraceItem)
       .toSorted((a, b) => a.key.localeCompare(b.key)),
     links: [...linksById.values()].toSorted((a, b) => a.id.localeCompare(b.id)),
+    parts,
   }
 }

@@ -65,6 +65,23 @@ export function VersionItem({ revision, isSelected, onSelect, menu, className }:
           {changeReason}
         </ColoredText>
       </p>
+      {revision.moved && (
+        <p className="text-xs text-muted-foreground">
+          {revisionMessages.moved(revision.moved.from_key, revision.moved.to_key)}
+        </p>
+      )}
+      {revision.answers?.map((answer) => (
+        <p
+          key={`${answer.run_id}-${answer.request}`}
+          className="line-clamp-3 max-w-64 text-xs text-muted-foreground"
+          title={answer.words}
+        >
+          <span className="font-medium">
+            {revisionMessages.fromYourWords(answer.items.join(', '))}:
+          </span>{' '}
+          {answer.words}
+        </p>
+      ))}
       <p className="text-xs text-muted-foreground">{revisionMessages.version(revision.version)}</p>
     </div>
   )

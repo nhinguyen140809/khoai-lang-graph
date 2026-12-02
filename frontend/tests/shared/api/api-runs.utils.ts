@@ -52,6 +52,8 @@ export interface ApiInterrupt {
   node: string
   prompt: string
   status: string
+  /** `ask` for a pause that asks questions and holds no document, `review` for one that does. */
+  purpose: 'ask' | 'review'
   options: ApiOption[]
   questions: ApiQuestion[]
   allow_edits: boolean
@@ -208,17 +210,45 @@ export async function pendingReview(api: ApiClient, runId: string): Promise<ApiI
   return page.items[0] ?? null
 }
 
-/** Waits until the run stops at a review, and gives what it waits for. */
-export async function waitForReview(api: ApiClient, runId: string): Promise<ApiInterrupt> {
+/**
+ * Waits until the run stops, at a question or at a review, and gives what it waits for. With
+ * `after`, the pause that has that id does not count: the run is still answering it.
+ */
+export async function waitForPause(
+  api: ApiClient,
+  runId: string,
+  after?: string,
+): Promise<ApiInterrupt> {
+  const seen: { pause: ApiInterrupt | null } = { pause: null }
   await expect
-    .poll(() => pendingReview(api, runId), {
-      timeout: 30_000,
-      message: 'the run to wait at a review',
-    })
+    .poll(
+      async () => {
+        const pause = await pendingReview(api, runId)
+        seen.pause = pause !== null && pause.id !== after ? pause : null
+        return seen.pause
+      },
+      { timeout: 30_000, message: 'the run to wait at a review' },
+    )
     .not.toBeNull()
-  const review = await pendingReview(api, runId)
-  if (review === null) throw new Error(`The run ${runId} waits for no review.`)
-  return review
+  if (seen.pause === null) throw new Error(`The run ${runId} waits for no review.`)
+  return seen.pause
+}
+
+/**
+ * Waits until the run stops at a review, and gives what it waits for. The questions that agents
+ * ask before a review are answered with their defaults, as a user with no wish about them does.
+ */
+export async function waitForReview(
+  api: ApiClient,
+  runId: string,
+  after?: string,
+): Promise<ApiInterrupt> {
+  let pause = await waitForPause(api, runId, after)
+  while (pause.purpose === 'ask') {
+    await resumeRun(api, pause, {})
+    pause = await waitForPause(api, runId, pause.id)
+  }
+  return pause
 }
 
 interface Answer {

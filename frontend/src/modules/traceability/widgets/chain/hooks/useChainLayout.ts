@@ -21,7 +21,8 @@ export function useChainLayout(
   | { state: 'error'; retry: () => void }
   | { state: 'success'; positions: ChainPositions } {
   const nodes = graph?.nodes ?? []
-  const edges = graph?.edges ?? []
+  // A part sits by its whole, so what joins them places the nodes as the links do.
+  const edges = [...(graph?.edges ?? []), ...(graph?.parts ?? [])]
   const layout = useQuery({
     queryKey: chainKeys.layout(
       nodes.map(({ id }) => id),

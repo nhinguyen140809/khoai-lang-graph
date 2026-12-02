@@ -5,7 +5,7 @@ import { useMemo } from 'react'
 import type { ChainGraph } from '@/modules/trace/entities'
 
 import type { ChainPositions } from '../item-trace.types'
-import { chainFlowEdges, chainFlowNodes } from '../item-trace.utils'
+import { chainFlowEdges, chainFlowNodes, chainPartEdges } from '../item-trace.utils'
 
 /**
  * The nodes and the edges of the canvas of the chain, drawn from its graph and its layout: the
@@ -21,8 +21,11 @@ export function useChainFlow(
 ) {
   const nodes = useMemo(() => chainFlowNodes(graph.nodes, positions), [graph.nodes, positions])
   const edges = useMemo(
-    () => chainFlowEdges(graph.edges, { selectedLinkId, onSelect }),
-    [graph.edges, selectedLinkId, onSelect],
+    () => [
+      ...chainPartEdges(graph.parts),
+      ...chainFlowEdges(graph.edges, { selectedLinkId, onSelect }),
+    ],
+    [graph.parts, graph.edges, selectedLinkId, onSelect],
   )
   return { nodes, edges }
 }

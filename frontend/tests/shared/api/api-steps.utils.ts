@@ -29,6 +29,7 @@ import {
   setModelDelay,
   startFinishedRun,
   startRun,
+  waitForPause,
   waitForReview,
   waitForRun,
 } from './api-runs.utils'
@@ -61,6 +62,7 @@ const steps = {
   setModelDelay,
   startFinishedRun,
   startRun,
+  waitForPause,
   waitForReview,
   waitForRun,
 }
