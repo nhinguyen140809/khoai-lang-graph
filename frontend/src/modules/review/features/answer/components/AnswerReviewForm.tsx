@@ -50,11 +50,12 @@ export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
       )}
       {/* The step takes a share of the height of the screen at most, less where the place of the form
           leaves less, and scrolls past it, so that a long one leaves the send, and the page around
-          the form, in sight. The room around it, taken back by a margin, keeps the ring of a focus
-          whole. */}
+          the form, in sight. The swap clips what slides out of it, so the room that keeps the ring
+          of a focus whole is inside the swap; a margin takes it back, and a focus that scrolls an
+          answer into view keeps it too. */}
       <div
         data-slot="answer-step"
-        className="-m-1 max-h-(--review-step-max-height) min-h-24 overflow-y-auto p-1"
+        className="-m-1 max-h-(--review-step-max-height) min-h-24 scroll-py-1 overflow-y-auto"
       >
         {/* The step that is shown slides out before the next one slides in from the side it comes from: forward from the right, back from the left. */}
         <DirectionalSwap
@@ -63,6 +64,7 @@ export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
           mode="wait"
           distance={0.08}
           duration={250}
+          className="p-1"
         >
           <div ref={focusStep} className="flex flex-col gap-2">
             {question !== undefined ? (
