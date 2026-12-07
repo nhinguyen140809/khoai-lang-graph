@@ -39,6 +39,7 @@ The structure diagrams follow the building block view of arc42 (the C4 model cal
 | [Deployment: production](#production) | Deployment | Physical | Which process runs on which machine and over which protocol they talk |
 | [Deployment: local development](#local-development) | Deployment | Physical | The same, on a developer machine |
 | [Database](#7-database) | - | Logical (data) | Which tables exist and how they reference each other |
+| [Execution classes](execution-classes.md) | Building blocks, level 3 | Logical, development | Which classes execute a run and in which layer each belongs (target of a refactor, not implemented yet) |
 | [Runtime](runtime.md) | Runtime | Process | How a run starts, pauses, loops and ends; what happens to a message sent during a run; what happens when something fails or the process stops |
 
 ### Diagram files
