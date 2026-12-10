@@ -27,6 +27,8 @@ interface PlaygroundStageProps {
   run: Run | null
   /** Whether the chat covers the stage: it keeps still and says nothing. */
   isCovered: boolean
+  /** Whether the actors are out of sight, as under a review that waits in the chat. */
+  isHidden?: boolean
   /** How far it is known who is at work. */
   load: StageLoad
 }
@@ -38,12 +40,18 @@ interface PlaygroundStageProps {
  * the work goes on or is over, and stand at home while it waits for the user or has failed. It
  * colors the sky and the ground of the playground behind it by the status of that stage. It keeps
  * its place over the prompt, and what waits above the prompt, such as a review, passes over it; a
- * low window draws its actors smaller.
+ * low window draws its actors smaller. It can be put out of sight while keeping its place.
  * Until it is known who is at work, a glint stands in the place of the agent, and no one does when
  * that could not be loaded, rather than a guess.
  * @view user
  */
-export function PlaygroundStage({ projectId, run, isCovered, load }: PlaygroundStageProps) {
+export function PlaygroundStage({
+  projectId,
+  run,
+  isCovered,
+  isHidden = false,
+  load,
+}: PlaygroundStageProps) {
   const agent = useCurrentWorkAgent(run, projectId, useWorkAgents())
   const view = useStageView(run, projectId)
   const guest = useStageGuest(view.subjectItemId)
@@ -53,7 +61,7 @@ export function PlaygroundStage({ projectId, run, isCovered, load }: PlaygroundS
   const scale = stageScaleOf(size?.height)
 
   return (
-    <StageFrame ref={ref}>
+    <StageFrame ref={ref} isHidden={isHidden}>
       {load === 'pending' && !isCovered && <StageGlint />}
       {isReady && agent !== undefined && (
         <div
@@ -133,12 +141,21 @@ export function PlaygroundLoading() {
 }
 
 /** The place of the stage in the work area: behind what the area holds, over the room of the prompt. */
-function StageFrame({ ref, children }: { ref?: Ref<HTMLDivElement>; children: ReactNode }) {
+function StageFrame({
+  ref,
+  isHidden = false,
+  children,
+}: {
+  ref?: Ref<HTMLDivElement>
+  isHidden?: boolean
+  children: ReactNode
+}) {
   return (
     <div
       ref={ref}
       data-slot="playground-stage"
-      className="@container pointer-events-none absolute inset-x-0 top-0 bottom-(--work-prompt-room) -z-10 flex flex-col items-center justify-center"
+      data-hidden={isHidden || undefined}
+      className="@container pointer-events-none absolute inset-x-0 top-0 bottom-(--work-prompt-room) -z-10 flex flex-col items-center justify-center data-hidden:invisible"
     >
       {children}
     </div>
