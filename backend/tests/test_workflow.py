@@ -20,7 +20,7 @@ from pydantic import BaseModel
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering import nodes, routing
-from khoailanggraph.agents.requirements_engineering.outputs import MessageLink
+from khoailanggraph.agents.requirements_engineering.outputs import MessageLink, NewSource
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -44,7 +44,14 @@ from khoailanggraph.agents.requirements_engineering.views import transcript_line
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.llm import reset_model_cache
-from support.fake_data import DEMO_INTENT, DemoData, _corpus, _personas, _plain
+from support.fake_data import (
+    DEMO_INTENT,
+    DemoData,
+    _corpus,
+    _interviewer_turn,
+    _personas,
+    _plain,
+)
 from support.fake_llm import FakeChatModel
 from support.fake_search import demo_research_search
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
@@ -362,6 +369,25 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
         assert needle in message, message
 
 
+def test_an_upload_the_curation_left_out_is_still_read() -> None:
+    web = NewSource(
+        ref="SRC-001",
+        title="A page",
+        url="https://example.org/page",
+        publisher="web",
+        source_type="other",
+        excerpt="words",
+        relevance_reason="on the topic",
+    )
+    upload = {"title": "Notes", "url": "upload://notes.md", "text": "Staff answer by email."}
+
+    sources = nodes._with_every_upload([web], [upload])
+
+    assert [source.url for source in sources] == ["upload://notes.md", web.url]
+    assert sources[0].text == "Staff answer by email."
+    assert nodes._with_every_upload(sources, [upload]) == sources
+
+
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
     """The upload half of the research corpus (docs/API.md §5): member
     documents render as `upload://` hits the curator keeps first, mining
@@ -524,8 +550,49 @@ def test_a_quote_that_is_not_in_the_message_makes_the_sink_refuse_the_link() -> 
         )
 
 
-def test_a_quote_that_is_not_in_the_item_fails_the_node() -> None:
-    """A quote that drifted from the item it quotes stops the run, as altered evidence does."""
+def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question() -> None:
+    class SilentOpeningData(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            if " interviewer:" in user:
+                return _interviewer_turn(system, user, call_number)
+            return {
+                "question": "",
+                "stop": True,
+                "summary": "Nothing was asked.",
+                "report": "I stopped before asking anything.",
+                "top_findings": ["Nothing was asked."],
+                "covered_by_last_answer": [],
+            }
+
+    sink = InMemoryArtifactSink()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: SilentOpeningData()):
+        reset_model_cache()
+        final = build_re_graph().invoke(
+            run_state(), config=fake_config(sink, InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert final["status"] == "succeeded", final.get("error")
+    transcripts = [a for a in sink.artifacts if a["kind"] == "interview_transcript"]
+    assert transcripts
+    for transcript in transcripts:
+        assert sink.read_items(str(transcript["artifact_id"])), transcript["title"]
+
+
+def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
+    sink = _finished_run()
+
+    statuses = [
+        item["content"]["interview_status"] for item in sink.items if item["kind"] == "persona"
+    ]
+
+    assert statuses
+    assert set(statuses) == {"completed"}
+
+
+def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
+    """A quote that does not hold is dropped; the link stays, because it is the trace."""
     sink = _finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     messages = [entry for entry in sink.items if entry["kind"] == "interview_message"]
@@ -548,16 +615,53 @@ def test_a_quote_that_is_not_in_the_item_fails_the_node() -> None:
     }
     before = len(sink.links)
 
-    with pytest.raises(ValueError, match="not the words of"):
-        nodes._link_each(
-            sink,
-            str(raw["item_id"]),
-            "evidenced_by",
-            known,
-            [MessageLink(message=str(other["key"]), target_quote="words that nobody said")],
-        )
+    nodes._link_each(
+        sink,
+        str(raw["item_id"]),
+        "evidenced_by",
+        known,
+        [MessageLink(message=str(other["key"]), target_quote="words that nobody said")],
+    )
 
-    assert len(sink.links) == before, "no link is written for a quote that does not hold"
+    assert len(sink.links) == before + 1
+    assert sink.links[-1]["quote"] is None
+
+
+def test_an_item_that_names_itself_as_replaced_stays() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    before = len(sink.links)
+
+    nodes._supersede_each(sink, {str(raw["key"]): raw}, str(raw["item_id"]), [str(raw["key"])])
+
+    assert len(sink.links) == before
+
+
+def test_a_link_to_an_unknown_key_is_left_out() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    before = len(sink.links)
+
+    nodes._link_each(
+        sink, str(raw["item_id"]), "evidenced_by", {}, [MessageLink(message="MSG-999")]
+    )
+
+    assert len(sink.links) == before
+
+
+def test_a_link_of_an_item_to_itself_is_left_out() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    before = len(sink.links)
+
+    nodes._add_link(
+        sink,
+        source_id=str(raw["item_id"]),
+        target_id=str(raw["item_id"]),
+        link_type="derived_from",
+    )
+
+    assert len(sink.links) == before
 
 
 def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> None:

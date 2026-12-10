@@ -91,6 +91,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
+from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize_face
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import get_chat_model, resolve_model_id
@@ -106,6 +107,9 @@ PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
 _LLM_PARSE_ATTEMPTS = 3
 
 logger = structlog.get_logger(__name__)
+
+# How much of a document the corpus shows of it, when the system and not the model writes it.
+SOURCE_EXCERPT_LENGTH = 400
 
 _T = TypeVar("_T", bound=BaseModel)
 NodeFn = Callable[..., dict[str, Any]]
@@ -499,14 +503,6 @@ def _known_of(sink: ArtifactSink, state: REState) -> Known:
     return known
 
 
-def _must_find(known: Known, value: str) -> ItemRefDict:
-    target = known.get(value)
-    if target is None:
-        msg = f"no known item for the reference {value}"
-        raise ValueError(msg)
-    return target
-
-
 def _key_of(reference: LinkRef | MessageLink) -> str:
     """The key (or ref) an agent named in a link, whether it gave a key or an object."""
     if isinstance(reference, str):
@@ -523,7 +519,16 @@ def _quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None
     return reference.source_quote, reference.target_quote
 
 
-def _required_quote(
+def _report_dropped(sink: ArtifactSink, text: str, **fields: object) -> None:
+    """Tell the run log, and the user, that part of an agent's output was not kept.
+
+    A link or a quote that does not hold is dropped instead of failing the step: the rest of the
+    output is still good, and the reader sees what was left out instead of a run that stopped."""
+    logger.warning("agent output dropped", note=text, **fields)
+    sink.add_notes([{"kind": "finding", "text": text}])
+
+
+def _held_quote(
     sink: ArtifactSink,
     side: str,
     quote: str | None,
@@ -531,11 +536,11 @@ def _required_quote(
     link_type: str,
     item_id: str,
 ) -> str | None:
-    """A quote that the quote rules accept; one that does not fails the node.
+    """The quote when the quote rules accept it; None, reported, when they do not.
 
-    A quote must be copied word for word from a text field of the item it quotes. An evidence link
-    whose words drifted says less than it appears to, so it is refused the same way a persona that
-    alters its evidence is refused: the run stops instead of keeping a link nobody can check.
+    A quote must be copied word for word from a text field of the item it quotes. One that does not
+    hold says less than it appears to, so it is not kept. The link itself is kept: it is the trace,
+    and the quote only narrows it.
     """
     if quote is None:
         return None
@@ -548,13 +553,33 @@ def _required_quote(
         kind=item["kind"],
         content=item["content"],
     )
-    if violations:
-        msg = (
-            f"the {side} quote of {link_type} is not the words of {item['key']}: "
-            f"{violations[0].message}"
+    if not violations:
+        return quote
+    _report_dropped(
+        sink,
+        f"A {link_type} link of {item['key']} is kept without its {side} quote "
+        f'({violations[0].message}): "{quote[:80]}".',
+        link_type=link_type,
+        side=side,
+        item=str(item["key"]),
+        violation=violations[0].message,
+    )
+    return None
+
+
+def _add_link(sink: ArtifactSink, **link: Any) -> None:
+    """Write a link an agent asked for, or leave it out and say so when it breaks a rule of the
+    definition, such as a link of an item to itself: one link is not worth the work of the step."""
+    try:
+        sink.add_link(**link)
+    except IntegrityError as exc:
+        source, target = (sink.read_item(link[end])["key"] for end in ("source_id", "target_id"))
+        rules = ", ".join(sorted({violation.rule for violation in exc.violations}))
+        _report_dropped(
+            sink,
+            f"The {link['link_type']} link from {source} to {target} was left out ({rules}).",
+            link_type=link["link_type"],
         )
-        raise ValueError(msg)
-    return quote
 
 
 def _link_each(
@@ -564,19 +589,29 @@ def _link_each(
     known: Known,
     references: Sequence[LinkRef | MessageLink],
 ) -> None:
-    """One link of `link_type` per referenced key, with the words it quotes; an unknown key
-    fails loudly."""
+    """One link of `link_type` per referenced key, with the words it quotes. A key that the step
+    does not know is dropped and reported, and so is a quote that does not hold."""
     for reference in references:
-        target = _must_find(known, _key_of(reference))
+        key = _key_of(reference)
+        target = known.get(key)
+        if target is None:
+            _report_dropped(
+                sink,
+                f"A {link_type} link to {key} was left out: no item has that key.",
+                link_type=link_type,
+                key=key,
+            )
+            continue
         source_quote, target_quote = _quotes_of(reference)
-        sink.add_link(
+        _add_link(
+            sink,
             source_id=source_id,
             target_id=target["item_id"],
             link_type=link_type,
-            source_quote=_required_quote(
+            source_quote=_held_quote(
                 sink, "source", source_quote, link_type=link_type, item_id=source_id
             ),
-            target_quote=_required_quote(
+            target_quote=_held_quote(
                 sink, "target", target_quote, link_type=link_type, item_id=target["item_id"]
             ),
         )
@@ -613,6 +648,9 @@ def _supersede_each(
         replaced = current.get(key)
         if replaced is None:
             logger.warning("supersedes a key that is not in the artifact", key=key)
+            continue
+        if str(replaced["item_id"]) == source_id:
+            # The item was rewritten in place and named itself: nothing is replaced.
             continue
         sink.add_link(source_id=source_id, target_id=replaced["item_id"], link_type="supersedes")
         sink.mark_item_superseded(replaced["item_id"])
@@ -783,6 +821,31 @@ def _search_for_corpus(
     )
 
 
+def _with_every_upload(
+    chosen: Sequence[NewSource], uploaded: Sequence[Mapping[str, Any]]
+) -> list[NewSource]:
+    """The chosen sources, led by every document of the user that the choice left out: what the
+    user put in the project is read whatever the curation made of the search."""
+    kept = {source.url for source in chosen}
+    left_out = [
+        NewSource(
+            ref=f"UPLOAD-{number:03d}",
+            title=str(hit.get("title", "") or f"Document {number}"),
+            url=str(hit.get("url", "")),
+            publisher=str(hit.get("publisher", "") or "upload"),
+            source_type="other",
+            year=str(hit.get("year", "") or ""),
+            excerpt=str(hit.get("text", "") or "")[:SOURCE_EXCERPT_LENGTH],
+            text=str(hit.get("text", "") or ""),
+            relevance_reason="Uploaded to the project.",
+            origin="upload",
+        )
+        for number, hit in enumerate(uploaded, 1)
+        if str(hit.get("url", "")) not in kept
+    ]
+    return [*left_out, *chosen]
+
+
 @safe_node
 def corpus_builder_node(
     state: REState,
@@ -854,7 +917,7 @@ def corpus_builder_node(
                     publisher=str(hit.get("publisher", "") or "web"),
                     source_type="other",
                     year=str(hit.get("year", "") or ""),
-                    excerpt=text[:400],
+                    excerpt=text[:SOURCE_EXCERPT_LENGTH],
                     text=text,
                     relevance_reason="Kept automatically: top search result for the plan topics.",
                     origin="web",
@@ -866,6 +929,7 @@ def corpus_builder_node(
             kept=len(fallback),
             hits=len(hits),
         )
+    draft.sources = _with_every_upload(draft.sources, uploaded)
     if not draft.sources:
         msg = (
             "research found no source document to mine: the web search returned "
@@ -1053,11 +1117,12 @@ def stakeholder_miner_node(
                 mined.model_dump(mode="json", exclude={"ref"}),
                 ref=f"O{ref_number}",
             )
-            sink.add_link(
+            _add_link(
+                sink,
                 source_id=item["item_id"],
                 target_id=record["item_id"],
                 link_type="evidenced_by",
-                target_quote=_required_quote(
+                target_quote=_held_quote(
                     sink,
                     "target",
                     str(mined.evidence),
@@ -1333,6 +1398,15 @@ def _role_of(transcript: dict[str, Any], message: ItemRecord) -> str:
     return "persona"
 
 
+def _set_interview_status(sink: ArtifactSink, persona_id: str, status: str) -> None:
+    """Where the interview of a persona stands, written on the persona when it changes."""
+    if sink.read_item(persona_id)["content"].get("interview_status") == status:
+        return
+    sink.update_item_content(
+        persona_id, {"interview_status": status}, reason="generated", by_user=False
+    )
+
+
 def _transcript_of(
     state: REState,
     sink: ArtifactSink,
@@ -1372,13 +1446,27 @@ def _transcript_of(
         },
         subject_id=persona["item_id"],
     )
-    return dict(created), []
+    _set_interview_status(sink, str(persona["item_id"]), "in_progress")
+    # The reference of a new artifact has no content; the record that is read back does.
+    record = sink.read_artifact(
+        state["project_id"], "interview_transcript", subject_id=persona["item_id"]
+    )
+    return dict(record or created), []
 
 
 def _set_summary(sink: ArtifactSink, artifact_id: str, summary: str | None) -> None:
     """The overview of an artifact that a pass updated, when the agent wrote a new one."""
     if summary:
         sink.set_artifact_summary(artifact_id, summary)
+
+
+def _opening_question(sink: ArtifactSink, state: REState) -> str:
+    """The first opening question of the elicitation plan; empty when there is none."""
+    record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    if record is None:
+        return ""
+    questions = cast("dict[str, list[str]]", record["content"]).get("opening_questions", [])
+    return str(questions[0]) if questions else ""
 
 
 def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
@@ -1485,6 +1573,9 @@ def _close_interview(
             "follow_ups": list(turn.follow_ups),
         },
     )
+    for participant in transcript["content"]["participants"]:
+        if participant["role"] == "persona":
+            _set_interview_status(sink, str(participant["item_id"]), "completed")
     if turn.summary:
         sink.set_artifact_summary(transcript["artifact_id"], turn.summary)
     else:
@@ -1608,6 +1699,14 @@ def interviewer_node(
                 [applied],
                 f"persona {persona['key']} llm_stop={turn.stop} final_stop={stop}",
             )
+
+        # An interview does not end before its first question: when the interviewer wrote none,
+        # the one that the plan opens with is asked.
+        if not messages:
+            question = turn.question.strip() or _opening_question(sink, state)
+            if question:
+                turn = turn.model_copy(update={"question": question})
+                stop = False
 
         _record_what_the_last_answer_gave(sink, messages, turn)
         if stop:

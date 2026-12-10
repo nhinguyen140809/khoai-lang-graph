@@ -676,9 +676,6 @@ class InterviewerTurnOutput(_Output):
         if self.stop and not (self.report and self.report.strip()):
             msg = "write the report of the interview when you stop"
             raise ValueError(msg)
-        if self.stop and not self.top_findings:
-            msg = "write what stood out in the interview when you stop"
-            raise ValueError(msg)
         return self
 
 
