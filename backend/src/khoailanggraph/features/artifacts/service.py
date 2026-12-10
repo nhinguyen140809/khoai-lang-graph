@@ -617,6 +617,12 @@ class SqlArtifactSink:
             links=records,
             by_user=self._by_user(entry),
         )
+        if self.session.scalar(
+            select(RevisionAnswerRow.item_id).where(RevisionAnswerRow.item_id == entry.id).limit(1)
+        ):
+            record["from_answer"] = True
+        if str(entry.kind) == "assumption" and self._corrected_by_user(entry):
+            record["corrected"] = True
         if entry.parent_item_id is not None:
             parent = self.session.get(ArtifactItemRow, entry.parent_item_id)
             if parent is not None and parent.deleted_at is None:
@@ -666,11 +672,29 @@ class SqlArtifactSink:
                 found.append(self._item_record(row))
         return found
 
+    def _corrected_by_user(self, entry: ArtifactItemRow) -> bool:
+        """Whether the user said at a review that this assumption is wrong, and has neither
+        confirmed it since nor gone back to a version from before."""
+        revisions = self.session.scalars(
+            select(ItemRevisionRow)
+            .where(ItemRevisionRow.item_id == entry.id)
+            .order_by(ItemRevisionRow.version)
+        ).all()
+        corrected = False
+        for revision in revisions:
+            content = _loads(revision.snapshot_json).get("content", {})
+            wrong = content.get("validation_status") == "invalidated"
+            if revision.change_reason == "reviewed" and revision.changed_actor == "user":
+                corrected = wrong
+            elif revision.change_reason == "restored":
+                corrected = corrected and wrong
+        return corrected
+
     def _by_user(self, entry: ArtifactItemRow) -> str:
         """`added` for an item the user wrote; `edited` while the words of their last edit are
         still the words of the item; empty otherwise. A write of the user outside every run is
         theirs; what a run writes in their name, such as an approval, is not."""
-        if entry.created_actor == "user" and entry.created_run_id is None:
+        if _added_by_user(entry):
             return "added"
         revisions = self.session.scalars(
             select(ItemRevisionRow)
@@ -1383,6 +1407,11 @@ def item_title(row: ArtifactItemRow) -> str:
     return value if isinstance(value, str) and value.strip() else str(row.key)
 
 
+def _added_by_user(row: ArtifactItemRow) -> bool:
+    """A write of the user outside every run is theirs."""
+    return row.created_actor == "user" and row.created_run_id is None
+
+
 def _whole_of(row: ArtifactItemRow, by_id: Mapping[str, ArtifactItemRow]) -> str | None:
     """The id of the live item that holds this one as a whole holds a part: its parent, when that
     is an item of the same kind. A section only orders a document."""
@@ -1409,6 +1438,14 @@ async def _graph_of(
         ).all()
     )
     by_id = {str(row.id): row for row in rows}
+    answered = {
+        (str(item_id), str(step_id))
+        for item_id, step_id in await session.execute(
+            select(RevisionAnswerRow.item_id, RevisionAnswerRow.step_id).where(
+                RevisionAnswerRow.item_id.in_([row.id for row in rows])
+            )
+        )
+    }
     nodes = {
         key: traceability.Node(
             id=key,
@@ -1418,6 +1455,8 @@ async def _graph_of(
             review_status=str(row.review_status),
             title=item_title(row),
             part_of=_whole_of(row, by_id),
+            added_by_user=_added_by_user(row),
+            born_of_an_answer=(key, str(row.created_step_id)) in answered,
         )
         for key, row in by_id.items()
     }

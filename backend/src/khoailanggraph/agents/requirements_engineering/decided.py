@@ -12,7 +12,7 @@ import re
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Mapping, Sequence
+    from collections.abc import Collection, Iterable, Mapping, Sequence
 
 ISSUE_KINDS = ("ambiguity_issue", "conflict")
 # The shortest quote that can ground a claim: a word or two is in any text.
@@ -31,12 +31,20 @@ _WORDS = {
     "en": {
         "none": "No issue of the analysis is open.",
         "open": "Still open: {ambiguities} unclear point(s) and {conflicts} conflict(s).",
+        "answered": "{count} of them you answered; they are not asked again. To change one, "
+        "ask for changes and say how.",
         "assumed": "{count} assumption(s) of the analysis are not confirmed.",
+        "corrected": "Written after your correction, so not asked: {keys}. To change one, ask "
+        "for changes and say how.",
     },
     "vi": {
         "none": "Bản phân tích không còn vấn đề nào mở.",
         "open": "Còn mở: {ambiguities} điểm chưa rõ và {conflicts} mâu thuẫn.",
+        "answered": "{count} điểm trong đó bạn đã trả lời nên không hỏi lại. Muốn đổi, hãy "
+        "yêu cầu sửa và ghi cách sửa.",
         "assumed": "{count} giả định của bản phân tích chưa được xác nhận.",
+        "corrected": "Viết sau khi bạn sửa nên không hỏi lại: {keys}. Muốn đổi, hãy yêu cầu "
+        "sửa và ghi cách sửa.",
     },
 }
 
@@ -118,14 +126,19 @@ def open_issues(items: Sequence[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
     ]
 
 
-def count_line(items: Sequence[Mapping[str, Any]], language: str) -> str:
-    """How many issues are open, as the user is told."""
+def count_line(
+    items: Sequence[Mapping[str, Any]], language: str, answered: Collection[str] = ()
+) -> str:
+    """How many issues are open, as the user is told, and how many of those the user answered."""
     words = _WORDS.get(language, _WORDS["en"])
     found = open_issues(items)
     if not found:
         return words["none"]
     conflicts = sum(item["kind"] == "conflict" for item in found)
-    return words["open"].format(ambiguities=len(found) - conflicts, conflicts=conflicts)
+    line = words["open"].format(ambiguities=len(found) - conflicts, conflicts=conflicts)
+    if kept := sum(str(item["key"]) in answered for item in found):
+        line += f" {words['answered'].format(count=kept)}"
+    return line
 
 
 __all__ = [
@@ -137,6 +150,42 @@ __all__ = [
     "quoted",
     "settled_by_the_user",
 ]
+
+
+def after_a_correction(item: Mapping[str, Any], items: Iterable[Mapping[str, Any]]) -> bool:
+    """Whether an assumption nobody confirmed stands where the user said one is wrong: it is that
+    one written again, or it takes the place of it, directly or through others. The user has said
+    what is true there, so it is not put to them as a question. `items` are those of the analysis
+    with the replaced ones."""
+    if item.get("kind") != "assumption":
+        return False
+    if (item.get("content") or {}).get("validation_status") != "unverified":
+        return False
+    by_key = {str(entry["key"]): entry for entry in items}
+    seen: set[str] = set()
+    waiting = [str(item["key"])]
+    while waiting:
+        key = waiting.pop()
+        entry = by_key.get(key)
+        if entry is None or key in seen:
+            continue
+        seen.add(key)
+        if entry.get("corrected"):
+            return True
+        waiting += [
+            str(target)
+            for link in entry.get("links", [])
+            if link["link_type"] == "supersedes"
+            for target in link["targets"]
+        ]
+    return False
+
+
+def corrected_line(keys: Sequence[str], language: str) -> str:
+    """Which assumptions are not asked because the user corrected what stands there, empty when
+    none."""
+    words = _WORDS.get(language, _WORDS["en"])
+    return words["corrected"].format(keys=", ".join(keys)) if keys else ""
 
 
 def assumed_line(count: int, language: str) -> str:

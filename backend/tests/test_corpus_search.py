@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from http.client import RemoteDisconnected
 from typing import Any
+from unittest.mock import patch
 
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
@@ -16,6 +18,7 @@ from khoailanggraph.agents.requirements_engineering.corpus_search import (
     note_of,
     run_search_loop,
 )
+from khoailanggraph.tools import research
 
 PAGE = {"title": "T", "url": "https://a.test/1", "publisher": "a.test", "text": "Words."}
 
@@ -156,3 +159,62 @@ def test_the_search_note_names_a_tool_that_the_definition_lists() -> None:
 def test_the_description_of_the_tool_is_read_from_its_file() -> None:
     assert SEARCH_TOOL_DESCRIPTION.startswith("Search the web and academic papers")
     assert SEARCH_TOOL_DESCRIPTION.endswith("You have at most six rounds.")
+
+
+def test_the_agent_is_told_which_pages_cannot_be_read() -> None:
+    """Real runs spent most of their searches on a site that gives only snippets, as the agent
+    read a snippet like the start of a page."""
+    read = {**PAGE, "url": "https://a.test/read", "text": "Words. " * 100}
+    snippet = {**PAGE, "url": "https://b.test/thin", "text": "One sentence."}
+    chat = Script(
+        AIMessage(content="", tool_calls=[_call("1", query="students room complaints")]),
+        AIMessage(content="Enough."),
+    )
+    messages: list[Any] = []
+
+    run_search_loop(chat, lambda *_: [dict(read), dict(snippet)], messages)
+
+    answer = str(messages[-1].content)
+    assert "Pages found so far that can be read: 1." in answer
+    assert f"https://b.test/thin {corpus_search.UNREADABLE}" in answer
+    assert f"https://a.test/read {corpus_search.UNREADABLE}" not in answer
+
+
+def test_a_second_search_is_told_why_nothing_was_kept() -> None:
+    first = corpus_search.task_messages("An app.", "{}", 4)
+    again = corpus_search.task_messages("An app.", "{}", 4, "Every page is about another topic.")
+
+    assert "no page was kept" not in str(first[-1].content)
+    assert "Every page is about another topic." in str(again[-1].content)
+
+
+def test_a_search_that_fails_is_skipped_and_the_agent_searches_on() -> None:
+    """A real run was lost to one connection that the other side closed."""
+    chat = Script(
+        AIMessage(content="", tool_calls=[_call("1", query="students room complaints")]),
+        AIMessage(content="", tool_calls=[_call("2", query="staff survey")]),
+        AIMessage(content="Enough."),
+    )
+    replies: list[Exception | None] = [RemoteDisconnected("closed without response"), None]
+    told: list[dict[str, str]] = []
+    messages: list[Any] = []
+
+    def search(*_: Any) -> list[dict[str, Any]]:
+        if (error := replies.pop(0)) is not None:
+            raise error
+        return [dict(PAGE)]
+
+    pages = run_search_loop(chat, search, messages, on_search=told.append)
+
+    assert [page["url"] for page in pages] == ["https://a.test/1"]
+    assert any("A search failed and was skipped" in note["text"] for note in told)
+    assert "Search again." in str(messages[1].content)
+
+
+def test_a_page_whose_connection_is_closed_keeps_its_snippet() -> None:
+    hit = {**PAGE, "text": "One sentence."}
+
+    with patch("urllib.request.urlopen", side_effect=RemoteDisconnected("closed")):
+        found = research.read_thin_pages([dict(hit)])
+
+    assert found == [hit]

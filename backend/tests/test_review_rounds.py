@@ -6,6 +6,7 @@ point blocks them.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import re
 from dataclasses import dataclass, field
@@ -15,7 +16,8 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents.requirements_engineering import decided, ledger, rounds
+from khoailanggraph.agents.requirements_engineering import decided, ledger, nodes, rounds
+from khoailanggraph.agents.requirements_engineering.outputs import ValidationIssueDraft
 from support.fake_data import _CHECKS_PASSED, DemoData
 from test_api_executor import API, _pending, _resume, _send, _thread, app, client
 
@@ -215,25 +217,37 @@ def _is_remark(point: dict[str, Any]) -> bool:
     return "does not stop the documents from passing" in point["about"]["description"]
 
 
+async def _pending_or_done(client: AsyncClient, run_id: str) -> None:
+    """Wait until the run stops at a question or ends."""
+    for _ in range(600):
+        if (await _run_of(client, run_id))["status"] in ("interrupted", "succeeded", "failed"):
+            return
+        await asyncio.sleep(0.05)
+    msg = "the run did not stop"
+    raise AssertionError(msg)
+
+
 _SPEED = "The speed has no number"
 _BOOKING = "The booking time is not said"
 _LATE = "A wording could be clearer"
 
 
-async def test_answered_points_end_although_a_later_check_adds_points_on_old_words(
+async def test_what_the_check_judges_blocks_nothing_and_an_answer_is_not_asked_again(
     client: AsyncClient, model: _Scripted
 ) -> None:
-    """Criterion 1: everything answered, the check only adds medium points on words that did not
-    change: the user approves, and the run passes."""
-    model.change = {3: ("REQ-001", "REQ-002")}
+    """A point of the model is a remark however severe it calls it: nothing is repaired by
+    itself, the user's choice is one pass, and what they answered is not asked again although the
+    check still lists it."""
+    model.change = {2: ("REQ-001", "REQ-002")}
     model.checks = [
         _Check([_issue(_SPEED, "high", "REQ-001"), _issue(_BOOKING, "high", "REQ-002")]),
-        _Check(),  # after the repair the check made by itself
-        _Check([_issue(_LATE, "medium", "REQ-003")], fixed=(_SPEED, _BOOKING)),
+        _Check([_issue(_LATE, "medium", "REQ-003")], fixed=(_BOOKING,)),
     ]
     run_id = await _start(client)
     first = await _next(client, run_id)
     passes = len(model.directives)
+    assert passes == 1, "nothing was sent back to be repaired"
+    assert all(_is_remark(point) for point in _points(first).values())
 
     await _answer(
         client,
@@ -244,10 +258,10 @@ async def test_answered_points_end_although_a_later_check_adds_points_on_old_wor
     )
     again = await _next(client, run_id)
 
-    assert len(model.directives) == passes + 1, "a remark sends nothing back to be repaired"
+    assert len(model.directives) == passes + 1
     assert "The check of the specification passed." in again["prompt"]
+    assert "1 point(s) you already answered" in again["prompt"]
     assert list(_points(again)) == [_LATE]
-    assert _is_remark(_points(again)[_LATE])
     assert _VERIFIED in model.read[-1]
     assert "REQ-001" in _block(model.read[-1], "review")
 
@@ -256,16 +270,15 @@ async def test_answered_points_end_although_a_later_check_adds_points_on_old_wor
     assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
 
 
-async def test_a_serious_point_in_what_changed_blocks(
+async def test_a_serious_point_in_what_changed_is_listed_and_sends_nothing_back(
     client: AsyncClient, model: _Scripted
 ) -> None:
-    """Criterion 2: a repair that contradicts a decision of the user is found where it was made,
-    and blocks until it is fixed or the user decides."""
+    """The check may say that new words go against a decision. That is its judgment: the user
+    reads it and decides, and no repair runs by itself."""
     contradiction = "The new words go against your decision"
-    model.change = {3: ("REQ-001",)}
+    model.change = {2: ("REQ-001",)}
     model.checks = [
         _Check([_issue(_SPEED, "high", "REQ-001")]),
-        _Check(),
         _Check([_issue(contradiction, "high", "REQ-001")], fixed=(_SPEED,)),
     ]
     run_id = await _start(client)
@@ -275,33 +288,27 @@ async def test_a_serious_point_in_what_changed_blocks(
     await _answer(client, run_id, first, option="not_ok", answers=_pick(first, "suggested", _SPEED))
     again = await _next(client, run_id)
 
-    assert contradiction in model.directives[passes + 1], "it goes back to be repaired"
-    assert "left 1 point(s) open" in again["prompt"]
-    assert not _is_remark(_points(again)[contradiction])
+    assert len(model.directives) == passes + 1
+    assert _is_remark(_points(again)[contradiction])
 
 
-async def test_a_point_repaired_twice_is_the_users_to_accept(
+async def test_an_answered_point_is_not_asked_again_although_the_check_still_lists_it(
     client: AsyncClient, model: _Scripted
 ) -> None:
-    """Criterion 3: two repairs leave the point open; no third one runs by itself, the user is
-    offered to accept it, and accepting it lets the run pass."""
-    model.change = {2: ("REQ-001",), 3: ("REQ-001",)}
+    model.change = {2: ("REQ-001",)}
     model.checks = [_Check([_issue(_SPEED, "high", "REQ-001")])]
     run_id = await _start(client)
-    first = await _next(client, run_id)  # one repair has run by itself
+    first = await _next(client, run_id)
     passes = len(model.directives)
-    offered = _points(first)[_SPEED]["choices"][-1]
-    assert offered["label"] == "Not a problem, close it"
 
     await _answer(client, run_id, first, option="not_ok", answers=_pick(first, "suggested", _SPEED))
-    second = await _next(client, run_id)
+    again = await _next(client, run_id)
 
     assert len(model.directives) == passes + 1, "no further repair by itself"
-    point = _points(second)[_SPEED]
-    assert point["choices"][-1]["label"] == "Accept it as it is"
-    assert "Repaired 2 times" in point["about"]["description"]
+    assert _points(again) == {}
+    assert "1 point(s) you already answered" in again["prompt"]
 
-    await _answer(client, run_id, second, option="ok", answers=_pick(second, "dismiss", _SPEED))
+    await _answer(client, run_id, again, option="ok")
     run = await _run_of(client, run_id)
     assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
 
@@ -309,7 +316,8 @@ async def test_a_point_repaired_twice_is_the_users_to_accept(
 async def test_the_user_may_still_ask_for_another_repair(
     client: AsyncClient, model: _Scripted
 ) -> None:
-    model.change = {2: ("REQ-001",), 3: ("REQ-001",), 4: ("REQ-001",)}
+    """An answered point is not asked again; a message of the user still changes the document."""
+    model.change = {2: ("REQ-001",), 3: ("REQ-001",)}
     model.checks = [_Check([_issue(_SPEED, "high", "REQ-001")])]
     run_id = await _start(client)
     first = await _next(client, run_id)
@@ -317,12 +325,10 @@ async def test_the_user_may_still_ask_for_another_repair(
     second = await _next(client, run_id)
     passes = len(model.directives)
 
-    await _answer(
-        client, run_id, second, option="not_ok", answers=_pick(second, "suggested", _SPEED)
-    )
+    await _answer(client, run_id, second, option="not_ok", feedback="Say the speed in seconds.")
     await _next(client, run_id)
 
-    assert _SPEED in model.directives[passes], "the point the user chose is repaired again"
+    assert "Say the speed in seconds." in model.directives[passes]
 
 
 async def test_closing_every_point_of_the_final_check_passes_the_documents(
@@ -346,7 +352,7 @@ async def test_closing_every_point_of_the_final_check_passes_the_documents(
     assert len(model.read) == checked
 
 
-async def test_a_point_left_empty_at_the_final_check_still_fails_the_documents(
+async def test_a_remark_left_empty_at_the_final_check_fails_nothing(
     client: AsyncClient, model: _Scripted
 ) -> None:
     gap = "The backlog misses an order"
@@ -354,23 +360,31 @@ async def test_a_point_left_empty_at_the_final_check_still_fails_the_documents(
     run_id = await _start(client)
     await _answer(client, run_id, await _next(client, run_id), option="ok")
     asked = await _next(client, run_id)
+    assert asked["node"] == "ask_open_issues"
+    checked = len(model.read)
 
     await _answer(client, run_id, asked)
 
     run = await _run_of(client, run_id)
-    assert (run["status"], run["validation_status"]) == ("succeeded", "fail")
+    assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
+    assert len(model.read) == checked
 
 
-async def test_the_final_check_does_not_open_the_approved_specification_for_a_lesser_point(
+async def test_a_remark_of_the_final_check_is_offered_once_and_changes_nothing_left_alone(
     client: AsyncClient, model: _Scripted
 ) -> None:
     model.checks = [_Check(), _Check([_issue(_LATE, "medium", "REQ-001")])]
     run_id = await _start(client)
-
     await _answer(client, run_id, await _next(client, run_id), option="ok")
+    asked = await _next(client, run_id)
+    assert asked["node"] == "ask_open_issues"
+    passes = len(model.directives)
+
+    await _answer(client, run_id, asked)
 
     run = await _run_of(client, run_id)
     assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
+    assert len(model.directives) == passes
     assert "report a new problem of it only when" in _block(model.read[-1], "review")
 
 
@@ -435,13 +449,13 @@ async def test_a_repair_writes_what_goes_with_a_point_and_nothing_else(
 ) -> None:
     """Another requirement that uses the same term is changed when the answer to the point names
     it; a change that nothing names is not written."""
-    model.change = {3: ("REQ-001", "REQ-002", "REQ-003")}
+    model.change = {2: ("REQ-001", "REQ-002", "REQ-003")}
     model.checks = [_Check([_issue(_SPEED, "high", "REQ-001")]), _Check()]
     run_id = await _start(client)
     first = await _next(client, run_id)
     key = _points(first)[_SPEED]["about"]["key"]
     model.extra = {
-        3: {
+        2: {
             "answers": [
                 {
                     "issue": key.replace("VAL-", "VAL-"),
@@ -460,6 +474,51 @@ async def test_a_repair_writes_what_goes_with_a_point_and_nothing_else(
     assert "changed REQ-002" not in await _notes(client, run_id)
 
 
+async def test_a_story_the_user_chose_to_have_fixed_and_the_rework_leaves_is_asked_for_again(
+    client: AsyncClient, model: _Scripted
+) -> None:
+    """Run Q11: the rework of the backlog left the flagged story as it was. The step asks for it
+    again by key, and writes nothing that was not asked for."""
+    weak = "The search story is weak"
+    model.checks = [_Check(), _Check([_issue(weak, "medium", "US-001", category="backlog")])]
+    asked_again: list[str] = []
+
+    def backlog(system: str, user: str, call_number: int) -> dict[str, Any]:
+        base = dict(DemoData.BacklogOutput(system, "", 1))
+        if "still as it read" not in user:
+            return dict(DemoData.BacklogOutput(system, user, call_number))
+        asked_again.append(user)
+        story, other = base["items"][0], base["items"][1]
+        return {
+            **base,
+            "items": [
+                {**story, "ref": "US-001", "title": "Search by a named skill"},
+                {**other, "ref": "US-002", "title": "Not asked for"},
+            ],
+        }
+
+    model.BacklogOutput = backlog
+    run_id = await _start(client)
+    await _answer(client, run_id, await _next(client, run_id), option="ok")
+    asked = await _next(client, run_id)
+    assert asked["node"] == "ask_open_issues"
+
+    # The repair that the code ran by itself, for a requirement with no story, is behind it.
+    before = len(asked_again)
+    await _answer(client, run_id, asked, answers=_pick(asked, "suggested", weak))
+    await _pending_or_done(client, run_id)
+
+    project = (await _run_of(client, run_id))["project_id"]
+    listed = (await client.get(f"{API}/projects/{project}/artifacts")).json()["items"]
+    found = next(a for a in listed if a["kind"] == "product_backlog")
+    items = (await client.get(f"{API}/artifacts/{found['id']}/items")).json()["items"]
+    titles = {item["content"]["title"] for item in items}
+    assert len(asked_again) == before + 1
+    assert weak in asked_again[-1]
+    assert "Search by a named skill" in titles
+    assert "Not asked for" not in titles
+
+
 async def test_a_rework_asks_nothing_about_a_new_subject(
     client: AsyncClient, model: _Scripted
 ) -> None:
@@ -474,6 +533,8 @@ async def test_a_rework_asks_nothing_about_a_new_subject(
     model.extra = {2: {"review": {"prompt": "Look.", "options": [], "questions": [question]}}}
 
     run_id = await _start(client)
+    first = await _next(client, run_id)
+    await _answer(client, run_id, first, option="not_ok", answers=_pick(first, "suggested", _SPEED))
     review = await _next(client, run_id)
 
     assert "is about no point that is open" in await _notes(client, run_id)
@@ -596,47 +657,33 @@ def test_a_short_quote_counts_only_as_the_whole_of_what_was_typed(
     assert bool(decided.quoted(quote, typed, typed)) is kept
 
 
-_FIRST = rounds.Look(final=False, full_spec=True, full_backlog=False)
-_LATER = rounds.Look(
-    final=False, full_spec=False, full_backlog=False, changed=frozenset({"REQ-001"})
-)
-_FINAL = rounds.Look(final=True, full_spec=False, full_backlog=True)
-_ON_CHANGE = frozenset({"REQ-001"})
-_ON_OLD = frozenset({"REQ-002"})
-
-
 @pytest.mark.parametrize(
-    ("point", "look", "blocking"),
+    ("ref", "title", "blocking"),
     [
-        (rounds.Point("medium", flags=_ON_OLD), _FIRST, True),
-        (rounds.Point("low", flags=_ON_OLD), _FIRST, False),
-        (rounds.Point("high", flags=_ON_CHANGE), _LATER, True),
-        (rounds.Point("medium", flags=_ON_CHANGE), _LATER, False),
-        (rounds.Point("high", flags=_ON_OLD), _LATER, False),
-        (rounds.Point("high"), _LATER, False),
-        # Carried: what blocked stays; a remark blocks once a change made it serious.
-        (rounds.Point("medium", flags=_ON_OLD, blocked=True), _LATER, True),
-        (rounds.Point("medium", flags=_ON_CHANGE, blocked=False), _LATER, False),
-        (rounds.Point("high", flags=_ON_CHANGE, blocked=False), _LATER, True),
-        # Facts of the code block wherever they are, and an accepted point does not.
-        (rounds.Point("high", flags=_ON_OLD, certain=True), _LATER, True),
-        (rounds.Point("medium", flags=_ON_OLD, blocked=True, accepted=True), _FINAL, False),
-        # The check of the finished documents: the backlog in full, the specification only for a
-        # serious point.
-        (rounds.Point("medium", backlog=True), _FINAL, True),
-        (rounds.Point("medium", flags=_ON_OLD), _FINAL, False),
-        (rounds.Point("high", flags=_ON_OLD), _FINAL, True),
+        # What a model judges never blocks, however severe it calls it.
+        ("I1", "The two limits disagree", False),
+        ("check-S01", "Check not passed: The requirements agree", False),
+        ("doubted-R-1", "Not done yet: add a limit", False),
+        # What the code found, and a request that the run knows is not done, block.
+        ("I2", "REQ-001 cannot be tested", True),
+        ("I3", "No story implements REQ-001", True),
+        ("asked-R-1", "Not done yet: add a limit", True),
     ],
 )
-def test_which_points_block(point: rounds.Point, look: rounds.Look, blocking: bool) -> None:
-    assert rounds.blocks(point, look) is blocking
+def test_only_a_fact_the_code_holds_blocks(ref: str, title: str, blocking: bool) -> None:
+    issue = ValidationIssueDraft.model_validate(
+        {
+            "ref": ref,
+            "title": title,
+            "category": "specification",
+            "severity": "high",
+            "description": "x",
+            "suggestion": None,
+            "flags": [],
+        }
+    )
 
-
-def test_something_taken_out_can_block_with_no_item_to_name() -> None:
-    look = rounds.Look(final=False, full_spec=False, full_backlog=False, unplaced=True)
-
-    assert rounds.blocks(rounds.Point("high"), look)
-    assert not rounds.blocks(rounds.Point("medium"), look)
+    assert nodes._is_certain(issue) is blocking
 
 
 def test_a_rework_is_big_by_its_share_and_its_number() -> None:

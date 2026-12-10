@@ -140,21 +140,24 @@ def _loads(blob: bytes | None) -> Any:
     return json.loads((blob or b"null").decode("utf-8"))
 
 
-def _changed_the_proposal(questions: list[dict[str, Any]], answers: dict[str, Any]) -> bool:
-    """True when an answer of the user differs from what the agent proposed as its default.
+def _asks_for_work(questions: list[dict[str, Any]], answers: Mapping[str, Any]) -> bool:
+    """Whether the user gave an answer the step that asked has to act on.
 
-    An answer the user left out, or one that takes the default, keeps the proposal; a different
-    choice, text or number changes it, so the step that asked acts on it again."""
+    Whatever they picked for a question of the agent, the default included, is what they ask for:
+    an agent may offer as its default something it has not done. A question left out takes the
+    default without asking anything. The numbers of the research are the server's, and their
+    default is what stands, so only other numbers or typed words count there."""
     for question in questions:
-        answer = answers.get(str(question.get("key")))
-        if not isinstance(answer, dict):
+        key = str(question.get("key"))
+        answer = answers.get(key)
+        if answer is None or not points.is_answered(answer):
             continue
+        if key != scale.QUESTION_KEY:
+            return True
         default = question.get("default_answer") or {}
-        if sorted(answer.get("choice_keys") or []) != sorted(default.get("choice_keys") or []):
-            return True
-        if (answer.get("text") or None) != (default.get("text") or None):
-            return True
-        if answer.get("number") != default.get("number"):
+        if answer.get("text") or sorted(answer.get("choice_keys") or []) != sorted(
+            default.get("choice_keys") or []
+        ):
             return True
     return False
 
@@ -163,9 +166,9 @@ def _keep_what_the_answers_settle(
     state: REState, node: str, questions: list[dict[str, Any]], answers: Mapping[str, Any]
 ) -> list[str]:
     """The issues of the analysis that these answers settle. A question left alone is answered
-    with its default; words of the user that no choice says settle nothing by themselves, and the
-    step that reads them decides. Returns the issues the user left to the interviewees, which
-    stay open and are asked of them."""
+    with its default. A choice settles its issue at once; words of the user that no choice says
+    are kept with the issue, which closes when the step that reads them carries them out. Returns
+    the issues the user left to the interviewees, which stay open and are asked of them."""
     spec = workflow_definition.nodes().get(node, {})
     brief = state.get("review_briefs", {}).get(str(spec.get("asks_before") or node), {})
     issues = {
@@ -174,22 +177,35 @@ def _keep_what_the_answers_settle(
         if entry.get("issue")
     }
     settled = dict(state.get("settled_issues") or {})
+    typed = dict(state.get("typed_points") or {})
     to_interviews: list[str] = []
     for question in questions:
         key = str(question["key"])
-        answer = answers.get(key) or question.get("default_answer") or {}
-        if key not in issues or review.OTHER_KEY in (answer.get("choice_keys") or []):
+        if key not in issues:
             continue
-        if review.INTERVIEWEES_KEY in (answer.get("choice_keys") or []):
-            to_interviews.append(issues[key])
-            settled.pop(issues[key], None)
+        issue = issues[key]
+        given = answers.get(key)
+        answer = given or question.get("default_answer") or {}
+        chosen = answer.get("choice_keys") or []
+        if review.INTERVIEWEES_KEY in chosen:
+            to_interviews.append(issue)
+            settled.pop(issue, None)
+            typed.pop(issue, None)
+            continue
+        if not chosen or review.OTHER_KEY in chosen:
+            # The line as the step reads it, with where the point is.
+            line = review.describe_answers([question], {key: answer}).partition("\n")[2]
+            if given and line:
+                typed[issue] = " ".join(line.removeprefix("- ").split())
             continue
         # The resolution holds the words of the answer, without where the point is.
         plain = {name: value for name, value in question.items() if name != "about"}
         words = review.describe_answers([plain], {key: answer}).partition("\n")[2]
-        if words and answer.get("choice_keys"):
-            settled[issues[key]] = words.removeprefix("- ")
+        if words:
+            settled[issue] = words.removeprefix("- ")
+            typed.pop(issue, None)
     state["settled_issues"] = settled
+    state["typed_points"] = typed
     return to_interviews
 
 
@@ -675,7 +691,7 @@ class RunWalker:
                 "option": option,
                 "feedback": feedback,
                 "automatic": False,
-                "changed": _changed_the_proposal(asked, given),
+                "changed": _asks_for_work(asked, given),
             },
         ]
         if to_interviews:
@@ -685,21 +701,18 @@ class RunWalker:
         )
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
-        prompts = {
-            str(q.get("key")): str(q.get("prompt", q.get("key")))
-            for q in _loads(interrupt.questions_json or b"[]")
-        }
+        questions = {str(q.get("key")): q for q in _loads(interrupt.questions_json or b"[]")}
         clarifications = []
         for key, answer in given.items():
             if not isinstance(answer, dict) or (
                 key == scale.QUESTION_KEY and not answer.get("text")
             ):
                 continue
-            text = answer.get("text") or ", ".join(answer.get("choice_keys") or [])
-            if not text and answer.get("number") is not None:
-                text = str(answer.get("number"))
-            if text:
-                clarifications.append(f"- {prompts.get(str(key), str(key))}: {text}")
+            # In words, not in the keys of the choices: what the user picked becomes part of
+            # the idea, which the analyst quotes and the code checks the quote against.
+            question = questions.get(str(key), {})
+            if text := review.own_words(question, answer):
+                clarifications.append(f"- {question.get('prompt', key)}: {text}")
         state["status"] = "running"
         state["interrupt_payload"] = None
         chosen: dict[str, Any] = next(

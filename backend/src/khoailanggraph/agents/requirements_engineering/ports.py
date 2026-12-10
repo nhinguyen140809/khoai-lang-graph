@@ -67,6 +67,10 @@ class ItemRecord(TypedDict):
     links: list[LinkRecord]
     # `added` for an item the user wrote, `edited` while their last edit of it stands.
     by_user: NotRequired[str]
+    # A version of the item was written to carry out words of the user.
+    from_answer: NotRequired[bool]
+    # An assumption the user said is wrong, also when it was written again afterwards.
+    corrected: NotRequired[bool]
     # The key of the item this one sits in, such as the epic of a user story.
     parent: NotRequired[str]
     # The user put it where it is, in that item or out of every one: no agent moves it.

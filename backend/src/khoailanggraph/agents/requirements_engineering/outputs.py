@@ -1018,6 +1018,13 @@ class AnalystOutput(_Narrated):
     assumptions: list[AssumptionDraft]
     ambiguity_issues: list[AmbiguityIssueDraft]
     conflicts: list[ConflictDraft]
+    withdrawn: list[AnalysisWithdrawalDraft] = Field(
+        default_factory=list,
+        description=(
+            "The items this pass takes out with nothing written in their place, because the user "
+            "asks for it. Empty when it takes none out."
+        ),
+    )
     key_findings: list[str]
     open_questions: list[str]
     requests: list[RequestAnswerDraft] = Field(
@@ -1122,6 +1129,32 @@ class WithdrawalDraft(_Output):
             "When another standing requirement already says all of what this one says: its key. "
             "The two are merged."
         ),
+    )
+
+
+class AnalysisWithdrawalDraft(_Output):
+    """An item that the analysis no longer holds, with nothing written in its place."""
+
+    item: str = Field(
+        description=(
+            "The key of the raw requirement, analyzed requirement, latent need or assumption to "
+            "take out."
+        )
+    )
+    reason: str = Field(
+        description="One sentence, in the output language, that says why it is taken out."
+    )
+    asked_by_user: str | None = Field(
+        default=None,
+        description=(
+            "The words of the user that ask for it, copied exactly from what they typed in a "
+            "message, or wrote or picked at a review, never the words of a restated "
+            "instruction, a question or an issue. Without them nothing is taken out."
+        ),
+    )
+    covered_by: str | None = Field(
+        default=None,
+        description="Leave it empty: to merge items, name the old ones in `supersedes`.",
     )
 
 

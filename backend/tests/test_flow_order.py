@@ -442,6 +442,114 @@ async def _issues(client: AsyncClient, run_id: str) -> dict[str, dict[str, Any]]
     }
 
 
+def _requirement(ref: str, derived_from: list[str], *replaces: str) -> dict[str, Any]:
+    return {
+        "ref": ref,
+        "title": f"Requirement {ref}",
+        "statement": f"The platform shall do what {ref} says.",
+        "type": "functional",
+        "quality_category": None,
+        "priority": "must",
+        "rationale": "The review asked for it.",
+        "derived_from": derived_from,
+        "involves": [],
+        "supersedes": list(replaces),
+    }
+
+
+async def _linked(app: FastAPI, run_id: str, link_type: str) -> dict[str, dict[str, str | None]]:
+    """The live links of one type of the project of a run: the keys each item links to, with the
+    note of each link."""
+    async with app.state.session_factory() as session:
+        run = await session.get(RunRow, UUID(run_id))
+        assert run is not None
+        rows = await session.scalars(
+            select(ArtifactItemRow).where(ArtifactItemRow.project_id == run.project_id)
+        )
+        keys = {row.id: str(row.key) for row in rows}
+        links = await session.scalars(
+            select(TraceLinkRow).where(
+                TraceLinkRow.project_id == run.project_id,
+                TraceLinkRow.link_type == link_type,
+                TraceLinkRow.deleted_at.is_(None),
+            )
+        )
+        found: dict[str, dict[str, str | None]] = {}
+        for link in links:
+            source = found.setdefault(keys[link.source_item_id], {})
+            source[keys[link.target_item_id]] = link.note
+    return found
+
+
+async def test_a_later_pass_of_the_analyst_links_to_the_items_that_stand(
+    client: AsyncClient, app: FastAPI, flow: _Flow
+) -> None:
+    """A pass that writes an answer in names items of the analysis it did not write itself. The
+    links to them are kept, and a requirement that replaces another and names no source keeps the
+    sources of the one it replaces."""
+
+    def rewrite(draft: dict[str, Any], _issue: dict[str, Any]) -> None:
+        draft["analyzed_requirements"] = [
+            _requirement("N1", ["RAW-002"]),
+            # An analyzed requirement is no source: the link is not allowed and is left out.
+            _requirement("N2", ["AR-001"], "AR-001"),
+            _requirement("N3", ["RAW-003"], "AR-003"),
+        ]
+        assumption = DemoData.AnalystOutput("", "", 1)["assumptions"][0]
+        draft["assumptions"] = [
+            {**assumption, "ref": "S9", "statement": "A new gap.", "concerns": ["AR-002"]}
+        ]
+
+    _thread_id, run_id = await _start(client, ANALYSIS)
+    asked = await _pending(client, run_id)
+    before = await _linked(app, run_id, "derived_from")
+    flow.rewrite = rewrite
+
+    await _resume(client, run_id, asked, answers={"speed": {"choice_keys": ["five"]}})
+    await _pending_review(client, run_id)
+
+    sources = await _linked(app, run_id, "derived_from")
+    assert set(sources["AR-007"]) == {"RAW-002"}
+    assert set(sources["AR-008"]) == set(before["AR-001"])
+    assert "AR-001" in str(sources["AR-008"]["RAW-001"]), "the link says where it comes from"
+    assert set(sources["AR-009"]) == {"RAW-003"}, "a source it names itself is not added to"
+    concerns = await _linked(app, run_id, "concerns")
+    assert ["AR-002"] in [list(targets) for targets in concerns.values()]
+    assert "AR-008 names no source" in await _notes(client, run_id)
+
+
+async def test_a_requirement_born_of_an_answer_is_not_listed_as_without_a_source(
+    client: AsyncClient, flow: _Flow
+) -> None:
+    def rewrite(draft: dict[str, Any], _issue: dict[str, Any]) -> None:
+        request = re.findall(r"\bA-\d+-\d+\b", flow.analyst_read[-1]["directive"])[0]
+        draft["analyzed_requirements"] = [
+            _requirement("N1", ["AR-001"]),
+            _requirement("N2", ["AR-001"]),
+        ]
+        draft["requests"] = [
+            {
+                "request": request,
+                "action": "applied",
+                "items": ["N1"],
+                "frame": False,
+                "note": "Written in.",
+            }
+        ]
+
+    _thread_id, run_id = await _start(client, ANALYSIS)
+    asked = await _pending(client, run_id)
+    flow.rewrite = rewrite
+
+    await _resume(client, run_id, asked, answers={"speed": {"choice_keys": ["five"]}})
+    await _pending_review(client, run_id)
+
+    project = (await _run_of(client, run_id))["project_id"]
+    coverage = (await client.get(f"{API}/projects/{project}/traceability/coverage")).json()
+    gaps = {gap["key"]: gap for gap in coverage["gaps"]}
+    assert [item["key"] for item in gaps["no_source"]["items"]] == ["AR-008"]
+
+
 def _written_again(ref: str, title: str | None = None, **changes: Any) -> Any:
     """A pass that writes the issue of the first pass again under `ref`, as replacing it."""
 
@@ -513,13 +621,11 @@ async def test_a_new_question_that_replaces_a_decided_point_is_not_answered_for_
     assert issues["AMB-001"]["status"] == "resolved", "the decided point stands"
     assert "Within five seconds" in issues["AMB-001"]["resolution"]
     assert issues["AMB-002"]["status"] == "open", "an answer to another question settles nothing"
-    again = await _pending(client, run_id)
-    assert again["node"] == "ask_analysis", "a point raised by this pass is asked at once"
-    assert [question["key"] for question in again["questions"]] == ["open_amb_002"]
-    flow.rewrite = None
-    await _resume(client, run_id, again, answers={"open_amb_002": {"choice_keys": ["reading_2"]}})
-    assert "It keeps none" in (await _issues(client, run_id))["AMB-002"]["resolution"]
-    assert (await _pending(client, run_id))["node"] == "checkpoint_analysis"
+    review_now = await _pending(client, run_id)
+    assert review_now["node"] == "checkpoint_analysis", "one round: a new point waits at the review"
+    listed = [question["about"]["key"] for question in review_now["questions"]]
+    assert "AMB-002" in listed
+    assert "AMB-001" not in listed, "what was answered is not asked again"
 
 
 async def test_the_later_words_of_the_user_replace_what_they_decided_before(
@@ -571,8 +677,27 @@ async def test_a_point_left_to_a_round_that_asked_nothing_is_the_users_again(
     )
 
     again = await _pending(client, run_id)
-    assert again["node"] == "ask_analysis", "no round waits for the point: it is asked"
-    assert "Not asked" not in await _notes(client, run_id)
+    assert again["node"] == "checkpoint_analysis", "one round: a redo asks nothing again"
+    assert "AMB-001" in [question["about"]["key"] for question in again["questions"]]
+
+
+async def test_a_redo_of_the_analysis_does_not_ask_again_what_was_left_empty(
+    client: AsyncClient, flow: _Flow
+) -> None:
+    """A real run: the user left three points empty at the review, asked for a redo, and was
+    stopped by questions about the same three."""
+    _thread_id, run_id = await _start(client, ANALYSIS)
+    asked = await _pending(client, run_id)
+    await _resume(client, run_id, asked)
+    review_now = await _pending(client, run_id)
+    flow.ask_again = True
+
+    await _resume(client, run_id, review_now, option="reject_reanalyse", feedback="Shorten it.")
+
+    again = await _pending(client, run_id)
+    assert again["node"] == "checkpoint_analysis"
+    interrupts = (await client.get(f"{API}/runs/{run_id}/interrupts")).json()["items"]
+    assert [item["node"] for item in interrupts].count("ask_analysis") == 1
 
 
 async def test_an_item_that_replaces_one_of_another_kind_does_not_fail_the_run(
@@ -770,6 +895,8 @@ async def test_adding_an_interviewee_keeps_the_others_and_interviews_only_the_ne
 async def test_the_specification_is_repaired_once_before_its_review(
     client: AsyncClient, flow: _Flow
 ) -> None:
+    """A fact the code holds, a requirement that cannot be tested, is repaired once. What the
+    model finds is a remark that the review lists."""
     flow.spec_issue = "specification"
 
     _thread_id, run_id = await _start(client, ["checkpoint_spec"])
@@ -779,7 +906,8 @@ async def test_the_specification_is_repaired_once_before_its_review(
     ran = await _nodes_run(client, run_id)
     assert ran.count("spec_check") == 2
     assert flow.passes["engineer"] == 2
-    assert "The check of the specification left" in review_now["prompt"]
+    assert "The check of the specification passed." in review_now["prompt"]
+    assert "remark(s)" in review_now["prompt"]
     listed = [entry["about"]["title"] for entry in review_now["questions"]]
     assert [title for title in listed if title.startswith("A point that stays open")]
     assert "backlog_manager" not in ran
@@ -866,7 +994,7 @@ async def test_an_approved_specification_is_not_written_again_by_the_validation(
     assert left.status_code == 202, left.text
     run = await _run_of(client, run_id)
     assert (run["status"], run["current_stage"]) == ("succeeded", "done")
-    assert run["validation_status"] == "fail"
+    assert run["validation_status"] == "pass", "what the model finds fails nothing by itself"
     assert flow.passes["engineer"] == written, "nothing answered: nothing is written again"
 
 
@@ -877,13 +1005,12 @@ async def test_a_run_that_asks_nothing_says_how_to_go_on(client: AsyncClient, fl
     thread_id, run_id = await _start(client, [])
 
     run = await _run_of(client, run_id)
-    assert (run["status"], run["validation_status"]) == ("succeeded", "fail")
+    assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
     thread = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
     told = thread[-1]["content"]
     assert told.startswith("What you can do next:"), "the run says how to go on"
     assert "\n- A point that stays open" in told
     assert "\n\nTo have them changed, send a message" in told, "a paragraph of its own"
-    assert "in the specification you approved" in await _notes(client, run_id)
 
 
 async def test_a_point_answered_after_the_last_check_is_fixed_and_reviewed_again(
@@ -893,7 +1020,6 @@ async def test_a_point_answered_after_the_last_check_is_fixed_and_reviewed_again
     run_id, asked, written = await _at_the_open_points(client, flow, "specification")
     point = asked["questions"][0]
     assert [choice["key"] for choice in point["choices"]] == ["suggested", "other", "dismiss"]
-    flow.spec_issue = "specification"  # the check sends the fix back once
     flow.answers_requests = True
 
     await _resume(client, run_id, asked, answers={point["key"]: {"choice_keys": ["suggested"]}})
@@ -902,11 +1028,8 @@ async def test_a_point_answered_after_the_last_check_is_fixed_and_reviewed_again
     read = flow.directives["engineer"][written]
     assert "Fix it as suggested: Say that a search answers within two seconds." in read
     assert f"(point {point['about']['key']}" in read
-    repair = flow.directives["engineer"][written + 1]
-    assert "Say that a search answers within two seconds." in repair, "still decided"
     again = await _pending(client, run_id)
     assert again["node"] == "checkpoint_spec", "a changed specification is the user's to approve"
-    flow.spec_issue = None
     stories = len(flow.directives.get("backlog", []))
     await _resume(client, run_id, again, option="ok")
     assert "Say that a search answers within two seconds." in flow.directives["backlog"][stories]
@@ -1268,7 +1391,7 @@ async def test_a_point_kept_open_over_rewritten_words_is_judged_again_and_marked
 
     asked_twice = [text for text in checker.read[passes:] if "open without describing" in text]
     assert asked_twice, "the check that repeats itself is asked once more"
-    described = _point(again, "The speed has no number")["about"]["description"]
+    described = _point(again, "The booking time is not said")["about"]["description"]
     assert "may be settled already" in described
 
 
@@ -1283,10 +1406,9 @@ def _rewrites_the_first(flow: _Flow) -> None:
     _engineer_writes(flow, rewrite)
 
 
-async def test_a_repair_takes_what_is_new_and_not_what_the_user_left(
+async def test_a_point_a_later_check_finds_is_listed_and_repairs_nothing(
     client: AsyncClient, flow: _Flow
 ) -> None:
-    # A later check blocks with a new point only where a change is, so the change is made.
     _rewrites_the_first(flow)
     checker = _Checker()
     flow.ValidatorOutput = checker  # type: ignore[method-assign]
@@ -1299,11 +1421,11 @@ async def test_a_repair_takes_what_is_new_and_not_what_the_user_left(
 
     picked = {point["key"]: {"choice_keys": ["choice_1"]}}
     await _resume(client, run_id, review_now, option="not_ok", answers=picked)
-    await _through_the_questions(client, run_id)
+    again = await _through_the_questions(client, run_id)
 
-    repair = flow.directives["engineer"][written + 1]
-    assert "A new gap appears" in repair
-    assert "The booking time is not said" not in repair
+    assert flow.passes["engineer"] == written + 1, "the user's choice is the only pass"
+    assert "The booking time is not said" not in flow.directives["engineer"][written]
+    assert _point(again, "A new gap appears")
 
 
 async def test_a_finding_of_the_code_that_the_user_closes_does_not_come_back(

@@ -17,7 +17,6 @@ from test_review_rounds import (
     _answer,
     _block,
     _Check,
-    _is_remark,
     _issue,
     _next,
     _notes,
@@ -80,7 +79,7 @@ async def test_the_review_says_what_a_point_takes_and_asks_for_the_value(
 
     point = _points(first)[_SPEED]
 
-    assert f"To pass: {_CONDITION}" in point["about"]["description"]
+    assert f"What would settle it: {_CONDITION}" in point["about"]["description"]
     enter, later, own, close = point["choices"]
     assert enter["requires_text"] is True
     assert enter["description"] == f"{_ENTER}. Type the number of taps."
@@ -117,7 +116,7 @@ async def test_the_value_the_user_gave_closes_the_point_once_it_is_written(
     """The check keeps saying the point is open; the number the user typed is in the flagged
     requirement, which is a fact the code holds."""
     model.checks = [_Check([_taps()])]
-    _writes(model, "An order takes at most 7 taps.", from_pass=3)
+    _writes(model, "An order takes at most 7 taps.", from_pass=2)
     run_id = await _start(client)
     first = await _next(client, run_id)
 
@@ -130,67 +129,53 @@ async def test_the_value_the_user_gave_closes_the_point_once_it_is_written(
     assert "The value you gave (7) is now written in REQ-001" in await _notes(client, run_id)
 
 
-async def test_a_point_answered_but_not_met_blocks_once_more_and_then_is_a_remark(
+async def test_a_point_answered_but_not_met_is_not_asked_again(
     client: AsyncClient, model: _Scripted
 ) -> None:
-    model.change = {3: ("REQ-001",), 4: ("REQ-001",)}
-    model.checks = [
-        _Check([_taps()]),
-        _Check(),
-        _Check(),
-        _Check(),
-    ]
+    model.change = {2: ("REQ-001",)}
+    model.checks = [_Check([_taps()]), _Check()]
     run_id = await _start(client)
     first = await _next(client, run_id)
-
-    await _answer(
-        client, run_id, first, option="not_ok", answers=_choose(first, "choice_1", "7 taps")
-    )
-    second = await _next(client, run_id)
-
-    point = _points(second)[_SPEED]
-    assert not _is_remark(point)
-    assert "You answered this, and the check still lists it." in point["about"]["description"]
-    assert f"To pass: {_CONDITION}" in point["about"]["description"]
-
-    await _answer(
-        client, run_id, second, option="not_ok", answers=_choose(second, "choice_1", "7 taps")
-    )
-    third = await _next(client, run_id)
-
-    point = _points(third)[_SPEED]
-    assert _is_remark(point)
-    assert "You asked for this change 2 times" in point["about"]["description"]
-    assert "The check of the specification passed." in third["prompt"]
     passes = len(model.directives)
-    await _answer(client, run_id, third, option="ok")
-    run = await _run_of(client, run_id)
-    assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
-    assert len(model.directives) == passes
-
-
-async def test_a_later_check_cannot_ask_more_of_a_point(
-    client: AsyncClient, model: _Scripted
-) -> None:
-    stricter = "The requirement also names who counts the taps."
-    model.change = {3: ("REQ-001",)}
-    model.checks = [
-        _Check([_taps()]),
-        _Check(),
-        _Check([_taps(carries="VAL-002", pass_condition=stricter)]),
-    ]
-    run_id = await _start(client)
-    first = await _next(client, run_id)
-    assert _points(first)[_SPEED]["about"]["key"] == "VAL-002"
 
     await _answer(
         client, run_id, first, option="not_ok", answers=_choose(first, "choice_1", "7 taps")
     )
     again = await _next(client, run_id)
 
-    description = _points(again)[_SPEED]["about"]["description"]
-    assert f"To pass: {_CONDITION}" in description
-    assert stricter not in description
+    assert len(model.directives) == passes + 1
+    assert _points(again) == {}
+    assert "1 point(s) you already answered" in again["prompt"]
+    assert "The check of the specification passed." in again["prompt"]
+    await _answer(client, run_id, again, option="ok")
+    run = await _run_of(client, run_id)
+    assert (run["status"], run["validation_status"]) == ("succeeded", "pass")
+    assert len(model.directives) == passes + 1
+
+
+async def test_a_later_check_cannot_ask_more_of_a_point(
+    client: AsyncClient, model: _Scripted
+) -> None:
+    stricter = "The requirement also names who counts the taps."
+    model.change = {2: ("REQ-001",)}
+    model.checks = [
+        _Check([_taps()]),
+        _Check([_taps(carries="VAL-001", pass_condition=stricter)]),
+    ]
+    run_id = await _start(client)
+    first = await _next(client, run_id)
+    assert _points(first)[_SPEED]["about"]["key"] == "VAL-001"
+
+    await _answer(
+        client, run_id, first, option="not_ok", answers=_choose(first, "choice_1", "7 taps")
+    )
+    again = await _next(client, run_id)
+    await _answer(client, run_id, again, option="ok")
+    await _run_of(client, run_id)
+
+    # The check of both documents reads the point with what it was first said to take.
+    assert _CONDITION in _block(model.read[-1], "previous_issues")
+    assert stricter not in _block(model.read[-1], "previous_issues")
 
 
 async def test_the_engineer_does_not_ask_again_what_the_user_answered(
@@ -208,7 +193,7 @@ async def test_the_engineer_does_not_ask_again_what_the_user_answered(
         "default_choice_keys": ["four"],
         "issue": key,
     }
-    model.extra = {3: {"review": {"prompt": "Look.", "options": [], "questions": [question]}}}
+    model.extra = {2: {"review": {"prompt": "Look.", "options": [], "questions": [question]}}}
 
     await _answer(
         client, run_id, first, option="not_ok", answers=_choose(first, "choice_1", "7 taps")
@@ -228,7 +213,7 @@ async def test_what_a_step_says_it_had_done_already_is_held_to_what_it_wrote(
     while the check still reports the point."""
     model.request_action = "already_met"
     if writes:
-        model.change = {3: ("REQ-001",)}
+        model.change = {2: ("REQ-001",)}
     model.checks = [_Check([_taps()])]
     plain = model.EngineerOutput
 
@@ -321,12 +306,12 @@ def test_a_reason_is_not_where_a_value_is_written() -> None:
     assert rounds.numbers_in(rounds.words_of(content)) == frozenset()
 
 
-def test_a_point_asked_about_twice_blocks_no_more() -> None:
-    look = rounds.Look(final=False, full_spec=True, full_backlog=False)
+def test_a_point_the_user_answered_is_not_asked_again() -> None:
+    issues: Any = [{"key": "VAL-001"}, {"key": "VAL-002"}]
 
-    assert rounds.blocks(rounds.Point("high", blocked=True, answered=1), look)
-    assert not rounds.blocks(rounds.Point("high", blocked=True, answered=2), look)
-    assert rounds.blocks(rounds.Point("high", certain=True, answered=2), look)
+    asked = nodes._unanswered({"answered_points": {"VAL-001": 1}}, issues)
+
+    assert [item["key"] for item in asked] == ["VAL-002"]
 
 
 def test_a_run_saved_with_plain_choices_still_offers_them() -> None:

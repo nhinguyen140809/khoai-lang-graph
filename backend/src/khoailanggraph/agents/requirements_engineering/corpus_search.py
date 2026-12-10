@@ -10,6 +10,7 @@ back a compact list of what was found and stops after a few rounds.
 from __future__ import annotations
 
 import json
+from http.client import HTTPException
 from importlib import resources
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -27,6 +28,13 @@ MAX_CALLS_PER_ROUND = 3
 MAX_SEARCHES = 10
 SNIPPET_LENGTH = 300
 HITS_SHOWN_PER_SEARCH = 8
+
+# The shortest text a document must hold for the miner to find voices in it: a search snippet of a
+# page the search could not read is one sentence, and three such were a whole corpus on real runs.
+READABLE_DOCUMENT_CHARS = 400
+
+# What the agent is told of a hit it cannot count on, so that it looks elsewhere.
+UNREADABLE = "[this page cannot be read: only this snippet exists, so it will not be kept]"
 
 # Words that real voices use for each kind of document. The search adds them to a query that does
 # not carry them yet, so that naming a kind steers the engine without the agent knowing its tricks.
@@ -53,9 +61,12 @@ and look for documents of different kinds. The kinds are:
 A plain query mostly returns what organizations wrote about themselves. To reach the voices of
 people, name the places where they talk in `allowed_domains`, such as a forum for a forum thread.
 
+Only a page whose text could be read can be kept, and each result says which cannot. When a site
+gives only such pages, stop naming it: search other sites or the whole web.
+
 When you have enough, or when more searches would find nothing new, answer with one short
-sentence and no tool call. A later step chooses the documents to keep, so collect more than the
-{target} that will be kept."""
+sentence and no tool call. A later step chooses the documents to keep, so collect more pages that
+can be read than the {target} that will be kept."""
 
 BRIEF = """\
 Product idea:
@@ -65,6 +76,13 @@ Elicitation plan:
 {plan}
 
 Documents that will be kept at the end: {target}."""
+
+TURNED_DOWN = """
+
+You searched for this study before and no page was kept. What was said of those pages:
+{reason}
+
+Search elsewhere: other words, other kinds of document, other sites and the whole web."""
 
 
 def _source_types() -> list[dict[str, Any]]:
@@ -168,11 +186,20 @@ def kind_lines() -> str:
     )
 
 
-def task_messages(intent: str, plan: str, target: int) -> list[BaseMessage]:
-    """The first messages of the search conversation."""
+def can_be_read(hit: Mapping[str, Any]) -> bool:
+    """Whether a hit holds the text of its page, not only a snippet of it."""
+    return len(str(hit.get("text", ""))) >= READABLE_DOCUMENT_CHARS
+
+
+def task_messages(intent: str, plan: str, target: int, turned_down: str = "") -> list[BaseMessage]:
+    """The first messages of the search conversation. `turned_down` says why no page of an
+    earlier search was kept."""
+    brief = BRIEF.format(intent=intent, plan=plan, target=target)
+    if turned_down:
+        brief += TURNED_DOWN.format(reason=turned_down)
     return [
         SystemMessage(content=SEARCH_TASK.format(kinds=kind_lines(), target=target)),
-        HumanMessage(content=BRIEF.format(intent=intent, plan=plan, target=target)),
+        HumanMessage(content=brief),
     ]
 
 
@@ -210,7 +237,8 @@ def _shown(hits: Sequence[Mapping[str, Any]]) -> str:
     for index, hit in enumerate(hits[:HITS_SHOWN_PER_SEARCH], start=1):
         text = " ".join(str(hit.get("text", "")).split())[:SNIPPET_LENGTH]
         title, publisher, url = hit.get("title", ""), hit.get("publisher", ""), hit.get("url", "")
-        lines.append(f"[{index}] {title} | {publisher} | {url}\n    {text}")
+        mark = "" if can_be_read(hit) else f" {UNREADABLE}"
+        lines.append(f"[{index}] {title} | {publisher} | {url}{mark}\n    {text}")
     return "\n".join(lines)
 
 
@@ -275,7 +303,15 @@ def _answer_call(
     if on_search is not None:
         on_search(note_of(parsed.note, str(parsed.query)))  # type: ignore[attr-defined]
     options = _options_of(parsed)
-    hits = search([query], options) if options else search([query])
+    try:
+        hits = search([query], options) if options else search([query])
+    except (OSError, HTTPException) as exc:
+        # One dropped connection is no reason to lose the research: the agent is told and searches
+        # on. When no search works at all, the plain search that follows raises, and the step fails.
+        if on_search is not None:
+            text = fit_note(f"A search failed and was skipped: {exc}")
+            on_search({"kind": "finding", "text": text})
+        return f"The search failed: {exc}. Search again.", True
     fresh = []
     for hit in hits:
         url = str(hit.get("url", ""))
@@ -288,7 +324,9 @@ def _answer_call(
             found[url] = marked
             fresh.append(marked)
     shown = _shown(fresh)
-    return f"{len(hits)} pages, {len(fresh)} new.\n{shown}", True
+    readable = sum(map(can_be_read, found.values()))
+    count = f"{len(hits)} pages, {len(fresh)} new. Pages found so far that can be read: {readable}."
+    return f"{count}\n{shown}", True
 
 
 def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:

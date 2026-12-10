@@ -657,7 +657,7 @@ A review may list its open points as questions with `about`, written by the serv
 }
 ```
 
-An interrupt can ask several questions of different types and is answered at once. The checkpoints of definition version 1 ask none of their own. The questions of the agent and the review of documents are separate interrupts, told apart by `purpose`. A `review` holds the documents and its options and no question of the agent. An `ask` holds up to three questions that the agent chose, each with `source` `agent`, a default that is the agent's own assumption and, for a selection, a last choice `other` that asks for text; it has no option and no document under review (the answer has no `option`), and it is not created at all when the agent has no question. The agent proposes choices for a question, so that the user picks and types only when the proposal is not right. A question of the agent is not required: leaving it alone accepts its default, and the agents after the checkpoint read the answers as part of their instruction. The same node words the `prompt` for the case and may suggest the feedback of an option (`suggested_feedback`). The example comes from a checkpoint that clarifies the intent of a project, see [Runtime: open points](architecture/runtime.md#8-open-points):
+An interrupt can ask several questions of different types and is answered at once. The checkpoints of definition version 1 ask none of their own. The questions of the agent and the review of documents are separate interrupts, told apart by `purpose`. A `review` holds the documents and its options and no question of the agent. An `ask` holds up to three questions that the agent chose, each with `source` `agent`, a default that is the agent's own assumption and, for a selection, a last choice `other` that asks for text; it has no option and no document under review (the answer has no `option`), and it is not created at all when the agent has no question. The agent proposes choices for a question, so that the user picks and types only when the proposal is not right. A question of the agent is not required: leaving it alone accepts its default. An answer that is sent, the default included, reaches the step that asked, which acts on it, and the agents after the checkpoint read the answers as part of their instruction. The same node words the `prompt` for the case and may suggest the feedback of an option (`suggested_feedback`). The example comes from a checkpoint that clarifies the intent of a project, see [Runtime: open points](architecture/runtime.md#8-open-points):
 
 ```json
 {
@@ -714,6 +714,9 @@ The answers in the resume body; the user picked "Someone else", so the text expl
   "modified_items": []
 }
 ```
+
+A request may leave out the fields of an answer that it does not fill. The `decision` of an interrupt always gives each answer with all three.
+
 - Resume on an interrupt that is already resolved answers `409 invalid_state`.
 
 ### Artifacts and items
@@ -964,12 +967,12 @@ The columns come from the server, so a kind that the workflow definition adds ap
 
 #### Coverage body
 
-Each gap is one list of items that need attention, with its own title and a sentence that says why. The `title` and the `description` are shown to the user as they are, so they are written in natural language for a reader who knows the product but not its data: when the workflow definition version names the gap, the words come from it; otherwise the server writes them. Definition version 1 names no gap, so the server gives the words below. The keys of version 1 are `no_backlog_item` (specified requirements with no incoming `derived_from`), `no_source` (specified or analyzed requirements with no outgoing `derived_from`) and `needs_review` (items whose link to a target has an older `target_version` than the target now, or whose target is `superseded`). A gap with no items is still listed. An item of `needs_review` also carries `changed_targets`: the targets of its links that changed after the link was made, each with the summary of the target, the `link_type` of the link, the version the link was made from (`made_from_version`) and the version of the target now (`current_version`), so a screen can say why the item is listed without reading the items one by one.
+Each gap is one list of items that need attention, with its own title and a sentence that says why. The `title` and the `description` are shown to the user as they are, so they are written in natural language for a reader who knows the product but not its data: when the workflow definition version names the gap, the words come from it; otherwise the server writes them. Definition version 1 names no gap, so the server gives the words below. The keys of version 1 are `no_backlog_item` (specified requirements with no incoming `derived_from`), `no_source` (specified or analyzed requirements with no outgoing `derived_from`, leaving out those the user wrote, and the analyzed requirements that rest on an answer of the user, their own or that of one they replace) and `needs_review` (items whose link to a target has an older `target_version` than the target now, or whose target is `superseded`). A replaced (`superseded`) item is in no gap and starts no row of the matrix, and a replaced story does not count as the story of a requirement. A gap with no items is still listed. An item of `needs_review` also carries `changed_targets`: the targets of its links that changed after the link was made, each with the summary of the target, the `link_type` of the link, the version the link was made from (`made_from_version`) and the version of the target now (`current_version`), so a screen can say why the item is listed without reading the items one by one.
 
 | Key | `title` | `description` |
 |---|---|---|
 | `no_backlog_item` | Requirements without a user story | These specified requirements have no user story in the backlog that is built from them yet. |
-| `no_source` | Requirements without a source | These requirements are not based on any need from the interviews. |
+| `no_source` | Requirements without a source | These requirements are not based on a need from the interviews or the idea, nor on an answer of yours. |
 | `needs_review` | Links to check | The item that each of these links is based on changed after the link was made, or was replaced. |
 
 ```json
