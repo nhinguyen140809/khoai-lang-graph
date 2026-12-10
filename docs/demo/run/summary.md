@@ -3,7 +3,6 @@
 - Workflow: requirements_engineering v2
 - Result: succeeded, stage done
 - Runs: 1 (a retry of a failed run counts as one)
-- Date: 2026-12-10
 - Models: openai:deepseek-v4.1-flash
 - Steps: 59, failed: 0
 - Cost: 0.86 USD
@@ -29,3 +28,24 @@
 | checkpoint_spec | 2 | 0 | 0 | 0 | 0.000 |
 | backlog_manager | 2 | 0 | 2 | 79 | 0.124 |
 | validator | 2 | 0 | 2 | 28 | 0.068 |
+
+## Entries
+
+| Kind | Count |
+| --- | ---: |
+| ambiguity_issue | 5 |
+| analyzed_requirement | 12 |
+| assumption | 4 |
+| backlog_item | 23 |
+| conflict | 2 |
+| interview_message | 36 |
+| latent_need | 3 |
+| persona | 5 |
+| raw_requirement | 16 |
+| source_document | 4 |
+| spec_requirement | 18 |
+| stakeholder_observation | 16 |
+| validation_issue | 13 |
+
+- Trace links: 222
+- Requirements and backlog entries that lead to evidence: 38 of 41 (not: EP-020, US-021, REQ-016)

@@ -68,6 +68,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: repeated questions answered without asking an adviser
 - evidence: ## Phu huynh bao cao 70% cau hoi mentoring lap lai hang tuan. Muon danh sach FAQ tim duoc.
 - source: SRC-001
+- link evidenced_by: SRC-001 "## Phu huynh bao cao 70% cau hoi mentoring lap lai hang tuan. Muon danh sach FAQ tim duoc."
 
 ### OBS-002 (stakeholder_observation)
 
@@ -76,6 +77,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: finding an adviser by career field and free time
 - evidence: - Tim co van theo nganh nghe va gio ranh
 - source: SRC-001
+- link evidenced_by: SRC-001 "- Tim co van theo nganh nghe va gio ranh"
 
 ### OBS-003 (stakeholder_observation)
 
@@ -84,6 +86,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: speed of booking a meeting
 - evidence: - Book lich nhanh trong vai cu bam
 - source: SRC-001
+- link evidenced_by: SRC-001 "- Book lich nhanh trong vai cu bam"
 
 ### OBS-004 (stakeholder_observation)
 
@@ -92,6 +95,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: control over which requests to accept
 - evidence: - Loc yeu cau truoc khi nhan
 - source: SRC-001
+- link evidenced_by: SRC-001 "- Loc yeu cau truoc khi nhan"
 
 ### OBS-005 (stakeholder_observation)
 
@@ -100,6 +104,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: clear schedule without overlapping meetings
 - evidence: - Lich ro rang, khong trung
 - source: SRC-001
+- link evidenced_by: SRC-001 "- Lich ro rang, khong trung"
 
 ### OBS-006 (stakeholder_observation)
 
@@ -108,6 +113,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: confidence in knowing how to get a job after college
 - evidence: Nearly half of college students (47%) are not confident or only somewhat confident that they know how to get a job after college.
 - source: SRC-002
+- link evidenced_by: SRC-002 "Nearly half of college students (47%) are not confident or only somewhat confident that they know how to get a job after college."
 
 ### OBS-007 (stakeholder_observation)
 
@@ -116,6 +122,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: use of career centers as a source of career guidance
 - evidence: Only 24% of students have tapped career centers.
 - source: SRC-002
+- link evidenced_by: SRC-002 "Only 24% of students have tapped career centers."
 
 ### OBS-008 (stakeholder_observation)
 
@@ -124,6 +131,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: preference for family, social media and YouTube over university resources
 - evidence: The top resources college students use to research careers are family members (52%), social media (45%), and YouTube (44%).
 - source: SRC-002
+- link evidenced_by: SRC-002 "The top resources college students use to research careers are family members (52%), social media (45%), and YouTube (44%)."
 
 ### OBS-009 (stakeholder_observation)
 
@@ -132,6 +140,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: reaching out to professors for help with career research
 - evidence: Of the career research resources affiliated with universities, students most commonly reported reaching out to professors (37.4%).
 - source: SRC-002
+- link evidenced_by: SRC-002 "Of the career research resources affiliated with universities, students most commonly reported reaching out to professors (37.4%)."
 
 ### OBS-010 (stakeholder_observation)
 
@@ -140,6 +149,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: asking friends for help with career research
 - evidence: Nearly the same number of survey respondents reported having asked professors for help with career research as reported having asked their friends (37.3%).
 - source: SRC-002
+- link evidenced_by: SRC-002 "Nearly the same number of survey respondents reported having asked professors for help with career research as reported having asked their friends (37.3%)."
 
 ### OBS-011 (stakeholder_observation)
 
@@ -148,6 +158,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: most used source of careers advice
 - evidence: predominantly during the pandemic), and considering only school pupils and college/sixth form students, the internet was comfortably the most common source of careers advice, followed by family, teachers, social media and friends.
 - source: SRC-003
+- link evidenced_by: SRC-003 "predominantly during the pandemic), and considering only school pupils and college/sixth form students, the internet was comfortably the most common source of careers advice, followed by family, teachers, social media and friends."
 
 ### OBS-012 (stakeholder_observation)
 
@@ -156,6 +167,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: helpfulness of careers professionals
 - evidence: Slightly under a third said they had turned to careers professionals (e.g. careers advisers and life coaches) for guidance - however, both school pupils and college/sixth form students said these, together with the internet, were the most helpful resources.
 - source: SRC-003
+- link evidenced_by: SRC-003 "Slightly under a third said they had turned to careers professionals (e.g. careers advisers and life coaches) for guidance - however, both school pupils and college/sixth form students said these, together with the internet, were the most helpful resources."
 
 ### OBS-013 (stakeholder_observation)
 
@@ -164,6 +176,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: reliance on family for advice
 - evidence: After the internet, school students are most likely to ask their family for advice (70%) and a significant proportion of college/sixth form students (60%) also rely on families.
 - source: SRC-003
+- link evidenced_by: SRC-003 "After the internet, school students are most likely to ask their family for advice (70%) and a significant proportion of college/sixth form students (60%) also rely on families."
 
 ### OBS-014 (stakeholder_observation)
 
@@ -172,6 +185,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: careers activity of final year students
 - evidence: For students in their final year, researching national and local companies is the most popular careers activity.
 - source: SRC-003
+- link evidenced_by: SRC-003 "For students in their final year, researching national and local companies is the most popular careers activity."
 
 ### OBS-015 (stakeholder_observation)
 
@@ -180,6 +194,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: caseload size and its effect on the quality of advising
 - evidence: The findings showed that large caseloads, along with added responsibilities, reduce advisors’ ability to build strong connections and offer individualized support.
 - source: SRC-004
+- link evidenced_by: SRC-004 "The findings showed that large caseloads, along with added responsibilities, reduce advisors’ ability to build strong connections and offer individualized support."
 
 ### OBS-016 (stakeholder_observation)
 
@@ -188,6 +203,7 @@ The plan sets out what the interviews must learn about how students get career a
 - dimension: workable number of students per adviser
 - evidence: Advisors identified 150–250 students as an ideal range, depending on program complexity.
 - source: SRC-004
+- link evidenced_by: SRC-004 "Advisors identified 150–250 students as an ideal range, depending on program complexity."
 
 ## Interviewees
 
@@ -220,6 +236,7 @@ The plan sets out what the interviews must learn about how students get career a
 - scores: [{"aspect": "domain_expertise", "score": 2, "rationale": "She is still a student and the observations show her looking for advice, not giving it.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 3, "rationale": "The observations describe booking a meeting when she needs one, not daily use.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 4, "rationale": "The observations are silent on technology, so this is the typical value for university students.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 3, "rationale": "The observations say she wants to book quickly in a few clicks, which suggests the current process is slow but not blocking.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 1, "rationale": "She is a user of the platform, not someone who decides whether the university adopts it.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "urgency_of_career_decision", "score": 3, "rationale": "The observations do not give a deadline, so this is the typical value for a student in her third year.", "title": "Urgency of career decision", "group": "Characteristics for this project"}, {"aspect": "trust_in_online_advice", "score": 3, "rationale": "The observations are silent on trust, so this is the typical value for students who book advisers through a university channel.", "title": "Trust in online advice", "group": "Characteristics for this project"}, {"aspect": "need_for_structured_guidance", "score": 2, "rationale": "She looks for a person to talk to by field, which suggests an open conversation rather than a fixed path.", "title": "Need for structured guidance", "group": "Characteristics for this project"}, {"aspect": "concern_about_privacy", "score": 3, "rationale": "The observations are silent on privacy, so this is the typical value for students sharing career questions with an adviser.", "title": "Concern about privacy", "group": "Characteristics for this project"}]
 - evidence: [{"observation": "OBS-002", "source": "SRC-001", "quote": "- Tim co van theo nganh nghe va gio ranh"}, {"observation": "OBS-003", "source": "SRC-001", "quote": "- Book lich nhanh trong vai cu bam"}]
 - interview_status: completed
+- link grounded_in: OBS-002, OBS-003
 
 ### PER-002 (persona)
 
@@ -244,6 +261,7 @@ The plan sets out what the interviews must learn about how students get career a
 - scores: [{"aspect": "domain_expertise", "score": 2, "rationale": "The observations show him unsure how to get a job after college.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 3, "rationale": "The observations describe career research as something he does regularly but not daily.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 4, "rationale": "The observations show him using social media and YouTube for career research, which suggests comfort with online tools.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 4, "rationale": "Nearly half of college students are not confident or only somewhat confident that they know how to get a job after college.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 1, "rationale": "He is a user of the platform, not someone who decides whether it is adopted.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "urgency_of_career_decision", "score": 4, "rationale": "He is in his final year, so a job decision is close, though the observations do not give an exact deadline.", "title": "Urgency of career decision", "group": "Characteristics for this project"}, {"aspect": "trust_in_online_advice", "score": 3, "rationale": "He already researches careers on social media and YouTube, which suggests some trust in online sources.", "title": "Trust in online advice", "group": "Characteristics for this project"}, {"aspect": "need_for_structured_guidance", "score": 4, "rationale": "He is not confident that he knows how to get a job, which suggests he wants clear steps to follow.", "title": "Need for structured guidance", "group": "Characteristics for this project"}, {"aspect": "concern_about_privacy", "score": 3, "rationale": "The observations are silent on privacy, so this is the typical value for students sharing career questions.", "title": "Concern about privacy", "group": "Characteristics for this project"}]
 - evidence: [{"observation": "OBS-006", "source": "SRC-002", "quote": "Nearly half of college students (47%) are not confident or only somewhat confident that they know how to get a job after college."}, {"observation": "OBS-007", "source": "SRC-002", "quote": "Only 24% of students have tapped career centers."}, {"observation": "OBS-008", "source": "SRC-002", "quote": "The top resources college students use to research careers are family members (52%), social media (45%), and YouTube (44%)."}, {"observation": "OBS-009", "source": "SRC-002", "quote": "Of the career research resources affiliated with universities, students most commonly reported reaching out to professors (37.4%)."}, {"observation": "OBS-010", "source": "SRC-002", "quote": "Nearly the same number of survey respondents reported having asked professors for help with career research as reported having asked their friends (37.3%)."}]
 - interview_status: completed
+- link grounded_in: OBS-006, OBS-007, OBS-008, OBS-009, OBS-010
 
 ### PER-003 (persona)
 
@@ -268,6 +286,7 @@ The plan sets out what the interviews must learn about how students get career a
 - scores: [{"aspect": "domain_expertise", "score": 1, "rationale": "The observations show her seeking advice and exploring careers, not knowing the subject.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 2, "rationale": "The observations describe careers advice as something she seeks occasionally, not daily.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 4, "rationale": "The observations show the internet as her most common source of advice, which suggests comfort with online tools.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 2, "rationale": "She finds advice from the internet and family, so the problem is a gap in quality rather than a block.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 1, "rationale": "She is a user of the platform, not someone who decides whether it is adopted.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "urgency_of_career_decision", "score": 1, "rationale": "The observations describe her as still exploring, with no deadline given.", "title": "Urgency of career decision", "group": "Characteristics for this project"}, {"aspect": "trust_in_online_advice", "score": 4, "rationale": "The internet is her most common source of careers advice, which suggests she acts on online advice.", "title": "Trust in online advice", "group": "Characteristics for this project"}, {"aspect": "need_for_structured_guidance", "score": 3, "rationale": "The observations are silent on structure, so this is the typical value for a student still exploring careers.", "title": "Need for structured guidance", "group": "Characteristics for this project"}, {"aspect": "concern_about_privacy", "score": 3, "rationale": "The observations are silent on privacy, so this is the typical value for students sharing career questions.", "title": "Concern about privacy", "group": "Characteristics for this project"}]
 - evidence: [{"observation": "OBS-011", "source": "SRC-003", "quote": "predominantly during the pandemic), and considering only school pupils and college/sixth form students, the internet was comfortably the most common source of careers advice, followed by family, teachers, social media and friends."}, {"observation": "OBS-012", "source": "SRC-003", "quote": "Slightly under a third said they had turned to careers professionals (e.g. careers advisers and life coaches) for guidance - however, both school pupils and college/sixth form students said these, together with the internet, were the most helpful resources."}, {"observation": "OBS-013", "source": "SRC-003", "quote": "After the internet, school students are most likely to ask their family for advice (70%) and a significant proportion of college/sixth form students (60%) also rely on families."}, {"observation": "OBS-014", "source": "SRC-003", "quote": "For students in their final year, researching national and local companies is the most popular careers activity."}]
 - interview_status: completed
+- link grounded_in: OBS-011, OBS-012, OBS-013, OBS-014
 
 ### PER-004 (persona)
 
@@ -292,6 +311,7 @@ The plan sets out what the interviews must learn about how students get career a
 - scores: [{"aspect": "domain_expertise", "score": 5, "rationale": "She is a career adviser whose work is to give career advice.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 5, "rationale": "The observations describe her receiving mentoring requests and keeping a schedule, which is daily work.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 3, "rationale": "The observations are silent on technology, so this is the typical value for a university adviser.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 3, "rationale": "The observations show she wants to filter requests and avoid overlaps, which suggests the current process causes friction but does not block her.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 3, "rationale": "The observations show her deciding which requests to accept, which gives her influence over how she uses the platform but not over whether it is adopted.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "urgency_of_career_decision", "score": 2, "rationale": "The observations are silent on her own career decisions, so this is a low typical value for an established adviser.", "title": "Urgency of career decision", "group": "Characteristics for this project"}, {"aspect": "trust_in_online_advice", "score": 3, "rationale": "The observations are silent on trust, so this is the typical value for an adviser working through a university channel.", "title": "Trust in online advice", "group": "Characteristics for this project"}, {"aspect": "need_for_structured_guidance", "score": 3, "rationale": "The observations are silent on structure, so this is the typical value for an adviser.", "title": "Need for structured guidance", "group": "Characteristics for this project"}, {"aspect": "concern_about_privacy", "score": 4, "rationale": "She wants to see a request before accepting it, which suggests she wants control over what she receives about a student.", "title": "Concern about privacy", "group": "Characteristics for this project"}]
 - evidence: [{"observation": "OBS-004", "source": "SRC-001", "quote": "- Loc yeu cau truoc khi nhan"}, {"observation": "OBS-005", "source": "SRC-001", "quote": "- Lich ro rang, khong trung"}]
 - interview_status: completed
+- link grounded_in: OBS-004, OBS-005
 
 ### PER-005 (persona)
 
@@ -316,6 +336,7 @@ The plan sets out what the interviews must learn about how students get career a
 - scores: [{"aspect": "domain_expertise", "score": 4, "rationale": "He is an academic adviser who knows his students' study paths, though the observations do not say he is a careers expert.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 5, "rationale": "The observations describe advising as part of his daily work.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 3, "rationale": "The observations are silent on technology, so this is the typical value for a university adviser.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 5, "rationale": "The observations say large caseloads reduce advisers' ability to build strong connections and offer individualized support.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 2, "rationale": "The observations show him affected by caseload decisions, not making them.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "urgency_of_career_decision", "score": 2, "rationale": "The observations are silent on his own career decisions, so this is a low typical value for an established adviser.", "title": "Urgency of career decision", "group": "Characteristics for this project"}, {"aspect": "trust_in_online_advice", "score": 3, "rationale": "The observations are silent on trust, so this is the typical value for an adviser.", "title": "Trust in online advice", "group": "Characteristics for this project"}, {"aspect": "need_for_structured_guidance", "score": 4, "rationale": "He wants to give individualized support within a large caseload, which suggests he would value a clear structure to follow.", "title": "Need for structured guidance", "group": "Characteristics for this project"}, {"aspect": "concern_about_privacy", "score": 4, "rationale": "The observations are silent on privacy, so this is the typical value for university staff handling student information.", "title": "Concern about privacy", "group": "Characteristics for this project"}]
 - evidence: [{"observation": "OBS-015", "source": "SRC-004", "quote": "The findings showed that large caseloads, along with added responsibilities, reduce advisors’ ability to build strong connections and offer individualized support."}, {"observation": "OBS-016", "source": "SRC-004", "quote": "Advisors identified 150–250 students as an ideal range, depending on program complexity."}]
 - interview_status: completed
+- link grounded_in: OBS-015, OBS-016
 
 ## Interview with Linh, 21, third-year student who books advisers between lectures
 
@@ -735,96 +756,128 @@ The interviews show students who want to find an adviser by field and free time 
 - title: Find an adviser by field and free time
 - statement: Linh wants to look for an adviser by the field she is interested in and by the free time that fits her timetable.
 - topic: Matching students with advisers
+- link evidenced_by: PER-001#3
+- link stated_by: PER-001
 
 ### RAW-002 (raw_requirement)
 
 - title: Book a free slot in a few clicks
 - statement: Linh wants to book a free slot in a few clicks.
 - topic: How students seek career advice today
+- link evidenced_by: PER-001#3
+- link stated_by: PER-001
 
 ### RAW-003 (raw_requirement)
 
 - title: Booking page kept her waiting
 - statement: The booking page kept Linh waiting after she picked her field, and nothing came up.
 - topic: Barriers to using a career advice platform
+- link evidenced_by: PER-001#9
+- link stated_by: PER-001
 
 ### RAW-004 (raw_requirement)
 
 - title: Adviser who actually works in the field
 - statement: Linh wants an adviser who actually works in the field, because a classmate in the same year could not tell her what the work is really like or what employers look for.
 - topic: Matching students with advisers
+- link evidenced_by: PER-001#2
+- link stated_by: PER-001
 
 ### RAW-005 (raw_requirement)
 
 - title: Asks family and watches videos
 - statement: Minh asks his older cousin first and then watches YouTube videos when he is not sure what employers want on a CV.
 - topic: How students seek career advice today
+- link evidenced_by: PER-002#2 "I asked my older cousin first, then watched a few YouTube videos about it"
+- link stated_by: PER-002
 
 ### RAW-006 (raw_requirement)
 
 - title: Did not think of the career center
 - statement: Minh did not think of the career center when he had a question about getting a job.
 - topic: Barriers to using a career advice platform
+- link evidenced_by: PER-002#2 "I didn't think of the career center, honestly"
+- link stated_by: PER-002
 
 ### RAW-007 (raw_requirement)
 
 - title: Prefers someone who knows his field
 - statement: Minh would rather ask someone who knows his field, like a professor, but he only goes when he already knows them.
 - topic: Matching students with advisers
+- link evidenced_by: PER-002#2 "I'd rather ask someone who knows my field, like a professor, but I only go when I already know them"
+- link stated_by: PER-002
 
 ### RAW-008 (raw_requirement)
 
 - title: Online advice was general
 - statement: An searched online but found the same general stuff, so she asked her family.
 - topic: How students seek career advice today
+- link evidenced_by: PER-003#2
+- link stated_by: PER-003
 
 ### RAW-009 (raw_requirement)
 
 - title: Does not know where to find a careers adviser
 - statement: An does not know where to find a careers adviser.
 - topic: Barriers to using a career advice platform
+- link evidenced_by: PER-003#3
+- link stated_by: PER-003
 
 ### RAW-010 (raw_requirement)
 
 - title: Adviser who listened was most helpful
 - statement: The careers adviser who actually listened to An's situation, instead of giving general advice, was the most helpful of all.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-003#5
+- link stated_by: PER-003
 
 ### RAW-011 (raw_requirement)
 
 - title: Reads a request before accepting
 - statement: Hoa reads a request before she says yes, because she needs to see whether she is the right fit for that student.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-004#2 "I read it before I say yes, because I need to see whether I am the right fit for that student"
+- link stated_by: PER-004
 
 ### RAW-012 (raw_requirement)
 
 - title: Thin requests need follow-up
 - statement: When a request is too thin, Hoa has to ask the student what they are studying and what they actually need before she can decide.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-004#4 "I have to ask what they are studying and what they actually need"
+- link stated_by: PER-004
 
 ### RAW-013 (raw_requirement)
 
 - title: No two meetings at once
 - statement: Hoa checks her own calendar before she agrees to a time, because she cannot have two meetings at once.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-004#2 "I check my own calendar before I agree to a time, since I cannot have two meetings at once"
+- link stated_by: PER-004
 
 ### RAW-014 (raw_requirement)
 
 - title: Brief answers instead of conversations
 - statement: Tuan gives many students a brief answer or a pointer to general resources rather than the conversation they need, because of his caseload.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-005#3
+- link stated_by: PER-005
 
 ### RAW-015 (raw_requirement)
 
 - title: Students falling through
 - statement: Tuan worries that students fall through because he cannot meet them all, and he did not follow up on the student he sent a link to.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-005#9
+- link stated_by: PER-005
 
 ### RAW-016 (raw_requirement)
 
 - title: A real slot on the second question
 - statement: When a student comes back with a second question, Tuan tries to give her a real slot rather than another link, but he cannot promise it.
 - topic: How career advisers and university staff give advice today
+- link evidenced_by: PER-005#2
+- link stated_by: PER-005
 
 ### LN-001 (latent_need)
 
@@ -833,6 +886,8 @@ The interviews show students who want to find an adviser by field and free time 
 - reasoning: Linh's main concern is losing the free slot while booking, and Hoa's accept-first rule adds a wait. Without a hold, the wait makes the slot disappear.
 - confidence: medium
 - disposition: promoted
+- link evidenced_by: PER-001#5, PER-004#2 "I read it before I say yes"
+- link involves: PER-001, PER-004
 
 ### LN-002 (latent_need)
 
@@ -841,6 +896,8 @@ The interviews show students who want to find an adviser by field and free time 
 - reasoning: Minh only goes to a professor he already knows, and An cannot find an adviser again. Both rely on people they already know.
 - confidence: high
 - disposition: promoted
+- link evidenced_by: PER-002#2 "I only go when I already know them", PER-003#5
+- link involves: PER-002, PER-003
 
 ### LN-003 (latent_need)
 
@@ -849,6 +906,8 @@ The interviews show students who want to find an adviser by field and free time 
 - reasoning: An left her question for a few weeks because she did not know where else to go. Tuan does not follow up either. A reminder would close that gap.
 - confidence: low
 - disposition: open
+- link evidenced_by: PER-003#9, PER-005#9
+- link involves: PER-003, PER-005
 
 ### AR-001 (analyzed_requirement)
 
@@ -857,6 +916,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: must
 - rationale: Both Linh and Minh want an adviser who knows their field, and An found general advice unhelpful.
+- link derived_from: RAW-001, RAW-004, RAW-007
+- link involves: PER-001, PER-002
 
 ### AR-002 (analyzed_requirement)
 
@@ -865,6 +926,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: must
 - rationale: Linh's whole problem is finding a free slot in a gap between lectures.
+- link derived_from: RAW-001, RAW-002
+- link involves: PER-001
 
 ### AR-003 (analyzed_requirement)
 
@@ -874,6 +937,8 @@ The interviews show students who want to find an adviser by field and free time 
 - quality_category: usability
 - priority: must
 - rationale: Linh closed the page after about a minute and asked a classmate instead.
+- link derived_from: RAW-002, RAW-003
+- link involves: PER-001
 
 ### AR-004 (analyzed_requirement)
 
@@ -882,6 +947,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: must
 - rationale: Hoa will not take a student she cannot help, and she reads every request before saying yes.
+- link derived_from: RAW-011
+- link involves: PER-004
 
 ### AR-005 (analyzed_requirement)
 
@@ -890,6 +957,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: should
 - rationale: Thin requests without a field or a question force Hoa to ask follow-up questions before she can decide.
+- link derived_from: RAW-012
+- link involves: PER-004
 
 ### AR-006 (analyzed_requirement)
 
@@ -898,6 +967,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: must
 - rationale: Hoa checks her calendar before every commitment because she cannot have two meetings at once.
+- link derived_from: RAW-013
+- link involves: PER-004
 
 ### AR-007 (analyzed_requirement)
 
@@ -906,6 +977,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: should
 - rationale: An found the adviser who listened to her situation the most helpful, and the online advice too general.
+- link derived_from: RAW-008, RAW-010
+- link involves: PER-003
 
 ### AR-008 (analyzed_requirement)
 
@@ -914,6 +987,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: must
 - rationale: An and Minh both did not know where to find an adviser or did not think of the career center.
+- link derived_from: RAW-006, RAW-007, RAW-009
+- link involves: PER-002, PER-003
 
 ### AR-009 (analyzed_requirement)
 
@@ -922,6 +997,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: should
 - rationale: Tuan sends a link to general resources when he cannot meet a student, and he worries that the student is left on her own.
+- link derived_from: RAW-014, RAW-015
+- link involves: PER-005
 
 ### AR-010 (analyzed_requirement)
 
@@ -930,6 +1007,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: could
 - rationale: Tuan did not follow up on the student he sent a link to, and that is the part that bothers him.
+- link derived_from: RAW-015
+- link involves: PER-005
 
 ### AR-011 (analyzed_requirement)
 
@@ -938,6 +1017,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: should
 - rationale: Tuan tries to give a real slot on the second question but cannot promise it with his caseload.
+- link derived_from: RAW-016
+- link involves: PER-005
 
 ### AR-012 (analyzed_requirement)
 
@@ -946,6 +1027,8 @@ The interviews show students who want to find an adviser by field and free time 
 - type: functional
 - priority: must
 - rationale: Linh wanted an adviser who actually works in the field, and a classmate in the same year could not tell her what the work is like.
+- link derived_from: RAW-004
+- link involves: PER-001
 
 ### ASM-001 (assumption)
 
@@ -1048,6 +1131,7 @@ The interviews show students who want to find an adviser by field and free time 
 - proposed_resolutions: ["The student requests a slot and the adviser accepts or declines it, with the slot held while the adviser decides.", "The student books at once and the adviser can decline afterwards, with the slot freed again.", "The student books at once but must give field and question first, so the adviser can judge the fit without a separate step."]
 - status: resolved
 - resolution: The student requests a slot and the adviser accepts or declines it, with the slot held while the adviser decides.
+- link involves: PER-001, PER-004
 
 ### CONF-002 (conflict)
 
@@ -1058,6 +1142,7 @@ The interviews show students who want to find an adviser by field and free time 
 - proposed_resolutions: ["Students who cannot be met get general resources and a later slot, and the adviser can follow up.", "Students who cannot be met are routed to another adviser with a free slot.", "Students who cannot be met are queued for the adviser's next free slot."]
 - status: resolved
 - resolution: Students who cannot be met get general resources and a later slot with the same adviser, and the adviser can follow up.
+- link involves: PER-005
 
 ## Requirement specification
 
@@ -1077,6 +1162,7 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Linh and Minh both want an adviser who knows their field, and An found general advice unhelpful. The search rests on the meaning of career field, which is still open in the analysis and is taken here as the industry the adviser works in.
 - acceptance_criteria: ["A student who enters a career field sees only the advisers whose career field matches it.", "A student who enters a career field that no adviser has sees an empty result and a message that no adviser matches, not an error."]
 - verification_method: test
+- link derived_from: AR-001
 
 ### REQ-002 (spec_requirement)
 
@@ -1087,6 +1173,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Linh's whole problem is finding a free slot in a gap between lectures.
 - acceptance_criteria: ["For each adviser that matches the chosen field, the student sees every free slot the adviser has recorded.", "A slot that another meeting already occupies is not shown as free."]
 - verification_method: test
+- link depends_on: REQ-001
+- link derived_from: AR-002
 
 ### REQ-003 (spec_requirement)
 
@@ -1099,6 +1187,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - acceptance_criteria: ["A student who starts from the slot list reaches a sent booking request in three steps or fewer.", "No step asks the student to enter again what an earlier step already took."]
 - fit_criterion: A booking request is completed in at most 3 steps, counted from the slot list to the sent request.
 - verification_method: test
+- link depends_on: REQ-002
+- link derived_from: AR-003
 
 ### REQ-004 (spec_requirement)
 
@@ -1111,6 +1201,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - acceptance_criteria: ["A student who starts a booking request from the slot list sends it within one minute.", "The slot list appears within the same minute, with no waiting step that the student has to sit through."]
 - fit_criterion: A booking request is sent within 60 seconds of the student starting it.
 - verification_method: test
+- link depends_on: REQ-002
+- link derived_from: AR-003
 
 ### REQ-005 (spec_requirement)
 
@@ -1121,6 +1213,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Hoa will not take a student she cannot help, and she reads every request before saying yes. What makes an adviser the right fit is still open in the analysis; the request shows the student's field of study and question so that the adviser can judge it.
 - acceptance_criteria: ["A new booking request appears to the adviser with the student's field of study and question.", "The meeting is fixed only after the adviser accepts the request.", "When the adviser declines, the meeting is not fixed and the student is told."]
 - verification_method: test
+- link depends_on: REQ-002
+- link derived_from: AR-004
 
 ### REQ-006 (spec_requirement)
 
@@ -1131,6 +1225,7 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Linh's main concern is losing the free slot while booking, and Hoa's accept-first rule adds a wait; without a hold the wait makes the slot disappear.
 - acceptance_criteria: ["While a booking request is pending, the held slot is not shown as free to any other student.", "When the adviser declines or the hold expires, the slot is shown as free again."]
 - verification_method: test
+- link depends_on: REQ-005
 
 ### REQ-007 (spec_requirement)
 
@@ -1143,6 +1238,7 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - acceptance_criteria: ["A request that the adviser has not decided within one day no longer holds its slot.", "The student whose hold expired is told that the slot was released."]
 - fit_criterion: A held slot is released at most 24 hours after the request was sent.
 - verification_method: test
+- link depends_on: REQ-006
 
 ### REQ-008 (spec_requirement)
 
@@ -1153,6 +1249,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Thin requests without a field or a question force Hoa to ask follow-up questions before she can decide.
 - acceptance_criteria: ["A booking request without a field of study cannot be sent.", "A booking request without a question cannot be sent.", "A booking request with both can be sent."]
 - verification_method: test
+- link depends_on: REQ-002
+- link derived_from: AR-005
 
 ### REQ-009 (spec_requirement)
 
@@ -1163,6 +1261,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Hoa checks her calendar before every commitment because she cannot have two meetings at once.
 - acceptance_criteria: ["A slot that overlaps a meeting the adviser already has is not offered as free.", "An attempt to accept a request for a slot that overlaps an accepted meeting is refused and the adviser is told why."]
 - verification_method: test
+- link depends_on: REQ-005
+- link derived_from: AR-006
 
 ### REQ-010 (spec_requirement)
 
@@ -1173,6 +1273,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: An found the adviser who listened to her situation the most helpful, and the online advice too general.
 - acceptance_criteria: ["The adviser sees the student's field of study and question on the booking request before deciding.", "The adviser sees the same field and question again when the meeting is fixed."]
 - verification_method: test
+- link depends_on: REQ-005, REQ-008
+- link derived_from: AR-005, AR-007
 
 ### REQ-011 (spec_requirement)
 
@@ -1183,6 +1285,7 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: An and Minh both did not know where to find an adviser or did not think of the career center.
 - acceptance_criteria: ["A student who has never met an adviser reaches a list of advisers from the student's field or question alone.", "The student does not have to name an adviser to reach the list."]
 - verification_method: test
+- link derived_from: AR-008
 
 ### REQ-012 (spec_requirement)
 
@@ -1193,6 +1296,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Tuan sends a link to general resources when he cannot meet a student, and he worries that the student is left on her own; the analysis leaves open whether the later slot is with the same adviser or another, and the same adviser is the choice taken here and is put to the user in the review.
 - acceptance_criteria: ["A student for whom no adviser has a free slot now is shown at least one general resource.", "The same student is shown the next free slot of the adviser the student asked for, when that adviser has one.", "The student is not left with an empty result."]
 - verification_method: test
+- link depends_on: REQ-002
+- link derived_from: AR-009
 
 ### REQ-013 (spec_requirement)
 
@@ -1203,6 +1308,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Tuan did not follow up on the student he sent a link to, and that is the part that bothers him.
 - acceptance_criteria: ["The adviser sees a list of the students the adviser sent to general resources who have not booked again.", "A student who books again leaves the list."]
 - verification_method: test
+- link depends_on: REQ-012
+- link derived_from: AR-010
 
 ### REQ-014 (spec_requirement)
 
@@ -1213,6 +1320,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Tuan tries to give a real slot on the second question but cannot promise it with his caseload.
 - acceptance_criteria: ["When a student comes back with a second question and the adviser has a free slot, the adviser can offer that slot.", "When the adviser has no free slot, the student is given a general resource instead, as for a first question."]
 - verification_method: test
+- link depends_on: REQ-012
+- link derived_from: AR-011
 
 ### REQ-015 (spec_requirement)
 
@@ -1223,6 +1332,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Linh wanted an adviser who actually works in the field, and a classmate in the same year could not tell her what the work is like; the analysis leaves open whether the field is the industry or the subject, and the industry is the choice taken here and is put to the user in the review.
 - acceptance_criteria: ["Every adviser in a search result shows a career field.", "The career field shown is the one the adviser works in, not the subject the adviser advises on."]
 - verification_method: test
+- link depends_on: REQ-001
+- link derived_from: AR-012
 
 ### REQ-016 (spec_requirement)
 
@@ -1243,6 +1354,7 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: The requirements use career field for what the student searches by and what the adviser works in, and field of study for what the student gives in the request; nothing said whether they are one list or two, and a builder cannot tell without this constraint.
 - acceptance_criteria: ["A value chosen as a career field in the search is not offered as a field of study in the booking request.", "A value entered as a field of study in the booking request does not change the career field the student searched by."]
 - verification_method: inspection
+- link derived_from: AR-001, AR-005
 
 ### REQ-018 (spec_requirement)
 
@@ -1253,6 +1365,8 @@ The specification covers finding an adviser by career field, seeing free slots, 
 - rationale: Tuan already sends students a link to general resources, so some resources exist, but the interviews do not say what they are; the platform links to them rather than writing new advice.
 - acceptance_criteria: ["Every general resource shown to a student is a link or document that the university already provides.", "The platform shows no career advice text that the university did not provide."]
 - verification_method: inspection
+- link depends_on: REQ-012
+- link derived_from: AR-009
 
 ## User stories
 
@@ -1269,6 +1383,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - acceptance_criteria: [{"given": "a student who has never met a careers adviser", "when": "the student opens the adviser search", "then": "the student can reach a list of advisers from a career field alone, without naming an adviser."}, {"given": "a list of advisers is shown", "when": "the student reads an adviser's entry", "then": "the entry shows the career field the adviser works in."}]
 - priority: must
 - delivery_status: todo
+- link derived_from: REQ-001, REQ-011, REQ-015
 
 ### US-002 (backlog_item)
 
@@ -1281,6 +1396,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 3
 - delivery_status: todo
+- link derived_from: REQ-011
 
 ### US-003 (backlog_item)
 
@@ -1293,6 +1409,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-002
+- link derived_from: REQ-001
 
 ### US-004 (backlog_item)
 
@@ -1305,6 +1423,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-003
+- link derived_from: REQ-015
 
 ### EP-005 (backlog_item)
 
@@ -1313,6 +1433,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - acceptance_criteria: [{"given": "a student who has searched for a career field", "when": "the student picks a matching adviser", "then": "the student sees that adviser's free slots and can send a booking request from them in three steps or fewer and within one minute."}, {"given": "a student who sends a booking request", "when": "the request is sent", "then": "it carries the student's field of study and question."}]
 - priority: must
 - delivery_status: todo
+- link depends_on: EP-001
+- link derived_from: REQ-002, REQ-003, REQ-004, REQ-008
 
 ### US-006 (backlog_item)
 
@@ -1325,6 +1447,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-003, US-021
+- link derived_from: REQ-002
 
 ### US-007 (backlog_item)
 
@@ -1337,6 +1461,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-006
+- link derived_from: REQ-003
 
 ### US-008 (backlog_item)
 
@@ -1349,6 +1475,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-006
+- link derived_from: REQ-004
 
 ### US-009 (backlog_item)
 
@@ -1361,6 +1489,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: should
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-006
+- link derived_from: REQ-008
 
 ### EP-010 (backlog_item)
 
@@ -1369,6 +1499,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - acceptance_criteria: [{"given": "a student who has sent a booking request", "when": "the request is pending", "then": "the slot is held for that student and the adviser can accept or decline."}, {"given": "an adviser with an accepted meeting", "when": "a request for an overlapping slot is accepted", "then": "the acceptance is refused and the adviser is told why."}]
 - priority: must
 - delivery_status: todo
+- link depends_on: EP-005
+- link derived_from: REQ-005, REQ-006, REQ-009
 
 ### US-011 (backlog_item)
 
@@ -1381,6 +1513,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-007
+- link derived_from: REQ-005
 
 ### US-012 (backlog_item)
 
@@ -1393,6 +1527,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-011
+- link derived_from: REQ-006
 
 ### US-013 (backlog_item)
 
@@ -1405,6 +1541,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-011
+- link derived_from: REQ-009
 
 ### US-014 (backlog_item)
 
@@ -1417,6 +1555,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: should
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-009, US-011
+- link derived_from: REQ-010
 
 ### US-015 (backlog_item)
 
@@ -1429,6 +1569,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: should
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-012
+- link derived_from: REQ-007
 
 ### EP-016 (backlog_item)
 
@@ -1437,6 +1579,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - acceptance_criteria: [{"given": "a student for whom no adviser has a free slot now", "when": "the student searches", "then": "the student is shown at least one general resource and the next free slot of the adviser the student asked for, and is never left with an empty result."}, {"given": "a student who comes back with a second question", "when": "the adviser has a free slot", "then": "the adviser can offer that real slot."}]
 - priority: should
 - delivery_status: todo
+- link depends_on: EP-005
+- link derived_from: REQ-012, REQ-014
 
 ### US-017 (backlog_item)
 
@@ -1449,6 +1593,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: should
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-006
+- link derived_from: REQ-012
 
 ### US-018 (backlog_item)
 
@@ -1461,6 +1607,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: should
 - story_points: 5
 - delivery_status: todo
+- link depends_on: US-017
+- link derived_from: REQ-014
 
 ### US-019 (backlog_item)
 
@@ -1473,6 +1621,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: could
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-017
+- link derived_from: REQ-013
 
 ### EP-020 (backlog_item)
 
@@ -1481,6 +1631,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - acceptance_criteria: [{"given": "an adviser", "when": "the adviser records or changes free slots", "then": "the change is saved in the platform and students see the current slots."}, {"given": "a slot an adviser has removed", "when": "a student looks at that adviser's slots", "then": "the removed slot is no longer shown."}]
 - priority: must
 - delivery_status: todo
+- link derived_from: REQ-016
 
 ### US-021 (backlog_item)
 
@@ -1493,6 +1644,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 5
 - delivery_status: todo
+- link derived_from: REQ-016
 
 ### US-022 (backlog_item)
 
@@ -1505,6 +1657,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: must
 - story_points: 3
 - delivery_status: todo
+- link depends_on: US-003, US-009
+- link derived_from: REQ-017
 
 ### US-023 (backlog_item)
 
@@ -1517,6 +1671,8 @@ The backlog is ordered so that advisers can record their availability first, the
 - priority: should
 - story_points: 2
 - delivery_status: todo
+- link depends_on: US-017
+- link derived_from: REQ-018
 
 ## Verification report, iteration 1
 
@@ -1534,6 +1690,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that advisers record their free slots in the platform is marked as an inspection item, and the backlog covers it only with an epic. No user story implements it, so the slot list that every other story depends on would have no source. The build cannot start on the slot list without it.
 - suggestion: Add a user story for the adviser to record, change and remove free slots, with acceptance criteria taken from the requirement, and link it to that requirement.
 - status: open
+- link flags: EP-020, REQ-016
 
 ### VAL-002 (validation_issue)
 
@@ -1543,6 +1700,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that advisers record their free slots is verified by inspection, but its acceptance criteria describe behaviour a tester could check, such as a removed slot no longer being shown. Marking it as inspection hides that it is a working feature the product depends on.
 - suggestion: Change the verification method to a test and keep the acceptance criteria as they are, so that the story built from it can be checked.
 - status: open
+- link flags: REQ-016
 
 ### VAL-003 (validation_issue)
 
@@ -1552,6 +1710,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The question of whether an adviser's field is the industry the adviser works in or the subject the adviser advises on is still open. The search by career field and the display of the adviser's field both rest on the answer, and the specification has taken the industry as an assumption without the user confirming it. If the answer is the subject, the search and the display are built on the wrong meaning.
 - suggestion: Name the requirements and stories the question affects, ask the user the clarifying question, and record the answer before the build starts.
 - status: open
+- link flags: REQ-001, REQ-015, US-003, US-004
 
 ### VAL-004 (validation_issue)
 
@@ -1561,6 +1720,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The question of what makes an adviser the right fit for a student is still open. The adviser's decision to accept or decline and the search by field both depend on it, and the specification assumes the field without the user confirming it. The build can go on, but the adviser's decision rule may not match what the user wants.
 - suggestion: Name the requirements and stories the question affects, ask the user the clarifying question, and record the answer.
 - status: open
+- link flags: REQ-001, REQ-005, US-011
 
 ### VAL-005 (validation_issue)
 
@@ -1570,6 +1730,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The question of how long a booking may take and how many steps it may have is still open. The specification has taken three steps and one minute as assumptions and says so, but the user has not confirmed them, and the stories build on those numbers.
 - suggestion: Name the requirements and stories the question affects, ask the user the clarifying question, and record the answer or confirm the assumptions.
 - status: open
+- link flags: REQ-003, REQ-004, US-007, US-008
 
 ### VAL-006 (validation_issue)
 
@@ -1579,6 +1740,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirements and stories use career field for what the student searches by and what the adviser works in, and field of study for what the student gives in the request. Nothing says whether these are the same thing or two different things. A builder cannot tell whether the search and the request use one list of values or two.
 - suggestion: Define both terms in the specification and say whether they share one list of values or are separate.
 - status: open
+- link flags: REQ-001, REQ-008, REQ-015
 
 ### VAL-007 (validation_issue)
 
@@ -1588,6 +1750,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirements and stories that give a student a general resource never say what a general resource is or where it comes from. A builder cannot tell what to show the student.
 - suggestion: Define what a general resource is in the specification, for example a link or a document, and where it is kept.
 - status: open
+- link flags: REQ-012, REQ-013, REQ-014
 
 ## Verification report, iteration 2
 
@@ -1605,6 +1768,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that the adviser accepts or declines a request says the adviser decides whether she is the right fit, and the open issue about what makes the right fit is still unanswered. A builder cannot tell what the adviser is judging, so the accept-or-decline step cannot be built or tested.
 - suggestion: Ask the user whether the fit is the career field, the question, or both, and write the answer into the requirement and its acceptance criteria before the build starts.
 - status: open
+- link flags: REQ-005 "What makes an adviser the right fit is still open in the analysis"
 
 ### VAL-009 (validation_issue)
 
@@ -1614,6 +1778,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that a booking finishes within one minute states one minute as an assumption and says it is put to the user in the review, but the open question about how fast a booking must be is still unanswered. The limit is testable, but it may not be the limit the user wants.
 - suggestion: Get the user's answer to the booking-speed question and either confirm one minute or replace it with the answer, then remove the wording that calls it an assumption.
 - status: open
+- link flags: REQ-004 "one minute is the assumption taken here and is put to the user in the review"
 
 ### VAL-010 (validation_issue)
 
@@ -1623,6 +1788,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that a held slot is released after one day states one day as an assumption and says it is put to the user in the review, but no open issue records the question and the interviews give no duration. The build can go on, but the duration may not be what the adviser wants.
 - suggestion: Ask the user how long a hold may last before the slot is released, and write the answer into the requirement and its fit criterion.
 - status: open
+- link flags: REQ-007 "the analysis gives no duration, and one day is the assumption taken here and is put to the user in the review"
 
 ### VAL-011 (validation_issue)
 
@@ -1632,6 +1798,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that the adviser accepts or declines a request says the meeting is fixed only after the adviser accepts. The story that implements it has no acceptance criterion for that, so a tester of the story cannot check the most important part of the decision.
 - suggestion: Add an acceptance criterion to the story: given a pending request, when the adviser accepts it, then the meeting is fixed.
 - status: open
+- link flags: US-011 "Accept or decline a new booking request"
 
 ### VAL-012 (validation_issue)
 
@@ -1641,6 +1808,7 @@ The backlog is ordered so that advisers can record their availability first, the
 - description: The requirement that the slot is held says the held slot is not shown as free to any other student. The story that implements it only checks that another student does not see the slot as free, which is close, but it does not say the hold applies to every other student rather than one.
 - suggestion: Reword the story's first criterion so that it says the held slot is not shown as free to any other student.
 - status: open
+- link flags: US-012 "Keep my slot while the adviser decides"
 
 ### VAL-013 (validation_issue)
 

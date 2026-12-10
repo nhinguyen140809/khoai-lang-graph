@@ -6,9 +6,10 @@ web and compared with `git diff`.
 
 A retry of a failed run is a run of its own, so every run of the conversation is written. The folder
 gets summary.md (what ran, how long, what it cost, what failed), steps.jsonl (one step per line),
-chat.md (messages and review decisions) and documents.md (what the agents wrote). Ids and times of
-day are left out, since they differ in every run. The text of web pages and the account tables are
-not written: the files may be published.
+chat.md (messages and review decisions) and documents.md (what the agents wrote, each entry with its
+trace links). summary.md also counts the entries and names those that lead to no evidence. Ids,
+dates and times are left out, since they differ in every run. The text of web pages and the account
+tables are not written: the files may be published.
 """
 
 from __future__ import annotations
@@ -25,6 +26,9 @@ from typing import Any
 ERROR_LENGTH = 300
 # Fields that hold the text of a page someone else published.
 WEB_TEXT_FIELDS = ("text",)
+# The kinds of entry that are evidence themselves, and those that have to lead to one.
+EVIDENCE_KINDS = ("interview_message", "source_document")
+TRACED_KINDS = ("spec_requirement", "backlog_item")
 
 Rows = list[sqlite3.Row]
 
@@ -45,6 +49,12 @@ def short(text: str | None) -> str | None:
     return text[:ERROR_LENGTH] + "..."
 
 
+def undated(notes: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+    if notes is None:
+        return None
+    return [{name: value for name, value in note.items() if name != "created_at"} for note in notes]
+
+
 def step_records(db: sqlite3.Connection, runs: Rows) -> list[dict[str, Any]]:
     records = []
     for run in runs:
@@ -63,7 +73,7 @@ def step_records(db: sqlite3.Connection, runs: Rows) -> list[dict[str, Any]]:
                 "llm_calls": row["llm_calls"],
                 "usage": parsed(row["usage_json"]),
                 "seconds": seconds(row["started_at"], row["finished_at"]),
-                "notes": parsed(row["notes_json"]),
+                "notes": undated(parsed(row["notes_json"])),
                 "error": short(row["error"]),
             }
             for row in rows
@@ -99,7 +109,51 @@ def settings_lines(runs: Rows) -> list[str]:
     return lines
 
 
-def summary(runs: Rows, steps: list[dict[str, Any]]) -> str:
+def entries_and_links(db: sqlite3.Connection, project_id: str) -> tuple[Rows, Rows]:
+    """The entries of the project and the trace links between them."""
+    entries = db.execute(
+        "select id, key, kind from artifact_items where project_id = ? and deleted_at is null "
+        "order by kind, key",
+        (project_id,),
+    ).fetchall()
+    links = db.execute(
+        "select * from trace_links where project_id = ? and deleted_at is null "
+        "order by link_type, target_item_id",
+        (project_id,),
+    ).fetchall()
+    return entries, links
+
+
+def untraced(entries: Rows, links: Rows) -> list[str]:
+    """The keys of the entries that should lead to evidence, along their links, and do not."""
+    kinds = {entry["id"]: entry["kind"] for entry in entries}
+    reached = {entry["id"] for entry in entries if entry["kind"] in EVIDENCE_KINDS}
+    while (
+        found := {link["source_item_id"] for link in links if link["target_item_id"] in reached}
+        - reached
+    ):
+        reached |= found
+    return [e["key"] for e in entries if kinds[e["id"]] in TRACED_KINDS and e["id"] not in reached]
+
+
+def entry_lines(entries: Rows, links: Rows) -> list[str]:
+    counts: dict[str, int] = {}
+    for entry in entries:
+        counts[entry["kind"]] = counts.get(entry["kind"], 0) + 1
+    lines = ["", "## Entries", "", "| Kind | Count |", "| --- | ---: |"]
+    lines += [f"| {kind} | {count} |" for kind, count in counts.items()]
+    missing = untraced(entries, links)
+    traced = sum(entry["kind"] in TRACED_KINDS for entry in entries)
+    lines += [
+        "",
+        f"- Trace links: {len(links)}",
+        f"- Requirements and backlog entries that lead to evidence: {traced - len(missing)} of "
+        f"{traced}" + (f" (not: {', '.join(missing)})" if missing else ""),
+    ]
+    return lines
+
+
+def summary(runs: Rows, steps: list[dict[str, Any]], entries: Rows, links: Rows) -> str:
     run = runs[-1]
     nodes = totals(steps)
     models = sorted({step["model"] for step in steps if step["model"]})
@@ -109,7 +163,6 @@ def summary(runs: Rows, steps: list[dict[str, Any]]) -> str:
         f"- Workflow: {run['workflow_name']} v{run['workflow_version']}",
         f"- Result: {run['status']}, stage {run['current_stage']}",
         f"- Runs: {len(runs)} (a retry of a failed run counts as one)",
-        f"- Date: {runs[0]['created_at'][:10]}",
         f"- Models: {', '.join(models)}",
         f"- Steps: {len(steps)}, failed: {sum(n['failed'] for n in nodes.values()):.0f}",
         f"- Cost: {sum(n['cost_usd'] for n in nodes.values()):.2f} USD",
@@ -123,6 +176,7 @@ def summary(runs: Rows, steps: list[dict[str, Any]]) -> str:
         f"| {n['seconds']:.0f} | {n['cost_usd']:.3f} |"
         for name, n in nodes.items()
     ]
+    lines += entry_lines(entries, links)
     failures = [step for step in steps if step["error"]]
     if failures:
         lines += ["", "## Failures", ""]
@@ -172,7 +226,19 @@ def fields(content: dict[str, Any] | None) -> list[str]:
     return lines
 
 
-def documents(db: sqlite3.Connection, project_id: str) -> str:
+def link_lines(item_id: str, keys: dict[str, str], links: Rows) -> list[str]:
+    """The links an entry makes: one line for each type, with the words it quotes."""
+    found: dict[str, list[str]] = {}
+    for link in links:
+        if link["source_item_id"] != item_id or link["target_item_id"] not in keys:
+            continue
+        quote = f' "{" ".join(link["target_quote"].split())}"' if link["target_quote"] else ""
+        found.setdefault(link["link_type"], []).append(keys[link["target_item_id"]] + quote)
+    return [f"- link {kind}: {', '.join(sorted(targets))}" for kind, targets in found.items()]
+
+
+def documents(db: sqlite3.Connection, project_id: str, entries: Rows, links: Rows) -> str:
+    keys = {entry["id"]: entry["key"] for entry in entries}
     lines = ["# Documents", ""]
     artifacts: Rows = db.execute(
         "select * from artifacts where project_id = ? and deleted_at is null "
@@ -191,7 +257,11 @@ def documents(db: sqlite3.Connection, project_id: str) -> str:
         )
         for item in items:
             lines += [f"### {item['key']} ({item['kind']})", ""]
-            lines += [*fields(parsed(item["content_json"])), ""]
+            lines += [
+                *fields(parsed(item["content_json"])),
+                *link_lines(item["id"], keys, links),
+                "",
+            ]
     return "\n".join(lines)
 
 
@@ -216,11 +286,12 @@ def main() -> int:
     ).fetchall()
 
     steps = step_records(db, runs)
+    entries, links = entries_and_links(db, latest["project_id"])
     files = {
-        "summary.md": summary(runs, steps),
+        "summary.md": summary(runs, steps, entries, links),
         "steps.jsonl": "".join(json.dumps(step, ensure_ascii=False) + "\n" for step in steps),
         "chat.md": chat(db, runs),
-        "documents.md": documents(db, latest["project_id"]),
+        "documents.md": documents(db, latest["project_id"], entries, links),
     }
     args.folder.mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
