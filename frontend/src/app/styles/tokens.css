@@ -40,7 +40,7 @@
   --font-code: 'Noto Sans Mono Variable', ui-monospace, Menlo, Consolas, monospace;
 
   /* The room at the foot of the work area of a project that its floating prompt takes. */
-  --work-prompt-room: calc(var(--spacing) * 28);
+  --work-prompt-room: calc(var(--spacing) * 32);
 
   /*
    * How far down the playground its horizon lies, how far under it the ground is half way from the

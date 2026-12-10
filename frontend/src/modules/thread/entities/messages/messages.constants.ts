@@ -6,6 +6,9 @@ import type { MessageDelivery, MessageDeliveryNote } from './messages.types'
 /** A chat is read to its end, so its messages load in the largest pages. */
 export const messagesPageSize = 200
 
+/** How often every page of a chat loads again while its run works: only the last page changes often. */
+export const messagesFullReloadMs = 30_000
+
 /** The label of each delivery of a message of the user in each view, read with its row in Outline. */
 export const messageDeliveryLabels = {
   started_run: { developer: 'Started the work' },
