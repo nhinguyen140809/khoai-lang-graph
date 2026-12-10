@@ -1,4 +1,4 @@
-# Khoailanggraph backend
+# KhoaiLangGraph backend
 
 FastAPI + LangGraph backend of `khoai-lang-graph`: the multi-agent requirements
 engineering workflow (elicitation → analysis → specification → backlog →
@@ -91,6 +91,12 @@ DATABASE_URL="sqlite:///$(pwd)/data/dev.db" uv run python scripts/serve_demo.py 
 
 Reviews follow `DEFAULT_REVIEW_CHECKPOINTS` (every checkpoint when it is unset), or the
 `run_config` of the message that starts the run.
+
+To keep a run in the repository as text, or to compare two runs with `git diff`:
+
+```bash
+uv run python scripts/export_run.py data/demo.db ../docs/demo/run
+```
 
 ## Decision layer (Jev)
 
