@@ -1513,6 +1513,7 @@ def _ask_interviewer(
             "transcript": "\n".join(transcript_lines(persona["key"], messages[-TRANSCRIPT_TAIL:]))
             or "(none yet; this is the opening turn)",
             "turn": str(int(state["interview_turn"]) + 1),
+            "max_turns": str(cfg.parameters.max_turns),
             "limit_reached": "yes" if limit_reached else "",
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_personas"),

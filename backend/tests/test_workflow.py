@@ -892,6 +892,28 @@ def test_a_closed_transcript_says_what_was_covered_and_what_stood_out() -> None:
         assert any(entry["covered"] for entry in coverage)
 
 
+def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
+    seen: list[str] = []
+
+    class RecordingData(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            seen.append(user)
+            return _interviewer_turn(system, user, call_number)
+
+    state = run_state()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
+        reset_model_cache()
+        build_re_graph().invoke(
+            state, config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    budget = nodes._run_config(state).parameters.max_turns
+    assert seen
+    assert all(f"<max_turns>\n{budget}\n</max_turns>" in user for user in seen)
+
+
 def test_the_interviewer_is_given_what_is_still_to_collect() -> None:
     items = ["how often", "what it costs"]
     message: Any = {"content": {"speaker": "PER-001", "covers": ["how often"]}, "key": "PER-001#2"}
