@@ -1,4 +1,4 @@
-# Khoailanggraph Frontend
+# KhoaiLangGraph Frontend
 
 Next.js 16 (App Router) + React 19 + TypeScript app. It talks to the backend over REST and SSE and can run on its own against mocked API responses.
 
@@ -17,6 +17,7 @@ This file covers running and working on the frontend. For the overall architectu
 - [Low-memory development](#low-memory-development)
 - [API client](#api-client)
 - [Mock data](#mock-data)
+- [Demonstration](#demonstration)
 - [Troubleshooting](#troubleshooting)
 
 ## Prerequisites
@@ -77,6 +78,7 @@ In `src/`, read variables through `env` of `@/shared/config/env`, which checks t
 | `pnpm e2e:install`     | Download the Chromium build used by Playwright. Needed once per machine before the first `pnpm e2e`.                                           |
 | `pnpm e2e:backend`     | Run the Playwright tests against the real backend, see [E2E against the backend](#e2e-against-the-backend).                                    |
 | `pnpm screenshots`     | Take a screenshot of each mock state of each screen, in both themes, see [Screenshots](#screenshots).                                          |
+| `pnpm demo <spec>`     | Run the demonstration case on the real backend and take its screens, see [Demonstration](#demonstration).                                      |
 | `pnpm ui:add <name>`   | Add a shadcn/ui component, see [the design system page](../docs/ui/design-system.md#adding-shadcnui-components).                               |
 | `pnpm codegen`         | Generate the typed API client from `openapi.json`.                                                                                             |
 
@@ -382,6 +384,17 @@ gh run download <run-id> --name screenshots --dir screenshots
 ```
 
 `projects` takes the names of the projects, separated by spaces; without it, the workflow takes every window and theme. `gh workflow run` finds the workflow once it is on `main`. On a pull request, add the label `screenshots` instead: the workflow takes every window and theme then, and again at each push while the label stays. GitHub keeps the screenshots for 7 days.
+
+## Demonstration
+
+`playwright.demo.config.ts` takes the screens of one real run, in the light theme at 1280 by 800 CSS pixels and 2 image pixels per CSS pixel, into `screenshots/demo/`. The backend answers with the models of `backend/.env` on its own database, `backend/data/demo.db`, so **a run costs money** and takes tens of minutes. The case and the parameters are in `tests/demo/demo.data.ts`.
+
+```bash
+pnpm demo demo-run      # makes the project, runs the case, takes each stage and review, approves them
+pnpm demo demo-shots    # takes the results of that run again, at no cost
+```
+
+`demo-run` keeps the ids of its run in `screenshots/demo/run.json` and goes on with that run when it is called again; remove the file to start a new one. The config starts the two servers, or uses those that run on ports 8011 and 3100: start them yourself when the run should go on after a spec stops.
 
 ## Troubleshooting
 
