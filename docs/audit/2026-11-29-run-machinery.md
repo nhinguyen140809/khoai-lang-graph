@@ -25,7 +25,7 @@ impossible threshold · contract conflict · brittle guard · bookkeeping · mis
 | D1.10 | VERIFIED | `tests/test_run_machinery.py::test_an_answer_to_a_settled_foreign_or_unoffered_interrupt_changes_nothing`: settled 409, foreign 404, unoffered option 422, run unchanged | | 39807d55 |
 | D1.11 | VERIFIED | `tests/test_run_machinery.py::test_a_run_stopped_while_it_waits_cannot_be_answered_afterwards`: cancel → `cancelled`, resume → 409. Running and queued runs: `router.py:672` (finished run 409) | | 39807d55 |
 | D1.12 | VERIFIED | `other` becomes a pending message of the same run, routed by `intent_router` (`executor.py:769` `_on_task_start` diverts to the router); one document, no second run; existing test of "something else" in `tests/test_api_executor.py` | | |
-| D1.13 | VERIFIED (as designed) | A retry resolves `run_config` when it starts (`architecture/runtime.md` "Retry", `DATA_SHAPE.md` RunConfig), so a review the first run stopped at is taken by its default when the settings of now do not name it: `tests/test_run_machinery.py::test_a_retry_from_a_review_takes_the_settings_of_now_and_counts_no_outcome_twice`. This audit first marked it broken without reading the design; the change `97fe6762` was reverted (`bea7faf4`). Keeping the reviews would be a change of the design | — | — |
+| D1.13 | VERIFIED (as designed) | A retry resolves `run_config` when it starts, with what the sender chose for the run it retries (`architecture/runtime.md` "Retry", `DATA_SHAPE.md` RunConfig), so a review the sender asked for is asked again: `tests/test_run_machinery.py::test_a_retry_from_a_review_asks_it_again_and_counts_no_outcome_twice`. | - | - |
 
 ## Domain 2 — Loops, budgets, convergence
 

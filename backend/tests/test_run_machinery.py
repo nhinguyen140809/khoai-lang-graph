@@ -384,13 +384,12 @@ async def test_a_link_a_later_step_removed_comes_back_with_the_documents(
         assert restored.deleted_at is None
 
 
-async def test_a_retry_from_a_review_takes_the_settings_of_now_and_counts_no_outcome_twice(
+async def test_a_retry_from_a_review_asks_it_again_and_counts_no_outcome_twice(
     client: AsyncClient, app: FastAPI
 ) -> None:
-    """D1.13: a retry resolves its settings when it starts, not from the run it retries. A review
-    the first run was asked to stop at is taken with its default when the settings of now do not
-    name it; the state the retry starts with holds the outcomes of before that step once, so a
-    count read off them is not doubled."""
+    """D1.13: what the sender chose for a run holds for its retry, so a review that was asked for
+    is asked again; the state the retry starts with holds the outcomes of before that step once,
+    so a count read off them is not doubled."""
     thread_id = await _thread(client)
     run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
     interrupt = await _pending_review(client, run["id"])
@@ -404,11 +403,13 @@ async def test_a_retry_from_a_review_takes_the_settings_of_now_and_counts_no_out
 
     assert retried.status_code == 202
     retry_id = retried.json()["id"]
+    again = await _pending_review(client, retry_id)
+    assert (await _resume(client, retry_id, again, option="approve")).status_code == 202
+    # What the last check left open is asked next, and answered with its defaults.
+    open_issues = await _pending(client, retry_id)
+    assert (await _resume(client, retry_id, open_issues)).status_code == 202
     finished = (await client.get(f"{API}/runs/{retry_id}")).json()
     assert finished["status"] == "succeeded"
-    asked = (await client.get(f"{API}/runs/{retry_id}/interrupts")).json()["items"]
-    review_of_retry = [entry for entry in asked if entry["node"] == "checkpoint_personas"]
-    assert [entry["decision"]["decided_by"] for entry in review_of_retry] == [None]
     with make_sync_session_factory(app.state.sync_engine)() as session:
         last = session.scalars(
             select(RunStepRow)

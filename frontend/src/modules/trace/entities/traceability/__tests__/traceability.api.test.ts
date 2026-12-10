@@ -18,11 +18,11 @@ describe('traceability api', () => {
       'interview_message',
     ])
     expect(matrix.columns.map(({ title }) => title)).toEqual([
-      'Backlog item',
-      'Spec requirement',
-      'Analyzed requirement',
-      'Raw requirement / Latent need',
-      'Interview message / Source document',
+      'User story',
+      'Requirement',
+      'Analysed requirement',
+      'Stated need / Unstated need',
+      'Interview message / Research document',
     ])
     expect(row?.cells.backlog_item?.[0]?.key).toBe('US-001')
     expect(row?.cells.analyzed_requirement?.[0]?.key).toBe('AR-001')

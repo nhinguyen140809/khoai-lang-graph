@@ -21,7 +21,11 @@ from pydantic import BaseModel
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering import nodes, review, routing
-from khoailanggraph.agents.requirements_engineering.outputs import MessageLink
+from khoailanggraph.agents.requirements_engineering.outputs import (
+    EvidencedBy,
+    MessageLink,
+    NewSource,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -45,7 +49,14 @@ from khoailanggraph.agents.requirements_engineering.views import transcript_line
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.llm import reset_model_cache
-from support.fake_data import DEMO_INTENT, DemoData, _corpus, _personas, _plain
+from support.fake_data import (
+    DEMO_INTENT,
+    DemoData,
+    _corpus,
+    _interviewer_turn,
+    _personas,
+    _plain,
+)
 from support.fake_llm import FakeChatModel
 from support.fake_search import demo_research_search
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
@@ -208,8 +219,8 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
     assert [report["title"] for report in reports] == [
         "Specification check",
         "Specification check",
-        "Validation report, iteration 1",
-        "Validation report, iteration 2",
+        "Verification report, iteration 1",
+        "Verification report, iteration 2",
     ]
 
     # Every stored content is valid against its canonical schema + rules.
@@ -469,6 +480,25 @@ def test_the_documents_of_the_user_are_read_when_the_research_keeps_nothing() ->
     assert urls == ["upload://mentoring-inbox.md"]
 
 
+def test_an_upload_the_curation_left_out_is_still_read() -> None:
+    web = NewSource(
+        ref="SRC-001",
+        title="A page",
+        url="https://example.org/page",
+        publisher="web",
+        source_type="other",
+        excerpt="words",
+        relevance_reason="on the topic",
+    )
+    upload = {"title": "Notes", "url": "upload://notes.md", "text": "Staff answer by email."}
+
+    sources = nodes._with_every_upload([web], [upload])
+
+    assert [source.url for source in sources] == ["upload://notes.md", web.url]
+    assert sources[0].text == "Staff answer by email."
+    assert nodes._with_every_upload(sources, [upload]) == sources
+
+
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
     """The upload half of the research corpus (docs/API.md §5): member
     documents render as `upload://` hits the curator keeps first, mining
@@ -547,7 +577,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
     reports = [a for a in sink.artifacts if a["kind"] == "validation_report"]
     assert [report["title"] for report in reports] == [
         "Specification check",
-        "Validation report, iteration 1",
+        "Verification report, iteration 1",
     ]
     assert reports[-1]["content"]["status"] == "pass"
 
@@ -634,6 +664,77 @@ def test_a_quote_that_is_not_in_the_message_makes_the_sink_refuse_the_link() -> 
         )
 
 
+def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question() -> None:
+    class SilentOpeningData(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            if " interviewer:" in user:
+                return _interviewer_turn(system, user, call_number)
+            return {
+                "question": "",
+                "stop": True,
+                "summary": "Nothing was asked.",
+                "report": "I stopped before asking anything.",
+                "top_findings": ["Nothing was asked."],
+                "covered_by_last_answer": [],
+            }
+
+    sink = InMemoryArtifactSink()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: SilentOpeningData()):
+        reset_model_cache()
+        final = build_re_graph().invoke(
+            run_state(), config=fake_config(sink, InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    assert final["status"] == "succeeded", final.get("error")
+    transcripts = [a for a in sink.artifacts if a["kind"] == "interview_transcript"]
+    assert transcripts
+    for transcript in transcripts:
+        assert sink.read_items(str(transcript["artifact_id"])), transcript["title"]
+
+
+def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
+    sink = _finished_run()
+
+    statuses = [
+        item["content"]["interview_status"] for item in sink.items if item["kind"] == "persona"
+    ]
+
+    assert statuses
+    assert set(statuses) == {"completed"}
+
+
+def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    question, answer = [e for e in sink.items if e["kind"] == "interview_message"][-2:]
+    known: nodes.Known = {
+        str(entry["key"]): {
+            "item_id": str(entry["item_id"]),
+            "kind": "interview_message",
+            "key": str(entry["key"]),
+            "version": 1,
+        }
+        for entry in (question, answer)
+    }
+    words = str(cast("dict[str, Any]", answer["content"])["content"])
+    before = len(sink.links)
+
+    nodes._evidence_links(
+        sink,
+        str(raw["item_id"]),
+        known,
+        [
+            EvidencedBy(message=str(question["key"]), target_quote=words),
+            EvidencedBy(message=str(answer["key"]), target_quote=words),
+        ],
+    )
+
+    added = sink.links[before:]
+    assert [(link["target_id"], link["quote"]) for link in added] == [(answer["item_id"], words)]
+
+
 def test_a_quote_that_is_not_in_the_item_keeps_the_link_without_it() -> None:
     """A quote that is not the words of the item it quotes is dropped and reported; the link stays,
     because it is the trace and the quote only narrows it. An analyzed requirement that quotes the
@@ -675,6 +776,16 @@ def test_a_quote_that_is_not_in_the_item_keeps_the_link_without_it() -> None:
     assert "without its target quote" in str(sink.notes[notes_before:][-1]["text"])
 
 
+def test_an_item_that_names_itself_as_replaced_stays() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    before = len(sink.links)
+
+    nodes._supersede_each(sink, {str(raw["key"]): raw}, str(raw["item_id"]), [str(raw["key"])])
+
+    assert len(sink.links) == before
+
+
 def test_a_link_to_an_unknown_key_is_left_out_and_reported() -> None:
     sink = _finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
@@ -684,6 +795,21 @@ def test_a_link_to_an_unknown_key_is_left_out_and_reported() -> None:
 
     assert len(sink.links) == before
     assert "no item has that key" in str(sink.notes[-1]["text"])
+
+
+def test_a_link_of_an_item_to_itself_is_left_out() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    before = len(sink.links)
+
+    nodes._add_link(
+        sink,
+        source_id=str(raw["item_id"]),
+        target_id=str(raw["item_id"]),
+        link_type="derived_from",
+    )
+
+    assert len(sink.links) == before
 
 
 def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> None:
@@ -912,6 +1038,29 @@ def test_a_closed_transcript_says_what_was_covered_and_what_stood_out() -> None:
         assert coverage
         assert {entry["covered"] for entry in coverage} <= {True, False}
         assert any(entry["covered"] for entry in coverage)
+
+
+def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
+    seen: list[str] = []
+
+    class RecordingData(DemoData):
+        @staticmethod
+        def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
+            seen.append(user)
+            return _interviewer_turn(system, user, call_number)
+
+    state = run_state()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
+        reset_model_cache()
+        build_re_graph().invoke(
+            state, config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+        )
+    reset_model_cache()
+
+    budget = nodes._run_config(state).parameters.max_turns
+    assert seen
+    assert all(f"<max_turns>\n{budget}\n</max_turns>" in user for user in seen)
+    assert "<limit_reached>\nno\n" in seen[0]
 
 
 def test_the_interviewer_is_given_what_is_still_to_collect() -> None:

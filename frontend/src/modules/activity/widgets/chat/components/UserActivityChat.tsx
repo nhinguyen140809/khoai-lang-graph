@@ -5,14 +5,7 @@ import { Suspense } from 'react'
 import { ChatBody } from './ChatBody'
 import { type ChatLoad, ChatThread } from './ChatThread'
 import { ActivityPrompt } from './prompt/ActivityPrompt'
-import {
-  ChatIsland,
-  OpenWorkButton,
-  PlaygroundLoading,
-  useWorkMode,
-  WorkArea,
-  WorkNews,
-} from './work-area'
+import { ChatIsland, OpenWorkButton, PlaygroundLoading, useWorkMode, WorkArea } from './work-area'
 
 /**
  * The chat of the activity of a project inside the work area: the messages in an island, which the
@@ -37,23 +30,23 @@ export function UserActivityChat({ projectId }: { projectId: string }) {
           projectId={projectId}
           run={run}
           chat={{ state: body.state, retry: body.onRetry }}
-          floating={
-            <>
-              {/* The review that waits and the news of the run share one place over the prompt:
-                  whichever is newest shows in it, the older going out with a slide. */}
-              <WorkNews run={run} review={review} />
-              <ActivityPrompt
-                projectId={projectId}
-                thread={thread}
-                run={run}
-                shouldFocus={isEmpty}
-                footerStart={<OpenWorkButton />}
-              />
-            </>
+          review={review}
+          prompt={
+            <ActivityPrompt
+              projectId={projectId}
+              thread={thread}
+              run={run}
+              shouldFocus={isEmpty}
+              footerStart={<OpenWorkButton />}
+            />
           }
         >
-          {/* The prompt floats over the island, so the end of the chat leaves it room to be read. */}
-          <ChatBody {...body} contentClassName="pb-(--work-prompt-room)" />
+          {/* The prompt floats over the island, so the end of the chat leaves it room to be read;
+              under a review the messages end above all that floats, and need none. */}
+          <ChatBody
+            {...body}
+            contentClassName={review === null ? 'pb-(--work-prompt-room)' : 'pb-4'}
+          />
         </WorkArea>
       )}
     </ChatThread>

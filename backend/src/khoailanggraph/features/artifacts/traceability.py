@@ -12,6 +12,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from khoailanggraph.domain.registry import schema_dict
+
 DERIVATION = "derived_from"
 EVIDENCE = "evidenced_by"
 CHAIN_LINK_TYPES = (DERIVATION, EVIDENCE)
@@ -88,10 +90,9 @@ def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
     return levels
 
 
-def sentence_case(key: str) -> str:
-    """`raw_requirement` as `Raw requirement`."""
-    text = key.replace("_", " ")
-    return text[:1].upper() + text[1:]
+def kind_title(kind: str) -> str:
+    """The name of a kind, as its content schema gives it."""
+    return str(schema_dict(kind)["title"])
 
 
 @dataclass(frozen=True)
@@ -125,7 +126,7 @@ class Chain:
 def _column(kinds: list[str]) -> dict[str, Any]:
     return {
         "key": kinds[0],
-        "title": " / ".join(sentence_case(kind) for kind in kinds),
+        "title": " / ".join(kind_title(kind) for kind in kinds),
         "kinds": kinds,
     }
 

@@ -179,15 +179,15 @@ async def test_the_matrix_is_exported_with_its_columns_from_the_definition(
     markdown = await _download(client, project_id, "traceability_matrix", "markdown")
 
     assert table[0] == [
-        "Backlog item",
-        "Spec requirement",
-        "Analyzed requirement",
-        "Raw requirement / Latent need",
-        "Interview message / Source document",
+        "User story",
+        "Requirement",
+        "Analysed requirement",
+        "Stated need / Unstated need",
+        "Interview message / Research document",
     ]
     assert len(table) > 1
     assert table[1][0].startswith(("US-", "EP-"))
-    assert markdown.splitlines()[4].startswith("| Backlog item |")
+    assert markdown.splitlines()[4].startswith("| User story |")
     assert "## " not in markdown, "the matrix alone, not the documents behind it"
 
 
@@ -210,7 +210,7 @@ async def test_every_document_is_exported_in_one_file(client: AsyncClient) -> No
     kinds = {entry["kind"] for entry in document["artifacts"]}
     assert {"elicitation_plan", "persona_catalog", "requirement_specification"} <= kinds
     assert "research_corpus" not in kinds, "only the documents the template names"
-    assert "## Elicitation plan" in markdown
+    assert "## Interview plan" in markdown
 
 
 @pytest.mark.parametrize(

@@ -1,4 +1,4 @@
-# Contributing to Khoailanggraph
+# Contributing to KhoaiLangGraph
 
 Thanks for contributing! This guide covers how we work: workflow, conventions, and quality gates.
 It applies to all team members and to both the **engineering** and **research** tracks.
@@ -8,7 +8,7 @@ It applies to all team members and to both the **engineering** and **research** 
 
 ## Table of Contents
 
-- [Contributing to Khoailanggraph](#contributing-to-khoailanggraph)
+- [Contributing to KhoaiLangGraph](#contributing-to-khoailanggraph)
   - [Table of Contents](#table-of-contents)
   - [Code of Conduct](#code-of-conduct)
   - [Ways to Contribute](#ways-to-contribute)

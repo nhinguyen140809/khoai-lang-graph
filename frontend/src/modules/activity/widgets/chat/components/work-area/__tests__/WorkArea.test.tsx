@@ -50,6 +50,27 @@ describe('WorkArea', () => {
     await expectNoAccessibilityViolations()
   })
 
+  it('sets the prompt alone on an island in the chat, under the review that waits', async () => {
+    setQuery('work=chat')
+    const { container } = renderUserChat()
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-island]')).toHaveTextContent('Open playground')
+    })
+    expect(container.querySelector('[data-island]')).not.toHaveTextContent('Waiting for you')
+  })
+
+  it('keeps the agent of the stage out of sight under a review that waits in the chat', async () => {
+    setQuery('work=chat')
+    const { container } = renderUserChat()
+
+    await waitFor(() => {
+      expect(container.querySelector('[data-slot="playground-stage"]')).toHaveAttribute(
+        'data-hidden',
+      )
+    })
+  })
+
   it('opens the chat from the button, into the query of the page', async () => {
     setPathname('/projects/p1')
     renderUserChat()
@@ -71,13 +92,14 @@ describe('WorkArea', () => {
   })
 
   it('in the playground: the island tucks away, the stack holds itself open and names the stage', async () => {
-    renderUserChat()
+    const { container } = renderUserChat()
 
     // The island plays its way back into the button before it leaves; with it goes the chat it
     // held, and what stays is the playground on the background of the app.
     await waitFor(() => {
       expectNoText('I want to build an online platform for university students to find mentors.')
     })
+    expect(container.querySelector('[data-island]')).toBeNull()
     await expectRole('button', 'Open chat')
     // The run waits at the review of the analysis: the stage bold and in the color of the
     // status, the status itself quiet under it, in the card of the status.

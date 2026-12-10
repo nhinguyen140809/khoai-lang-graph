@@ -30,8 +30,8 @@ def test_the_interview_column_holds_every_kind_that_evidenced_by_leads_to() -> N
     assert CHAIN.evidence_kinds == ["interview_message", "source_document"]
 
 
-def test_a_kind_is_named_in_sentence_case() -> None:
-    assert traceability.sentence_case("raw_requirement") == "Raw requirement"
+def test_a_kind_is_named_by_the_title_of_its_schema() -> None:
+    assert traceability.kind_title("raw_requirement") == "Stated need"
 
 
 def test_the_matrix_has_a_column_for_each_level_then_the_interview() -> None:
@@ -46,7 +46,7 @@ def test_the_matrix_has_a_column_for_each_level_then_the_interview() -> None:
     ]
     assert result["columns"][3] == {
         "key": "raw_requirement",
-        "title": "Raw requirement / Latent need",
+        "title": "Stated need / Unstated need",
         "kinds": ["raw_requirement", "latent_need"],
     }
 

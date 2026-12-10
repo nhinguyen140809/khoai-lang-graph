@@ -35,7 +35,7 @@ test('lists the documents and their items under the overview', async ({ page, us
 
   await user.expectText('Overview')
   await user.expectRole('treeitem', 'Requirement specification')
-  await user.expectRole('treeitem', 'Elicitation plan')
+  await user.expectRole('treeitem', 'Interview plan')
 })
 
 test('opens the requirements that no user story covers from the overview, and leaves out one that was replaced', async ({

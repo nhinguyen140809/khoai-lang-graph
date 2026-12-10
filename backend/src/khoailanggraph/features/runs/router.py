@@ -602,7 +602,8 @@ async def retry_run(
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:
     """Create a new run that starts from a step of this run (§5). The new run resolves its
-    settings now; earlier steps are not executed again."""
+    settings now, with what the sender chose for the run it retries; earlier steps are not executed
+    again."""
     user_id = UUID(str(user.id))
     key = request.headers.get("Idempotency-Key")
     scope = f"POST {request.url.path}"
@@ -629,7 +630,14 @@ async def retry_run(
     await service.ensure_budget(db, user)
     await thread_service.get_thread_row(db, run.thread_id, UUID(str(user.id)))
     project = cast("ProjectRow", await db.get(ProjectRow, run.project_id))
-    resolved = await run_config.resolve_run_config(db, project, user_id)
+    chosen_config, chosen_models = run_config.choices_of(run.input_json)
+    resolved = await run_config.resolve_run_config(
+        db, project, user_id, run_config=chosen_config, models=chosen_models
+    )
+    run_input = {
+        "retry_from_step_id": str(step.id),
+        **run_config.choices_input(chosen_config, chosen_models),
+    }
     try:
         retry = await service.create_run(
             db,
@@ -647,7 +655,7 @@ async def retry_run(
                 run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
                 usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
                 retry_of_run_id=run.id,
-                input_json=jsonlib.dumps({"retry_from_step_id": str(step.id)}).encode("utf-8"),
+                input_json=jsonlib.dumps(run_input).encode("utf-8"),
             ),
         )
     except service.RunConflictError:

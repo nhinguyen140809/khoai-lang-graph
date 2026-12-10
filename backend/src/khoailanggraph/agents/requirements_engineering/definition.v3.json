@@ -18,12 +18,12 @@
     },
     {
       "key": "persona_generator",
-      "label": "Persona generator",
+      "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
       "prompt_version": 5
     },
     { "key": "interviewer", "label": "Interviewer", "description": "Asks interview questions.", "prompt_version": 2 },
-    { "key": "persona_agent", "label": "Persona agent", "description": "Answers as one persona.", "prompt_version": 2 },
+    { "key": "persona_agent", "label": "Interviewee", "description": "Answers as one persona.", "prompt_version": 2 },
     { "key": "analyst", "label": "Analyst", "description": "Extracts and analyzes requirements.", "prompt_version": 4 },
     { "key": "requirement_engineer", "label": "Requirement engineer", "description": "Writes the requirement specification.", "prompt_version": 3 },
     { "key": "backlog_manager", "label": "Backlog manager", "description": "Writes the product backlog.", "prompt_version": 3 },
