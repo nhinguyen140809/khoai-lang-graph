@@ -12,8 +12,8 @@ export const panelDocuments = [
   'Verification report',
 ]
 
-/** A document opened from the panel: the name in the panel, and what its page shows. */
+/** A document opened from the panel: the name in the panel, and the heading its page shows, a part with its count. */
 export const openedDocuments = [
-  { name: 'Requirement specification', shows: 'Purpose' },
-  { name: 'Interviewees', shows: 'Interviewee' },
+  { name: 'Requirement specification', shows: /^Purpose$/ },
+  { name: 'Interviewees', shows: /^Interviewee \(\d+\)$/ },
 ]
