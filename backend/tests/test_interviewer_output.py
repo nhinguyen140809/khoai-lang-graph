@@ -31,13 +31,19 @@ def test_a_stop_comes_with_a_summary_and_a_report() -> None:
     assert turn.report is not None
 
 
+def test_a_stop_without_findings_is_accepted() -> None:
+    """A list of findings is not worth the interview: the summary already says what was heard."""
+    turn = InterviewerTurnOutput(question="", stop=True, summary="A student.", report="Done.")
+
+    assert turn.top_findings == []
+
+
 @pytest.mark.parametrize(
     ("fields", "missing"),
     [
         ({"summary": "A student.", "top_findings": ["x"]}, "report"),
         ({"report": "I finished the interview.", "top_findings": ["x"]}, "summary"),
         ({"summary": "A student.", "report": "  ", "top_findings": ["x"]}, "report"),
-        ({"summary": "A student.", "report": "Done."}, "stood out"),
     ],
 )
 def test_a_stop_without_its_summary_or_its_report_is_refused(

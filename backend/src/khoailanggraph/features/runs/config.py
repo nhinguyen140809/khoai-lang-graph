@@ -16,6 +16,7 @@ from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.errors import ApiError
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
+from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import service
 from khoailanggraph.settings import get_settings
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.projects.models import ProjectRow
-    from khoailanggraph.features.projects.schemas import RunDefaults
 
 
 def server_models() -> dict[str, str]:
@@ -68,6 +68,32 @@ def request_problems(run_config: RunDefaults | None, models: Mapping[str, str] |
             "The body has fields that are not valid.",
             errors=problems,
         )
+
+
+CHOICES_KEY = "choices"
+
+
+def choices_input(
+    run_config: RunDefaults | None, models: Mapping[str, str] | None
+) -> dict[str, Any]:
+    """What the sender chose for one run, kept in the input of the run: the resolved configuration
+    cannot tell a choice from a saved setting, and a retry has to repeat the choices only."""
+    chosen: dict[str, Any] = {}
+    if run_config is not None:
+        chosen["run_config"] = run_config.model_dump(mode="json", exclude_none=True)
+    if models:
+        chosen["models"] = dict(models)
+    return {CHOICES_KEY: chosen} if chosen else {}
+
+
+def choices_of(run_input: bytes | None) -> tuple[RunDefaults | None, dict[str, str] | None]:
+    """The choices kept in the input of a run."""
+    chosen = _loads(run_input).get(CHOICES_KEY) or {}
+    config = chosen.get("run_config")
+    return (
+        None if config is None else RunDefaults.model_validate(config),
+        chosen.get("models"),
+    )
 
 
 async def resolve_run_config(

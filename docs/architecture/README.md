@@ -39,6 +39,7 @@ The structure diagrams follow the building block view of arc42 (the C4 model cal
 | [Deployment: production](#production) | Deployment | Physical | Which process runs on which machine and over which protocol they talk |
 | [Deployment: local development](#local-development) | Deployment | Physical | The same, on a developer machine |
 | [Database](#7-database) | - | Logical (data) | Which tables exist and how they reference each other |
+| [Execution classes](execution-classes.md) | Building blocks, level 3 | Logical, development | Which classes execute a run and in which layer each belongs (target of a refactor, not implemented yet) |
 | [Runtime](runtime.md) | Runtime | Process | How a run starts, pauses, loops and ends; what happens to a message sent during a run; what happens when something fails or the process stops |
 
 ### Diagram files
@@ -63,7 +64,7 @@ The database diagrams in [`diagrams/database/`](diagrams/database/) are the exce
 |---|---|---|
 | User | Person | Describes a product idea, answers review checkpoints, edits and exports the requirements |
 | Researcher | Person | Uses the web app like a user to run the workflow and inspect runs, and also runs the same workflow on datasets to measure quality, cost and latency |
-| Khoailanggraph | Software system | The multi-agent requirements engineering assistant |
+| KhoaiLangGraph | Software system | The multi-agent requirements engineering assistant |
 | LLM providers | External system | Chat models reached over HTTPS; a local model server is also possible |
 | LLM tracing tool | Supporting system | Stores a trace of every agent step. Self-hosted, operated by the team |
 

@@ -130,6 +130,9 @@ _LLM_PARSE_ATTEMPTS = 3
 
 logger = structlog.get_logger(__name__)
 
+# How much of a document the corpus shows of it, when the system and not the model writes it.
+SOURCE_EXCERPT_LENGTH = 400
+
 _T = TypeVar("_T", bound=BaseModel)
 NodeFn = Callable[..., dict[str, Any]]
 
@@ -1160,14 +1163,6 @@ def _known_of(sink: ArtifactSink, state: REState) -> Known:
     return known
 
 
-def _must_find(known: Known, value: str) -> ItemRefDict:
-    target = known.get(value)
-    if target is None:
-        msg = f"no known item for the reference {value}"
-        raise ValueError(msg)
-    return target
-
-
 def _key_of(reference: LinkRef | MessageLink) -> str:
     """The key (or ref) an agent named in a link, whether it gave a key or an object."""
     if isinstance(reference, str):
@@ -1367,19 +1362,35 @@ def _link_each(
         )
 
 
+def _answer_to(sink: ArtifactSink, known: Known, key: str) -> str:
+    """The key of the answer to `key` when `key` names a question, else `key` itself.
+
+    A question holds nothing that the person said, so it is evidence of nothing."""
+    persona, _, position = key.rpartition("#")
+    reply = f"{persona}#{int(position) + 1}" if position.isdigit() else ""
+    if key not in known or reply not in known:
+        return key
+    speakers = [
+        sink.read_item(known[name]["item_id"])["content"]["speaker"] for name in (key, reply)
+    ]
+    return reply if speakers[0] == INTERVIEWER_KEY != speakers[1] else key
+
+
 def _evidence_links(
     sink: ArtifactSink,
     source_id: str,
     known: Known,
     evidence: list[Any],
 ) -> None:
-    """One `evidenced_by` link per message, with the words of the message that it quotes."""
+    """One `evidenced_by` link per answer, with the words of the answer that it quotes."""
     seen: set[str] = set()
     for entry in evidence:
-        if entry.message in seen:
+        message = _answer_to(sink, known, entry.message)
+        if message in seen:
             continue
-        seen.add(entry.message)
-        _link_each(sink, source_id, "evidenced_by", known, [entry.as_link()])
+        seen.add(message)
+        link = entry.as_link().model_copy(update={"message": message})
+        _link_each(sink, source_id, "evidenced_by", known, [link])
 
 
 def _keep_what_is_built_on(
@@ -1539,7 +1550,7 @@ def planner_node(
         sink,
         str(state["project_id"]),
         "elicitation_plan",
-        title="Elicitation plan",
+        title="Interview plan",
         content=content,
         summary=plan.summary,
     )
@@ -1688,6 +1699,31 @@ def _readable_first(
     return readable
 
 
+def _with_every_upload(
+    chosen: Sequence[NewSource], uploaded: Sequence[Mapping[str, Any]]
+) -> list[NewSource]:
+    """The chosen sources, led by every document of the user that the choice left out: what the
+    user put in the project is read whatever the curation made of the search."""
+    kept = {source.url for source in chosen}
+    left_out = [
+        NewSource(
+            ref=f"UPLOAD-{number:03d}",
+            title=str(hit.get("title", "") or f"Document {number}"),
+            url=str(hit.get("url", "")),
+            publisher=str(hit.get("publisher", "") or "upload"),
+            source_type="other",
+            year=str(hit.get("year", "") or ""),
+            excerpt=str(hit.get("text", "") or "")[:SOURCE_EXCERPT_LENGTH],
+            text=str(hit.get("text", "") or ""),
+            relevance_reason="Uploaded to the project.",
+            origin="upload",
+        )
+        for number, hit in enumerate(uploaded, 1)
+        if str(hit.get("url", "")) not in kept
+    ]
+    return [*left_out, *chosen]
+
+
 @safe_node
 def corpus_builder_node(
     state: REState,
@@ -1785,7 +1821,7 @@ def corpus_builder_node(
                     publisher=str(hit.get("publisher", "") or "web"),
                     source_type="other",
                     year=str(hit.get("year", "") or ""),
-                    excerpt=text[:400],
+                    excerpt=text[:SOURCE_EXCERPT_LENGTH],
                     text=text,
                     relevance_reason="Kept automatically: top search result for the plan topics.",
                     origin="web",
@@ -1797,6 +1833,7 @@ def corpus_builder_node(
             kept=len(fallback),
             hits=len(hits),
         )
+    draft.sources = _with_every_upload(draft.sources, uploaded)
     if not draft.sources:
         msg = (
             "research found no source document to mine: the web search returned "
@@ -2348,7 +2385,7 @@ def _write_catalog(
         catalog = sink.create_artifact(
             project_id,
             "persona_catalog",
-            title="Persona catalog",
+            title="Interviewees",
             content=catalog_content,
             summary=summary,
         )
@@ -2686,6 +2723,15 @@ def _role_of(transcript: dict[str, Any], message: ItemRecord) -> str:
     return "persona"
 
 
+def _set_interview_status(sink: ArtifactSink, persona_id: str, status: str) -> None:
+    """Where the interview of a persona stands, written on the persona when it changes."""
+    if sink.read_item(persona_id)["content"].get("interview_status") == status:
+        return
+    sink.update_item_content(
+        persona_id, {"interview_status": status}, reason="generated", by_user=False
+    )
+
+
 def _transcript_of(
     state: REState,
     sink: ArtifactSink,
@@ -2725,13 +2771,27 @@ def _transcript_of(
         },
         subject_id=persona["item_id"],
     )
-    return dict(created), []
+    _set_interview_status(sink, str(persona["item_id"]), "in_progress")
+    # The reference of a new artifact has no content; the record that is read back does.
+    record = sink.read_artifact(
+        state["project_id"], "interview_transcript", subject_id=persona["item_id"]
+    )
+    return dict(record or created), []
 
 
 def _set_summary(sink: ArtifactSink, artifact_id: str, summary: str | None) -> None:
     """The overview of an artifact that a pass updated, when the agent wrote a new one."""
     if summary:
         sink.set_artifact_summary(artifact_id, summary)
+
+
+def _opening_question(sink: ArtifactSink, state: REState) -> str:
+    """The first opening question of the elicitation plan; empty when there is none."""
+    record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    if record is None:
+        return ""
+    questions = cast("dict[str, list[str]]", record["content"]).get("opening_questions", [])
+    return str(questions[0]) if questions else ""
 
 
 def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
@@ -2780,7 +2840,10 @@ def _ask_interviewer(  # noqa: PLR0913 - the state, the config, the persona, the
             "transcript": "\n".join(transcript_lines(persona["key"], messages[-TRANSCRIPT_TAIL:]))
             or "(none yet; this is the opening turn)",
             "turn": str(int(state["interview_turn"]) + 1),
-            "limit_reached": "yes" if limit_reached else "",
+            "max_turns": str(cfg.parameters.max_turns),
+            # Said either way: an empty tag was read as a reached limit, and the interviewer
+            # ended interviews before their first question (5 of 6 replays of a real turn).
+            "limit_reached": "yes" if limit_reached else "no",
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_personas"),
                 _decisions_of(state, "checkpoint_analysis"),
@@ -2842,6 +2905,9 @@ def _close_interview(
             "follow_ups": list(turn.follow_ups),
         },
     )
+    for participant in transcript["content"]["participants"]:
+        if participant["role"] == "persona":
+            _set_interview_status(sink, str(participant["item_id"]), "completed")
     if turn.summary:
         sink.set_artifact_summary(transcript["artifact_id"], turn.summary)
     else:
@@ -2869,6 +2935,21 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 
 # ---------------------------------------------------------------------------
 # The interview loop
+
+
+def _opened(
+    sink: ArtifactSink,
+    state: REState,
+    messages: Sequence[ItemRecord],
+    turn: InterviewerTurnOutput,
+    stop: bool,
+) -> tuple[InterviewerTurnOutput, bool]:
+    """An interview does not end before its first question: when the interviewer wrote none, the
+    one that the plan opens with is asked."""
+    question = "" if messages else turn.question.strip() or _opening_question(sink, state)
+    if not question:
+        return turn, stop
+    return turn.model_copy(update={"question": question}), False
 
 
 @safe_node
@@ -3020,6 +3101,8 @@ def interviewer_node(
                     turn=turn_no,
                     stopped_again=stop,
                 )
+
+        turn, stop = _opened(sink, state, messages, turn, stop)
 
         _record_what_the_last_answer_gave(sink, messages, turn)
         if stop:
@@ -5834,7 +5917,7 @@ def backlog_manager_node(
         created = sink.create_artifact(
             state["project_id"],
             "product_backlog",
-            title="Product backlog",
+            title="User stories",
             content={
                 "product_goal": draft.product_goal,
                 "prioritization_notes": draft.prioritization_notes,
@@ -6964,7 +7047,7 @@ def _write_report(  # noqa: PLR0913, PLR0917 - the store, the report and what it
         project_id,
         "validation_report",
         title=(
-            f"Validation report, iteration {said.iteration}"
+            f"Verification report, iteration {said.iteration}"
             if said.backlog
             else validation_checks.SPEC_CHECK_TITLE
         ),

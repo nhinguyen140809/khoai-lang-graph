@@ -13,7 +13,7 @@ test('fills the documents panel as the run writes, without a reload', async ({
     const { projectId, run } = await api.startRun(idea)
     await page.goto(`/projects/${projectId}/documents`)
     await user.expectRunStatus('Working')
-    await user.expectRole('treeitem', 'Elicitation plan')
+    await user.expectRole('treeitem', 'Interview plan')
     const before = await page.getByRole('treeitem').count()
 
     await api.setModelDelay(0)

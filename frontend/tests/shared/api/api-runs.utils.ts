@@ -120,6 +120,8 @@ interface SendOptions {
   /** The most steps the run may take; the server default when it is not given. */
   maxSteps?: number
   idempotencyKey?: string | undefined
+  /** Other fields of the run, such as the language of the results and the parameters of the workflow. */
+  runConfig?: Record<string, unknown>
 }
 
 /**
@@ -131,7 +133,7 @@ export async function sendMessage(
   api: ApiClient,
   threadId: string,
   content: string,
-  { reviews = [], maxSteps, idempotencyKey }: SendOptions = {},
+  { reviews = [], maxSteps, idempotencyKey, runConfig }: SendOptions = {},
 ): Promise<ApiRun> {
   const created = expectCreated(
     await api.post<{ message: { id: string }; run: ApiRun }>(
@@ -141,6 +143,7 @@ export async function sendMessage(
         run_config: {
           review_checkpoints: reviews,
           ...(maxSteps === undefined ? {} : { max_steps: maxSteps }),
+          ...runConfig,
         },
       },
       { idempotencyKey },

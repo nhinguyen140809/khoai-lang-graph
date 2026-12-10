@@ -40,12 +40,15 @@ function useRunOnScreen(threadId: string | null) {
  */
 export function useThreadChat(threadId: string | null, hasThread: boolean) {
   const runs = useThreadRuns(threadId ?? '', { isEnabled: threadId !== null })
-  const messages = useThreadMessages(threadId ?? '', { isEnabled: threadId !== null })
+  const { latestRun, runOnScreen, pendingReview } = useRunOnScreen(threadId)
+  const messages = useThreadMessages(threadId ?? '', {
+    isEnabled: threadId !== null,
+    runStatus: latestRun.data?.status,
+  })
   const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage } = messages
   useEffect(() => {
     if (hasNextPage && !isFetchingNextPage && !isFetchNextPageError) void fetchNextPage()
   }, [hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage])
-  const { latestRun, runOnScreen, pendingReview } = useRunOnScreen(threadId)
 
   const sortedRuns = withLatestRun(
     (runs.data?.pages ?? []).flatMap(({ items }) => items),
@@ -70,6 +73,7 @@ export function useThreadChat(threadId: string | null, hasThread: boolean) {
   // what the answer asks for is done.
   useAnswerPolling(
     sortedRuns.some((run) => isUnfinishedRunStatus(run.status) && run.id !== runOnScreen?.id),
+    threadId,
   )
   useAnswerCommands({
     threadId,

@@ -176,7 +176,7 @@ async def test_traceability_matrix_follows_the_definition(client: AsyncClient) -
         "raw_requirement",
         "interview_message",
     ]
-    assert body["columns"][3]["title"] == "Raw requirement / Latent need"
+    assert body["columns"][3]["title"] == "Stated need / Unstated need"
     assert body["rows"], "the workflow writes derived_from chains"
     column_keys = {column["key"] for column in body["columns"]}
     for row in body["rows"]:

@@ -28,6 +28,7 @@
     "e2e:install": "playwright install chromium",
     "e2e:backend": "playwright test --config playwright.backend.config.ts",
     "screenshots": "playwright test --config playwright.screenshots.config.ts",
+    "demo": "playwright test --config playwright.demo.config.ts",
     "ui:add": "shadcn add",
     "codegen": "openapi-ts"
   },

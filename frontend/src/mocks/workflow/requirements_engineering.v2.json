@@ -28,7 +28,7 @@
     },
     {
       "key": "persona_generator",
-      "label": "Persona generator",
+      "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
       "prompt_version": 4
     },
@@ -40,7 +40,7 @@
     },
     {
       "key": "persona_agent",
-      "label": "Persona agent",
+      "label": "Interviewee",
       "description": "Answers as one persona.",
       "prompt_version": 2
     },

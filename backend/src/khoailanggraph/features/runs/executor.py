@@ -62,6 +62,7 @@ from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects.models import ProjectRow
+from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.config import parameter_defaults
@@ -1639,6 +1640,11 @@ class RunWalker:
                 status="queued",
                 current_stage="intent_routing",
                 run_config_json=self.run.run_config_json,
+                input_json=_dumps(
+                    run_config_rules.choices_input(
+                        *run_config_rules.choices_of(self.run.input_json)
+                    )
+                ),
                 usage_json=_dumps(zero_usage()),
             )
             try:

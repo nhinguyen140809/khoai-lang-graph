@@ -100,6 +100,9 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
                 status="queued",
                 current_stage="intent_routing",
                 run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
+                input_json=jsonlib.dumps(
+                    run_config_rules.choices_input(turn.choices.run_config, turn.choices.models)
+                ).encode("utf-8"),
                 usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
             ),
         )
