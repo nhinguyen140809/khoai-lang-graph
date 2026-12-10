@@ -946,6 +946,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
     budget = nodes._run_config(state).parameters.max_turns
     assert seen
     assert all(f"<max_turns>\n{budget}\n</max_turns>" in user for user in seen)
+    assert "<limit_reached>\nno\n" in seen[0]
 
 
 def test_the_interviewer_is_given_what_is_still_to_collect() -> None:

@@ -1530,7 +1530,9 @@ def _ask_interviewer(
             or "(none yet; this is the opening turn)",
             "turn": str(int(state["interview_turn"]) + 1),
             "max_turns": str(cfg.parameters.max_turns),
-            "limit_reached": "yes" if limit_reached else "",
+            # Said either way: an empty tag was read as a reached limit, and the interviewer
+            # ended interviews before their first question (5 of 6 replays of a real turn).
+            "limit_reached": "yes" if limit_reached else "no",
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_personas"),
                 _directive_for(state, config, "checkpoint_analysis"),

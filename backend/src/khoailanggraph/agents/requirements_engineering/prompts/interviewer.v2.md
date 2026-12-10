@@ -28,7 +28,7 @@ inputs:
     description: The number of turns that one interview may have, as a bare number.
   - name: limit_reached
     part: user
-    description: '"yes" when the turn limit is reached and the interview ends now. Empty otherwise.'
+    description: '"yes" when the turn limit is reached and the interview ends now. "no" otherwise.'
   - name: directive
     part: user
     description: Instruction of the rework directive this round must address. Empty on a first round.
@@ -64,7 +64,7 @@ Ask exactly one question per turn, following the elicitation plan and building o
 - `<transcript>`: the interview so far, one message per line.
 - `<turn>`: the number of this turn.
 - `<max_turns>`: the number of turns that this interview may have.
-- `<limit_reached>`: `yes` when the turn limit is reached, empty otherwise.
+- `<limit_reached>`: `yes` when the turn limit is reached, `no` otherwise.
 - `<directive>`: what a rework round must clarify. Empty on a first round.
 
 ## Procedure
