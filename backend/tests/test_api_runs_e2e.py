@@ -181,6 +181,25 @@ async def test_items_written_by_the_workflow_are_searchable(
     assert counts["validation_issue"] == 2
 
 
+async def test_a_retry_keeps_what_the_sender_chose_for_the_run(client: AsyncClient) -> None:
+    """The choices of the message hold for the retry, also for a retry of the retry."""
+    _project_id, thread_id = await _setup(client)
+    chosen = {"max_cost_usd": 6, "parameters": {"max_turns": 8}}
+    message = await client.post(
+        f"/api/v1/threads/{thread_id}/messages", json={"content": TASK, "run_config": chosen}
+    )
+    run_id = message.json()["run"]["id"]
+
+    for _attempt in range(2):
+        steps = await client.get(f"/api/v1/runs/{run_id}/steps", params={"limit": 200})
+        step_id = steps.json()["items"][-1]["id"]
+        retry = await client.post(f"/api/v1/runs/{run_id}/retry", json={"from_step_id": step_id})
+        run_id = retry.json()["id"]
+        config = retry.json()["run_config"]
+        assert config["max_cost_usd"] == 6
+        assert config["parameters"]["max_turns"] == 8
+
+
 async def test_retry_creates_queued_run_with_lineage(client: AsyncClient) -> None:
     """POST /runs/{id}/retry records lineage and runs again from the chosen step."""
     await client.post("/api/v1/auth/register", json=REGISTER)
