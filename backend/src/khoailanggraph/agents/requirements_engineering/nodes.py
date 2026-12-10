@@ -677,7 +677,7 @@ def planner_node(
     created = sink.create_artifact(
         state["project_id"],
         "elicitation_plan",
-        title="Elicitation plan",
+        title="Interview plan",
         content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
         summary=plan.summary,
     )
@@ -1214,7 +1214,7 @@ def persona_generator_node(
     catalog = sink.create_artifact(
         state["project_id"],
         "persona_catalog",
-        title="Persona catalog",
+        title="Interviewees",
         content={
             "selection_rationale": draft.selection_rationale,
             "stakeholder_groups": [
@@ -2754,7 +2754,7 @@ def backlog_manager_node(
         created = sink.create_artifact(
             state["project_id"],
             "product_backlog",
-            title="Product backlog",
+            title="User stories",
             content={
                 "product_goal": draft.product_goal,
                 "prioritization_notes": draft.prioritization_notes,
@@ -2994,7 +2994,7 @@ def validator_node(
     report = sink.create_artifact(
         state["project_id"],
         "validation_report",
-        title=f"Validation report, iteration {iteration}",
+        title=f"Verification report, iteration {iteration}",
         content={
             "iteration": iteration,
             "status": final_status,

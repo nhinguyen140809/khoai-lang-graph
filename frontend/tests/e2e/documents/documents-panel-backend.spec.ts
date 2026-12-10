@@ -37,6 +37,6 @@ test('keeps the open document when the panel changes and comes back', async ({ p
   await user.expectText('Overview')
   await user.openSidePanel('Documents')
 
-  await user.expectRole('treeitem', 'Product backlog')
+  await user.expectRole('treeitem', 'User stories')
   await user.expectRole('heading', 'Requirement specification')
 })
