@@ -72,7 +72,7 @@
                                             <div style="display: inline-block; font-size: 13px; font-family: Helvetica; color: light-dark(#1a1a1a, #d7d7d7); line-height: 1.2; pointer-events: all; white-space: normal; word-wrap: normal; ">
                                                 <span style="font-size: 13px;">
                                                     <b>
-                                                        Khoailanggraph
+                                                        KhoaiLangGraph
                                                     </b>
                                                 </span>
                                             </div>
@@ -80,7 +80,7 @@
                                     </div>
                                 </foreignObject>
                                 <text x="386" y="159" fill="#1a1a1a" font-family="Helvetica" font-size="13px" text-anchor="middle" style="fill: light-dark(rgb(26, 26, 26), rgb(215, 215, 215));">
-                                    Khoailanggraph
+                                    KhoaiLangGraph
                                 </text>
                             </switch>
                         </g>

@@ -64,7 +64,7 @@ The database diagrams in [`diagrams/database/`](diagrams/database/) are the exce
 |---|---|---|
 | User | Person | Describes a product idea, answers review checkpoints, edits and exports the requirements |
 | Researcher | Person | Uses the web app like a user to run the workflow and inspect runs, and also runs the same workflow on datasets to measure quality, cost and latency |
-| Khoailanggraph | Software system | The multi-agent requirements engineering assistant |
+| KhoaiLangGraph | Software system | The multi-agent requirements engineering assistant |
 | LLM providers | External system | Chat models reached over HTTPS; a local model server is also possible |
 | LLM tracing tool | Supporting system | Stores a trace of every agent step. Self-hosted, operated by the team |
 
