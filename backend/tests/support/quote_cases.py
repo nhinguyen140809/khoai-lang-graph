@@ -135,4 +135,27 @@ CASES = [
         PERSONA,
         "word for word",
     ),
+    QuoteCase(
+        "words of an acceptance criterion",
+        "flags",
+        "target",
+        "within two seconds",
+        "spec_requirement",
+        {**REQUIREMENT, "acceptance_criteria": ["The list opens within two seconds."]},
+        None,
+    ),
+    QuoteCase(
+        "words of a criterion of a story",
+        "flags",
+        "target",
+        "the room is held",
+        "backlog_item",
+        {
+            "title": "Hold a room",
+            "acceptance_criteria": [
+                {"given": "a free room", "when": "I book", "then": "the room is held"}
+            ],
+        },
+        None,
+    ),
 ]

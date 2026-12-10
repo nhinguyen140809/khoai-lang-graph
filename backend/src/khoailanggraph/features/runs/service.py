@@ -103,6 +103,10 @@ def runs_output(row: RunRow) -> schemas.Run:
         ),
         usage=schemas.Usage.model_validate(_loads(row.usage_json)),
         trace_id=row.trace_id,
+        validation_status=cast(
+            "Literal['pass', 'fail'] | None",
+            row.validation_status if row.validation_status in {"pass", "fail"} else None,
+        ),
         step_count=row.step_count,
         last_event_id=row.last_event_id,
         started_at=row.started_at,

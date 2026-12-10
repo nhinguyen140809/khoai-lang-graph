@@ -28,7 +28,7 @@ class RunParameters(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     target_sources_num: int = Field(default=3, ge=1, le=10)
-    target_personas_num: int = Field(default=3, ge=1, le=10)
+    target_personas_num: int = Field(default=3, ge=1, le=15)
     max_turns: int = Field(default=6, ge=1, le=20)
     max_iterations: int = Field(default=2, ge=0, le=5)
 

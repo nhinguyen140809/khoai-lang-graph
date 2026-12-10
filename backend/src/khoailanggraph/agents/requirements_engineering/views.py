@@ -16,6 +16,8 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.domain.registry import schema_dict
 
 if TYPE_CHECKING:
+    from collections.abc import Collection
+
     from khoailanggraph.agents.requirements_engineering.ports import ItemRecord
 
 
@@ -35,6 +37,8 @@ def prompt_view(item: ItemRecord) -> dict[str, Any]:
     """One item in prompt-view form: key, content, outgoing links."""
     view: dict[str, Any] = {"key": item["key"]}
     view.update(_ordered_content(item["kind"], dict(item["content"])))
+    if item["kind"] == "backlog_item" and item.get("parent"):
+        view["epic"] = item["parent"]
     for link in item["links"]:
         view.setdefault(link["link_type"], link["targets"])
     return view
@@ -58,10 +62,17 @@ def summary_lines(items: list[ItemRecord], fields: tuple[str, ...]) -> str:
     return "\n".join(lines)
 
 
+def _message_number(item: ItemRecord) -> int:
+    """The position a message key names (`PER-001#12` is 12); 0 for a key without one."""
+    _, _, number = str(item["key"]).rpartition("#")
+    return int(number) if number.isdigit() else 0
+
+
 def transcript_lines(
     persona_key: str,
     items: list[ItemRecord],
     participants: list[dict[str, Any]] | None = None,
+    new: Collection[str] = (),
 ) -> list[str]:
     """Interview messages as `<key> <role>: <content>`, in transcript order.
 
@@ -69,8 +80,13 @@ def transcript_lines(
     `participants` (the transcript's list); without it the persona's key is the
     persona and anything else is the interviewer.
 
-    A message key is its persona's key, `#` and the position, such as
-    `PER-001#4` — the form analyst.v1 expects.
+    Each line carries the key the message is stored under, such as `PER-001#4`,
+    so that a model that cites a line names the message it read. The order is
+    the number of the key: sorting the keys as text put `#10` before `#2`, and
+    numbering the lines from one gave the tail of a long interview the keys of
+    its first messages.
+
+    The messages whose keys are in `new` are marked, for a reader that has seen the others.
     """
     roles = {str(p["key"]): str(p["role"]) for p in participants or []}
 
@@ -79,7 +95,7 @@ def transcript_lines(
         return roles.get(key, "persona" if key == persona_key else "interviewer")
 
     return [
-        f"{persona_key}#{position} {role_of(entry['content']['speaker'])}: "
-        f"{entry['content']['content']}"
-        for position, entry in enumerate(sorted(items, key=lambda item: item["key"]), start=1)
+        f"{entry['key']} {role_of(entry['content']['speaker'])}"
+        f"{' (new)' if str(entry['key']) in new else ''}: {entry['content']['content']}"
+        for entry in sorted(items, key=_message_number)
     ]

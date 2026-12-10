@@ -18,6 +18,7 @@ export type {
   InterruptQuestion,
   InterruptStatus,
   ModifiedItem,
+  OpenPoint,
   QuestionSource,
   ResumeRunBody,
 } from './interrupts.types'

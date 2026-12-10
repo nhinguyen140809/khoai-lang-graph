@@ -106,15 +106,37 @@ def route_after_spec(state: REState) -> str:
 
 
 def route_after_validator(state: REState) -> str:
-    """`validator → {__end__ (pass or guard), requirement_engineer (fail)}`."""
+    """`validator → {__end__, backlog_manager, ask_open_issues}`: what the backlog manager can
+    fix goes back to it. A specification the user approved is never written again without them, so
+    for what else is open the user is asked, or, in a run that asks nothing, the run ends."""
     if route_error(state):
         return route_error(state)
     if state.get("status") == "succeeded":
         return END
-    verdict = str(state.get("response_validator_status", ""))
-    if verdict == "fail":
-        return "requirement_engineer"
+    if str(state.get("response_validator_status", "")) != "fail":
+        return END
+    return "backlog_manager" if state.get("repairing") == "backlog" else "ask_open_issues"
+
+
+def route_after_open_issues(state: REState) -> str:
+    """`ask_open_issues → {requirement_engineer, backlog_manager, __end__}`: the step that fixes
+    what the user answered; the end when they left every point as it is."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] == "ask_open_issues":
+            return str(outcome.get("revise") or "") or END
     return END
+
+
+def route_after_spec_check(state: REState) -> str:
+    """`spec_check → {requirement_engineer, checkpoint_spec}`: what the check finds is repaired
+    once before the user reviews the specification."""
+    if route_error(state):
+        return route_error(state)
+    if state.get("repairing") == "specification" and state.get("repair_fresh"):
+        return "requirement_engineer"
+    return "checkpoint_spec"
 
 
 def route_after_intent_router(state: REState) -> str:
@@ -124,6 +146,7 @@ def route_after_intent_router(state: REState) -> str:
     target = str(state.get("routed_target", ""))
     allowed = {
         "planner",
+        "persona_generator",
         "interviewer",
         "analyst",
         "requirement_engineer",
@@ -140,7 +163,8 @@ def route_after_planner(state: REState) -> str:
     that wrote the plan goes on to the research."""
     if route_error(state):
         return route_error(state)
-    waiting = state.get("review_briefs", {}).get("checkpoint_plan", {}).get("questions")
+    brief = state.get("review_briefs", {}).get("checkpoint_plan", {})
+    waiting = brief.get("questions") or brief.get("fixed_questions")
     return "checkpoint_plan" if waiting else "corpus_builder"
 
 
@@ -160,9 +184,50 @@ def _route_after_ask(review_node: str) -> Callable[[REState], str]:
     return route
 
 
-route_after_ask_personas = _route_after_ask("checkpoint_personas")
-route_after_ask_analysis = _route_after_ask("checkpoint_analysis")
-route_after_ask_spec = _route_after_ask("checkpoint_spec")
+def route_after_ask_personas(state: REState) -> str:
+    """`ask_personas → {checkpoint_personas, persona_generator}`: answers that change what the
+    persona generator proposed send it back to make the interviewees again, once; the review of
+    the personas follows. Answers that keep its proposal go straight on to the review."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] == "ask_personas":
+            return "persona_generator" if outcome.get("changed") else "checkpoint_personas"
+    return "checkpoint_personas"
+
+
+def route_after_ask_analysis(state: REState) -> str:
+    """`ask_analysis → {rework_elicitation, analyst, checkpoint_analysis}`: a point the user left
+    to the interviewees is asked of them; other answers go back to the analyst, which writes them
+    into the analysis. Either way the review that follows shows the analysis as the answers leave
+    it. The pass that comes back asks nothing, so the walk is taken once."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] != "ask_analysis":
+            continue
+        if outcome.get("automatic"):
+            break
+        if outcome.get("to_interviews"):
+            return "rework_elicitation"
+        return "analyst" if outcome.get("feedback") else "checkpoint_analysis"
+    return "checkpoint_analysis"
+
+
+def route_after_ask_spec(state: REState) -> str:
+    """`ask_spec → {spec_check, requirement_engineer}`: the questions of the requirement
+    engineer are decisions its specification left open, so the answers, a default one included, go
+    back to it to be written into the specification before the check; it asks nothing again, so
+    the edge back is taken once. Without answers the check of the specification follows."""
+    if route_error(state):
+        return route_error(state)
+    for outcome in reversed(state.get("checkpoint_outcomes", [])):
+        if outcome["node"] == "ask_spec":
+            answered = not outcome.get("automatic") and bool(outcome.get("feedback"))
+            return "requirement_engineer" if answered else "spec_check"
+    return "spec_check"
+
+
 route_after_ask_message = _route_after_ask("intent_router")
 
 
@@ -175,6 +240,7 @@ CHECKPOINT_ROUTES = {
     "checkpoint_personas": route_after_personas,
     "checkpoint_analysis": route_after_analysis,
     "checkpoint_spec": route_after_spec,
+    "ask_open_issues": route_after_open_issues,
 }
 
 

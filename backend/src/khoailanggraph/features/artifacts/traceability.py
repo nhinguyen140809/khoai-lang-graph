@@ -31,6 +31,9 @@ class Node:
     version: int
     review_status: str
     title: str
+    # The id of the item of its own kind that holds this one, as an epic holds a story; None for
+    # an item that no item holds. A section that holds items is no such item.
+    part_of: str | None = None
 
 
 @dataclass(frozen=True)
@@ -320,3 +323,25 @@ def trace(
     nodes = sorted((graph.nodes[node_id] for node_id in reached), key=lambda node: node.key)
     links = sorted(found.values(), key=lambda edge: edge.id)
     return nodes, links
+
+
+def parts(
+    graph: Graph, starts: list[str], direction: Direction, reached: list[Node]
+) -> tuple[list[Node], list[tuple[str, str]]]:
+    """What the trace says of the items that hold others, beside its links.
+
+    A start brings the item that holds it (`backward`) and the items it holds (`forward`); the walk
+    goes no further from them, since what a story is based on is not what its epic is based on.
+    Returns the items of the trace with those, and each `(part, whole)` pair that has both ends
+    among them."""
+    found = {node.id: node for node in reached}
+    started = set(starts)
+    for node in graph.nodes.values():
+        if node.part_of is None or node.part_of not in graph.nodes:
+            continue
+        if direction in {"backward", "both"} and node.id in started:
+            found.setdefault(node.part_of, graph.nodes[node.part_of])
+        if direction in {"forward", "both"} and node.part_of in started:
+            found.setdefault(node.id, node)
+    nodes = sorted(found.values(), key=lambda node: node.key)
+    return nodes, [(node.id, node.part_of) for node in nodes if node.part_of in found]

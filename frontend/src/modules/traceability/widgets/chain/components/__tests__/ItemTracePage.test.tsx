@@ -245,3 +245,17 @@ describe('ItemTracePage', () => {
     await expectPushedTo(expect.stringContaining(`/projects/${projectId}/items/${target.id}`))
   })
 })
+
+describe('ItemTracePage of a user story', () => {
+  it('shows the epic it is part of, on a line that is not a link', async () => {
+    const story = itemFixtureByKey(projectId, 'US-001')
+    renderPage(story.id)
+
+    await expectText('Trace of Search mentors by field')
+    await expectText('Find a mentor')
+    await pressButton('Read the links as a list')
+
+    const row = await screen.findByText('is part of', { exact: false })
+    expect(row.closest('li')).toHaveTextContent('Search mentors by field is part of Find a mentor.')
+  })
+})

@@ -40,6 +40,16 @@ export const chainEdgeLooks = {
 >
 
 /**
+ * The look of the line from a part to its whole, such as a user story to its epic: thin, since it
+ * is no link and asks nothing.
+ */
+export const chainPartLook = {
+  variant: 'dashed',
+  weight: 'thin',
+  color: 'neutral',
+} as const satisfies { variant: EdgeVariant; weight: EdgeWeight; color: Tone }
+
+/**
  * The fill of a node by what its item asks of the user, which wins over the fill of its review
  * status: an item to check is orange, an item to follow, such as an open issue, blue (the primary
  * color, as the same level reads in the side panel and the tree), and
@@ -93,6 +103,11 @@ export const itemTraceMessages = {
     quiet: 'The item was rejected or replaced, so it is faded.',
     subject: 'The item of this page is the solid one, with a thicker border.',
   },
+  /** The words on the line from a part to its whole, and in the list of the links. */
+  partOf: 'Part of',
+  isPartOf: ' is part of ',
+  partLegend:
+    'The item is part of the item the arrow points to, such as a user story of a large goal. It comes from where the item sits in its document and is not a link.',
   legendNodes: 'Items',
   legendLines: 'Links',
   madeFrom: (version: number) => `made from version ${String(version)}`,

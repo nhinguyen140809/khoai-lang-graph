@@ -57,13 +57,15 @@ export function readerTrail({
 
   const path = outlinePath(nodes, place.nodeId)
   const folders = place.type === 'item' ? path.slice(0, -1) : path
-  const steps: TrailStep[] = folders.map((node, index) => ({
-    title: node.title,
-    view:
-      place.type === 'folder' && index === folders.length - 1
-        ? null
-        : { kind: 'folder', artifactId: artifact.id, nodeId: node.id },
-  }))
+  const steps: TrailStep[] = folders.map((node, index) => {
+    const isPlace = place.type === 'folder' && index === folders.length - 1
+    // An item that holds the place opens as the item it is; the other rows above are folders.
+    const view: ReaderView =
+      node.type === 'item'
+        ? { kind: 'item', itemId: node.item.id }
+        : { kind: 'folder', artifactId: artifact.id, nodeId: node.id }
+    return { title: node.title, view: isPlace ? null : view }
+  })
   return [
     documents,
     ...kindFolder,

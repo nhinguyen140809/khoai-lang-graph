@@ -28,6 +28,7 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
     analyst_node,
     ask_analysis,
     ask_message,
+    ask_open_issues,
     ask_personas,
     ask_spec,
     backlog_manager_node,
@@ -43,6 +44,7 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
     planner_node,
     requirement_engineer_node,
     rework_elicitation_node,
+    spec_check_node,
     stakeholder_miner_node,
     validator_node,
 )
@@ -69,6 +71,7 @@ NODE_NAMES = (
     "checkpoint_analysis",
     "requirement_engineer",
     "ask_spec",
+    "spec_check",
     "checkpoint_spec",
     "backlog_manager",
     "validator",
@@ -77,7 +80,7 @@ NODE_NAMES = (
     "__end__",
 )
 
-EDGE_COUNT = 36
+EDGE_COUNT = 43
 
 
 def build_re_graph(
@@ -101,22 +104,26 @@ def build_re_graph(
     builder.add_node("checkpoint_analysis", checkpoint_analysis)
     builder.add_node("requirement_engineer", requirement_engineer_node)
     builder.add_node("ask_spec", ask_spec)
+    builder.add_node("spec_check", spec_check_node)
     builder.add_node("checkpoint_spec", checkpoint_spec)
     builder.add_node("backlog_manager", backlog_manager_node)
     builder.add_node("validator", validator_node)
     builder.add_node("intent_router", intent_router_node)
     builder.add_node("ask_message", ask_message)
+    builder.add_node("ask_open_issues", ask_open_issues)
 
     builder.add_conditional_edges(
         START,
         routing.route_start,
-        [name for name in NODE_NAMES if name not in {"__start__", "__end__"}],
+        # A resumed walk whose answers ask for nothing more starts at the end.
+        [*(name for name in NODE_NAMES if name not in {"__start__", "__end__"}), END],
     )
     builder.add_conditional_edges(
         "intent_router",
         routing.route_after_intent_router,
         [
             "planner",
+            "persona_generator",
             "interviewer",
             "analyst",
             "requirement_engineer",
@@ -136,7 +143,9 @@ def build_re_graph(
     builder.add_edge("stakeholder_miner", "persona_generator")
     builder.add_edge("persona_generator", "ask_personas")
     builder.add_conditional_edges(
-        "ask_personas", routing.route_after_ask_personas, ["checkpoint_personas", END]
+        "ask_personas",
+        routing.route_after_ask_personas,
+        ["checkpoint_personas", "persona_generator", END],
     )
     builder.add_conditional_edges(
         "checkpoint_personas",
@@ -155,7 +164,9 @@ def build_re_graph(
         ["rework_elicitation", "ask_analysis", END],
     )
     builder.add_conditional_edges(
-        "ask_analysis", routing.route_after_ask_analysis, ["checkpoint_analysis", END]
+        "ask_analysis",
+        routing.route_after_ask_analysis,
+        ["rework_elicitation", "analyst", "checkpoint_analysis", END],
     )
     builder.add_edge("rework_elicitation", "interviewer")
     builder.add_conditional_edges(
@@ -165,7 +176,14 @@ def build_re_graph(
     )
     builder.add_edge("requirement_engineer", "ask_spec")
     builder.add_conditional_edges(
-        "ask_spec", routing.route_after_ask_spec, ["checkpoint_spec", END]
+        "ask_spec",
+        routing.route_after_ask_spec,
+        ["spec_check", "requirement_engineer", END],
+    )
+    builder.add_conditional_edges(
+        "spec_check",
+        routing.route_after_spec_check,
+        ["requirement_engineer", "checkpoint_spec", END],
     )
     builder.add_conditional_edges(
         "checkpoint_spec",
@@ -176,6 +194,11 @@ def build_re_graph(
     builder.add_conditional_edges(
         "validator",
         routing.route_after_validator,
-        [END, "requirement_engineer"],
+        [END, "backlog_manager", "ask_open_issues"],
+    )
+    builder.add_conditional_edges(
+        "ask_open_issues",
+        routing.route_after_open_issues,
+        ["requirement_engineer", "backlog_manager", END],
     )
     return builder.compile(checkpointer=checkpointer)

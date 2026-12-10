@@ -45,7 +45,7 @@ def test_without_a_brief_the_words_of_the_definition_stand() -> None:
     assert asked["questions"] == []
 
 
-def test_the_prompt_fits_the_case_and_an_option_may_suggest_what_to_say() -> None:
+def test_the_prompt_fits_the_case_and_an_option_only_suggests_what_to_say() -> None:
     brief = {
         "prompt": "I found two conflicts that still need your say.",
         "options": [
@@ -67,12 +67,15 @@ def test_the_prompt_fits_the_case_and_an_option_may_suggest_what_to_say() -> Non
 
     assert asked["prompt"] == "I found two conflicts that still need your say."
     by_key = {option["key"]: option for option in asked["options"]}
-    assert by_key["reject_reanalyse"]["label"] == "Settle the conflicts"
+    # An option leads where the definition says, so it keeps its words: an agent that renamed
+    # one promised a route the run does not take.
+    assert by_key["reject_reanalyse"]["label"] == "Redo the analysis"
     assert by_key["reject_reanalyse"]["suggested_feedback"].startswith("Settle both")
     assert by_key["reject_reanalyse"]["requires_feedback"] is True
     assert "suggested_feedback" not in by_key["accept"]
-    assert by_key["accept"]["description"] == "The analysis goes on to the specification."
-    assert "description" not in by_key["reject_reanalyse"], "left out, nothing is added"
+    assert by_key["accept"].get("description") == next(
+        option.get("description") for option in SPEC["options"] if option["key"] == "accept"
+    )
     assert by_key["accept"]["label"] == "Approve analysis"
     assert len(asked["options"]) == len(SPEC["options"])
 
@@ -168,7 +171,7 @@ def test_the_suggestions_of_a_review_can_only_name_the_options_of_its_checkpoint
         ]
 
 
-def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> None:
+def test_something_else_keeps_its_words_and_never_has_a_suggested_text() -> None:
     brief = {
         "options": [
             {
@@ -183,8 +186,8 @@ def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> Non
     asked = checkpoint_review(SPEC, brief)
 
     other = next(option for option in asked["options"] if option["key"] == "other")
-    assert other["label"] == "Tell me what to change"
-    assert other["description"].startswith("Say it in your own words")
+    assert other["label"] == "Something else"
+    assert "own words" not in str(other.get("description", ""))
     assert "suggested_feedback" not in other
     assert other["requires_feedback"] is True
 

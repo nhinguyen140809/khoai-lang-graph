@@ -41,7 +41,19 @@ export type OutlineNode =
       statusCounts: StatusCount[]
       children: OutlineNode[]
     }
-  | { type: 'item'; id: string; item: OutlineItem; title: string; status: ItemStatus }
+  | {
+      type: 'item'
+      id: string
+      item: OutlineItem
+      title: string
+      status: ItemStatus
+      /** What sits under the item, as the stories of an epic do; left out for an item that holds none. */
+      under?: {
+        nodes: OutlineNode[]
+        /** The statuses of the item and of the rows under it. */
+        statusCounts: StatusCount[]
+      }
+    }
   | { type: 'field'; id: string; name: string; title: string }
 
 /** What a kind needs to be placed and drawn: its title, display and schema, by kind name. */
@@ -73,7 +85,10 @@ export type OutlineItemsResult =
       kinds: ReadonlyMap<string, KindView>
     }
 
-/** What an artifact holds under one parent: its sections, then its items in runs of one kind. */
+/**
+ * What an artifact holds under one parent: its sections, then its items in runs of one kind. In a
+ * run, an item that holds others of its kind is followed by them.
+ */
 export interface ArrangedPlace {
   sections: { item: OutlineItem; place: ArrangedPlace }[]
   runs: { kind: string; items: OutlineItem[] }[]
@@ -109,7 +124,7 @@ export interface OutlineNeighbors {
   next: OutlineItem | null
 }
 
-/** A step of the path from a document down to an item: a section, or the group of the kind of the item. */
+/** A step of the path from a document down to an item: a section, the group of the kind of the item, or an item that holds it. */
 export interface BreadcrumbStep {
   id: string
   title: string

@@ -42,6 +42,24 @@ roles:
 #     capabilities: [tool_calling, structured_output, streaming]
 #     context_window: 1048576
 allowlist:
+  # Claude, on the Claude API: set ANTHROPIC_API_KEY in .env, and ANTHROPIC_WORKSPACE_ID when the
+  # key is not tied to one workspace. A user picks them per agent in the UI.
+  - id: anthropic:claude-opus-5-5
+    label: Claude Opus 5.5
+    capabilities: [tool_calling, structured_output, streaming]
+    context_window: 1000000
+    input_price_per_mtok: 4.0
+    output_price_per_mtok: 20.0
+    cache_read_price_per_mtok: 0.2
+    cache_write_price_per_mtok: 5.0
+  - id: anthropic:claude-sonnet-5-5
+    label: Claude Sonnet 5.5
+    capabilities: [tool_calling, structured_output, streaming]
+    context_window: 1000000
+    input_price_per_mtok: 2.0
+    output_price_per_mtok: 10.0
+    cache_read_price_per_mtok: 0.1
+    cache_write_price_per_mtok: 2.5
   - id: openai:deepseek-v4.1-flash
     label: GPT-4.1
     capabilities: [tool_calling, structured_output, streaming]

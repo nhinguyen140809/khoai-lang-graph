@@ -9,7 +9,7 @@ an agent produces and what the API validates cannot disagree.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
+from typing import TYPE_CHECKING, NotRequired, Protocol, TypedDict, runtime_checkable
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -37,6 +37,14 @@ class StaleItemError(Exception):
     """
 
 
+class AnsweredChange(TypedDict):
+    """Words of the user that a node carried out, with the keys of the items it changed for them."""
+
+    request: str
+    words: str
+    items: list[str]
+
+
 class LinkRecord(TypedDict):
     """One outgoing trace link of an item, in prompt-view form."""
 
@@ -57,6 +65,12 @@ class ItemRecord(TypedDict):
     review_status: str
     content: dict[str, object]
     links: list[LinkRecord]
+    # `added` for an item the user wrote, `edited` while their last edit of it stands.
+    by_user: NotRequired[str]
+    # The key of the item this one sits in, such as the epic of a user story.
+    parent: NotRequired[str]
+    # The user put it where it is, in that item or out of every one: no agent moves it.
+    placed_by_user: NotRequired[bool]
 
 
 class ArtifactRecord(TypedDict):
@@ -80,6 +94,10 @@ class ArtifactDirectiveRecord(TypedDict):
     instruction: str
     iteration: int
     item_ids: list[str]
+    # What the user typed in the messages behind an `intent` directive.
+    said: NotRequired[list[str]]
+    # The keys of the interviewees that the message of an `intent` directive asks to be asked.
+    ask: NotRequired[list[str]]
 
 
 @runtime_checkable
@@ -109,6 +127,11 @@ class ArtifactSink(Protocol):
     def add_report(self, content: str) -> None:
         """The report of the node, for the user: a message of the chat that refers to the
         artifacts and the items the node wrote."""
+        ...
+
+    def record_answers(self, answers: Sequence[AnsweredChange]) -> None:
+        """Keep which words of the user led to which of the versions the node wrote, for the
+        history of those items. An item that the node did not write is left out."""
         ...
 
     def create_artifact(
@@ -142,6 +165,10 @@ class ArtifactSink(Protocol):
         """All items of one artifact, in outline order."""
         ...
 
+    def user_deleted(self, artifact_id: str) -> list[ItemRecord]:
+        """The items of one artifact that the user deleted themselves."""
+        ...
+
     def update_artifact_content(
         self,
         artifact_id: str,
@@ -165,6 +192,11 @@ class ArtifactSink(Protocol):
 
     def mark_item_superseded(self, item_id: str) -> ItemRef:
         """Flip an item's review status to superseded (a rework replacement)."""
+        ...
+
+    def set_parent(self, item_id: str, parent_id: str | None) -> ItemRef:
+        """Put an item inside another one, such as a story in its epic, or at the top level with
+        None: a new version, credited to the agent. Nothing changes when it is there already."""
         ...
 
     def update_item_content(
@@ -196,6 +228,16 @@ class ArtifactSink(Protocol):
         note: str | None = None,
     ) -> None:
         """One trace link, checked against the pairs of the definition in use."""
+        ...
+
+    def remove_link(self, *, source_id: str, target_id: str, link_type: str) -> None:
+        """Take a trace link out (it stays in the history), such as a link of a story to a
+        requirement that another one replaced."""
+        ...
+
+    def drop_agent_links(self, *, source_id: str, link_type: str) -> None:
+        """Take out the links of `link_type` from an item that the agents wrote, before the item
+        is linked again as it is written now. The links the user made stay."""
         ...
 
     def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
@@ -232,6 +274,8 @@ class DirectiveSink(Protocol):
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        said: Sequence[str] = (),
+        ask: Sequence[str] = (),
     ) -> str:
         """Record one directive (`rework` or `intent`); returns its id."""
         ...

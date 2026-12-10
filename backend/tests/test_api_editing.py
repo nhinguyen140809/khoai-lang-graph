@@ -238,7 +238,14 @@ async def test_an_artifact_can_be_changed_and_its_history_shows_who_did(
     assert [entry["version"] for entry in history] == sorted(
         (entry["version"] for entry in history), reverse=True
     )
-    assert set(history[0]) == {"version", "change_reason", "changed_by", "created_at", "content"}
+    assert set(history[0]) == {
+        "version",
+        "change_reason",
+        "changed_by",
+        "created_at",
+        "content",
+        "answers",
+    }
     assert history[0]["change_reason"] == "user_edit"
     assert history[0]["changed_by"]["actor"] == "user"
     assert history[0]["content"]["purpose"] == "A new purpose."

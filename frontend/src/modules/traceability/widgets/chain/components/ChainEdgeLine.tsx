@@ -22,7 +22,7 @@ import { smoothEdgePath } from '@/shared/lib/graph'
 import { type Tone, toneClasses } from '@/shared/lib/tone'
 
 import { chainEdgeLooks, chainGaps, itemTraceMessages } from '../item-trace.constants'
-import type { ChainEdgeView, ChainFlowEdge } from '../item-trace.types'
+import type { ChainEdgeView, ChainFlowLinkEdge } from '../item-trace.types'
 
 /** The data an edge falls back to while none was drawn for it. */
 const fallbackEdge: ChainEdgeView = {
@@ -48,7 +48,7 @@ export function ChainEdgeLine({
   targetX,
   targetY,
   data,
-}: EdgeProps<ChainFlowEdge>) {
+}: EdgeProps<ChainFlowLinkEdge>) {
   // The arrow points from the item to the item it is based on, and its head follows the curve: the
   // line stops a little before the node, so the ring of the end of the link does not cover the tip.
   const { path, labelX, labelY } = smoothEdgePath(

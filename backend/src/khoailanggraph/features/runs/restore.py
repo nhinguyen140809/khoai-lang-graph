@@ -61,14 +61,11 @@ def bring_back(session: Session, project_id: UUID, from_step: RunStepRow, by: Or
         if target is not None and target.version != artifact.version:
             editing.restore_artifact(session, artifact.id, target.version, by)
     _drop_links_of_later_steps(session, project_id, later)
+    _bring_back_links_removed_since(session, project_id, from_step, later)
 
 
 def _drop_links_of_later_steps(session: Session, project_id: UUID, later: set[UUID]) -> None:
-    """Remove the links that a replayed step wrote: they describe documents that were put back.
-
-    A link a later step removed is not brought back, because a row keeps no record of the step
-    that removed it; the coverage view reports the gap instead.
-    """
+    """Remove the links that a replayed step wrote: they describe documents that were put back."""
     now = datetime.now(UTC)
     for link in session.scalars(
         select(TraceLinkRow).where(
@@ -78,6 +75,42 @@ def _drop_links_of_later_steps(session: Session, project_id: UUID, later: set[UU
         )
     ).all():
         link.deleted_at = now
+    session.flush()
+
+
+def _bring_back_links_removed_since(
+    session: Session, project_id: UUID, from_step: RunStepRow, later: set[UUID]
+) -> None:
+    """Bring back the links that were taken out after `from_step` began.
+
+    A row keeps no record of the step that removed it, but it keeps when: a link removed after the
+    step began was removed by that step or one after it (an agent that moves a story to the
+    requirement that replaced another, or writes a link again), and the documents are put back to
+    how they were before the step, links included. A link one of those steps wrote is not one of
+    them: it is dropped above."""
+    if from_step.started_at is None:
+        return
+    for link in session.scalars(
+        select(TraceLinkRow)
+        .where(
+            TraceLinkRow.project_id == project_id,
+            TraceLinkRow.deleted_at.is_not(None),
+            TraceLinkRow.deleted_at >= from_step.started_at,
+        )
+        .execution_options(populate_existing=True)
+    ).all():
+        if link.created_by_step_id in later:
+            continue
+        twin = session.scalar(
+            select(TraceLinkRow.id).where(
+                TraceLinkRow.source_item_id == link.source_item_id,
+                TraceLinkRow.target_item_id == link.target_item_id,
+                TraceLinkRow.link_type == link.link_type,
+                TraceLinkRow.deleted_at.is_(None),
+            )
+        )
+        if twin is None:
+            link.deleted_at = None
     session.flush()
 
 

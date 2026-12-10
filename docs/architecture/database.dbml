@@ -429,6 +429,7 @@ Table runs {
   cost_usd numeric [not null, default: 0]
   duration_ms bigint [not null, default: 0]
   trace_id text
+  validation_status text [note: 'pass or fail: the verdict of the last validation report the run wrote; null when it wrote none']
   started_at timestamptz
   finished_at timestamptz
   created_at timestamptz [not null]
@@ -724,6 +725,21 @@ Table item_revisions {
   Note: 'Never updated or deleted, also after the item, the artifact or the project is deleted; the saved workflow state references these versions'
 }
 
+Table revision_answers {
+  item_id uuid [not null, ref: > artifact_items.id]
+  version int [not null]
+  run_id uuid [not null, ref: > runs.id]
+  request_key text [not null, note: 'Id of the request in the run: A- an answer, R- written at a review, M- a message']
+  words text [not null]
+  step_id uuid [not null, ref: > run_steps.id]
+  created_at timestamptz [not null]
+
+  indexes {
+    (item_id, version, run_id, request_key) [pk]
+  }
+  Note: 'What the user said that led to a version of an item; (item_id, version) is a row of item_revisions. Never updated or deleted'
+}
+
 // ---------------------------------------------------------------- supporting
 
 Table exports {
@@ -858,6 +874,7 @@ TableGroup artifacts_and_trace {
   artifact_items
   artifact_revisions
   item_revisions
+  revision_answers
   item_embeddings
   trace_links
 }

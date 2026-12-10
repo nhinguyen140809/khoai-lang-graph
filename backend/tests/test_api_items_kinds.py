@@ -220,7 +220,15 @@ async def test_item_revisions_desc(client: AsyncClient) -> None:
     assert response.status_code == 200
     assert body["items"], "the sink writes a revision per version"
     first = body["items"][0]
-    assert set(first) == {"version", "change_reason", "changed_by", "created_at", "content"}
+    assert set(first) == {
+        "version",
+        "change_reason",
+        "changed_by",
+        "created_at",
+        "content",
+        "answers",
+        "moved",
+    }
     assert first["changed_by"]["actor"] == "agent"
     versions = [entry["version"] for entry in body["items"]]
     assert versions == sorted(versions, reverse=True)
@@ -235,7 +243,7 @@ async def test_item_trace_gives_items_and_links(client: AsyncClient) -> None:
 
     body = response.json()
     assert response.status_code == 200
-    assert set(body) == {"items", "links"}
+    assert set(body) == {"items", "links", "parts"}
     assert {"id", "artifact_id", "key", "kind", "version", "review_status", "content"} == set(
         body["items"][0]
     )
@@ -334,7 +342,7 @@ async def test_artifact_kinds_full_contract(client: AsyncClient) -> None:
 
     body = response.json()
     assert response.status_code == 200
-    assert body["workflow_version"] == 2
+    assert body["workflow_version"] == 3
     kinds = [k["kind"] for k in body["artifact_kinds"]]
     assert "elicitation_plan" in kinds
     assert "research_corpus" in kinds
@@ -776,7 +784,7 @@ async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncCli
     assert response.status_code == 200
     assert set(body) == {"run_id", "step_id", "workflow_version", "values"}
     assert body["run_id"] == run_id
-    assert body["workflow_version"] == 2
+    assert body["workflow_version"] == 3
     values = body["values"]
     assert values["current_stage"] == "done"
     assert len(values["personas"]) == 3

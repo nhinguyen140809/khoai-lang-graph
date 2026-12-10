@@ -7,6 +7,7 @@ import {
   type ContentField,
   ContentFieldValue,
   type ItemDisplay,
+  itemTitle,
   listColumns,
   summaryFields,
   useWorkflowDefinition,
@@ -107,9 +108,28 @@ function ItemsTable<Range extends HighlightRange = HighlightRange>(props: RunVie
   const fields = summaryFields(view.schema)
   const titleField = view.schema['x-ui-title-field']
   const linkedName = fields.some(({ name }) => name === titleField) ? titleField : fields[0]?.name
-  const columns = listColumns(view.schema).map((column) =>
-    column.type === 'key' ? keyColumn() : fieldColumn(column.field, linkedName, props),
-  )
+  const byId = new Map(items.map((item) => [item.id, item]))
+  // An item that another item of the table holds, such as a story of an epic, is set in under it
+  // and says so in words.
+  const holderOf = (item: OutlineItem) =>
+    item.parent_item_id === null ? undefined : byId.get(item.parent_item_id)
+  const nested = (cell: TableColumn['cell']) => (item: OutlineItem) => {
+    const holder = holderOf(item)
+    if (holder === undefined) return cell(item)
+    return (
+      <div className="ml-1 border-l pl-3">
+        <span className="sr-only">
+          {artifactViewMessages.under(itemTitle(view.schema, holder))}
+        </span>
+        {cell(item)}
+      </div>
+    )
+  }
+  const columns = listColumns(view.schema).map((column) => {
+    if (column.type === 'key') return keyColumn()
+    const drawn = fieldColumn(column.field, linkedName, props)
+    return column.field.name === linkedName ? { ...drawn, cell: nested(drawn.cell) } : drawn
+  })
   return (
     <Table>
       <TableHeader>

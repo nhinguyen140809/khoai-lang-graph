@@ -19,6 +19,9 @@ class IdempotencyKeyRow(Base):
     scope: Mapped[str] = mapped_column(String, nullable=False)
     response_status: Mapped[int] = mapped_column(Integer, nullable=False)
     response_json: Mapped[bytes] = mapped_column(nullable=False)
+    # The digest of the body of the request (`api/idempotency.fingerprint`); null for a key stored
+    # before digests were kept.
+    body_digest: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=lambda: datetime.now(UTC), nullable=False
     )

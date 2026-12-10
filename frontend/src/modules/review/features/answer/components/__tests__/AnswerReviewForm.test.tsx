@@ -100,6 +100,58 @@ describe('AnswerReviewForm', () => {
     expect(screen.getAllByText('This choice needs a short description from you.')).toHaveLength(3)
   })
 
+  it('lists the open points together and sends a note with the option that asks for changes', async () => {
+    const requests = recordRequests()
+    const interrupt = await withOpenPoints()
+    await formOf(interrupt)
+
+    await expectText('Open points (2)')
+    // The list is read from its top: the first answer has the focus, not the box further down.
+    await waitFor(() => {
+      expect(screen.getByRole('radio', { name: /Follow the suggestion/ })).toHaveFocus()
+    })
+    expectNoText('The agents also ask:')
+    await expectText('Two requirements disagree')
+    await expectText('A search has no time limit')
+    await expectText('Ask for the budget once, and reuse it.')
+    await expectNoAccessibilityViolations()
+    await pressRole('radio', /Follow the suggestion/)
+    await pressButton('Next step')
+    await expectText(/You wrote notes on 1 open point/)
+
+    await pressButton('Send')
+    await expectText(/approving does not send them/)
+    expectNoText(/to send them/)
+    expect(requests.filter(({ method }) => method === 'POST')).toHaveLength(0)
+
+    await pressRole('radio', 'Redo the analysis')
+    expectNoText(/approving does not send them/)
+    await pressButton('Send')
+
+    await sentAnswer(requests)
+  })
+
+  it('clears the notes, so that the review can be approved', async () => {
+    const requests = recordRequests()
+    await formOf(await withOpenPoints())
+    await pressRole('radio', /Follow the suggestion/)
+    await pressButton('Next step')
+
+    await pressButton('Clear the notes')
+    await pressButton('Send')
+
+    await sentAnswer(requests)
+  })
+
+  it('takes back the answer about one open point', async () => {
+    await formOf(await withOpenPoints())
+    await pressRole('radio', /Follow the suggestion/)
+
+    await pressButton('Clear the answer about "Two requirements disagree"')
+
+    expect(screen.getByRole('radio', { name: /Follow the suggestion/ })).not.toBeChecked()
+  })
+
   it('sends the default option when nothing else is chosen', async () => {
     const requests = recordRequests()
     const interrupt = await readPending()
@@ -305,6 +357,48 @@ describe('AnswerReviewForm', () => {
 })
 
 /** Reads the pending interrupt of the mentor run from the mock, in the scenario of the address. */
+/** The pending review with two open points, as the server asks about them. */
+async function withOpenPoints(): Promise<Interrupt> {
+  const interrupt = await readPending()
+  const point = (
+    key: string,
+    title: string,
+    suggestion: string | null,
+  ): Interrupt['questions'][number] => ({
+    key,
+    type: suggestion === null ? 'free_text' : 'single_select',
+    prompt: `How should this be settled: ${title}?`,
+    required: false,
+    choices:
+      suggestion === null
+        ? []
+        : [
+            { key: 'suggested', label: 'Follow the suggestion', requires_text: false },
+            { key: 'other', label: 'Write how to fix it', requires_text: true },
+          ],
+    min_selected: null,
+    max_selected: null,
+    default_answer: null,
+    source: 'agent',
+    about: {
+      key: key.toUpperCase(),
+      category: 'specification',
+      severity: 'high',
+      title,
+      description: `What is wrong: ${title}.`,
+      suggestion,
+      items: ['REQ-001'],
+    },
+  })
+  return {
+    ...interrupt,
+    questions: [
+      point('one', 'Two requirements disagree', 'Ask for the budget once, and reuse it.'),
+      point('two', 'A search has no time limit', null),
+    ],
+  }
+}
+
 async function readPending(scenario = ''): Promise<Interrupt> {
   const { getApiItems, openPage } = await import('@/test/msw')
   if (scenario !== '') {
