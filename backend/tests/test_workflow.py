@@ -20,7 +20,11 @@ from pydantic import BaseModel
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering import nodes, routing
-from khoailanggraph.agents.requirements_engineering.outputs import MessageLink, NewSource
+from khoailanggraph.agents.requirements_engineering.outputs import (
+    EvidencedBy,
+    MessageLink,
+    NewSource,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Generator
@@ -589,6 +593,36 @@ def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
 
     assert statuses
     assert set(statuses) == {"completed"}
+
+
+def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
+    sink = _finished_run()
+    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
+    question, answer = [e for e in sink.items if e["kind"] == "interview_message"][-2:]
+    known: nodes.Known = {
+        str(entry["key"]): {
+            "item_id": str(entry["item_id"]),
+            "kind": "interview_message",
+            "key": str(entry["key"]),
+            "version": 1,
+        }
+        for entry in (question, answer)
+    }
+    words = str(cast("dict[str, Any]", answer["content"])["content"])
+    before = len(sink.links)
+
+    nodes._evidence_links(
+        sink,
+        str(raw["item_id"]),
+        known,
+        [
+            EvidencedBy(message=str(question["key"]), target_quote=words),
+            EvidencedBy(message=str(answer["key"]), target_quote=words),
+        ],
+    )
+
+    added = sink.links[before:]
+    assert [(link["target_id"], link["quote"]) for link in added] == [(answer["item_id"], words)]
 
 
 def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:

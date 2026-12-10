@@ -617,19 +617,35 @@ def _link_each(
         )
 
 
+def _answer_to(sink: ArtifactSink, known: Known, key: str) -> str:
+    """The key of the answer to `key` when `key` names a question, else `key` itself.
+
+    A question holds nothing that the person said, so it is evidence of nothing."""
+    persona, _, position = key.rpartition("#")
+    reply = f"{persona}#{int(position) + 1}" if position.isdigit() else ""
+    if key not in known or reply not in known:
+        return key
+    speakers = [
+        sink.read_item(known[name]["item_id"])["content"]["speaker"] for name in (key, reply)
+    ]
+    return reply if speakers[0] == INTERVIEWER_KEY != speakers[1] else key
+
+
 def _evidence_links(
     sink: ArtifactSink,
     source_id: str,
     known: Known,
     evidence: list[Any],
 ) -> None:
-    """One `evidenced_by` link per message, with the words of the message that it quotes."""
+    """One `evidenced_by` link per answer, with the words of the answer that it quotes."""
     seen: set[str] = set()
     for entry in evidence:
-        if entry.message in seen:
+        message = _answer_to(sink, known, entry.message)
+        if message in seen:
             continue
-        seen.add(entry.message)
-        _link_each(sink, source_id, "evidenced_by", known, [entry.as_link()])
+        seen.add(message)
+        link = entry.as_link().model_copy(update={"message": message})
+        _link_each(sink, source_id, "evidenced_by", known, [link])
 
 
 def _supersede_each(
