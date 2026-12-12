@@ -55,6 +55,13 @@ Các luật:
    operation và các interface được khai báo để module đó implement. Mỗi import trong bảng
    dưới đây ghi lý do; thêm import mới thì thêm một hàng lý do, và việc phân biệt entity với
    kiểu dùng chung do review kiểm tra vì import-linter không phân biệt được.
+9. **Facade của module** (tùy chọn) là tên của class public API khi một thao tác phải phối
+   hợp nhiều use case, hoặc khi cần cố định bề mặt API của module ở mức nhỏ: class
+   `<Module>Facade` nằm trong `application` và được export qua `__init__`. Facade chỉ ủy quyền
+   cho use case bên trong, không chứa business logic. Khi các operation của `application` đã
+   gọn thì không thêm Facade, vì chính `application` đã là public API. Facade không tự ngăn
+   được import thẳng vào bên trong module; việc đó do contract 2 ở danh sách dưới đây đảm
+   nhiệm.
 
 Import một module được phép thực hiện từ module khác (mọi import khác bị chặn):
 
@@ -304,7 +311,7 @@ kế tiếp chạy tiếp từ state đã lưu. Đổi `engine.py` sang Postgres
 hay worker; mọi khác biệt nằm ở `RunStarter` (API side) và `Worker` (entry). Đây là cái
 giúp nấc 1 lên nấc 3 không đổi engine.
 
-## 6. SOLID trong thiết kế này
+## 6. SOLID và design pattern trong thiết kế này
 
 | Nguyên lý | Đảm bảo bằng |
 |---|---|
@@ -313,6 +320,24 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 | L | interface nhỏ với hợp đồng rõ + `safe_node` đồng nhất lỗi; không có cặp class biến thể thay hành vi của nhau; test hợp đồng từng interface trong CI |
 | I | ArtifactSink 16 method không còn là interface của workflow; workflow nhận đúng các interface đọc ở mục 3, mỗi role chỉ nhận những interface task của nó cần |
 | D | `application` khai báo interface, `infrastructure` implement; workflow chỉ import `domain` của Entries và interface của chính nó; module không import `infrastructure` của nhau; mọi wiring nằm ở composition root; adapter không import interface (structural) |
+
+### Design pattern
+
+| Pattern | Chỗ dùng | Lợi ích | Trạng thái |
+|---|---|---|---|
+| Facade | public API của module (mục 1, quy tắc 9) | bề mặt nhỏ; module khác không biết use case và bảng bên trong | tùy chọn |
+| Chain of Responsibility | danh sách `StepGuard` chạy lần lượt trước mỗi bước | thêm guard là thêm một class, không sửa `RunExecution` | đã có trong thiết kế, chưa gọi tên |
+| Decorator | `ChatClient` bọc việc kiểm tra giới hạn chi phí và budget quanh mỗi call tới model | giữ nguyên interface Model client, thêm kiểm soát mà không sửa provider | đã có trong thiết kế, chưa gọi tên |
+| State | `Run` có các transition và từ chối transition không hợp lệ | quy tắc chuyển trạng thái nằm trong entity, không rải ra service | đã có, mô tả là state machine |
+| Factory và Registry | `ProviderRegistry` đăng ký provider thay cho `if/elif` | thêm provider không sửa code cũ | đã có |
+| Adapter | adapter của Execution implement interface của workflow bằng operation của module khác | workflow không biết module nào ở phía sau | đã có |
+| Builder | `StateAssembler` dựng `REState` khởi tạo hoặc state resumed từ nhiều nguồn | tách việc lắp state khỏi việc chạy | gợi ý đặt tên |
+| Observer | Projects phát sự kiện "project bị xóa", mỗi module khai báo `ProjectDeletionHandler` và tự đăng ký | Projects không import 7 module chỉ để xóa dữ liệu | gợi ý; đổi lại thứ tự xử lý khó đoán hơn và lỗi của từng handler phải xử lý riêng |
+| Anti-Corruption Layer | module A dùng kiểu của module B hay đổi thì có một adapter trong `infrastructure` của A dịch sang kiểu của A | thay đổi của B chỉ ảnh hưởng một class | gợi ý, khi có import domain bị đổi thường xuyên |
+
+Repository, Unit of Work (transaction chung mà các repository tham gia, mục 1 quy tắc 7), Registry
+và Anti-Corruption Layer không thuộc GoF nhưng thường đi cùng thiết kế này. Một pattern chỉ
+được thêm khi giải quyết một vấn đề đang có, vì mỗi pattern thêm class và độ phức tạp.
 
 ## 7. Bảng migration (cũ -> mới)
 
