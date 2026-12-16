@@ -1,0 +1,32 @@
+"""Every rule of the package, checked the same way against its baseline."""
+
+from __future__ import annotations
+
+import pytest
+
+from architecture import module_boundaries, module_size, typed_domain
+from architecture.ratchet import Rule, fixed_breaks, new_breaks
+
+RULES = [
+    module_boundaries.RULE,
+    module_size.RULE,
+    typed_domain.RULE,
+]
+
+
+def _by_name(rule: Rule) -> str:
+    return rule.name
+
+
+@pytest.mark.parametrize("rule", RULES, ids=_by_name)
+def test_new_code_keeps_the_rule(rule: Rule) -> None:
+    broken = new_breaks(rule)
+    assert not broken, f"{rule.advice}: {sorted(broken.items())}"
+
+
+@pytest.mark.parametrize("rule", RULES, ids=_by_name)
+def test_the_baseline_only_shrinks(rule: Rule) -> None:
+    fixed = fixed_breaks(rule)
+    assert not fixed, (
+        f"lower or remove these entries of {rule.baseline_name}: {sorted(fixed.items())}"
+    )
