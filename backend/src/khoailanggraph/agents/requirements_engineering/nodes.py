@@ -2242,7 +2242,10 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),
             "current_analysis": current_lines,
-            "directive": _directive_for(state, runnable_config, "checkpoint_analysis"),
+            "directive": _instruction(
+                _decisions_of(state, "checkpoint_analysis"),
+                _directive_for(state, runnable_config, "checkpoint_analysis"),
+            ),
         },
     )
 

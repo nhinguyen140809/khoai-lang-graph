@@ -118,6 +118,28 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
     assert _ROUTED in after_the_message
 
 
+async def test_a_new_analysis_reads_what_the_user_answered_about_it(
+    client: AsyncClient, reading: _Reading
+) -> None:
+    """The analyst sent back by the review did not read the answers given before that review."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["ask_analysis", "checkpoint_analysis"]))["run"]
+    asked = await _pending(client, run["id"])
+    key = asked["questions"][0]["key"]
+    answered = await _resume(client, run["id"], asked, answers={key: {"choice_keys": ["outside"]}})
+    assert answered.status_code == 202, answered.text
+    review = await _pending(client, run["id"])
+
+    again = await _resume(
+        client, run["id"], review, option="reject_reanalyse", feedback="Look at privacy again."
+    )
+
+    assert again.status_code == 202, again.text
+    second = reading.read["analyst"][-1]
+    assert "In the service that has it" in second
+    assert "Look at privacy again." in second
+
+
 async def test_a_second_message_does_not_take_the_place_of_the_first(
     client: AsyncClient, reading: _Reading
 ) -> None:

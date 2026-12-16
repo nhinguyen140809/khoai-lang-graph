@@ -2,7 +2,7 @@
 
 MODULE_LINES: dict[str, int] = {
     "agents.requirements_engineering.decisions": 458,
-    "agents.requirements_engineering.nodes": 3387,
+    "agents.requirements_engineering.nodes": 3390,
     "agents.requirements_engineering.outputs": 799,
     "features.artifacts.editing": 482,
     "features.artifacts.router": 599,
