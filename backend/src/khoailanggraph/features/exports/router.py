@@ -25,7 +25,7 @@ async def create_export(
     user: deps.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
-) -> Any:
+) -> Any:  # noqa: ANN401 - older than the rule
     """Create a document: a template of the workflow and one of its formats. The file is rendered
     from the current versions of the documents **during this request**, so the answer is `201`
     with an export that is already `ready`; `included_artifacts` names the exact versions it holds.

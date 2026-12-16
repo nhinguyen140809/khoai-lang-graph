@@ -9,7 +9,7 @@ from pathlib import Path
 
 BACKEND = Path(__file__).resolve().parents[2]
 SRC = BACKEND / "src"
-
+PYPROJECT = BACKEND / "pyproject.toml"
 PACKAGE = "khoailanggraph"
 
 

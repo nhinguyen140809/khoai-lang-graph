@@ -30,11 +30,11 @@ class Origin:
     step_id: uuid.UUID | None = None
 
     @classmethod
-    def of_user(cls, user_id: uuid.UUID) -> Origin:
+    def of_user(cls, user_id: uuid.UUID) -> Origin:  # noqa: D102 - older than the rule
         return cls(actor="user", user_id=user_id)
 
     @classmethod
-    def of_agent(
+    def of_agent(  # noqa: D102 - older than the rule
         cls,
         agent_role: str | None = None,
         run_id: uuid.UUID | None = None,
@@ -43,7 +43,7 @@ class Origin:
         return cls(actor="agent", agent_role=agent_role, run_id=run_id, step_id=step_id)
 
 
-class CreatedOriginMixin:
+class CreatedOriginMixin:  # noqa: D101 - older than the rule
     created_actor: Mapped[str] = mapped_column(String, default="agent", nullable=False)
     created_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -51,7 +51,7 @@ class CreatedOriginMixin:
     created_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
 
-class UpdatedOriginMixin:
+class UpdatedOriginMixin:  # noqa: D101 - older than the rule
     updated_actor: Mapped[str] = mapped_column(String, default="agent", nullable=False)
     updated_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -59,7 +59,7 @@ class UpdatedOriginMixin:
     updated_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
 
-class ChangedOriginMixin:
+class ChangedOriginMixin:  # noqa: D101 - older than the rule
     changed_actor: Mapped[str] = mapped_column(String, default="agent", nullable=False)
     changed_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -67,7 +67,7 @@ class ChangedOriginMixin:
     changed_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
 
-def write(row: Any, prefix: str, origin: Origin) -> None:
+def write(row: Any, prefix: str, origin: Origin) -> None:  # noqa: ANN401 - older than the rule
     """Store `origin` in the columns `<prefix>_actor`, `<prefix>_agent_role`, ... of `row`."""
     setattr(row, f"{prefix}_actor", origin.actor)
     setattr(row, f"{prefix}_agent_role", origin.agent_role)
@@ -76,7 +76,7 @@ def write(row: Any, prefix: str, origin: Origin) -> None:
     setattr(row, f"{prefix}_step_id", origin.step_id)
 
 
-def read(row: Any, prefix: str) -> Origin:
+def read(row: Any, prefix: str) -> Origin:  # noqa: ANN401 - older than the rule
     """The origin stored under `prefix` in `row`."""
     return Origin(
         actor=getattr(row, f"{prefix}_actor"),

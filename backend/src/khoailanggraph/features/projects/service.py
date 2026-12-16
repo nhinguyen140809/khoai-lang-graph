@@ -189,7 +189,7 @@ async def list_projects(
     )
     views = [await project_view(session, row) for row in rows]
     if filters.rollup_run_statuses:
-        wanted = {None if value == "none" else value for value in filters.rollup_run_statuses}
+        wanted = {None if value == "none" else value for value in filters.rollup_run_statuses}  # noqa: PLR2004 - older than the rule
         views = [view for view in views if view.rollup_run_status in wanted]
     window = views[cursor : cursor + limit]
     next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
@@ -246,17 +246,17 @@ def patch_problems(body: schemas.ProjectPatch) -> list[dict[str, str]]:
     serves its role."""
     given = body.model_fields_set
     problems: list[dict[str, str]] = []
-    if "name" in given and (body.name is None or not body.name.strip()):
+    if "name" in given and (body.name is None or not body.name.strip()):  # noqa: PLR2004 - older than the rule
         problems.append({"field": "name", "message": "Enter a name."})
-    if "status" in given and body.status is None:
+    if "status" in given and body.status is None:  # noqa: PLR2004 - older than the rule
         problems.append({"field": "status", "message": "Choose a status."})
-    if "run_config" in given:
+    if "run_config" in given:  # noqa: PLR2004 - older than the rule
         problems += (
             [{"field": "run_config", "message": "Give the settings."}]
             if body.run_config is None
             else run_defaults_problems("run_config", body.run_config)
         )
-    if "model_overrides" in given:
+    if "model_overrides" in given:  # noqa: PLR2004 - older than the rule
         problems += (
             [{"field": "model_overrides", "message": "Give the models."}]
             if body.model_overrides is None
@@ -271,15 +271,15 @@ async def update_project(
     """Change the fields of a project that the body names, after checking all of them."""
     _problems(patch_problems(body))
     given = body.model_fields_set
-    if "name" in given and body.name is not None:
+    if "name" in given and body.name is not None:  # noqa: PLR2004 - older than the rule
         row.name = body.name.strip()
-    if "description" in given:
+    if "description" in given:  # noqa: PLR2004 - older than the rule
         row.description = body.description
-    if "status" in given and body.status is not None:
+    if "status" in given and body.status is not None:  # noqa: PLR2004 - older than the rule
         row.status = body.status
-    if "run_config" in given and body.run_config is not None:
+    if "run_config" in given and body.run_config is not None:  # noqa: PLR2004 - older than the rule
         row.run_config_json = body.run_config.model_dump_json().encode("utf-8")
-    if "model_overrides" in given and body.model_overrides is not None:
+    if "model_overrides" in given and body.model_overrides is not None:  # noqa: PLR2004 - older than the rule
         row.model_overrides_json = json.dumps(body.model_overrides).encode("utf-8")
     row.updated_at = utcnow()
     await session.flush()

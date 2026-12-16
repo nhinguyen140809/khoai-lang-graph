@@ -70,7 +70,7 @@ _LIMITS = {
 }
 
 
-def _loads(blob: bytes | None) -> Any:
+def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
     try:
         return json.loads((blob or b"{}").decode("utf-8"))
     except ValueError:
@@ -81,13 +81,13 @@ def _cap(text: str, limit: int = ANSWER_LIMIT) -> str:
     return text if len(text) <= limit else text[:limit].rstrip() + " …"
 
 
-def _one_line(value: Any) -> str:
+def _one_line(value: Any) -> str:  # noqa: ANN401 - older than the rule
     if isinstance(value, str):
         return " ".join(value.split())
     return json.dumps(value, ensure_ascii=False)
 
 
-def _fields_of(content: Any) -> list[tuple[str, str]]:
+def _fields_of(content: Any) -> list[tuple[str, str]]:  # noqa: ANN401 - older than the rule
     """The fields of one item as named lines, the ones a person reads first at the top."""
     if not isinstance(content, dict):
         return [("", _cap(_one_line(content), ITEM_FIELD_LIMIT))]
@@ -114,7 +114,7 @@ def _fit(head: str, fields: list[tuple[str, str]], limit: int) -> str:
     return "\n".join(lines)
 
 
-def _title_of(content: Any) -> str:
+def _title_of(content: Any) -> str:  # noqa: ANN401 - older than the rule
     if not isinstance(content, dict):
         return ""
     return next((_one_line(content[name]) for name in _TITLE_FIELDS if content.get(name)), "")[
@@ -197,7 +197,7 @@ async def _artifacts_of(ctx: ToolContext) -> list[Any]:
     return list(artifacts)
 
 
-async def latest_run(ctx: ToolContext, key: str | None) -> str:
+async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """How the last run of the project stands, and why it failed when it did."""
     run = await ctx.session.scalar(
         select(RunRow)
@@ -215,7 +215,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:
         lines.append(f"error {run.error_code} at {run.error_stage}: {run.error_message}")
     failed = await ctx.session.scalar(
         select(RunStepRow)
-        .where(RunStepRow.run_id == run.id, RunStepRow.status == "failed")
+        .where(RunStepRow.run_id == run.id, RunStepRow.status == "failed")  # noqa: PLR2004 - older than the rule
         .order_by(RunStepRow.sequence.desc())
         .limit(1)
     )
@@ -232,7 +232,7 @@ def _is_open(row: ArtifactItemRow) -> bool:
     return isinstance(status, str) and status in _OPEN_STATUS
 
 
-async def open_issues(ctx: ToolContext, key: str | None) -> str:
+async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What still blocks the work: the open findings and the last validation verdict."""
     report = await _latest_artifact(ctx, "validation_report")
     lines: list[str] = []
@@ -312,7 +312,7 @@ async def stage_info(ctx: ToolContext, key: str | None) -> str:
     return _cap("\n".join(parts))
 
 
-async def budget_left(ctx: ToolContext, key: str | None) -> str:
+async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the month cost so far, against the budget of the user."""
     start, end = run_usage.month_bounds()
     runs = (await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user.id, start, end))).all()
@@ -337,7 +337,7 @@ async def budget_left(ctx: ToolContext, key: str | None) -> str:
     return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"
 
 
-async def list_documents(ctx: ToolContext, key: str | None) -> str:
+async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """The documents of the project, each with the id that a command may open it by."""
     documents = await _artifacts_of(ctx)
     if not documents:
@@ -353,7 +353,7 @@ async def list_documents(ctx: ToolContext, key: str | None) -> str:
     )
 
 
-async def project_overview(ctx: ToolContext, key: str | None) -> str:
+async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the project is, what it holds and where its work stands."""
     counted = (
         await ctx.session.execute(
@@ -407,7 +407,7 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
     )
 
 
-async def run_settings(ctx: ToolContext, key: str | None) -> str:
+async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """The limits the workflow of this project runs under, the effective value of each one.
 
     A limit the project does not set falls back to the server default, so the answer names the
@@ -465,5 +465,5 @@ async def run_tool(name: str, ctx: ToolContext, key: str | None) -> str:
     return await tool.run(ctx, key)
 
 
-def known_tools() -> Mapping[str, Tool]:
+def known_tools() -> Mapping[str, Tool]:  # noqa: D103 - older than the rule
     return _TOOLS

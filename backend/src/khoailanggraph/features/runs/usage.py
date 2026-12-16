@@ -26,7 +26,7 @@ def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
     now = utcnow()
     year, number = (now.year, now.month) if month is None else map(int, month.split("-"))
     start = datetime(year, number, 1, tzinfo=UTC)
-    end = datetime(year + (number == 12), number % 12 + 1, 1, tzinfo=UTC)  # noqa: PLR2004
+    end = datetime(year + (number == 12), number % 12 + 1, 1, tzinfo=UTC)  # noqa: PLR2004 - older than the rule
     return start, end
 
 

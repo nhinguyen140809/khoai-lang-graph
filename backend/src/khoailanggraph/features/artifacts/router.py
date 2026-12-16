@@ -28,7 +28,7 @@ router = APIRouter()
 
 
 @router.get("/projects/{project_id}/items")
-async def search_items(
+async def search_items(  # noqa: PLR0913 - older than the rule
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -57,7 +57,7 @@ async def search_items(
 
 
 @router.get("/projects/{project_id}/artifacts")
-async def list_project_artifacts(
+async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -76,7 +76,7 @@ async def list_project_artifacts(
 
 
 @router.get("/projects/{project_id}/trace-links")
-async def list_project_trace_links(
+async def list_project_trace_links(  # noqa: PLR0913 - older than the rule
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -169,7 +169,7 @@ async def artifact_trace(
 
 
 @router.get("/artifacts/{artifact_id}/items")
-async def list_artifact_items(
+async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     artifact_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -195,7 +195,7 @@ async def list_artifact_items(
         limit=limit,
         cursor=cursor,
     )
-    if shape == "tree":
+    if shape == "tree":  # noqa: PLR2004 - older than the rule
         return Page(items=service.nested_outline(items), next_cursor=next_cursor)
     return Page(items=items, next_cursor=next_cursor)
 
@@ -226,8 +226,8 @@ async def get_item(
 
 @router.get("/artifact-kinds")
 async def list_artifact_kinds(
-    user: deps.CurrentUser,
-) -> Any:
+    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
+) -> Any:  # noqa: ANN401 - older than the rule
     """The kinds + schemas of the version-1 definition (mock parity)."""
     return service.artifact_kinds_response(workflow)
 
@@ -236,7 +236,7 @@ async def list_artifact_kinds(
 async def get_content_schema(
     kind: str,
     schema_version: int,
-    user: deps.CurrentUser,
+    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
 ) -> JSONResponse:
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
@@ -246,11 +246,11 @@ async def get_content_schema(
 
 @router.get("/workflow/definition")
 async def get_workflow_definition(
-    user: deps.CurrentUser,
+    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
     cache: deps.PublishedFileCache,
     version: Annotated[int | None, Query()] = None,
     name: Annotated[str | None, Query()] = None,
-) -> Any:
+) -> Any:  # noqa: ANN401 - older than the rule
     """The definition JSON of a workflow (the requirements workflow without `?name=`); a
     client may keep the one that ?version= pins (§5).
 
@@ -269,7 +269,7 @@ async def get_workflow_definition(
 
 
 @router.get("/workflow/acts")
-async def get_act_catalog(user: deps.CurrentUser) -> Any:
+async def get_act_catalog(user: deps.CurrentUser) -> Any:  # noqa: ANN401, ARG001 - older than the rule
     """The acts a client may show around the face of an agent while it works.
 
     A stage and a tool name acts by key in their `acts`, so the catalog belongs to the same
@@ -292,7 +292,7 @@ async def get_act_catalog(user: deps.CurrentUser) -> Any:
 
 @router.get("/models")
 async def list_models(
-    user: deps.CurrentUser,
+    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[ModelCatalogEntry]:
@@ -362,7 +362,7 @@ async def patch_item(
     return await service.get_item(db, item_id)
 
 
-async def _owned_artifact(db: deps.DbSession, artifact_id: UUID, user: Any) -> ArtifactRow:
+async def _owned_artifact(db: deps.DbSession, artifact_id: UUID, user: Any) -> ArtifactRow:  # noqa: ANN401 - older than the rule
     """The artifact of this owner; another user's artifact answers like a missing one."""
     row = await db.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
@@ -372,7 +372,11 @@ async def _owned_artifact(db: deps.DbSession, artifact_id: UUID, user: Any) -> A
 
 
 async def _owned_item(
-    db: deps.DbSession, item_id: UUID, user: Any, *, deleted: bool = False
+    db: deps.DbSession,
+    item_id: UUID,
+    user: Any,  # noqa: ANN401 - older than the rule
+    *,
+    deleted: bool = False,
 ) -> ArtifactItemRow:
     """The item of this owner; `deleted` reads a soft-deleted item at an old version."""
     row = await db.get(ArtifactItemRow, item_id)
@@ -382,11 +386,11 @@ async def _owned_item(
     return row
 
 
-async def _artifact_of(db: deps.DbSession, item: ArtifactItemRow, user: Any) -> ArtifactRow:
+async def _artifact_of(db: deps.DbSession, item: ArtifactItemRow, user: Any) -> ArtifactRow:  # noqa: ANN401 - older than the rule
     return await _owned_artifact(db, item.artifact_id, user)
 
 
-def _by(user: Any) -> Origin:
+def _by(user: Any) -> Origin:  # noqa: ANN401 - older than the rule
     return Origin.of_user(UUID(str(user.id)))
 
 

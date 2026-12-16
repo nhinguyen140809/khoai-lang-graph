@@ -12,7 +12,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
 
 
-class ExportRow(Base):
+class ExportRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "exports"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)

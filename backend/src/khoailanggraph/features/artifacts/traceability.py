@@ -97,18 +97,18 @@ class Chain:
     evidence_kinds: list[str]
 
     @classmethod
-    def of(cls, link_types: dict[str, dict[str, Any]]) -> Chain:
+    def of(cls, link_types: dict[str, dict[str, Any]]) -> Chain:  # noqa: D102 - older than the rule
         return cls(
             levels=kind_levels(link_types[DERIVATION]),
             evidence_kinds=target_kinds(link_types[EVIDENCE]),
         )
 
     @property
-    def top_kinds(self) -> list[str]:
+    def top_kinds(self) -> list[str]:  # noqa: D102 - older than the rule
         return self.levels[0]
 
     @property
-    def built_from_top_kinds(self) -> list[str]:
+    def built_from_top_kinds(self) -> list[str]:  # noqa: D102 - older than the rule
         return self.levels[1]
 
     @property
@@ -125,7 +125,7 @@ def _column(kinds: list[str]) -> dict[str, Any]:
     }
 
 
-def summary(node: Node) -> dict[str, str]:
+def summary(node: Node) -> dict[str, str]:  # noqa: D103 - older than the rule
     return {"item_id": node.id, "key": node.key, "kind": node.kind, "title": node.title}
 
 
@@ -162,7 +162,7 @@ class Graph:
             if edge.link_type == link_type
         ]
 
-    def of_kinds(self, kinds: list[str]) -> list[Node]:
+    def of_kinds(self, kinds: list[str]) -> list[Node]:  # noqa: D102 - older than the rule
         return [node for node in self.nodes.values() if node.kind in kinds]
 
 
@@ -221,7 +221,7 @@ def matrix(graph: Graph, chain: Chain) -> dict[str, Any]:
 
 
 def _isout_of_date(edge: Edge, target: Node) -> bool:
-    return edge.target_version < target.version or target.review_status == "superseded"
+    return edge.target_version < target.version or target.review_status == "superseded"  # noqa: PLR2004 - older than the rule
 
 
 def coverage(graph: Graph, chain: Chain) -> dict[str, Any]:

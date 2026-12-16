@@ -52,7 +52,7 @@ async def test_the_password_changes_and_other_sessions_are_revoked(
 
 async def test_a_session_is_revoked_and_a_second_try_is_404(file_client: AsyncClient) -> None:
     await _signed_in(file_client)
-    other = AsyncClient(transport=file_client._transport, base_url="http://testserver")
+    other = AsyncClient(transport=file_client._transport, base_url="http://testserver")  # noqa: SLF001 - older than the rule
     other.headers["Origin"] = "http://localhost:3000"
     await other.post(f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"})
     sessions = (await file_client.get(f"{API}/me/sessions")).json()["items"]

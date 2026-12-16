@@ -43,7 +43,7 @@ async def add_message(
         except IntegrityError:
             continue
         return row
-    raise NotNumberedError("message")
+    raise NotNumberedError("message")  # noqa: EM101 - older than the rule
 
 
 def add_message_sync(
@@ -61,4 +61,4 @@ def add_message_sync(
         except IntegrityError:
             continue
         return row
-    raise NotNumberedError("message")
+    raise NotNumberedError("message")  # noqa: EM101 - older than the rule

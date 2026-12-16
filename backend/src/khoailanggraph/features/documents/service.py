@@ -40,9 +40,9 @@ def extract_text(payload: bytes, fmt: str) -> str:
     reduced to its readable words, JSON kept verbatim; capped so a run's
     mining stage never chokes on a book."""
     raw = payload.decode("utf-8", errors="replace")
-    if fmt == "html":
+    if fmt == "html":  # noqa: PLR2004 - older than the rule
         raw = extract_page_text(raw)
-    elif fmt == "json":
+    elif fmt == "json":  # noqa: PLR2004 - older than the rule
         with contextlib.suppress(ValueError):
             raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=2)
     return " ".join(raw.split())[:TEXT_LIMIT]
@@ -63,7 +63,7 @@ async def save_document(
     A new `first_version_id` bumps the latest version of that document; the
     previously stored bytes and text stay readable under their version.
     """
-    suffix = filename.rsplit(".", 1)[-1].casefold() if "." in filename else ""
+    suffix = filename.rsplit(".", 1)[-1].casefold() if "." in filename else ""  # noqa: PLR2004 - older than the rule
     if suffix not in ALLOWED_FORMATS:
         raise ApiError(
             422,
@@ -222,7 +222,7 @@ async def delete_document(session: AsyncSession, document_id: UUID) -> None:
     document.deleted_at = utcnow()
 
 
-def sync_latest_texts(engine: Any, project_id: UUID) -> list[dict[str, str]]:
+def sync_latest_texts(engine: Any, project_id: UUID) -> list[dict[str, str]]:  # noqa: ANN401 - older than the rule
     """The upload half of the corpus hits, for the sync run executor.
 
     Renders every live document's latest extracted text as a search hit with

@@ -63,8 +63,8 @@ async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
             .join(RunRow, RunRow.id == InterruptRow.run_id)
             .where(
                 RunRow.project_id == artifact.project_id,
-                RunRow.status == "interrupted",
-                InterruptRow.status == "pending",
+                RunRow.status == "interrupted",  # noqa: PLR2004 - older than the rule
+                InterruptRow.status == "pending",  # noqa: PLR2004 - older than the rule
                 InterruptRow.allow_edits.is_(True),
             )
         )
@@ -151,24 +151,24 @@ def patch_artifact(
     row = _live_artifact(session, artifact_id)
     _check_version(row.version, if_match, "artifact")
     problems: list[Violation] = []
-    if "title" in fields and not (isinstance(fields["title"], str) and fields["title"].strip()):
+    if "title" in fields and not (isinstance(fields["title"], str) and fields["title"].strip()):  # noqa: PLR2004 - older than the rule
         problems.append(Violation("title", "Enter a title.", "title"))
-    if "review_status" in fields and fields["review_status"] not in REVIEW_STATUSES:
+    if "review_status" in fields and fields["review_status"] not in REVIEW_STATUSES:  # noqa: PLR2004 - older than the rule
         problems.append(Violation("review status", "Not a review status.", "review_status"))
     merged = {**json.loads(row.content_json or b"{}"), **(fields.get("content") or {})}
-    if "content" in fields:
+    if "content" in fields:  # noqa: PLR2004 - older than the rule
         problems += domain_rules.validate_content(
             str(row.kind), merged, value_lists=wf.value_lists()
         )
     if problems:
         raise IntegrityError(problems)
-    if "title" in fields:
+    if "title" in fields:  # noqa: PLR2004 - older than the rule
         row.title = fields["title"].strip()
-    if "summary" in fields:
+    if "summary" in fields:  # noqa: PLR2004 - older than the rule
         row.summary = fields["summary"]
-    if "content" in fields:
+    if "content" in fields:  # noqa: PLR2004 - older than the rule
         row.content_json = json.dumps(merged, ensure_ascii=False).encode("utf-8")
-    if "review_status" in fields:
+    if "review_status" in fields:  # noqa: PLR2004 - older than the rule
         row.review_status = fields["review_status"]
     bump_artifact(session, row, "user_edit", by)
     return row
@@ -222,7 +222,7 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
 # - the items of an artifact -
 
 
-def create_item(
+def create_item(  # noqa: PLR0913 - older than the rule
     session: Session,
     artifact_id: UUID,
     *,
@@ -237,8 +237,10 @@ def create_item(
     items = _live_items(session, artifact_id)
     parent = next((row for row in items if row.id == parent_item_id), None)
     if parent_item_id is not None and parent is None:
-        raise _refuse(
-            "parent item", "The parent is not an item of this artifact.", "parent_item_id"
+        raise _refuse(  # noqa: TRY003 - older than the rule
+            "parent item",  # noqa: EM101 - older than the rule
+            "The parent is not an item of this artifact.",
+            "parent_item_id",
         )
     problems = [
         *domain_rules.check_parent(
@@ -271,7 +273,7 @@ def reorder_items(
     artifact = _live_artifact(session, artifact_id)
     siblings = _siblings(_live_items(session, artifact_id), parent_item_id)
     if sorted(ids) != sorted(row.id for row in siblings):
-        raise _refuse("reorder", "List every item under the parent once.", "ids")
+        raise _refuse("reorder", "List every item under the parent once.", "ids")  # noqa: EM101 - older than the rule
     by_id = {row.id: row for row in siblings}
     changed = False
     for position, item_id in enumerate(ids, start=1):
@@ -297,7 +299,7 @@ def _is_below(items: list[ArtifactItemRow], item_id: UUID, ancestor_id: UUID) ->
     return False
 
 
-def move_item(
+def move_item(  # noqa: C901 - older than the rule
     session: Session,
     item_id: UUID,
     *,
@@ -311,8 +313,10 @@ def move_item(
     items = _live_items(session, row.artifact_id)
     parent = next((entry for entry in items if entry.id == parent_item_id), None)
     if parent_item_id is not None and parent is None:
-        raise _refuse(
-            "parent item", "The parent is not an item of this artifact.", "parent_item_id"
+        raise _refuse(  # noqa: TRY003 - older than the rule
+            "parent item",  # noqa: EM101 - older than the rule
+            "The parent is not an item of this artifact.",
+            "parent_item_id",
         )
     problems = domain_rules.check_parent(
         None if parent is None else str(parent.kind), str(row.kind), str(artifact.kind)
@@ -389,7 +393,7 @@ def restore_item(session: Session, item_id: UUID, version: int, by: Origin) -> A
 # - the trace links of the project -
 
 
-def create_link(
+def create_link(  # noqa: PLR0913 - older than the rule
     session: Session,
     project_id: UUID,
     *,
@@ -408,9 +412,9 @@ def create_link(
     if source.project_id != project_id or target.project_id != project_id:
         raise ApiError(404, "not_found", "Not found", "The item does not exist.")
     if link_type not in types:
-        raise _refuse("link type", "Not a link type of the workflow.", "link_type")
+        raise _refuse("link type", "Not a link type of the workflow.", "link_type")  # noqa: EM101, TRY003 - older than the rule
     if types[link_type].get("agent_only"):
-        raise _refuse("link type", "Only the agents create this type of link.", "link_type")
+        raise _refuse("link type", "Only the agents create this type of link.", "link_type")  # noqa: EM101, TRY003 - older than the rule
     problems = domain_rules.check_link(
         domain_rules.LinkCandidate(
             link_type=link_type,

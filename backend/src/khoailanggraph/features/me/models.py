@@ -12,7 +12,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
 
 
-class UserRow(Base):
+class UserRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -30,7 +30,7 @@ class UserRow(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class SessionRow(Base):
+class SessionRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "sessions"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -44,7 +44,7 @@ class SessionRow(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class UserSettingsRow(Base):
+class UserSettingsRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "user_settings"
 
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)

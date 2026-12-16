@@ -66,7 +66,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
     that a keyless run never uses."""
     provider, _, name = model_id.partition(":")
     profile = default_registry().profile(model_id)
-    if provider != "anthropic" and (provider == "openai" or (profile and profile.base_url)):
+    if provider != "anthropic" and (provider == "openai" or (profile and profile.base_url)):  # noqa: PLR2004 - older than the rule
         from langchain_openai import ChatOpenAI  # noqa: PLC0415 - provider is imported only when used
 
         settings = get_settings()
@@ -92,7 +92,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
             timeout=settings.llm_call_timeout_seconds,
             **credentials,
         )
-    if provider == "anthropic":
+    if provider == "anthropic":  # noqa: PLR2004 - older than the rule
         from langchain_anthropic import ChatAnthropic  # noqa: PLC0415 - provider is imported only when used
 
         return ChatAnthropic(

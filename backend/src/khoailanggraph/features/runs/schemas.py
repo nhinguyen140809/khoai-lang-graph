@@ -6,14 +6,14 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from khoailanggraph.features.assistant.schemas import UiCommand
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.features.assistant.schemas import UiCommand  # noqa: TC001 - older than the rule
+from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
 
 InterruptStatus = Literal["pending", "resolved", "cancelled"]
 RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]
 
 
-class Usage(BaseModel):
+class Usage(BaseModel):  # noqa: D101 - older than the rule
     input_tokens: int
     output_tokens: int
     cache_read_tokens: int
@@ -22,7 +22,7 @@ class Usage(BaseModel):
     duration_ms: int
 
 
-class RunConfig(BaseModel):
+class RunConfig(BaseModel):  # noqa: D101 - older than the rule
     models: dict[str, str]
     review_checkpoints: list[str]
     output_language: Literal["en", "vi"]
@@ -31,13 +31,13 @@ class RunConfig(BaseModel):
     parameters: dict[str, Any]
 
 
-class RunError(BaseModel):
+class RunError(BaseModel):  # noqa: D101 - older than the rule
     code: str
     message: str
     stage: str
 
 
-class ItemRef(BaseModel):
+class ItemRef(BaseModel):  # noqa: D101 - older than the rule
     item_id: str
     kind: str
     key: str
@@ -54,7 +54,7 @@ class StepNote(BaseModel):
     created_at: IsoDatetime
 
 
-class RunStep(BaseModel):
+class RunStep(BaseModel):  # noqa: D101 - older than the rule
     id: str
     run_id: str
     sequence: int
@@ -74,7 +74,7 @@ class RunStep(BaseModel):
     finished_at: IsoDatetime | None
 
 
-class Run(BaseModel):
+class Run(BaseModel):  # noqa: D101 - older than the rule
     id: str
     thread_id: str
     project_id: str
@@ -96,14 +96,14 @@ class Run(BaseModel):
     finished_at: IsoDatetime | None
 
 
-class ArtifactRef(BaseModel):
+class ArtifactRef(BaseModel):  # noqa: D101 - older than the rule
     artifact_id: str
     kind: str
     title: str
     version: int
 
 
-class Message(BaseModel):
+class Message(BaseModel):  # noqa: D101 - older than the rule
     id: str
     thread_id: str
     sequence: int

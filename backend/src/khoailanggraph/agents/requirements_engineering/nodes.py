@@ -165,7 +165,7 @@ def _configurable(config: Mapping[str, Any] | RunnableConfig | None) -> Mapping[
     return value if isinstance(value, dict) else {}
 
 
-def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:
+def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
     """The state update that keeps what a node wrote for the review after it.
 
     The brief replaces whatever an earlier round left for that checkpoint, the questions asked
@@ -276,7 +276,7 @@ def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
     issues = [
         item
         for item in sink.read_items(str(ref["artifact_id"]))
-        if str(item["content"].get("status")) == "open"
+        if str(item["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
     ]
     return "\n".join(
         f"- [{item['content'].get('category')}] {item['content'].get('title')}: "
@@ -290,13 +290,13 @@ def _instruction(*parts: str) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-def _tell_user(sink: ArtifactSink, output: Any) -> None:
+def _tell_user(sink: ArtifactSink, output: Any) -> None:  # noqa: ANN401 - older than the rule
     """What the node tells the user: its notes while it worked, then its report as a message."""
     sink.add_notes([note.model_dump() for note in output.notes])
     sink.add_report(output.report)
 
 
-def sink_of(config: Mapping[str, Any] | RunnableConfig | None) -> ArtifactSink:
+def sink_of(config: Mapping[str, Any] | RunnableConfig | None) -> ArtifactSink:  # noqa: D103 - older than the rule
     sink = _configurable(config).get("artifact_sink")
     if sink is None:
         msg = "the run config must provide an artifact_sink"
@@ -316,12 +316,12 @@ def _run_id(config: Mapping[str, Any] | RunnableConfig | None) -> str:
     return str(_configurable(config).get("run_id", ""))
 
 
-def run_config_of(state: REState) -> RunConfig:
+def run_config_of(state: REState) -> RunConfig:  # noqa: D103 - older than the rule
     return RunConfig.model_validate(state["run_config"])
 
 
 def _language(run_config: RunConfig) -> str:
-    return "English" if run_config.output_language == "en" else "Vietnamese"
+    return "English" if run_config.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
 
 
 def _reply_tail(exc: Exception) -> str:
@@ -378,9 +378,9 @@ def _invoke[T: BaseModel](
             )
             if not isinstance(answer, schema):
                 msg = f"{role} returned {type(answer).__name__}, expected {schema.__name__}"
-                raise TypeError(msg)
-            return answer
-        except Exception as exc:
+                raise TypeError(msg)  # noqa: TRY301 - older than the rule
+            return answer  # noqa: TRY300 - older than the rule
+        except Exception as exc:  # noqa: BLE001 - older than the rule
             last_error = exc
             if attempt < _LLM_PARSE_ATTEMPTS - 1:
                 logger.warning(
@@ -404,7 +404,7 @@ def _invoke[T: BaseModel](
 def _chat_turn(
     role: str,
     config: Mapping[str, Any] | RunnableConfig | None,
-    model: Any,
+    model: Any,  # noqa: ANN401 - older than the rule
     messages: list[BaseMessage],
 ) -> AIMessage:
     """One turn of a conversation with a model that has tools, counted like any other call."""
@@ -450,7 +450,7 @@ def safe_node(fn: NodeFn) -> NodeFn:
             sink.begin_node(_agent_role_of_node(fn.__name__))
         try:
             return fn(state, config or {})
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - older than the rule
             return {
                 "error": {
                     "code": exc.code if isinstance(exc, RunLimitError) else "node_failed",
@@ -490,7 +490,7 @@ def _content_words(text: str) -> frozenset[str]:
     )
 
 
-def match_plan_value(value: str, allowed: Sequence[str]) -> str | None:
+def match_plan_value(value: str, allowed: Sequence[str]) -> str | None:  # noqa: C901, PLR0911, PLR0912 - older than the rule
     """The plan term `value` stands for, verbatim; None when it matches none.
 
     The controlled vocabulary of the plan is the one the artifacts must
@@ -648,7 +648,7 @@ def _held_quote(
     return None
 
 
-def _add_link(sink: ArtifactSink, **link: Any) -> None:
+def _add_link(sink: ArtifactSink, **link: Any) -> None:  # noqa: ANN401 - older than the rule
     """Write a link an agent asked for, or leave it out and say so when it breaks a rule of the
     definition, such as a link of an item to itself: one link is not worth the work of the step."""
     try:
@@ -870,7 +870,7 @@ def stop_prior_failure(state: REState) -> bool:
     this guard, a failed node's plain successors still execute and their
     own surface error would overwrite the root cause's.
     """
-    return bool(state.get("status") == "failed")
+    return bool(state.get("status") == "failed")  # noqa: PLR2004 - older than the rule
 
 
 def _search_for_corpus(
@@ -1110,7 +1110,7 @@ def _group_name(name: str, known: list[str]) -> str:
 
 
 @safe_node
-def stakeholder_miner_node(
+def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1132,7 +1132,7 @@ def stakeholder_miner_node(
     source_records = [
         record
         for record in sink.read_items(corpus["artifact_id"])
-        if record["kind"] == "source_document"
+        if record["kind"] == "source_document"  # noqa: PLR2004 - older than the rule
     ]
 
     observations: list[ItemRefDict] = []
@@ -1245,14 +1245,14 @@ def _write_catalog(
             project_id, "persona_catalog", title="Interviewees", content=content, summary=summary
         )
     for item in live_items(sink, current):
-        if item["kind"] == "persona":
+        if item["kind"] == "persona":  # noqa: PLR2004 - older than the rule
             sink.mark_item_superseded(item["item_id"])
     ref = sink.update_artifact_content(current["artifact_id"], content)
     return sink.set_artifact_summary(str(ref["artifact_id"]), summary)
 
 
 @safe_node
-def persona_generator_node(  # noqa: PLR0912 - split when the node becomes an agent loop
+def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1591,8 +1591,8 @@ def open_assumptions_lines(sink: ArtifactSink, state: REState) -> str:
         f"{entry['key']} {entry['content'].get('statement', '')} "
         f"To confirm: {entry['content'].get('validation_plan', '')}"
         for entry in sink.read_items(analysis["artifact_id"])
-        if entry["kind"] == "assumption"
-        and str(entry["content"].get("validation_status")) == "unverified"
+        if entry["kind"] == "assumption"  # noqa: PLR2004 - older than the rule
+        and str(entry["content"].get("validation_status")) == "unverified"  # noqa: PLR2004 - older than the rule
         and str(entry["content"].get("validation_plan", "")).strip()
     ]
     return "\n".join(lines)
@@ -1628,7 +1628,7 @@ def _close_interview(
         },
     )
     for participant in transcript["content"]["participants"]:
-        if participant["role"] == "persona":
+        if participant["role"] == "persona":  # noqa: PLR2004 - older than the rule
             _set_interview_status(sink, str(participant["item_id"]), "completed")
     if turn.summary:
         sink.set_artifact_summary(transcript["artifact_id"], turn.summary)
@@ -1660,7 +1660,7 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 
 
 @safe_node
-def interviewer_node(
+def interviewer_node(  # noqa: C901, D103, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1862,7 +1862,7 @@ def _record_what_the_last_answer_gave(
                 by_user=False,
                 expected_version=int(current["version"]),
             )
-            return
+            return  # noqa: TRY300 - older than the rule
         except StaleItemError:
             logger.warning(
                 "item changed while the step wrote it",
@@ -1870,7 +1870,7 @@ def _record_what_the_last_answer_gave(
                 attempt=attempt + 1,
             )
     raise RunLimitError(
-        "item_conflict",
+        "item_conflict",  # noqa: EM101 - older than the rule
         f"{current['key']} kept changing while the step wrote it",
     )
 
@@ -1971,7 +1971,7 @@ def _persona_knowledge(state: REState, sink: ArtifactSink, persona: ItemRecord) 
 
 
 @safe_node
-def persona_agent_node(
+def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2128,7 +2128,7 @@ def _normalize_analyst_enums(analysis: AnalystOutput) -> None:
     written (an out-of-list value would fail the whole run at the sink)."""
     ambiguity_values = [str(e["key"]) for e in get_value_lists().get("ambiguity_type", [])]
     if ambiguity_values:
-        fallback = "vague" if "vague" in ambiguity_values else ambiguity_values[0]
+        fallback = "vague" if "vague" in ambiguity_values else ambiguity_values[0]  # noqa: PLR2004 - older than the rule
         for ambiguity in analysis.ambiguity_issues:
             ambiguity.ambiguity_type = _normalize_enum(
                 ambiguity.ambiguity_type, ambiguity_values, _AMBIGUITY_SYNONYMS, fallback
@@ -2137,7 +2137,7 @@ def _normalize_analyst_enums(analysis: AnalystOutput) -> None:
     if conflict_values:
         fallback = (
             "between_requirements"
-            if "between_requirements" in conflict_values
+            if "between_requirements" in conflict_values  # noqa: PLR2004 - older than the rule
             else conflict_values[0]
         )
         for conflict in analysis.conflicts:
@@ -2146,7 +2146,7 @@ def _normalize_analyst_enums(analysis: AnalystOutput) -> None:
             )
     priorities = [str(e["key"]) for e in get_value_lists().get("priority", [])]
     if priorities:
-        fallback = "should" if "should" in priorities else priorities[0]
+        fallback = "should" if "should" in priorities else priorities[0]  # noqa: PLR2004 - older than the rule
         for analyzed in analysis.analyzed_requirements:
             analyzed.priority = _normalize_enum(
                 analyzed.priority, priorities, _PRIORITY_SYNONYMS, fallback
@@ -2187,7 +2187,7 @@ def _keep_valid[RefT: str | ItemLink](
 
 
 @safe_node
-def analyst_node(
+def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2273,7 +2273,7 @@ def analyst_node(
 
     def write(
         kind: str,
-        draft: Any,
+        draft: Any,  # noqa: ANN401 - older than the rule
         content: dict[str, Any],
         slot: str,
     ) -> dict[str, Any]:
@@ -2295,7 +2295,7 @@ def analyst_node(
                     )
                 )
             except StaleItemError as exc:
-                raise RunLimitError("item_conflict", str(exc)) from exc
+                raise RunLimitError("item_conflict", str(exc)) from exc  # noqa: EM101 - older than the rule
         else:
             item = dict(sink.add_item(artifact_id, kind, content, ref=draft.ref))
         known[str(draft.ref)] = item
@@ -2388,7 +2388,7 @@ def analyst_node(
     unresolved = [
         issue
         for issue in analysis.conflicts
-        if issue.status == "open" and not issue.proposed_resolutions
+        if issue.status == "open" and not issue.proposed_resolutions  # noqa: PLR2004 - older than the rule
     ]
     _tell_user(sink, analysis)
     return {
@@ -2417,7 +2417,7 @@ def _rework_items(
         key
         for issue in open_issues
         for link in issue["links"]
-        if link["link_type"] == "involves"
+        if link["link_type"] == "involves"  # noqa: PLR2004 - older than the rule
         for key in link["targets"]
     )
     items += [
@@ -2444,7 +2444,7 @@ def rework_elicitation_node(
         open_issues = [
             dict(entry)
             for entry in sink.read_items(analysis["artifact_id"])
-            if str(entry["content"].get("status")) == "open"
+            if str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
         ]
 
     if open_issues:
@@ -2496,7 +2496,7 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
         lawful = [
             ref
             for ref in spec_draft.derived_from
-            if known.get(_key_of(ref), {}).get("kind") == "analyzed_requirement"
+            if known.get(_key_of(ref), {}).get("kind") == "analyzed_requirement"  # noqa: PLR2004 - older than the rule
         ]
         dropped = [_key_of(ref) for ref in spec_draft.derived_from if ref not in lawful]
         if dropped:
@@ -2518,7 +2518,7 @@ def live_items(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRe
     if record is None:
         return []
     items = sink.read_items(str(record["artifact_id"]))
-    return [item for item in items if item["review_status"] != "superseded"]
+    return [item for item in items if item["review_status"] != "superseded"]  # noqa: PLR2004 - older than the rule
 
 
 def _title_of(item: Mapping[str, Any]) -> str:
@@ -2571,7 +2571,7 @@ def write_or_update(  # noqa: PLR0913 - the sink, the artifact, the kind, the wo
             )
         )
     except StaleItemError as exc:
-        raise RunLimitError("item_conflict", str(exc)) from exc
+        raise RunLimitError("item_conflict", str(exc)) from exc  # noqa: EM101 - older than the rule
 
 
 def _close_resolved(
@@ -2590,7 +2590,7 @@ def _close_resolved(
         str(entry["key"]): entry
         for entry in analysis_items
         if entry["kind"] in {"ambiguity_issue", "conflict"}
-        and str(entry["content"].get("status")) == "open"
+        and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
     }
     for resolution in resolutions:
         entry = open_questions.get(str(resolution.ambiguity))
@@ -2635,7 +2635,7 @@ SPEC_ASKS = AskFirst(
 
 
 @safe_node
-def requirement_engineer_node(  # noqa: PLR0912 - split when the node becomes an agent loop
+def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2673,19 +2673,19 @@ def requirement_engineer_node(  # noqa: PLR0912 - split when the node becomes an
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == "latent_need" and entry["content"].get("disposition") == "open"
+                if entry["kind"] == "latent_need" and entry["content"].get("disposition") == "open"  # noqa: PLR2004 - older than the rule
             ]
         )
         or "(none)",
         "assumptions": prompt_views(
-            [entry for entry in analysis_items if entry["kind"] == "assumption"]
+            [entry for entry in analysis_items if entry["kind"] == "assumption"]  # noqa: PLR2004 - older than the rule
         )
         or "(none)",
         "conflicts": prompt_views(
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == "conflict" and entry["content"].get("status") == "open"
+                if entry["kind"] == "conflict" and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
             ]
         )
         or "(none)",
@@ -2694,7 +2694,7 @@ def requirement_engineer_node(  # noqa: PLR0912 - split when the node becomes an
                 entry
                 for entry in analysis_items
                 if entry["kind"] in {"ambiguity_issue", "conflict"}
-                and entry["content"].get("status") == "open"
+                and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
             ]
         )
         or "(none)",
@@ -2864,7 +2864,7 @@ def requirement_engineer_node(  # noqa: PLR0912 - split when the node becomes an
 
 
 @safe_node
-def backlog_manager_node(
+def backlog_manager_node(  # noqa: D103 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2973,7 +2973,7 @@ def backlog_manager_node(
     return {"product_backlog": written, "current_stage": "backlog"}
 
 
-def _normalized_check(check: Any) -> dict[str, str]:
+def _normalized_check(check: Any) -> dict[str, str]:  # noqa: ANN401 - older than the rule
     """A check of the validator as the report keeps it: a result that is not in the value list
     reads as the closest one, and `partly` when none is close."""
     allowed = sorted(str(entry["key"]) for entry in get_value_lists().get("check_result", []))
@@ -3010,7 +3010,7 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
         missing: list[str] = []
         if not criteria:
             missing.append("no acceptance criterion")
-        if str(content.get("type")) == "non_functional" and not fit:
+        if str(content.get("type")) == "non_functional" and not fit:  # noqa: PLR2004 - older than the rule
             missing.append("no fit criterion with a number to check it against")
         if not missing:
             continue
@@ -3033,7 +3033,7 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
 
 
 @safe_node
-def validator_node(
+def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -3053,7 +3053,7 @@ def validator_node(
         entry
         for entry in analysis_items
         if entry["kind"] in {"ambiguity_issue", "conflict"}
-        and str(entry["content"].get("status")) == "open"
+        and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
     ]
 
     iteration = int(state["iteration_count"]) + 1
@@ -3086,7 +3086,7 @@ def validator_node(
             "(completeness, consistency, ambiguity, correctness, feasibility, "
             "testability, traceability, stakeholder coverage, conflicts) — true passes"
         ),
-        default=(draft.status == "pass"),
+        default=(draft.status == "pass"),  # noqa: PLR2004 - older than the rule
     )
     human_spec = DecisionSpec(
         name="needs_human_attention",
@@ -3121,13 +3121,13 @@ def validator_node(
     if decision_result is not None:
         policy = policy_from_environment()
         status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
-        human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)
+        human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)  # noqa: FBT003 - older than the rule
         verdict = decision_result.value("validation_passes")
         if status_applied.action in {"auto", "applied_unrated"} and verdict is not None:
             final_status = "pass" if verdict else "fail"
-        applied_items = [item for item in (status_applied, human_applied) if item is not None]
+        applied_items = [item for item in (status_applied, human_applied) if item is not None]  # type: ignore[redundant-expr]
         bits = [f"llm={draft.status}", f"final={final_status}"]
-        if human_applied is not None and human_applied.needs_human:
+        if human_applied is not None and human_applied.needs_human:  # type: ignore[redundant-expr]
             bits.append("flagged for human attention")
         _log_decision(
             "validator",
@@ -3201,7 +3201,7 @@ def validator_node(
         "validation_report": dict(report),
         "iteration_count": iteration,
     }
-    if final_status == "pass":
+    if final_status == "pass":  # noqa: PLR2004 - older than the rule
         updates["status"] = "succeeded"
         updates["current_stage"] = "done"
     elif iteration >= cfg.parameters.max_iterations:
@@ -3272,13 +3272,13 @@ def _project_overview(state: REState, sink: ArtifactSink) -> str:
         ("backlog items", len(state.get("product_backlog", []))),
     ]
     lines = [f"- interview plan: {plan_line}"]
-    lines += [f"- {name}: {count if count else 'none yet'}" for name, count in counts]
+    lines += [f"- {name}: {count if count else 'none yet'}" for name, count in counts]  # noqa: FURB110 - older than the rule
     lines.append(f"- the run was last at: {state.get('current_stage') or 'the start'}")
     return "\n".join(lines)
 
 
 @safe_node
-def intent_router_node(
+def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -3334,8 +3334,8 @@ def intent_router_node(
     if (
         directive.questions
         and not clarified
-        and target != "planner"
-        and "ask_message" in cfg.review_checkpoints
+        and target != "planner"  # noqa: PLR2004 - older than the rule
+        and "ask_message" in cfg.review_checkpoints  # noqa: PLR2004 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
         _tell_user(sink, directive)

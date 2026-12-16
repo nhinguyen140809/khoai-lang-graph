@@ -111,7 +111,7 @@ def test_the_assistant_reads_the_app_and_the_writing_rules_but_not_the_team_or_h
 def test_common_topics_must_start_with_the_app_and_name_each_topic_once() -> None:
     for declared in (["writing.v1"], ["app.v1", "app.v1"], ["app"], []):
         with pytest.raises(ValueError, match="common"):
-            prompt_loader._common_of("planner", 3, declared)
+            prompt_loader._common_of("planner", 3, declared)  # noqa: SLF001 - older than the rule
 
 
 @pytest.mark.parametrize("role", ["persona_generator", "analyst", "requirement_engineer"])
@@ -127,7 +127,7 @@ def test_the_skills_come_after_the_goal_and_before_the_inputs_or_the_prompt_is_r
     wrong = "".join(f"\n## {title}\n\nx\n" for title in titles)
 
     with pytest.raises(ValueError, match="must appear in the order"):
-        prompt_loader._validate_system_sections("planner", 2, wrong)
+        prompt_loader._validate_system_sections("planner", 2, wrong)  # noqa: SLF001 - older than the rule
 
 
 @pytest.mark.parametrize("role", sorted(ASKING_ROLES))

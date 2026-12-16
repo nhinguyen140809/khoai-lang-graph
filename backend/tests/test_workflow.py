@@ -106,7 +106,7 @@ def fresh_models() -> Generator[None]:
     reset_model_cache()
 
 
-def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
+def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915 - older than the rule
     sink = InMemoryArtifactSink()
     directives = InMemoryDirectiveSink()
     graph = build_re_graph()
@@ -238,7 +238,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
         assert violations == [], (entry["key"], violations)
 
     # The checkpoints took their default option: everything reviewed approved.
-    assert analysis["review_status"] in {"approved"}
+    assert analysis["review_status"] in {"approved"}  # noqa: FURB171 - older than the rule
     assert spec["review_status"] == "approved"
     outcomes = final["checkpoint_outcomes"]
     # The agents that ask before they write do not ask when their checkpoint is off, so the run
@@ -385,11 +385,11 @@ def test_an_upload_the_curation_left_out_is_still_read() -> None:
     )
     upload = {"title": "Notes", "url": "upload://notes.md", "text": "Staff answer by email."}
 
-    sources = nodes._with_every_upload([web], [upload])
+    sources = nodes._with_every_upload([web], [upload])  # noqa: SLF001 - older than the rule
 
     assert [source.url for source in sources] == ["upload://notes.md", web.url]
     assert sources[0].text == "Staff answer by email."
-    assert nodes._with_every_upload(sources, [upload]) == sources
+    assert nodes._with_every_upload(sources, [upload]) == sources  # noqa: SLF001 - older than the rule
 
 
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
@@ -493,7 +493,7 @@ def test_invoke_retries_a_degenerate_generation() -> None:
             return Probe(answer="clean")
 
     with patch.object(nodes, "get_chat_model", lambda _role, _cfg: FlakyModel()):
-        result = nodes._invoke(
+        result = nodes._invoke(  # noqa: SLF001 - older than the rule
             "planner",
             {"configurable": {}},
             Probe,
@@ -611,7 +611,7 @@ def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
     words = str(cast("dict[str, Any]", answer["content"])["content"])
     before = len(sink.links)
 
-    nodes._evidence_links(
+    nodes._evidence_links(  # noqa: SLF001 - older than the rule
         sink,
         str(raw["item_id"]),
         known,
@@ -649,7 +649,7 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
     }
     before = len(sink.links)
 
-    nodes._link_each(
+    nodes._link_each(  # noqa: SLF001 - older than the rule
         sink,
         str(raw["item_id"]),
         "evidenced_by",
@@ -666,7 +666,7 @@ def test_an_item_that_names_itself_as_replaced_stays() -> None:
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     before = len(sink.links)
 
-    nodes._supersede_each(sink, {str(raw["key"]): raw}, str(raw["item_id"]), [str(raw["key"])])
+    nodes._supersede_each(sink, {str(raw["key"]): raw}, str(raw["item_id"]), [str(raw["key"])])  # noqa: SLF001 - older than the rule
 
     assert len(sink.links) == before
 
@@ -676,7 +676,7 @@ def test_a_link_to_an_unknown_key_is_left_out() -> None:
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     before = len(sink.links)
 
-    nodes._link_each(
+    nodes._link_each(  # noqa: SLF001 - older than the rule
         sink, str(raw["item_id"]), "evidenced_by", {}, [MessageLink(message="MSG-999")]
     )
 
@@ -688,7 +688,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     before = len(sink.links)
 
-    nodes._add_link(
+    nodes._add_link(  # noqa: SLF001 - older than the rule
         sink,
         source_id=str(raw["item_id"]),
         target_id=str(raw["item_id"]),
@@ -869,7 +869,7 @@ def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_a
     ]
     assert conflicts, "the scripted analysis records a conflict between personas"
 
-    items = nodes._rework_items(sink, run_state(), conflicts)
+    items = nodes._rework_items(sink, run_state(), conflicts)  # noqa: SLF001 - older than the rule
 
     about = [item for item in items if item["role"] == "about"]
     addressed = [item for item in items if item["role"] == "addressed_to"]
@@ -880,7 +880,7 @@ def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_a
     assert len({item["item_id"] for item in addressed}) == len(addressed)
 
 
-def _messages(sink: InMemoryArtifactSink, speaker_is_interviewer: bool) -> list[dict[str, object]]:
+def _messages(sink: InMemoryArtifactSink, speaker_is_interviewer: bool) -> list[dict[str, object]]:  # noqa: FBT001 - older than the rule
     return [
         entry["content"]
         for entry in sink.items
@@ -1138,14 +1138,14 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
 
 def test_the_router_reads_what_the_project_holds_one_line_for_each_stage_of_the_work() -> None:
     sink = InMemoryArtifactSink()
-    fresh = nodes._project_overview(run_state(), sink)
+    fresh = nodes._project_overview(run_state(), sink)  # noqa: SLF001 - older than the rule
 
     assert "interview plan: none yet" in fresh
     assert "personas: none yet" in fresh
 
     state = _router_state(asks_on=False)
     state["current_stage"] = "analysis_review"
-    overview = nodes._project_overview(state, sink)
+    overview = nodes._project_overview(state, sink)  # noqa: SLF001 - older than the rule
 
     assert "personas: 1" in overview
     assert "specification requirements: 1" in overview
@@ -1184,7 +1184,7 @@ class _AnswerThatKeepsMoving:
     ) -> dict[str, Any]:
         self.writes += 1
         if self.writes <= self.stale_writes:
-            raise StaleItemError("MSG-002 is at version 9, not 2")
+            raise StaleItemError("MSG-002 is at version 9, not 2")  # noqa: EM101, TRY003 - older than the rule
         return {"item_id": item_id, "key": "MSG-002", "version": 10}
 
 
@@ -1205,7 +1205,7 @@ def _answer_messages() -> list[ItemRecord]:
 def test_a_write_that_loses_a_race_is_tried_again_on_a_fresh_read() -> None:
     sink = _AnswerThatKeepsMoving(stale_writes=1)
 
-    nodes._record_what_the_last_answer_gave(
+    nodes._record_what_the_last_answer_gave(  # noqa: SLF001 - older than the rule
         cast("ArtifactSink", sink),
         _answer_messages(),
         InterviewerTurnOutput(
@@ -1222,7 +1222,7 @@ def test_an_answer_that_keeps_moving_fails_the_run_with_item_conflict() -> None:
     sink = _AnswerThatKeepsMoving(stale_writes=99)
 
     with pytest.raises(RunLimitError) as raised:
-        nodes._record_what_the_last_answer_gave(
+        nodes._record_what_the_last_answer_gave(  # noqa: SLF001 - older than the rule
             cast("ArtifactSink", sink),
             _answer_messages(),
             InterviewerTurnOutput(
@@ -1316,7 +1316,7 @@ def test_the_requirement_that_answers_an_open_question_closes_it() -> None:
     }
     sink = _RecordingSink(question)
 
-    nodes._close_resolved(
+    nodes._close_resolved(  # noqa: SLF001 - older than the rule
         cast("ArtifactSink", sink),
         [cast("ItemRecord", question)],
         [ResolutionDraft(ambiguity="AMB-001", resolution="A session lasts 30 minutes.")],
@@ -1346,7 +1346,7 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
     }
     sink = _RecordingSink(settled)
 
-    nodes._close_resolved(
+    nodes._close_resolved(  # noqa: SLF001 - older than the rule
         cast("ArtifactSink", sink),
         [cast("ItemRecord", settled)],
         [ResolutionDraft(ambiguity="AMB-002", resolution="An administrator.")],

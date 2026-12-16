@@ -23,7 +23,7 @@ UNFINISHED_RUN_STATUSES = ("queued", "running", "interrupted")
 _UNFINISHED_SQL = "status IN ('queued', 'running', 'interrupted')"
 
 
-class RunRow(Base):
+class RunRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "runs"
     __table_args__ = (
         # The number is the order of the run in its thread: two runs never share one.
@@ -68,7 +68,7 @@ class RunRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 
-class RunStepRow(Base):
+class RunStepRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "run_steps"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -94,7 +94,7 @@ class RunStepRow(Base):
     finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class RunEventRow(Base):
+class RunEventRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "run_events"
 
     run_id: Mapped[uuid.UUID] = mapped_column(
@@ -109,7 +109,7 @@ class RunEventRow(Base):
     )
 
 
-class InterruptRow(Base):
+class InterruptRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "interrupts"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -128,7 +128,7 @@ class InterruptRow(Base):
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class HumanDecisionRow(Base):
+class HumanDecisionRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "human_decisions"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -147,7 +147,7 @@ class HumanDecisionRow(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 
-class DirectiveRow(Base):
+class DirectiveRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "directives"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)

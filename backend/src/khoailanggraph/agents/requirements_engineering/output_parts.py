@@ -21,7 +21,7 @@ ItemTitle = Annotated[
 ]
 
 
-class OutputModel(BaseModel):
+class OutputModel(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
 

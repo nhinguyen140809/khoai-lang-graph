@@ -84,7 +84,7 @@ NODE_NAMES = (
 EDGE_COUNT = 38
 
 
-def build_re_graph(
+def build_re_graph(  # noqa: PLR0915 - older than the rule
     checkpointer: BaseCheckpointSaver[Any] | None = None,
 ) -> CompiledStateGraph[REState]:
     """Assemble and compile the workflow graph, with an optional checkpointer."""

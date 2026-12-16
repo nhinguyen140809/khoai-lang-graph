@@ -152,7 +152,7 @@ async def _answer_one(app: FastAPI, session: AsyncSession, answer: Answer) -> No
     watcher = _RunWatcher(session, run, message)
     asked = assistant_service.Asked(project, thread, message.content, user)
     outcome = await assistant_service.decide(session, asked, watcher)
-    if outcome.decision.kind != "workflow":
+    if outcome.decision.kind != "workflow":  # noqa: PLR2004 - older than the rule
         await recorder.finish_answer(session, thread, run, outcome)
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.
@@ -173,8 +173,8 @@ async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | 
         .join(RunRow, RunRow.id == MessageRow.run_id)
         .where(
             MessageRow.thread_id == thread_id,
-            MessageRow.author == "user",
-            MessageRow.delivery == "pending",
+            MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
+            MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
             RunRow.workflow_name == workflows.ASSISTANCE.name,
             RunRow.status.not_in(UNFINISHED_RUN_STATUSES),
         )

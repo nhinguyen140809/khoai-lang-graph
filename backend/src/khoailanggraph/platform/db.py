@@ -52,7 +52,7 @@ def async_database_url(settings: Settings) -> str:
     url = settings.database_url
     if url.startswith("sqlite:///"):
         path = Path(url.removeprefix("sqlite:///"))
-        if ":memory:" not in str(path):
+        if ":memory:" not in str(path):  # noqa: PLR2004 - older than the rule
             path.parent.mkdir(parents=True, exist_ok=True)
         return "sqlite+aiosqlite:///" + url.removeprefix("sqlite:///")
     return url

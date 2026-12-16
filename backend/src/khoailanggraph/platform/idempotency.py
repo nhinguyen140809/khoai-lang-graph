@@ -12,7 +12,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
 
 
-class IdempotencyKeyRow(Base):
+class IdempotencyKeyRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "idempotency_keys"
 
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)

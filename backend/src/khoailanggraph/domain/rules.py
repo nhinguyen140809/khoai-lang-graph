@@ -41,13 +41,13 @@ def schema_with_value_lists(
     nullable), and each value's description joins the field description.
     """
     schema = copy.deepcopy(dict(schema_dict(kind)))
-    for _field, spec in schema.get("properties", {}).items():
-        if not isinstance(spec, dict) or "x-value-list" not in spec:
+    for _field, spec in schema.get("properties", {}).items():  # noqa: PERF102 - older than the rule
+        if not isinstance(spec, dict) or "x-value-list" not in spec:  # noqa: PLR2004 - older than the rule
             continue
         entries = list(value_lists.get(str(spec["x-value-list"]), []))
         keys = [str(entry.get("key")) for entry in entries]
         types = spec.get("type")
-        nullable = isinstance(types, list) and "null" in types
+        nullable = isinstance(types, list) and "null" in types  # noqa: PLR2004 - older than the rule
         if keys:
             spec["enum"] = [*keys, None] if nullable else keys
         meanings = "; ".join(
@@ -104,7 +104,7 @@ def _check_assumption_plan(kind: str, content: Mapping[str, Any]) -> list[Violat
     The JSON Schema cannot express it, and an assumption that high without a plan is one the
     project will never check: the statement alone looks like a decision that was made.
     """
-    if kind != "assumption":
+    if kind != "assumption":  # noqa: PLR2004 - older than the rule
         return []
     impact = content.get("impact")
     plan = str(content.get("validation_plan") or "").strip()
@@ -139,7 +139,7 @@ def _check_value_from(
         values = value if isinstance(value, list) else [value]
         for entry in values:
             if entry is not None and entry not in allowed:
-                violations.append(
+                violations.append(  # noqa: PERF401 - older than the rule
                     Violation(
                         "plan values",
                         f"{entry!r} is not one of {reference}",
@@ -173,11 +173,11 @@ def check_parent(
     """
     if parent_kind is None:
         return []
-    if artifact_kind == "interview_transcript":
+    if artifact_kind == "interview_transcript":  # noqa: PLR2004 - older than the rule
         return [Violation("parent item", "a transcript holds one flat list, with no parents")]
-    if parent_kind == "section":
+    if parent_kind == "section":  # noqa: PLR2004 - older than the rule
         return []
-    if item_kind == "backlog_item" and parent_kind == "backlog_item":
+    if item_kind == "backlog_item" and parent_kind == "backlog_item":  # noqa: PLR2004 - older than the rule
         return []
     return [
         Violation(
@@ -189,7 +189,7 @@ def check_parent(
 
 def check_section_placement(artifact_kind: str, item_kind: str) -> list[Violation]:
     """A section is never created in an interview transcript."""
-    if item_kind == "section" and artifact_kind == "interview_transcript":
+    if item_kind == "section" and artifact_kind == "interview_transcript":  # noqa: PLR2004 - older than the rule
         return [Violation("section placement", "a transcript holds no sections")]
     return []
 
@@ -249,7 +249,7 @@ def check_link(
 ) -> list[Violation]:
     """The per-link rules: no section endpoints, no self link, allowed pair."""
     violations: list[Violation] = []
-    if link.source_kind == "section" or link.target_kind == "section":
+    if link.source_kind == "section" or link.target_kind == "section":  # noqa: PLR2004 - older than the rule
         violations.append(Violation("link endpoints", "a section is never linked"))
     if link.source_id == link.target_id:
         violations.append(Violation("no self link", link.source_id))

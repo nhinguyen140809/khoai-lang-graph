@@ -99,11 +99,11 @@ TOKEN_GROUP_SECONDS = 0.2
 ENTRY_NODES = {"planner", "intent_router"}
 
 
-def _dumps(value: Any) -> bytes:
+def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
-def _loads(blob: bytes | None) -> Any:
+def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
     return json.loads((blob or b"null").decode("utf-8"))
 
 
@@ -111,7 +111,7 @@ class RunExecutor:
     """Where the jobs of the runs execute: on a thread of the process, or inline."""
 
     def __init__(self, mode: str) -> None:
-        self.inline = mode == "inline"
+        self.inline = mode == "inline"  # noqa: PLR2004 - older than the rule
         self._threads: list[threading.Thread] = []
 
     async def submit(self, job: Callable[[], None]) -> None:
@@ -137,7 +137,7 @@ class DirectiveSink:
         self.session = session
         self.step_id = step_id
 
-    def create_directive(
+    def create_directive(  # noqa: PLR0913 - older than the rule
         self,
         run_id: str,
         kind: str,
@@ -162,7 +162,7 @@ class DirectiveSink:
         self.session.flush()
         return str(row.id)
 
-    def read_directive(self, directive_id: str) -> Any:
+    def read_directive(self, directive_id: str) -> Any:  # noqa: ANN401 - older than the rule
         row = self.session.get(DirectiveRow, UUID(directive_id))
         if row is None:
             return None
@@ -184,13 +184,13 @@ class UsageGate:
         # Reads the notes of the answer that the model writes now; each call starts a new one.
         self.notes = NoteStream()
 
-    def before_call(self, role: str) -> None:
+    def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.notes = NoteStream()
         walker = self.walker
         limit_seconds = get_settings().node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = f"The step took longer than {limit_seconds:g} seconds."
-            raise RunLimitError("timeout", msg)
+            raise RunLimitError("timeout", msg)  # noqa: EM101 - older than the rule
         # What the node wrote so far is saved before the wait for the model, so the stream shows
         # it and no write lock is held while the model works.
         walker.commit()
@@ -198,19 +198,19 @@ class UsageGate:
         limit = walker.config.get("max_cost_usd")
         if limit is not None and spent >= float(limit):
             msg = f"The run reached its cost limit of {limit} US dollars."
-            raise RunLimitError("cost_limit_exceeded", msg)
+            raise RunLimitError("cost_limit_exceeded", msg)  # noqa: EM101 - older than the rule
         budget = walker.month_budget
         if budget is not None and walker.month_before + spent >= budget:
             msg = f"The monthly budget of {budget} US dollars is spent."
-            raise RunLimitError("budget_exceeded", msg)
+            raise RunLimitError("budget_exceeded", msg)  # noqa: EM101 - older than the rule
 
-    def record_text(self, role: str, text: str) -> None:
+    def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.walker.buffer_text(text)
         # A note is sent as soon as the model has written it, not when the whole answer is done.
         for note in self.notes.feed(text):
             self.walker.stream_note(note)
 
-    def record_call(self, role: str, model_id: str, usage: Usage) -> None:
+    def record_call(self, role: str, model_id: str, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
         walker = self.walker
         walker.flush_text()
         walker.step_usage = add_usage(walker.step_usage, usage)
@@ -272,7 +272,7 @@ class RunWalker:
                 state = self._entry(resume_interrupt)
                 self.commit()
                 self._walk(state)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - older than the rule
                 session.rollback()
                 self._fail_unexpected(exc)
             return self._finish()
@@ -303,7 +303,7 @@ class RunWalker:
     def _started_state(self) -> REState:
         starting = self.session.scalar(
             select(MessageRow)
-            .where(MessageRow.run_id == self.run.id, MessageRow.author == "user")
+            .where(MessageRow.run_id == self.run.id, MessageRow.author == "user")  # noqa: PLR2004 - older than the rule
             .order_by(MessageRow.sequence)
             .limit(1)
         )
@@ -350,7 +350,7 @@ class RunWalker:
         transcripts = self.session.scalars(
             select(ArtifactRow).where(
                 ArtifactRow.project_id == self.project.id,
-                ArtifactRow.kind == "interview_transcript",
+                ArtifactRow.kind == "interview_transcript",  # noqa: PLR2004 - older than the rule
             )
         ).all()
         refs["interview_transcripts"] = [
@@ -373,7 +373,7 @@ class RunWalker:
             "version": record["version"],
         }
 
-    def _resumed_state(self, interrupt_id: UUID) -> REState:
+    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
         interrupt = self.session.get(InterruptRow, interrupt_id)
         decision = self.session.scalar(
@@ -458,10 +458,10 @@ class RunWalker:
         with the message, so that it reads the message together with the answers, even when the
         user left them blank."""
         spec = workflow_definition.nodes().get(node, {})
-        if spec.get("purpose") != "ask" or "asks_before" in spec:
+        if spec.get("purpose") != "ask" or "asks_before" in spec:  # noqa: PLR2004 - older than the rule
             return
         text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
-        if target == "intent_router":
+        if target == "intent_router":  # noqa: PLR2004 - older than the rule
             briefs = dict(state.get("review_briefs", {}))
             brief = dict(briefs.get(node, {}))
             brief["answered_message"] = str(brief.get("message", "")) + (
@@ -519,7 +519,7 @@ class RunWalker:
         if previous is None or previous.state_json is None:
             starting = self.session.scalar(
                 select(MessageRow)
-                .where(MessageRow.run_id == original.run_id, MessageRow.author == "user")
+                .where(MessageRow.run_id == original.run_id, MessageRow.author == "user")  # noqa: PLR2004 - older than the rule
                 .order_by(MessageRow.sequence)
                 .limit(1)
             )
@@ -534,7 +534,7 @@ class RunWalker:
                 self.config,
                 first_run=starting is not None and self.project.initial_message_id == starting.id,
             )
-            if original.node == "intent_router" and starting is not None:
+            if original.node == "intent_router" and starting is not None:  # noqa: PLR2004 - older than the rule
                 self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
         else:
             state = cast("REState", _loads(previous.state_json))
@@ -552,7 +552,7 @@ class RunWalker:
         return state
 
     # — the walk —
-    def _walk(self, state: REState) -> None:
+    def _walk(self, state: REState) -> None:  # noqa: C901, PLR0912 - older than the rule
         graph = build_re_graph()
         sink_config = self._graph_config()
         while True:
@@ -563,16 +563,16 @@ class RunWalker:
                 stream_mode=["tasks", "updates", "values"],
                 config=sink_config,
             ):
-                if mode == "tasks":
+                if mode == "tasks":  # noqa: PLR2004 - older than the rule
                     task = cast("dict[str, Any]", payload)
-                    if "input" in task:
+                    if "input" in task:  # noqa: PLR2004 - older than the rule
                         verdict = self._on_task_start(str(task["name"]))
-                        if verdict == "stop":
+                        if verdict == "stop":  # noqa: PLR2004 - older than the rule
                             return
-                        if verdict == "router":
+                        if verdict == "router":  # noqa: PLR2004 - older than the rule
                             restart = True
                             break
-                elif mode == "updates":
+                elif mode == "updates":  # noqa: PLR2004 - older than the rule
                     for node, chunk in cast("dict[str, Any]", payload).items():
                         if node not in {"__interrupt__", "__end__"}:
                             self.chunk.update(chunk or {})
@@ -582,7 +582,7 @@ class RunWalker:
                         return
             if not restart:
                 return
-            state = cast("REState", dict(self.state or state))
+            state = cast("REState", dict(self.state or state))  # type: ignore[unreachable]
             state["start_at"] = "intent_router"
 
     def _graph_config(self) -> dict[str, Any]:
@@ -629,7 +629,7 @@ class RunWalker:
         for row in reversed(rows):
             if str(row.id) in waiting:
                 continue
-            who = "user" if row.author == "user" else f"agent ({row.agent_role or 'workflow'})"
+            who = "user" if row.author == "user" else f"agent ({row.agent_role or 'workflow'})"  # noqa: PLR2004 - older than the rule
             lines.append(f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}")
         return lines[-HISTORY_MESSAGES:]
 
@@ -666,7 +666,7 @@ class RunWalker:
     ) -> Callable[..., Any]:
         """A tool of the run: each call is an event, and it may take only so long."""
 
-        def run(*args: Any) -> Any:
+        def run(*args: Any) -> Any:  # noqa: ANN401 - older than the rule
             if self.step is not None:
                 self.sink.emit(
                     "tool_call",
@@ -686,7 +686,7 @@ class RunWalker:
                 return future.result(timeout=limit)
             except FutureTimeout:
                 msg = f"The tool {name} took longer than {limit:g} seconds."
-                raise RunLimitError("timeout", msg) from None
+                raise RunLimitError("timeout", msg) from None  # noqa: EM101 - older than the rule
             finally:
                 pool.shutdown(wait=False)
 
@@ -694,7 +694,7 @@ class RunWalker:
 
     def _cancelled(self) -> bool:
         self.session.refresh(self.run, attribute_names=["status"])
-        return self.run.status == "cancelled"
+        return self.run.status == "cancelled"  # noqa: PLR2004 - older than the rule
 
     def _pending_messages(self) -> list[MessageRow]:
         return list(
@@ -702,8 +702,8 @@ class RunWalker:
                 select(MessageRow)
                 .where(
                     MessageRow.thread_id == self.thread.id,
-                    MessageRow.author == "user",
-                    MessageRow.delivery == "pending",
+                    MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
+                    MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
                 )
                 .order_by(MessageRow.sequence)
             ).all()
@@ -714,7 +714,7 @@ class RunWalker:
         (the pending messages go to the intent router first) or an empty string."""
         if self._cancelled():
             return "stop"
-        if node != "intent_router" and self._pending_messages():
+        if node != "intent_router" and self._pending_messages():  # noqa: PLR2004 - older than the rule
             return "router"
         if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
             self.failure = (
@@ -770,7 +770,7 @@ class RunWalker:
             step_id=step.id,
         )
         self._name_project(step)
-        if node == "intent_router":
+        if node == "intent_router":  # noqa: PLR2004 - older than the rule
             self._hand_messages_to_router(step)
         self.commit()
 
@@ -811,7 +811,7 @@ class RunWalker:
         state = self.state
         if step is None or state is None:
             return False
-        failed = str(self.chunk.get("status", "")) == "failed"
+        failed = str(self.chunk.get("status", "")) == "failed"  # noqa: PLR2004 - older than the rule
         step.status = "failed" if failed else "succeeded"
         step.finished_at = utcnow()
         step.usage_json = _dumps(self.step_usage)
@@ -914,7 +914,7 @@ class RunWalker:
             artifacts_json=_dumps(payload.get("review_artifacts", [])),
         )
 
-    def commit(self) -> None:
+    def commit(self) -> None:  # noqa: D102 - older than the rule
         top = self.session.scalar(
             select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run.id)
         )
@@ -942,7 +942,7 @@ class RunWalker:
             return None
         self.run = run
         session.refresh(run)
-        if run.status == "cancelled":
+        if run.status == "cancelled":  # noqa: PLR2004 - older than the rule
             self._end_thread()
             session.commit()
             return None
@@ -952,7 +952,7 @@ class RunWalker:
             return None
         current = cast("dict[str, Any]", self.state or {})
         final = current.get("status", "succeeded")
-        failed = self.failure is not None or final == "failed"
+        failed = self.failure is not None or final == "failed"  # noqa: PLR2004 - older than the rule
         if failed and self.failure is None:
             error = dict(current.get("error") or {})
             self.failure = (
@@ -973,8 +973,8 @@ class RunWalker:
             )
         sink.emit("done", {"status": run.status})
         self._end_thread()
-        follow_up = self._start_follow_up() if run.status == "succeeded" else None
-        if run.status == "failed":
+        follow_up = self._start_follow_up() if run.status == "succeeded" else None  # noqa: PLR2004 - older than the rule
+        if run.status == "failed":  # noqa: PLR2004 - older than the rule
             self._undeliver_pending()
         self.commit()
         return follow_up
@@ -1060,7 +1060,7 @@ def recover_runs(engine: Engine) -> list[UUID]:
         for run in session.scalars(
             select(RunRow).where(RunRow.status.in_(("queued", "running")))
         ).all():
-            if run.status == "queued":
+            if run.status == "queued":  # noqa: PLR2004 - older than the rule
                 queued.append(run.id)
                 continue
             run.status = "failed"
@@ -1070,7 +1070,8 @@ def recover_runs(engine: Engine) -> list[UUID]:
             run.finished_at = utcnow()
             for step in session.scalars(
                 select(RunStepRow).where(
-                    RunStepRow.run_id == run.id, RunStepRow.status == "running"
+                    RunStepRow.run_id == run.id,
+                    RunStepRow.status == "running",  # noqa: PLR2004 - older than the rule
                 )
             ).all():
                 step.status = "failed"

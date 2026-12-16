@@ -3,7 +3,7 @@ baseline, new code adds none, and the baseline only shrinks."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -16,14 +16,15 @@ class Rule:
 
     A place is a module, an import or a name; its size is how much it breaks the rule (a count,
     a length, or 1 for a place that breaks it or not). A place outside the baseline may have a
-    size up to `allowed`; a place in the baseline may not grow past its entry.
+    size up to `allowed`; a place in the baseline may not grow past its entry. A rule that the
+    code kept from the start has no baseline.
     """
 
     name: str
     advice: str
-    baseline_name: str
     find: Callable[[], Mapping[str, int]]
-    baseline: Mapping[str, int]
+    baseline_name: str = ""
+    baseline: Mapping[str, int] = field(default_factory=dict)
     allowed: int = 0
 
 

@@ -1,0 +1,63 @@
+"""A value of a closed set has a named type: an enum, a Literal, or a NewType when the
+definition owns the set; never bare `str`."""
+
+from __future__ import annotations
+
+import ast
+import re
+
+from architecture.baseline.closed_sets import BARE_STR_FIELDS
+from architecture.ratchet import Rule, each_once
+from architecture.sources import source_files
+
+# A name that holds a value of a closed set.
+CLOSED_SET_NAME = re.compile(
+    r"(^|_)(status|kind|role|type|stage|format|intent|direction|code|priority|mode|level)$"
+)
+BARE_STR = {"str", "str | None", "Mapped[str]", "Mapped[str | None]"}
+
+
+def _annotated_names(tree: ast.Module) -> list[tuple[str, str, ast.expr]]:
+    """`(owner, name, annotation)` for every annotated attribute and parameter, the owner
+    being the dotted path of the classes and functions around it."""
+    found: list[tuple[str, str, ast.expr]] = []
+
+    def visit(node: ast.AST, owner: str) -> None:
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, ast.ClassDef):
+                visit(child, f"{owner}{child.name}.")
+            elif isinstance(child, ast.FunctionDef | ast.AsyncFunctionDef):
+                args = child.args
+                found.extend(
+                    (f"{owner}{child.name}", arg.arg, arg.annotation)
+                    for arg in args.posonlyargs + args.args + args.kwonlyargs
+                    if arg.annotation is not None
+                )
+                visit(child, f"{owner}{child.name}.")
+            elif isinstance(child, ast.AnnAssign) and isinstance(child.target, ast.Name):
+                found.append((owner.removesuffix("."), child.target.id, child.annotation))
+            else:
+                visit(child, owner)
+
+    visit(tree, "")
+    return found
+
+
+def bare_str_fields() -> set[str]:
+    """Attributes and parameters named after a closed set that are typed as bare `str`."""
+    found = set()
+    for source in source_files():
+        for owner, name, annotation in _annotated_names(source.tree):
+            if CLOSED_SET_NAME.search(name) and ast.unparse(annotation) in BARE_STR:
+                where = f"{source.name}.{owner}" if owner else source.name
+                found.add(f"{where}.{name}")
+    return found
+
+
+RULE = Rule(
+    name="a value of a closed set has a named type",
+    advice="type these with an enum, a Literal or a NewType",
+    baseline_name="BARE_STR_FIELDS",
+    find=lambda: each_once(bare_str_fields()),
+    baseline=each_once(BARE_STR_FIELDS),
+)

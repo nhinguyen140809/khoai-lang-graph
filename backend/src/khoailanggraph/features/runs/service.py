@@ -48,11 +48,11 @@ WF_NAME = "requirements_engineering"
 WF_VERSION = workflow_definition.WORKFLOW_VERSION
 
 
-def _loads(blob: bytes) -> Any:
+def _loads(blob: bytes) -> Any:  # noqa: ANN401 - older than the rule
     return json.loads((blob or b"null").decode("utf-8"))
 
 
-def _dumps(value: Any) -> bytes:
+def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
@@ -106,7 +106,7 @@ def runs_output(row: RunRow) -> schemas.Run:
     )
 
 
-def message_output(row: MessageRow) -> schemas.Message:
+def message_output(row: MessageRow) -> schemas.Message:  # noqa: D103 - older than the rule
     return schemas.Message(
         id=str(row.id),
         thread_id=str(row.thread_id),
@@ -169,7 +169,7 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
     )
 
 
-async def project_has_active_run(session: AsyncSession, project_id: UUID) -> bool:
+async def project_has_active_run(session: AsyncSession, project_id: UUID) -> bool:  # noqa: D103 - older than the rule
     statement = (
         select(func.count())
         .select_from(RunRow)
@@ -207,7 +207,7 @@ async def append_message(
     thread.last_message_at = utcnow()
     await session.flush()
     project = await session.get(ProjectRow, thread.project_id)
-    if project is not None and project.initial_message_id is None and delivery == "started_run":
+    if project is not None and project.initial_message_id is None and delivery == "started_run":  # noqa: PLR2004 - older than the rule
         project.initial_message_id = row.id
     return row
 
@@ -367,7 +367,7 @@ async def create_run(
                     raise RunConflictError(existing) from None
             continue
         return row
-    raise NotNumberedError("run")
+    raise NotNumberedError("run")  # noqa: EM101 - older than the rule
 
 
 async def next_run_number(session: AsyncSession, thread_id: UUID) -> int:
@@ -381,7 +381,8 @@ async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:
     for message in (
         await session.scalars(
             select(MessageRow).where(
-                MessageRow.thread_id == thread_id, MessageRow.delivery == "pending"
+                MessageRow.thread_id == thread_id,
+                MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
             )
         )
     ).all():

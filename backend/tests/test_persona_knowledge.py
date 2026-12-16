@@ -45,7 +45,7 @@ PERSONA: Any = {"key": "PER-001", "content": {"grounded_in": ["OBS-001"]}}
 
 def _knowledge(observations: list[str], persona: Any = PERSONA) -> str:
     state = cast("REState", {"observations": [{"item_id": item} for item in observations]})
-    return nodes._persona_knowledge(state, cast("Any", _Sink(RECORDS)), persona)
+    return nodes._persona_knowledge(state, cast("Any", _Sink(RECORDS)), persona)  # noqa: SLF001 - older than the rule
 
 
 def test_a_persona_knows_what_its_group_said_and_nothing_of_the_other_groups() -> None:

@@ -49,7 +49,7 @@ def install(app: FastAPI) -> None:
         settings = request.app.state.settings
         path = request.url.path
         wait: int | None = None
-        if request.method == "POST" and path in AUTH_PATHS:
+        if request.method == "POST" and path in AUTH_PATHS:  # noqa: PLR2004 - older than the rule
             address = request.client.host if request.client else "unknown"
             wait = windows.hit(f"ip:{address}", settings.auth_attempts_per_minute)
         elif path.startswith("/api/v1/") and getattr(request.state, "user", None) is not None:

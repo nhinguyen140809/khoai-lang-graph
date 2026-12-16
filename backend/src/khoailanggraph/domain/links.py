@@ -26,7 +26,7 @@ _ANY_KIND = "any"
 _SAME_KIND = "same"
 
 
-def _kinds(value: Any) -> list[str]:
+def _kinds(value: Any) -> list[str]:  # noqa: ANN401 - older than the rule
     """A pair's source or target, always as a list of kind names."""
     if isinstance(value, list):
         return [str(kind) for kind in value]

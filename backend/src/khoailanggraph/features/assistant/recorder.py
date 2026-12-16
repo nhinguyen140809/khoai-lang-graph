@@ -52,7 +52,7 @@ def _note_of(name: str, subject: str | None) -> dict[str, str] | None:
     return {"kind": "tool", "tool": name, "text": text, "created_at": utcnow().isoformat()}
 
 
-def _dumps(value: Any) -> bytes:
+def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
@@ -170,8 +170,8 @@ async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) ->
                 select(MessageRow)
                 .where(
                     MessageRow.run_id == run.id,
-                    MessageRow.author == "user",
-                    MessageRow.delivery == "pending",
+                    MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
+                    MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
                     MessageRow.id != first.id,
                 )
                 .order_by(MessageRow.sequence)

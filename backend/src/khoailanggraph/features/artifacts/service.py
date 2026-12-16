@@ -99,7 +99,7 @@ def _changed(by: Origin) -> dict[str, Any]:
     }
 
 
-def _loads(blob: bytes) -> Any:
+def _loads(blob: bytes) -> Any:  # noqa: ANN401 - older than the rule
     return json.loads((blob or b"null").decode("utf-8"))
 
 
@@ -110,13 +110,13 @@ def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
     kind = str(note.get("kind", ""))
     if not text or kind not in STEP_NOTE_KINDS:
         return None
-    if kind != "tool":
+    if kind != "tool":  # noqa: PLR2004 - older than the rule
         return {"kind": kind, "text": text}
     tool = str(note.get("tool") or "")
     return {"kind": kind, "tool": tool, "text": text} if tool in wf.tools() else None
 
 
-def _dumps(value: Any) -> bytes:
+def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
@@ -164,7 +164,7 @@ def bump_artifact(session: Session, row: ArtifactRow, reason: str, by: Origin) -
     write_artifact_revision(session, row, reason, by)
 
 
-class SqlArtifactSink:
+class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
     """An `ArtifactSink` over the project's tables; run_id tags every event."""
 
     def __init__(
@@ -274,7 +274,7 @@ class SqlArtifactSink:
         self._session = session
 
     @property
-    def session(self) -> Session:
+    def session(self) -> Session:  # noqa: D102 - older than the rule
         if self._session is None:
             msg = "sink.bind(session) must run before the first write"
             raise RuntimeError(msg)
@@ -360,7 +360,7 @@ class SqlArtifactSink:
         }
 
     # — artifact side —
-    def create_artifact(
+    def create_artifact(  # noqa: D102, PLR0913 - older than the rule
         self,
         project_id: str,
         kind: str,
@@ -374,7 +374,7 @@ class SqlArtifactSink:
         if spec is None:
             msg = f"unknown artifact kind {kind}"
             raise ValueError(msg)
-        if spec["per_project"] == "one" and self.read_artifact(project_id, kind) is not None:
+        if spec["per_project"] == "one" and self.read_artifact(project_id, kind) is not None:  # noqa: PLR2004 - older than the rule
             self._raise([Violation("one artifact", f"the project already has a {kind}")])
         self._raise(domain_rules.validate_content(kind, content, value_lists=wf.value_lists()))
         row = ArtifactRow(
@@ -400,7 +400,7 @@ class SqlArtifactSink:
         )
         return ArtifactRef(artifact_id=str(row.id), kind=kind, title=title, version=1)
 
-    def read_artifact(
+    def read_artifact(  # noqa: D102 - older than the rule
         self,
         project_id: str,
         kind: str,
@@ -444,7 +444,7 @@ class SqlArtifactSink:
             raise KeyError(msg)
         return row
 
-    def update_artifact_content(
+    def update_artifact_content(  # noqa: D102 - older than the rule
         self,
         artifact_id: str,
         content: dict[str, Any],
@@ -504,7 +504,7 @@ class SqlArtifactSink:
         for item in self.session.scalars(
             select(ArtifactItemRow).where(
                 ArtifactItemRow.artifact_id == row.id,
-                ArtifactItemRow.review_status == "draft",
+                ArtifactItemRow.review_status == "draft",  # noqa: PLR2004 - older than the rule
             )
         ):
             before = item.version
@@ -524,7 +524,7 @@ class SqlArtifactSink:
             origins.write(item, "updated", by)
             item.updated_at = utcnow()
             self._write_item_revision(item, "reviewed", by)
-        if row.review_status == "draft":
+        if row.review_status == "draft":  # noqa: PLR2004 - older than the rule
             row.review_status = "approved"
         bump_artifact(self.session, row, "reviewed", by)
         self._touched_artifacts[row.id] = None
@@ -563,14 +563,14 @@ class SqlArtifactSink:
             links=records,
         )
 
-    def read_item(self, item_id: str) -> ItemRecord:
+    def read_item(self, item_id: str) -> ItemRecord:  # noqa: D102 - older than the rule
         entry = self.session.get(ArtifactItemRow, UUID(item_id))
         if entry is None or entry.deleted_at is not None:
             msg = f"no item {item_id}"
             raise KeyError(msg)
         return self._item_record(entry)
 
-    def read_items(self, artifact_id: str) -> list[ItemRecord]:
+    def read_items(self, artifact_id: str) -> list[ItemRecord]:  # noqa: D102 - older than the rule
         rows = self.session.scalars(
             select(ArtifactItemRow)
             .where(
@@ -588,16 +588,16 @@ class SqlArtifactSink:
         content: dict[str, Any],
         artifact_item_count: int,
     ) -> str:
-        if entry_kind == "interview_message":
+        if entry_kind == "interview_message":  # noqa: PLR2004 - older than the rule
             subject = artifact_row.subject_item_id
             if subject is None:
                 msg = "an interview transcript needs its persona subject"
                 raise ValueError(msg)
             persona = self.read_item(str(subject))
             return interview_message_key(str(persona["key"]), artifact_item_count + 1)
-        if entry_kind == "backlog_item":
+        if entry_kind == "backlog_item":  # noqa: PLR2004 - older than the rule
             number = self._next(str(artifact_row.project_id), "backlog")
-            return backlog_key(number, epic=bool(content["item_type"] == "epic"))
+            return backlog_key(number, epic=bool(content["item_type"] == "epic"))  # noqa: PLR2004 - older than the rule
         prefix = KEY_PREFIXES.get(entry_kind, entry_kind.upper()[:3])
         return key(prefix, self._next(str(artifact_row.project_id), prefix))
 
@@ -614,13 +614,13 @@ class SqlArtifactSink:
         )
         return 1 if top is None else int(top) + 1
 
-    def add_item(
+    def add_item(  # noqa: D102, PLR0913 - older than the rule
         self,
         artifact_id: str,
         kind: str,
         content: dict[str, Any],
         *,
-        ref: str | None = None,
+        ref: str | None = None,  # noqa: ARG002 - older than the rule
         subject_id: str | None = None,
         parent_id: str | None = None,
     ) -> ItemRef:
@@ -730,7 +730,7 @@ class SqlArtifactSink:
             version=entry.version,
         )
 
-    def mark_item_superseded(self, item_id: str) -> ItemRef:
+    def mark_item_superseded(self, item_id: str) -> ItemRef:  # noqa: D102 - older than the rule
         entry = self.session.get(ArtifactItemRow, UUID(item_id))
         if entry is None:
             msg = f"no item {item_id}"
@@ -762,7 +762,7 @@ class SqlArtifactSink:
             version=entry.version,
         )
 
-    def add_link(
+    def add_link(  # noqa: D102, PLR0913 - older than the rule
         self,
         *,
         source_id: str,
@@ -830,7 +830,7 @@ class SqlArtifactSink:
         )
         self.session.flush()
 
-    def plan_values(self, project_id: str, reference: str) -> list[str]:
+    def plan_values(self, project_id: str, reference: str) -> list[str]:  # noqa: D102 - older than the rule
         return self._plan_values(project_id).get(reference, [])
 
 
@@ -903,11 +903,11 @@ async def _numbering_of(
     return numbering
 
 
-def item_view(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> schemas.Item:
+def item_view(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> schemas.Item:  # noqa: D103 - older than the rule
     return schemas.Item(**_item_fields(row, numbering))
 
 
-def outline_item_view(
+def outline_item_view(  # noqa: D103 - older than the rule
     row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]
 ) -> schemas.OutlineItem:
     return schemas.OutlineItem(
@@ -977,7 +977,7 @@ def matches(item: schemas.Item, query: str) -> bool:
     return lowered in json.dumps(item.content, ensure_ascii=False).lower()
 
 
-async def search_project_items(
+async def search_project_items(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     project_id: UUID,
     *,
@@ -1026,7 +1026,7 @@ async def plan_values_of(session: AsyncSession, project_id: UUID) -> dict[str, l
     plan = await session.scalar(
         select(ArtifactRow).where(
             ArtifactRow.project_id == project_id,
-            ArtifactRow.kind == "elicitation_plan",
+            ArtifactRow.kind == "elicitation_plan",  # noqa: PLR2004 - older than the rule
             ArtifactRow.deleted_at.is_(None),
         )
     )
@@ -1060,7 +1060,7 @@ def validate_item_content(
     ]
 
 
-async def list_project_artifacts(
+async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     project_id: UUID,
     *,
@@ -1127,7 +1127,7 @@ async def _live_links(
     return [(link, src, tgt) for link, src, tgt in result.all()]
 
 
-def link_view(link: TraceLinkRow) -> schemas.TraceLink:
+def link_view(link: TraceLinkRow) -> schemas.TraceLink:  # noqa: D103 - older than the rule
     return schemas.TraceLink(
         id=str(link.id),
         source_item_id=str(link.source_item_id),
@@ -1350,7 +1350,7 @@ async def artifact_trace(
     )
 
 
-def _copy_row[RowT: (ArtifactItemRow, ArtifactRow)](row: RowT, **changes: Any) -> RowT:
+def _copy_row[RowT: (ArtifactItemRow, ArtifactRow)](row: RowT, **changes: Any) -> RowT:  # noqa: ANN401 - older than the rule
     """A detached copy of a row with some columns replaced: an item or an artifact as it was."""
     columns = {attr.key: getattr(row, attr.key) for attr in row.__mapper__.column_attrs}
     return type(row)(**{**columns, **changes})
@@ -1402,7 +1402,7 @@ async def _artifact_revision(
     return revision
 
 
-async def list_artifact_items(
+async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     artifact_id: UUID,
     *,
@@ -1503,14 +1503,14 @@ def _with_value_lists(
     source = schema_dict(kind) if version is None else schema_dict_at(kind, version)
     output = json.loads(json.dumps(dict(source or {})))
     for field_schema in output.get("properties", {}).values():
-        if isinstance(field_schema, dict) and "x-value-list" in field_schema:
+        if isinstance(field_schema, dict) and "x-value-list" in field_schema:  # noqa: PLR2004 - older than the rule
             name = str(field_schema["x-value-list"])
             entry = value_lists.get(name)
             if not entry:
                 continue
             keys = [str(v.get("key")) for v in entry]
             types = field_schema.get("type")
-            nullable = isinstance(types, list) and "null" in types
+            nullable = isinstance(types, list) and "null" in types  # noqa: PLR2004 - older than the rule
             if keys:
                 field_schema["enum"] = [*keys, None] if nullable else keys
             meanings = "; ".join(f"{v.get('key')}: {v.get('description', '')}" for v in entry)
@@ -1521,7 +1521,7 @@ def _with_value_lists(
     return cast("dict[str, Any]", output)
 
 
-def artifact_kinds_response(workflow: Any) -> dict[str, Any]:
+def artifact_kinds_response(workflow: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
     """The artifact-kinds of the definition, the shape mocks serve (§5)."""
     value_lists = {k: v for k, v in workflow.value_lists().items()}
     item_versions = {
@@ -1532,7 +1532,7 @@ def artifact_kinds_response(workflow: Any) -> dict[str, Any]:
     for artifact in workflow.DEFINITION["artifact_kinds"]:
         item_kinds = []
         for item_kind in artifact.get("item_kinds", []):
-            item_kinds.append(
+            item_kinds.append(  # noqa: PERF401 - older than the rule
                 {
                     "kind": str(item_kind),
                     "schema_version": item_versions[str(item_kind)],
@@ -1553,7 +1553,7 @@ def artifact_kinds_response(workflow: Any) -> dict[str, Any]:
     }
 
 
-def content_schema_at(workflow: Any, kind: str, version: int) -> dict[str, Any]:
+def content_schema_at(workflow: Any, kind: str, version: int) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
     """The content schema of an artifact kind or an item kind at one version, as the client
     shows what was stored with it; 404 when the kind or the version does not exist."""
     if schema_dict_at(kind, version) is None:

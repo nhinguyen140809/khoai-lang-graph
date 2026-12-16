@@ -47,11 +47,11 @@ async def change_password(
     """Change the password and revoke every other session of the user."""
     stored = user.password_hash or ""
     if not stored or not hashing.verify_password(body.current_password, stored):
-        raise _invalid("current_password", "The password is wrong.")
+        raise _invalid("current_password", "The password is wrong.")  # noqa: EM101 - older than the rule
     if len(body.new_password) < MIN_PASSWORD_LENGTH:
-        raise _invalid("new_password", f"Use at least {MIN_PASSWORD_LENGTH} characters.")
+        raise _invalid("new_password", f"Use at least {MIN_PASSWORD_LENGTH} characters.")  # noqa: EM101 - older than the rule
     if body.new_password == body.current_password:
-        raise _invalid("new_password", "Use a password that differs from the current one.")
+        raise _invalid("new_password", "Use a password that differs from the current one.")  # noqa: EM101 - older than the rule
     user.password_hash = hashing.hash_password(body.new_password)
     user.updated_at = utcnow()
     statement = update(SessionRow).where(
@@ -106,7 +106,7 @@ async def revoke_session(session: AsyncSession, user: UserRow, session_id: UUID)
     row.revoked_at = utcnow()
 
 
-async def model_settings(session: AsyncSession, user: UserRow) -> list[schemas.ModelSetting]:
+async def model_settings(session: AsyncSession, user: UserRow) -> list[schemas.ModelSetting]:  # noqa: D103 - older than the rule
     rows = (
         await session.scalars(
             select(ModelSettingsRow)
@@ -139,7 +139,7 @@ async def replace_model_settings(
         seen.add(item.agent_role)
         if item.agent_role in roles:
             for problem in model_problems("models", {item.agent_role: item.model_id}):
-                problems.append({"field": f"{prefix}.model_id", "message": problem["message"]})
+                problems.append({"field": f"{prefix}.model_id", "message": problem["message"]})  # noqa: PERF401 - older than the rule
         if item.temperature is not None and not 0 <= item.temperature <= 1:
             problems.append({"field": f"{prefix}.temperature", "message": "From 0 to 1."})
     if problems:
@@ -194,7 +194,11 @@ async def usage_of_month(
     groups: dict[str, Usage] = {}
 
     def add(
-        usage: Usage, day: str, project_id: Any, agent_role: str | None, model: str | None
+        usage: Usage,
+        day: str,
+        project_id: Any,  # noqa: ANN401 - older than the rule
+        agent_role: str | None,
+        model: str | None,
     ) -> None:
         nonlocal total
         total = add_usage(total, usage)
@@ -228,7 +232,7 @@ async def usage_of_month(
     ordered = sorted(
         groups.items(),
         key=(lambda pair: pair[0])
-        if group_by == "day"
+        if group_by == "day"  # noqa: PLR2004 - older than the rule
         else (lambda pair: (-pair[1]["cost_usd"], pair[0])),
     )
     budget = (
@@ -244,5 +248,5 @@ async def usage_of_month(
     )
 
 
-def current_session_id(value: object) -> UUID | None:
+def current_session_id(value: object) -> UUID | None:  # noqa: D103 - older than the rule
     return value if isinstance(value, UUID) else None

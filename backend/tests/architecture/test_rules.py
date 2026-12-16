@@ -4,13 +4,23 @@ from __future__ import annotations
 
 import pytest
 
-from architecture import module_boundaries, module_size, typed_domain
+from architecture import (
+    any_overrides,
+    closed_sets,
+    module_boundaries,
+    module_size,
+    typed_domain,
+    unchecked_types,
+)
 from architecture.ratchet import Rule, fixed_breaks, new_breaks
 
 RULES = [
     module_boundaries.RULE,
     module_size.RULE,
     typed_domain.RULE,
+    closed_sets.RULE,
+    unchecked_types.RULE,
+    any_overrides.RULE,
 ]
 
 

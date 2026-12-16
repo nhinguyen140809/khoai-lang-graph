@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
+from pathlib import Path  # noqa: TC003 - older than the rule
 from typing import TYPE_CHECKING, Any
 from uuid import UUID, uuid4
 
@@ -44,7 +44,7 @@ def export_view(row: ExportRow) -> schemas.Export:
         status=row.status,
         file_name=row.file_name,
         size_bytes=row.size_bytes,
-        download_url=f"/api/v1/exports/{row.id}/file" if row.status == "ready" else None,
+        download_url=f"/api/v1/exports/{row.id}/file" if row.status == "ready" else None,  # noqa: PLR2004 - older than the rule
         requested_by=str(row.requested_by),
         included_artifacts=[
             schemas.ArtifactRef.model_validate(ref)
@@ -60,11 +60,11 @@ def check_request(body: schemas.ExportBody) -> dict[str, Any]:
     templates = {str(entry["key"]): entry for entry in wf.DEFINITION["export_templates"]}
     template = templates.get(body.template)
     if template is None:
-        raise _problem("template", "Not an export template of the workflow.")
+        raise _problem("template", "Not an export template of the workflow.")  # noqa: EM101 - older than the rule
     if body.format not in template["formats"]:
-        raise _problem("format", f"This template is exported as {', '.join(template['formats'])}.")
+        raise _problem("format", f"This template is exported as {', '.join(template['formats'])}.")  # noqa: EM101 - older than the rule
     if body.format not in renderers.SUPPORTED_FORMATS:
-        raise _problem("format", "This format is not available yet.")
+        raise _problem("format", "This format is not available yet.")  # noqa: EM101 - older than the rule
     return dict(template)
 
 
@@ -116,7 +116,9 @@ async def _gather(
         # A superseded item is history: the newer one that replaced it says what the document
         # stands for, and printing both reads as the same thing twice.
         kept = [
-            item.model_dump(mode="json") for item in items if item.review_status != "superseded"
+            item.model_dump(mode="json")
+            for item in items
+            if item.review_status != "superseded"  # noqa: PLR2004 - older than the rule
         ]
         documents.append(
             renderers.Document(
@@ -125,7 +127,7 @@ async def _gather(
             )
         )
     matrix = None
-    if template["key"] == "traceability_matrix":
+    if template["key"] == "traceability_matrix":  # noqa: PLR2004 - older than the rule
         matrix = (await artifact_service.traceability_matrix(session, project.id)).model_dump()
     return renderers.ExportData(
         project_name=project.name or "Untitled project",
@@ -223,7 +225,7 @@ async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID)
 def file_path(store: Path, row: ExportRow) -> Path:
     """Where the file of a ready export is; 404 when it is not ready or is gone."""
     path = None if row.storage_key is None else store / row.storage_key
-    if row.status != "ready" or path is None or not path.is_file():
+    if row.status != "ready" or path is None or not path.is_file():  # noqa: PLR2004 - older than the rule
         raise ApiError(404, "not_found", "Not found", "The file of this export is not available.")
     return path
 

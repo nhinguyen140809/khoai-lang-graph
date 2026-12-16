@@ -8,14 +8,14 @@ from pydantic import BaseModel, ConfigDict
 from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - pydantic reads it
 
 
-class PasswordBody(BaseModel):
+class PasswordBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     current_password: str
     new_password: str
 
 
-class SessionView(BaseModel):
+class SessionView(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -27,7 +27,7 @@ class SessionView(BaseModel):
     current: bool
 
 
-class ModelSetting(BaseModel):
+class ModelSetting(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     agent_role: str
@@ -35,13 +35,13 @@ class ModelSetting(BaseModel):
     temperature: float | None = None
 
 
-class ModelSettingsBody(BaseModel):
+class ModelSettingsBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     items: list[ModelSetting]
 
 
-class UsageTotals(BaseModel):
+class UsageTotals(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     input_tokens: int
@@ -52,14 +52,14 @@ class UsageTotals(BaseModel):
     duration_ms: int
 
 
-class UsageGroup(BaseModel):
+class UsageGroup(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     key: str
     usage: UsageTotals
 
 
-class UsageView(BaseModel):
+class UsageView(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     month: str

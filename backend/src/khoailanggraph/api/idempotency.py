@@ -57,7 +57,7 @@ async def store_response(  # noqa: PLR0913, PLR0917
     key: str | None,
     scope: str,
     status: int,
-    body: Any,
+    body: Any,  # noqa: ANN401 - older than the rule
 ) -> None:
     """Remember the response of a request that carried a key."""
     if not key:
@@ -89,7 +89,7 @@ async def remember(  # noqa: PLR0913, PLR0917
     session: AsyncSession,
     user_id: uuid.UUID,
     status: int,
-    body: Any,
+    body: Any,  # noqa: ANN401 - older than the rule
     headers: dict[str, str] | None = None,
 ) -> JSONResponse:
     """Store the response of a request that carries a key and send it."""

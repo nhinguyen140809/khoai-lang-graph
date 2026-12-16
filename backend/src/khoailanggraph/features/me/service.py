@@ -114,7 +114,7 @@ async def user_by_session_token(
     if session_row is None:
         return None
     user = await session.get(UserRow, session_row.user_id)
-    if user is None or user.deleted_at is not None or user.status != "active":
+    if user is None or user.deleted_at is not None or user.status != "active":  # noqa: PLR2004 - older than the rule
         return None
     session_row.last_seen_at = utcnow()
     return user, session_row

@@ -41,7 +41,7 @@ VALUE_LISTS = wf.value_lists()
 ITEM_KINDS = sorted(wf.item_kinds())
 
 
-class InMemoryArtifactSink:
+class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
     """An `ArtifactSink` over plain dicts, enforcing the domain rules."""
 
     def __init__(self) -> None:
@@ -85,7 +85,7 @@ class InMemoryArtifactSink:
             raise IntegrityError(violations)
 
     # — artifact side —
-    def create_artifact(
+    def create_artifact(  # noqa: PLR0913 - older than the rule
         self,
         project_id: str,
         kind: str,
@@ -282,7 +282,7 @@ class InMemoryArtifactSink:
         position = 1 + len([entry for entry in self.items if entry["artifact_id"] == artifact_id])
         return interview_message_key(str(subject_entry["key"]), position)
 
-    def add_item(
+    def add_item(  # noqa: PLR0913 - older than the rule
         self,
         artifact_id: str,
         kind: str,
@@ -360,7 +360,7 @@ class InMemoryArtifactSink:
         msg = f"no item {item_id}"
         raise KeyError(msg)
 
-    def add_link(
+    def add_link(  # noqa: PLR0913 - older than the rule
         self,
         *,
         source_id: str,
@@ -445,7 +445,7 @@ class InMemoryDirectiveSink:
     def __init__(self) -> None:
         self.rows: list[dict[str, Any]] = []
 
-    def create_directive(
+    def create_directive(  # noqa: PLR0913 - older than the rule
         self,
         run_id: str,
         kind: str,

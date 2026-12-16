@@ -111,7 +111,7 @@ def test_value_from_targets_a_per_project_artifact() -> None:
 
 def test_run_parameter_defaults_validate() -> None:
     schema = wf.run_parameters_schema()
-    for _name, spec in schema.get("properties", {}).items():
+    for _name, spec in schema.get("properties", {}).items():  # noqa: PERF102 - older than the rule
         default = spec.get("default")
         if default is None:
             continue

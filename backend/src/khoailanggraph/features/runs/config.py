@@ -44,7 +44,7 @@ def _loads(blob: bytes | None) -> dict[str, Any]:
 def parameter_defaults() -> dict[str, Any]:
     """The default of each run parameter in the parameter schema of the workflow definition."""
     schema = wf.run_parameters_schema()["properties"]
-    return {name: spec["default"] for name, spec in schema.items() if "default" in spec}
+    return {name: spec["default"] for name, spec in schema.items() if "default" in spec}  # noqa: PLR2004 - older than the rule
 
 
 def server_review_checkpoints() -> list[str]:
@@ -112,7 +112,7 @@ async def resolve_run_config(
         _loads(settings_row.default_run_config_json) if settings_row is not None else {},
     ]
 
-    def first(name: str, default: Any) -> Any:
+    def first(name: str, default: Any) -> Any:  # noqa: ANN401 - older than the rule
         for level in levels:
             if level.get(name) is not None:
                 return level[name]

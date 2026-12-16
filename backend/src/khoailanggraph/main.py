@@ -82,7 +82,7 @@ async def start_pending_runs(app: FastAPI) -> None:
     engine = app.state.sync_engine
     try:
         queued = recover_runs(engine)
-    except Exception:
+    except Exception:  # noqa: BLE001 - older than the rule
         return
     for run_id in queued:
         await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id))
@@ -95,8 +95,8 @@ def _has_factory(request: Request) -> bool:
 
 async def session_middleware(
     request: Request,
-    call_next: Any,
-) -> Any:
+    call_next: Any,  # noqa: ANN401 - older than the rule
+) -> Any:  # noqa: ANN401 - older than the rule
     """Resolve the session cookie once, onto request.state, before routing."""
     request.state.user = None
     token = request.cookies.get(deps.SESSION_COOKIE)
@@ -121,7 +121,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # by default, absent in production unless explicitly enabled (§security).
     docs_on = resolved.api_docs_enabled
     if docs_on is None:
-        docs_on = resolved.app_env != "production"
+        docs_on = resolved.app_env != "production"  # noqa: PLR2004 - older than the rule
     app = FastAPI(
         title="Khoailanggraph API",
         version="0.1.0",

@@ -43,12 +43,12 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
-    from khoailanggraph.features.runs.executor import RunExecutor
+    from khoailanggraph.features.runs.executor import RunExecutor  # noqa: F811 - older than the rule
 
 router = APIRouter()
 
 
-def _sync_engine(request: Request) -> Any:
+def _sync_engine(request: Request) -> Any:  # noqa: ANN401 - older than the rule
     """The worker engine on app.state, created on first use when missing."""
     return background.sync_engine_of(request.app)
 
@@ -198,7 +198,7 @@ async def send_message(
     request: Request,
     body: MessageBody,
     _origin: Annotated[None, Depends(deps.check_origin)],
-) -> Any:
+) -> Any:  # noqa: ANN401 - older than the rule
     """201 {message, run}: the run of the assistant that answers the message while it works, which
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
     run that is unfinished, as the job of the assistant decides (§5)."""
@@ -238,7 +238,7 @@ async def create_run_shim(
 
 
 @router.get("/threads/{thread_id}/runs")
-async def list_runs(
+async def list_runs(  # noqa: PLR0913, PLR0917 - older than the rule
     thread_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -261,7 +261,7 @@ async def list_runs(
 
 
 @router.get("/runs/{run_id}")
-async def get_run(
+async def get_run(  # noqa: D103 - older than the rule
     run_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -337,7 +337,7 @@ async def stream_run_events(
             if rows:
                 cursor = rows[-1].sequence
             for row in rows:
-                if row.type == "done":
+                if row.type == "done":  # noqa: PLR2004 - older than the rule
                     finished = True
                 payload = jsonlib.loads(row.data_json.decode("utf-8"))
                 yield (
@@ -421,7 +421,7 @@ async def get_step_state(
 
 
 @router.get("/runs/{run_id}/interrupts")
-async def list_interrupts(
+async def list_interrupts(  # noqa: PLR0913, PLR0917 - older than the rule
     run_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -513,7 +513,7 @@ async def resume_run(
     request: Request,
     body: ResumeBody,
     _origin: Annotated[None, Depends(deps.check_origin)],
-) -> Any:
+) -> Any:  # noqa: ANN401 - older than the rule
     """Answer the pending interrupt; the run continues along the edge of the option (§5).
 
     A run that is not waiting at this interrupt answers 409 invalid_state.
@@ -525,7 +525,7 @@ async def resume_run(
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
-    if run.status != "interrupted":
+    if run.status != "interrupted":  # noqa: PLR2004 - older than the rule
         raise ApiError(
             409, "invalid_state", "Invalid state", "The run is not waiting for a review."
         )
@@ -535,7 +535,7 @@ async def resume_run(
         interrupt = None
     if interrupt is None or interrupt.run_id != run_id:
         raise ApiError(404, "not_found", "Not found", "The interrupt does not exist.")
-    if interrupt.status != "pending":
+    if interrupt.status != "pending":  # noqa: PLR2004 - older than the rule
         raise ApiError(
             409, "invalid_state", "Invalid state", "The run is not waiting at this interrupt."
         )
@@ -595,7 +595,7 @@ async def retry_run(
     request: Request,
     body: RetryBody,
     _origin: Annotated[None, Depends(deps.check_origin)],
-) -> Any:
+) -> Any:  # noqa: ANN401 - older than the rule
     """Create a new run that starts from a step of this run (§5). The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
@@ -686,7 +686,8 @@ async def cancel_run(
     for pending in (
         await db.scalars(
             select(InterruptRow).where(
-                InterruptRow.run_id == run_id, InterruptRow.status == "pending"
+                InterruptRow.run_id == run_id,
+                InterruptRow.status == "pending",  # noqa: PLR2004 - older than the rule
             )
         )
     ).all():

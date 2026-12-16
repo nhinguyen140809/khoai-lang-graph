@@ -6,14 +6,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
 
 # The six fields of the settings the client sends and reads (mock parity).
 Theme = Literal["light", "dark", "system"]
 Language = Literal["en", "vi"]
 
 
-class Me(BaseModel):
+class Me(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     id: str
@@ -29,7 +29,7 @@ class Me(BaseModel):
     updated_at: IsoDatetime
 
 
-class RegisterBody(BaseModel):
+class RegisterBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
@@ -37,14 +37,14 @@ class RegisterBody(BaseModel):
     display_name: str = Field(min_length=1)
 
 
-class LoginBody(BaseModel):
+class LoginBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     email: str
     password: str
 
 
-class PatchMeBody(BaseModel):
+class PatchMeBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = None
@@ -62,7 +62,7 @@ class RunDefaultsShape(BaseModel):
     parameters: dict[str, object] | None = None
 
 
-class UserSettings(BaseModel):
+class UserSettings(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     user_id: str

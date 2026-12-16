@@ -165,9 +165,9 @@ async def update_thread(
     whitespace and cannot be set back to null."""
     given = body.model_fields_set
     problems: list[dict[str, str]] = []
-    if "title" in given and (body.title is None or not body.title.strip()):
+    if "title" in given and (body.title is None or not body.title.strip()):  # noqa: PLR2004 - older than the rule
         problems.append({"field": "title", "message": "Enter a title."})
-    if "status" in given and body.status is None:
+    if "status" in given and body.status is None:  # noqa: PLR2004 - older than the rule
         problems.append({"field": "status", "message": "Choose active or archived."})
     if problems:
         raise ApiError(
@@ -177,9 +177,9 @@ async def update_thread(
             "The body has fields that are not valid.",
             errors=problems,
         )
-    if "title" in given and body.title is not None:
+    if "title" in given and body.title is not None:  # noqa: PLR2004 - older than the rule
         row.title = body.title.strip()
-    if "status" in given and body.status is not None:
+    if "status" in given and body.status is not None:  # noqa: PLR2004 - older than the rule
         row.status = body.status
     row.updated_at = utcnow()
     await session.flush()

@@ -33,7 +33,7 @@ def _current_schema_version(context: DefaultExecutionContext) -> int:
     return schema_version(str(parameters["kind"]))
 
 
-class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
+class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifacts"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -55,7 +55,7 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
+class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_items"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -80,7 +80,7 @@ class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class ArtifactRevisionRow(ChangedOriginMixin, Base):
+class ArtifactRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_revisions"
 
     artifact_id: Mapped[uuid.UUID] = mapped_column(
@@ -95,7 +95,7 @@ class ArtifactRevisionRow(ChangedOriginMixin, Base):
     )
 
 
-class ItemRevisionRow(ChangedOriginMixin, Base):
+class ItemRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "item_revisions"
 
     item_id: Mapped[uuid.UUID] = mapped_column(
@@ -109,7 +109,7 @@ class ItemRevisionRow(ChangedOriginMixin, Base):
     )
 
 
-class TraceLinkRow(Base):
+class TraceLinkRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "trace_links"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)

@@ -62,10 +62,10 @@ class NoteStream:
         index = self._scan_from or 0
         while index < len(text):
             char = text[index]
-            if char == "]":
+            if char == "]":  # noqa: PLR2004 - older than the rule
                 self._done = True
                 break
-            if char != "{":
+            if char != "{":  # noqa: PLR2004 - older than the rule
                 index += 1
                 continue
             end = _end_of_object(text, index)
@@ -93,15 +93,15 @@ def _end_of_object(text: str, start: int) -> int | None:
         if in_string:
             if escaped:
                 escaped = False
-            elif char == "\\":
+            elif char == "\\":  # noqa: PLR2004 - older than the rule
                 escaped = True
-            elif char == '"':
+            elif char == '"':  # noqa: PLR2004 - older than the rule
                 in_string = False
-        elif char == '"':
+        elif char == '"':  # noqa: PLR2004 - older than the rule
             in_string = True
-        elif char in "{[":
+        elif char in "{[":  # noqa: PLR2004 - older than the rule
             depth += 1
-        elif char in "}]":
+        elif char in "}]":  # noqa: PLR2004 - older than the rule
             depth -= 1
             if depth == 0:
                 return index

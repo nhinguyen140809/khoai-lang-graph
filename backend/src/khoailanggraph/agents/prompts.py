@@ -122,7 +122,7 @@ def strip_comments(text: str) -> str:
 def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
     """Ingest and validate one prompt file of one graph."""
     raw = strip_comments(read_prompt(graph_package, role, version))
-    if not raw.startswith("---\n") or "\n---\n" not in raw[4:]:
+    if not raw.startswith("---\n") or "\n---\n" not in raw[4:]:  # noqa: PLR2004 - older than the rule
         msg = f"prompt for '{role}' v{version} must start with a YAML front-matter block"
         raise ValueError(msg)
 
@@ -130,7 +130,7 @@ def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
     meta_raw = safe_load(front_matter_text)
     if not isinstance(meta_raw, dict):
         msg = f"prompt for '{role}' v{version} must hold a mapping in its front matter"
-        raise ValueError(msg)
+        raise ValueError(msg)  # noqa: TRY004 - older than the rule
     front: dict[str, object] = dict(meta_raw)
 
     declared_role = str(front.get("role", ""))
@@ -146,7 +146,7 @@ def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
         PromptInput.model_validate(item)
         for item in cast("list[dict[str, object]]", front.get("inputs", []))
     ]
-    if "output" not in front:
+    if "output" not in front:  # noqa: PLR2004 - older than the rule
         msg = f"prompt for '{role}' v{version} must name its output model"
         raise ValueError(msg)
 
@@ -170,7 +170,7 @@ def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
 
 
 def _split_sections(markdown: str) -> dict[str, str]:
-    if "# System" not in markdown or "# User" not in markdown:
+    if "# System" not in markdown or "# User" not in markdown:  # noqa: PLR2004 - older than the rule
         msg = "prompt must contain one # System part and one # User part"
         raise ValueError(msg)
     system, _, user = markdown.partition("# User")

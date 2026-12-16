@@ -46,7 +46,7 @@ def test_confidence_policy_auto() -> None:
         latency_ms=0.1,
     )
     spec = DecisionSpec(name="stop", kind="noul", default=False)
-    applied = apply_confidence_policy(result, spec, False, policy)
+    applied = apply_confidence_policy(result, spec, False, policy)  # noqa: FBT003 - older than the rule
     assert applied.action == "auto"
     assert applied.chosen is True
     assert applied.needs_human is False

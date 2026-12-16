@@ -81,7 +81,7 @@ def make_checkpoint(
             for record in records
         ]
         if node_id in cfg.review_checkpoints:
-            if spec.get("purpose") == "ask":
+            if spec.get("purpose") == "ask":  # noqa: PLR2004 - older than the rule
                 questions = _questions_to_ask(spec, state)
                 if not questions:
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
