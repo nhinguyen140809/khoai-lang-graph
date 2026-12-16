@@ -3,13 +3,15 @@ the links that agents write."""
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
+from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -84,3 +86,40 @@ async def test_every_link_an_agent_writes_names_its_step(client: AsyncClient, ap
         ).all()
     assert links
     assert [link.id for link in links if link.created_by_step_id is None] == []
+
+
+async def test_the_same_words_written_again_are_no_new_version(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    """An agent that writes an item again with the words it already holds changes nothing: no new
+    version of the item or of its document, so what a review approved stays approved."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, []))["run"]
+    assert run["status"] == "succeeded"
+    engine = app.state.sync_engine
+
+    with make_sync_session_factory(engine)() as session:
+        item = session.scalars(
+            select(ArtifactItemRow).where(
+                ArtifactItemRow.kind == "spec_requirement", ArtifactItemRow.deleted_at.is_(None)
+            )
+        ).first()
+        assert item is not None
+        artifact = session.get(ArtifactRow, item.artifact_id)
+        assert artifact is not None
+        before = (item.version, artifact.version)
+        sink = SqlArtifactSink(engine)
+        sink.bind(session)
+
+        ref = sink.update_item_content(
+            str(item.id),
+            json.loads(item.content_json or b"{}"),
+            reason="rework",
+            by_user=False,
+            expected_version=item.version,
+        )
+
+        session.refresh(item)
+        session.refresh(artifact)
+        assert (item.version, artifact.version) == before
+        assert ref["version"] == before[0]

@@ -699,7 +699,15 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         if expected_version is not None and entry.version != expected_version:
             msg = f"{entry.key} is at version {entry.version}, not {expected_version}"
             raise StaleItemError(msg)
-        merged = {**_loads(entry.content_json), **content}
+        current = _loads(entry.content_json)
+        merged = {**current, **content}
+        if merged == current:
+            return ItemRef(
+                item_id=str(entry.id),
+                kind=str(entry.kind),
+                key=str(entry.key),
+                version=entry.version,
+            )
         self._raise(
             domain_rules.validate_content(str(entry.kind), merged, value_lists=wf.value_lists())
         )

@@ -6,7 +6,7 @@ MODULE_LINES: dict[str, int] = {
     "agents.requirements_engineering.outputs": 799,
     "features.artifacts.editing": 482,
     "features.artifacts.router": 599,
-    "features.artifacts.service": 1567,
+    "features.artifacts.service": 1575,
     "features.assistant.service": 503,
     "features.assistant.tools.reads": 469,
     "features.runs.executor": 1093,

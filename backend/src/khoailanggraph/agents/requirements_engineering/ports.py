@@ -181,7 +181,8 @@ class ArtifactSink(Protocol):
         `reason` is the change reason of the revision (`user_edit` for a person, `rework` for a
         node), and `by_user` decides who the rewrite is credited to. `expected_version` is the
         version the caller read: when the stored version differs, the write raises `StaleItemError`
-        and the caller reads the item again.
+        and the caller reads the item again. Content equal to what the item holds changes nothing
+        and returns the item at its current version.
         """
         ...
 
