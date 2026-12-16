@@ -182,8 +182,8 @@ One review panel serves every checkpoint, built from the pending interrupt:
 - The `prompt`, and links to the artifacts under review at the version shown.
 - One button per option, with its `label`. A text box for feedback appears when the chosen option requires it.
 - One input per question, chosen by `type`: radio buttons for `single_select`, check boxes for `multi_select` (within `min_selected` and `max_selected`), a text area for `free_text`, a number input for `number`. The `default_answer` of each question is filled in, so the user changes only what differs. A choice that requires text shows a text box when it is chosen, and a required question must be answered before the panel can be sent.
-- When `allow_edits` is true, the items of the artifacts under review can be edited before answering; the edited items are sent as `modified_items`.
-- Answering sends `option`, `feedback`, `answers` and `modified_items` to the resume endpoint.
+- The items under review are read-only; the user asks for a change in words, in the feedback of an option, in the option "Something else", in a message or in a comment.
+- Answering sends `option`, `feedback` and `answers` to the resume endpoint.
 - Interrupts resolved at once with the defaults are listed in the history of the run, with the answers taken, but open no panel.
 - An answered interrupt gives its `decision`, so the history says which option was taken, by the user or by default.
 
@@ -202,14 +202,13 @@ Items can be edited before answering.
 Feedback  ______________________________________   (after a reject option; required)
 ```
 
-The user corrects `AR-007` with `PATCH /items/d3f9...` and `If-Match: 1`, which stores version 2, then chooses "Reject and re-interview" and writes feedback. The panel sends:
+The user chooses "Reject and re-interview" and writes feedback. The panel sends:
 
 ```json
 {
   "interrupt_id": "7b0c...",
   "option": "reject_reinterview",
-  "feedback": "Ask the student and the admin whether a layered design works for both.",
-  "modified_items": [{ "item_id": "d3f9...", "version": 2 }]
+  "feedback": "Ask the student and the admin whether a layered design works for both."
 }
 ```
 
@@ -284,7 +283,7 @@ The columns are `x-ui-list-fields`, with the key last, and "Search mentors", the
 | `fit_criterion` | Fit criterion | `textarea` | true | - |
 | `verification_method` | Verification method | `select` | false | `test`, `inspection`, `demonstration`, `analysis` |
 
-A nullable select offers an empty choice that stores `null`. Saving the form sends `PATCH /items/c41e...` with the changed `content` fields and `If-Match` set to the version shown.
+A nullable select offers an empty choice that stores `null`. In the code today, saving the form sends `PATCH /items/c41e...` with the changed `content` fields and `If-Match` set to the version shown. The design no longer has direct edits: issue #148 removes the form and the route, and the fields then show read-only.
 
 The inputs of the content fields live in `modules/workflow/entities/components/content-input/`, one row per widget in `ContentValueControl`; `ContentFieldInput` places each with its label and error inside the `FormProvider` of a form of `ContentFormValues` (the values sit under `content`, where the API names the problems of a field). A `readOnly` field shows its value without an input. The tags that take their values from another artifact (`x-value-from`) draw one checkbox per value; every other list of entries has Add and Remove, and an entry left empty is dropped on save.
 

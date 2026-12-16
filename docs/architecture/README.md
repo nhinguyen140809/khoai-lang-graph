@@ -94,31 +94,34 @@ The API application is one deployable unit (a modular monolith). This diagram sh
 
 ![Backend modules](diagrams/backend-modules.drawio.svg)
 
+This section describes the code as it is. The target structure (modules cut by function, each split into domain, application and infrastructure) is in [Target design](target-design.md), and the target of the agent harness with the migration plan is in [Agent harness](agent-harness/README.md). The diagram above predates both and shows the intended import directions of the current packages.
+
 | Module | Responsibility |
 |---|---|
-| `api/` | Mounts the feature routers under `/api/v1`; shared dependencies; maps domain errors to HTTP responses |
-| `features/` | One package per business feature: `auth`, `projects`, `threads`, `runs`, `artifacts`, `model_settings`. Each has a router, schemas, a service, a repository and models |
-| `agents/` | The workflow graph: state, nodes, prompts, the interfaces (ports) the graph needs from outside, and the versioned workflow definition (entry nodes, agent roles, stages, checkpoints with their options, artifact kinds and item kinds with their schema versions, link types, directive kinds, export templates, and the schemas of the run parameters and of the state), see [Workflow definitions](../workflow/README.md) |
-| `llm/` | The only place that creates chat models. Resolves an agent role to a provider and model, gives the rest of the code one format for messages, tool calls and token usage whatever the provider, and calls the usage guard around every model call: cost limits are checked before it and usage is recorded after it |
-| `tools/` | Tools that agents can call |
-| `integrations/` | Clients for external APIs other than LLM providers |
-| `platform/` | Database session, object storage client, background run executor |
+| `api/` | Mounts the feature routers under `/api/v1`; request dependencies (session, current user), idempotency, rate limit, the error format and the page envelope |
+| `features/` | One package per business feature: `me` (account, sessions, settings), `projects`, `threads`, `runs`, `artifacts`, `documents`, `exports`, `assistant`. Each has a router, schemas, a service and models. `runs/` also holds the run executor (`executor.py`, `background.py`), which walks the workflow graph and saves the state after each step |
+| `agents/` | The workflows: `requirements_engineering/` (graph, nodes, routing, state, prompts, output models, the ports the graph needs from outside, and the versioned definition) and `assistance/` (the definition and the prompt of the assistant), see [Workflow definitions](../workflow/README.md); `shared/` holds the definition schema, the catalogs and the common settings of the prompts |
+| `llm/` | The only place that creates chat models: resolves an agent role to a provider and model from `config/models.yaml`, and computes the usage and cost of a call from the tokens the provider reports. The cost limits are checked by the run executor before each call |
+| `tools/` | The web and paper search that the corpus builder uses |
+| `integrations/` | Empty |
+| `platform/` | Database engine and session, idempotency storage, the origin of an edit, serialization helpers |
 | `domain/` | Business rules that need no infrastructure: content schemas of the artifact kinds and item kinds, integrity rules of artifacts, items and trace links, key format, domain errors. Imports no other module |
-| `settings/` | Application settings and logging setup. Imported by every module except `domain/` |
-| `research/` | Separate package outside the backend: evaluation harness and experiments |
+| `settings/` | Application settings and logging setup |
+
+The evaluation harness (`research/`) is designed in [Experiments](experiments.md) and not built yet; `notebooks/` holds the notebooks of the demonstration and of a benchmark run.
 
 Reading the diagram: a solid arrow means "may import", and the dashed arrow means `tools/` imports only the port interfaces of `agents/`. `domain/` and `settings/` are imported by almost every module, so their arrows are not drawn; the exact rules are in the next list.
 
 Rules visible in the diagram:
 
 - `agents/` imports `llm/`, `tools/`, `domain/` and `settings/` only. It never imports `features/`, `api/` or the database session, so the workflow runs without the API.
-- `research/` uses the same `agents/`, `llm/` and `tools/` as the product. No agent code is duplicated.
+- `research/`, once built, uses the same `agents/`, `llm/` and `tools/` as the product, so no agent code is duplicated.
 - `domain/` imports no other module and does no input or output. Its models and rules are plain functions over data, so they are tested without a database, a model or the workflow runtime. The workflow uses its models as the output format of an agent, and the artifact feature uses the same models and rules to validate what is saved, so the two cannot disagree. The schemas are listed in [Content schemas](../schemas/README.md), the rules in [Data shape: integrity rules](../DATA_SHAPE.md#integrity-rules).
-- The workflow runtime is part of the application layer, not hidden behind an interface: `agents/` uses it directly for the graph, checkpoints and interrupts. Only the business rules are kept free of it.
-- `tools/` imports from `agents/` only the port interfaces. A feature supplies the implementation when a run starts.
-- A feature does not import another feature's internals; it calls the other feature's public service. This rule is not drawn.
+- The workflow runtime is part of the application layer, not hidden behind an interface: `agents/` uses LangGraph directly to build the graph (`graph.py`, `routing.py`). The pauses at the review points, the saved state and the retries are made by the run executor in `features/runs/`, not by the persistence of LangGraph (issue #131). Only the business rules are kept free of it.
+- `tools/` imports only `settings/`. The run executor hands the search to the workflow through the run config when a run starts.
+- A feature does not import another feature's internals; it calls the other feature's public service. This rule is not drawn and not checked automatically.
 
-The import rules are enforced as listed in [Contributing: Python](../../CONTRIBUTING.md#python-backend).
+The layer order, the purity of `domain/` and the independence of `agents/` from `api/` and `features/` are checked by the import-linter contracts in `backend/pyproject.toml`, which CI runs with `lint-imports`; the layer contract still lists 31 imports from `features/` into `api/` as exceptions. See also [backend Contributing: layout and dependency rules](../../backend/CONTRIBUTING.md#layout-and-dependency-rules).
 
 ## 5. Agent workflow
 
@@ -217,8 +220,8 @@ It is the storage form of [Data shape](../DATA_SHAPE.md): 36 tables in 5 groups.
 |---|---|
 | [`identity_and_settings`](diagrams/database/identity-and-settings.svg) | `users`, `auth_identities`, `sessions`, `user_settings`, `model_settings`, `provider_credentials` |
 | [`workspace`](diagrams/database/workspace.svg) | `projects`, `project_members`, `project_key_counters`, `source_documents`, `document_versions`, `document_chunks` |
-| [`conversation_and_execution`](diagrams/database/conversation-and-execution.svg) | `threads`, `messages`, `message_artifacts`, `message_items`, `runs`, `run_steps`, `run_events`, `interrupts`, `interrupt_artifacts`, `human_decisions`, `human_decision_items`, `directives`, `directive_items` |
-| [`artifacts_and_trace`](diagrams/database/artifacts-and-trace.svg) | `artifacts`, `artifact_items`, `artifact_revisions`, `item_revisions`, `item_embeddings`, `trace_links` |
+| [`conversation_and_execution`](diagrams/database/conversation-and-execution.svg) | `threads`, `messages`, `message_artifacts`, `message_items`, `runs`, `run_steps`, `run_events`, `interrupts`, `interrupt_artifacts`, `human_decisions`, `directives`, `directive_items` |
+| [`artifacts_and_trace`](diagrams/database/artifacts-and-trace.svg) | `artifacts`, `artifact_items`, `artifact_revisions`, `item_revisions`, `artifact_revision_inputs`, `item_revision_inputs`, `item_embeddings`, `trace_links` |
 | [`supporting`](diagrams/database/supporting.svg) | `exports`, `export_artifacts`, `comments`, `activity_events`, `notifications`, `idempotency_keys` |
 
 ![Database overview](diagrams/database/overview.svg)
@@ -290,7 +293,7 @@ The agent runtime and a graph database are unrelated despite the name: the runti
 - **Keys come from a counter table.** `project_key_counters` holds the last number used per project and prefix, so a number is never reused.
 - **Two levels, two tables.** An artifact (persona catalog, requirements analysis, requirement specification, product backlog, interview transcript, validation report, elicitation plan) is a row of `artifacts`. Each entry inside it is a row of `artifact_items` that points at the artifact through `artifact_id`. Items nest through `parent_item_id`, so sections can contain sections and items, ordered by `position` among siblings; the subtree of an item is read with a recursive query. Items are not copied into the artifact's `content`, and ordering needs no JSON expression. A revision of an artifact stores the versions of its items, which gives the state of the whole artifact at any earlier point.
 - **Only items are traced.** Trace links connect items, so the graph has one node table. An artifact is reached from an item through `artifact_id`.
-- **Lists of references from execution records are join tables**: to artifacts (`interrupt_artifacts`, `message_artifacts`, `export_artifacts`) and to items (`human_decision_items`, `message_items`, `directive_items`). A join table that holds items of different roles says so in a `role` column instead of one table per role.
+- **Lists of references from execution records are join tables**: to artifacts (`interrupt_artifacts`, `message_artifacts`, `export_artifacts`) to items (`message_items`, `directive_items`), and from a version to the inputs of the user that caused it (`artifact_revision_inputs`, `item_revision_inputs`). A join table that holds items of different roles says so in a `role` column instead of one table per role.
 - **Not in the schema:** the workflow checkpoint tables, which the agent runtime creates and owns, keyed by `threads.id`; the model catalog, which is server configuration; `item_counts`, which is derived.
 
 ## 8. Not covered here

@@ -67,6 +67,7 @@ All endpoints live under `/api/v1`. A breaking change goes to `/api/v2`. Adding 
 |---|---|
 | Body format | JSON, `snake_case` field names, UTF-8 |
 | Ids | UUID strings in paths and bodies. Items also expose `key`, for display only; paths always use `id` |
+| Naming items | A response that refers to an item gives an `ItemRef` with `kind` and `title`, never a key alone or a list of keys. Text that agents write for the user comes with `mentions`, the ItemRefs of the keys cited in it, so that a client names each item by its kind and title. See [Data shape: naming an item to the user](DATA_SHAPE.md#identifiers) |
 | Timestamps | ISO 8601 in UTC, for example `2026-10-02T08:30:00Z` |
 | Null | An optional field with no value is present with `null`, not omitted |
 | Enums | Lower-case strings with the exact values in [Data shape](DATA_SHAPE.md) |
@@ -147,7 +148,7 @@ has answered.
 
 ### Concurrent edits
 
-An artifact and an item each carry `version`. An update sends the version it was based on in the `If-Match` header; the server answers `409 version_conflict` when the stored version differs. This covers the user editing an item in two tabs and the user editing while an agent rewrites it.
+An artifact and an item each carry `version`. A restore or a deletion sends the version it was based on in the `If-Match` header; the server answers `409 version_conflict` when the stored version differs. A step of a run checks the version it read in the same way before it writes. This covers a restore sent from two tabs and a restore that races a step.
 
 ### Idempotency
 
@@ -209,12 +210,10 @@ The budget is checked before every LLM call, not only when the run starts. A cli
 │       └── /trace
 ├── /items
 │   └── /{item_id}
-│       ├── /move
 │       ├── /revisions
 │       ├── /restore
 │       └── /trace
 ├── /documents/{document_id}
-├── /trace-links/{link_id}
 └── /exports/{export_id}
 ```
 
@@ -425,7 +424,7 @@ Response `201`:
 | `GET /threads/{thread_id}/runs` | Runs of a thread; ordered by `created_at` descending. `?workflow=` lists only the runs of the workflow it names, such as `requirements_engineering` for the work of the project and `assistance` for the runs that answered one message | MVP |
 | `POST /threads/{thread_id}/runs` | **Compatibility shim**, not part of this contract: body `{ "input": "..." }`, answer `{ "run_id": "..." }`. It starts a run from the text exactly as `POST /threads/{thread_id}/messages` does, for a client that still speaks the older wire. New clients use the messages endpoint | — |
 | `GET /runs/{run_id}` | Number in the thread, status, stage, iteration, step count, usage, error, `workflow_name`, `workflow_version`, `last_event_id`. The status transitions are listed in [Runtime: lifecycle](architecture/runtime.md#3-lifecycle) | MVP |
-| `GET /runs/{run_id}/steps` | Run steps; ordered by `sequence`. A step also carries its `notes` ([StepNote](DATA_SHAPE.md#stepnote-later)) | MVP |
+| `GET /runs/{run_id}/steps` | Run steps; ordered by `sequence`. A step also carries its `notes` ([StepNote](DATA_SHAPE.md#stepnote-mvp)) and its `journal` ([StepJournal](DATA_SHAPE.md#stepjournal-mvp)) | MVP |
 | `GET /runs/{run_id}/state` | The current workflow state of the run, see [workflow state](#workflow-state) | MVP |
 | `GET /runs/{run_id}/steps/{step_id}/state` | The workflow state saved after that step; the starting point of a retry from the next step | MVP |
 | `GET /runs/{run_id}/stream` | Event stream, see [section 6](#6-run-event-stream) | MVP |
@@ -566,7 +565,6 @@ The pending interrupt, `GET /runs/5f2d.../interrupts?status=pending`. The `inter
         { "key": "reject_reinterview", "label": "Reject and re-interview", "requires_feedback": true, "approves": false, "is_default": false }
       ],
       "questions": [],
-      "allow_edits": true,
       "review_artifacts": [
         { "artifact_id": "b210...", "kind": "requirements_analysis", "title": "Requirements analysis", "version": 4 }
       ],
@@ -593,7 +591,6 @@ A resolved interrupt gives its `decision`, the [HumanDecision](DATA_SHAPE.md#hum
     { "key": "approve", "label": "Approve the interviewees", "requires_feedback": false, "approves": true, "is_default": true }
   ],
   "questions": [],
-  "allow_edits": true,
   "review_artifacts": [
     { "artifact_id": "b1e0...", "kind": "persona_catalog", "title": "Interviewees", "version": 1 }
   ],
@@ -617,12 +614,11 @@ Resume body:
   "interrupt_id": "7b0c...",
   "option": "reject_reinterview",
   "feedback": "Ask the student and the admin whether a layered design works for both.",
-  "answers": {},
-  "modified_items": [{ "item_id": "d3f9...", "version": 2 }]
+  "answers": {}
 }
 ```
 
-This answers the pending interrupt above: the user corrected the analyzed requirement `AR-007` (`d3f9...`) before answering.
+This answers the pending interrupt above: the user asks in words for new interviews, and the analyst reads the feedback when it writes the analysis again.
 
 Resume rules:
 
@@ -631,9 +627,8 @@ Resume rules:
 - `feedback` is required when the chosen option requires it.
 - `answers` has one entry per answered question, by question key, in the shape of `Answer` in the [data shape](DATA_SHAPE.md#humandecision-mvp). Every required question is answered, every choice is a choice of its question, and `text` is present when a chosen choice requires it; otherwise `422 validation_failed` with the question key in the field path.
 - The option `other`, "Something else", asks for `feedback`; the run records it as a message of the user, which the intent router reads, and continues at the step that the router chooses. It creates no rework directive of its own.
-- `modified_items` is accepted only when the interrupt allows edits.
 - When the chosen option approves, the artifacts under review and their items that are still `draft` become `approved`, each as a new version with `change_reason` `reviewed`.
-- When the chosen option does not approve, nothing is approved: the items listed in `modified_items` keep the versions the user saved, and the agents read them together with `feedback` before they write again.
+- When the chosen option does not approve, nothing is approved: the agents read `feedback` and the answers before they write again, and every version they write records the decision in `inputs`.
 - The server stores a human decision, marks the interrupt resolved, gives the decision as `decision` of the interrupt, and continues the run. The response is `202` with the run.
 
 An interrupt can ask several questions of different types and is answered at once. The checkpoints of definition version 1 ask none of their own. The questions of the agent and the review of documents are separate interrupts, told apart by `purpose`. A `review` holds the documents and its options and no question of the agent. An `ask` holds up to three questions that the agent chose, each with `source` `agent`, a default that is the agent's own assumption and, for a selection, a last choice `other` that asks for text; it has no option and no document under review (the answer has no `option`), and it is not created at all when the agent has no question. The agent proposes choices for a question, so that the user picks and types only when the proposal is not right. A question of the agent is not required: leaving it alone accepts its default, and the agents after the checkpoint read the answers as part of their instruction. The same node words the `prompt` for the case and may suggest the feedback of an option (`suggested_feedback`). The example comes from a checkpoint that clarifies the intent of a project, see [Runtime: open points](architecture/runtime.md#8-open-points):
@@ -689,8 +684,7 @@ The answers in the resume body; the user picked "Someone else", so the text expl
     "users": { "choice_keys": ["students", "other"], "text": "Alumni who want to mentor", "number": null },
     "payments": { "choice_keys": ["no"], "text": null, "number": null },
     "sessions_per_week": { "choice_keys": [], "text": null, "number": 3 }
-  },
-  "modified_items": []
+  }
 }
 ```
 - Resume on an interrupt that is already resolved answers `409 invalid_state`.
@@ -833,19 +827,14 @@ Kinds and their schemas, `GET /artifact-kinds`. The display name of a kind is th
 | `GET /content-schemas/{kind}/{schema_version}` | The content schema of one artifact kind or item kind at one version; a kind name is unique across both levels. Used to show an artifact or an item stored with an older version. Never changes, so it carries the same `Cache-Control` as a definition version | MVP |
 | `GET /projects/{project_id}/artifacts` | Artifacts of a project; filters `kind`, `review_status`; ordered by the stage that produces the kind | MVP |
 | `GET /artifacts/{artifact_id}` | One artifact; `?version=` reads any version, also of a deleted artifact, which answers `404` without `?version=` | MVP |
-| `PATCH /artifacts/{artifact_id}` | Change `title`, `summary`, `content` or `review_status`; requires `If-Match` | MVP |
-| `GET /artifacts/{artifact_id}/revisions` | Version history of the artifact; ordered by `version` descending. Each entry has `version`, `change_reason`, `changed_by`, `created_at` and `content`, the content of the artifact at that version | MVP |
-| `POST /artifacts/{artifact_id}/restore` | Make an old version of the artifact and of its items current again; body `version`. Creates new versions and answers the artifact | MVP |
+| `GET /artifacts/{artifact_id}/revisions` | Version history of the artifact; ordered by `version` descending. Each entry has `version`, `change_reason`, `changed_by`, `inputs` (the review decisions, messages and comments that caused the version), `created_at` and `content`, the content of the artifact at that version | MVP |
+| `POST /artifacts/{artifact_id}/restore` | Make an old version of the artifact and of its items current again, with the links the items had at that version; body `version`; requires `If-Match`. Allowed only while no step runs in the project. Creates new versions and answers the artifact | MVP |
 | `GET /artifacts/{artifact_id}/items` | Items of the artifact in outline order (a section, then what it contains); each item carries `outline_number` and `depth`. `?shape=tree` nests children under their parent instead. Filters `kind`, `review_status`, `parent_item_id`. `?version=` gives the items as they were at that version of the artifact | MVP |
-| `POST /artifacts/{artifact_id}/items` | Create an item or a section by hand; body `kind`, `content`, optional `parent_item_id`. The server assigns the key and puts the item last under its parent. Answers `201` with the item | MVP |
-| `POST /artifacts/{artifact_id}/items/reorder` | Change the order of the items under one parent; body `parent_item_id` (null for the top level) and `ids`, every item under that parent once in the new order, otherwise `422 validation_failed`. Answers `204` | MVP |
-| `POST /items/{item_id}/move` | Move an item, with everything inside it, under another parent of the same artifact; body `parent_item_id`, `position`. A move that breaks a tree rule answers `422 validation_failed`. Answers the moved item | MVP |
 | `GET /projects/{project_id}/items` | Items across all artifacts of a project; filters `kind`, `review_status`, `run_id` (created or changed by that run), `q` (text search in key and content); ordered by `key` | MVP |
 | `GET /items/{item_id}` | One item; `?version=` reads any version, also of a deleted item, which answers `404` without `?version=` | MVP |
-| `PATCH /items/{item_id}` | Change `content` fields or `review_status`; requires `If-Match` | MVP |
-| `DELETE /items/{item_id}` | Soft delete: the item gets a new version with change reason `deleted` and is left out of lists; its versions stay readable with `?version=`, and trace links to it stay readable. Deleting a section that still contains items answers `409 invalid_state`. Answers `204` | MVP |
+| `DELETE /items/{item_id}` | Allowed only while no step runs in the project, after the client has shown what depends on the item (`GET /items/{item_id}/trace?direction=forward`) and the user has confirmed; requires `If-Match`. Soft delete: the item gets a new version with change reason `deleted` and is left out of lists; its versions stay readable with `?version=`, and trace links to it stay readable. Deleting a section that still contains items answers `409 invalid_state`. Answers `204` | MVP |
 | `GET /items/{item_id}/revisions` | Version history of the item; ordered by `version` descending. Each entry has the fields of an entry of the history of an artifact | MVP |
-| `POST /items/{item_id}/restore` | Make an old version current again; body `version`. Creates a new version and answers the item; it also brings back an item that was deleted | MVP |
+| `POST /items/{item_id}/restore` | Make an old version current again, with the links the item had at that version; body `version`; requires `If-Match`. Allowed only while no step runs in the project. Creates a new version and answers the item; it also brings back an item that was deleted | MVP |
 
 Artifacts are created by the workflow, one per kind as listed in the data shape; there is no endpoint to create or delete one by hand.
 
@@ -854,11 +843,9 @@ Content rules:
 - `content` is validated against the content schema of the kind. A failure answers `422 validation_failed` with the field paths.
 - A field marked `x-value-from` in its schema takes only values from the named artifact of the project, for example the stakeholder type of a persona from the stakeholder types of the elicitation plan; another value answers `422 validation_failed`. The schemas served by `GET /artifact-kinds` keep the keyword, and the client reads the allowed values from that artifact.
 - `content` never holds the id of an item. Relations between items are created through the trace link endpoints.
-- The client renders and edits an artifact and its items from the schemas returned by `GET /artifact-kinds`, and an artifact or item stored with an older schema version from `GET /content-schemas/{kind}/{schema_version}`, so a field added to a schema appears in the client with no client change. A kind can still have its own component where a generic form is not enough, for example a persona card or an interview transcript.
+- The client renders an artifact and its items from the schemas returned by `GET /artifact-kinds`, and an artifact or item stored with an older schema version from `GET /content-schemas/{kind}/{schema_version}`, so a field added to a schema appears in the client with no client change. A kind can still have its own component where a generic form is not enough, for example a persona card or an interview transcript.
 
-Editing rule: the user changes an artifact or its items only while the run of the project waits for a review that takes changes: the run is `interrupted`, and its pending interrupt has `allow_edits: true` and lists the artifact in `review_artifacts`. Every other change (`PATCH`, create, delete, move, reorder and restore) answers `409 invalid_state`: while a run is `running`, while the pending interrupt does not allow edits or does not list the artifact, and when the thread has no active run.
-
-The same rule holds for a trace link that the user creates or removes, by the artifact of its source item: a link is a statement about its source ("REQ-001 Based on AR-001"), so it changes only while the document of the source takes changes. The target is not changed by the link and is not checked. Outside that state, `POST /projects/{project_id}/trace-links` and `DELETE /trace-links/{link_id}` answer `409 invalid_state`. A link that an agent writes during a run is not a change of the user and is not checked against this rule.
+Change rule: the results change only through the inputs of the user, which are a decision at a review, a message and a comment. No endpoint writes the content of an artifact, of an item or of a trace link; the user asks in words, and the step that acts on the input makes the change and records the input in `inputs` of each version it writes, see [Data shape: changes come from inputs of the user](DATA_SHAPE.md#changes-come-from-inputs-of-the-user). The user acts on stored items only by a restore and by a deletion, both only while no step runs in the project: a request sent while a run of the project is `queued` or `running` answers `409 invalid_state`.
 
 ### Traceability
 
@@ -867,8 +854,6 @@ The same rule holds for a trace link that the user creates or removes, by the ar
 | `GET /items/{item_id}/trace` | The chain of one item; `?direction=` with one of `backward`, `forward`, `both` (default `both`): `backward` follows the links from their source to their target (where the item came from), `forward` from their target to their source (what was built from it), and `both` gives the two walks together. Each walk keeps its direction from the item to the end: it never follows a link the other way, so `both` does not reach the other items built from the same source (the siblings of the item), which their own trace shows; `?depth=` (default 5). Returns `items` and `links`, see [Trace body](#trace-body) | MVP |
 | `GET /artifacts/{artifact_id}/trace` | The chains of all the items of one artifact, from the interview to the backlog, in one answer; same `?direction=` and `?depth=`, with `depth` defaulting to no limit. Returns `items` and `links`, see [Trace body](#trace-body) | MVP |
 | `GET /projects/{project_id}/trace-links` | Current links, without the removed ones; filters `link_type`, `source_item_id`, `target_item_id` | MVP |
-| `POST /projects/{project_id}/trace-links` | Create a link by hand; body `source_item_id`, `target_item_id`, `link_type`, `note`, `source_quote`, `target_quote` (both optional). The pair of item kinds must be allowed for the link type, a link type that is `agent_only` in the workflow definition answers `422 validation_failed` at `link_type`, and the quotes must follow the [quote rules](#quote-rules), otherwise `422 validation_failed` | MVP |
-| `DELETE /trace-links/{link_id}` | Remove a link. The link keeps its row with `deleted_at` set, so the links of an earlier step can be shown again; lists and trace views leave it out | MVP |
 | `GET /projects/{project_id}/traceability/matrix` | Rows of `derived_from` chains from backlog item down to raw requirement, see [Matrix body](#matrix-body) | MVP |
 | `GET /projects/{project_id}/traceability/coverage` | Lists: requirements with no backlog item, requirements with no source, items that need review after a source changed, see [Coverage body](#coverage-body) | MVP |
 
@@ -1090,7 +1075,7 @@ data: {"node":"checkpoint_analysis","step_id":"e9d2...","agent_role":null,"stage
 
 id: 246
 event: interrupt
-data: {"node":"checkpoint_analysis","step_id":"e9d2...","payload":{"interrupt_id":"7b0c...","prompt":"Review the requirements analysis. Accept it, or reject it with feedback.","options":[{"key":"accept","label":"Accept","requires_feedback":false,"approves":true,"is_default":true}],"questions":[],"allow_edits":true,"review_artifacts":[{"artifact_id":"b210...","kind":"requirements_analysis","title":"Requirements analysis","version":4}]}}
+data: {"node":"checkpoint_analysis","step_id":"e9d2...","payload":{"interrupt_id":"7b0c...","prompt":"Review the requirements analysis. Accept it, or reject it with feedback.","options":[{"key":"accept","label":"Accept","requires_feedback":false,"approves":true,"is_default":true}],"questions":[],"review_artifacts":[{"artifact_id":"b210...","kind":"requirements_analysis","title":"Requirements analysis","version":4}]}}
 
 : ping
 ```
@@ -1112,7 +1097,7 @@ The type names are the ones defined in [Planning: agent run lifecycle](PLANNING.
 | `message_delivered` | A pending user message was taken in by a step | - | `message_id`, `step_id`, `node` |
 | `project_named` | The run named its project, which was created without a name | - | `step_id`, `project_id`, `name` |
 | `step_note` | A step wrote a short note to the user while it worked | - | `step_id`, `kind` (`doing`, `finding`, `tool` or `thinking`), `tool` (only with kind `tool`), `text` (Markdown) |
-| `interrupt` | The run paused for input. Not sent for an interrupt resolved at once with the defaults | `node`, `payload` | `step_id`; `payload` contains `interrupt_id`, `prompt`, `options`, `questions`, `allow_edits`, `review_artifacts` |
+| `interrupt` | The run paused for input. Not sent for an interrupt resolved at once with the defaults | `node`, `payload` | `step_id`; `payload` contains `interrupt_id`, `prompt`, `options`, `questions`, `review_artifacts` |
 | `error` | The run failed | `message` | `code`, one of the codes in [Runtime: failures](architecture/runtime.md#failures); `stage` |
 | `done` | The run ended | - | `status` with one of `succeeded`, `failed`, `cancelled` |
 
@@ -1157,8 +1142,7 @@ sequenceDiagram
     E->>A: workflow pauses, interrupt stored
     A-->>W: event interrupt {interrupt_id, prompt, options, questions, review_artifacts}
     W->>A: GET /artifacts/{id}/items for each artifact under review
-    W->>A: PATCH /items/{id} with If-Match (optional edits)
-    W->>A: POST /runs/{run_id}/resume {interrupt_id, option, feedback, answers, modified_items}
+    W->>A: POST /runs/{run_id}/resume {interrupt_id, option, feedback, answers}
     A->>E: continue the workflow with the decision
     A-->>W: 202
     A-->>W: events continue on the same stream
@@ -1210,14 +1194,14 @@ Decision: two requests.
 
 Decision: one generic set per level, matching the generic storage. The content schemas are served by `GET /artifact-kinds`, so the client reads the fields of a kind at run time instead of having them compiled in.
 
-### Carrying edits in the resume request
+### Changes asked in words instead of edits
 
 | Option | Advantage | Disadvantage |
 |---|---|---|
-| Edit through the item endpoints, resume lists ids and versions | One way to edit an item, with history and conflict detection, in or out of a review | Several requests before resume |
-| Resume body carries the edited items | One request | A second way to edit, without `If-Match`; a large body |
+| The user edits items and links through endpoints | Fast for a small correction | A version that no input explains; a step must reconcile edits it did not make; a second way to change content, outside the rules for agents |
+| The user asks in words at a review, in a message or in a comment, and a step makes the change (chosen) | Every version records the input that caused it; one write path, with the same rules for every change; the agents keep the trace and the `supersedes` chain whole | A small correction takes a step of a run |
 
-Decision: edit first, then resume with references.
+Decision: changes are asked in words. Restore and deletion stay endpoints, because they bring back or hide stored versions and write no new words.
 
 ### Messages sent during a run
 
@@ -1246,7 +1230,7 @@ Decision: the event log in the database now. Because events already pass through
 ## 9. Open points
 
 1. **CSRF method.** The `Origin` check is assumed. The alternative is a token in a custom header, which also protects when a browser omits `Origin`.
-2. **Editing during a run.** Artifacts and items are read-only while a run is `running`. The alternative is to allow edits and let the staleness rule of the data shape mark what must be regenerated.
+2. **Restore during a run.** A restore and a deletion are refused while a step runs. The alternative is to allow them and let the staleness rule of the data shape mark what must be made again.
 3. **Chat between runs.** A user message always starts a run of the whole workflow. Asking a question about the artifacts without running the workflow needs a second, lighter graph and a `mode` field on create run.
 4. **Token event retention.** Grouped token events are kept with the run. Deleting them after a run ends, while keeping the final message, makes the log smaller but removes word-by-word replay.
 5. **Reasoning text.** No event type carries the model's reasoning text. If the product shows it, a `thinking` type is added; the web app already ignores unknown types.
