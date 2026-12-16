@@ -152,7 +152,7 @@ async def _answer_one(app: FastAPI, session: AsyncSession, answer: Answer) -> No
     watcher = _RunWatcher(session, run, message)
     asked = assistant_service.Asked(project, thread, message.content, user)
     outcome = await assistant_service.decide(session, asked, watcher)
-    if outcome.decision.kind == "general":
+    if outcome.decision.kind != "workflow":
         await recorder.finish_answer(session, thread, run, outcome)
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.

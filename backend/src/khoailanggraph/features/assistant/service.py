@@ -27,6 +27,7 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS, FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
@@ -60,7 +61,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.assistance"
-ASSISTANT_PROMPT_VERSION = 2
+ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
 HISTORY_MESSAGES = 8
 HISTORY_LINE_LENGTH = 300
 
@@ -260,12 +261,38 @@ class Watcher(Protocol):
 async def _finish(
     session: AsyncSession, project: ProjectRow, decision: AssistantDecision | None
 ) -> AssistantDecision:
-    """The decision as it leaves: an answer needs words, and its commands this project's records."""
-    if decision is None or decision.kind == "workflow" or not decision.text.strip():
+    """The decision as it leaves, one path for each kind.
+
+    Only a message of kind `workflow`, or one that nothing was decided about, enters the workflow.
+    The other two kinds are answered here, with the words of the app when the model gave none. The
+    commands of an answer name records of this project, and a refusal opens nothing."""
+    if decision is None or decision.kind == "workflow":
         return _workflow()
-    return decision.model_copy(
-        update={"commands": await _kept_commands(session, project, decision)}
-    )
+    words = decision.text.strip() or FALLBACK_ANSWERS[decision.kind][project.output_language]
+    if decision.kind == "out_of_scope":
+        return AssistantDecision(kind=decision.kind, text=words)
+    commands = await _kept_commands(session, project, decision)
+    return decision.model_copy(update={"text": words, "commands": commands})
+
+
+async def _with_words(
+    decision: AssistantDecision | None, model: Any, messages: list[Any], handler: UsageHandler
+) -> AssistantDecision | None:
+    """The decision with words for the user: the model is asked once more when it gave none.
+
+    The kind that was decided stands whatever comes back, so a failure here never turns an answer
+    into a run of the workflow."""
+    if decision is None or decision.kind == "workflow" or decision.text.strip():
+        return decision
+    asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
+    try:
+        again = AssistantDecision.model_validate(
+            await _answered(AssistantDecision, model, asked, handler)
+        )
+    except Exception as exc:
+        logger.warning("assistant gave no words", error=f"{type(exc).__name__}: {str(exc)[:200]}")
+        return decision
+    return decision.model_copy(update={"text": again.text})
 
 
 async def _answered(raw: Any, model: Any, messages: list[Any], handler: UsageHandler) -> Any:
@@ -354,8 +381,8 @@ async def decide(
                 await _answered(AssistantStep, model, messages, handler)
             )
             if not step.tool_calls:
-                answered = await _finish(session, project, step.answer)
-                return _outcome(answered, work)
+                answer = await _with_words(step.answer, model, messages, handler)
+                return _outcome(await _finish(session, project, answer), work)
             # The calls of a step are independent, so one call of the model asked for all of them;
             # they run one after another on the session, and only the ones the limit still allows.
             room = reads_allowed - len(context.reads.calls)
@@ -369,9 +396,10 @@ async def decide(
                 results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
             messages.append(("human", "\n".join(results)))
         await _take_arrivals(watcher, messages, arrivals)
-        final = AssistantDecision.model_validate(
+        last = AssistantDecision.model_validate(
             await _answered(AssistantDecision, model, messages, handler)
         )
+        final = await _with_words(last, model, messages, handler)
     except Exception as exc:  # a provider that fails must not lose the message
         logger.warning(
             "assistant decision failed; the message goes to the workflow",

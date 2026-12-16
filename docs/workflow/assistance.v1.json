@@ -1,7 +1,7 @@
 {
   "name": "assistance",
   "version": 1,
-  "description": "How the app answers a message that is about the app or the project and not about the requirements work. One agent looks around the project (its documents, its items and the evidence behind them, its runs and settings) and around the workflow (what each of its steps does), reads what it needs of them, then answers in a few sentences and names the commands that the client may run, such as opening a document. A message about the work does not enter this workflow; it enters requirements engineering.",
+  "description": "How the app answers a message that is about the app or the project and not about the requirements work. One agent looks around the project (its documents, its items and the evidence behind them, its runs and settings) and around the workflow (what each of its steps does), reads what it needs of them, then answers in a few sentences and names the commands that the client may run, such as opening a document. A message about the work does not enter this workflow; it enters requirements engineering. A message that asks for something the app does not do is answered here with what the app does instead.",
   "entry": {
     "first_run": "assistant",
     "later_runs": "assistant",
@@ -12,7 +12,7 @@
       "key": "assistant",
       "label": "Assistant",
       "description": "Answers a question about the app or the project, looking around the project and the workflow first, and names the commands that the client may run.",
-      "prompt_version": 2
+      "prompt_version": 3
     }
   ],
   "stages": [

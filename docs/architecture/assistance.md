@@ -75,7 +75,8 @@ and one line in the registry.
 
 ## 4. A message, step by step
 
-1. The assistant reads the project and the message and decides `workflow` or `general`. It may
+1. The assistant reads the project and the message and decides `workflow`, `general` or
+   `out_of_scope`. It may
    read first: the reads that do not depend on each other are asked for in one step, and `max_reads`
    counts them all. A step is a call of the model.
 2. `workflow`: the message starts a run of `requirements_engineering` or waits in the run that
@@ -87,6 +88,17 @@ and one line in the registry.
    `run` is that run and `commands` are the UI commands for the client to run once, which are not
    kept. The words of the answer are the message of that run that the thread lists, and the response
    does not repeat them.
+4. `out_of_scope`: the message asks for something that the app does not do, as the common settings
+   list it (code, design, estimates, real people, outside systems, anything that concerns neither
+   the project nor the app). It is recorded as `general` is, with an answer that says what the app
+   does not do and why the request falls under it, and names the closest thing that it does. The
+   server drops every command of such an answer, so a refusal never opens anything, whatever the
+   model named.
+
+An answer of the last two kinds needs words. When the model gives none, it is asked once more for
+them, and after that the app answers with a sentence of its own; neither kind ever enters the
+workflow. A message enters it only as `workflow`, or when nothing was decided because the provider
+failed, so that the message is not lost.
 
 ## 5. The client
 

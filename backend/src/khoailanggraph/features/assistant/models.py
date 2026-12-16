@@ -35,7 +35,7 @@ class AssistantTurnRow(Base):
     thread_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )
-    # Which way the message went: "workflow" or "general".
+    # Which way the message went: "workflow", "general" or "out_of_scope".
     kind: Mapped[str] = mapped_column(String, nullable=False)
     model_id: Mapped[str] = mapped_column(String, nullable=False)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)

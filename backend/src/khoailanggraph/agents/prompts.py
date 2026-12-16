@@ -70,7 +70,48 @@ def read_common(version: int) -> str:
     )
 
 
+def read_common_topic(topic: str, version: int) -> str:
+    """The raw Markdown of one version of one topic of the common settings."""
+    return (resources.files(COMMON_PACKAGE) / "prompts" / f"_{topic}.v{version}.md").read_text(
+        encoding="utf-8"
+    )
+
+
 COMMON_HEADING = "# Your role in this step"
+# The topic that opens the common settings: it names them and says what the app is, so a prompt
+# that takes any topic takes this one first.
+FIRST_COMMON_TOPIC = "app"
+_COMMON_TOPIC_PATTERN = re.compile(r"^([a-z][a-z_]*)\.v([1-9][0-9]*)$")
+
+
+def _common_of(role: str, version: int, declared: object) -> str:
+    """The common settings that a prompt names in `common`, in the order it names them.
+
+    `common` is either one version of the whole common settings (`common: 1`, the form of the first
+    prompts) or a list of topics, each with its version (`common: [app.v1, writing.v1]`), so that
+    a role reads only the topics that concern it."""
+    if declared is None or declared == 0:
+        return ""
+    if isinstance(declared, int):
+        return strip_comments(read_common(declared)).strip()
+    if not isinstance(declared, list) or not declared:
+        msg = f"prompt for '{role}' v{version}: common must be a version or a list of topics"
+        raise ValueError(msg)
+    matches = [_COMMON_TOPIC_PATTERN.match(str(entry)) for entry in declared]
+    if any(match is None for match in matches):
+        msg = f"prompt for '{role}' v{version}: each common topic is written as <topic>.v<n>"
+        raise ValueError(msg)
+    topics = [(m.group(1), int(m.group(2))) for m in matches if m is not None]
+    names = [topic for topic, _ in topics]
+    if names[0] != FIRST_COMMON_TOPIC or len(set(names)) != len(names):
+        msg = (
+            f"prompt for '{role}' v{version}: common starts with '{FIRST_COMMON_TOPIC}' "
+            "and names each topic once"
+        )
+        raise ValueError(msg)
+    return "\n\n".join(
+        strip_comments(read_common_topic(topic, number)).strip() for topic, number in topics
+    )
 
 
 def strip_comments(text: str) -> str:
@@ -112,9 +153,8 @@ def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
     parsed = _split_sections(markdown)
     _validate_system_sections(role, version, parsed["system"])
     _validate_user_sections(role, version, parsed["user"])
-    common_version = int(str(front.get("common", "0")))
-    if common_version:
-        common = strip_comments(read_common(common_version)).strip()
+    common = _common_of(role, version, front.get("common"))
+    if common:
         parsed["system"] = f"{common}\n\n{COMMON_HEADING}\n\n{parsed['system'].strip()}\n"
     _validate_placeholders(role, version, parsed, inputs)
 

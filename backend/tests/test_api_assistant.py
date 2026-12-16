@@ -18,10 +18,11 @@ from httpx import ASGITransport, AsyncClient
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents import prompts as prompt_loader
+from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.assistant.messages import FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.service import (
-    ASSISTANT_PROMPT_VERSION,
     PROMPTS_PACKAGE,
 )
 from khoailanggraph.features.me.models import UserRow
@@ -53,6 +54,8 @@ ANSWER: dict[str, Any] = {"kind": "workflow", "text": "", "commands": []}
 # The steps the scripted assistant makes before its answer, and the prompts it was given.
 STEPS: list[dict[str, Any]] = []
 SEEN: list[str] = []
+# The words of the answers the scripted assistant gives when it is asked for one outside a step.
+WORDS: list[str] = []
 # A test that holds the assistant while it works clears this and sets it to let it go on.
 OPEN = threading.Event()
 OPEN.set()
@@ -67,7 +70,7 @@ class AssistantData(DemoData):
     def AssistantDecision(  # noqa: N802 - the name is the schema the model answers
         system: str, user: str, call_number: int
     ) -> dict[str, Any]:
-        return dict(ANSWER)
+        return {**ANSWER, "text": WORDS.pop(0)} if WORDS else dict(ANSWER)
 
     @staticmethod
     def AssistantStep(  # noqa: N802 - the name is the schema the model answers
@@ -130,6 +133,7 @@ def _assistant(**answer: Any) -> Any:
     ANSWER.update({"kind": "workflow", "text": "", "commands": [], **answer})
     STEPS.clear()
     SEEN.clear()
+    WORDS.clear()
     HOLD["after"] = 0
     return patch.object(llm_factory, "make_demo_data", lambda _name: AssistantData())
 
@@ -248,6 +252,58 @@ async def test_a_command_that_is_not_in_the_catalog_is_dropped(
     )
 
 
+async def test_a_request_the_app_does_not_serve_is_answered_and_opens_nothing(
+    client: AsyncClient, project_and_thread: tuple[str, str]
+) -> None:
+    _project_id, thread_id = project_and_thread
+    with _assistant(
+        kind="out_of_scope",
+        text="The app does not write code. It can write the requirements of the login screen.",
+        commands=[{"command": "open_settings"}],
+    ):
+        reset_model_cache()
+        response = await _send(client, thread_id, "Write the code of the login screen")
+
+    assert response.json()["run"]["workflow_name"] == "assistance"
+    assert await _answer_text(client, thread_id) == (
+        "The app does not write code. It can write the requirements of the login screen."
+    )
+    assert await _commands_of_answer(client, thread_id) == [], "a refusal opens nothing"
+    main = (
+        await client.get(f"{API}/threads/{thread_id}/runs?workflow=requirements_engineering")
+    ).json()["items"]
+    assert main == [], "and it starts no run of the main workflow"
+
+
+@pytest.mark.parametrize("kind", ["general", "out_of_scope"])
+async def test_an_answer_without_words_is_asked_for_again(
+    client: AsyncClient, project_and_thread: tuple[str, str], kind: str
+) -> None:
+    _project_id, thread_id = project_and_thread
+    with _assistant(kind=kind, text=" "):
+        WORDS.append("The app does not write code, only its requirements.")
+        reset_model_cache()
+        response = await _send(client, thread_id, "Write the code of the login screen")
+
+    assert response.json()["run"]["workflow_name"] == "assistance"
+    assert await _answer_text(client, thread_id) == (
+        "The app does not write code, only its requirements."
+    )
+
+
+@pytest.mark.parametrize("kind", ["general", "out_of_scope"])
+async def test_an_answer_that_never_gets_words_has_those_of_the_app_and_starts_no_work(
+    client: AsyncClient, project_and_thread: tuple[str, str], kind: str
+) -> None:
+    _project_id, thread_id = project_and_thread
+    with _assistant(kind=kind, text=" "):
+        reset_model_cache()
+        response = await _send(client, thread_id, "Write the code of the login screen")
+
+    assert response.json()["run"]["workflow_name"] == "assistance"
+    assert await _answer_text(client, thread_id) == FALLBACK_ANSWERS[kind]["en"]
+
+
 async def test_the_prompt_lists_the_commands_of_the_catalog(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
@@ -278,7 +334,9 @@ async def test_a_repeated_request_answers_once(
 
 
 async def test_the_prompt_of_the_assistant_loads() -> None:
-    prompt = prompt_loader.load_prompt(PROMPTS_PACKAGE, "assistant", ASSISTANT_PROMPT_VERSION)
+    prompt = prompt_loader.load_prompt(
+        PROMPTS_PACKAGE, "assistant", assistance_definition.prompt_version("assistant")
+    )
     assert prompt.role == "assistant"
     assert {item.name for item in prompt.inputs} >= {
         "message",
@@ -407,7 +465,8 @@ async def test_the_definition_of_each_workflow_is_served_by_its_name(client: Asy
     await client.post(f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"})
 
     assistance = await client.get(f"{API}/workflow/definition?name=assistance")
-    pinned = await client.get(f"{API}/workflow/definition?name=assistance&version=1")
+    current = assistance_definition.WORKFLOW_VERSION
+    pinned = await client.get(f"{API}/workflow/definition?name=assistance&version={current}")
     default = await client.get(f"{API}/workflow/definition")
     unknown = await client.get(f"{API}/workflow/definition?name=nothing")
     missing = await client.get(f"{API}/workflow/definition?name=assistance&version=9")
