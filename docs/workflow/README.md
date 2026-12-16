@@ -76,7 +76,6 @@ An abridged example, the node `checkpoint_analysis` and the edges that leave it:
       "stage": "analysis_review",
       "prompt": "Review the requirements analysis. Accept it, or reject it with feedback.",
       "review_artifact_kinds": ["requirements_analysis"],
-      "allow_edits": true,
       "options": [
         { "key": "accept", "label": "Accept", "requires_feedback": false, "approves": true, "is_default": true },
         { "key": "reject_reanalyse", "label": "Reject and re-analyse", "requires_feedback": true, "approves": false, "is_default": false },
@@ -153,7 +152,6 @@ DEFINITION_V1 = WorkflowDefinition(
             stage="analysis_review",
             prompt="Review the requirements analysis. Accept it, or reject it with feedback.",
             review_artifact_kinds=["requirements_analysis"],
-            allow_edits=True,
             options=[Option("accept", "Accept", requires_feedback=False, approves=True, is_default=True), ...],
         ),
         ...
@@ -183,7 +181,7 @@ A new workflow, with another `name`, starts from `definition.schema.json` and `r
 
 1. **Export formats.** The formats of each export template are proposed here; the data shape lists the templates and the formats, but not which format goes with which template.
 2. **Run parameters.** The defaults and the upper bounds of the parameters are proposed here, to keep the cost of a run bounded.
-3. **Edits at the analysis and specification checkpoints.** The proposed architecture shows modify only at the persona checkpoint. `allow_edits` is true at the other two as well.
+3. **Edits at the checkpoints.** The proposed architecture shows modify at the persona checkpoint. No checkpoint takes edits: the user asks for changes in words, see [Data shape: changes come from inputs of the user](../DATA_SHAPE.md#changes-come-from-inputs-of-the-user).
 4. **Prompts of the checkpoints.** The prompt texts are proposed here.
 5. **Edges after the validator.** Both are assumed, as in [Architecture: open points](../architecture/README.md#9-open-points).
 6. **Item kinds per directive item role.** An item role names no item kind, so `addressed_to` is not limited to personas by the definition.

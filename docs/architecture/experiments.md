@@ -164,7 +164,7 @@ In workflow definition version 1 the workflow pauses for a person only at its th
 Rules:
 
 - `review_policy` sets `review_checkpoints`: `default` leaves it empty, and the other policies list every checkpoint of the definition version. `run_config` in the experiment config therefore has no `review_checkpoints`.
-- An answer has the fields of the resume body of the API (`option`, `feedback`, `answers`, `modified_items`), and the runner passes it to the workflow as the resume value, so the workflow handles it as it handles a person's answer. `modified_items` is always empty: no policy edits items in version 1.
+- An answer has the fields of the resume body of the API (`option`, `feedback`, `answers`), and the runner passes it to the workflow as the resume value, so the workflow handles it as it handles a person's answer. `modified_items` is always empty: no policy edits items in version 1.
 - Every answer is recorded in the run record with its node and visit.
 - The cost of the reviewer model and of the judge is recorded apart from the cost of the workflow, so the cost of the system is not overstated.
 - The reviewer model is pinned to a dated version and comes from a different model family than the agents, as for the judge in the research methodology.
@@ -379,7 +379,7 @@ research/
 ## 10. Open points
 
 1. **Messages during a run.** The harness sends no message while a run works, so the intent router is never used. An experiment on incremental intent needs scripted messages in the case, each with the node after which it is sent.
-2. **Edits at checkpoints.** No policy edits items before answering. A reviewer that edits needs `modified_items` and the item update rules of the artifact store.
+2. **Changes asked at checkpoints.** A review policy asks for changes only in words (feedback or answers), as a person does; no policy edits items.
 3. **State after a run.** The checkpoint store in memory drops the state when the record is written. A store in a local file keeps it for inspecting a run step by step, at the cost of disk space.
 4. **Step recording.** Section 2 assumes that the code turning the runtime output into steps lives in `agents/`. Its exact module depends on how the run executor of the product is built.
 5. **Quality metrics and references.** They depend on the research questions, which are not fixed.

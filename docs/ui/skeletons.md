@@ -182,7 +182,6 @@ When a run pauses at a checkpoint, the artifact under review opens on the left h
 ```
 
 - The options of the checkpoint are a numbered list, chosen with the arrow keys or the number, as in Claude Code. The feedback box appears when the chosen option requires feedback.
-- Items edited before answering are marked `M` in the artifact and listed in the review; they are sent as `modified_items`.
 - Questions, when a definition version adds them, appear under the options: a numbered list for `single_select`, `[ ]` check boxes for `multi_select`, a text box for `free_text` and a number box for `number`, each filled with its default answer.
 - `Esc` keeps the review in the thread, to answer later.
 
