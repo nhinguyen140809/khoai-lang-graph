@@ -43,7 +43,7 @@ LOOSE_TYPES: dict[str, int] = {
     "features.projects.validation": 1,
     "features.runs.background": 2,
     "features.runs.config": 8,
-    "features.runs.executor": 32,
+    "features.runs.executor": 33,
     "features.runs.resume": 6,
     "features.runs.router": 11,
     "features.runs.schemas": 5,

@@ -286,8 +286,8 @@ def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
 
 
 def _instruction(*parts: str) -> str:
-    """The parts that are not empty, one after the other."""
-    return "\n\n".join(part for part in parts if part)
+    """The parts that are not empty, one after the other, each once."""
+    return "\n\n".join(dict.fromkeys(part for part in parts if part))
 
 
 def _tell_user(sink: ArtifactSink, output: Any) -> None:  # noqa: ANN401 - older than the rule
@@ -758,17 +758,24 @@ def _directive_for(
     config: Mapping[str, Any] | None,
     checkpoint: str,
 ) -> str:
-    """The rework instruction of a re-entering stage: the review feedback, or
-    the latest rework directive of the run, or empty on a first pass."""
+    """The rework instruction of a re-entering stage, empty on a first pass: every directive of
+    the run in the order it was given, then the feedback of the latest review of `checkpoint` when
+    no directive already says it. A later directive does not take the place of an earlier one, and
+    the feedback of an old review does not hide a directive that came after it."""
+    lines: list[str] = []
+    if state["rework_directives"]:
+        sink = _directive_sink(config)
+        for directive_id in state["rework_directives"]:
+            directive = sink.read_directive(directive_id)
+            instruction = str(directive["instruction"]) if directive is not None else ""
+            if instruction and instruction not in lines:
+                lines.append(instruction)
     for outcome in reversed(state["checkpoint_outcomes"]):
         if outcome["node"] == checkpoint and outcome["feedback"]:
-            return outcome["feedback"]
-    directives = state["rework_directives"]
-    if directives:
-        directive = _directive_sink(config).read_directive(directives[-1])
-        if directive is not None:
-            return str(directive["instruction"])
-    return ""
+            if outcome["feedback"] not in lines:
+                lines.append(outcome["feedback"])
+            break
+    return _instruction(*lines)
 
 
 # ---------------------------------------------------------------------------
@@ -3371,7 +3378,10 @@ def intent_router_node(  # noqa: D103 - older than the rule
         "routed_target": target,
     }
     # The first message is the idea itself. Its directive is kept with the run, but it is not an
-    # instruction to rework a document: the steps after the plan would read it as one.
-    if not state.get("first_run", False):
+    # instruction to rework a document: the steps after the plan would read it as one. A message
+    # sent later in the same run is such an instruction.
+    if state.get("first_run", False):
+        update["first_run"] = False
+    else:
         update["rework_directives"] = [directive_id]
     return update
