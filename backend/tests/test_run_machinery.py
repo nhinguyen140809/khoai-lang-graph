@@ -9,7 +9,7 @@ from unittest.mock import patch
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -69,3 +69,18 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
             )
         ).all()
         assert live == []
+
+
+async def test_every_link_an_agent_writes_names_its_step(client: AsyncClient, app: FastAPI) -> None:
+    """A retry and a restart take away the links of the steps they undo by the step that wrote
+    them, so a link of an agent without its step would outlive the items it joins."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, []))["run"]
+    assert run["status"] == "succeeded"
+
+    with make_sync_session_factory(app.state.sync_engine)() as session:
+        links = session.scalars(
+            select(TraceLinkRow).where(TraceLinkRow.created_by_run_id.is_not(None))
+        ).all()
+    assert links
+    assert [link.id for link in links if link.created_by_step_id is None] == []

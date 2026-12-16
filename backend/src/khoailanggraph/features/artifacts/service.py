@@ -850,6 +850,7 @@ def outline_of(rows: list[ArtifactItemRow]) -> dict[UUID, tuple[str, int]]:
     The number is the position of the item among its siblings, joined with the numbers of its
     ancestors (`3.2.1`); an artifact without sections numbers its items `1`, `2`, ... An item
     whose parent is not among `rows` counts as top level.
+                created_by_step_id=self.step_id,
     """
     present = {row.id for row in rows}
     children: dict[UUID | None, list[ArtifactItemRow]] = {}
