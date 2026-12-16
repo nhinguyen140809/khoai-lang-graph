@@ -39,6 +39,7 @@ from khoailanggraph.domain.keys import (
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
 from khoailanggraph.domain.rules import LinkCandidate
 from khoailanggraph.features.artifacts import schemas, traceability
+from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -801,6 +802,10 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                     kind=str(item.kind),
                     content=_loads(item.content_json),
                 )
+        if closes_loop(
+            self.session, UUID(str(source.project_id)), (source_id, target_id, link_type)
+        ):
+            violations.append(Violation("no cycle", f"{link_type} would loop back", "target_id"))
         self._raise(violations)
         statement = (
             update(TraceLinkRow)
@@ -826,6 +831,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                 target_quote=target_quote,
                 note=note,
                 created_by_run_id=self.run_id,
+                created_by_step_id=self.step_id,
             )
         )
         self.session.flush()
@@ -850,7 +856,6 @@ def outline_of(rows: list[ArtifactItemRow]) -> dict[UUID, tuple[str, int]]:
     The number is the position of the item among its siblings, joined with the numbers of its
     ancestors (`3.2.1`); an artifact without sections numbers its items `1`, `2`, ... An item
     whose parent is not among `rows` counts as top level.
-                created_by_step_id=self.step_id,
     """
     present = {row.id for row in rows}
     children: dict[UUID | None, list[ArtifactItemRow]] = {}

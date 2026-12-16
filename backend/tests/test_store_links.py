@@ -3,6 +3,7 @@ for an edit of the user: no entry is derived from itself or depends on itself th
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -12,7 +13,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from support.api_helpers import seeded_run
 from support.params import as_params
@@ -21,14 +22,12 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from httpx import AsyncClient
 
-AGENT_WRITES_LOOPS = "the agents' write path checks no loop of links"
-
 
 @dataclass(frozen=True)
 class LoopCase:
     name: str
     link_type: str
-    pending: str | None = AGENT_WRITES_LOOPS
+    pending: str | None = None
 
 
 LOOP_CASES = [
@@ -43,14 +42,26 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
 ) -> None:
     project_id, _thread_id = await seeded_run(file_client)
     with Session(file_app.state.sync_engine) as session:
-        first, second = session.scalars(
-            select(ArtifactItemRow.id)
-            .where(
+        requirements = session.scalars(
+            select(ArtifactItemRow.id).where(
                 ArtifactItemRow.project_id == UUID(project_id),
                 ArtifactItemRow.kind == "spec_requirement",
+                ArtifactItemRow.deleted_at.is_(None),
             )
-            .limit(2)
         ).all()
+        linked = {
+            frozenset((row.source_item_id, row.target_item_id))
+            for row in session.scalars(
+                select(TraceLinkRow).where(
+                    TraceLinkRow.link_type == case.link_type, TraceLinkRow.deleted_at.is_(None)
+                )
+            )
+        }
+        first, second = next(
+            (a, b)
+            for a, b in itertools.combinations(requirements, 2)
+            if frozenset((a, b)) not in linked
+        )
         sink = SqlArtifactSink(file_app.state.sync_engine)
         sink.bind(session)
         sink.add_link(source_id=str(first), target_id=str(second), link_type=case.link_type)
