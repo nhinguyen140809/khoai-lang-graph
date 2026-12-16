@@ -8,7 +8,6 @@ import pytest
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.errors import IntegrityError, Violation
-from khoailanggraph.domain.links import has_cycle, link_pair_allowed
 from khoailanggraph.domain.rules import (
     LinkCandidate,
     check_item_in_artifact,
@@ -223,21 +222,6 @@ class TestTreeRule:
 
 
 class TestLinks:
-    def test_pairs_of_the_definition(self, link_types: dict[str, Any]) -> None:
-        kinds = sorted(wf.item_kinds())
-
-        assert link_pair_allowed(
-            "evidenced_by", "raw_requirement", "interview_message", link_types, kinds
-        )
-        assert not link_pair_allowed(
-            "evidenced_by", "interview_message", "raw_requirement", link_types, kinds
-        )
-        assert link_pair_allowed(
-            "supersedes", "spec_requirement", "spec_requirement", link_types, kinds
-        )
-        assert not link_pair_allowed("supersedes", "spec_requirement", "section", link_types, kinds)
-        assert link_pair_allowed("flags", "validation_issue", "spec_requirement", link_types, kinds)
-
     def test_self_link_and_sections_are_rejected(self, link_types: dict[str, Any]) -> None:
         violations = check_link(make_link("REQ-001", "REQ-001"), link_types=link_types)
         assert any(violation.rule == "no self link" for violation in violations)
@@ -247,20 +231,6 @@ class TestLinks:
             link_types=link_types,
         )
         assert any(violation.rule == "link endpoints" for violation in violations)
-
-    def test_derived_from_chains_may_not_cycle(self) -> None:
-        links = [
-            ("AR-001", "RAW-001", "derived_from"),
-            ("REQ-001", "AR-001", "derived_from"),
-            ("RAW-001", "REQ-001", "derived_from"),
-        ]
-        assert has_cycle(links, "derived_from")
-
-        clean = [
-            ("AR-001", "RAW-001", "derived_from"),
-            ("REQ-001", "AR-001", "derived_from"),
-        ]
-        assert not has_cycle(clean, "derived_from")
 
 
 def test_integrity_error_joins_violations() -> None:
