@@ -1,0 +1,196 @@
+# Contributing to the backend
+
+This guide holds the conventions of the backend: tools, layout, naming, dependency injection, agents, errors, versions, migrations, logging and tests. The workflow (issues, branches, commits, pull requests, review), the API contract and the documentation rules are shared with the frontend and stay in the [root CONTRIBUTING](../CONTRIBUTING.md).
+
+A rule marked **(not in place yet)** describes the target design: the code or the tooling does not follow it today. New code follows it as soon as the part it depends on exists; the mark is removed when the rule is in place.
+
+## Table of Contents
+
+- [Tools](#tools)
+- [Layout and dependency rules](#layout-and-dependency-rules)
+- [Naming](#naming)
+- [Python conventions](#python-conventions)
+- [Dependency injection](#dependency-injection)
+- [Agents, prompts and tools](#agents-prompts-and-tools)
+- [Untrusted content](#untrusted-content)
+- [Errors](#errors)
+- [Versions](#versions)
+- [Database and migrations](#database-and-migrations)
+- [Logging](#logging)
+- [Testing](#testing)
+- [Checks before a pull request](#checks-before-a-pull-request)
+
+## Tools
+
+| Tool | Config |
+|---|---|
+| Formatter and linter | **Ruff**, `line-length = 100`, the rule sets listed in `[tool.ruff.lint]` of `pyproject.toml` |
+| Type checker | **mypy** `--strict`, `warn_unreachable`, the extra error codes `ignore-without-code`, `redundant-expr`, `truthy-bool`, `possibly-undefined`, no explicit `Any` in the application package, Pydantic plugin |
+| Import contracts | **import-linter** (`uv run lint-imports`) |
+| Tests | **pytest** |
+| Dependencies | **uv**: `uv add <pkg>`, `uv add --dev <pkg>`; commit `uv.lock` |
+
+A rule added later starts from the code as it is. A Ruff rule marks each old violation on its line with `# noqa: <rule> - older than the rule`, never for a whole file, so new lines of the same file are still checked; Ruff `RUF100` reports a mark that no longer applies. A rule of `tests/architecture/` keeps its old violations in its baseline in `tests/architecture/baseline/`. Marks and baselines only shrink. The reasons of each rule are in [the foundations doc](../docs/architecture/agent-harness/15-foundations.md#4-lint-và-kiểm-tra-tự-động).
+
+Every suppression names its rule (`# noqa: S603`, `# type: ignore[arg-type]`) and says why on the same line.
+
+## Layout and dependency rules
+
+Current layout and rules, enforced by import-linter in `just lint` and CI:
+
+```text
+features/*    -> agents, llm, tools, integrations, platform, domain, settings
+api/          -> features/* (routers only), domain, settings
+agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
+tools         -> agents.ports, integrations, platform, domain, settings
+llm           -> settings
+domain        -> nothing                       (standard library and Pydantic only; no I/O, no settings)
+research/     -> agents, llm, tools, domain, settings  (runs graphs without the API)
+```
+
+- **Features don't import each other's internals.** Use the other feature's public service, exported from its `__init__.py`. Cross-feature database links are foreign keys referenced by id, not ORM relationships.
+- **Business rules live in `domain/`:** content schemas, the integrity rules of artifacts, items and trace links, key generation, and domain exceptions. They are pure functions and models: no database, no HTTP, no LangGraph, no settings.
+- **Shared code knows no business.** `shared/` never imports a feature, an agent or a module, and never names a domain object.
+- **A module stays under 400 lines.** `tests/architecture/module_size.py` checks it; the modules above it today are in its baseline, which only shrinks.
+
+Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The contracts that come with it (not in place yet):
+
+| Contract | Rule |
+|---|---|
+| Layers in a module | `infrastructure` -> `application` -> `domain` |
+| Shared | `shared` imports no module |
+| LangGraph | Only the execution infrastructure imports `langgraph` |
+| Providers | Only the llm infrastructure imports `langchain_openai`, `langchain_anthropic` |
+| Observability | Only the observability adapters import `opentelemetry`, `mlflow` |
+| DI | Only `infrastructure/di.py` files, the composition roots and the run and step executions import `dependency_injector` |
+
+## Naming
+
+Base rules: `snake_case` for functions, variables and modules; `PascalCase` for classes; `UPPER_SNAKE_CASE` for constants. Names reveal intent; abbreviations only when well known (`id`, `url`, `llm`).
+
+| Kind | Rule | Examples |
+|---|---|---|
+| Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix | `CheckpointStore`, `Tracer`, `ModelClient` |
+| Implementation | The technology or the way it works first, the interface last | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
+| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior | `InMemoryCheckpointStore`, `FakeWorkflowRuntime` |
+| Decorator | What it adds, then `Decorator` | `BudgetDecorator`, `TransientRetryDecorator` |
+| Use case in `application` | Verb and object | `StartRun`, `AnswerReview`, `RestoreItem` |
+| Command of a `ChangeSet` | Verb and object, no suffix | `AddEntry`, `Supersede` |
+| Specification | A statement that is true or false | `RequirementHasStory`, `NoCycle` |
+| Repository | Domain object, then `Repository` | `EntryRepository` |
+| Run event type | `snake_case`, the thing then its state | `node_start`, `artifact_created` |
+| Error code | `snake_case`, the problem, stable once published | `version_conflict`, `output_invalid` |
+| Span attribute | OpenTelemetry GenAI semantic conventions | `gen_ai.request.model`, `gen_ai.usage.input_tokens` |
+| Key in a definition | `snake_case`, stable across versions | `memory_scope`, `prompt_version` |
+| Prompt and tool description file | `<role>.v<n>.md`, `<tool>.v<n>.md` | `analyst.v2.md` |
+| Test file | `test_<subject>.py`; a case table `<subject>_cases.py` | `test_links.py`, `links_cases.py` |
+| Test function | `test_` and a sentence of the behavior | `test_a_step_that_fails_leaves_no_item` |
+
+## Python conventions
+
+- **Type hints everywhere:** public functions are fully typed.
+- **A named type for every known shape.** No `Any` (mypy `disallow_any_explicit`, Ruff `ANN401`), and no `cast` or `type: ignore` where a check can narrow the type instead; a test counts the three for each module and the counts only go down.
+- **A value of a closed set is never bare `str`.** A status, kind, role, type, stage, format or code is a `StrEnum` when the code owns the set, a `Literal` for a small set in one signature, and a `NewType` over `str` when the workflow definition owns the set (kinds, roles, link types). Compare against the enum member or the constant, never a string written in place (Ruff `PLR2004` with no allowed literal types). A test fails on a field or parameter with such a name typed `str`.
+- **An id has its own type** (`RunId = NewType("RunId", str)`) in the signatures of services and the domain, so two ids cannot be swapped.
+- **Pydantic models at boundaries:** API schemas, config, tool inputs, LLM structured output. Plain dataclasses and TypedDicts inside.
+- **Async by default for I/O:** routes, database, LLM calls. Never call blocking I/O in async code.
+- **Feature modules:** a feature lives in `features/<name>/` (`router.py`, `schemas.py`, `service.py`, `repository.py`, `models.py`). Start with fewer files and split as it grows. Routers hold no business logic.
+- **Configuration** only through `khoailanggraph.settings.Settings`. No `os.getenv` or `os.environ` elsewhere (Ruff `TID251`).
+- **No policy constants in agent code:** limits, history lengths, retry counts and similar values come from the workflow definition or the settings, not from module constants (see [role spec as data](../docs/architecture/agent-harness/14-role-spec-as-data.md)).
+- **Time** is timezone-aware UTC (`datetime.now(UTC)`).
+- **Paths** use `pathlib`.
+- **Docstrings:** Google style for public modules, classes and functions. Comments explain why, not what.
+- **Imports:** absolute (`from khoailanggraph.agents...`), sorted by Ruff.
+
+## Dependency injection
+
+**dependency-injector**, used only at the edges (not in place yet).
+
+| Container | Lives for | Providers | Examples |
+|---|---|---|---|
+| `AppContainer` | The process | `Singleton`, `Resource` | Engine, checkpoint saver factory, registries, base model client, settings |
+| `RunContainer` | One run | `Factory`, `Singleton`; the run comes in through `providers.Dependency` | Run config, tracer of the run, definition version of the run |
+| `StepContainer` | One step | `Resource` for the session and the transaction | Change set, read snapshot, task brief |
+
+- A class takes its dependencies as constructor arguments typed with interfaces. It does not import `dependency_injector`, read settings or build infrastructure itself.
+- No `@inject` or `Provide[...]` in application code. Containers are read only by the composition roots, the run and step executions, and the API dependencies.
+- Each module declares its providers in `infrastructure/di.py`. Each entry point (API, worker, eval, script) has one composition root that assembles them.
+- The run execution creates a `RunContainer` per run; the step execution creates a `StepContainer` per step and calls `shutdown_resources()` when the step ends.
+- FastAPI routes take services through `Depends` with a function that reads the `AppContainer` from `app.state`.
+- Unit tests build classes directly with fakes; integration tests use `container.override(...)` with in-memory implementations.
+- Registries are `Singleton` providers of the `AppContainer`, never module-level singletons.
+- Interfaces exist where there are at least two implementations, counting an in-memory or fake one used by tests or eval.
+
+Today graphs receive their ports through `config["configurable"]`; new code does not add keys to it. In the target design only the graph walker reads it.
+
+## Agents, prompts and tools
+
+- **Graphs:** today one graph per package under `agents/<graph_name>/` (`state.py`, `nodes.py`, `graph.py`, `prompts/`). Target (not in place yet): nodes split by role and the graph built from the workflow definition.
+- **State** is explicitly typed with annotated reducers, and kept minimal: no lists of item references that can be read from the store.
+- **Nodes** take state and return a partial update. Side effects go through injected interfaces, so nodes are unit-testable.
+- **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited.
+- **Models:** get a model only through the llm package for a role (`get_chat_model(role=..., config=...)` today, `ModelClient` in the target design); never instantiate a provider client in a node. Roles and their models are in `backend/config/models.yaml`.
+- **Provider-neutral:** use the common LangChain interfaces. A provider-specific feature is isolated in the llm package behind a capability flag.
+- **Tools:** typed inputs (Pydantic), descriptions in versioned files (the model reads them), errors returned to the model with a code and a hint (see [Errors](#errors)), timeouts on external calls.
+- **Guard rails:** limits come from the definition; handle tool errors; never let an exception end a stream silently.
+- **Every graph has** a unit test with a fake LLM and a Mermaid diagram in `docs/architecture/agents/`.
+
+## Untrusted content
+
+Uploaded documents, web pages and search results are untrusted, and so is agent output derived from them ([design](../docs/architecture/agent-harness/16-prompt-injection.md)).
+
+- Untrusted text is always placed in a data tag that names its source (`<document source="SRC-001">`); a closing tag inside the text is escaped first (the tag is in place for the stakeholder miner; escaping is not in place yet).
+- Routing, reviews and limits never read untrusted text (not checked yet).
+- A role writes only the kinds listed in its `output`; it does not supersede or delete items of other roles unless the definition allows it (not in place yet).
+- A quote must appear word for word in its source (not in place yet).
+- A network tool takes structured arguments only: a search query from the plan, a page by `hit_id`. No tool takes a free URL from the model (not in place yet).
+- No secret, token or data of another user goes into a prompt.
+
+## Errors
+
+- Raise domain exceptions (`khoailanggraph.domain.errors`) and map them to responses in one place (exception handlers), not in every route.
+- HTTP errors use Problem Details (RFC 9457) with a stable `code`, listed in [API.md](../docs/API.md#errors).
+- Not in place yet: one registry of error codes (`ErrorCode`, `ErrorSpec`) in `shared/errors` covers HTTP, run, step, tool and LLM errors ([design](../docs/architecture/agent-harness/18-error-codes.md)). Code never writes an error code as a string literal outside the registry. A new code is added to the registry and to the docs in the same pull request.
+- Messages shown to users come from the message table, not from code.
+- Do not catch `Exception` broadly; catch what you can handle and let the rest reach the step guard.
+
+## Versions
+
+([design](../docs/architecture/agent-harness/17-version-changes.md))
+
+- A run keeps the definition version it started with; prompts, tool descriptions and limits are read from that version, not the latest one (not in place yet: today nodes read the prompt version of the latest definition).
+- A new definition version that drops a kind or a link type in use declares its `migrations` (not in place yet).
+- A change of the workflow state that removes or changes a field adds an upcaster and a fixture checkpoint of the previous version (not in place yet).
+
+## Database and migrations
+
+- Every schema change ships with an **Alembic migration** in the same pull request (`just db-revision "add threads table"`).
+- Migrations are reversible (`downgrade` implemented) and reviewed carefully.
+- Never edit a migration merged to `main`; add a new one.
+- **Expand, then contract:** add a nullable column or a new table first, backfill, and drop the old column in a later pull request. Do not rename a column in one step: the API and the worker may run two versions of the code during a deploy.
+
+## Logging
+
+- `structlog` only (`logger = get_logger(__name__)`). No `print()`.
+- Log events with context, not sentences: `logger.info("tool_called", tool=name, thread_id=tid, latency_ms=ms)`.
+- Levels: `DEBUG` (dev detail), `INFO` (business events), `WARNING` (recoverable), `ERROR` (failed operation), `CRITICAL` (service down).
+- Bind `request_id` and `thread_id` in middleware so all logs of one request are correlated.
+- Never log API keys, tokens, passwords, or full user content in production.
+- LLM calls and agent steps are traced apart from application logs ([tracing design](../docs/architecture/agent-harness/05-tracing-design.md)).
+
+## Testing
+
+- `pytest`. Unit tests use fake LLMs; tests are deterministic and free.
+- Tests that call real LLMs are marked `@pytest.mark.llm` and left out of the default CI run.
+- Cases that share one flow and differ only in data are one parametrized test over a case table (`tests/support/params.py`); a large table lives in `<subject>_cases.py`.
+- A behavior that is planned but not built yet is a test marked `xfail(strict=True)` with the reason, written before the code ([test strategy](../docs/architecture/agent-harness/09-test-strategy.md)).
+- The request sent to the model by each role has a snapshot test (not in place yet). A refactor keeps the snapshots unchanged; a change of agent behavior updates them in the same pull request, together with the tests of the new behavior and the eval comparison.
+- Coverage target: at least 80% for `features/*/service.py`, `agents/` and `tools/`.
+- A bug fix includes a test that fails without the fix.
+
+## Checks before a pull request
+
+- Ruff check and format on the changed files; mypy when types change; `uv run lint-imports` when imports change.
+- The tests of the folders touched.
+- A change of agent behavior has the eval comparison of the [migration plan](../docs/architecture/agent-harness/08-migration-plan.md#15-checklist-cho-mỗi-pr).
+- Comments hold no requirement ids or doc paths.
