@@ -464,8 +464,13 @@ class ResumeBody(BaseModel):
     interrupt_id: str
     option: str | None = None
     feedback: str | None = None
-    answers: dict[str, Any] = {}
+    answers: dict[str, schemas.QuestionAnswer] = {}
     modified_items: list[ModifiedItem] = []
+
+
+def _answers_of(body: ResumeBody) -> dict[str, dict[str, Any]]:
+    """The answers of a resume with every field of an answer, as they are checked and stored."""
+    return {key: answer.model_dump() for key, answer in body.answers.items()}
 
 
 async def _modified_item_problems(
@@ -542,7 +547,7 @@ async def resume_run(
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
     problems = [
         *resume_rules.option_problems(options, body.option, body.feedback),
-        *resume_rules.answer_problems(questions, body.answers),
+        *resume_rules.answer_problems(questions, _answers_of(body)),
         *item_problems,
     ]
     if problems:
@@ -562,7 +567,7 @@ async def resume_run(
             decided_by=user_id,
             option=body.option,
             feedback=body.feedback,
-            answers_json=jsonlib.dumps(body.answers).encode("utf-8"),
+            answers_json=jsonlib.dumps(_answers_of(body)).encode("utf-8"),
             modified_items_json=jsonlib.dumps(modified).encode("utf-8"),
         )
     )

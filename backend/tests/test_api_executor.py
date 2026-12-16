@@ -19,7 +19,7 @@ import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
-from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow
+from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
 from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.main import create_app
 from khoailanggraph.platform.db import (
@@ -614,6 +614,38 @@ async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continu
     interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
     ask = next(item for item in interrupts if item["node"] == "ask_personas")
     assert ask["decision"]["answers"]["focus"]["choice_keys"] == ["mentors"]
+
+
+async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    """A client reads every field of an answer; the run could not be loaded when an answer had
+    been stored as it was sent. An answer stored that way before is returned whole as well."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["ask_personas"]))["run"]
+    interrupt = await _pending(client, run["id"])
+
+    accepted = await _resume(
+        client, run["id"], interrupt, answers={"focus": {"choice_keys": ["mentors"]}}
+    )
+
+    assert accepted.status_code == 202
+    whole = {"focus": {"choice_keys": ["mentors"], "text": None, "number": None}}
+    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    ask = next(item for item in interrupts if item["node"] == "ask_personas")
+    assert ask["decision"]["answers"] == whole
+
+    async with app.state.session_factory() as session:
+        stored = (
+            await session.scalars(
+                select(HumanDecisionRow).where(HumanDecisionRow.interrupt_id == UUID(ask["id"]))
+            )
+        ).one()
+        stored.answers_json = b'{"focus": {"choice_keys": ["mentors"]}}'
+        await session.commit()
+    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    ask = next(item for item in interrupts if item["node"] == "ask_personas")
+    assert ask["decision"]["answers"] == whole
 
 
 async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_answers(

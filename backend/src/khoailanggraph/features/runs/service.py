@@ -162,7 +162,12 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
         else schemas.InterruptDecision(
             option=decision.option,
             feedback=decision.feedback,
-            answers=json.loads((decision.answers_json or b"{}").decode("utf-8")),
+            answers={
+                key: schemas.QuestionAnswer.model_validate(answer or {})
+                for key, answer in json.loads(
+                    (decision.answers_json or b"{}").decode("utf-8")
+                ).items()
+            },
             decided_by=str(decision.decided_by) if decision.decided_by else None,
             decided_at=decision.created_at,
         ),

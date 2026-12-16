@@ -128,12 +128,21 @@ class SendMessageResponse(BaseModel):
     run: Run
 
 
+class QuestionAnswer(BaseModel):
+    """The answer to one question: the chosen keys of a select, the text, or the number. A field
+    that does not apply is empty, and every field is always present in a response."""
+
+    choice_keys: list[str] = []
+    text: str | None = None
+    number: float | None = None
+
+
 class InterruptDecision(BaseModel):
     """The human decision that resolved an interrupt."""
 
     option: str | None
     feedback: str | None
-    answers: dict[str, Any]
+    answers: dict[str, QuestionAnswer]
     decided_by: str | None
     decided_at: IsoDatetime
 
