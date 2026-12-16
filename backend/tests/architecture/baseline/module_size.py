@@ -10,7 +10,7 @@ MODULE_LINES: dict[str, int] = {
     "features.assistant.service": 503,
     "features.assistant.tools.reads": 469,
     "features.runs.executor": 1093,
-    "features.runs.router": 713,
+    "features.runs.router": 710,
     "features.runs.service": 409,
     "tools.research": 649,
 }

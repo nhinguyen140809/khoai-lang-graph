@@ -15,7 +15,7 @@ from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.db import make_sync_session_factory
-from test_api_executor import _send, _thread, app, client
+from test_api_executor import API, _pending, _send, _thread, app, client
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -123,3 +123,26 @@ async def test_the_same_words_written_again_are_no_new_version(
         session.refresh(artifact)
         assert (item.version, artifact.version) == before
         assert ref["version"] == before[0]
+
+
+async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient) -> None:
+    """A key reused with another body replayed the first response, so the second answer was
+    neither applied nor refused."""
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
+    interrupt = await _pending(client, run["id"])
+    headers = {"Idempotency-Key": "reused"}
+    path = f"{API}/runs/{run['id']}/resume"
+    approve = {"interrupt_id": interrupt["id"], "option": "approve"}
+
+    first = await client.post(path, json=approve, headers=headers)
+    again = await client.post(path, json=approve, headers=headers)
+    changed = await client.post(
+        path,
+        json={"interrupt_id": interrupt["id"], "option": "other", "feedback": "Something else."},
+        headers=headers,
+    )
+
+    assert first.status_code == again.status_code == 202
+    assert again.json() == first.json()
+    assert changed.status_code == 422
