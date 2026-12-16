@@ -8,13 +8,14 @@ append (never rewritten) with the origin and reason of every change.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.registry import schema_version
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
 from khoailanggraph.platform.origin import (
     ChangedOriginMixin,
@@ -24,11 +25,6 @@ from khoailanggraph.platform.origin import (
 
 if TYPE_CHECKING:
     from sqlalchemy.engine.default import DefaultExecutionContext
-
-
-def utcnow() -> datetime:
-    """UTC timestamp for every row this feature writes."""
-    return datetime.now(UTC)
 
 
 def _current_schema_version(context: DefaultExecutionContext) -> int:

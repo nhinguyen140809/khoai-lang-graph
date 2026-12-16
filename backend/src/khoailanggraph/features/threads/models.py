@@ -3,17 +3,13 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
-
-
-def utcnow() -> datetime:
-    """UTC timestamp for every row this feature writes."""
-    return datetime.now(UTC)
 
 
 class ThreadRow(Base):

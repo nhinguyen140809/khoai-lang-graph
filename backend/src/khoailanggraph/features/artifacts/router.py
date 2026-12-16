@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json as jsonlib
-from datetime import UTC, datetime
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -22,6 +21,7 @@ from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRo
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
 from khoailanggraph.platform import origin as origins
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.origin import Origin
 
 router = APIRouter()
@@ -352,7 +352,7 @@ async def patch_item(
         row.review_status = body.review_status
     row.version += 1
     origins.write(row, "updated", by)
-    row.updated_at = datetime.now(UTC)
+    row.updated_at = utcnow()
     await db.flush()
     db.add(service.item_revision_row(row, "user_edit", by))
     await db.flush()

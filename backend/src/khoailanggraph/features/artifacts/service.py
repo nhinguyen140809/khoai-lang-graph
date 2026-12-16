@@ -12,7 +12,6 @@ into an HTTP response).
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
@@ -53,6 +52,7 @@ from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync
 from khoailanggraph.llm.note_stream import MAX_NOTES_PER_ANSWER, fit_note
 from khoailanggraph.platform import origin as origins
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.origin import Origin
 
 if TYPE_CHECKING:
@@ -67,10 +67,6 @@ REVISION_VERSION = 1
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
 # rather than kept with a value nothing writes.
 STEP_NOTE_KINDS = frozenset({"doing", "finding", "tool"})
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 def item_revision_row(entry: ArtifactItemRow, reason: str, by: Origin) -> ItemRevisionRow:

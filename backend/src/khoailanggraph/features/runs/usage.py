@@ -11,6 +11,7 @@ from sqlalchemy import select
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -22,7 +23,7 @@ if TYPE_CHECKING:
 def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
     """The first moment of a calendar month in UTC (`YYYY-MM`, the current month by default) and
     the first moment of the next month."""
-    now = datetime.now(UTC)
+    now = utcnow()
     year, number = (now.year, now.month) if month is None else map(int, month.split("-"))
     start = datetime(year, number, 1, tzinfo=UTC)
     end = datetime(year + (number == 12), number % 12 + 1, 1, tzinfo=UTC)  # noqa: PLR2004

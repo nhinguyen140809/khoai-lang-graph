@@ -10,18 +10,13 @@ version the run froze.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
-
-
-def utcnow() -> datetime:
-    """UTC timestamp for every row this feature writes."""
-    return datetime.now(UTC)
-
 
 # The statuses of a run that has not ended: a thread has at most one such run of each workflow.
 UNFINISHED_RUN_STATUSES = ("queued", "running", "interrupted")

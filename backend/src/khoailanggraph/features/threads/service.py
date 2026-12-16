@@ -3,7 +3,6 @@ project on first chat open, title nulled until the first message (§5)."""
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
 from uuid import UUID  # noqa: TC003 - FastAPI cast at runtime
 
@@ -19,10 +18,7 @@ from khoailanggraph.features.projects.service import get_project_row, has_unfini
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads import schemas
 from khoailanggraph.features.threads.models import ThreadRow
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
+from khoailanggraph.platform.clock import utcnow
 
 
 async def latest_run_status(session: AsyncSession, thread_id: UUID) -> str | None:
@@ -122,7 +118,7 @@ async def create_thread(
         project_id=project_id,
         created_by=created_by,
         title=title,
-        last_message_at=_now(),
+        last_message_at=utcnow(),
     )
     session.add(row)
     await session.flush()
@@ -185,7 +181,7 @@ async def update_thread(
         row.title = body.title.strip()
     if "status" in given and body.status is not None:
         row.status = body.status
-    row.updated_at = _now()
+    row.updated_at = utcnow()
     await session.flush()
     return row
 
@@ -199,5 +195,5 @@ async def delete_thread(session: AsyncSession, row: ThreadRow) -> None:
             "Invalid state",
             "A run of the thread is not finished; stop it first.",
         )
-    row.deleted_at = _now()
+    row.deleted_at = utcnow()
     await session.flush()

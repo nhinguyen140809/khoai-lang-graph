@@ -9,7 +9,7 @@ email or the password is wrong".
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -18,15 +18,12 @@ from sqlalchemy import select, update
 from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.me import hashing, schemas
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 SESSION_DAYS = 30
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 async def _settings_row(session: AsyncSession, user_id: str) -> UserSettingsRow:
@@ -92,12 +89,12 @@ async def open_session(
     row = SessionRow(
         token_hash=hashing.session_token_hash(token),
         user_id=user.id,
-        expires_at=_now() + timedelta(days=SESSION_DAYS),
+        expires_at=utcnow() + timedelta(days=SESSION_DAYS),
         user_agent=user_agent,
         ip_address=ip_address,
     )
     session.add(row)
-    user.last_login_at = _now()
+    user.last_login_at = utcnow()
     await session.flush()
     return row, token
 
@@ -111,7 +108,7 @@ async def user_by_session_token(
     statement = select(SessionRow).where(
         SessionRow.token_hash == token_hash,
         SessionRow.revoked_at.is_(None),
-        SessionRow.expires_at > _now(),
+        SessionRow.expires_at > utcnow(),
     )
     session_row = await session.scalar(statement)
     if session_row is None:
@@ -119,7 +116,7 @@ async def user_by_session_token(
     user = await session.get(UserRow, session_row.user_id)
     if user is None or user.deleted_at is not None or user.status != "active":
         return None
-    session_row.last_seen_at = _now()
+    session_row.last_seen_at = utcnow()
     return user, session_row
 
 
@@ -129,7 +126,7 @@ async def close_session(session: AsyncSession, token: str) -> bool:
     statement = (
         update(SessionRow)
         .where(SessionRow.token_hash == token_hash, SessionRow.revoked_at.is_(None))
-        .values(revoked_at=_now())
+        .values(revoked_at=utcnow())
         .execution_options(synchronize_session=False)
     )
     result = await session.execute(statement)
@@ -189,7 +186,7 @@ async def replace_settings(
     ).encode("utf-8")
     row.notify_on_interrupt = body.notify_on_interrupt
     row.notify_on_run_finished = body.notify_on_run_finished
-    row.updated_at = _now()
+    row.updated_at = utcnow()
     await session.flush()
     return row
 
@@ -204,6 +201,6 @@ async def patch_me(
         user.display_name = body.display_name
     if body.avatar_url is not None:
         user.avatar_url = body.avatar_url
-    user.updated_at = _now()
+    user.updated_at = utcnow()
     await session.flush()
     return user

@@ -14,8 +14,9 @@ from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.artifacts import service as artifact_service
 from khoailanggraph.features.exports import renderers, schemas
-from khoailanggraph.features.exports.models import ExportRow, utcnow
+from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

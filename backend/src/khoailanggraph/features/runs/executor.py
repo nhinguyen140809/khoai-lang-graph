@@ -26,7 +26,6 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
@@ -62,6 +61,7 @@ from khoailanggraph.features.threads.sequence import add_message_sync
 from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import get_settings
@@ -97,10 +97,6 @@ HISTORY_MESSAGES = 8
 HISTORY_LINE_LENGTH = 300
 TOKEN_GROUP_SECONDS = 0.2
 ENTRY_NODES = {"planner", "intent_router"}
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _dumps(value: Any) -> bytes:
@@ -271,7 +267,7 @@ class RunWalker:
             self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
             self.sink.bind(session)
             run.status = "running"
-            run.started_at = run.started_at or _now()
+            run.started_at = run.started_at or utcnow()
             try:
                 state = self._entry(resume_interrupt)
                 self.commit()
@@ -489,7 +485,7 @@ class RunWalker:
                 delivery="pending",
             ),
         )
-        self.thread.last_message_at = _now()
+        self.thread.last_message_at = utcnow()
         self.session.flush()
 
     def _step_before(self, step: RunStepRow) -> RunStepRow | None:
@@ -747,7 +743,7 @@ class RunWalker:
             status="running",
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=UUID(str(subject["item_id"])) if subject else None,
-            started_at=_now(),
+            started_at=utcnow(),
         )
         self.session.add(step)
         self.run.step_count = step.sequence
@@ -817,7 +813,7 @@ class RunWalker:
             return False
         failed = str(self.chunk.get("status", "")) == "failed"
         step.status = "failed" if failed else "succeeded"
-        step.finished_at = _now()
+        step.finished_at = utcnow()
         step.usage_json = _dumps(self.step_usage)
         step.llm_calls = self.step_calls
         step.model_id = self.step_model
@@ -889,7 +885,7 @@ class RunWalker:
                 },
             )
             row.status = "resolved"
-            row.resolved_at = _now()
+            row.resolved_at = utcnow()
             self.session.add(row)
             self.session.flush()
             self.session.add(
@@ -923,7 +919,7 @@ class RunWalker:
             select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run.id)
         )
         self.run.last_event_id = int(top or 0)
-        self.run.updated_at = _now()
+        self.run.updated_at = utcnow()
         self.session.commit()
 
     # — the end of a walk —
@@ -934,7 +930,7 @@ class RunWalker:
             if step is not None:
                 step.status = "failed"
                 step.error = str(exc)
-                step.finished_at = _now()
+                step.finished_at = utcnow()
         self.failure = ("provider_error", f"run executor: {exc}")
 
     def _finish(self) -> UUID | None:
@@ -964,7 +960,7 @@ class RunWalker:
                 str(error.get("message") or "the workflow failed"),
             )
         run.status = "failed" if failed else "succeeded"
-        run.finished_at = _now()
+        run.finished_at = utcnow()
         run.usage_json = _dumps(self.run_usage)
         sink = self.sink
         sink.step_id = None
@@ -1071,7 +1067,7 @@ def recover_runs(engine: Engine) -> list[UUID]:
             run.error_code = "server_restarted"
             run.error_message = "The server restarted while the run was working."
             run.error_stage = run.current_stage
-            run.finished_at = _now()
+            run.finished_at = utcnow()
             for step in session.scalars(
                 select(RunStepRow).where(
                     RunStepRow.run_id == run.id, RunStepRow.status == "running"
@@ -1079,7 +1075,7 @@ def recover_runs(engine: Engine) -> list[UUID]:
             ).all():
                 step.status = "failed"
                 step.error = run.error_message
-                step.finished_at = _now()
+                step.finished_at = utcnow()
             sink = SqlArtifactSink(engine, run_id=run.id)
             sink.bind(session)
             sink.emit(

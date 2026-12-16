@@ -45,10 +45,11 @@ from khoailanggraph.features.assistant.tools import (
 )
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow, utcnow
+from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message
 from khoailanggraph.llm import get_chat_model, resolve_model_id
 from khoailanggraph.llm.usage import Usage, UsageHandler, zero_usage
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

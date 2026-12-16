@@ -15,7 +15,6 @@ from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.documents.models import (
     DocumentVersionRow,
     SourceDocumentRow,
-    utcnow,
 )
 from khoailanggraph.features.documents.schemas import (
     Document,
@@ -23,6 +22,7 @@ from khoailanggraph.features.documents.schemas import (
     DocumentVersion,
     DocumentVersionWithText,
 )
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.tools.research import extract_page_text
 
 if TYPE_CHECKING:

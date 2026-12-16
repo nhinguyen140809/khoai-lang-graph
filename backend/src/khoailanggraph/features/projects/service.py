@@ -29,14 +29,11 @@ from khoailanggraph.features.projects import schemas
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.platform.clock import utcnow
 
 UNFINISHED_STATUSES = ("queued", "running", "interrupted")
 # The status a project shows, from the one that needs the user most to the one that needs least.
 ROLLUP_ORDER = ("interrupted", "failed", "running", "queued", "cancelled", "succeeded")
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUID) -> ProjectRow:
@@ -223,7 +220,7 @@ async def create_project(
         output_language=body.output_language or await _default_output_language(session, owner),
         run_config_json=b"{}",
         model_overrides_json=b"{}",
-        last_activity_at=_now(),
+        last_activity_at=utcnow(),
     )
     session.add(row)
     await session.flush()
@@ -284,7 +281,7 @@ async def update_project(
         row.run_config_json = body.run_config.model_dump_json().encode("utf-8")
     if "model_overrides" in given and body.model_overrides is not None:
         row.model_overrides_json = json.dumps(body.model_overrides).encode("utf-8")
-    row.updated_at = _now()
+    row.updated_at = utcnow()
     await session.flush()
     return row
 
@@ -310,7 +307,7 @@ async def delete_project(session: AsyncSession, row: ProjectRow) -> None:
             "Invalid state",
             "A run of the project is not finished; stop it first.",
         )
-    row.deleted_at = _now()
+    row.deleted_at = utcnow()
     await session.flush()
 
 

@@ -12,7 +12,6 @@ version of the item, its revision, a new version of the artifact and its revisio
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
@@ -37,6 +36,7 @@ from khoailanggraph.features.artifacts.service import (
 )
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
@@ -46,10 +46,6 @@ if TYPE_CHECKING:
     from khoailanggraph.platform.origin import Origin
 
 REVIEW_STATUSES = ("draft", "approved", "rejected", "superseded")
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _refuse(rule: str, message: str, path: str = "") -> IntegrityError:
@@ -124,7 +120,7 @@ def _changed_item(row: ArtifactItemRow, reason: str, by: Origin, session: Sessio
     """A new version of an item, with its revision."""
     row.version += 1
     origins.write(row, "updated", by)
-    row.updated_at = _now()
+    row.updated_at = utcnow()
     session.flush()
     session.add(item_revision_row(row, reason, by))
     session.flush()
@@ -217,7 +213,7 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
             _apply_snapshot(item, json.loads(then.snapshot_json or b"{}"), parents)
             _changed_item(item, "restored", by, session)
         elif item.deleted_at is None:
-            item.deleted_at = _now()
+            item.deleted_at = utcnow()
             _changed_item(item, "deleted", by, session)
     bump_artifact(session, row, "restored", by)
     return row
@@ -369,7 +365,7 @@ def delete_item(session: Session, item_id: UUID, by: Origin) -> None:
             "Invalid state",
             "The item still holds items; move or delete them.",
         )
-    row.deleted_at = _now()
+    row.deleted_at = utcnow()
     _changed_item(row, "deleted", by, session)
     bump_artifact(session, artifact, "user_edit", by)
 
@@ -482,5 +478,5 @@ def delete_link(session: Session, link_id: UUID) -> None:
     link = session.get(TraceLinkRow, link_id)
     if link is None or link.deleted_at is not None:
         raise ApiError(404, "not_found", "Not found", "The link does not exist.")
-    link.deleted_at = _now()
+    link.deleted_at = utcnow()
     session.flush()

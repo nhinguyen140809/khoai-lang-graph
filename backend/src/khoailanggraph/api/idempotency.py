@@ -8,12 +8,13 @@ using it for another request is a `422 validation_failed`.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from fastapi.responses import JSONResponse
 
 from khoailanggraph.api.errors import ApiError
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.idempotency import IdempotencyKeyRow
 
 if TYPE_CHECKING:
@@ -35,7 +36,7 @@ async def find_response(
     row = await session.get(IdempotencyKeyRow, (user_id, key))
     if row is None:
         return None
-    if row.created_at < datetime.now(UTC).replace(tzinfo=None) - KEY_LIFETIME:
+    if row.created_at < utcnow().replace(tzinfo=None) - KEY_LIFETIME:
         await session.delete(row)
         await session.flush()
         return None

@@ -8,7 +8,6 @@ workflow offline.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID
 
@@ -41,15 +40,12 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.settings import get_settings
 from khoailanggraph.tools.research import make_research_search as make_research_search  # noqa: PLC0414 - the seam
 
 WF_NAME = "requirements_engineering"
 WF_VERSION = workflow_definition.WORKFLOW_VERSION
-
-
-def utcnow() -> datetime:
-    return datetime.now(UTC)
 
 
 def _loads(blob: bytes) -> Any:

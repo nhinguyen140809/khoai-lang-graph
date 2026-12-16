@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import uuid  # noqa: TC003 - the mapped columns read it at runtime
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
 
 
@@ -19,6 +20,4 @@ class IdempotencyKeyRow(Base):
     scope: Mapped[str] = mapped_column(String, nullable=False)
     response_status: Mapped[int] = mapped_column(Integer, nullable=False)
     response_json: Mapped[bytes] = mapped_column(nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime, default=lambda: datetime.now(UTC), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

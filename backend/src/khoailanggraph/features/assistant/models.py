@@ -8,16 +8,13 @@ the work of runs.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 class AssistantTurnRow(Base):
@@ -39,4 +36,4 @@ class AssistantTurnRow(Base):
     kind: Mapped[str] = mapped_column(String, nullable=False)
     model_id: Mapped[str] = mapped_column(String, nullable=False)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

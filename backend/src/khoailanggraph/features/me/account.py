@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
@@ -18,6 +17,7 @@ from khoailanggraph.features.projects.validation import model_problems
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.settings import get_settings
 
 if TYPE_CHECKING:
@@ -26,10 +26,6 @@ if TYPE_CHECKING:
 MIN_PASSWORD_LENGTH = 8
 GROUPS = ("day", "project", "agent_role", "model")
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-
-
-def _now() -> datetime:
-    return datetime.now(UTC)
 
 
 def _invalid(field: str, message: str) -> ApiError:
@@ -57,14 +53,14 @@ async def change_password(
     if body.new_password == body.current_password:
         raise _invalid("new_password", "Use a password that differs from the current one.")
     user.password_hash = hashing.hash_password(body.new_password)
-    user.updated_at = _now()
+    user.updated_at = utcnow()
     statement = update(SessionRow).where(
         SessionRow.user_id == user.id, SessionRow.revoked_at.is_(None)
     )
     if current_session_id is not None:
         statement = statement.where(SessionRow.id != current_session_id)
     await session.execute(
-        statement.values(revoked_at=_now()).execution_options(synchronize_session=False)
+        statement.values(revoked_at=utcnow()).execution_options(synchronize_session=False)
     )
 
 
@@ -78,7 +74,7 @@ async def list_sessions(
             .where(
                 SessionRow.user_id == user.id,
                 SessionRow.revoked_at.is_(None),
-                SessionRow.expires_at > _now(),
+                SessionRow.expires_at > utcnow(),
             )
             .order_by(SessionRow.last_seen_at.desc())
         )
@@ -104,10 +100,10 @@ async def revoke_session(session: AsyncSession, user: UserRow, session_id: UUID)
         row is None
         or row.user_id != user.id
         or row.revoked_at is not None
-        or row.expires_at <= _now().replace(tzinfo=None)
+        or row.expires_at <= utcnow().replace(tzinfo=None)
     ):
         raise ApiError(404, "not_found", "Not found", "The session does not exist.")
-    row.revoked_at = _now()
+    row.revoked_at = utcnow()
 
 
 async def model_settings(session: AsyncSession, user: UserRow) -> list[schemas.ModelSetting]:

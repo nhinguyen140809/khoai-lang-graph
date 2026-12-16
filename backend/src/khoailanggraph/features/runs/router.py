@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import json as jsonlib
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 from uuid import UUID, uuid4
 
@@ -36,6 +35,7 @@ from khoailanggraph.features.runs.models import (
 )
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -569,7 +569,7 @@ async def resume_run(
         )
     )
     interrupt.status = "resolved"
-    interrupt.resolved_at = datetime.now(UTC)
+    interrupt.resolved_at = utcnow()
     run.status = "running"
     await db.commit()
     await _start_job(request, run_id, resume_interrupt=interrupt.id)
@@ -682,7 +682,7 @@ async def cancel_run(
     if row.status in {"succeeded", "failed", "cancelled"}:
         raise ApiError(409, "invalid_state", "Invalid state", f"The run already {row.status}.")
     row.status = "cancelled"
-    row.finished_at = datetime.now(UTC)
+    row.finished_at = utcnow()
     for pending in (
         await db.scalars(
             select(InterruptRow).where(
