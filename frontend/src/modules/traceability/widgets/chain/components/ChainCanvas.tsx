@@ -14,10 +14,11 @@ import type { ChainFlowEdge, ChainFlowNode, ChainPositions } from '../item-trace
 import { ChainColumnLabels } from './ChainColumnLabels'
 import { ChainEdgeLine } from './ChainEdgeLine'
 import { ChainNodeCard } from './ChainNodeCard'
+import { ChainPartLine } from './ChainPartLine'
 
 /** The types of the nodes and edges of the canvas, defined once so they never remount. */
 const chainNodeTypes = { chain: ChainNodeCard }
-const chainEdgeTypes = { chain: ChainEdgeLine }
+const chainEdgeTypes = { chain: ChainEdgeLine, part: ChainPartLine }
 
 interface ChainCanvasProps {
   graph: ChainGraph
@@ -72,10 +73,10 @@ export function ChainCanvas({
         viewTraceOf({ id: node.id, title: node.data.title }).run()
       }}
       onEdgeClick={(_, edge) => {
-        onSelect(edge.id)
+        if (edge.type === 'chain') onSelect(edge.id)
       }}
       onEdgeContextMenu={(_, edge) => {
-        onSelect(edge.id)
+        if (edge.type === 'chain') onSelect(edge.id)
       }}
     >
       <Background />

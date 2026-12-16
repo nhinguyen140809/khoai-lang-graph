@@ -6,7 +6,7 @@ module (`content_schemas/*.json` at the version of each kind in
 mirror them and a unit test fails when the two drift apart. This module is the
 single place that knows which model and which schema file belong to a kind. The
 versions live in one map so they mirror the `schema_version` of
-`definition.v2.json` without the domain importing the agents package.
+the definition without the domain importing the agents package.
 """
 
 from __future__ import annotations
@@ -48,8 +48,8 @@ if TYPE_CHECKING:
 _DEFAULT_SCHEMA_VERSION = 1
 
 # The canonical schema version of every kind, mirroring the `schema_version`
-# of `definition.v2.json` (persona + persona_catalog moved to v2, persona to
-# v3 for its face, there).
+# of the definition: persona + persona_catalog moved to v2 in version 2, and
+# persona to v3 for its face.
 SCHEMA_VERSIONS: dict[str, int] = {
     "persona": 3,
     "persona_catalog": 2,

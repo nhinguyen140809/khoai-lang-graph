@@ -12,7 +12,9 @@ import {
   openAmbiguity,
   openConflict,
   openValidation,
+  replacedAmbiguity,
   requirement,
+  rewrittenValidation,
   student,
 } from './open-issues.utils.data'
 
@@ -44,6 +46,14 @@ describe('openIssueEntries', () => {
     expect(groups.flatMap(({ entries }) => entries.map(({ issue }) => issue))).not.toContain(
       closedAmbiguity,
     )
+  })
+
+  it('lists a problem once: not the earlier one that a newer issue replaced', () => {
+    const issues = entriesOf().flatMap(({ entries }) => entries.map(({ issue }) => issue))
+
+    expect(issues).toContain(openValidation)
+    expect(issues).not.toContain(rewrittenValidation)
+    expect(issues).not.toContain(replacedAmbiguity)
   })
 
   it('gives each issue its problem text', () => {

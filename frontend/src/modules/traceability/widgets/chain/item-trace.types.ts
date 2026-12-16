@@ -16,7 +16,10 @@ export interface ChainEdgeView extends Record<string, unknown>, ChainEdgeData {
 }
 
 export type ChainFlowNode = FlowNode<ChainNodeView, 'chain'>
-export type ChainFlowEdge = FlowEdge<ChainEdgeView, 'chain'>
+export type ChainFlowLinkEdge = FlowEdge<ChainEdgeView, 'chain'>
+/** The edge that joins a part to its whole: it carries nothing to choose or to change. */
+export type ChainFlowPartEdge = FlowEdge<Record<string, never>, 'part'>
+export type ChainFlowEdge = ChainFlowLinkEdge | ChainFlowPartEdge
 
 /** One column of the chain, as the layout places it: the kinds of the items it holds. */
 export interface ChainColumn {

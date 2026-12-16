@@ -59,10 +59,20 @@ export interface ChainEdgeData {
   madeFromVersion: number | null
 }
 
+/** That one item of a chain is part of another, from the part to the whole; it is no link. */
+export interface ChainPartData {
+  id: string
+  source: string
+  target: string
+}
+
 /** The nodes and the edges of the chain of an item. */
 export interface ChainGraph {
   nodes: ChainNodeData[]
+  /** The trace links between the nodes. */
   edges: ChainEdgeData[]
+  /** Which nodes are parts of others, such as a user story of an epic. */
+  parts: ChainPartData[]
 }
 
 /** What the graph of a chain reads from its project: the item it is the chain of, the kinds that record a problem, the words of its items and links, and the attention of its items. */

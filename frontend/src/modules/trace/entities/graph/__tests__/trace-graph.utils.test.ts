@@ -116,3 +116,23 @@ describe('chainGraphOf', () => {
     expect(graph.nodes[1]?.attention).toEqual(noAttention)
   })
 })
+
+describe('chainGraphOf with items that are parts of others', () => {
+  const epic = traceItem('epic', 'EP-001', 'backlog_item')
+  const story = traceItem('story', 'US-001', 'backlog_item')
+  const graph = chainGraphOf(
+    traceWith({
+      items: [epic, story],
+      parts: [
+        { part_item_id: 'story', whole_item_id: 'epic' },
+        { part_item_id: 'story', whole_item_id: 'gone' },
+      ],
+    }),
+    contextOf('story'),
+  )
+
+  it('joins a part to its whole apart from the links, when both are among the items', () => {
+    expect(graph.parts).toEqual([{ id: 'part:story', source: 'story', target: 'epic' }])
+    expect(graph.edges).toEqual([])
+  })
+})

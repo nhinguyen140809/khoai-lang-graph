@@ -61,6 +61,27 @@ def _credentials(model_id: str, profile: ModelProfile | None) -> dict[str, Any]:
     return credentials
 
 
+def _claude_credentials(model_id: str, profile: ModelProfile | None) -> dict[str, Any]:
+    """The key of a Claude model and the workspace its requests run in.
+
+    The key is the one the allowlist entry names, else `ANTHROPIC_API_KEY`; what is not set stays
+    with the client library. A key that is not tied to one workspace is only taken with
+    `ANTHROPIC_WORKSPACE_ID` sent along.
+    """
+    named = profile.api_key_env if profile is not None else None
+    key = env_value(named or "ANTHROPIC_API_KEY")
+    if named and key is None:
+        msg = f"Model '{model_id}' needs the variable {named}, which is not set."
+        raise ValueError(msg)
+    credentials: dict[str, Any] = {}
+    if key is not None:
+        credentials["api_key"] = key
+    workspace = env_value("ANTHROPIC_WORKSPACE_ID")
+    if workspace is not None:
+        credentials["default_headers"] = {"anthropic-workspace-id": workspace}
+    return credentials
+
+
 def build_chat_model(model_id: str, temperature: float | None = None) -> BaseChatModel:
     """One chat model per `provider:model` id, without importing lazy providers
     that a keyless run never uses."""
@@ -95,10 +116,18 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
     if provider == "anthropic":
         from langchain_anthropic import ChatAnthropic  # noqa: PLC0415 - provider is imported only when used
 
+        settings = get_settings()
+        # No temperature: the current Claude models answer a sampling setting with a 400.
+        # Streaming hands the notes of a step to the user while it is written, and the token cap
+        # is set because the library's own default for a model it does not know is a few
+        # thousand tokens, far under a specification.
         return ChatAnthropic(
             model=name,
-            temperature=temperature,
-            timeout=get_settings().llm_call_timeout_seconds,
+            max_tokens=settings.llm_max_output_tokens,
+            max_retries=default_registry().max_retries,
+            streaming=True,
+            timeout=settings.llm_call_timeout_seconds,
+            **_claude_credentials(model_id, profile),
         )
 
     msg = f"Unknown LLM provider '{provider}' in model id '{model_id}'."

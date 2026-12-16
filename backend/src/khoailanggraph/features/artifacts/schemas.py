@@ -79,8 +79,29 @@ class Artifact(BaseModel):
     updated_at: IsoDatetime
 
 
-class ItemRevision(BaseModel):
-    """One version of an item (GET /items/{id}/revisions)."""
+class RevisionAnswer(BaseModel):
+    """Something the user asked or decided that led to a version."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str
+    request: str
+    words: str
+    items: list[str]
+
+
+class RevisionMove(BaseModel):
+    """That a version put an item under another parent, by the keys of the two; None is no
+    parent."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    from_key: str | None
+    to_key: str | None
+
+
+class Revision(BaseModel):
+    """What a version of an item and a version of an artifact both say."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -89,6 +110,14 @@ class ItemRevision(BaseModel):
     changed_by: Origin
     created_at: IsoDatetime
     content: dict[str, Any]
+    answers: list[RevisionAnswer] = Field(default_factory=list)
+
+
+class ItemRevision(Revision):
+    """One version of an item (GET /items/{id}/revisions)."""
+
+    # Set when the parent of the item is not the one of the version before.
+    moved: RevisionMove | None = None
 
 
 class TraceLink(BaseModel):
@@ -120,13 +149,25 @@ class TraceItem(BaseModel):
     content: dict[str, Any]
 
 
+class TracePart(BaseModel):
+    """An item of a trace that another one holds, as an epic holds a user story. It follows from
+    the parent of the item and is no trace link."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    part_item_id: str
+    whole_item_id: str
+
+
 class Trace(BaseModel):
-    """The chains of an item or an artifact: the items found and the links between them."""
+    """The chains of an item or an artifact: the items found, the links between them and which of
+    them are parts of others."""
 
     model_config = ConfigDict(extra="forbid")
 
     items: list[TraceItem]
     links: list[TraceLink]
+    parts: list[TracePart]
 
 
 class ItemSummary(BaseModel):
@@ -195,7 +236,7 @@ class Coverage(BaseModel):
     gaps: list[CoverageGap]
 
 
-class ArtifactRevision(ItemRevision):
+class ArtifactRevision(Revision):
     """One version of an artifact: what its content was and who changed it."""
 
 

@@ -11,7 +11,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import DateTime, ForeignKey, ForeignKeyConstraint, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.registry import schema_version
@@ -113,6 +113,26 @@ class ItemRevisionRow(ChangedOriginMixin, Base):
     )
 
 
+class RevisionAnswerRow(Base):
+    """Words of the user that a step of a run carried out, kept with the version of the item that
+    came out of it (DATA_SHAPE RevisionAnswer). Appended, never rewritten."""
+
+    __tablename__ = "revision_answers"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["item_id", "version"], ["item_revisions.item_id", "item_revisions.version"]
+        ),
+    )
+
+    item_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, primary_key=True)
+    run_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
+    request_key: Mapped[str] = mapped_column(String, primary_key=True)
+    words: Mapped[str] = mapped_column(Text, nullable=False)
+    step_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
 class TraceLinkRow(Base):
     __tablename__ = "trace_links"
 
@@ -137,5 +157,6 @@ __all__ = [
     "ArtifactRevisionRow",
     "ArtifactRow",
     "ItemRevisionRow",
+    "RevisionAnswerRow",
     "TraceLinkRow",
 ]

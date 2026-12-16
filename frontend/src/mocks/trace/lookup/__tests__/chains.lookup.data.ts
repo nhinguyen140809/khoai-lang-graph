@@ -21,8 +21,10 @@ export const traceCases = [
     starts: ['US-001'],
     direction: 'backward',
     depth: null,
+    // The epic of the story comes with it, and no link leads to it.
     keys: [
       'AR-001',
+      'EP-001',
       'OBS-001',
       'OBS-002',
       'PER-001',
@@ -65,7 +67,7 @@ export const traceCases = [
     starts: ['US-001'],
     direction: 'backward',
     depth: 1,
-    keys: ['REQ-001', 'US-001'],
+    keys: ['EP-001', 'REQ-001', 'US-001'],
     linkCount: 1,
   },
   {
@@ -73,7 +75,7 @@ export const traceCases = [
     starts: ['US-001', 'REQ-001'],
     direction: 'backward',
     depth: 1,
-    keys: ['AR-001', 'REQ-001', 'US-001'],
+    keys: ['AR-001', 'EP-001', 'REQ-001', 'US-001'],
     linkCount: 2,
   },
 ]

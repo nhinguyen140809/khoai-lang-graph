@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, TypedDict
 
+import structlog
 from langchain_core.callbacks import BaseCallbackHandler
 
 from khoailanggraph.llm.registry import default_registry
@@ -20,6 +21,19 @@ if TYPE_CHECKING:
     from langchain_core.outputs import ChatGenerationChunk, GenerationChunk, LLMResult
 
 PER_MILLION = 1_000_000
+
+# A reply that ends in this many characters of no more than this many different ones is a model
+# stuck in a loop (". . . ." or empty lines), which no document or call to a tool ever is.
+RUNAWAY_WINDOW = 4000
+RUNAWAY_ALPHABET = 4
+# The characters generated between two looks at the end of the reply.
+_RUNAWAY_STEP = 500
+
+logger = structlog.get_logger(__name__)
+
+
+class RunawayReplyError(RuntimeError):
+    """The model repeats a few characters without end, so the call is stopped at once."""
 
 
 class Usage(TypedDict):
@@ -85,8 +99,12 @@ def cost_of(model_id: str, usage: Usage) -> float:
 
 
 class UsageHandler(BaseCallbackHandler):
-    """Collects the token counts that the provider reports for the calls it is attached to, and
-    hands the text the model generates to `on_text` while it is generated."""
+    """Collects the token counts that the provider reports for the calls it is attached to, hands
+    the text the model generates to `on_text` while it is generated, and stops a reply that has
+    run into a loop with `RunawayReplyError`."""
+
+    # The error that stops a runaway reply reaches the caller; LangChain only logs it otherwise.
+    raise_error = True
 
     def __init__(self, on_text: Callable[[str], None] | None = None) -> None:
         self.text_sink = on_text
@@ -94,6 +112,21 @@ class UsageHandler(BaseCallbackHandler):
         self.output_tokens = 0
         self.cache_read_tokens = 0
         self.cache_write_tokens = 0
+        self._tail = ""
+        self._unchecked = 0
+
+    def _stop_a_runaway(self, text: str) -> None:
+        self._tail = (self._tail + text)[-RUNAWAY_WINDOW:]
+        self._unchecked += len(text)
+        if self._unchecked < _RUNAWAY_STEP or len(self._tail) < RUNAWAY_WINDOW:
+            return
+        self._unchecked = 0
+        if len(set(self._tail)) <= RUNAWAY_ALPHABET:
+            msg = (
+                f"The model repeated itself for {RUNAWAY_WINDOW} characters, so the call was "
+                f"stopped: {self._tail[-40:]!r}"
+            )
+            raise RunawayReplyError(msg)
 
     def on_llm_new_token(
         self,
@@ -107,14 +140,19 @@ class UsageHandler(BaseCallbackHandler):
     ) -> None:
         """A piece of generated text; for an answer given as a tool call, the piece of its
         arguments."""
-        if self.text_sink is None:
-            return
         text = token if isinstance(token, str) else ""
         message = getattr(chunk, "message", None)
         for piece in getattr(message, "tool_call_chunks", None) or []:
             text += str(piece.get("args") or "")
-        if text:
+        if not text:
+            return
+        self._stop_a_runaway(text)
+        if self.text_sink is None:
+            return
+        try:
             self.text_sink(text)
+        except Exception:  # showing the text is no reason to fail the call
+            logger.warning("the generated text could not be handed on", exc_info=True)
 
     def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:
         for generations in response.generations:

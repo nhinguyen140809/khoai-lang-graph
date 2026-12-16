@@ -7,6 +7,7 @@ import {
   type OutlineItem,
   outlineItemsOf,
   type OutlineNode,
+  rowsUnder,
 } from '@/modules/artifact/entities'
 import type { ItemAttention } from '@/modules/trace/entities'
 import type { IssueKind } from '@/modules/workflow/entities'
@@ -100,7 +101,7 @@ export function traceRows({
           href: itemTrace(node.item.id),
           tone: toneOf(level?.level),
           reasons: level === undefined ? null : level.reasons,
-          children: [],
+          children: outlineChildren(id, rowsUnder(node)),
         }
         rowOfItem.set(node.item.id, id)
         return [id]

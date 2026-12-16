@@ -39,6 +39,23 @@ export function ChainAsText({ graph }: { graph: ChainGraph }) {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <ul className="divide-y pb-3 text-sm">
+          {graph.parts.map((part) => {
+            const source = nodeById.get(part.source)
+            const target = nodeById.get(part.target)
+            if (source === undefined || target === undefined) return null
+            return (
+              <li key={part.id} className="py-2.5 leading-relaxed">
+                <PageLink href={project.item(source.id)} className="font-semibold">
+                  {source.title}
+                </PageLink>
+                <span className="text-muted-foreground">{itemTraceMessages.isPartOf}</span>
+                <PageLink href={project.item(target.id)} className="font-semibold">
+                  {target.title}
+                </PageLink>
+                <span className="text-muted-foreground">.</span>
+              </li>
+            )
+          })}
           {graph.edges.map((edge) => {
             const source = nodeById.get(edge.source)
             const target = nodeById.get(edge.target)

@@ -83,6 +83,21 @@ export const openValidation = item('val-1', 'validation_issue', 'VAL-001', {
   description: 'The list of mentors counts one mentor twice.',
   status: 'open',
 })
+/** A problem that a later check wrote again: it keeps its open status. */
+export const rewrittenValidation = item('val-0', 'validation_issue', 'VAL-000', {
+  title: 'A wrong count',
+  description: 'The count of the mentors is wrong.',
+  status: 'open',
+})
+/** A point that was replaced, with no link to say by what. */
+export const replacedAmbiguity: ArtifactItem = {
+  ...item('amb-0', 'ambiguity_issue', 'AMB-000', {
+    title: 'Fast has no number',
+    description: 'An earlier wording of the point.',
+    status: 'open',
+  }),
+  review_status: 'superseded',
+}
 export const requirement = item('req-1', 'spec_requirement', 'REQ-001', {
   title: 'Search mentors',
 })
@@ -118,6 +133,10 @@ export const issueLinks: TraceLink[] = [
   link('l6', 'amb-1', 'gone-1', 'concerns'),
   // A closed issue keeps its links, but shows no entry.
   link('l7', 'amb-2', 'req-1', 'concerns'),
+  link('l8', 'val-1', 'val-0', 'supersedes'),
+  link('l9', 'val-0', 'req-1', 'flags'),
+  // A newer item that the project no longer holds replaces nothing.
+  link('l10', 'gone-2', 'val-1', 'supersedes'),
 ]
 
 export const issueItems: ArtifactItem[] = [
@@ -125,6 +144,8 @@ export const issueItems: ArtifactItem[] = [
   closedAmbiguity,
   openConflict,
   openValidation,
+  rewrittenValidation,
+  replacedAmbiguity,
   requirement,
   student,
   librarian,

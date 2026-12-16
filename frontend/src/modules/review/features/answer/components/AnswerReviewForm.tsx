@@ -2,6 +2,7 @@
 
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
+import { useWatch } from 'react-hook-form'
 
 import type { Interrupt, InterruptOption } from '@/modules/review/entities'
 import type { Run } from '@/modules/run/entities'
@@ -11,10 +12,13 @@ import { PendingButton } from '@/shared/components/ui/pending-button'
 import { Questionnaire } from '@/shared/components/ui/questionnaire'
 
 import { answerReviewMessages as words } from '../answer-review.constants'
+import type { AnswerStep } from '../answer-review.types'
+import { answerSteps, notedPointCount } from '../answer-review.utils'
 import { useAnswerReviewForm } from '../hooks/useAnswerReviewForm'
 import { useAnswerSteps } from '../hooks/useAnswerSteps'
 import { type FeedbackBoxContextValue, FeedbackBoxProvider } from './FeedbackBoxContext'
 import { OptionsColumn } from './options/OptionsColumn'
+import { OpenPoints } from './points/OpenPoints'
 import { QuestionField } from './QuestionField'
 
 interface AnswerReviewFormProps {
@@ -23,29 +27,34 @@ interface AnswerReviewFormProps {
 }
 
 /**
- * The answer to a review, one thing at a time: each of its questions on a step of its own, then
- * its options in a column. An option that needs feedback carries its box inside it, ready to
- * write in as soon as it is chosen, and one send finishes the whole answer. A step too tall for the
- * screen scrolls inside the form.
+ * The answer to a review, one thing at a time: each of its questions on a step of its own, the
+ * open points together on one, then its options in a column. An option that needs feedback carries
+ * its box inside it, ready to write in as soon as it is chosen, and one send finishes the whole
+ * answer. A step too tall for the screen scrolls inside the form.
  */
 export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
-  const { form, selectOption, send, sendOnKey, isPending, keys } = useAnswerReviewForm(
+  const { form, selectOption, clearNotes, send, sendOnKey, isPending, keys } = useAnswerReviewForm(
     interrupt,
     run,
   )
   const questions = interrupt.questions
+  const steps = answerSteps(questions)
+  const answers = useWatch({ control: form.control, name: 'answers' })
+  const noted = notedPointCount(questions, answers)
   const hasOptions = interrupt.options.length > 0
-  const stepCount = questions.length + (hasOptions ? 1 : 0)
+  const stepCount = steps.length + (hasOptions ? 1 : 0)
   const { step, direction, goTo, form: formRef, focusStep } = useAnswerSteps(stepCount, send)
   const isLast = step === stepCount - 1
-  const question = questions.at(step)
+  const current = steps.at(step)
+  const problem = problemElsewhere(form.formState.errors.answers, current)
   const stepNav = <StepNav step={step} stepCount={stepCount} onStep={goTo} />
 
   return (
     // Not a form of its own: each question is drawn in a form by the questionnaire, and a form
     // cannot hold a form. Enter and the button send the answer from here.
     <div ref={formRef} aria-keyshortcuts={keys} className="flex min-h-0 flex-col gap-2">
-      {hasOptions && questions.length > 0 && (
+      {/* The open points are not asked by an agent, and their step says what it is. */}
+      {hasOptions && questions.some(({ about }) => about === undefined) && (
         <p className="text-xs font-medium text-muted-foreground">{words.agentAsks}</p>
       )}
       {/* The step takes a share of the height of the screen at most, less where the place of the form
@@ -67,14 +76,18 @@ export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
           className="p-1"
         >
           <div ref={focusStep} className="flex flex-col gap-2">
-            {question !== undefined ? (
+            {current?.kind === 'question' && (
               <QuestionStep
-                key={question.key}
-                question={question}
+                key={current.question.key}
+                question={current.question}
                 control={form.control}
                 nav={stepNav}
               />
-            ) : (
+            )}
+            {current?.kind === 'points' && (
+              <OpenPoints questions={current.questions} control={form.control} nav={stepNav} />
+            )}
+            {current === undefined && (
               <OptionsStep
                 options={interrupt.options}
                 chosen={form.watch('option')}
@@ -85,13 +98,26 @@ export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
                   form.setValue('feedback', text)
                 }}
                 onFeedbackKey={sendOnKey}
+                noted={noted}
+                onClearNotes={clearNotes}
+                isRefused={form.formState.errors.option != null}
               />
             )}
           </div>
         </DirectionalSwap>
       </div>
-      {form.formState.errors.feedback != null && (
-        <p className="text-xs text-destructive">{form.formState.errors.feedback.message}</p>
+      {[form.formState.errors.option, form.formState.errors.feedback].map(
+        (error) =>
+          error?.message != null && (
+            <p key={error.message} role="alert" className="text-xs text-destructive">
+              {error.message}
+            </p>
+          ),
+      )}
+      {problem !== null && (
+        <p role="alert" className="text-xs text-destructive">
+          {words.incompleteElsewhere(problem)}
+        </p>
       )}
       {isLast && (
         <div className="flex justify-end">
@@ -109,6 +135,22 @@ export function AnswerReviewForm({ interrupt, run }: AnswerReviewFormProps) {
       )}
     </div>
   )
+}
+
+/** The questions of a step; the step of the options has none. */
+function questionsOf(step: AnswerStep | undefined): Interrupt['questions'] {
+  if (step === undefined) return []
+  return step.kind === 'question' ? [step.question] : step.questions
+}
+
+/** What is wrong with an answer of a step that is not shown, which would otherwise stop the send without a word; null when nothing is. */
+function problemElsewhere(
+  errors: Partial<Record<string, { message?: string | undefined }>> | undefined,
+  current: AnswerStep | undefined,
+): string | null {
+  const shown = new Set(questionsOf(current).map(({ key }) => key))
+  const hidden = Object.entries(errors ?? {}).find(([key]) => !shown.has(key))
+  return hidden?.[1]?.message ?? null
 }
 
 /** A question of the answer on its step, with the steps to move on beside it. */
@@ -137,6 +179,9 @@ function OptionsStep({
   onSelect,
   onFeedback,
   onFeedbackKey,
+  noted,
+  onClearNotes,
+  isRefused,
 }: {
   options: readonly InterruptOption[]
   chosen: string | null
@@ -146,10 +191,26 @@ function OptionsStep({
   onSelect: (option: InterruptOption) => void
   onFeedback: (text: string) => void
   onFeedbackKey: FeedbackBoxContextValue['onFeedbackKey']
+  /** How many open points carry a note. */
+  noted: number
+  onClearNotes: () => void
+  /** Whether the send of the option was refused, which the form says in its own words. */
+  isRefused: boolean
 }) {
+  const isApproving = options.find(({ key }) => key === chosen)?.approves === true
   return (
     <>
       {nav !== null && <div className="flex justify-end">{nav}</div>}
+      {noted > 0 && isApproving && (
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {!isRefused && (
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">{words.notesGo(noted)}</p>
+          )}
+          <Button type="button" variant="ghost" size="xs" onClick={onClearNotes}>
+            {words.clearNotes}
+          </Button>
+        </div>
+      )}
       <FeedbackBoxProvider value={{ feedback, onFeedback, onFeedbackKey }}>
         <OptionsColumn options={options} chosen={chosen} onSelect={onSelect} />
       </FeedbackBoxProvider>

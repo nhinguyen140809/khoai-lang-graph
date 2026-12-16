@@ -100,3 +100,18 @@ describe('traceRows', () => {
     expect(rows.rowOfItem.get('i-0')).toBeUndefined()
   })
 })
+
+describe('traceRows with an item that holds items', () => {
+  const nested = items.map((entry) =>
+    entry.id === 'i-2' ? { ...entry, parent_item_id: 'i-1' } : entry,
+  )
+  const rows = traceRows({ entries, outlines: outlinesOf(nested), attention, itemTrace })
+
+  it('draws what an item holds under its row, each opening its chain', () => {
+    const holder = rows.rows[rows.rowOfItem.get('i-1') ?? '']
+    const held = rows.rows[rows.rowOfItem.get('i-2') ?? '']
+
+    expect(holder).toMatchObject({ href: itemTrace('i-1'), children: [held?.id] })
+    expect(held).toMatchObject({ href: itemTrace('i-2'), children: [] })
+  })
+})

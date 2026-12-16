@@ -52,6 +52,7 @@ class InMemoryArtifactSink:
         self.written: list[str] = []  # references of the current response pass
         self.agent_role: str | None = None
         self.reports: list[dict[str, Any]] = []
+        self.answered: list[dict[str, Any]] = []
         self.notes: list[dict[str, Any]] = []
         self._touched_artifacts: dict[str, None] = {}
         self._touched_items: dict[str, None] = {}
@@ -63,6 +64,9 @@ class InMemoryArtifactSink:
 
     def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
         self.notes.extend({"agent_role": self.agent_role, **note} for note in notes)
+
+    def record_answers(self, answers: Sequence[Mapping[str, Any]]) -> None:
+        self.answered.extend(dict(answer) for answer in answers)
 
     def add_report(self, content: str) -> None:
         self.reports.append(
@@ -220,7 +224,7 @@ class InMemoryArtifactSink:
             )
             for name, slot in merged.items()
         ]
-        return ItemRecord(
+        record = ItemRecord(
             item_id=entry["item_id"],
             kind=entry["kind"],
             key=entry["key"],
@@ -229,6 +233,12 @@ class InMemoryArtifactSink:
             content=dict(entry["content"]),
             links=records,
         )
+        for parent in self.items:
+            if parent["item_id"] == entry.get("parent_id"):
+                record["parent"] = parent["key"]
+        if entry.get("placed_by_user"):
+            record["placed_by_user"] = True
+        return record
 
     @staticmethod
     def _item_ref(entry: dict[str, Any]) -> ItemRef:
@@ -245,6 +255,9 @@ class InMemoryArtifactSink:
                 return self._item_record(entry)
         msg = f"no item {item_id}"
         raise KeyError(msg)
+
+    def user_deleted(self, artifact_id: str) -> list[ItemRecord]:
+        return []  # no user writes into this store
 
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         return [
@@ -351,6 +364,28 @@ class InMemoryArtifactSink:
         msg = f"no item {item_id}"
         raise KeyError(msg)
 
+    def set_parent(self, item_id: str, parent_id: str | None) -> ItemRef:
+        for entry in self.items:
+            if entry["item_id"] == item_id:
+                if entry.get("parent_id") != parent_id:
+                    parent = next((e for e in self.items if e["item_id"] == parent_id), None)
+                    if parent_id is not None:
+                        assert parent is not None, f"no item {parent_id}"
+                        self._raise(
+                            domain_rules.check_parent(
+                                str(parent["kind"]),
+                                str(entry["kind"]),
+                                str(self._artifact_row(entry["artifact_id"])["kind"]),
+                            )
+                        )
+                    entry["parent_id"] = parent_id
+                    entry["version"] += 1
+                    self._touched_artifacts[str(entry["artifact_id"])] = None
+                    self._touched_items[str(entry["item_id"])] = None
+                return self._item_ref(entry)
+        msg = f"no item {item_id}"
+        raise KeyError(msg)
+
     def mark_item_superseded(self, item_id: str) -> ItemRef:
         for entry in self.items:
             if entry["item_id"] == item_id:
@@ -409,13 +444,16 @@ class InMemoryArtifactSink:
                 self._raise(
                     [Violation("no cycle", f"{link_type} would loop back to {source['key']}")]
                 )
-        if any(
-            row["source_id"] == source_id
-            and row["target_id"] == target_id
-            and row["link_type"] == link_type
+        # As the store does: the same link written again replaces the one before it.
+        self.links = [
+            row
             for row in self.links
-        ):
-            self._raise([Violation("no duplicate", f"{link_type} already links these items")])
+            if not (
+                row["source_id"] == source_id
+                and row["target_id"] == target_id
+                and row["link_type"] == link_type
+            )
+        ]
         self.links.append(
             {
                 "source_id": source_id,
@@ -428,6 +466,24 @@ class InMemoryArtifactSink:
                 "note": note,
             }
         )
+
+    def remove_link(self, *, source_id: str, target_id: str, link_type: str) -> None:
+        self.links = [
+            row
+            for row in self.links
+            if not (
+                row["source_id"] == source_id
+                and row["target_id"] == target_id
+                and row["link_type"] == link_type
+            )
+        ]
+
+    def drop_agent_links(self, *, source_id: str, link_type: str) -> None:
+        self.links = [
+            row
+            for row in self.links
+            if not (row["source_id"] == source_id and row["link_type"] == link_type)
+        ]
 
     def plan_values(self, project_id: str, reference: str) -> list[str]:
         plan = self.read_artifact(project_id, "elicitation_plan")
@@ -454,6 +510,8 @@ class InMemoryDirectiveSink:
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        said: Sequence[str] = (),
+        ask: Sequence[str] = (),
     ) -> str:
         directive_id = f"directive-{len(self.rows) + 1:04d}"
         self.rows.append(
@@ -466,6 +524,8 @@ class InMemoryDirectiveSink:
                 "instruction": instruction,
                 "items": [dict(item) for item in items],
                 "item_ids": [item["item_id"] for item in items],
+                "said": list(said),
+                "ask": list(ask),
             }
         )
         return directive_id
@@ -481,4 +541,6 @@ class InMemoryDirectiveSink:
             instruction=str(row["instruction"]),
             iteration=int(row["iteration"]),
             item_ids=[str(entry) for entry in row["item_ids"]],
+            said=[str(text) for text in row["said"]],
+            ask=[str(key) for key in row["ask"]],
         )

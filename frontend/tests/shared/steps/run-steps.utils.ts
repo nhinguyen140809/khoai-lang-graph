@@ -40,7 +40,7 @@ export async function expectReviewPrompt(page: Page, prompt: Text) {
 
 /** Picks an option of the review that waits. */
 export async function chooseReviewOption(page: Page, label: string) {
-  const option = page.getByRole('radio', { name: label })
+  const option = page.getByRole('radio', { name: label, exact: true })
   const next = page.getByRole('button', { name: 'Next step' })
   // A click before the page has hydrated picks nothing, so it is repeated until the option is picked.
   await expect(async () => {
@@ -61,7 +61,16 @@ export async function sendReview(page: Page) {
 
 /** Sends the answers to the questions that the agent asks. */
 export async function sendAnswers(page: Page) {
-  await page.getByRole('button', { name: 'Send answers', exact: true }).click()
+  const send = page.getByRole('button', { name: 'Send answers', exact: true })
+  const next = page.getByRole('button', { name: 'Next step' })
+  // Questions are asked one step at a time, and the answers go on the last one; they keep their
+  // defaults.
+  await expect(async () => {
+    if (!(await send.isVisible()) && (await next.isEnabled({ timeout: 500 }))) {
+      await next.click()
+    }
+    await send.click({ timeout: 1_000 })
+  }).toPass()
 }
 
 /** Picks an option of the review that waits and sends it. */

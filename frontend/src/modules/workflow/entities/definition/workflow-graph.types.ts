@@ -46,6 +46,8 @@ const questionChoiceSchema = z.object({
   description: z.string().optional(),
   /** Choosing it asks the user to explain it in text, as an "Other" choice does. */
   requires_text: z.boolean(),
+  /** On a question about an open point: it keeps things as they are, so it asks for no change. */
+  keeps: z.boolean().optional(),
 })
 
 const questionTypes = ['single_select', 'multi_select', 'free_text', 'number'] as const

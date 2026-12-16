@@ -6,7 +6,6 @@ import { followUp, idea, rework } from './review-answers-backend.data'
 
 test('asks for the feedback of a rejection and sends the run back once it is given', async ({
   api,
-  page,
   user,
 }) => {
   const { projectId, run } = await api.startRun(idea, { reviews: [reviewNodes.analysis] })
@@ -23,14 +22,11 @@ test('asks for the feedback of a rejection and sends the run back once it is giv
   await user.fillReviewFeedback(rework.option, rework.feedback)
   await user.sendReview()
 
-  await expect
-    .poll(async () => {
-      const waiting = await api.pendingReview(run.id)
-      return waiting !== null && waiting.id !== review.id
-    })
-    .toBe(true)
+  // The analysis is written again, and the questions it asks come before the review.
+  await api.waitForReview(run.id, review.id)
   await user.expectReviewPrompt(/requirements analysis/)
-  await expect(page.getByRole('radio', { name: rework.option })).toBeVisible()
+  // The options are on the last step of the review, after its questions.
+  await user.chooseReviewOption(rework.option)
 })
 
 test('starts the next run from a message written in the chat of a finished project', async ({

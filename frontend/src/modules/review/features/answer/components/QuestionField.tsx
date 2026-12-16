@@ -25,6 +25,10 @@ interface QuestionFieldProps {
   control: Control<AnswerReviewFormValues, unknown, AnswerReviewFormValues>
   /** What sits at the right end of the row of the title, such as the steps of the pager. */
   actions?: ReactNode
+  /** What the row of the title says, when it is not the prompt of the question. */
+  title?: string
+  /** What stands between the title and the answers, such as what an open point is about. */
+  details?: ReactNode
 }
 
 interface QuestionInputProps {
@@ -196,7 +200,7 @@ const questionInputs = {
 >
 
 /** One question of a review, drawn by its type: choices, a text, or a number. */
-export function QuestionField({ question, control, actions }: QuestionFieldProps) {
+export function QuestionField({ question, control, actions, title, details }: QuestionFieldProps) {
   const {
     field: { value: answer, onChange },
     fieldState: { error },
@@ -214,11 +218,12 @@ export function QuestionField({ question, control, actions }: QuestionFieldProps
     >
       <div className="flex min-w-0 flex-wrap items-start justify-between gap-x-3">
         <QuestionnaireTitle className="min-w-0 flex-1 [&:not(:has(~[data-slot=questionnaire-description]))]:mb-0">
-          {question.prompt}
+          {title ?? question.prompt}
           {question.required && <span aria-hidden> *</span>}
         </QuestionnaireTitle>
         {actions}
       </div>
+      {details}
       <Input question={question} answer={answer} onChange={onChange} />
       <QuestionnaireError>{isInvalid ? error.message : null}</QuestionnaireError>
     </QuestionnaireItem>

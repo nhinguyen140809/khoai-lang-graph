@@ -107,6 +107,7 @@ export {
   outlinePath,
   outlineSequence,
   outlineStatuses,
+  rowsUnder,
 } from './outline/outline-path.utils'
 export { HistorySurface } from './revisions/components/HistorySurface'
 export { RevisionContent } from './revisions/components/RevisionContent'

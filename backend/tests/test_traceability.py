@@ -180,3 +180,48 @@ def test_the_links_of_a_trace_join_the_items_found() -> None:
     found = {node.id for node in nodes}
     assert [link.id for link in links] == ["REQ1>AR1:derived_from", "US1>REQ1:derived_from"]
     assert all(link.source in found and link.target in found for link in links)
+
+
+def _held() -> traceability.Graph:
+    """A requirement, an epic built from it, and two stories of the epic, one built from it too."""
+
+    def node(key: str, kind: str, part_of: str | None = None) -> traceability.Node:
+        return traceability.Node(key, key, kind, 1, "draft", key, part_of)
+
+    nodes = [
+        node("REQ1", "spec_requirement"),
+        node("EP1", "backlog_item"),
+        node("US1", "backlog_item", "EP1"),
+        node("US2", "backlog_item", "EP1"),
+    ]
+    edges = [
+        traceability.Edge("l1", "EP1", "REQ1", "derived_from", 1),
+        traceability.Edge("l2", "US1", "REQ1", "derived_from", 1),
+    ]
+    return traceability.Graph({entry.id: entry for entry in nodes}, edges)
+
+
+def _parts_of(start: str, direction: Direction) -> tuple[list[str], list[tuple[str, str]]]:
+    walked, _links = traceability.trace(_held(), [start], direction, 5)
+    nodes, held = traceability.parts(_held(), [start], direction, walked)
+    return [node.key for node in nodes], held
+
+
+@pytest.mark.parametrize(
+    ("start", "direction", "keys", "held"),
+    [
+        # A story reaches its epic, and not what the epic is built from.
+        ("US2", "backward", ["EP1", "US2"], [("US2", "EP1")]),
+        ("US2", "forward", ["US2"], []),
+        # An epic reaches its stories, and not what they are built from.
+        ("EP1", "forward", ["EP1", "US1", "US2"], [("US1", "EP1"), ("US2", "EP1")]),
+        ("EP1", "backward", ["EP1", "REQ1"], []),
+        # Items that links reach are joined when both ends are there, and bring nothing.
+        ("REQ1", "forward", ["EP1", "REQ1", "US1"], [("US1", "EP1")]),
+        ("US1", "both", ["EP1", "REQ1", "US1"], [("US1", "EP1")]),
+    ],
+)
+def test_a_trace_says_which_of_its_items_are_parts_of_others(
+    start: str, direction: Direction, keys: list[str], held: list[tuple[str, str]]
+) -> None:
+    assert _parts_of(start, direction) == (keys, held)

@@ -9,7 +9,12 @@ import { Node } from '@/shared/components/ui/node'
 import { Popover, PopoverContent, PopoverTrigger } from '@/shared/components/ui/popover'
 import { useModifierKeyName } from '@/shared/lib/hotkey'
 
-import { chainEdgeLooks, chainNodeLegendRows, itemTraceMessages } from '../item-trace.constants'
+import {
+  chainEdgeLooks,
+  chainNodeLegendRows,
+  chainPartLook,
+  itemTraceMessages,
+} from '../item-trace.constants'
 import { chainNodeProps } from '../item-trace.utils'
 
 /**
@@ -60,6 +65,10 @@ export function ChainLegend() {
                     <span className="text-sm">{itemTraceMessages.legend[level]}</span>
                   </li>
                 ))}
+                <li className="flex items-center gap-3">
+                  <EdgeSample {...chainPartLook} />
+                  <span className="text-sm">{itemTraceMessages.partLegend}</span>
+                </li>
               </ul>
             </section>
           </div>

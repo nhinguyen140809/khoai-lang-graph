@@ -21,11 +21,14 @@ import os
 import time
 from typing import Any, Literal, Protocol, runtime_checkable
 
+import structlog
 from pydantic import BaseModel
 
 from khoailanggraph.llm import factory as llm_factory
 from khoailanggraph.llm.registry import default_registry
 from khoailanggraph.settings import get_settings
+
+logger = structlog.get_logger(__name__)
 
 DecisionKind = Literal["noul", "choice"]
 
@@ -397,7 +400,16 @@ def run_decision(
         return None
     try:
         return model.decide(decision_id, context, specs)
-    except DecisionProviderError:
+    except DecisionProviderError as exc:
+        # The configured provider did not answer: say so loudly, since the fallback only echoes
+        # the agent's own value and a run would otherwise look decided when nothing decided it.
+        logger.warning(
+            "decision provider failed; falling back",
+            provider=getattr(model, "provider_name", "?"),
+            fallback=_fallback_from_environment(),
+            decision_id=decision_id,
+            error=str(exc)[:200],
+        )
         fallback_name = _fallback_from_environment()
         if fallback_name == "mock":
             fallback_model: DecisionModel = MockDecisionModel()

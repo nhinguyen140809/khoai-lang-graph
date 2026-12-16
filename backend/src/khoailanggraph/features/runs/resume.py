@@ -12,10 +12,11 @@ Problem = dict[str, str]
 
 
 def option_problems(
-    options: list[dict[str, Any]], option: str | None, feedback: str | None
+    options: list[dict[str, Any]], option: str | None, feedback: str | None, noted: int = 0
 ) -> list[Problem]:
     """The option is one of the interrupt (or absent when it has none), and feedback is given
-    when the option requires it."""
+    when the option requires it: as words, or as notes on open points (`noted` counts them). An
+    option that approves takes no notes, since nothing would act on them."""
     if not options:
         return (
             []
@@ -26,7 +27,13 @@ def option_problems(
     if option is None or option not in keys:
         return [{"field": "option", "message": f"Choose one of: {', '.join(sorted(keys))}."}]
     chosen = next(entry for entry in options if entry["key"] == option)
-    if chosen.get("requires_feedback") and not (feedback or "").strip():
+    if chosen.get("approves") and noted:
+        message = (
+            f"You wrote notes on {noted} open point(s), and an approval does not send them. "
+            "Choose an option that asks for changes, or clear the notes."
+        )
+        return [{"field": "option", "message": message}]
+    if chosen.get("requires_feedback") and not (feedback or "").strip() and not noted:
         return [{"field": "feedback", "message": "Enter feedback for this option."}]
     return []
 

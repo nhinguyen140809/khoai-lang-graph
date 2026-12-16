@@ -50,6 +50,19 @@ export function agentsOf(definition: WorkflowDefinition): WorkAgent[] {
   })
 }
 
+/**
+ * The faces of a workflow: one for each role, since an agent that works at several stages is one
+ * agent. It carries the last of its stages, and sits where that stage comes.
+ */
+export function oneFaceForEachRole(agents: readonly WorkAgent[]): WorkAgent[] {
+  const faces = new Map<string, WorkAgent>()
+  for (const agent of agents) {
+    faces.delete(agent.role)
+    faces.set(agent.role, agent)
+  }
+  return [...faces.values()]
+}
+
 /** The stages of the tree as a flat list of keys, in their order, parents before their children. */
 function flatStageKeys(stages: readonly StageProgress[]): string[] {
   return stages.flatMap((stage) => [stage.key, ...flatStageKeys(stage.children)])

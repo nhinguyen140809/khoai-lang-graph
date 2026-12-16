@@ -9,6 +9,7 @@ import {
   currentAgentOf,
   lastAgentWordOf,
   modelSummaryOf,
+  oneFaceForEachRole,
   railFitOf,
   workAddressOf,
 } from '../work-area.utils'
@@ -60,6 +61,16 @@ describe('agentsOf', () => {
 
     expect(found.find(({ role }) => role === 'analyst')).toMatchObject({ label: 'Analyst' })
     expect(found.every(({ stageTitle }) => stageTitle !== '')).toBe(true)
+  })
+})
+
+describe('oneFaceForEachRole', () => {
+  it('keeps one face for a role that works at several stages, at the last of them', () => {
+    const [first, second] = agents.main
+    if (first === undefined || second === undefined) throw new Error('two agents are needed')
+    const again = { ...first, stage: 'later', stageTitle: 'Later' }
+
+    expect(oneFaceForEachRole([first, second, again])).toEqual([second, again])
   })
 })
 

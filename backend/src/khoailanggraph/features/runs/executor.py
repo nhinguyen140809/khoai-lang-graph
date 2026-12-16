@@ -30,24 +30,42 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
+from langgraph.graph import END
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering import review, routing
+from khoailanggraph.agents.requirements_engineering import (
+    points,
+    review,
+    rounds,
+    routing,
+    scale,
+    validation,
+)
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
+from khoailanggraph.agents.requirements_engineering.nodes import (
+    decisions_to_keep,
+    live_items,
+    spec_snapshot,
+)
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
-from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
+from khoailanggraph.agents.requirements_engineering.state import (
+    CheckpointOutcome,
+    REState,
+    make_initial_state,
+)
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.documents.service import sync_latest_texts
-from khoailanggraph.features.me.models import UserRow
+from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
+from khoailanggraph.features.runs.config import parameter_defaults
 from khoailanggraph.features.runs.models import (
     UNFINISHED_RUN_STATUSES,
     DirectiveRow,
@@ -67,7 +85,7 @@ from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import get_settings
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping
+    from collections.abc import Callable, Mapping, Sequence
 
     from sqlalchemy import Engine
 
@@ -107,8 +125,157 @@ def _dumps(value: Any) -> bytes:
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
 
 
+# The steps a rework takes beside its interviews: the stages that work again, their questions,
+# checks and reviews.
+REWORK_STEPS = 14
+# The bound of the graph runtime, far above any step limit.
+GRAPH_RECURSION_LIMIT = 10_000
+# The checkpoints whose answers send a step back to work.
+ASKS_THAT_REWORK = frozenset({"ask_personas", "ask_analysis", "ask_spec", "ask_message"})
+# The options of a review that send work back.
+OPTIONS_THAT_REWORK = frozenset({"reject_reanalyse", "reject_reinterview", "not_ok", "other"})
+
+
 def _loads(blob: bytes | None) -> Any:
     return json.loads((blob or b"null").decode("utf-8"))
+
+
+def _changed_the_proposal(questions: list[dict[str, Any]], answers: dict[str, Any]) -> bool:
+    """True when an answer of the user differs from what the agent proposed as its default.
+
+    An answer the user left out, or one that takes the default, keeps the proposal; a different
+    choice, text or number changes it, so the step that asked acts on it again."""
+    for question in questions:
+        answer = answers.get(str(question.get("key")))
+        if not isinstance(answer, dict):
+            continue
+        default = question.get("default_answer") or {}
+        if sorted(answer.get("choice_keys") or []) != sorted(default.get("choice_keys") or []):
+            return True
+        if (answer.get("text") or None) != (default.get("text") or None):
+            return True
+        if answer.get("number") != default.get("number"):
+            return True
+    return False
+
+
+def _keep_what_the_answers_settle(
+    state: REState, node: str, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> list[str]:
+    """The issues of the analysis that these answers settle. A question left alone is answered
+    with its default; words of the user that no choice says settle nothing by themselves, and the
+    step that reads them decides. Returns the issues the user left to the interviewees, which
+    stay open and are asked of them."""
+    spec = workflow_definition.nodes().get(node, {})
+    brief = state.get("review_briefs", {}).get(str(spec.get("asks_before") or node), {})
+    issues = {
+        str(entry["key"]): str(entry["issue"])
+        for entry in [*(brief.get("questions") or []), *questions]
+        if entry.get("issue")
+    }
+    settled = dict(state.get("settled_issues") or {})
+    to_interviews: list[str] = []
+    for question in questions:
+        key = str(question["key"])
+        answer = answers.get(key) or question.get("default_answer") or {}
+        if key not in issues or review.OTHER_KEY in (answer.get("choice_keys") or []):
+            continue
+        if review.INTERVIEWEES_KEY in (answer.get("choice_keys") or []):
+            to_interviews.append(issues[key])
+            settled.pop(issues[key], None)
+            continue
+        # The resolution holds the words of the answer, without where the point is.
+        plain = {name: value for name, value in question.items() if name != "about"}
+        words = review.describe_answers([plain], {key: answer}).partition("\n")[2]
+        if words and answer.get("choice_keys"):
+            settled[issues[key]] = words.removeprefix("- ")
+    state["settled_issues"] = settled
+    return to_interviews
+
+
+def _read_as_words(
+    questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """The questions whose answers the agents read as words. The numbers of the research are
+    applied by the server and ask no step to do anything; what the user typed about them is read
+    too, since it may say more than the numbers."""
+    typed = bool((answers.get(scale.QUESTION_KEY) or {}).get("text"))
+    return [entry for entry in questions if typed or entry.get("key") != scale.QUESTION_KEY]
+
+
+def _keep_the_points(
+    outcome: CheckpointOutcome,
+    questions: list[dict[str, Any]],
+    answers: Mapping[str, Any],
+    typed: str,
+) -> None:
+    """Which open points the user asked to have changed, which answers ask for nothing, what they
+    typed, and, after the last check, the step that fixes the changes: the backlog manager when
+    every one is about the backlog, else the requirement engineer. `typed` is the feedback the
+    user wrote."""
+    written = [
+        str(answer.get("text") or "").strip()
+        for answer in answers.values()
+        if isinstance(answer, dict)
+    ]
+    if words := [text for text in (typed.strip(), *written) if text]:
+        outcome["typed"] = words
+    # What they ask that no open point is about is a request of its own, which the checks verify.
+    own = [
+        line
+        for question in questions
+        if question.get("key") == points.OTHER_CHANGES_KEY
+        and points.is_answered(answers.get(points.OTHER_CHANGES_KEY))
+        for line in review.describe_answers([question], answers).splitlines()[1:]
+    ]
+    if own:
+        outcome["own"] = own
+    answered = [question["about"] for question in points.changes(questions, answers)]
+    if answered:
+        outcome["points"] = [str(about["key"]) for about in answered]
+    no_change = [
+        line
+        for question in points.kept(questions, answers)
+        for line in review.describe_answers([question], answers).splitlines()[1:]
+    ]
+    if no_change:
+        outcome["no_change"] = no_change
+    spec = workflow_definition.nodes().get(str(outcome["node"]), {})
+    if "revises" not in spec:
+        return
+    general = points.is_answered(answers.get(points.OTHER_CHANGES_KEY)) or bool(
+        typed.strip() and not answered
+    )
+    if not answered and not general:
+        outcome["revise"] = ""
+    elif not general and all(
+        str(about.get("category")) in validation.BACKLOG_CATEGORIES for about in answered
+    ):
+        outcome["revise"] = "backlog_manager"
+    else:
+        outcome["revise"] = "requirement_engineer"
+
+
+def _keep_the_recheck(
+    state: REState, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> list[dict[str, Any]]:
+    """Whether the user asked for the whole specification to be checked again; the server applies
+    it, so the question is left out of what the agents read. Returns the other questions."""
+    for entry in questions:
+        if entry.get("key") == points.RECHECK_KEY:
+            answer = answers.get(points.RECHECK_KEY) or {}
+            state["full_recheck"] = points.RECHECK_YES in (answer.get("choice_keys") or [])
+            state["recheck_offered"] = True
+    return [entry for entry in questions if entry.get("key") != points.RECHECK_KEY]
+
+
+def _keep_the_scale(
+    state: REState, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+) -> None:
+    """The number of interviewees and documents that the user confirmed at this review."""
+    for entry in questions:
+        if entry.get("key") == scale.QUESTION_KEY:
+            state["research_scale"] = scale.chosen(entry, answers.get(scale.QUESTION_KEY))
 
 
 class RunExecutor:
@@ -150,6 +317,8 @@ class DirectiveSink:
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        said: Sequence[str] = (),
+        ask: Sequence[str] = (),
     ) -> str:
         row = DirectiveRow(
             id=uuid4(),
@@ -160,7 +329,12 @@ class DirectiveSink:
             iteration=iteration,
             instruction=instruction,
             items_json=_dumps(items),
-            details_json=_dumps({}),
+            details_json=_dumps(
+                {
+                    **({"said": list(said)} if said else {}),
+                    **({"ask": list(ask)} if ask else {}),
+                }
+            ),
         )
         self.session.add(row)
         self.session.flush()
@@ -177,6 +351,8 @@ class DirectiveSink:
             "iteration": row.iteration,
             "instruction": row.instruction,
             "item_ids": [str(entry["item_id"]) for entry in _loads(row.items_json) or []],
+            "said": [str(text) for text in (_loads(row.details_json) or {}).get("said", [])],
+            "ask": [str(key) for key in (_loads(row.details_json) or {}).get("ask", [])],
         }
 
 
@@ -247,6 +423,8 @@ class RunWalker:
     paused: bool = False
     failure: tuple[str, str] | None = None
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
+    # The step that was about to run when messages sent the walk to the intent router.
+    preempted: str = ""
     step_started: float = 0.0
     text_buffer: list[str] = field(default_factory=list)
     text_flushed_at: float = 0.0
@@ -322,12 +500,76 @@ class RunWalker:
         # Every run begins at the intent router, which reads the message the run starts with: the
         # first message is the idea itself, and a later one says what to do next.
         if starting is not None:
-            self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
+            started_by = self.session.scalars(
+                select(MessageRow)
+                .where(
+                    MessageRow.run_id == self.run.id,
+                    MessageRow.author == "user",
+                    MessageRow.delivery == "started_run",
+                )
+                .order_by(MessageRow.sequence)
+            ).all()
+            # Messages left by the run before start this one together: the router reads them all.
+            self.pending_for_router = [
+                {"id": str(message.id), "content": message.content}
+                for message in started_by or [starting]
+            ]
         if not first_run:
+            self._carry_what_the_user_decided(state)
             cast("dict[str, Any]", state).update(self._project_refs())
             state["current_stage"] = self.run.current_stage
             state["start_at"] = "intent_router"
+        self._let_the_settings_stand(state)
         return state
+
+    def _carry_what_the_user_decided(self, state: REState) -> None:
+        """What the user decided in the earlier runs of the project, read from the latest state
+        that one of them saved: a new run starts from the documents, and what the user said about
+        them and the size they confirmed for the research still hold."""
+        saved = self.session.scalar(
+            select(RunStepRow.state_json)
+            .join(RunRow, RunRow.id == RunStepRow.run_id)
+            .where(
+                RunRow.project_id == self.project.id,
+                RunRow.id != self.run.id,
+                RunStepRow.state_json.is_not(None),
+            )
+            .order_by(RunRow.created_at.desc(), RunStepRow.sequence.desc())
+            .limit(1)
+        )
+        if saved is None:
+            return
+        before = _loads(saved)
+        typed: list[str] = []
+        for key in before.get("rework_directives", []):
+            row = self.session.get(DirectiveRow, UUID(key))
+            if row is not None and row.kind == "intent":
+                typed.extend((_loads(row.details_json) or {}).get("said", []))
+        state["earlier_decisions"] = decisions_to_keep(before, typed)
+        state["research_scale"] = dict(before.get("research_scale") or {})
+
+    def _let_the_settings_stand(self, state: REState) -> None:
+        """Numbers the user set for this run replace what they confirmed at a question before."""
+        state["scale_in_settings"] = self._scale_is_set()
+        if state["scale_in_settings"]:
+            state["research_scale"] = {}
+
+    def _scale_is_set(self) -> bool:
+        """Whether the user set the number of interviewees or documents themselves: in the
+        settings of the project or their own, or by a number of this run that is not the default
+        of the definition."""
+        names = set(scale.PARAMETERS.values())
+        saved = [self.project.run_config_json]
+        settings_row = self.session.get(UserSettingsRow, self.run.started_by)
+        if settings_row is not None:
+            saved.append(settings_row.default_run_config_json)
+        if any(
+            names & set((_loads(blob or b"{}") or {}).get("parameters") or {}) for blob in saved
+        ):
+            return True
+        used = dict(self.config.get("parameters") or {})
+        defaults = parameter_defaults()
+        return any(name in used and used[name] != defaults.get(name) for name in names)
 
     def _project_refs(self) -> dict[str, Any]:
         """The references to the documents the project holds now, for a run that continues work."""
@@ -391,25 +633,67 @@ class RunWalker:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
         state = cast("REState", _loads(step.state_json))
-        option = str(decision.option or "")
-        decided = review.describe_answers(
-            _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
+        self._apply_decision(state, interrupt, decision)
+        return state
+
+    def _decide_again(self, state: REState, step: RunStepRow) -> None:
+        """A retry that starts right after a checkpoint the user decided keeps that decision: the
+        state saved at the checkpoint was written before the answer came."""
+        interrupt = self.session.scalar(select(InterruptRow).where(InterruptRow.step_id == step.id))
+        if interrupt is None:
+            return
+        decision = self.session.scalar(
+            select(HumanDecisionRow).where(HumanDecisionRow.interrupt_id == interrupt.id)
         )
+        # A default the run took by itself is already in the state the step saved.
+        if decision is not None and decision.decided_by is not None:
+            self._apply_decision(state, interrupt, decision, replay=True)
+
+    def _apply_decision(
+        self,
+        state: REState,
+        interrupt: InterruptRow,
+        decision: HumanDecisionRow,
+        *,
+        replay: bool = False,
+    ) -> None:
+        """Put what the user decided at a checkpoint into the state, and name the step that the
+        walk goes on at. With `replay`, a retry applies a decision again: what it wrote the first
+        time (the message of the user, the redo instruction) is used as it is."""
+        option = str(decision.option or "")
+        given = dict(_loads(decision.answers_json) or {})
+        asked = _keep_the_recheck(state, _loads(interrupt.questions_json) or [], given)
+        given.pop(points.RECHECK_KEY, None)
+        decided = review.describe_answers(_read_as_words(asked, given), given)
+        _keep_the_scale(state, asked, given)
+        to_interviews = _keep_what_the_answers_settle(state, interrupt.node, asked, given)
         feedback = "\n\n".join(part for part in (decision.feedback or "", decided) if part)
         state["checkpoint_outcomes"] = [
             *state["checkpoint_outcomes"],
-            {"node": interrupt.node, "option": option, "feedback": feedback, "automatic": False},
+            {
+                "node": interrupt.node,
+                "option": option,
+                "feedback": feedback,
+                "automatic": False,
+                "changed": _changed_the_proposal(asked, given),
+            },
         ]
+        if to_interviews:
+            state["checkpoint_outcomes"][-1]["to_interviews"] = to_interviews
+        _keep_the_points(
+            state["checkpoint_outcomes"][-1], asked, given, str(decision.feedback or "")
+        )
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
-        answers = _loads(decision.answers_json or b"{}")
         prompts = {
             str(q.get("key")): str(q.get("prompt", q.get("key")))
             for q in _loads(interrupt.questions_json or b"[]")
         }
         clarifications = []
-        for key, answer in (answers or {}).items():
-            if not isinstance(answer, dict):
+        for key, answer in given.items():
+            if not isinstance(answer, dict) or (
+                key == scale.QUESTION_KEY and not answer.get("text")
+            ):
                 continue
             text = answer.get("text") or ", ".join(answer.get("choice_keys") or [])
             if not text and answer.get("number") is not None:
@@ -422,16 +706,42 @@ class RunWalker:
             (entry for entry in _loads(interrupt.options_json) if entry["key"] == option), {}
         )
         self.sink.user_id = decision.decided_by
+        self._apply_the_points(
+            state,
+            interrupt.node,
+            asked,
+            given,
+            approved=bool(chosen.get("approves")),
+            typed=str(decision.feedback or ""),
+        )
         if chosen.get("approves"):
             for ref in _loads(interrupt.artifacts_json) or []:
                 self.sink.approve_artifact(str(ref["artifact_id"]))
         target = routing.next_after_checkpoint(interrupt.node, state)
+        if target == END:
+            # The user asked for nothing more: the documents are delivered as they are.
+            state["status"] = "succeeded"
+            state["current_stage"] = "done"
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
         if option == routing.OTHER_OPTION:
             # Something else: the words of the user are a message of the thread, which goes to the
             # intent router, and the router writes the directive for the step that does the work.
-            self._say_something_else(decision.feedback or "")
+            if not replay:
+                # With what they said about the open points, which is part of their words.
+                self._say_something_else(feedback)
         elif option and not chosen.get("approves"):
+            written = (
+                self.session.scalar(
+                    select(DirectiveRow.id).where(DirectiveRow.human_decision_id == decision.id)
+                )
+                if replay
+                else None
+            )
+            if written is not None:
+                state["rework_directives"] = [*state["rework_directives"], str(written)]
+                state["start_at"] = target
+                self.run.current_stage = str(state["current_stage"])
+                return
             directive = DirectiveRow(
                 id=uuid4(),
                 run_id=self.run.id,
@@ -453,7 +763,170 @@ class RunWalker:
             state["rework_directives"] = [*state["rework_directives"], str(directive.id)]
         state["start_at"] = target
         self.run.current_stage = str(state["current_stage"])
-        return state
+
+    def _apply_the_points(
+        self,
+        state: REState,
+        node: str,
+        questions: list[dict[str, Any]],
+        answers: Mapping[str, Any],
+        *,
+        approved: bool,
+        typed: str,
+    ) -> None:
+        """Do what the answers about open points say of the documents themselves: close the points
+        of the check the user says are none or accepts, confirm the assumptions they keep, mark
+        wrong the ones they correct, aim the next repair at the points they chose, remember the
+        points they left, which no repair takes by itself, and judge the report again by what is
+        still open."""
+        kept = points.kept(questions, answers)
+        report = state.get("validation_report")
+        for question in kept:
+            about = question["about"]
+            if points.kind_of(about) != points.CHECK or not report:
+                continue
+            self._mark_item(str(report["artifact_id"]), str(about["key"]), "status", "dismissed")
+            key = str(about["key"])
+            state["dismissed_points"] = {
+                **(state.get("dismissed_points") or {}),
+                key: points.held(about),
+            }
+            self._drop_the_requests(state, key)
+        analysis = self.sink.read_artifact(state["project_id"], "requirements_analysis")
+        for question in [*kept, *points.changes(questions, answers)]:
+            about = question["about"]
+            if points.kind_of(about) != points.ASSUMPTION or analysis is None:
+                continue
+            status = "confirmed" if question in kept else "invalidated"
+            self._mark_item(
+                str(analysis["artifact_id"]), str(about["key"]), "validation_status", status
+            )
+        general = bool(typed.strip()) or points.is_answered(answers.get(points.OTHER_CHANGES_KEY))
+        state["left_points"] = points.left_after(
+            state.get("left_points") or {},
+            questions,
+            answers,
+            approved=approved,
+            general=general,
+        )
+        chosen = [
+            str(question["about"]["key"])
+            for question in points.changes(questions, answers)
+            if points.kind_of(question["about"]) == points.CHECK
+        ]
+        if chosen and not approved:
+            state["targeted_points"] = chosen
+            self._keep_what_was_asked(state, questions, answers)
+        if node == "checkpoint_spec" and approved:
+            self._accept_what_is_open(state)
+        if kept or (node == "checkpoint_spec" and approved):
+            self._judge_again(state)
+
+    def _keep_what_was_asked(
+        self, state: REState, questions: list[dict[str, Any]], answers: Mapping[str, Any]
+    ) -> None:
+        """Count, for each point of the check, how often the user asked for it to be changed,
+        and keep the value they typed for it with what its items held then."""
+        asked = dict(state.get("answered_points") or {})
+        awaited = dict(state.get("awaited_values") or {})
+        texts: dict[str, str] | None = None
+        for question in points.changes(questions, answers):
+            about = question["about"]
+            if points.kind_of(about) != points.CHECK:
+                continue
+            key = str(about["key"])
+            asked[key] = int(asked.get(key, 0)) + 1
+            typed = points.typed_value(question, answers.get(str(question["key"])))
+            numbers = sorted(rounds.numbers_in(typed))
+            if not numbers:
+                awaited.pop(key, None)
+                continue
+            if texts is None:
+                texts = {
+                    str(item["key"]): rounds.words_of(item["content"])
+                    for kind in ("requirement_specification", "product_backlog")
+                    if (record := self.sink.read_artifact(state["project_id"], kind)) is not None
+                    for item in live_items(self.sink, record)
+                }
+            awaited[key] = {
+                "numbers": numbers,
+                "had": {
+                    str(item): sorted(rounds.numbers_in(texts[str(item)]))
+                    for item in about.get("items") or []
+                    if str(item) in texts
+                },
+            }
+        state["answered_points"], state["awaited_values"] = asked, awaited
+
+    def _drop_the_requests(self, state: REState, key: str) -> None:
+        """The requests that a closed point stood for are settled: the user took them back."""
+        standing = dict(state.get("request_points") or {})
+        if key not in standing:
+            return
+        handled = dict(state.get("handled_requests") or {})
+        for request in standing.pop(key):
+            handled[request] = {"action": "declined", "note": "You closed the point."}
+        state["request_points"], state["handled_requests"] = standing, handled
+
+    def _accept_what_is_open(self, state: REState) -> None:
+        """An approval of the specification accepts what its check left open, all but the points
+        of high severity, which the check of the finished documents asks about. A specification
+        approved in a run saved before the checks kept what they read counts as checked."""
+        record = self.sink.read_artifact(state["project_id"], "requirement_specification")
+        if record is not None and not state.get("checked_spec"):
+            state["checked_spec"] = spec_snapshot(record, live_items(self.sink, record))
+        report = state.get("validation_report")
+        if not report or str(report.get("title")) != validation.SPEC_CHECK_TITLE:
+            return
+        accepted = dict(state.get("accepted_points") or {})
+        for item in self.sink.read_items(str(report["artifact_id"])):
+            content = item["content"]
+            if content.get("status") == "open" and content.get("severity") != "high":
+                accepted[str(item["key"])] = {
+                    "title": str(content.get("title")),
+                    "items": [
+                        str(target)
+                        for link in item["links"]
+                        if link["link_type"] == "flags"
+                        for target in link["targets"]
+                    ],
+                }
+        state["accepted_points"] = accepted
+
+    def _judge_again(self, state: REState) -> None:
+        """A report passes when no open point of it blocks: closing or accepting the last one
+        makes it pass, without another check."""
+        report = state.get("validation_report")
+        if not report:
+            return
+        remarks = state.get("remarks")
+        accepted = state.get("accepted_points") or {}
+        for item in self.sink.read_items(str(report["artifact_id"])):
+            key, content = str(item["key"]), item["content"]
+            if content.get("status") != "open" or key in accepted:
+                continue
+            if remarks is None and content.get("severity") != "low":
+                return
+            if remarks is not None and key not in remarks:
+                return
+        row = self.session.get(ArtifactRow, UUID(str(report["artifact_id"])))
+        if row is None:
+            return
+        if json.loads(row.content_json).get("status") != "pass":
+            state["validation_report"] = self.sink.update_artifact_content(
+                str(report["artifact_id"]), {"status": "pass"}
+            )
+        state["response_validator_status"] = "pass"
+
+    def _mark_item(self, artifact_id: str, key: str, field: str, value: str) -> None:
+        for item in self.sink.read_items(artifact_id):
+            if str(item["key"]) == key and item["content"].get(field) != value:
+                self.sink.update_item_content(
+                    str(item["item_id"]),
+                    {**item["content"], field: value},
+                    reason="reviewed",
+                    by_user=True,
+                )
 
     @staticmethod
     def _settle_asked_idea(
@@ -466,7 +939,7 @@ class RunWalker:
         with the message, so that it reads the message together with the answers, even when the
         user left them blank."""
         spec = workflow_definition.nodes().get(node, {})
-        if spec.get("purpose") != "ask" or "asks_before" in spec:
+        if spec.get("purpose") != "ask" or "asks_before" in spec or "revises" in spec:
             return
         text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
         if target == "intent_router":
@@ -517,6 +990,27 @@ class RunWalker:
         retried = self.session.get(RunStepRow, UUID(str(retried_from)))
         return self._step_before(retried) if retried is not None else None
 
+    def _keep_later_requests(self, state: REState, original: RunStepRow) -> None:
+        """A retry goes back in the documents, not in what the user asked: the instructions of the
+        messages delivered after the step it starts from stay with the run. The retried step reads
+        its own messages again, when it is the one that reads them."""
+        first = original.sequence + (1 if original.node == "intent_router" else 0)
+        # The message that opens a project is the idea itself, never an instruction.
+        if state.get("first_run"):
+            first = max(first, 2)
+        later = self.session.scalars(
+            select(DirectiveRow.id)
+            .join(RunStepRow, RunStepRow.id == DirectiveRow.issued_by_step_id)
+            .where(
+                DirectiveRow.kind == "intent",
+                RunStepRow.run_id == original.run_id,
+                RunStepRow.sequence >= first,
+            )
+            .order_by(RunStepRow.sequence)
+        ).all()
+        kept = list(state.get("rework_directives", []))
+        state["rework_directives"] = [*kept, *(str(key) for key in later if str(key) not in kept)]
+
     def _retried_state(self, from_step_id: UUID) -> REState:
         """The state saved before a step of another run, to walk from that step again."""
         original = self.session.get(RunStepRow, from_step_id)
@@ -542,15 +1036,18 @@ class RunWalker:
                 self.config,
                 first_run=starting is not None and self.project.initial_message_id == starting.id,
             )
-            if original.node == "intent_router" and starting is not None:
-                self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
         else:
             state = cast("REState", _loads(previous.state_json))
             state["status"] = "running"
             state["error"] = None
             state["interrupt_payload"] = None
             state["run_config"] = self.config
+            self._decide_again(state, previous)
+        self._let_the_settings_stand(state)
         state["start_at"] = original.node
+        self._keep_later_requests(state, original)
+        if original.node == "intent_router":
+            self.pending_for_router = self._messages_of_router_step(original)
         restore.bring_back(
             self.session,
             self.project.id,
@@ -578,6 +1075,7 @@ class RunWalker:
                         if verdict == "stop":
                             return
                         if verdict == "router":
+                            self.preempted = str(task["name"])
                             restart = True
                             break
                 elif mode == "updates":
@@ -593,10 +1091,47 @@ class RunWalker:
             state = cast("REState", dict(self.state or state))
             state["start_at"] = "intent_router"
 
+    def _step_limit(self) -> int:
+        """The step limit of the run: `max_steps`, and the steps of everything the user asked for
+        beyond one pass over the work. The limit guards against a loop that runs by itself; it
+        does not cut short work the user sent back, which would take their request and then fail
+        on it. The cost limit and the budget keep what a run spends in bounds."""
+        base = int(self.config.get("max_steps", DEFAULT_MAX_STEPS))
+        parameters = dict(self.config.get("parameters") or {})
+        target = int(parameters.get("target_personas_num", 3))
+        per_interview = 2 * int(parameters.get("max_turns", 6)) + 2
+        state = cast("dict[str, Any]", self.state or {})
+        personas = len(state.get("personas", []))
+        interviews = personas * per_interview
+        extra = max(0, personas - target) * per_interview
+        for outcome in state.get("checkpoint_outcomes", []):
+            if outcome.get("automatic"):
+                continue
+            node, option = str(outcome.get("node")), str(outcome.get("option") or "")
+            if option == "reject_reinterview" or outcome.get("to_interviews"):
+                extra += interviews + REWORK_STEPS
+            elif option in OPTIONS_THAT_REWORK or (
+                node in ASKS_THAT_REWORK and outcome.get("feedback")
+            ):
+                extra += REWORK_STEPS
+        return base + extra + self._messages_midway() * (interviews + REWORK_STEPS)
+
+    def _messages_midway(self) -> int:
+        """How many messages of the user reached this run after its first step."""
+        count = self.session.scalar(
+            select(func.count())
+            .select_from(MessageRow)
+            .join(RunStepRow, RunStepRow.id == MessageRow.delivered_in_step_id)
+            .where(RunStepRow.run_id == self.run.id, RunStepRow.sequence > 1)
+        )
+        return int(count or 0)
+
     def _graph_config(self) -> dict[str, Any]:
         engine = self.engine
         return {
-            "recursion_limit": max(int(self.config.get("max_steps", DEFAULT_MAX_STEPS)) * 2, 50),
+            # The walker enforces the step limit itself; the runtime's own bound only has to stay
+            # above it, also when the limit grows with what the user asks for during the walk.
+            "recursion_limit": GRAPH_RECURSION_LIMIT,
             "configurable": {
                 "run_id": str(self.run.id),
                 "artifact_sink": self.sink,
@@ -606,6 +1141,10 @@ class RunWalker:
                 "llm_gate": UsageGate(self),
                 "models": self.config.get("models", {}),
                 "pending_messages": self.pending_for_router,
+                "next_step": lambda: self.preempted,
+                # How many steps the run may still take: a loop that cannot finish another round
+                # within them ends with what it has, instead of failing at the limit.
+                "steps_left": lambda: self._step_limit() - int(self.run.step_count),
                 "message_history": self._message_history(),
                 "research_search": self.tool(
                     "research_search",
@@ -704,6 +1243,21 @@ class RunWalker:
         self.session.refresh(self.run, attribute_names=["status"])
         return self.run.status == "cancelled"
 
+    def _validation_status(self, state: dict[str, Any]) -> str | None:
+        """The verdict of the last validation report this run wrote, or None when it wrote none:
+        a run succeeds when its walk ends, also with a document that did not pass."""
+        ref = state.get("validation_report")
+        if not ref:
+            return None
+        row = self.session.get(ArtifactRow, UUID(str(ref["artifact_id"])))
+        if row is None or row.created_run_id != self.run.id:
+            return None
+        if row.title == validation.SPEC_CHECK_TITLE:
+            # The check before the review judged no backlog: the run has no verdict.
+            return None
+        status = json.loads(row.content_json).get("status")
+        return str(status) if status in {"pass", "fail"} else None
+
     def _pending_messages(self) -> list[MessageRow]:
         return list(
             self.session.scalars(
@@ -724,14 +1278,32 @@ class RunWalker:
             return "stop"
         if node != "intent_router" and self._pending_messages():
             return "router"
-        if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
-            self.failure = (
-                "step_limit_exceeded",
-                f"The run reached its limit of {self.config.get('max_steps')} steps.",
+        limit = self._step_limit()
+        if self.run.step_count >= limit:
+            self._stop_before(
+                node, "step_limit_exceeded", f"The run reached its limit of {limit} steps."
             )
             return "stop"
         self._begin_step(node)
         return ""
+
+    def _stop_before(self, node: str, code: str, message: str) -> None:
+        """Fail the run before `node`, and keep that as a failed step: the run can be tried again
+        from it, with everything the steps before it wrote."""
+        self._begin_step(node)
+        step = cast("RunStepRow", self.step)
+        step.status = "failed"
+        step.error = message
+        step.finished_at = _now()
+        self.failure = (code, message)
+        self.sink.emit(
+            "node_end",
+            {"node": node, "step_id": str(step.id), "status": "failed", "usage": zero_usage()},
+            step_id=step.id,
+        )
+        self.step = None
+        self.sink.step_id = None
+        self.commit()
 
     def _begin_step(self, node: str) -> None:
         spec = workflow_definition.nodes().get(node, {})
@@ -797,8 +1369,42 @@ class RunWalker:
             step_id=step.id,
         )
 
+    def _messages_of_router_step(self, step: RunStepRow) -> list[dict[str, str]]:
+        """What the intent router read, or was to read, in `step`: the messages delivered to it,
+        and when it is the first step of its run the ones that start the run, in the order they
+        were sent. The first step of a retry run reads what the step it retried read."""
+        read = MessageRow.delivered_in_step_id == step.id
+        if step.sequence == 1:
+            starts = (MessageRow.run_id == step.run_id) & (MessageRow.delivery == "started_run")
+            read = read | starts
+        rows = self.session.scalars(
+            select(MessageRow)
+            .where(MessageRow.thread_id == self.thread.id, MessageRow.author == "user", read)
+            .order_by(MessageRow.sequence)
+        ).all()
+        if not rows and step.sequence == 1:
+            run = self.session.get(RunRow, step.run_id)
+            retried_from = (_loads(run.input_json) or {}).get("retry_from_step_id") if run else None
+            if retried_from:
+                retried = self.session.get(RunStepRow, UUID(str(retried_from)))
+                if retried is not None:
+                    return self._messages_of_router_step(retried)
+        return [{"id": str(row.id), "content": row.content} for row in rows]
+
     def _hand_messages_to_router(self, step: RunStepRow) -> None:
-        """The messages that wait are delivered to the intent router in this step."""
+        """The messages that wait are delivered to the intent router in this step. The first step
+        of a run reads them together with the ones that start it.
+
+        The step that opens a project reads only the idea, whose directive is not an instruction:
+        a message that waits then is routed at the next safe point."""
+        state = self.state
+        if (
+            step.sequence == 1
+            and state is not None
+            and state.get("first_run")
+            and not state.get("routed_target")
+        ):
+            return
         waiting = self._pending_messages()
         for message in waiting:
             message.delivery = "delivered"
@@ -809,8 +1415,10 @@ class RunWalker:
                 step_id=step.id,
             )
         if waiting:
+            starting = list(self.pending_for_router) if step.sequence == 1 else []
             self.pending_for_router[:] = [
-                {"id": str(message.id), "content": message.content} for message in waiting
+                *starting,
+                *({"id": str(message.id), "content": message.content} for message in waiting),
             ]
 
     def _on_step_done(self) -> bool:
@@ -831,6 +1439,16 @@ class RunWalker:
             error = dict(self.chunk.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
             self.failure = (str(error.get("code") or "node_failed"), step.error)
+            # What the failed step wrote before it stopped is half a document: put the project
+            # back to how it was before the step, as a retry of this step would, so no reader
+            # takes the half for the analysis. Every version stays in the revisions.
+            self.session.flush()
+            restore.bring_back(
+                self.session,
+                self.project.id,
+                step,
+                Origin.of_agent(agent_role=step.agent_role, run_id=self.run.id),
+            )
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
         self.run.usage_json = _dumps(self.run_usage)
@@ -968,13 +1586,16 @@ class RunWalker:
                 str(error.get("message") or "the workflow failed"),
             )
         run.status = "failed" if failed else "succeeded"
+        run.validation_status = self._validation_status(current)
         run.finished_at = _now()
         run.usage_json = _dumps(self.run_usage)
         sink = self.sink
         sink.step_id = None
         if failed and self.failure is not None:
             run.error_code, run.error_message = self.failure
-            run.error_stage = run.current_stage
+            # The stage the failing node named (its own), not where the state was left before it.
+            failed_stage = (current.get("error") or {}).get("stage")
+            run.error_stage = str(failed_stage) if failed_stage else run.current_stage
             sink.emit(
                 "error",
                 {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},
@@ -1084,6 +1705,15 @@ def recover_runs(engine: Engine) -> list[UUID]:
                 step.status = "failed"
                 step.error = run.error_message
                 step.finished_at = _now()
+                # What the lost step wrote before the restart is half a document: the project is
+                # put back to how it was before the step, as when a step fails.
+                session.flush()
+                restore.bring_back(
+                    session,
+                    run.project_id,
+                    step,
+                    Origin.of_agent(agent_role=step.agent_role, run_id=run.id),
+                )
             sink = SqlArtifactSink(engine, run_id=run.id)
             sink.bind(session)
             sink.emit(

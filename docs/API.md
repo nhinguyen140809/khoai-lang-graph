@@ -151,7 +151,7 @@ An artifact and an item each carry `version`. An update sends the version it was
 
 ### Idempotency
 
-`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe.
+`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe. A key is bound to its request: the same key sent to another path, or to the same path with another body (compared as JSON, whatever the order of its fields), answers `422 validation_failed` at `Idempotency-Key`, so that a replay never answers a request that asked for something else.
 
 ### Rate limits and budgets
 
@@ -461,6 +461,7 @@ Run body, `GET /runs/5f2d...`, while the run waits at the analysis review. It is
   "error": null,
   "usage": { "input_tokens": 48210, "output_tokens": 9930, "cache_read_tokens": 31500, "cache_write_tokens": 6200, "cost_usd": 0.42, "duration_ms": 214000 },
   "trace_id": "b81c...",
+  "validation_status": null,
   "step_count": 67,
   "last_event_id": 246,
   "started_at": "2026-10-06T08:30:01Z",
@@ -628,13 +629,33 @@ Resume rules:
 
 - The user edits items through the item endpoints first. The resume body only lists which items were edited and at which version; it does not carry content.
 - `option` is the key of one of the options of the interrupt; the set of options comes from the workflow definition, so the API does not change when a checkpoint gains or loses an option. An unknown key answers `422 validation_failed`.
-- `feedback` is required when the chosen option requires it.
+- `feedback` is required when the chosen option requires it, unless the answers ask for a change of an open point (a question with `about`), which is feedback too.
+- An option that approves takes no answer that asks for a change of an open point, since nothing would act on it (an answer with a choice marked `keeps` asks for none): such a request answers `422 validation_failed` at `option`.
 - `answers` has one entry per answered question, by question key, in the shape of `Answer` in the [data shape](DATA_SHAPE.md#humandecision-mvp). Every required question is answered, every choice is a choice of its question, and `text` is present when a chosen choice requires it; otherwise `422 validation_failed` with the question key in the field path.
 - The option `other`, "Something else", asks for `feedback`; the run records it as a message of the user, which the intent router reads, and continues at the step that the router chooses. It creates no rework directive of its own.
 - `modified_items` is accepted only when the interrupt allows edits.
 - When the chosen option approves, the artifacts under review and their items that are still `draft` become `approved`, each as a new version with `change_reason` `reviewed`.
-- When the chosen option does not approve, nothing is approved: the items listed in `modified_items` keep the versions the user saved, and the agents read them together with `feedback` before they write again.
+- When the chosen option does not approve, nothing is approved: the items listed in `modified_items` keep the versions the user saved. The agents that write again leave what the user wrote, edited or deleted as it is, whether it is listed here or not, see [data shape](DATA_SHAPE.md#two-levels-artifact-and-item).
 - The server stores a human decision, marks the interrupt resolved, gives the decision as `decision` of the interrupt, and continues the run. The response is `202` with the run.
+
+A review may list its open points as questions with `about`, written by the server, see [data shape](DATA_SHAPE.md#interrupt-mvp). A point that has had its repairs labels its `dismiss` choice `Accept it as it is`; after a big rework `ask_spec` also carries the question `full_recheck`. Every field of such a question is a field of any question, so a client that does not know `about` shows them one by one:
+
+```json
+{
+  "key": "open_val_003", "type": "single_select", "prompt": "How should this be settled: The nearby search has no measurable distance?", "required": false,
+  "choices": [
+    { "key": "suggested", "label": "Follow the suggestion", "description": "Say how many metres count as nearby.", "requires_text": false },
+    { "key": "other", "label": "Write how to fix it", "requires_text": true },
+    { "key": "dismiss", "label": "Not a problem, close it", "requires_text": false, "keeps": true }
+  ],
+  "min_selected": null, "max_selected": null, "default_answer": null, "source": "agent",
+  "about": {
+    "key": "VAL-003", "kind": "check", "category": "specification", "severity": "medium",
+    "title": "The nearby search has no measurable distance", "description": "\"Nearby\" can be read in several ways.",
+    "suggestion": "Say how many metres count as nearby.", "items": ["REQ-009"]
+  }
+}
+```
 
 An interrupt can ask several questions of different types and is answered at once. The checkpoints of definition version 1 ask none of their own. The questions of the agent and the review of documents are separate interrupts, told apart by `purpose`. A `review` holds the documents and its options and no question of the agent. An `ask` holds up to three questions that the agent chose, each with `source` `agent`, a default that is the agent's own assumption and, for a selection, a last choice `other` that asks for text; it has no option and no document under review (the answer has no `option`), and it is not created at all when the agent has no question. The agent proposes choices for a question, so that the user picks and types only when the proposal is not right. A question of the agent is not required: leaving it alone accepts its default, and the agents after the checkpoint read the answers as part of their instruction. The same node words the `prompt` for the case and may suggest the feedback of an option (`suggested_feedback`). The example comes from a checkpoint that clarifies the intent of a project, see [Runtime: open points](architecture/runtime.md#8-open-points):
 
@@ -834,7 +855,7 @@ Kinds and their schemas, `GET /artifact-kinds`. The display name of a kind is th
 | `GET /projects/{project_id}/artifacts` | Artifacts of a project; filters `kind`, `review_status`; ordered by the stage that produces the kind | MVP |
 | `GET /artifacts/{artifact_id}` | One artifact; `?version=` reads any version, also of a deleted artifact, which answers `404` without `?version=` | MVP |
 | `PATCH /artifacts/{artifact_id}` | Change `title`, `summary`, `content` or `review_status`; requires `If-Match` | MVP |
-| `GET /artifacts/{artifact_id}/revisions` | Version history of the artifact; ordered by `version` descending. Each entry has `version`, `change_reason`, `changed_by`, `created_at` and `content`, the content of the artifact at that version | MVP |
+| `GET /artifacts/{artifact_id}/revisions` | Version history of the artifact; ordered by `version` descending. Each entry has `version`, `change_reason`, `changed_by`, `created_at`, `content`, the content of the artifact at that version, and `answers`: what the user said that led to the item versions that came in with it, each `{ run_id, request, words, items }` with the keys of the items, see [data shape](DATA_SHAPE.md#revisionanswer-mvp) | MVP |
 | `POST /artifacts/{artifact_id}/restore` | Make an old version of the artifact and of its items current again; body `version`. Creates new versions and answers the artifact | MVP |
 | `GET /artifacts/{artifact_id}/items` | Items of the artifact in outline order (a section, then what it contains); each item carries `outline_number` and `depth`. `?shape=tree` nests children under their parent instead. Filters `kind`, `review_status`, `parent_item_id`. `?version=` gives the items as they were at that version of the artifact | MVP |
 | `POST /artifacts/{artifact_id}/items` | Create an item or a section by hand; body `kind`, `content`, optional `parent_item_id`. The server assigns the key and puts the item last under its parent. Answers `201` with the item | MVP |
@@ -844,7 +865,7 @@ Kinds and their schemas, `GET /artifact-kinds`. The display name of a kind is th
 | `GET /items/{item_id}` | One item; `?version=` reads any version, also of a deleted item, which answers `404` without `?version=` | MVP |
 | `PATCH /items/{item_id}` | Change `content` fields or `review_status`; requires `If-Match` | MVP |
 | `DELETE /items/{item_id}` | Soft delete: the item gets a new version with change reason `deleted` and is left out of lists; its versions stay readable with `?version=`, and trace links to it stay readable. Deleting a section that still contains items answers `409 invalid_state`. Answers `204` | MVP |
-| `GET /items/{item_id}/revisions` | Version history of the item; ordered by `version` descending. Each entry has the fields of an entry of the history of an artifact | MVP |
+| `GET /items/{item_id}/revisions` | Version history of the item; ordered by `version` descending. Each entry has the fields of an entry of the history of an artifact; its `answers` are those kept with that version. `moved` is `{ from_key, to_key }`, the keys of the parent before and after, when the parent of the item is not the one of the version before, such as a user story that changed epic; null otherwise, and a null key is no parent | MVP |
 | `POST /items/{item_id}/restore` | Make an old version current again; body `version`. Creates a new version and answers the item; it also brings back an item that was deleted | MVP |
 
 Artifacts are created by the workflow, one per kind as listed in the data shape; there is no endpoint to create or delete one by hand.
@@ -874,7 +895,7 @@ The same rule holds for a trace link that the user creates or removes, by the ar
 
 #### Trace body
 
-`GET /items/{item_id}/trace` and `GET /artifacts/{artifact_id}/trace` answer the same body: the items found, and the current links between them. Removed links are left out. An item is listed once, however many chains reach it. For an artifact, the starting points are all its items, and the answer holds every item that a chain reaches in the chosen direction, also in other artifacts. A link has the fields of a trace link; an item has the fields below.
+`GET /items/{item_id}/trace` and `GET /artifacts/{artifact_id}/trace` answer the same body: the items found, the current links between them, and which of them are parts of others. Removed links are left out. An item is listed once, however many chains reach it. For an artifact, the starting points are all its items, and the answer holds every item that a chain reaches in the chosen direction, also in other artifacts. A link has the fields of a trace link; an item has the fields below.
 
 ```json
 {
@@ -900,18 +921,21 @@ The same rule holds for a trace link that the user creates or removes, by the ar
       "target_quote": null,
       "note": null
     }
-  ]
+  ],
+  "parts": [{ "part_item_id": "0b4d...", "whole_item_id": "93ac..." }]
 }
 ```
 
-Both lists are in full, not paged: the answer for an artifact is bounded by the items of one project. `source_item_id` and `target_item_id` of every link are the `id` of an entry of `items`; a link whose other end is beyond `depth` is left out. The order is by `key` for items and by `id` for links. `404 not_found` for an item or an artifact that does not exist.
+`parts` says which item holds which, as an epic holds a user story: the part has the whole as its `parent_item_id`, and the two are of the same kind (a section only orders a document, so it is no whole). It is read from the items when the trace is asked, is no trace link, and has no id, type or quote; it changes only when the item is moved. A start brings the item that holds it (`backward`) and the items it holds (`forward`), and the walk goes no further from those: what a user story is based on is not what its epic is based on. Both ends of every entry are among `items`.
+
+All lists are in full, not paged: the answer for an artifact is bounded by the items of one project. `source_item_id` and `target_item_id` of every link are the `id` of an entry of `items`; a link whose other end is beyond `depth` is left out. The order is by `key` for items and by `id` for links. `404 not_found` for an item or an artifact that does not exist.
 
 #### Quote rules
 
 A link may quote the words that it is about, on each side: `target_quote` holds words of the target item, such as the exact words of an interview message for `evidenced_by`, and `source_quote` holds words of the source item, such as the part of a requirement that comes from the item it is based on. Each is null when the link is about the whole item. A link reads from its source to its target through the title of its link type ("REQ-001 Based on AR-001").
 
 - `quotes` of the link type in the workflow definition says which side may hold words (`quotes.source`, `quotes.target`); a quote on a side that the link type does not allow answers `422 validation_failed` at that field. In definition version 1, `evidenced_by`, `resolved_by`, `concerns` and `flags` may quote their target, `derived_from` both sides, and the other link types neither.
-- A quote is one run of words of at most 300 characters, found word for word in one `text` or `textarea` field of its item: the target at `target_version`, the source at its version when the link is made. Otherwise `422 validation_failed` at that field.
+- A quote is one run of words of at most 300 characters, found word for word in one `text` or `textarea` field of its item, or in one entry of its `acceptance_criteria` (a text value of the entry when it is an object): the target at `target_version`, the source at its version when the link is made. Otherwise `422 validation_failed` at that field.
 - A link has at most one quote per side, since a source, a target and a link type make one link.
 - The server never rewrites a quote. When the item changes later, its words may no longer be in it; the client then shows the quote without marking it.
 

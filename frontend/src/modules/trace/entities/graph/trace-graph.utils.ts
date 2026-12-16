@@ -8,8 +8,9 @@ import type { ChainContext, ChainGraph } from './trace-graph.types'
 /**
  * The nodes and the edges of the graph of the chain of an item, in the order of its items and
  * links: each node names its item by its kind and its title, each edge carries the title of its
- * link with the words it quotes on each side. A link whose end is not among the items has no edge,
- * since the graph would have an edge to nothing.
+ * link with the words it quotes on each side, and each part of another item is joined to it. A link
+ * or a part whose end is not among the items has no edge, since the graph would have an edge to
+ * nothing.
  */
 export function chainGraphOf(trace: Trace, context: ChainContext): ChainGraph {
   const itemById = indexBy(trace.items, (item) => item.id)
@@ -26,6 +27,11 @@ export function chainGraphOf(trace: Trace, context: ChainContext): ChainGraph {
       attention: context.attentionOf(item),
       isFocus: item.id === context.focusId,
     })),
+    parts: trace.parts.flatMap(({ part_item_id: source, whole_item_id: target }) =>
+      itemById.has(source) && itemById.has(target)
+        ? [{ id: `part:${source}`, source, target }]
+        : [],
+    ),
     edges: trace.links.flatMap((link) => {
       const source = itemById.get(link.source_item_id)
       const target = itemById.get(link.target_item_id)

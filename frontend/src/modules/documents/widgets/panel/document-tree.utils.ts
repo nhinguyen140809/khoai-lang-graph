@@ -106,6 +106,17 @@ function addOutlineNodes(
           ? itemRowLook(node.status, node.item.version, options, input.view)
           : plainLook
       nodes[node.id] = leaf(node.id, node.title, parentId, { action, look })
+      const under = node.type === 'item' ? node.under : undefined
+      if (under !== undefined) {
+        // An item that holds others keeps its own look; collapsed, it also says what they ask.
+        nodes[node.id] = {
+          ...leaf(node.id, node.title, parentId, { action, look }),
+          children: under.nodes.map(({ id }) => id),
+          collapsedLook: branchRowLooks(under.statusCounts, options).collapsed,
+          count: under.nodes.length,
+        }
+        addOutlineNodes(nodes, under.nodes, node.id, { input, open })
+      }
     }
   }
   return children

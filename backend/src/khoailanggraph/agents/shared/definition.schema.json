@@ -269,6 +269,10 @@
           "default": "review",
           "description": "What the user does at this checkpoint. `review`: look at documents and approve them or ask for changes; it holds no question of the agent. `ask`: answer the questions of the agent, with no document under review; the run does not pause when the agent has no question."
         },
+        "revises": {
+          "$ref": "#/$defs/name",
+          "description": "For an `ask` checkpoint after the check of the documents: the review whose approved document the answers change. It asks about each open issue of the last validation report; the run goes to the step that fixes what the user answered, or ends when they answered nothing."
+        },
         "asks_before": {
           "$ref": "#/$defs/name",
           "description": "For an `ask` checkpoint: the review checkpoint that follows it. The questions are those that the agent wrote for that review. Without it, the agent writes the questions from the idea of the product."
@@ -367,6 +371,10 @@
         "requires_text": {
           "type": "boolean",
           "description": "Choosing it asks the user to explain it in text, for example an Other choice. Never a default."
+        },
+        "keeps": {
+          "type": "boolean",
+          "description": "On a question about an open point: choosing it keeps things as they are, so it asks for no change."
         }
       },
       "required": ["key", "label", "requires_text"]

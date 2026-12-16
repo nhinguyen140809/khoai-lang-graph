@@ -6,11 +6,17 @@ import {
   reviewStatus,
   reviewStatusNodeLooks,
 } from '@/modules/artifact/entities'
-import type { ChainEdgeData, ChainNodeData } from '@/modules/trace/entities'
+import type { ChainEdgeData, ChainNodeData, ChainPartData } from '@/modules/trace/entities'
 import type { Node } from '@/shared/components/ui/node'
 
 import { chainNodeAttentionLooks, chainSubjectLook } from './item-trace.constants'
-import type { ChainColumn, ChainFlowEdge, ChainFlowNode, ChainPositions } from './item-trace.types'
+import type {
+  ChainColumn,
+  ChainFlowLinkEdge,
+  ChainFlowNode,
+  ChainFlowPartEdge,
+  ChainPositions,
+} from './item-trace.types'
 
 /** What decides how a node of the chain looks: its item, and what it asks of the user. */
 interface ChainNodeState {
@@ -84,7 +90,7 @@ interface ChainFlowEdgeOptions {
 export function chainFlowEdges(
   edges: readonly ChainEdgeData[],
   { selectedLinkId, onSelect }: ChainFlowEdgeOptions,
-): ChainFlowEdge[] {
+): ChainFlowLinkEdge[] {
   return edges.map((edge) => ({
     id: edge.id,
     type: 'chain' as const,
@@ -97,6 +103,19 @@ export function chainFlowEdges(
         onSelect(edge.id)
       },
     },
+  }))
+}
+
+/** The edges that join each part to its whole, which a reader cannot choose. */
+export function chainPartEdges(parts: readonly ChainPartData[]): ChainFlowPartEdge[] {
+  return parts.map(({ id, source, target }) => ({
+    id,
+    type: 'part' as const,
+    source,
+    target,
+    data: {},
+    selectable: false,
+    focusable: false,
   }))
 }
 

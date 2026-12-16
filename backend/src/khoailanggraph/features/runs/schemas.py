@@ -90,6 +90,7 @@ class Run(BaseModel):
     error: RunError | None
     usage: Usage
     trace_id: str | None
+    validation_status: Literal["pass", "fail"] | None = None
     step_count: int
     last_event_id: int
     started_at: IsoDatetime | None

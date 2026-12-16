@@ -111,3 +111,28 @@ describe('trailPlaceOf', () => {
     })
   })
 })
+
+describe('readerTrail through an item that holds items', () => {
+  const held = { type: 'item', id: 'item:i2', title: 'Story' } as OutlineNode
+  const epic = {
+    type: 'item',
+    id: 'item:i1',
+    title: 'Epic',
+    item: { id: 'i1' },
+    under: { nodes: [held], statusCounts: [] },
+  } as unknown as OutlineNode
+
+  it('opens the item above as the item it is', () => {
+    const trail = readerTrail({
+      ...base,
+      nodes: [{ ...folder, children: [epic] } as OutlineNode],
+      place: { type: 'item', nodeId: 'item:i2', title: 'Story' },
+    })
+
+    expect(trail.slice(2)).toEqual([
+      { title: 'Requests', view: { kind: 'folder', artifactId: 'a1', nodeId: folder.id } },
+      { title: 'Epic', view: { kind: 'item', itemId: 'i1' } },
+      { title: 'Story', view: null },
+    ])
+  })
+})

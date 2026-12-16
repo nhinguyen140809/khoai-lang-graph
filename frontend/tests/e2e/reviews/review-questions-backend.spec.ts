@@ -9,7 +9,7 @@ test('asks a question that has its own default, in a step with no option and no 
 }) => {
   const { run } = await api.startRun(idea, { reviews: [personasAsk.node] })
 
-  const ask = await api.waitForReview(run.id)
+  const ask = await api.waitForPause(run.id)
 
   expect(ask).toMatchObject({ node: personasAsk.node, purpose: 'ask', options: [] })
   expect(ask.prompt).toBe(personasAsk.prompt)
@@ -29,7 +29,7 @@ test('goes on when the question is left alone, and refuses something else withou
   api,
 }) => {
   const { run } = await api.startRun(idea, { reviews: [personasAsk.node] })
-  const ask = await api.waitForReview(run.id)
+  const ask = await api.waitForPause(run.id)
 
   expectProblem(
     await api.answerReview(ask, {
@@ -54,7 +54,8 @@ test('suggests what to say for an option that asks for feedback, and for no othe
 
   const review = await api.waitForReview(run.id)
 
-  expect(review.prompt).toBe(analysisReview.prompt)
+  // The server writes what it counted before the words of the agent.
+  expect(review.prompt).toContain(analysisReview.prompt)
   const suggestions = Object.fromEntries(
     review.options.map(({ key, suggested_feedback }) => [key, suggested_feedback ?? null]),
   )
@@ -67,7 +68,7 @@ test('shows the question of an ask, and goes on with its default when it is left
   user,
 }) => {
   const { projectId, run } = await api.startRun(idea, { reviews: [personasAsk.node] })
-  await api.waitForReview(run.id)
+  await api.waitForPause(run.id)
   await user.openActivity(projectId)
 
   await user.expectText(personasAsk.prompt)
@@ -136,7 +137,7 @@ test('offers something else next to the options: it needs words, and the words g
   expect(said).toEqual([{ author: 'user', content: analysisReview.somethingElse.words }])
 })
 
-test('says under each option what choosing it does, and opens an empty box for something else', async ({
+test('opens an empty box for something else, and keeps the words of the definition under the options', async ({
   api,
   page,
   user,
@@ -145,8 +146,9 @@ test('says under each option what choosing it does, and opens an empty box for s
   await api.waitForReview(run.id)
   await user.openActivity(projectId)
 
-  await user.expectText(analysisReview.descriptions.accept)
-  await user.expectText(analysisReview.descriptions.reject_reanalyse)
+  // The options keep the words of the definition: an agent that described them promised routes the
+  // run does not take, so what the scripted agent says of them is not shown.
+  await expect(page.getByText(analysisReview.descriptions.accept)).toHaveCount(0)
 
   await user.chooseReviewOption(analysisReview.somethingElse.label)
   await expect(

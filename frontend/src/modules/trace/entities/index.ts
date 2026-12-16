@@ -28,6 +28,7 @@ export type {
   ChainEdgeData,
   ChainGraph,
   ChainNodeData,
+  ChainPartData,
   ItemAttention,
   ItemChainResult,
   TraceAttentionResult,
