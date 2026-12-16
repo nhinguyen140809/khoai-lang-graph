@@ -2,9 +2,11 @@
 #
 #   docker compose -f infra/docker-compose.yml up --build
 #   docker compose -f infra/docker-compose.yml --profile tools run --rm seed
+#   docker compose -f infra/docker-compose.yml --profile tracing up mlflow
 #
-# The web app is on http://localhost:3000 and the API on http://localhost:8000. The database is a
-# SQLite file in the `api-data` volume. Secrets come from backend/.env (git-ignored).
+# The web app is on http://localhost:3000 and the API on http://localhost:8000. The trace viewer
+# (profile `tracing`) is on http://localhost:5001. The database is a SQLite file in the `api-data`
+# volume. Secrets come from backend/.env (git-ignored).
 name: khoai-lang-graph
 
 x-api: &api
@@ -73,5 +75,33 @@ services:
     profiles: ["tools"]
     command: ["python", "scripts/seed_demo.py", "--reset"]
 
+  # Trace viewer for development, started on demand. It keeps its traces in SQLite in the
+  # `mlflow-data` volume and receives OpenTelemetry spans on /v1/traces.
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v3.18.1
+    profiles: ["tracing"]
+    command:
+      - mlflow
+      - server
+      - --host=0.0.0.0
+      - --port=5000
+      - --workers=1
+      - --backend-store-uri=sqlite:////mlflow/mlflow.db
+      - --artifacts-destination=/mlflow/artifacts
+      # The server checks the Host header; other services reach it as `mlflow`.
+      - --allowed-hosts=localhost:*,127.0.0.1:*,mlflow:*
+    ports:
+      # Port 5000 of the host is often taken (AirPlay Receiver on macOS).
+      - "${MLFLOW_PORT:-5001}:5000"
+    volumes:
+      - mlflow-data:/mlflow
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/health')"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
 volumes:
   api-data:
+  mlflow-data:
