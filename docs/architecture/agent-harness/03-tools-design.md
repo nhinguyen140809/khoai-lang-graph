@@ -1,0 +1,364 @@
+# Thiết kế tool cho các agent role
+
+- **Loại tài liệu:** thiết kế, bản nháp chưa duyệt chung.
+- **Nội dung:** tool cho các role, change set, dùng lại read tool của assistant.
+- **Căn cứ:** nguyên tắc về tool ở [agent harness concepts](../../learning/agent-harness-concepts.md) mục 5; hiện trạng ở [current state gap](02-current-state-gap.md) mục 4. Vị trí code theo cấu trúc module của `../target-design.md`. Mã nguồn trong ngoặc vuông, như [T1], tra ở [agent harness concepts](../../learning/agent-harness-concepts.md) mục 11.
+- **Ngày:** 2026-12-15.
+
+## Mục lục
+
+- [1. Mục tiêu và ngoài phạm vi](#1-mục-tiêu-và-ngoài-phạm-vi)
+- [2. Nguyên tắc áp dụng cho repo này](#2-nguyên-tắc-áp-dụng-cho-repo-này)
+- [3. Phần trừu tượng: Tool, ToolResult, ToolRegistry](#3-phần-trừu-tượng-tool-toolresult-toolregistry)
+- [4. Change set: ghi từng phần thay cho viết lại toàn bộ](#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ)
+- [5. Danh mục tool](#5-danh-mục-tool)
+- [6. Tool của từng role](#6-tool-của-từng-role)
+- [7. Mô tả tool là dữ liệu có version](#7-mô-tả-tool-là-dữ-liệu-có-version)
+- [8. Dùng lại read tool của assistant](#8-dùng-lại-read-tool-của-assistant)
+- [9. Kiểm thử và đo](#9-kiểm-thử-và-đo)
+- [10. Điểm cần quyết định](#10-điểm-cần-quyết-định)
+
+---
+
+## 1. Mục tiêu và ngoài phạm vi
+
+Mục tiêu:
+
+1. Role cần tra cứu thì tra cứu qua read tool, thay vì nhận toàn bộ dữ liệu trong prompt.
+2. Role tạo kết quả ghi từng thay đổi nhỏ vào một change set. Domain rule kiểm tra từng thay đổi ngay khi role ghi, và lỗi được trả về cho model.
+3. Bỏ dần các hàm sửa output (`_normalize_*`, `_keep_valid`, `_salvage_observations`) và fallback. Lỗi nào code phát hiện được thì trả về để model sửa.
+4. Workflow và assistant dùng chung tool đọc; mỗi truy vấn chỉ có một cài đặt.
+
+Tài liệu này không xét role mới, thay đổi khung workflow, và tool có tác động ra bên ngoài hệ thống, trừ tool tìm kiếm.
+
+## 2. Nguyên tắc áp dụng cho repo này
+
+| Nguyên tắc ([T1]) | Áp dụng |
+|---|---|
+| Ít tool, đúng việc | Mỗi role nhận từ 3 đến 8 tool; không bọc từng method của repository |
+| Namespacing | Tiền tố theo nhóm: `entries_`, `transcript_`, `sources_`, `web_`, `change_`, `step_` |
+| Trả ngữ cảnh có nghĩa | Tham chiếu bằng key của item (`RR-003`, `PER-001#4`), không bằng UUID; tiêu đề đi kèm key |
+| Tiết kiệm token | Mặc định `concise`; danh sách có `limit` và báo số còn lại; nội dung dài cắt theo ký tự với thông báo |
+| Lỗi có hướng dẫn | Lỗi nêu trường sai, giá trị nhận được, giá trị hợp lệ gần nhất |
+| Mô tả như viết cho người mới | Mỗi tool một file `.md` có version, cùng quy ước với prompt (mục 7) |
+| Cải thiện bằng eval | Trace ghi mọi tool call; eval đo lỗi tham số và lần gọi thừa (mục 9) |
+
+Ràng buộc riêng của hệ thống:
+
+- **Role không ghi DB.** Report chương 5 quy định step execution kiểm tra kết quả bằng domain rule rồi lưu trong một transaction khi bước kết thúc. Write tool vì vậy chỉ ghi vào change set trong bộ nhớ (mục 4).
+- **Một luật, một nơi.** Change set được kiểm tra bằng chính domain rule của Artifacts, tức là cùng luật áp dụng cho request của người dùng.
+- **Workflow không import module khác ngoài domain của Artifacts.** Tool của workflow đọc dữ liệu qua các required interface (`Entry reader`, `Upload reader`, `Message reader`, `Comment reader`, `Document search`) mà Execution cài đặt.
+
+## 3. Phần trừu tượng: Tool, ToolResult, ToolRegistry
+
+Phần này không biết domain, nên thuộc shared code (`shared/agents/`, xem `07-target-architecture.md` mục 3). Nó không import module nào.
+
+```python
+class ToolKind(StrEnum):
+    READ = "read"          # không đổi gì
+    VERIFY = "verify"      # không đổi gì, trả danh sách lỗi
+    WRITE = "write"        # ghi vào change set của bước
+    FINISH = "finish"      # kết thúc loop
+    EXTERNAL = "external"  # gọi dịch vụ ngoài (tìm web)
+
+@dataclass(frozen=True)
+class ToolResult:
+    content: str                 # nội dung model đọc
+    is_error: bool = False
+    data: Mapping[str, Any] = field(default_factory=dict)  # dữ liệu trace ghi lại, model không đọc
+
+@dataclass(frozen=True)
+class Tool[ArgsT: BaseModel, CtxT]:
+    name: str
+    kind: ToolKind
+    description: str             # nạp từ file .md có version
+    args: type[ArgsT]            # pydantic model -> JSON schema gửi cho provider
+    handler: Callable[[CtxT, ArgsT], ToolResult]
+    max_calls: int | None = None # giới hạn trong một bước
+
+class ToolRegistry[CtxT]:
+    def register(self, tool: Tool[Any, CtxT]) -> None: ...
+    def select(self, names: Sequence[str]) -> Sequence[Tool[Any, CtxT]]: ...
+    def run(self, ctx: CtxT, name: str, raw_args: Mapping[str, Any]) -> ToolResult:
+        """Validate args bằng pydantic; lỗi validation thành ToolResult(is_error=True)
+        có thông báo theo trường; exception của handler cũng thành ToolResult lỗi;
+        đếm max_calls; mọi trường hợp đều được ghi span execute_tool (05-tracing-design)."""
+```
+
+`CtxT` là context của bước do business code định nghĩa (mục 6 của `07-target-architecture.md`: `StepContext` chứa các required interface và change set). Phần trừu tượng chỉ truyền nó qua.
+
+Lỗi trong tool không làm bước thất bại: harness trả lỗi về model dưới dạng tool result có `is_error`. Bước chỉ dừng trong hai trường hợp: loop chạm giới hạn, hoặc có lỗi hạ tầng không do model gây ra (ví dụ DB mất kết nối). Lỗi hạ tầng được ném lên như hiện tại để `safe_node` xử lý.
+
+## 4. Change set: ghi từng phần thay cho viết lại toàn bộ
+
+### 4.1 Hiện trạng
+
+Ví dụ analyst: model trả `AnalystOutput` chứa mọi item mới và mọi item đổi; node gọi `ArtifactSink.add_item`, `supersede`, `add_link` cho từng phần; trước đó 5 hàm `_normalize_*` sửa enum, topic và link. Trên run demo, mỗi lần gọi analyst sinh khoảng 8.450 token output.
+
+### 4.2 Thiết kế
+
+`ChangeSet` là đối tượng của bước, nằm trong `domain` của Artifacts (thuần, không I/O) để cả workflow và request dùng chung luật:
+
+```python
+class ChangeSet:
+    """Các thay đổi mà một bước dự định ghi lên artifact của project, chưa được lưu."""
+
+    def add_item(self, artifact_kind: str, kind: str, ref: str, content: Mapping,
+                 links: Sequence[LinkDraft], origin: Origin) -> list[Violation]
+    def supersede(self, keys: Sequence[str], by_ref: str) -> list[Violation]
+    def set_fields(self, key: str, fields: Mapping) -> list[Violation]   # chỉ trường lifecycle
+    def add_link(self, source: str, link_type: str, target: str,
+                 quote: QuoteDraft | None) -> list[Violation]
+    def remove(self, ref: str) -> None                                       # bỏ thay đổi chưa lưu
+    def summary(self) -> ChangeSummary                                       # cho model và trace
+    def check_complete(self, rules: CompletenessRules) -> list[Violation]
+```
+
+- `Violation` là kiểu lỗi đã có trong `domain/rules.py`. Mỗi method chạy luật cục bộ ngay bằng các hàm đã có (`validate_content`, `check_link`, `check_quote`, `link_pair_allowed`, `has_cycle`): schema của kind, giá trị trong value list, link type hợp lệ giữa hai kind, key đích tồn tại (trong project hoặc trong change set), trích dẫn khớp nguyên văn với nội dung đích.
+- `check_complete` chạy luật toàn cục khi model gọi `step_submit`: ví dụ mọi raw requirement có ít nhất một bằng chứng, không vòng `derived_from`, mọi item bị supersede có item thay.
+- Để kiểm tra key đích và trích dẫn, `ChangeSet` nhận một `EntryLookup` (interface đọc, cài đặt bằng snapshot đọc lúc bắt đầu bước cộng các item trong change set).
+- Step execution lưu change set trong một transaction khi bước kết thúc. Nếu lúc lưu một item đích đã đổi version (người dùng sửa trong lúc chạy), domain rule stale-change báo lỗi như hiện tại.
+
+### 4.3 Tool ghi tương ứng
+
+| Tool | Gọi | Trả cho model |
+|---|---|---|
+| `change_add_item` | `ChangeSet.add_item` | `ok RR-new-3 (raw_requirement)` hoặc danh sách lỗi theo trường |
+| `change_supersede` | `ChangeSet.supersede` | xác nhận hoặc lỗi |
+| `change_set_status` | `ChangeSet.set_fields` cho trường lifecycle | xác nhận hoặc lỗi |
+| `change_add_link` | `ChangeSet.add_link` | xác nhận hoặc lỗi kèm đoạn văn gần nhất khi trích dẫn không khớp |
+| `change_review` | `ChangeSet.summary` | danh sách thay đổi hiện có, gọn |
+| `step_submit` | `ChangeSet.check_complete`; ghi `report`, `summary`, `review` của bước | lỗi còn lại, hoặc kết thúc loop |
+
+Output có cấu trúc của bước (report cho người dùng, summary của artifact, review brief) được truyền bằng tham số của `step_submit`, nên vẫn có schema và vẫn được kiểm tra.
+
+### 4.4 So sánh với cách hiện tại
+
+| Tiêu chí | Một lần structured output (hiện tại) | Change set qua tool (đề xuất) |
+|---|---|---|
+| Token ra mỗi bước | tỷ lệ với toàn bộ artifact | tỷ lệ với số thay đổi |
+| Lỗi của model | code sửa hoặc bỏ, model không biết | model nhận lỗi và sửa trong lượt sau |
+| Số lần gọi model | 1 (tối đa 3 khi parse lỗi) | nhiều lượt; mỗi lượt input lớn dần. Số lượt tỷ lệ với số vòng sửa, không với số item, vì một lượt chứa nhiều tool call song song (mục 4.5) |
+| Chi phí | thấp hơn khi artifact nhỏ | thấp hơn khi artifact lớn hoặc khi rework chỉ đổi vài item |
+| Độ phức tạp code | node lớn, nhiều hàm sửa | thêm loop và change set; node nhỏ lại |
+| Rủi ro | output dài dễ hỏng; code âm thầm sửa output làm ẩn lỗi của prompt | model gọi tool lặp; cần giới hạn lượt và đo |
+
+Chi phí theo số lượt là điểm cần đo trước khi chọn cho từng role (mục 10, D-T1). Với rework (sửa vài item theo lỗi validator), change set gần như chắc chắn rẻ hơn viết lại toàn bộ.
+
+### 4.5 Nhiều tool call trong một lượt
+
+Model có thể trả nhiều tool call trong một response. Theo tài liệu [parallel tool use](https://platform.claude.com/docs/en/agents-and-tools/tool-use/parallel-tool-use) của Anthropic, tính năng này bật mặc định và tắt bằng `disable_parallel_tool_use` trong `tool_choice`. Kết quả của mọi call được trả trong một user message duy nhất, mỗi call một `tool_result`, và các `tool_result` đứng trước mọi text của message đó. Provider tương thích OpenAI có tính năng tương ứng (`parallel_tool_calls`); model đang dùng cần được thử trước (D-T4).
+
+Một lượt ghi của analyst vì vậy có dạng: một response chứa mười `change_add_item` và năm `change_add_link`; harness chạy cả mười lăm call và trả mười lăm kết quả trong một message. Model nhận mọi lỗi cùng lúc và sửa trong lượt sau.
+
+Quy tắc của harness:
+
+- Chạy các call của một response theo đúng thứ tự model viết. Tài liệu của Anthropic để thứ tự chạy cho harness quyết định; chạy theo thứ tự viết cho phép một `change_add_link` dùng `ref` của item vừa thêm ở call trước trong cùng response.
+- Một call lỗi không dừng các call sau. Call phụ thuộc vào call lỗi (link tới `ref` không được thêm) nhận lỗi riêng, nêu rõ call nào nó phụ thuộc. Tài liệu của Anthropic hướng dẫn cùng cách: call không được chạy vẫn nhận một `tool_result` có `is_error`.
+- `max_tool_calls` (D-T2) đếm từng call, không đếm từng lượt.
+- Prompt của role có loop ghi rõ: các thay đổi độc lập với nhau gửi trong một response; chỉ chờ kết quả khi call sau cần kết quả của call trước. Tài liệu của Anthropic có câu mẫu cùng ý ("invoke all relevant tools simultaneously rather than sequentially").
+- `step_submit` và `ask_user` (mục 5.4) chạy sau mọi call khác của cùng response.
+
+### 4.6 Bước trung gian: lượt sửa trên structured output
+
+Trước khi chuyển một role sang loop, có thể giữ một lần structured output nhưng bỏ việc sửa âm thầm: node chạy luật của `ChangeSet` trên output, và khi có lỗi thì gọi model thêm một lượt với output cũ và danh sách lỗi, yêu cầu trả bản đã sửa. Cách này cho model nhận lỗi và sửa mà chưa cần agent loop, dùng lại được `ChangeSet` của mục 4.2, và tạo một baseline để so sánh với loop ở D-T1. Hạn chế của cách này là lượt sửa vẫn phải viết lại toàn bộ output.
+
+### 4.7 Câu trả lời sai của model: phần chung và phần riêng
+
+Model trả giá trị sai ở nhiều chỗ: field của structured output, tham số của tool, key của item, lựa chọn của router, lời gọi của assistant. Hiện mỗi chỗ tự xử lý: có chỗ code đoán giá trị gần đúng, có chỗ lặng lẽ bỏ, có chỗ gọi lại model mà không nói lỗi gì. Thiết kế dùng một luật và một cơ chế cho mọi chỗ; mỗi chỗ chỉ khai báo phần riêng của nó.
+
+**Luật.** Code tự nhận một giá trị khi nó chỉ khác hình thức với giá trị hợp lệ, vì trả lỗi trong trường hợp đó tốn thêm một lượt model mà không thêm thông tin. Khi phải đoán ý của model thì trả lỗi kèm giá trị gần nhất, vì đoán sai sẽ gắn item vào chủ đề khác mà không ai biết. Bảng sau áp dụng luật này cho năm mức so khớp của `match_plan_value` trong `nodes.py`:
+
+| Mức hiện tại | Ví dụ, với thuật ngữ `Library staff.` | Trong target design |
+|---|---|---|
+| 1. Giống hệt | `Library staff.` | Nhận |
+| 2. Khác chữ hoa, khoảng trắng, dấu câu ở đầu hoặc cuối | `library staff` | Nhận, lưu theo cách viết của danh sách |
+| 3. Thuật ngữ nằm trong giá trị | `Library staff on night shifts` | Trả lỗi kèm giá trị gần nhất |
+| 4. Giá trị là một phần của thuật ngữ | `Library` | Trả lỗi kèm giá trị gần nhất |
+| 5. Trùng từ 70% từ có nghĩa | `Staff in the library` | Trả lỗi kèm giá trị gần nhất |
+
+**Phần chung**, không biết domain:
+
+| Thành phần | Vị trí | Trách nhiệm |
+|---|---|---|
+| `Vocabulary` | `shared/types`, vì `domain` của Artifacts cũng dùng | một danh sách giá trị hợp lệ: tìm giá trị cùng nghĩa và giá trị gần nhất |
+| `AnswerProblem` | `shared/types` | một lỗi của câu trả lời: đường dẫn field, giá trị nhận được, lý do, giá trị gần nhất. Lỗi của Pydantic và `Violation` của domain đều đổi được sang kiểu này |
+| `describe_problems` | `shared/agents` | viết danh sách lỗi thành một thông báo cho model, cùng một định dạng ở mọi nơi |
+| Lượt sửa của structured output | `shared/agents` | chạy schema, rồi các check được đưa vào; có lỗi thì gọi lại model với câu trả lời cũ và thông báo lỗi. Lỗi schema và lỗi của check dùng chung một giới hạn số lần |
+| `ToolRegistry.run` | `shared/agents` (mục 3) | cùng việc đó cho tham số của tool; thông báo trả về trong `ToolResult` có `is_error` |
+
+```python
+@dataclass(frozen=True)
+class Vocabulary:
+    """Các giá trị hợp lệ của một field, theo đúng cách viết của danh sách."""
+
+    values: tuple[str, ...]
+    form: Callable[[str], str] = plain_form   # bỏ chữ hoa, khoảng trắng thừa, dấu câu ngoài cùng
+
+    def same_as(self, value: str) -> str | None:
+        """Giá trị có cùng dạng với `value`; None khi không có hoặc khi có nhiều hơn một."""
+
+    def closest_to(self, value: str) -> str | None:
+        """Giá trị gần nhất, chỉ để đưa vào thông báo lỗi, không dùng để thay `value`."""
+
+type Check[T] = Callable[[T], Sequence[AnswerProblem]]
+```
+
+**Phần riêng**, do module sở hữu khai báo: danh sách giá trị lấy từ đâu, hai cách viết nào là cùng một giá trị, check nào chạy thêm, và làm gì khi hết số lần sửa.
+
+| Chỗ dùng | Phần riêng | Khi hết số lần sửa |
+|---|---|---|
+| Chủ đề, loại stakeholder | danh sách từ plan | field optional thì để trống và ghi event `repair`; field bắt buộc thì bước thất bại |
+| Tên nhóm stakeholder | tên các nhóm đã có; tên không khớp là nhóm mới, không phải lỗi | không áp dụng |
+| Field có value list (priority, loại mâu thuẫn, kết quả check, loại nguồn) | value list của definition; bỏ các bảng từ đồng nghĩa và giá trị mặc định trong `nodes.py` | như hàng đầu |
+| Key của item trong link | key của item đang có và item trong change set; `form` riêng, vì `RR-3` và `RR-003` cùng một key. Kind của đích do `link_pair_allowed` kiểm tra | bỏ link đó và ghi event `repair`; bước thất bại nếu thiếu link bắt buộc |
+| Trích dẫn | `check_quote` của Artifacts, không dùng `Vocabulary` vì trích dẫn phải khớp với văn bản | như hàng trên |
+| Tham số của tool | schema của tool | model nhận lỗi và tự quyết định; giới hạn của loop áp dụng |
+| Assistant | schema của `AssistantStep`, tên tool, key | chuyển message cho workflow như hiện nay |
+| Chấm trang tìm được | schema của `PageLabels`, trích dẫn phải có trong trang | không gọi lại: nhãn là `unknown`, vì nhãn chỉ dùng để xếp thứ tự |
+
+Các chỗ sau không thuộc cơ chế này:
+
+- `_reachable_target` đổi node mà router chọn khi project chưa có dữ liệu cho bước đó. Lựa chọn của model đã đúng định dạng, nên đây là luật của workflow, không phải việc sửa câu trả lời sai.
+- Ghi chú quá dài được cắt ở ranh giới từ (`fit_note`), vì nội dung không bị đổi nghĩa.
+- Văn bản tự do không có danh sách để so; chất lượng của nó do eval đo.
+
+Cách chia này giống Pydantic AI: lỗi của structured output và lỗi của tham số tool đều quay về model qua `ModelRetry` và có giới hạn số lần, còn ứng dụng chỉ thêm hàm kiểm tra của nó ([output](https://pydantic.dev/docs/ai/core-concepts/output/), [tools](https://pydantic.dev/docs/ai/tools-toolsets/tools-advanced/)). Luật "khác hình thức thì nhận" và bảng phần riêng là quyết định của thiết kế này.
+
+**Thứ tự làm.** Phần chung được làm ở việc 3.4 của [migration plan](08-migration-plan.md), nên role còn kiểu `single` cũng dùng được; mục 4.6 là trường hợp check lấy từ `ChangeSet`. Trước khi bỏ mức 3 đến 5, đếm số lần mỗi mức được dùng bằng event `repair` ([tracing](05-tracing-design.md)). Các hàm sửa output chưa bỏ được nằm cùng adapter `single` của role đó, không nằm trong file dùng chung, để xóa trọn một chỗ khi role chuyển sang loop.
+
+## 5. Danh mục tool
+
+Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu đề hoặc dòng đầu; `detailed` trả toàn bộ prompt view của item (cùng định dạng `views.prompt_view` hiện có).
+
+### 5.1 Đọc entry
+
+| Tool | Tham số | Trả về | Cài đặt qua |
+|---|---|---|---|
+| `entries_overview` | không | số item theo kind của mỗi artifact, version, trạng thái review | Entry reader |
+| `entries_list` | `kind`, `status?`, `limit`, `cursor?`, `response_format` | danh sách item | Entry reader |
+| `entries_read` | `keys` (tối đa 20), `response_format` | item theo key | Entry reader |
+| `entries_read_artifact` | `artifact_kind` | nội dung của artifact (cả phần không phải item, ví dụ plan và definitions), danh sách key của item | Entry reader; đóng #137 |
+| `entries_search` | `query`, `kinds?`, `limit` | item có chứa cụm từ, kèm đoạn trích | Entry reader |
+| `entries_trace` | `key`, `direction` (`up` hoặc `down`) | link và trích dẫn của item | Entry reader |
+| `entries_coverage` | `from_kind`, `to_kind`, `link_type` | item nguồn chưa có link tới kind đích (ví dụ requirement chưa có user story) | Entry reader; tính bằng code |
+
+### 5.2 Transcript, nguồn và tài liệu
+
+| Tool | Tham số | Trả về | Cài đặt qua |
+|---|---|---|---|
+| `transcript_read` | `persona`, `from?`, `to?` | message theo key `PER-001#n` | Entry reader |
+| `transcript_search` | `query`, `personas?`, `limit` | message chứa cụm từ, kèm key | Entry reader |
+| `sources_read` | `key`, `offset?`, `length?` | đoạn văn của tài liệu nguồn | Entry reader, Upload reader |
+| `sources_find_quote` | `key`, `text` | có khớp nguyên văn không; nếu không, đoạn gần nhất | Entry reader; dùng lại `quotable_texts` và `check_quote` hiện có trong `domain/rules.py` |
+| `web_search` | `query`, `allowed_domains?` | hit có `hit_id`, tiêu đề, URL, đoạn trích | Document search (giữ `SearchWeb` hiện tại, đổi tên) |
+
+### 5.3 Ghi và kết thúc
+
+Xem mục 4.3. Ngoài ra:
+
+| Tool | Dùng bởi | Ghi chú |
+|---|---|---|
+| `sources_select` | corpus builder | Chọn theo `hit_id` thay cho URL tự do: model không thể chọn tài liệu không có trong kết quả tìm (thay cho kiểm tra "invented documents" ở `nodes.py`) |
+| `interview_ask` / `interview_answer` | interviewer, persona agent | Kết thúc lượt bằng câu hỏi hoặc câu trả lời; giữ cấu trúc hỏi đáp do graph điều khiển |
+| `route_to` | intent router | Kết thúc bằng quyết định định tuyến (giữ `IntentDirectiveOutput` làm schema) |
+| `ask_user` | planner, intent router, persona generator, requirement engineer | Hỏi người dùng; run dừng đến khi có câu trả lời (mục 5.4) |
+
+### 5.4 Hỏi người dùng bằng tool
+
+**Hiện trạng.** Planner, persona generator và requirement engineer hỏi trước khi viết, bằng một task hỏi riêng của cùng prompt (`PlannerQuestionsOutput`, `PersonaQuestionsOutput`, `SpecificationQuestionsOutput`); analyst hỏi bằng field `review.questions` sau khi viết, và intent router bằng field `questions`. Graph có node `ask_*` riêng để đưa câu hỏi cho người dùng, rồi chạy agent với câu trả lời trong chỉ thị. Task hỏi riêng là cách hỏi trước khi làm trong giới hạn một lần gọi model, theo mẫu prompt chaining có cổng của [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents); `open_deep_research` của LangChain có bước tương tự (`clarify_with_user`, tắt được bằng cấu hình). Chi phí của cách này được so sánh với phương án một lần gọi ở [21 design review](21-design-review.md) mục 3.4. Khi role chuyển sang loop, các lượt đầu của loop gọi `ask_user` thay cho task này. Hiện agent không biết câu trả lời ứng với câu hỏi nào của nó, nên có thể hỏi lại câu đã được trả lời ([19 run state](19-run-state.md#3-vấn-đề), S1 đến S3).
+
+**Thiết kế.** `ask_user` là một tool của loop, như các tool khác của role:
+
+| Tham số | Nội dung |
+|---|---|
+| `questions` | Tối đa `max_questions` câu hỏi (`question_rules` của definition, hiện là 3) |
+| `questions[].topic` | Key chủ đề dạng `snake_case`, dùng để nhận ra câu hỏi trùng |
+| `questions[].prompt` | Câu hỏi, một câu đầy đủ |
+| `questions[].kind` | `single_select`, `multi_select` hoặc `free_text` |
+| `questions[].choices` | Từ `min_choices` đến `max_choices` lựa chọn (hiện là 2 đến 4), mỗi lựa chọn có tiêu đề và mô tả |
+| `questions[].default` | Lựa chọn agent đề xuất |
+
+Khi model gọi `ask_user`:
+
+1. Harness tra sổ quyết định ([19](19-run-state.md#6-thiết-kế-sổ-quyết-định-của-người-dùng)). Câu hỏi có `topic` đã được trả lời nhận ngay câu trả lời cũ trong `tool_result`, ghi rõ là quyết định đã có; người dùng không bị hỏi lại.
+2. Các câu còn lại thành một `interrupt()` trong node; run dừng. Các lần gọi model và lô tool đọc trước đó là `@task` nên kết quả đã được LangGraph lưu ([agent loop](20-agent-loop.md) mục 4).
+3. Khi người dùng trả lời, câu trả lời được ghi vào sổ quyết định, và node chạy lại: các task trả kết quả đã lưu, `interrupt()` trả câu trả lời làm `tool_result` của `ask_user`. Câu để trống được ghi là giá trị mặc định đã được chấp nhận.
+
+API của provider không giữ state, nên chạy tiếp sau vài giờ chỉ cần lịch sử đã lưu. Tài liệu của Anthropic không nói về việc dừng giữa `tool_use` và `tool_result`; điều này là suy luận từ việc mỗi request gửi lại toàn bộ lịch sử. Hệ quả là prompt cache đã hết hạn khi chạy tiếp, nên lượt đầu sau khi dừng tốn giá input đầy đủ.
+
+So với cách hiện tại: agent nhận câu trả lời ngay trong loop của nó, không cần chạy lại bước; `PlannerQuestionsOutput` và trường `review.questions` không còn cần thiết; node `ask_*` của graph chỉ còn là điểm dừng do harness tạo. Review có option (duyệt, từ chối) vẫn là review point của graph do definition khai báo, vì review point là điểm workflow chờ người dùng quyết định, không phải câu hỏi do agent quyết định.
+
+Role nào dùng `ask_user`: planner và intent router (hỏi trước khi làm), persona generator và requirement engineer (hỏi khi gặp chỗ trống trong lúc làm, để bản nháp đưa ra review đã theo câu trả lời). Analyst không dùng `ask_user`, vì câu hỏi của analyst là về conflict mà spec phải chốt, và câu trả lời dành cho requirement engineer. Do đó câu hỏi của analyst vẫn là field của `step_submit`, và node `ask_analysis` vẫn đứng trước review ([19](19-run-state.md#3-vấn-đề), S11).
+
+Cách loop dừng và chạy tiếp mà không gọi lại model nằm ở [agent loop](20-agent-loop.md) mục 5. Cho đến khi role chuyển sang loop, đề xuất 3 của [19](19-run-state.md#63-đề-xuất-3-code-bỏ-câu-hỏi-trùng) lọc câu hỏi trùng trên output hiện có.
+
+### 5.5 Planning
+
+`notes_write` và `notes_read`: ghi chú làm việc của bước (todo, điều đã kiểm tra), lưu trong `StepContext`, đưa vào trace, không lưu vào entry. Chỉ cấp cho role có loop dài (analyst, requirement engineer) và chỉ khi eval cho thấy ghi chú giúp kết quả tốt hơn (D-T3).
+
+## 6. Tool của từng role
+
+Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hàm sửa nhất làm trước.
+
+| Role | Kiểu bước theo target design | Tool | Thay cho | Thứ tự |
+|---|---|---|---|---|
+| analyst | loop | `entries_overview`, `entries_read`, `transcript_read`, `transcript_search`, `change_add_item`, `change_supersede`, `change_set_status`, `change_add_link`, `change_review`, `step_submit` | prompt chứa mọi transcript; 5 hàm `_normalize_*` | 1 (pilot) |
+| requirement_engineer | loop | `entries_list`, `entries_read`, `entries_trace`, `change_*`, `step_submit`, `ask_user` | prompt chứa toàn bộ analysis và spec; `_normalize_engineer_*` | 2 |
+| backlog_manager | loop | `entries_list`, `entries_read`, `entries_coverage`, `change_*`, `step_submit` | prompt chứa toàn bộ spec và backlog | 3 |
+| validator | loop | `entries_list`, `entries_read`, `entries_trace`, `entries_coverage`, `change_add_item` (validation issue), `step_submit` (verdict) | `_fail_on_untestable`, `_normalized_check` | 4 |
+| stakeholder_miner | loop theo tài liệu | `sources_read`, `sources_find_quote`, `change_add_item`, `step_submit` | `_salvage_observations` (#129) | 5 |
+| persona_generator | loop | `entries_list` (observation), `entries_read`, `change_add_item`, `change_add_link`, `step_submit`, `ask_user` | kiểm tra trích dẫn sau khi nhận | 6 |
+| corpus_builder | loop (đã có) | `web_search`, `sources_select`, `step_submit` | fallback giữ hit đầu (#129); kiểm tra URL tự do | 7 |
+| interviewer | một lượt mỗi node (graph lặp) | `transcript_read`, `entries_read`, `interview_ask` | phần đuôi 8 message cố định | 8, cùng context design |
+| persona_agent | một lượt mỗi node | `entries_read` giới hạn ở observation của persona đó, `interview_answer` | nhận kiến thức trong prompt | 8 |
+| planner | một lần gọi | không thêm | | giữ |
+| intent_router | một lần gọi | `entries_search` (tùy chọn), `route_to` | | giữ, đo sau |
+| assistant | loop (đã có) | `entries_*` dùng chung, `runs_latest`, `runs_settings`, `budget_left`, `stage_info` | read tool riêng trong `features/assistant/tools/reads.py` | cùng lúc với bước 1 |
+
+"Giữ" nghĩa là role tiếp tục gọi model một lần. Context và output của các role này nhỏ (planner và router nhận dưới 3.000 token input trên run demo), nên chuyển sang loop không có lợi rõ ràng.
+
+Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của definition, mục 10 D-T2): `max_turns` 12, `max_tool_calls` 40, cộng với kiểm tra chi phí trước mỗi lần gọi đã có.
+
+## 7. Mô tả tool là dữ liệu có version
+
+- File `agents/requirements_engineering/tools/<tool>.v<n>.md`, cùng quy ước frontmatter với prompt (hiện đã có `tools/search_web.md` không version).
+- Definition khai báo cho mỗi role: danh sách tool và version của mô tả, cạnh `prompt_version`:
+
+```json
+{ "key": "analyst", "prompt_version": 3,
+  "tools": [ { "name": "transcript_search", "version": 1 }, ... ],
+  "loop": { "max_turns_parameter": "analyst_max_turns" } }
+```
+
+- Đổi mô tả tool là một version mới, như prompt; run cũ giữ version của nó (`nfr:old-runs`).
+- Thứ tự tool trong danh sách cố định theo definition, để phần tool definitions của request không đổi giữa các lượt (prompt cache).
+
+## 8. Dùng lại read tool của assistant
+
+Hiện có 11 read tool trong `features/assistant/tools/reads.py`, chạy async trên `AsyncSession`, mỗi tool nhận một tham số `key` chung. Trong target design:
+
+1. Truy vấn đọc entry chuyển về `application` của Artifacts thành các operation đọc (list, read by key, search, trace, coverage, read artifact content). Đây là phần dùng chung thật (2 caller: workflow và assistant), nên đặt ở module sở hữu dữ liệu.
+2. Tool `entries_*` của workflow và của assistant là hai adapter chỉ gọi cùng một operation; khác nhau ở cách truy cập DB (sync trong bước của run, async trong request) và ở `CtxT`.
+3. Tool không thuộc Artifacts của assistant (`latest_run`, `run_settings`, `budget_left`, `stage_info`) giữ trong module Assistant, gọi qua `Project reader`.
+4. Catalog hiển thị (`uses`, `icon`, `acts`) giữ trong definition, áp dụng cho cả tool của workflow để trang playground hiển thị tool call của mọi role bằng một cách.
+
+Hai phiên bản sync và async của cùng truy vấn là chi phí của việc node chạy đồng bộ. Khi worker chạy bước trên event loop (nấc 2 của [target design](../target-design.md) mục 5), có thể bỏ bản sync.
+
+## 9. Kiểm thử và đo
+
+| Mức | Nội dung |
+|---|---|
+| Unit | mỗi tool: tham số hợp lệ, tham số sai (thông báo lỗi), giới hạn kích thước output, `max_calls` |
+| Unit | `ChangeSet`: mỗi luật cục bộ và toàn cục; dùng lại case của `tests/support/quote_cases.py` |
+| Contract | adapter của Entry reader trên SQLite và bản in-memory trả cùng kết quả cho cùng dữ liệu |
+| Workflow | `fake_llm` có kịch bản gọi tool: một lượt sai, nhận lỗi, lượt sau đúng |
+| Eval (`06-evaluation-loop.md`) | tỷ lệ tool call lỗi tham số; số tool call mỗi bước; số lượt; tỷ lệ `step_submit` bị từ chối; token vào và ra mỗi bước, so với baseline một lần gọi |
+
+## 10. Điểm cần quyết định
+
+- **D-T1. Role nào chuyển sang loop.** Đề xuất: pilot analyst, đo token, chi phí, thời gian và metric chất lượng so với baseline trên cùng bộ task; chỉ mở rộng khi chất lượng tăng và chi phí không vượt quá một ngưỡng nhóm chốt (ví dụ 1,5 lần).
+- **D-T2. Giới hạn loop mặc định** (`max_turns`, `max_tool_calls`) và có cho người dùng chỉnh không. Đề xuất: tham số của run như `max_steps`, không hiện trên trang ở đợt đầu.
+- **D-T3. Có cấp `notes_*` không.** Chỉ thêm khi trace cho thấy model quên việc trong loop dài.
+- **D-T4. Model của loop.** Loop nhiều lượt nhạy với khả năng gọi tool của model. Model hiện dùng trong demo (`deepseek-v4.1-flash` qua gateway OpenAI-compatible) cần được thử gọi tool song song và tuần tự trước khi pilot.
+- **D-T5. `ask_user` thay cho câu hỏi trong output.** Đã chọn: sau A3, khi lời gọi trong loop là `@task` ([agent loop](20-agent-loop.md) mục 9); trước đó giữ task hỏi riêng. Lý do phải chờ A3 là loop cần lưu lịch sử khi dừng, và việc này phụ thuộc checkpointer của A3.
