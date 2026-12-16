@@ -168,7 +168,7 @@ A check in continuous integration exports every definition and fails when the re
 
 ## 6. Adding a version
 
-While the product is in development, make a change in the newest file itself, as long as the stored runs can still be shown with it: every node, stage, kind, option and tool that a stored run names stays. A client that has read `?version=` keeps its copy, so clear its cache to see the change. Add a version when a change removes or renames one of these, and for every change once the product is released:
+While the product is in development, make a change in the newest file itself, as long as the stored runs can still be shown with it: every node, stage, kind, option and tool that a stored run names stays. With `APP_ENV=local` a client asks the server for the file each time, so it sees the change; in any other environment a client keeps the copy it has read. Add a version when a change removes or renames one of these, and for every change once the product is released:
 
 1. Copy the newest file to `<name>.v<n+1>.json`, set `version`, and make the change. After the release a published file is never edited, because runs refer to it and clients cache it without expiry; this applies to a label or a prompt as well.
 2. A new item kind, a new artifact kind, or a new schema version of one, needs its content schema first, see [Content schemas: changing a schema](../schemas/README.md#changing-a-schema).

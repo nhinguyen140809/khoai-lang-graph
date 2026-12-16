@@ -377,6 +377,18 @@ async def test_workflow_definition_immutable_when_version_given(
     assert pinned.headers["Cache-Control"] == "public, max-age=31536000, immutable"
 
 
+async def test_the_local_environment_asks_again_for_a_workflow_definition(
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await seeded_run(client)
+    monkeypatch.setattr(app.state.settings, "app_env", "local")
+
+    pinned = await client.get("/api/v1/workflow/definition", params={"version": 1})
+
+    assert pinned.status_code == 200
+    assert pinned.headers["Cache-Control"] == "no-cache"
+
+
 async def test_models_catalog_serves_allowlist(client: AsyncClient) -> None:
     await seeded_run(client)
 

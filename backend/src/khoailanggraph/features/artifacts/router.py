@@ -241,19 +241,18 @@ async def get_content_schema(
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
     schema = service.content_schema_at(workflow, kind, schema_version)
-    return JSONResponse(
-        content=schema, headers={"Cache-Control": "public, max-age=31536000, immutable"}
-    )
+    return JSONResponse(content=schema, headers={"Cache-Control": deps.KEPT_FOREVER})
 
 
 @router.get("/workflow/definition")
 async def get_workflow_definition(
     user: deps.CurrentUser,
+    cache: deps.PublishedFileCache,
     version: Annotated[int | None, Query()] = None,
     name: Annotated[str | None, Query()] = None,
 ) -> Any:
-    """The definition JSON of a workflow (the requirements workflow without `?name=`); immutable
-    cache when ?version= pins one (§5).
+    """The definition JSON of a workflow (the requirements workflow without `?name=`); a
+    client may keep the one that ?version= pins (§5).
 
     API.md: a past run is shown with the definition it ran with — the
     pinned version serves that definition's own file, 404 when the workflow or the version
@@ -265,9 +264,7 @@ async def get_workflow_definition(
     raw = chosen.definition_bytes_for(version)
     if raw is None:
         raise ApiError(404, "not_found", "Not found", "The workflow version does not exist.")
-    headers = (
-        {"Cache-Control": "public, max-age=31536000, immutable"} if version is not None else {}
-    )
+    headers = {"Cache-Control": cache} if version is not None else {}
     return JSONResponse(content=jsonlib.loads(raw.decode("utf-8")), headers=headers)
 
 
