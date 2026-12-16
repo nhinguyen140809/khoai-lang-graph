@@ -1077,6 +1077,11 @@ def recover_runs(engine: Engine) -> list[UUID]:
                 step.status = "failed"
                 step.error = run.error_message
                 step.finished_at = utcnow()
+                # The walk commits before each call to the model, so the lost step may have left
+                # part of its writes; the project goes back to how it was before the step.
+                restore.bring_back(
+                    session, run.project_id, step, Origin.of_agent(run_id=run.id, step_id=step.id)
+                )
             sink = SqlArtifactSink(engine, run_id=run.id)
             sink.bind(session)
             sink.emit(
