@@ -2020,7 +2020,7 @@ def _normalize_raw_topics(analysis: AnalystOutput, plan_topic_values: list[str])
                 draft.topic = None
 
 
-# Valid target kinds per link field, from definition.v3.json link_types.
+# Valid target kinds per link field, from definition.v2.json link_types.
 _PERSONA = frozenset({"persona"})
 _MSG = frozenset({"interview_message"})
 _REQ_LEVEL = frozenset({"raw_requirement", "analyzed_requirement", "spec_requirement"})
