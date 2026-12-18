@@ -14,7 +14,6 @@ import asyncio
 import json as jsonlib
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
-from uuid import UUID, uuid4
 
 import structlog
 from sqlalchemy import select
@@ -36,8 +35,11 @@ from khoailanggraph.features.runs.background import executor_of, settings_of, st
 from khoailanggraph.features.runs.config import RunChoices
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
+from khoailanggraph.platform.ids import new_id
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -92,7 +94,7 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
             session,
             thread.id,
             lambda number: RunRow(
-                id=uuid4(),
+                id=new_id(),
                 thread_id=thread.id,
                 project_id=thread.project_id,
                 number=number,

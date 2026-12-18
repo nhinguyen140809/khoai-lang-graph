@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import uuid
+import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
 from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
@@ -11,12 +11,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, ThreadStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
+from khoailanggraph.platform.ids import new_id
 
 
 class ThreadRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "threads"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     project_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
@@ -41,7 +42,7 @@ class MessageRow(Base):  # noqa: D101 - older than the rule
         Index("uq_messages_thread_sequence", "thread_id", "sequence", unique=True),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     thread_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )

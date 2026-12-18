@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import re
 from typing import TYPE_CHECKING
-from uuid import uuid4
 
 import structlog
+
+from khoailanggraph.platform.ids import new_id
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -31,7 +32,7 @@ async def request_context_middleware(
     """Give the request an id, bind it to the log context while the request is served, and
     send it back in the response."""
     given = request.headers.get(REQUEST_ID_HEADER, "")
-    request_id = given if _ACCEPTED_ID.fullmatch(given) else uuid4().hex
+    request_id = given if _ACCEPTED_ID.fullmatch(given) else new_id().hex
     request.state.request_id = request_id
     with structlog.contextvars.bound_contextvars(request_id=request_id):
         response = await call_next(request)

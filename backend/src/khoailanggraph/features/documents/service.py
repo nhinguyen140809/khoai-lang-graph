@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import json
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
 
 from anyio import to_thread
 from sqlalchemy import select
@@ -23,6 +22,7 @@ from khoailanggraph.features.documents.schemas import (
     DocumentVersionWithText,
 )
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.tools.research import extract_page_text
 
@@ -96,7 +96,7 @@ async def save_document(
             document.title = title
         document_id = document.id
 
-    storage_key = f"{uuid4()}.bin"
+    storage_key = f"{new_id()}.bin"
 
     def _store_bytes() -> None:
         store.mkdir(parents=True, exist_ok=True)

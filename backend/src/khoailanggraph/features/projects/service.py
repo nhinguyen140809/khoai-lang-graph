@@ -14,7 +14,6 @@ import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
-from uuid import UUID, uuid4
 
 from sqlalchemy import func, select
 
@@ -31,6 +30,7 @@ from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     fields_invalid,
@@ -226,7 +226,7 @@ async def create_project(
 ) -> ProjectRow:
     """Create one project; name whitespace is a 422 at the router, robust even here."""
     row = ProjectRow(
-        id=uuid4(),
+        id=new_id(),
         owner_id=UUID(str(owner.id)),
         name=body.name,
         description=body.description,
