@@ -26,18 +26,9 @@ from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.schemas import RunDefaults  # noqa: TC001 - body model
-from khoailanggraph.features.runs import answering, background, schemas, service
+from khoailanggraph.features.runs import answering, background, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
-from khoailanggraph.features.runs.messages import (
-    CONTENT_EMPTY,
-    INTERRUPT_NOT_FOUND,
-    NOT_A_STEP,
-    RUN_ALREADY_ACTIVE,
-    RUN_NOT_AT_INTERRUPT,
-    RUN_NOT_IN_REVIEW,
-    STEP_STATE_MISSING,
-)
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
     HumanDecisionRow,
@@ -159,7 +150,7 @@ async def _send(
     a run, or waits as pending in the run that is unfinished, exactly as before.
     """
     if not body.content.strip():
-        raise field_invalid(field="content", message=CONTENT_EMPTY)
+        raise field_invalid(field="content", message=messages.CONTENT_EMPTY)
     run_config.request_problems(body.run_config, body.models)
     await service.ensure_budget(db, user, deps.app_settings(request).runs)
     user_id = UUID(str(user.id))
@@ -420,7 +411,7 @@ async def get_step_state(
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     step = await db.get(RunStepRow, step_id)
     if step is None or step.run_id != run_id or step.state_json is None:
-        raise not_found(STEP_STATE_MISSING)
+        raise not_found(messages.STEP_STATE_MISSING)
     return service.run_state_output(run, step)
 
 
@@ -534,15 +525,15 @@ async def resume_run(
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if run.status != RunStatus.INTERRUPTED:
-        raise invalid_state(RUN_NOT_IN_REVIEW)
+        raise invalid_state(messages.RUN_NOT_IN_REVIEW)
     try:
         interrupt = await db.get(InterruptRow, UUID(body.interrupt_id))
     except ValueError:
         interrupt = None
     if interrupt is None or interrupt.run_id != run_id:
-        raise not_found(INTERRUPT_NOT_FOUND)
+        raise not_found(messages.INTERRUPT_NOT_FOUND)
     if interrupt.status != InterruptStatus.PENDING:
-        raise invalid_state(RUN_NOT_AT_INTERRUPT)
+        raise invalid_state(messages.RUN_NOT_AT_INTERRUPT)
     options = jsonlib.loads((interrupt.options_json or b"[]").decode("utf-8"))
     questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
@@ -604,10 +595,10 @@ async def retry_run(
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if await service.project_has_active_run(db, run.project_id):
-        raise run_already_active(RUN_ALREADY_ACTIVE)
+        raise run_already_active(messages.RUN_ALREADY_ACTIVE)
     step = await db.get(RunStepRow, body.from_step_id)
     if step is None or step.run_id != run_id:
-        raise field_invalid(field="from_step_id", message=NOT_A_STEP)
+        raise field_invalid(field="from_step_id", message=messages.NOT_A_STEP)
     await service.ensure_budget(db, user, deps.app_settings(request).runs)
     await thread_service.get_thread_row(db, run.thread_id, UUID(str(user.id)))
     project = cast("ProjectRow", await db.get(ProjectRow, run.project_id))
@@ -641,7 +632,7 @@ async def retry_run(
         )
     except service.RunConflictError:
         # Another request started a run of the thread between the check above and the write.
-        raise run_already_active(RUN_ALREADY_ACTIVE) from None
+        raise run_already_active(messages.RUN_ALREADY_ACTIVE) from None
     await db.commit()
     await _start_job(request, retry.id)
     await db.refresh(retry)
@@ -662,7 +653,7 @@ async def cancel_run(
     already written stay. A finished run answers 409."""
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if row.status in FINISHED_RUN_STATUSES:
-        msg = f"The run already {row.status}."
+        msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)
         raise invalid_state(msg)
     row.status = RunStatus.CANCELLED
     row.finished_at = utcnow()

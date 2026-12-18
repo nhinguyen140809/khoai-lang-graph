@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse, Response
 from khoailanggraph.api import deps
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.features.documents import schemas, service
-from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
+from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, UPLOAD_TOO_LARGE
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
@@ -45,7 +45,7 @@ async def upload_document(
     limit = settings.max_upload_mb * 1024 * 1024
     payload = await file.read(limit + 1)
     if len(payload) > limit:
-        msg = f"Uploads are at most {settings.max_upload_mb} MB."
+        msg = UPLOAD_TOO_LARGE.format(megabytes=settings.max_upload_mb)
         raise AppError(ErrorCode.TOO_LARGE, msg)
     filename = file.filename or "untitled.txt"
     detail = await service.save_document(
