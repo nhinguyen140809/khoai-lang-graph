@@ -80,3 +80,26 @@ async def test_docs_served_in_production_when_enabled() -> None:
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         assert (await http.get("/docs")).status_code == 200
+
+
+async def test_the_origin_check_reads_the_origins_of_the_app() -> None:
+    app = create_app(
+        make_settings(
+            database_url="sqlite+aiosqlite:///:memory:",
+            csrf_allowed_origins=("https://web.example",),
+        )
+    )
+    transport = ASGITransport(app=app)
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=transport, base_url="http://test") as http,
+    ):
+        allowed = await http.post(
+            "/api/v1/auth/login", json={}, headers={"Origin": "https://web.example"}
+        )
+        refused = await http.post(
+            "/api/v1/auth/login", json={}, headers={"Origin": "http://localhost:3000"}
+        )
+
+    assert allowed.status_code == 422
+    assert refused.status_code == 403

@@ -9,19 +9,20 @@ and the same origin deployed (docs/API.md §3). A request that carries no
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
-from khoailanggraph.settings import AppEnv, get_settings
+from khoailanggraph.settings import AppEnv
 from khoailanggraph.shared.types.errors import forbidden, unauthenticated
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
     from khoailanggraph.features.me.models import UserRow
+    from khoailanggraph.settings import HttpSettings
 
 SESSION_COOKIE = "khoailanggraph_session"
 
@@ -62,12 +63,12 @@ def check_origin(
         return
     if origin is None:
         raise forbidden(ORIGIN_CHECK_FAILED)
-    settings = get_settings()
+    http: HttpSettings = request.app.state.settings.http
     request_host = request.url.netloc
     origin_host = origin.removeprefix("https://").removeprefix("http://")
     allowed_hosts = {request_host} | {
         allowed.removeprefix("https://").removeprefix("http://")
-        for allowed in settings.http.csrf_allowed_origins
+        for allowed in http.csrf_allowed_origins
     }
     if origin_host not in allowed_hosts:
         raise forbidden(ORIGIN_CHECK_FAILED)
@@ -83,11 +84,12 @@ def published_file_cache(request: Request) -> str:
 PublishedFileCache = Annotated[str, Depends(published_file_cache)]
 
 
-async def require_user(request: Request) -> Any:  # noqa: ANN401 - older than the rule
-    """Resolve the signed-in user of the session cookie on the request."""
-    if getattr(request.state, "user", None) is None:
+async def require_user(request: Request) -> UserRow:
+    """The signed-in user that the session middleware found; 401 without one."""
+    user: UserRow | None = getattr(request.state, "user", None)
+    if user is None:
         raise unauthenticated()
-    return request.state.user
+    return user
 
 
 CurrentUser = Annotated["UserRow", Depends(require_user)]
