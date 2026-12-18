@@ -7,7 +7,7 @@ the work of runs.
 
 from __future__ import annotations
 
-import uuid
+import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
 from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, ForeignKey, String, Uuid
@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.ids import new_id
 
 
 class AssistantTurnRow(Base):
@@ -22,7 +23,7 @@ class AssistantTurnRow(Base):
 
     __tablename__ = "assistant_turns"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("users.id"), nullable=False, index=True
     )

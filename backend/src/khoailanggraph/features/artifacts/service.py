@@ -14,7 +14,6 @@ from __future__ import annotations
 import json
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, cast
-from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session, aliased
@@ -61,6 +60,7 @@ from khoailanggraph.features.threads.sequence import add_message_sync
 from khoailanggraph.llm.note_stream import MAX_NOTES_PER_ANSWER, fit_note
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.shared.types.errors import FieldProblem, not_found, validation_failed
 
@@ -387,7 +387,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             self._raise([Violation(RuleName.ONE_ARTIFACT, f"the project already has a {kind}")])
         self._raise(domain_rules.validate_content(kind, content, value_lists=wf.value_lists()))
         row = ArtifactRow(
-            id=uuid4(),
+            id=new_id(),
             project_id=UUID(project_id),
             kind=kind,
             title=title,
@@ -648,7 +648,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             or 0
         )
         entry = ArtifactItemRow(
-            id=uuid4(),
+            id=new_id(),
             artifact_id=row.id,
             project_id=row.project_id,
             kind=kind,
@@ -839,7 +839,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         self.session.execute(statement)
         self.session.add(
             TraceLinkRow(
-                id=uuid4(),
+                id=new_id(),
                 project_id=UUID(str(source.project_id)),
                 link_type=link_type,
                 source_item_id=UUID(source_id),

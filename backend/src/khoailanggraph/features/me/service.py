@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from typing import TYPE_CHECKING
-from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 
@@ -20,6 +19,7 @@ from khoailanggraph.features.me import hashing, schemas
 from khoailanggraph.features.me.messages import EMAIL_TAKEN
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
@@ -48,7 +48,7 @@ async def register(
     if await session.scalar(statement) is not None:
         raise field_invalid(field="email", message=EMAIL_TAKEN)
     user = UserRow(
-        id=uuid4(),
+        id=new_id(),
         email=body.email.lower(),
         password_hash=hashing.hash_password(body.password),
         display_name=body.display_name,

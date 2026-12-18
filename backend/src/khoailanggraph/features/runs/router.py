@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json as jsonlib
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
-from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -40,6 +39,7 @@ from khoailanggraph.features.runs.models import (
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -547,7 +547,7 @@ async def resume_run(
     await service.ensure_budget(db, user, deps.app_settings(request).runs)
     db.add(
         HumanDecisionRow(
-            id=uuid4(),
+            id=new_id(),
             interrupt_id=interrupt.id,
             run_id=run_id,
             decided_by=user_id,
@@ -615,7 +615,7 @@ async def retry_run(
             db,
             run.thread_id,
             lambda number: RunRow(
-                id=uuid4(),
+                id=new_id(),
                 thread_id=run.thread_id,
                 project_id=run.project_id,
                 number=number,

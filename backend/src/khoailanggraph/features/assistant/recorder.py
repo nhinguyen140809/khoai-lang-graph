@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
 
 from sqlalchemy import delete, select
 
@@ -26,6 +25,7 @@ from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import zero_usage
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -86,7 +86,7 @@ async def start_answer(
         session,
         thread.id,
         lambda number: RunRow(
-            id=uuid4(),
+            id=new_id(),
             thread_id=thread.id,
             project_id=thread.project_id,
             number=number,
@@ -103,7 +103,7 @@ async def start_answer(
     )
     await session.flush()
     step = RunStepRow(
-        id=uuid4(),
+        id=new_id(),
         run_id=run.id,
         sequence=1,
         node=NODE,

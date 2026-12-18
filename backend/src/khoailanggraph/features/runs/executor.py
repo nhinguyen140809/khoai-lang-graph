@@ -27,7 +27,6 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
-from uuid import UUID, uuid4
 
 import structlog
 from sqlalchemy import func, select
@@ -71,6 +70,7 @@ from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import RunExecution, Settings
 from khoailanggraph.shared.types.errors import ErrorCode
@@ -166,7 +166,7 @@ class DirectiveSink:
     ) -> str:
         """Store a directive issued by the current step and return its id."""
         row = DirectiveRow(
-            id=uuid4(),
+            id=new_id(),
             run_id=UUID(run_id),
             kind=kind,
             issued_by_step_id=self.step_id(),
@@ -457,7 +457,7 @@ class RunWalker:
             self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
             directive = DirectiveRow(
-                id=uuid4(),
+                id=new_id(),
                 run_id=self.run.id,
                 kind="rework",
                 human_decision_id=decision.id,
@@ -771,7 +771,7 @@ class RunWalker:
             index = int(state.get("active_persona_index", 0))
             subject = cast("dict[str, Any]", personas[index]) if index < len(personas) else None
         step = RunStepRow(
-            id=uuid4(),
+            id=new_id(),
             run_id=self.run.id,
             sequence=self.run.step_count + 1,
             node=node,
@@ -925,7 +925,7 @@ class RunWalker:
             self.session.flush()
             self.session.add(
                 HumanDecisionRow(
-                    id=uuid4(),
+                    id=new_id(),
                     interrupt_id=row.id,
                     run_id=self.run.id,
                     decided_by=None,
@@ -938,7 +938,7 @@ class RunWalker:
 
     def _interrupt_row(self, step: RunStepRow, payload: Mapping[str, Any]) -> InterruptRow:
         return InterruptRow(
-            id=uuid4(),
+            id=new_id(),
             run_id=self.run.id,
             step_id=step.id,
             node=step.node,
@@ -1036,7 +1036,7 @@ class RunWalker:
                 select(func.max(RunRow.number)).where(RunRow.thread_id == self.thread.id)
             )
             run = RunRow(
-                id=uuid4(),
+                id=new_id(),
                 thread_id=self.thread.id,
                 project_id=self.project.id,
                 number=int(top or 0) + 1,

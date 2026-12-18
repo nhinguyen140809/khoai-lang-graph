@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path  # noqa: TC003 - older than the rule
 from typing import TYPE_CHECKING, Any
-from uuid import UUID, uuid4
 
 from anyio import to_thread
 from sqlalchemy import select
@@ -25,6 +24,7 @@ from khoailanggraph.features.exports.messages import (
 from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
 if TYPE_CHECKING:
@@ -152,7 +152,7 @@ async def create_export(
     if not data.documents:
         raise invalid_state(NO_DOCUMENT_FOR_TEMPLATE)
     content = renderers.render(body.template, body.format, data)
-    storage_key = f"{uuid4()}.bin"
+    storage_key = f"{new_id()}.bin"
 
     def _store() -> None:
         store.mkdir(parents=True, exist_ok=True)
@@ -160,7 +160,7 @@ async def create_export(
 
     await to_thread.run_sync(_store)
     row = ExportRow(
-        id=uuid4(),
+        id=new_id(),
         project_id=project.id,
         requested_by=UUID(str(user.id)),
         template=body.template,

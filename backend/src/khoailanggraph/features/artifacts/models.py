@@ -7,7 +7,7 @@ append (never rewritten) with the origin and reason of every change.
 
 from __future__ import annotations
 
-import uuid
+import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
 from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 from typing import TYPE_CHECKING
 
@@ -18,6 +18,7 @@ from khoailanggraph.domain.registry import schema_version
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.origin import (
     ChangedOriginMixin,
     CreatedOriginMixin,
@@ -37,7 +38,7 @@ def _current_schema_version(context: DefaultExecutionContext) -> int:
 class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifacts"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     project_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
@@ -61,7 +62,7 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 -
 class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_items"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     artifact_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("artifacts.id"), nullable=False, index=True
     )
@@ -117,7 +118,7 @@ class ItemRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the 
 class TraceLinkRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "trace_links"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     project_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )

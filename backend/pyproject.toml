@@ -111,6 +111,7 @@ convention = "google"
 "os.environ".msg = "Read configuration through Settings."
 "datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.platform.clock."
 "datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.platform.clock, the one source of time."
+"uuid.uuid4".msg = "Use new_id() of khoailanggraph.platform.ids, the one source of new ids."
 "logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
@@ -124,6 +125,8 @@ convention = "google"
 "src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
 # The one source of the current time.
 "src/khoailanggraph/platform/clock.py" = ["TID251"]
+# The one source of new ids.
+"src/khoailanggraph/platform/ids.py" = ["TID251"]
 # These signatures follow the documented store protocols (docs/DATA_SHAPE §8
 # and ports.py) and the workflow node shapes of definition v1; splitting them
 # would scatter the contract.
