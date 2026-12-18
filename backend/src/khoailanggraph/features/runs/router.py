@@ -29,7 +29,6 @@ from khoailanggraph.features.projects.schemas import RunDefaults  # noqa: TC001 
 from khoailanggraph.features.runs import answering, background, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
-from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.features.runs.messages import (
     CONTENT_EMPTY,
     INTERRUPT_NOT_FOUND,
@@ -66,14 +65,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
-    from khoailanggraph.features.runs.executor import RunExecutor  # noqa: F811 - older than the rule
 
 router = APIRouter()
-
-
-def _sync_engine(request: Request) -> Any:  # noqa: ANN401 - older than the rule
-    """The worker engine on app.state, created on first use when missing."""
-    return background.sync_engine_of(request.app)
 
 
 @router.get("/threads/{thread_id}/messages")
@@ -113,11 +106,6 @@ class MessageBody(BaseModel):
     content: str
     run_config: RunDefaults | None = None
     models: dict[str, str] | None = None
-
-
-def _executor(request: Request) -> RunExecutor:
-    """The executor on app.state, created on first use when missing."""
-    return background.executor_of(request.app)
 
 
 async def _start_job(request: Request, run_id: UUID, resume_interrupt: UUID | None = None) -> None:

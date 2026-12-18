@@ -1,35 +1,29 @@
 """What a request hands to the server to go on after it has answered: the executor of the runs and
-the engine its jobs write with, both kept on the application."""
+the engine its jobs write with, both opened with the application."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.executor import RunExecutor, run_job
-from khoailanggraph.platform.db import make_sync_engine
 
 if TYPE_CHECKING:
     from uuid import UUID
 
     from fastapi import FastAPI
+    from sqlalchemy import Engine
 
 
-def sync_engine_of(app: FastAPI) -> Any:  # noqa: ANN401 - older than the rule
-    """The worker engine on app.state, created on first use when missing."""
-    engine = getattr(app.state, "sync_engine", None)
-    if engine is None:
-        engine = make_sync_engine(app.state.settings.database)
-        app.state.sync_engine = engine
+def sync_engine_of(app: FastAPI) -> Engine:
+    """The engine the jobs of the runs write with."""
+    engine: Engine = app.state.sync_engine
     return engine
 
 
 def executor_of(app: FastAPI) -> RunExecutor:
-    """The executor on app.state, created on first use when missing."""
-    executor = getattr(app.state, "executor", None)
-    if executor is None:
-        executor = RunExecutor(app.state.settings.runs.run_execution)
-        app.state.executor = executor
-    return cast("RunExecutor", executor)
+    """The executor of the runs."""
+    executor: RunExecutor = app.state.executor
+    return executor
 
 
 async def start_job(app: FastAPI, run_id: UUID, resume_interrupt: UUID | None = None) -> None:

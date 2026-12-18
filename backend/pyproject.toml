@@ -209,7 +209,6 @@ module = [
     "khoailanggraph.features.me.account",
     "khoailanggraph.features.projects.router",
     "khoailanggraph.features.projects.validation",
-    "khoailanggraph.features.runs.background",
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
     "khoailanggraph.features.runs.resume",

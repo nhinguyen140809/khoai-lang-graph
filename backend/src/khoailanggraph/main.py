@@ -51,30 +51,44 @@ async def readiness_check(settings: Settings) -> None:
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Start the engine and session factory; dispose them on shutdown."""
+async def app_resources(app: FastAPI) -> AsyncIterator[None]:
+    """Open what the requests and the runs of the app share, from its settings: the engines, the
+    session factory and the run executor; dispose the engines at the end."""
     settings: Settings = app.state.settings
-    configure_logging(settings.logging.log_level, settings.logging.log_format)
-    await readiness_check(settings)
     engine = make_async_engine(settings.database)
+    sync_engine = make_sync_engine(settings.database)
     if settings.app.app_env in SCHEMA_ON_START:
         await ensure_schema(engine)
-    app.state.sync_engine = make_sync_engine(settings.database)
+    app.state.sync_engine = sync_engine
     app.state.session_factory = make_session_factory(engine)
     app.state.executor = RunExecutor(settings.runs.run_execution)
-    await start_pending_runs(app)
-    structlog.contextvars.bind_contextvars(app_env=settings.app.app_env)
-    logger.info(
-        "khoailanggraph backend started",
-        env=settings.app.app_env,
-        database=loggable_database_url(settings.database),
-    )
     try:
         yield
     finally:
-        app.state.executor.wait()
         await engine.dispose()
-        logger.info("khoailanggraph backend stopped")
+        sync_engine.dispose()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Check the stores, open the resources of the app and start the queued runs; on shutdown,
+    wait for the running jobs before the resources close."""
+    settings: Settings = app.state.settings
+    configure_logging(settings.logging.log_level, settings.logging.log_format)
+    await readiness_check(settings)
+    async with app_resources(app):
+        await start_pending_runs(app)
+        structlog.contextvars.bind_contextvars(app_env=settings.app.app_env)
+        logger.info(
+            "khoailanggraph backend started",
+            env=settings.app.app_env,
+            database=loggable_database_url(settings.database),
+        )
+        try:
+            yield
+        finally:
+            app.state.executor.wait()
+            logger.info("khoailanggraph backend stopped")
 
 
 async def start_pending_runs(app: FastAPI) -> None:

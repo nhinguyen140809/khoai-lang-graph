@@ -10,13 +10,8 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.llm import factory as llm_factory
 from khoailanggraph.main import create_app
-from khoailanggraph.platform.db import (
-    ensure_schema,
-    make_async_engine,
-    make_session_factory,
-    make_sync_engine,
-)
 from khoailanggraph.settings import get_settings
+from support.app import open_app
 from support.hermetic import install_fake_provider
 from support.settings import make_settings
 
@@ -80,16 +75,8 @@ async def file_app(tmp_path: Path) -> AsyncIterator[FastAPI]:
     settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}",
     )
-    application = create_app(settings)
-    engine = make_async_engine(settings.database)
-    await ensure_schema(engine)
-    application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings.database)
-    try:
+    async with open_app(settings) as application:
         yield application
-    finally:
-        await engine.dispose()
-        application.state.sync_engine.dispose()
 
 
 @pytest.fixture
