@@ -35,7 +35,6 @@ from khoailanggraph.shared.types.errors import (
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-MIN_PASSWORD_LENGTH = 8
 GROUPS = ("day", "project", "agent_role", "model")
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -45,13 +44,15 @@ async def change_password(
     user: UserRow,
     current_session_id: UUID | None,
     body: schemas.PasswordBody,
+    min_length: int,
 ) -> None:
-    """Change the password and revoke every other session of the user."""
+    """Change the password to one of at least `min_length` characters and revoke every other
+    session of the user."""
     stored = user.password_hash or ""
     if not stored or not hashing.verify_password(body.current_password, stored):
         raise field_invalid(field="current_password", message=PASSWORD_WRONG)
-    if len(body.new_password) < MIN_PASSWORD_LENGTH:
-        msg = PASSWORD_TOO_SHORT.format(length=MIN_PASSWORD_LENGTH)
+    if len(body.new_password) < min_length:
+        msg = PASSWORD_TOO_SHORT.format(length=min_length)
         raise field_invalid(field="new_password", message=msg)
     if body.new_password == body.current_password:
         raise field_invalid(field="new_password", message=PASSWORD_UNCHANGED)

@@ -16,3 +16,7 @@ class AuthSettings(EnvSettings):
     # How often the last use of a session is written, in seconds: a request within this time of
     # the last write leaves the session row as it is.
     session_touch_seconds: PositiveInt = 300
+    # How long a session lasts after sign-in, in days.
+    session_days: PositiveInt = 30
+    # The fewest characters of a new password that a user sets.
+    min_password_length: PositiveInt = 8
