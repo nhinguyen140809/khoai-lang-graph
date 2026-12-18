@@ -119,6 +119,7 @@ A run becomes `failed` when one of these happens. The error code is stored on th
 
 | Error code | Cause |
 |---|---|
+| `node_failed` | A node raised an error that is not one of the codes below |
 | `provider_error` | The LLM provider failed, after the retries and the fallback models of the role |
 | `step_limit_exceeded` | The run reached its maximum number of steps |
 | `cost_limit_exceeded` | The next LLM call would exceed the cost limit of the run |
@@ -126,6 +127,7 @@ A run becomes `failed` when one of these happens. The error code is stored on th
 | `timeout` | A node or a tool took longer than its time limit |
 | `item_conflict` | Item updates kept conflicting with another run, see [section 6](#6-runs-at-the-same-time) |
 | `server_restarted` | The API process stopped while the run was in a step, see below |
+| `assistant_failed` | A turn of the assistant failed |
 
 The rework loop limit does not fail a run: when it is reached, the workflow stops looping and continues forward with the current artifacts.
 

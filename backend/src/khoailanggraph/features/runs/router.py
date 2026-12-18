@@ -13,7 +13,6 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
 from khoailanggraph.api import deps, idempotency
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant import recorder as assistant_recorder
@@ -24,6 +23,15 @@ from khoailanggraph.features.runs import answering, background, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
 from khoailanggraph.features.runs.executor import RunExecutor
+from khoailanggraph.features.runs.messages import (
+    CONTENT_EMPTY,
+    INTERRUPT_NOT_FOUND,
+    NOT_A_STEP,
+    RUN_ALREADY_ACTIVE,
+    RUN_NOT_AT_INTERRUPT,
+    RUN_NOT_IN_REVIEW,
+    STEP_STATE_MISSING,
+)
 from khoailanggraph.features.runs.models import (
     UNFINISHED_RUN_STATUSES,
     DirectiveRow,
@@ -36,6 +44,14 @@ from khoailanggraph.features.runs.models import (
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import (
+    FieldProblem,
+    field_invalid,
+    fields_invalid,
+    invalid_state,
+    not_found,
+    run_already_active,
+)
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -149,12 +165,7 @@ async def _send(
     a run, or waits as pending in the run that is unfinished, exactly as before.
     """
     if not body.content.strip():
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            errors=[{"field": "content", "message": "Enter a value."}],
-        )
+        raise field_invalid(field="content", message=CONTENT_EMPTY)
     run_config.request_problems(body.run_config, body.models)
     await service.ensure_budget(db, user)
     user_id = UUID(str(user.id))
@@ -415,7 +426,7 @@ async def get_step_state(
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     step = await db.get(RunStepRow, step_id)
     if step is None or step.run_id != run_id or step.state_json is None:
-        raise ApiError(404, "not_found", "Not found", "No state was saved for this step.")
+        raise not_found(STEP_STATE_MISSING)
     return service.run_state_output(run, step)
 
 
@@ -475,7 +486,7 @@ def _answers_of(body: ResumeBody) -> dict[str, dict[str, Any]]:
 
 async def _modified_item_problems(
     db: AsyncSession, interrupt: InterruptRow, body: ResumeBody
-) -> tuple[list[dict[str, str]], list[dict[str, Any]]]:
+) -> tuple[list[FieldProblem], list[dict[str, Any]]]:
     """The problems of the edited items a resume lists, and the references to store."""
     if not body.modified_items:
         return [], []
@@ -485,7 +496,7 @@ async def _modified_item_problems(
         UUID(str(ref["artifact_id"]))
         for ref in jsonlib.loads((interrupt.artifacts_json or b"[]").decode("utf-8"))
     }
-    problems: list[dict[str, str]] = []
+    problems: list[FieldProblem] = []
     refs: list[dict[str, Any]] = []
     for index, entry in enumerate(body.modified_items):
         field = f"modified_items.{index}"
@@ -529,19 +540,15 @@ async def resume_run(
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if run.status != "interrupted":  # noqa: PLR2004 - older than the rule
-        raise ApiError(
-            409, "invalid_state", "Invalid state", "The run is not waiting for a review."
-        )
+        raise invalid_state(RUN_NOT_IN_REVIEW)
     try:
         interrupt = await db.get(InterruptRow, UUID(body.interrupt_id))
     except ValueError:
         interrupt = None
     if interrupt is None or interrupt.run_id != run_id:
-        raise ApiError(404, "not_found", "Not found", "The interrupt does not exist.")
+        raise not_found(INTERRUPT_NOT_FOUND)
     if interrupt.status != "pending":  # noqa: PLR2004 - older than the rule
-        raise ApiError(
-            409, "invalid_state", "Invalid state", "The run is not waiting at this interrupt."
-        )
+        raise invalid_state(RUN_NOT_AT_INTERRUPT)
     options = jsonlib.loads((interrupt.options_json or b"[]").decode("utf-8"))
     questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
@@ -551,13 +558,7 @@ async def resume_run(
         *item_problems,
     ]
     if problems:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "The body has fields that are not valid.",
-            errors=problems,
-        )
+        raise fields_invalid(problems)
     await service.ensure_budget(db, user)
     db.add(
         HumanDecisionRow(
@@ -609,20 +610,10 @@ async def retry_run(
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if await service.project_has_active_run(db, run.project_id):
-        raise ApiError(
-            409,
-            "run_already_active",
-            "Invalid state",
-            "A run of this project is already running or waiting.",
-        )
+        raise run_already_active(RUN_ALREADY_ACTIVE)
     step = await db.get(RunStepRow, body.from_step_id)
     if step is None or step.run_id != run_id:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            errors=[{"field": "from_step_id", "message": "Not a step of this run."}],
-        )
+        raise field_invalid(field="from_step_id", message=NOT_A_STEP)
     await service.ensure_budget(db, user)
     await thread_service.get_thread_row(db, run.thread_id, UUID(str(user.id)))
     project = cast("ProjectRow", await db.get(ProjectRow, run.project_id))
@@ -656,12 +647,7 @@ async def retry_run(
         )
     except service.RunConflictError:
         # Another request started a run of the thread between the check above and the write.
-        raise ApiError(
-            409,
-            "run_already_active",
-            "Invalid state",
-            "A run of this project is already running or waiting.",
-        ) from None
+        raise run_already_active(RUN_ALREADY_ACTIVE) from None
     await db.commit()
     await _start_job(request, retry.id)
     await db.refresh(retry)
@@ -682,7 +668,8 @@ async def cancel_run(
     already written stay. A finished run answers 409."""
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if row.status in {"succeeded", "failed", "cancelled"}:
-        raise ApiError(409, "invalid_state", "Invalid state", f"The run already {row.status}.")
+        msg = f"The run already {row.status}."
+        raise invalid_state(msg)
     row.status = "cancelled"
     row.finished_at = utcnow()
     for pending in (

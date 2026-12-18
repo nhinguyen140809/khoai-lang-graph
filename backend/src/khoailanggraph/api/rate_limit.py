@@ -10,7 +10,8 @@ import time
 from collections import defaultdict, deque
 from typing import TYPE_CHECKING
 
-from khoailanggraph.api.errors import ApiError, problem_response
+from khoailanggraph.api.errors import problem_response
+from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -56,7 +57,7 @@ def install(app: FastAPI) -> None:
             wait = windows.hit(f"user:{request.state.user.id}", settings.requests_per_minute)
         if wait is not None:
             response = problem_response(
-                ApiError(429, "rate_limited", "Rate limited", "Too many requests; try again soon.")
+                AppError(ErrorCode.RATE_LIMITED, "Too many requests; try again soon."), request
             )
             response.headers["Retry-After"] = str(wait)
             return response

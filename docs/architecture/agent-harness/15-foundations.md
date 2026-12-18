@@ -164,6 +164,10 @@ Thêm vào `test_layout.py` (một chỗ cho mọi luật về cấu trúc mà c
 
 ### 4.4 Kiểu có tên: hiện trạng và các bước tiếp
 
+Đã làm (2026-12-17):
+
+- Mã lỗi của run là `ErrorCode` của registry (`18-error-codes.md`); mã lạ do một node trả về được tính là `node_failed`.
+
 Các bước tiếp theo được làm cùng giai đoạn của [migration plan](08-migration-plan.md) thay đổi đúng phần code đó:
 
 | Bước | Nội dung | Làm cùng |

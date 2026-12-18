@@ -1,19 +1,21 @@
 """Domain exceptions of the content model and the integrity rules.
 
-The domain layer raises these; one place in the API layer maps them to HTTP
-responses (docs/architecture: domain exceptions raised in code, mapped to HTTP
-in one place).
+The domain layer raises these; each carries its error code, and one place in the API layer turns
+any error with a code into a response.
 """
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import TYPE_CHECKING
+
+from khoailanggraph.shared.types.errors import AppError, ErrorCode, FieldProblem
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-class DomainError(Exception):
+class DomainError(AppError):
     """Base class of every error the domain layer raises."""
 
 
@@ -23,7 +25,29 @@ class NotNumberedError(DomainError):
 
     def __init__(self, what: str) -> None:
         self.what = what
-        super().__init__(f"the {what} could not be numbered")
+        super().__init__(ErrorCode.INVALID_STATE, f"The {what} could not be numbered; try again.")
+
+
+class RuleName(StrEnum):
+    """The integrity rules a write can break; a violation names the rule it broke."""
+
+    CONTENT = "content"
+    ASSUMPTION_PLAN = "assumption plan"
+    PLAN_VALUES = "plan values"
+    ITEM_IN_ARTIFACT = "item in artifact"
+    PARENT_ITEM = "parent item"
+    SECTION_PLACEMENT = "section placement"
+    TREE = "tree"
+    LINK_ENDPOINTS = "link endpoints"
+    NO_SELF_LINK = "no self link"
+    LINK_TYPE = "link type"
+    QUOTE = "quote"
+    NO_CYCLE = "no cycle"
+    NO_DUPLICATE = "no duplicate"
+    ONE_ARTIFACT = "one artifact"
+    TITLE = "title"
+    REVIEW_STATUS = "review status"
+    REORDER = "reorder"
 
 
 class Violation:
@@ -31,7 +55,7 @@ class Violation:
 
     __slots__ = ("message", "path", "rule")
 
-    def __init__(self, rule: str, message: str, path: str = "") -> None:
+    def __init__(self, rule: RuleName, message: str, path: str = "") -> None:
         self.rule = rule
         self.message = message
         self.path = path
@@ -50,4 +74,14 @@ class IntegrityError(DomainError):
 
     def __init__(self, violations: Sequence[Violation]) -> None:
         self.violations = list(violations)
-        super().__init__("; ".join(str(violation) for violation in self.violations))
+        super().__init__(
+            ErrorCode.VALIDATION_FAILED,
+            "The change breaks a rule of the document.",
+            [
+                FieldProblem(field=violation.path or violation.rule, message=violation.message)
+                for violation in self.violations
+            ],
+        )
+
+    def __str__(self) -> str:
+        return "; ".join(str(violation) for violation in self.violations)

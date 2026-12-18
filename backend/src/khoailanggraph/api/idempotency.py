@@ -15,9 +15,9 @@ from typing import TYPE_CHECKING, Any
 
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.idempotency import IdempotencyKeyRow
+from khoailanggraph.shared.types.errors import idempotency_conflict
 
 if TYPE_CHECKING:
     import uuid
@@ -53,16 +53,6 @@ async def keyed(request: Request) -> KeyedRequest:
     return KeyedRequest(request.headers.get("Idempotency-Key"), scope, digest)
 
 
-def _reused(message: str) -> ApiError:
-    return ApiError(
-        422,
-        "validation_failed",
-        "Validation failed",
-        message,
-        errors=[{"field": "Idempotency-Key", "message": "Use a new key for this request."}],
-    )
-
-
 async def find_response(
     session: AsyncSession, user_id: uuid.UUID, request: KeyedRequest
 ) -> tuple[int, Any] | None:
@@ -79,9 +69,9 @@ async def find_response(
         await session.flush()
         return None
     if row.scope != request.scope:
-        raise _reused(OTHER_REQUEST)
+        raise idempotency_conflict(OTHER_REQUEST)
     if row.request_hash is not None and row.request_hash != request.request_hash:
-        raise _reused(OTHER_BODY)
+        raise idempotency_conflict(OTHER_BODY)
     return row.response_status, json.loads(row.response_json.decode("utf-8"))
 
 

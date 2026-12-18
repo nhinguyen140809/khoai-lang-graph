@@ -1,0 +1,15 @@
+"""The words of the errors this feature answers with: the `detail` of an error, or the message
+of a field problem."""
+
+ITEM_NOT_FOUND = "The item does not exist."
+VERSION_NOT_FOUND = "The version does not exist."
+ITEM_HOLDS_ITEMS = "The item still holds items; move or delete them."
+ALREADY_LINKED = "These items are already linked this way."
+LINK_NOT_FOUND = "The link does not exist."
+EDITS_NOT_OPEN = "A document takes changes only while a review that allows edits waits for you."
+ARTIFACT_NOT_FOUND = "The artifact does not exist."
+WORKFLOW_NOT_FOUND = "The workflow does not exist."
+WORKFLOW_VERSION_NOT_FOUND = "The workflow version does not exist."
+CONTENT_INVALID = "The item content fails its schema or the plan vocabulary."
+DIRECTION_INVALID = "direction must be backward, forward or both."
+SCHEMA_NOT_FOUND = "The content schema does not exist."

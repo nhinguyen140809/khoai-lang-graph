@@ -25,6 +25,7 @@ from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import zero_usage
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -240,7 +241,7 @@ async def discard_answer(session: AsyncSession, run: RunRow) -> None:
 async def fail_answer(session: AsyncSession, run: RunRow, reason: str) -> None:
     """End the run of an answer that could not be written."""
     run.status = "failed"
-    run.error_code = "assistant_failed"
+    run.error_code = ErrorCode.ASSISTANT_FAILED
     run.error_message = reason
     run.error_stage = run.current_stage
     run.finished_at = utcnow()

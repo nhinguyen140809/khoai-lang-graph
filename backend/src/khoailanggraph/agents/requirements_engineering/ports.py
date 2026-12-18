@@ -16,15 +16,16 @@ if TYPE_CHECKING:
 
     from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
     from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.shared.types.errors import ErrorCode
 
 
 class RunLimitError(Exception):
     """A limit of the run or of the user stopped the next call to a model.
 
-    `code` is the error code the run fails with: `cost_limit_exceeded` or `budget_exceeded`.
+    `code` is the error code the run fails with.
     """
 
-    def __init__(self, code: str, message: str) -> None:
+    def __init__(self, code: ErrorCode, message: str) -> None:
         super().__init__(message)
         self.code = code
 

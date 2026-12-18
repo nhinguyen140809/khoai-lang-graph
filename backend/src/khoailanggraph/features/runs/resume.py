@@ -6,14 +6,15 @@ field in the resume body, so that the route can answer `422 validation_failed` a
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-Problem = dict[str, str]
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.errors import FieldProblem
 
 
 def option_problems(
     options: list[dict[str, Any]], option: str | None, feedback: str | None
-) -> list[Problem]:
+) -> list[FieldProblem]:
     """The option is one of the interrupt (or absent when it has none), and feedback is given
     when the option requires it."""
     if not options:
@@ -58,11 +59,11 @@ def _answer_problems(question: dict[str, Any], answer: dict[str, Any]) -> list[s
     return problems
 
 
-def answer_problems(questions: list[dict[str, Any]], answers: dict[str, Any]) -> list[Problem]:
+def answer_problems(questions: list[dict[str, Any]], answers: dict[str, Any]) -> list[FieldProblem]:
     """Every question that is required is answered, an answer that is given follows the rules of
     its question, and no answer is for a question the review does not ask."""
     by_key = {str(question["key"]): question for question in questions}
-    problems: list[Problem] = [
+    problems: list[FieldProblem] = [
         {"field": f"answers.{key}", "message": "This review does not ask this question."}
         for key in answers
         if key not in by_key

@@ -14,8 +14,9 @@ from typing import TYPE_CHECKING, Annotated, Any
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from khoailanggraph.api.errors import ApiError, unauthenticated
+from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.types.errors import forbidden, unauthenticated
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -61,7 +62,7 @@ def check_origin(
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     if origin is None:
-        raise ApiError(403, "forbidden", "Forbidden", "Origin check failed.")
+        raise forbidden(ORIGIN_CHECK_FAILED)
     settings = get_settings()
     request_host = request.url.netloc
     origin_host = origin.removeprefix("https://").removeprefix("http://")
@@ -70,7 +71,7 @@ def check_origin(
         for allowed in settings.csrf_allowed_origins
     }
     if origin_host not in allowed_hosts:
-        raise ApiError(403, "forbidden", "Forbidden", "Origin check failed.")
+        raise forbidden(ORIGIN_CHECK_FAILED)
 
 
 def published_file_cache(request: Request) -> str:

@@ -15,10 +15,11 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.me import hashing, schemas
+from khoailanggraph.features.me.messages import EMAIL_TAKEN
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,12 +45,7 @@ async def register(
     """Create an account (no session); the email must be new."""
     statement = select(UserRow).where(UserRow.email == body.email.lower())
     if await session.scalar(statement) is not None:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            errors=[{"field": "email", "message": "An account with this email exists."}],
-        )
+        raise field_invalid(field="email", message=EMAIL_TAKEN)
     user = UserRow(
         id=uuid4(),
         email=body.email.lower(),

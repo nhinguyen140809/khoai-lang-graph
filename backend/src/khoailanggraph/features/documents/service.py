@@ -11,7 +11,7 @@ from anyio import to_thread
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from khoailanggraph.api.errors import ApiError
+from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
 from khoailanggraph.features.documents.models import (
     DocumentVersionRow,
     SourceDocumentRow,
@@ -23,6 +23,7 @@ from khoailanggraph.features.documents.schemas import (
     DocumentVersionWithText,
 )
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.tools.research import extract_page_text
 
 if TYPE_CHECKING:
@@ -65,12 +66,8 @@ async def save_document(
     """
     suffix = filename.rsplit(".", 1)[-1].casefold() if "." in filename else ""  # noqa: PLR2004 - older than the rule
     if suffix not in ALLOWED_FORMATS:
-        raise ApiError(
-            422,
-            "unsupported_format",
-            "Unsupported format",
-            f"'{suffix or filename}' is not one of {list(ALLOWED_FORMATS)}.",
-        )
+        msg = f"'{suffix or filename}' is not one of {list(ALLOWED_FORMATS)}."
+        raise AppError(ErrorCode.UNSUPPORTED_FORMAT, msg)
     text = extract_text(payload, suffix)
 
     document_id: UUID
@@ -90,7 +87,7 @@ async def save_document(
     else:
         found = await session.get(SourceDocumentRow, first_version_id)
         if found is None or found.deleted_at is not None or found.project_id != project_id:
-            raise ApiError(404, "not_found", "Not found", "The document does not exist.")
+            raise not_found(DOCUMENT_NOT_FOUND)
         document = found
         version_number = document.latest_version + 1
         document.latest_version = version_number
@@ -127,7 +124,7 @@ async def document_detail(
     """One live document with its versions and the text of the read version."""
     document = await session.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The document does not exist.")
+        raise not_found(DOCUMENT_NOT_FOUND)
     versions = list(
         (
             await session.scalars(
@@ -138,11 +135,12 @@ async def document_detail(
         ).all()
     )
     if not versions:
-        raise ApiError(404, "not_found", "Not found", "The document does not exist.")
+        raise not_found(DOCUMENT_NOT_FOUND)
     wanted = version_requested or versions[-1].version
     chosen = next((row for row in versions if row.version == wanted), None)
     if chosen is None:
-        raise ApiError(404, "not_found", "Not found", f"Version {wanted} does not exist.")
+        msg = f"Version {wanted} does not exist."
+        raise not_found(msg)
     return DocumentDetail(
         id=document.id,
         project_id=document.project_id,
@@ -218,7 +216,7 @@ async def delete_document(session: AsyncSession, document_id: UUID) -> None:
     """Soft delete: lists leave it out, its versions stay readable."""
     document = await session.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The document does not exist.")
+        raise not_found(DOCUMENT_NOT_FOUND)
     document.deleted_at = utcnow()
 
 
