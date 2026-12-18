@@ -1,6 +1,7 @@
 """Settings of the backend package, one class per concern."""
 
 from khoailanggraph.settings.app import SCHEMA_ON_START, AppEnv, AppSettings
+from khoailanggraph.settings.auth import AuthSettings
 from khoailanggraph.settings.base import Settings, get_settings
 from khoailanggraph.settings.database import DatabaseSettings
 from khoailanggraph.settings.decisions import DecisionFallback, DecisionProvider, DecisionSettings
@@ -8,6 +9,7 @@ from khoailanggraph.settings.env import BACKEND_DIR, env_value
 from khoailanggraph.settings.http import HttpSettings
 from khoailanggraph.settings.llm import LlmSettings
 from khoailanggraph.settings.logging import LoggingSettings
+from khoailanggraph.settings.rate_limits import RateLimitSettings
 from khoailanggraph.settings.research import ResearchSettings
 from khoailanggraph.settings.runs import RunExecution, RunSettings
 from khoailanggraph.settings.storage import StorageSettings
@@ -18,6 +20,7 @@ __all__ = [
     "SCHEMA_ON_START",
     "AppEnv",
     "AppSettings",
+    "AuthSettings",
     "DatabaseSettings",
     "DecisionFallback",
     "DecisionProvider",
@@ -27,6 +30,7 @@ __all__ = [
     "LogFormat",
     "LogLevel",
     "LoggingSettings",
+    "RateLimitSettings",
     "ResearchSettings",
     "RunExecution",
     "RunSettings",

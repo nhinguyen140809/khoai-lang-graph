@@ -7,11 +7,13 @@ from functools import lru_cache
 from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.settings.app import AppSettings
+from khoailanggraph.settings.auth import AuthSettings
 from khoailanggraph.settings.database import DatabaseSettings
 from khoailanggraph.settings.decisions import DecisionSettings
 from khoailanggraph.settings.http import HttpSettings
 from khoailanggraph.settings.llm import LlmSettings
 from khoailanggraph.settings.logging import LoggingSettings
+from khoailanggraph.settings.rate_limits import RateLimitSettings
 from khoailanggraph.settings.research import ResearchSettings
 from khoailanggraph.settings.runs import RunSettings
 from khoailanggraph.settings.storage import StorageSettings
@@ -27,6 +29,8 @@ class Settings(BaseModel):
 
     app: AppSettings = Field(default_factory=AppSettings)
     http: HttpSettings = Field(default_factory=HttpSettings)
+    auth: AuthSettings = Field(default_factory=AuthSettings)
+    rate_limits: RateLimitSettings = Field(default_factory=RateLimitSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
     llm: LlmSettings = Field(default_factory=LlmSettings)

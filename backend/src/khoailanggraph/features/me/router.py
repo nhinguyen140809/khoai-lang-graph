@@ -50,7 +50,7 @@ async def login(
     if user is None:
         raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)
     _session_row, token = await service.open_session(db, user)
-    _set_session_cookie(response, token, secure=settings.http.session_cookie_secure)
+    _set_session_cookie(response, token, secure=settings.auth.session_cookie_secure)
 
 
 @router.post("/auth/logout", status_code=204)
