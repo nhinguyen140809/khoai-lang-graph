@@ -54,6 +54,18 @@ The evaluation harness is not part of `backend/`. It is `research/` at the root 
 - **Shared code knows no business.** `shared/` never imports a feature, an agent or a module, and never names a domain object.
 - **A module stays under 400 lines.** `tests/architecture/module_size.py` checks it; the modules above it today are in its baseline, which only shrinks.
 
+A third-party library is imported only by the code that adapts it (contracts in `pyproject.toml`, direct imports only). Each contract forbids the library to the whole package and lists the places allowed to import it, so a new package has no access by default; the files outside their place today are listed under "not moved yet", and that part only shrinks:
+
+| Library | Imported only by |
+|---|---|
+| `langgraph` | The graph walker; today `agents/requirements_engineering/graph.py` and `routing.py` |
+| `langchain_openai`, `langchain_anthropic`, `typesafe_sdk` | `llm/factory.py`; `typesafe_sdk` by the decision layer |
+| `langchain_core` | `agents/` and `llm/` |
+| `fastapi`, `starlette` | `main.py`, `api/`, the routers of `features/`; today also `runs/answering.py` and `runs/background.py` |
+| `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
+| `pydantic_settings`, `dotenv` | `settings/` |
+| `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |
+
 Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The contracts that come with it (not in place yet):
 
 | Contract | Rule |
@@ -74,7 +86,7 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 |---|---|---|
 | Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix | `CheckpointStore`, `Tracer`, `ModelClient` |
 | Implementation | The technology or the way it works first, the interface last | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
-| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior | `InMemoryCheckpointStore`, `FakeWorkflowRuntime` |
+| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior | `InMemoryCheckpointStore`, `FakeWorkflowWalker` |
 | Decorator | What it adds, then `Decorator` | `BudgetDecorator`, `TransientRetryDecorator` |
 | Use case in `application` | Verb and object | `StartRun`, `AnswerReview`, `RestoreItem` |
 | Command of a `ChangeSet` | Verb and object, no suffix | `AddEntry`, `Supersede` |
