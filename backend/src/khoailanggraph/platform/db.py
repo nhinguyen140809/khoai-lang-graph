@@ -15,7 +15,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, override
 
-from sqlalchemy import Engine, MetaData, String, create_engine, event
+from sqlalchemy import Engine, MetaData, String, create_engine, event, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -80,6 +80,11 @@ def async_database_url(settings: DatabaseSettings) -> str:
             path.parent.mkdir(parents=True, exist_ok=True)
         return "sqlite+aiosqlite:///" + url.removeprefix("sqlite:///")
     return url
+
+
+def loggable_database_url(settings: DatabaseSettings) -> str:
+    """The database URL with its password masked, safe to write to a log."""
+    return make_url(settings.database_url).render_as_string(hide_password=True)
 
 
 async def ensure_schema(engine: AsyncEngine) -> None:
