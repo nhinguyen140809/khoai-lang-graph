@@ -233,7 +233,7 @@ async def create_run_shim(
 
 
 @router.get("/threads/{thread_id}/runs")
-async def list_runs(  # noqa: PLR0913, PLR0917 - older than the rule
+async def list_runs(
     thread_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -416,7 +416,7 @@ async def get_step_state(
 
 
 @router.get("/runs/{run_id}/interrupts")
-async def list_interrupts(  # noqa: PLR0913, PLR0917 - older than the rule
+async def list_interrupts(
     run_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
