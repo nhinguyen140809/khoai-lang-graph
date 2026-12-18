@@ -99,8 +99,11 @@ async def open_session(
 async def user_by_session_token(
     session: AsyncSession,
     token: str,
+    *,
+    touch_interval: timedelta,
 ) -> tuple[UserRow, SessionRow] | None:
-    """The user behind a session cookie, when it is live and unrevoked."""
+    """The user behind a session cookie, when it is live and unrevoked. The last use of the
+    session is written only when the previous write is older than `touch_interval`."""
     token_hash = hashing.session_token_hash(token)
     statement = select(SessionRow).where(
         SessionRow.token_hash == token_hash,
@@ -113,7 +116,19 @@ async def user_by_session_token(
     user = await session.get(UserRow, session_row.user_id)
     if user is None or user.deleted_at is not None or user.status != UserStatus.ACTIVE:
         return None
-    session_row.last_seen_at = utcnow()
+    now = utcnow()
+    # Compared in the database, where the time is stored, so the row is written only when the
+    # last use is older than the interval.
+    await session.execute(
+        update(SessionRow)
+        .where(
+            SessionRow.id == session_row.id,
+            SessionRow.last_seen_at < now - touch_interval,
+        )
+        .values(last_seen_at=now)
+        # The row in memory is not refreshed: only its id is read after this.
+        .execution_options(synchronize_session=False)
+    )
     return user, session_row
 
 

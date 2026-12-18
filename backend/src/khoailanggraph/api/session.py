@@ -6,6 +6,7 @@ routes that need one take `CurrentUser`, which refuses a request without a live 
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from khoailanggraph.api.deps import SESSION_COOKIE
@@ -16,6 +17,8 @@ if TYPE_CHECKING:
 
     from fastapi import Request, Response
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from khoailanggraph.settings import HttpSettings
 
 
 def _session_factory(request: Request) -> async_sessionmaker[AsyncSession] | None:
@@ -33,9 +36,12 @@ async def session_middleware(
     request.state.user = None
     token = request.cookies.get(SESSION_COOKIE)
     factory = _session_factory(request)
+    http: HttpSettings = request.app.state.settings.http
     if token is not None and factory is not None:
         async with factory() as session:
-            resolved = await user_by_session_token(session, token)
+            resolved = await user_by_session_token(
+                session, token, touch_interval=timedelta(seconds=http.session_touch_seconds)
+            )
             if resolved is not None:
                 request.state.user, live = resolved
                 request.state.session_id = live.id
