@@ -310,3 +310,100 @@ name = "Agents never import the API layer or features"
 type = "forbidden"
 source_modules = ["khoailanggraph.agents"]
 forbidden_modules = ["khoailanggraph.api", "khoailanggraph.features", "fastapi"]
+
+# Third-party libraries. Each library is imported only by the code that adapts it: the contract
+# forbids it to the whole package, and `ignore_imports` names the places allowed to import it, so
+# a new package has no access by default. The entries under "not moved yet" import a library
+# outside its place today; that part of a list only shrinks.
+
+[[tool.importlinter.contracts]]
+name = "Only the graph walker imports LangGraph"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["langgraph"]
+allow_indirect_imports = true
+ignore_imports = [
+    # Not moved yet: the graph is built in the workflow package until the graph walker exists.
+    "khoailanggraph.agents.requirements_engineering.graph -> langgraph",
+    "khoailanggraph.agents.requirements_engineering.routing -> langgraph",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the model factory imports a model provider"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["langchain_openai", "langchain_anthropic", "typesafe_sdk"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.llm.factory -> langchain_openai",
+    "khoailanggraph.llm.factory -> langchain_anthropic",
+    # The optional provider of the decision layer, created where the decision is taken.
+    "khoailanggraph.agents.requirements_engineering.decisions -> typesafe_sdk",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the agents and the model access import LangChain"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["langchain_core"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.agents.** -> langchain_core",
+    "khoailanggraph.llm.** -> langchain_core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the HTTP layer imports the web framework"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["fastapi", "starlette"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.main -> fastapi",
+    "khoailanggraph.api.** -> fastapi",
+    "khoailanggraph.features.*.router -> fastapi",
+    "khoailanggraph.features.me.account_router -> fastapi",
+    "khoailanggraph.features.*.dependencies -> fastapi",
+    "khoailanggraph.platform.app_state -> fastapi",
+    # Not moved yet: jobs started from a request keep the application object to reach its state.
+    "khoailanggraph.features.runs.answering -> fastapi",
+    "khoailanggraph.features.runs.background -> fastapi",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the persistence code imports the database toolkit"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["sqlalchemy", "alembic"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.main -> sqlalchemy",
+    "khoailanggraph.platform.** -> sqlalchemy",
+    "khoailanggraph.api.** -> sqlalchemy",
+    # Each feature keeps its tables and its queries.
+    "khoailanggraph.features.** -> sqlalchemy",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the settings read the environment files"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["pydantic_settings", "dotenv"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.settings.** -> pydantic_settings", "khoailanggraph.settings.** -> dotenv"]
+
+[[tool.importlinter.contracts]]
+name = "Only the HTTP reader of the tools imports the retry library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["tenacity"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.tools.http -> tenacity"]
+
+[[tool.importlinter.contracts]]
+# The libraries above already have their own contract.
+name = "The domain and the shared types import no other infrastructure library"
+type = "forbidden"
+source_modules = ["khoailanggraph.domain", "khoailanggraph.shared.types"]
+forbidden_modules = ["structlog", "yaml", "anyio"]
+allow_indirect_imports = true
