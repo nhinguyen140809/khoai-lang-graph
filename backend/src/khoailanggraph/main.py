@@ -33,7 +33,7 @@ from khoailanggraph.platform.db import (
     make_sync_engine,
 )
 from khoailanggraph.settings import SCHEMA_ON_START, AppEnv, Settings, get_settings
-from khoailanggraph.settings.logging import configure_logging
+from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
@@ -53,7 +53,7 @@ async def readiness_check(settings: Settings) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Start the engine and session factory; dispose them on shutdown."""
     settings: Settings = app.state.settings
-    configure_logging(settings.logging)
+    configure_logging(settings.logging.log_level, settings.logging.log_format)
     await readiness_check(settings)
     engine = make_async_engine(settings.database)
     if settings.app.app_env in SCHEMA_ON_START:
