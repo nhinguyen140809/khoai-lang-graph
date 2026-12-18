@@ -22,6 +22,7 @@ from khoailanggraph.api.errors import (
     request_validation_handler,
     unhandled_error_handler,
 )
+from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.features.me import service as me_service
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
@@ -148,6 +149,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     rate_limit.install(app)  # inside the session middleware: it needs the user
     app.middleware("http")(session_middleware)
+    # Added last, so it runs first: every line logged while serving carries the request id.
+    app.middleware("http")(request_context_middleware)
     app.include_router(api_router)
 
     app.add_exception_handler(AppError, app_error_handler)

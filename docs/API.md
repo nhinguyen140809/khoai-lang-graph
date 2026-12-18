@@ -70,6 +70,7 @@ All endpoints live under `/api/v1`. A breaking change goes to `/api/v2`. Adding 
 | Naming items | A response that refers to an item gives an `ItemRef` with `kind` and `title`, never a key alone or a list of keys. Text that agents write for the user comes with `mentions`, the ItemRefs of the keys cited in it, so that a client names each item by its kind and title. See [Data shape: naming an item to the user](DATA_SHAPE.md#identifiers) |
 | Timestamps | ISO 8601 in UTC, for example `2026-10-02T08:30:00Z` |
 | Null | An optional field with no value is present with `null`, not omitted |
+| Request id | Every response has an `X-Request-ID` header. A request may send its own id in that header, 1 to 128 letters, digits, `.`, `_` or `-`; another value is replaced by a new id. Every log line written while the request is served carries the id, so a client can quote it in a bug report |
 | Enums | Lower-case strings with the exact values in [Data shape](DATA_SHAPE.md) |
 | Secrets | A field marked `server-only` in the [data shape](DATA_SHAPE.md#field-notation) never appears in a response: the password hash, the session token hash, the encrypted provider key and the id of its encryption key, and the storage keys. The session token itself is sent only in the cookie |
 
