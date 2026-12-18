@@ -1,7 +1,7 @@
 import { defineConfig } from '@hey-api/openapi-ts'
 
-// Input is the schema snapshot written by `just codegen` from the backend's
-// create_app().openapi() (root CONTRIBUTING: API Contract). Never edit either side by hand.
+// Input is a snapshot of the schema of the backend, create_app().openapi(). No task writes it yet,
+// so the client of src/shared/api is written by hand (root CONTRIBUTING: API Contract).
 export default defineConfig({
   input: './openapi.json',
   output: 'src/shared/api/generated',

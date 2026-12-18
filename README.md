@@ -198,7 +198,7 @@ Goal: switch the model or the provider without touching agent code.
 
 **2. Agents request a role, not a model.** Each agent node calls `get_chat_model(role, config)` of `khoailanggraph.llm`. The roles are those of the workflow definition, see [Data shape: agent roles](docs/DATA_SHAPE.md#agent-roles).
 
-**3. Profiles live in [`backend/config/models.yaml`](backend/config/models.yaml):** `defaults` (model, temperature, retries), `roles` (a role not listed uses the default) and `allowlist` (the models a user may pick). An entry takes its prices and context window from [`model_prices.json`](backend/config/model_prices.json) through `priced_as`, or states them itself; `uv run python scripts/sync_model_prices.py`, run in `backend/`, updates that file from the public price list of LiteLLM. An entry may also set its own `base_url` and `api_key_env`, the name of the variable that holds its key.
+**3. Profiles live in [`backend/config/models.yaml`](backend/config/models.yaml):** `defaults` (model, temperature, retries), `roles` (a role not listed uses the default) and `allowlist` (the models a user may pick). An entry takes its prices and context window from [`model_prices.json`](backend/config/model_prices.json) through `priced_as`, or states them itself; `just prices` updates that file from the public price list of LiteLLM. An entry may also set its own `base_url` and `api_key_env`, the name of the variable that holds its key.
 
 **4. Resolution order** (later wins):
 

@@ -18,5 +18,5 @@
 - [ ] Tests added or updated for the change
 - [ ] Docs updated (README, docstrings, ADR if architectural)
 - [ ] No secrets, no debug prints, no commented-out code
-- [ ] API change -> OpenAPI client regenerated (`just codegen`)
+- [ ] API change -> the client and its zod schemas in `frontend/src/shared/api/` updated
 - [ ] DB change -> Alembic migration included
