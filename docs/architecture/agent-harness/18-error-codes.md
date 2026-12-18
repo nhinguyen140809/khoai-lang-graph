@@ -21,6 +21,8 @@
 
 ## 1. Hiện trạng
 
+Bảng này ghi hiện trạng ngày 2026-12-15, trước khi có registry. Phần đã làm được đánh dấu ở mục 8.
+
 | Chỗ | Mã | Lệch |
 |---|---|---|
 | `API.md` mục Errors, bảng HTTP | 15 mã | Thiếu `conflict` mà code trả khi link đã có |
@@ -204,7 +206,7 @@ Tool result lỗi có dạng `{ "error": { "code": "...", "message": "...", "hin
 
 | Việc | PR gom ([migration plan](08-migration-plan.md) mục 2A) |
 |---|---|
-| Registry, `AppError`, `FieldProblem`, helper theo mã, URI theo mã, `RuleName`, ba handler; thay mọi chỗ tạo `ApiError`; bỏ ngoại lệ `features.* -> api.errors` của contract layers; test so tài liệu; sửa `API.md` và `runtime.md` cho khớp | G4 shared kernel |
+| Registry, `AppError`, `FieldProblem`, helper theo mã, URI theo mã, `RuleName`, ba handler; thay mọi chỗ tạo `ApiError`; bỏ ngoại lệ `features.* -> api.errors` của contract layers; test so tài liệu; sửa `API.md` và `runtime.md` cho khớp | G4 shared kernel. Đã làm |
 | Phân loại lỗi của model, `output_invalid`, `refused`, `context_overflow` | G10 model gateway |
 | Lỗi tool có mã | G16 agent loop |
 | `definition_unsupported`, `state_incompatible` | Theo [version changes](17-version-changes.md) |

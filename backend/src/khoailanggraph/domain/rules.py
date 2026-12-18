@@ -20,7 +20,7 @@ from typing import TYPE_CHECKING, Any
 
 from jsonschema import Draft202012Validator
 
-from khoailanggraph.domain.errors import Violation
+from khoailanggraph.domain.errors import RuleName, Violation
 from khoailanggraph.domain.links import allowed_target_kinds
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 
@@ -79,7 +79,7 @@ def validate_content(
     validator = Draft202012Validator(schema)
     violations = [
         Violation(
-            "content",
+            RuleName.CONTENT,
             error.message,
             path=".".join(str(part) for part in error.absolute_path),
         )
@@ -111,7 +111,7 @@ def _check_assumption_plan(kind: str, content: Mapping[str, Any]) -> list[Violat
     if isinstance(impact, int) and impact >= ASSUMPTION_PLAN_MIN_IMPACT and not plan:
         return [
             Violation(
-                "assumption plan",
+                RuleName.ASSUMPTION_PLAN,
                 "an assumption at impact 4 or 5 says how it can be confirmed",
                 path="validation_plan",
             )
@@ -141,7 +141,7 @@ def _check_value_from(
             if entry is not None and entry not in allowed:
                 violations.append(  # noqa: PERF401 - older than the rule
                     Violation(
-                        "plan values",
+                        RuleName.PLAN_VALUES,
                         f"{entry!r} is not one of {reference}",
                         path=field,
                     )
@@ -158,7 +158,9 @@ def check_item_in_artifact(
     spec = artifact_kinds.get(artifact_kind)
     if spec is not None and item_kind in spec.get("item_kinds", []):
         return []
-    return [Violation("item in artifact", f"{item_kind} is not an item kind of {artifact_kind}")]
+    return [
+        Violation(RuleName.ITEM_IN_ARTIFACT, f"{item_kind} is not an item kind of {artifact_kind}")
+    ]
 
 
 def check_parent(
@@ -174,14 +176,16 @@ def check_parent(
     if parent_kind is None:
         return []
     if artifact_kind == "interview_transcript":  # noqa: PLR2004 - older than the rule
-        return [Violation("parent item", "a transcript holds one flat list, with no parents")]
+        return [
+            Violation(RuleName.PARENT_ITEM, "a transcript holds one flat list, with no parents")
+        ]
     if parent_kind == "section":  # noqa: PLR2004 - older than the rule
         return []
     if item_kind == "backlog_item" and parent_kind == "backlog_item":  # noqa: PLR2004 - older than the rule
         return []
     return [
         Violation(
-            "parent item",
+            RuleName.PARENT_ITEM,
             f"an item of kind {item_kind} cannot sit inside a parent of kind {parent_kind}",
         )
     ]
@@ -190,7 +194,7 @@ def check_parent(
 def check_section_placement(artifact_kind: str, item_kind: str) -> list[Violation]:
     """A section is never created in an interview transcript."""
     if item_kind == "section" and artifact_kind == "interview_transcript":  # noqa: PLR2004 - older than the rule
-        return [Violation("section placement", "a transcript holds no sections")]
+        return [Violation(RuleName.SECTION_PLACEMENT, "a transcript holds no sections")]
     return []
 
 
@@ -212,7 +216,9 @@ def check_item_tree(
         depth = 0
         while cursor is not None:
             if cursor == item_id:
-                violations.append(Violation("tree", f"{item_id} is its own ancestor", path=item_id))
+                violations.append(
+                    Violation(RuleName.TREE, f"{item_id} is its own ancestor", path=item_id)
+                )
                 break
             if cursor in seen:
                 break
@@ -221,7 +227,7 @@ def check_item_tree(
             if depth > max_depth:
                 violations.append(
                     Violation(
-                        "tree",
+                        RuleName.TREE,
                         f"{item_id} nests deeper than {max_depth}",
                         path=item_id,
                     )
@@ -250,15 +256,15 @@ def check_link(
     """The per-link rules: no section endpoints, no self link, allowed pair."""
     violations: list[Violation] = []
     if link.source_kind == "section" or link.target_kind == "section":  # noqa: PLR2004 - older than the rule
-        violations.append(Violation("link endpoints", "a section is never linked"))
+        violations.append(Violation(RuleName.LINK_ENDPOINTS, "a section is never linked"))
     if link.source_id == link.target_id:
-        violations.append(Violation("no self link", link.source_id))
+        violations.append(Violation(RuleName.NO_SELF_LINK, link.source_id))
     if link.target_kind not in allowed_target_kinds(
         link.link_type, link.source_kind, link_types, all_kinds()
     ):
         violations.append(
             Violation(
-                "link type",
+                RuleName.LINK_TYPE,
                 f"{link.source_kind} -> {link.target_kind} is not a pair of {link.link_type}",
             )
         )
@@ -295,15 +301,17 @@ def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and ite
     `textarea` field of the item it quotes."""
     allowed = link_type_definition.get("quotes", {}).get(side, False)
     if not allowed:
-        return [Violation("quote", f"{link_type} does not allow a quote of the {side}")]
+        return [Violation(RuleName.QUOTE, f"{link_type} does not allow a quote of the {side}")]
     if not quote.strip():
-        return [Violation("quote", f"the {side} quote of {link_type} is empty")]
+        return [Violation(RuleName.QUOTE, f"the {side} quote of {link_type} is empty")]
     if len(quote) > MAX_QUOTE_LENGTH:
-        return [Violation("quote", f"the {side} quote of {link_type} is over {MAX_QUOTE_LENGTH}")]
+        return [
+            Violation(RuleName.QUOTE, f"the {side} quote of {link_type} is over {MAX_QUOTE_LENGTH}")
+        ]
     if not any(quote in text for text in quotable_texts(kind, content)):
         return [
             Violation(
-                "quote",
+                RuleName.QUOTE,
                 f"the {side} quote of {link_type} is not found word for word in the {kind}",
             )
         ]

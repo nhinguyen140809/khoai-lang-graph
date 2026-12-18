@@ -11,21 +11,18 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING, Any
 
 import structlog
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
 from sqlalchemy import text
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.api import deps, rate_limit
 from khoailanggraph.api.errors import (
-    ApiError,
-    api_error_handler,
-    integrity_error_handler,
-    not_numbered_handler,
+    app_error_handler,
+    request_validation_handler,
+    unhandled_error_handler,
 )
 from khoailanggraph.api.router import api_router
-from khoailanggraph.domain.errors import IntegrityError, NotNumberedError
 from khoailanggraph.features.me import service as me_service
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
 from khoailanggraph.platform.db import (
@@ -36,6 +33,7 @@ from khoailanggraph.platform.db import (
 )
 from khoailanggraph.settings import Settings, get_settings
 from khoailanggraph.settings.logging import configure_logging
+from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -151,34 +149,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.middleware("http")(session_middleware)
     app.include_router(api_router)
 
-    app.add_exception_handler(ApiError, api_error_handler)
-    app.add_exception_handler(IntegrityError, integrity_error_handler)
-    app.add_exception_handler(NotNumberedError, not_numbered_handler)
-
-    async def validation_handler(_request: Request, exc: Exception) -> Response:
-        """Render a request-body validation failure as Problem Details."""
-        if not isinstance(exc, RequestValidationError):
-            raise exc
-        errors = [
-            {
-                "field": ".".join(str(part) for part in item.get("loc", [])[1:]),
-                "message": item.get("msg", "Enter a value."),
-            }
-            for item in exc.errors()
-        ]
-        return JSONResponse(
-            status_code=422,
-            content={
-                "type": "about:blank",
-                "title": "Validation failed",
-                "status": 422,
-                "code": "validation_failed",
-                "errors": errors,
-            },
-            media_type="application/problem+json",
-        )
-
-    app.add_exception_handler(RequestValidationError, validation_handler)
+    app.add_exception_handler(AppError, app_error_handler)
+    app.add_exception_handler(RequestValidationError, request_validation_handler)
+    app.add_exception_handler(Exception, unhandled_error_handler)
     return app
 
 

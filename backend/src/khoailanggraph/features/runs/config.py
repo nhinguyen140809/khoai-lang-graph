@@ -13,13 +13,13 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import service
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -55,19 +55,13 @@ def server_review_checkpoints() -> list[str]:
 
 def request_problems(run_config: RunDefaults | None, models: Mapping[str, str] | None) -> None:
     """Answer `422 validation_failed` for the settings in a message request that are not valid."""
-    problems: list[dict[str, str]] = []
+    problems: list[FieldProblem] = []
     if run_config is not None:
         problems += run_defaults_problems("run_config", run_config)
     if models is not None:
         problems += model_problems("models", models)
     if problems:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "The body has fields that are not valid.",
-            errors=problems,
-        )
+        raise fields_invalid(problems)
 
 
 CHOICES_KEY = "choices"

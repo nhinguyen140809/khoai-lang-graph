@@ -27,9 +27,8 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     StaleItemError,
 )
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, Violation
+from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.keys import (
     KEY_PREFIXES,
     backlog_key,
@@ -40,6 +39,13 @@ from khoailanggraph.domain.registry import schema_dict, schema_dict_at
 from khoailanggraph.domain.rules import LinkCandidate
 from khoailanggraph.features.artifacts import schemas, traceability
 from khoailanggraph.features.artifacts.loops import closes_loop
+from khoailanggraph.features.artifacts.messages import (
+    ARTIFACT_NOT_FOUND,
+    DIRECTION_INVALID,
+    ITEM_NOT_FOUND,
+    SCHEMA_NOT_FOUND,
+    VERSION_NOT_FOUND,
+)
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -55,6 +61,7 @@ from khoailanggraph.llm.note_stream import MAX_NOTES_PER_ANSWER, fit_note
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.origin import Origin
+from khoailanggraph.shared.types.errors import FieldProblem, not_found, validation_failed
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -376,7 +383,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             msg = f"unknown artifact kind {kind}"
             raise ValueError(msg)
         if spec["per_project"] == "one" and self.read_artifact(project_id, kind) is not None:  # noqa: PLR2004 - older than the rule
-            self._raise([Violation("one artifact", f"the project already has a {kind}")])
+            self._raise([Violation(RuleName.ONE_ARTIFACT, f"the project already has a {kind}")])
         self._raise(domain_rules.validate_content(kind, content, value_lists=wf.value_lists()))
         row = ArtifactRow(
             id=uuid4(),
@@ -813,7 +820,9 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         if closes_loop(
             self.session, UUID(str(source.project_id)), (source_id, target_id, link_type)
         ):
-            violations.append(Violation("no cycle", f"{link_type} would loop back", "target_id"))
+            violations.append(
+                Violation(RuleName.NO_CYCLE, f"{link_type} would loop back", "target_id")
+            )
         self._raise(violations)
         statement = (
             update(TraceLinkRow)
@@ -1061,7 +1070,7 @@ def validate_item_content(
     kind: str,
     content: dict[str, Any],
     plan_values: dict[str, list[str]],
-) -> list[dict[str, str]]:
+) -> list[FieldProblem]:
     """The violations of an item edit against its canonical schema and the
     plan vocabulary — the same rules the agent writes go through, so what
     an agent produces and what the API accepts cannot disagree."""
@@ -1244,7 +1253,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
     """The versions of one item, newest first; they stay readable after the item is deleted."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None:
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     history = list(
         (
             await session.scalars(
@@ -1268,12 +1277,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
 
 def _parse_direction(direction: str) -> traceability.Direction:
     if direction not in {"backward", "forward", "both"}:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "direction must be backward, forward or both.",
-        )
+        raise validation_failed(DIRECTION_INVALID)
     return cast("traceability.Direction", direction)
 
 
@@ -1315,7 +1319,7 @@ async def artifact_revisions(
     """The versions of one artifact, newest first, each with the content it had."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The artifact does not exist.")
+        raise not_found(ARTIFACT_NOT_FOUND)
     history = (
         await session.scalars(
             select(ArtifactRevisionRow)
@@ -1341,7 +1345,7 @@ async def item_trace(
     """The chain of one item, walked `depth` links backward, forward or both."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or row.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     return await _trace_of(session, UUID(str(row.project_id)), [str(item_id)], direction, depth)
 
 
@@ -1351,7 +1355,7 @@ async def artifact_trace(
     """The chains of all the items of one artifact in one answer."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The artifact does not exist.")
+        raise not_found(ARTIFACT_NOT_FOUND)
     items = (
         await session.scalars(
             select(ArtifactItemRow.id).where(
@@ -1403,7 +1407,7 @@ def _item_at(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow
 async def _item_revision(session: AsyncSession, item_id: UUID, version: int) -> ItemRevisionRow:
     revision = await session.get(ItemRevisionRow, (item_id, version))
     if revision is None:
-        raise ApiError(404, "not_found", "Not found", "The version does not exist.")
+        raise not_found(VERSION_NOT_FOUND)
     return revision
 
 
@@ -1412,7 +1416,7 @@ async def _artifact_revision(
 ) -> ArtifactRevisionRow:
     revision = await session.get(ArtifactRevisionRow, (artifact_id, version))
     if revision is None:
-        raise ApiError(404, "not_found", "Not found", "The version does not exist.")
+        raise not_found(VERSION_NOT_FOUND)
     return revision
 
 
@@ -1472,7 +1476,7 @@ async def get_item(
     answers 404."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or (version is None and row.deleted_at is not None):
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     numbering = await _numbering_of(session, {row.artifact_id})
     if version is not None:
         row = _item_at(row, await _item_revision(session, item_id, version))
@@ -1486,7 +1490,7 @@ async def get_artifact(
     was deleted answers 404."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or (version is None and row.deleted_at is not None):
-        raise ApiError(404, "not_found", "Not found", "The artifact does not exist.")
+        raise not_found(ARTIFACT_NOT_FOUND)
     if version is None:
         count = await session.scalar(
             select(func.count()).where(
@@ -1571,5 +1575,5 @@ def content_schema_at(workflow: Any, kind: str, version: int) -> dict[str, Any]:
     """The content schema of an artifact kind or an item kind at one version, as the client
     shows what was stored with it; 404 when the kind or the version does not exist."""
     if schema_dict_at(kind, version) is None:
-        raise ApiError(404, "not_found", "Not found", "The content schema does not exist.")
+        raise not_found(SCHEMA_NOT_FOUND)
     return _with_value_lists(kind, workflow.value_lists(), version)

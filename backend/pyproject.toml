@@ -254,44 +254,29 @@ layers = [
     "khoailanggraph.llm | khoailanggraph.tools | khoailanggraph.integrations | khoailanggraph.platform",
     "khoailanggraph.settings",
     "khoailanggraph.domain",
+    "khoailanggraph.shared",
 ]
-# The feature routers/services ARE the HTTP adapter of their use cases
-# (docs/API.md §4): they raise `ApiError` problems, take the `require_user`
-# dependency and answer with `Page` envelopes directly. Every exception is
-# enumerated, never wildcarded; the domain-error translation that would
-# remove these is a follow-up.
+# The feature routers ARE the HTTP adapter of their use cases:
+# they take the `require_user` dependency and answer with `Page` envelopes
+# directly. Every exception is enumerated, never wildcarded; moving `Page`,
+# `Cursor` and the shared part of `deps` to `shared/types` removes them.
 ignore_imports = [
-    "khoailanggraph.features.artifacts.editing -> khoailanggraph.api.errors",
     "khoailanggraph.features.artifacts.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.artifacts.router -> khoailanggraph.api.errors",
     "khoailanggraph.features.artifacts.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.artifacts.service -> khoailanggraph.api.errors",
     "khoailanggraph.features.documents.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.documents.router -> khoailanggraph.api.errors",
     "khoailanggraph.features.documents.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.documents.service -> khoailanggraph.api.errors",
     "khoailanggraph.features.exports.router -> khoailanggraph.api.deps",
     "khoailanggraph.features.exports.router -> khoailanggraph.api.idempotency",
     "khoailanggraph.features.exports.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.exports.service -> khoailanggraph.api.errors",
-    "khoailanggraph.features.me.account -> khoailanggraph.api.errors",
     "khoailanggraph.features.me.account_router -> khoailanggraph.api.deps",
     "khoailanggraph.features.me.account_router -> khoailanggraph.api.schemas",
     "khoailanggraph.features.me.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.me.router -> khoailanggraph.api.errors",
-    "khoailanggraph.features.me.service -> khoailanggraph.api.errors",
     "khoailanggraph.features.projects.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.errors",
     "khoailanggraph.features.projects.router -> khoailanggraph.api.idempotency",
     "khoailanggraph.features.projects.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.projects.service -> khoailanggraph.api.errors",
     "khoailanggraph.features.runs.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.runs.config -> khoailanggraph.api.errors",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.errors",
     "khoailanggraph.features.runs.router -> khoailanggraph.api.idempotency",
     "khoailanggraph.features.runs.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.runs.service -> khoailanggraph.api.errors",
-    "khoailanggraph.features.threads.service -> khoailanggraph.api.errors",
 ]
 
 [[tool.importlinter.contracts]]

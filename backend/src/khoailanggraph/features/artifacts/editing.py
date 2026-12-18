@@ -18,10 +18,18 @@ from uuid import UUID
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, Violation
+from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.features.artifacts.loops import closes_loop
+from khoailanggraph.features.artifacts.messages import (
+    ALREADY_LINKED,
+    ARTIFACT_NOT_FOUND,
+    EDITS_NOT_OPEN,
+    ITEM_HOLDS_ITEMS,
+    ITEM_NOT_FOUND,
+    LINK_NOT_FOUND,
+    VERSION_NOT_FOUND,
+)
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -37,6 +45,13 @@ from khoailanggraph.features.artifacts.service import (
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import (
+    AppError,
+    ErrorCode,
+    invalid_state,
+    not_found,
+    version_conflict,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
@@ -48,7 +63,7 @@ if TYPE_CHECKING:
 REVIEW_STATUSES = ("draft", "approved", "rejected", "superseded")
 
 
-def _refuse(rule: str, message: str, path: str = "") -> IntegrityError:
+def _refuse(rule: RuleName, message: str, path: str = "") -> IntegrityError:
     return IntegrityError([Violation(rule, message, path)])
 
 
@@ -73,12 +88,7 @@ async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
         listed = json.loads((interrupt.artifacts_json or b"[]").decode("utf-8"))
         if str(artifact.id) in {str(entry.get("artifact_id")) for entry in listed}:
             return
-    raise ApiError(
-        409,
-        "invalid_state",
-        "Invalid state",
-        "A document takes changes only while a review that allows edits waits for you.",
-    )
+    raise invalid_state(EDITS_NOT_OPEN)
 
 
 # - reading the rows a change starts from -
@@ -87,14 +97,14 @@ async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
 def _live_artifact(session: Session, artifact_id: UUID) -> ArtifactRow:
     row = session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The artifact does not exist.")
+        raise not_found(ARTIFACT_NOT_FOUND)
     return row
 
 
 def _item(session: Session, item_id: UUID, *, deleted: bool = False) -> ArtifactItemRow:
     row = session.get(ArtifactItemRow, item_id)
     if row is None or (row.deleted_at is not None and not deleted):
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     return row
 
 
@@ -131,9 +141,8 @@ def _check_version(current: int, if_match: str | None, what: str) -> None:
     if if_match is None:
         return
     if if_match.strip('"') not in {str(current), f'"v{current}"'}:
-        raise ApiError(
-            409, "version_conflict", "Version conflict", f"The {what} is at version {current}."
-        )
+        msg = f"The {what} is at version {current}."
+        raise version_conflict(msg)
 
 
 # - an artifact -
@@ -152,9 +161,9 @@ def patch_artifact(
     _check_version(row.version, if_match, "artifact")
     problems: list[Violation] = []
     if "title" in fields and not (isinstance(fields["title"], str) and fields["title"].strip()):  # noqa: PLR2004 - older than the rule
-        problems.append(Violation("title", "Enter a title.", "title"))
+        problems.append(Violation(RuleName.TITLE, "Enter a title.", "title"))
     if "review_status" in fields and fields["review_status"] not in REVIEW_STATUSES:  # noqa: PLR2004 - older than the rule
-        problems.append(Violation("review status", "Not a review status.", "review_status"))
+        problems.append(Violation(RuleName.REVIEW_STATUS, "Not a review status.", "review_status"))
     merged = {**json.loads(row.content_json or b"{}"), **(fields.get("content") or {})}
     if "content" in fields:  # noqa: PLR2004 - older than the rule
         problems += domain_rules.validate_content(
@@ -190,7 +199,7 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
     row = _live_artifact(session, artifact_id)
     revision = session.get(ArtifactRevisionRow, (artifact_id, version))
     if revision is None:
-        raise ApiError(404, "not_found", "Not found", "The version does not exist.")
+        raise not_found(VERSION_NOT_FOUND)
     snapshot = json.loads(revision.snapshot_json or b"{}")
     row.title = snapshot.get("title", row.title)
     row.summary = snapshot.get("summary")
@@ -237,10 +246,8 @@ def create_item(  # noqa: PLR0913 - older than the rule
     items = _live_items(session, artifact_id)
     parent = next((row for row in items if row.id == parent_item_id), None)
     if parent_item_id is not None and parent is None:
-        raise _refuse(  # noqa: TRY003 - older than the rule
-            "parent item",  # noqa: EM101 - older than the rule
-            "The parent is not an item of this artifact.",
-            "parent_item_id",
+        raise _refuse(
+            RuleName.PARENT_ITEM, "The parent is not an item of this artifact.", "parent_item_id"
         )
     problems = [
         *domain_rules.check_parent(
@@ -273,7 +280,7 @@ def reorder_items(
     artifact = _live_artifact(session, artifact_id)
     siblings = _siblings(_live_items(session, artifact_id), parent_item_id)
     if sorted(ids) != sorted(row.id for row in siblings):
-        raise _refuse("reorder", "List every item under the parent once.", "ids")  # noqa: EM101 - older than the rule
+        raise _refuse(RuleName.REORDER, "List every item under the parent once.", "ids")
     by_id = {row.id: row for row in siblings}
     changed = False
     for position, item_id in enumerate(ids, start=1):
@@ -313,10 +320,8 @@ def move_item(  # noqa: C901 - older than the rule
     items = _live_items(session, row.artifact_id)
     parent = next((entry for entry in items if entry.id == parent_item_id), None)
     if parent_item_id is not None and parent is None:
-        raise _refuse(  # noqa: TRY003 - older than the rule
-            "parent item",  # noqa: EM101 - older than the rule
-            "The parent is not an item of this artifact.",
-            "parent_item_id",
+        raise _refuse(
+            RuleName.PARENT_ITEM, "The parent is not an item of this artifact.", "parent_item_id"
         )
     problems = domain_rules.check_parent(
         None if parent is None else str(parent.kind), str(row.kind), str(artifact.kind)
@@ -324,7 +329,9 @@ def move_item(  # noqa: C901 - older than the rule
     if parent_item_id == item_id or (
         parent_item_id is not None and _is_below(items, parent_item_id, item_id)
     ):
-        problems.append(Violation("tree", "An item cannot move into itself.", "parent_item_id"))
+        problems.append(
+            Violation(RuleName.TREE, "An item cannot move into itself.", "parent_item_id")
+        )
     new_parent = {
         entry.id: parent_item_id if entry.id == item_id else entry.parent_item_id for entry in items
     }
@@ -363,12 +370,7 @@ def delete_item(session: Session, item_id: UUID, by: Origin) -> None:
     row = _item(session, item_id)
     artifact = _live_artifact(session, row.artifact_id)
     if any(entry.parent_item_id == item_id for entry in _live_items(session, row.artifact_id)):
-        raise ApiError(
-            409,
-            "invalid_state",
-            "Invalid state",
-            "The item still holds items; move or delete them.",
-        )
+        raise invalid_state(ITEM_HOLDS_ITEMS)
     row.deleted_at = utcnow()
     _changed_item(row, "deleted", by, session)
     bump_artifact(session, artifact, "user_edit", by)
@@ -381,7 +383,7 @@ def restore_item(session: Session, item_id: UUID, version: int, by: Origin) -> A
     artifact = _live_artifact(session, row.artifact_id)
     revision = session.get(ItemRevisionRow, (item_id, version))
     if revision is None:
-        raise ApiError(404, "not_found", "Not found", "The version does not exist.")
+        raise not_found(VERSION_NOT_FOUND)
     parents = {entry.id for entry in _live_items(session, row.artifact_id)}
     row.deleted_at = None
     _apply_snapshot(row, json.loads(revision.snapshot_json or b"{}"), parents)
@@ -410,11 +412,11 @@ def create_link(  # noqa: PLR0913 - older than the rule
     source = _item(session, source_item_id)
     target = _item(session, target_item_id)
     if source.project_id != project_id or target.project_id != project_id:
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     if link_type not in types:
-        raise _refuse("link type", "Not a link type of the workflow.", "link_type")  # noqa: EM101, TRY003 - older than the rule
+        raise _refuse(RuleName.LINK_TYPE, "Not a link type of the workflow.", "link_type")
     if types[link_type].get("agent_only"):
-        raise _refuse("link type", "Only the agents create this type of link.", "link_type")  # noqa: EM101, TRY003 - older than the rule
+        raise _refuse(RuleName.LINK_TYPE, "Only the agents create this type of link.", "link_type")
     problems = domain_rules.check_link(
         domain_rules.LinkCandidate(
             link_type=link_type,
@@ -448,7 +450,9 @@ def create_link(  # noqa: PLR0913 - older than the rule
     if not problems and closes_loop(
         session, project_id, (str(source.id), str(target.id), link_type)
     ):
-        problems.append(Violation("no cycle", f"{link_type} would loop back", "target_item_id"))
+        problems.append(
+            Violation(RuleName.NO_CYCLE, f"{link_type} would loop back", "target_item_id")
+        )
     if problems:
         raise IntegrityError(problems)
     if any(
@@ -457,7 +461,7 @@ def create_link(  # noqa: PLR0913 - older than the rule
         and row.link_type == link_type
         for row in existing
     ):
-        raise ApiError(409, "conflict", "Conflict", "These items are already linked this way.")
+        raise AppError(ErrorCode.CONFLICT, ALREADY_LINKED)
     link = TraceLinkRow(
         project_id=project_id,
         link_type=link_type,
@@ -477,6 +481,6 @@ def delete_link(session: Session, link_id: UUID) -> None:
     """Remove a link: it keeps its row with `deleted_at` set, so earlier steps can show it."""
     link = session.get(TraceLinkRow, link_id)
     if link is None or link.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The link does not exist.")
+        raise not_found(LINK_NOT_FOUND)
     link.deleted_at = utcnow()
     session.flush()

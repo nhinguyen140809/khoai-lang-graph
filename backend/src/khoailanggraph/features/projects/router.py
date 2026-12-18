@@ -9,12 +9,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from khoailanggraph.api import deps, idempotency
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.features.projects import schemas, service
+from khoailanggraph.features.projects.messages import NAME_EMPTY
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.threads import schemas as thread_schemas
 from khoailanggraph.features.threads import service as thread_service
+from khoailanggraph.shared.types.errors import field_invalid, invalid_request
 
 # The values a project list may be filtered by: the rollup statuses and "none" for no run yet.
 ROLLUP_FILTERS = ("none", *ROLLUP_ORDER)
@@ -38,12 +39,8 @@ async def list_projects(
     keeps the projects with activity after a time (§3/§5)."""
     unknown = [value for value in rollup_run_status or [] if value not in ROLLUP_FILTERS]
     if unknown:
-        raise ApiError(
-            400,
-            "invalid_request",
-            "Invalid request",
-            f"rollup_run_status must be one of {', '.join(ROLLUP_FILTERS)}.",
-        )
+        msg = f"rollup_run_status must be one of {', '.join(ROLLUP_FILTERS)}."
+        raise invalid_request(msg)
     filters = service.ProjectFilters(
         status=status,
         rollup_run_statuses=rollup_run_status,
@@ -71,12 +68,7 @@ async def create_project(
         return replayed
     name = None if body.name is None else body.name.strip()
     if name == "":
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            errors=[{"field": "name", "message": "Enter a name."}],
-        )
+        raise field_invalid(field="name", message=NAME_EMPTY)
     row = await service.create_project(
         db,
         user,

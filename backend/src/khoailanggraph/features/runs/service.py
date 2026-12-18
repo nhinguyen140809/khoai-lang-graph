@@ -15,10 +15,11 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.domain.errors import NotNumberedError
+from khoailanggraph.features.runs.messages import BUDGET_SPENT, RUN_NOT_FOUND
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message
+from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -268,9 +269,9 @@ async def get_run_row(session: AsyncSession, run_id: UUID, owner_id: UUID) -> Ru
     row = await session.get(RunRow, run_id)
     project = None if row is None else await session.get(ProjectRow, row.project_id)
     if row is None or project is None or project.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The run does not exist.")
+        raise not_found(RUN_NOT_FOUND)
     if project.owner_id != owner_id:
-        raise ApiError(404, "not_found", "Not found", "The run does not exist.")
+        raise not_found(RUN_NOT_FOUND)
     return row
 
 
@@ -409,6 +410,4 @@ async def ensure_budget(session: AsyncSession, user: UserRow) -> None:
         session, UUID(str(user.id)), start, end
     )
     if spent >= budget:
-        raise ApiError(
-            429, "budget_exceeded", "Budget exceeded", "The budget of this month is spent."
-        )
+        raise AppError(ErrorCode.BUDGET_EXCEEDED, BUDGET_SPENT)

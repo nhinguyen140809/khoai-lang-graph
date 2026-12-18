@@ -22,14 +22,20 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.agents import workflows
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects import schemas
+from khoailanggraph.features.projects.messages import PROJECT_NOT_FOUND, PROJECT_RUN_UNFINISHED
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import (
+    FieldProblem,
+    fields_invalid,
+    invalid_state,
+    not_found,
+)
 
 UNFINISHED_STATUSES = ("queued", "running", "interrupted")
 # The status a project shows, from the one that needs the user most to the one that needs least.
@@ -44,7 +50,7 @@ async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUI
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != owner_id:
-        raise ApiError(404, "not_found", "Not found", "The project does not exist.")
+        raise not_found(PROJECT_NOT_FOUND)
     return row
 
 
@@ -56,7 +62,7 @@ async def own_project_row(session: AsyncSession, project_id: UUID, user: UserRow
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != user.id:
-        raise ApiError(404, "not_found", "Not found", "The project does not exist.")
+        raise not_found(PROJECT_NOT_FOUND)
     return row
 
 
@@ -227,25 +233,19 @@ async def create_project(
     return row
 
 
-def _problems(*groups: list[dict[str, str]]) -> None:
+def _problems(*groups: list[FieldProblem]) -> None:
     """Answer `422 validation_failed` for the problems of a body, when there are any."""
     problems = [problem for group in groups for problem in group]
     if problems:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "The body has fields that are not valid.",
-            errors=problems,
-        )
+        raise fields_invalid(problems)
 
 
-def patch_problems(body: schemas.ProjectPatch) -> list[dict[str, str]]:
+def patch_problems(body: schemas.ProjectPatch) -> list[FieldProblem]:
     """The problems of a PATCH body: the name is a text with more than whitespace, the settings
     follow the rules of run settings, and each model override is a model of the catalog that
     serves its role."""
     given = body.model_fields_set
-    problems: list[dict[str, str]] = []
+    problems: list[FieldProblem] = []
     if "name" in given and (body.name is None or not body.name.strip()):  # noqa: PLR2004 - older than the rule
         problems.append({"field": "name", "message": "Enter a name."})
     if "status" in given and body.status is None:  # noqa: PLR2004 - older than the rule
@@ -301,12 +301,7 @@ async def delete_project(session: AsyncSession, row: ProjectRow) -> None:
     """Soft delete: the project is left out of lists and its endpoints answer 404. A project
     with an unfinished run is refused: the run is stopped first."""
     if await has_unfinished_run(session, row.id):
-        raise ApiError(
-            409,
-            "invalid_state",
-            "Invalid state",
-            "A run of the project is not finished; stop it first.",
-        )
+        raise invalid_state(PROJECT_RUN_UNFINISHED)
     row.deleted_at = utcnow()
     await session.flush()
 

@@ -65,6 +65,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -105,6 +106,14 @@ def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
 
 def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
     return json.loads((blob or b"null").decode("utf-8"))
+
+
+def _error_code(value: object) -> ErrorCode:
+    """The code a step failed with; a value that is not a known code counts as a node failure."""
+    try:
+        return ErrorCode(str(value))
+    except ValueError:
+        return ErrorCode.NODE_FAILED
 
 
 class RunExecutor:
@@ -190,7 +199,7 @@ class UsageGate:
         limit_seconds = get_settings().node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = f"The step took longer than {limit_seconds:g} seconds."
-            raise RunLimitError("timeout", msg)  # noqa: EM101 - older than the rule
+            raise RunLimitError(ErrorCode.TIMEOUT, msg)
         # What the node wrote so far is saved before the wait for the model, so the stream shows
         # it and no write lock is held while the model works.
         walker.commit()
@@ -198,11 +207,11 @@ class UsageGate:
         limit = walker.config.get("max_cost_usd")
         if limit is not None and spent >= float(limit):
             msg = f"The run reached its cost limit of {limit} US dollars."
-            raise RunLimitError("cost_limit_exceeded", msg)  # noqa: EM101 - older than the rule
+            raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
         budget = walker.month_budget
         if budget is not None and walker.month_before + spent >= budget:
             msg = f"The monthly budget of {budget} US dollars is spent."
-            raise RunLimitError("budget_exceeded", msg)  # noqa: EM101 - older than the rule
+            raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)
 
     def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.walker.buffer_text(text)
@@ -241,7 +250,7 @@ class RunWalker:
     month_before: float = 0.0
     month_budget: float | None = None
     paused: bool = False
-    failure: tuple[str, str] | None = None
+    failure: tuple[ErrorCode, str] | None = None
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
     step_started: float = 0.0
     text_buffer: list[str] = field(default_factory=list)
@@ -699,7 +708,7 @@ class RunWalker:
                 return future.result(timeout=limit)
             except FutureTimeout:
                 msg = f"The tool {name} took longer than {limit:g} seconds."
-                raise RunLimitError("timeout", msg) from None  # noqa: EM101 - older than the rule
+                raise RunLimitError(ErrorCode.TIMEOUT, msg) from None
             finally:
                 pool.shutdown(wait=False)
 
@@ -731,7 +740,7 @@ class RunWalker:
             return "router"
         if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
             self.failure = (
-                "step_limit_exceeded",
+                ErrorCode.STEP_LIMIT_EXCEEDED,
                 f"The run reached its limit of {self.config.get('max_steps')} steps.",
             )
             return "stop"
@@ -833,7 +842,7 @@ class RunWalker:
         if failed:
             error = dict(self.chunk.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
-            self.failure = (str(error.get("code") or "node_failed"), step.error)
+            self.failure = (_error_code(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
         self.run.usage_json = _dumps(self.run_usage)
@@ -942,7 +951,7 @@ class RunWalker:
                 step.status = "failed"
                 step.error = str(exc)
                 step.finished_at = utcnow()
-        self.failure = ("provider_error", f"run executor: {exc}")
+        self.failure = (ErrorCode.PROVIDER_ERROR, f"run executor: {exc}")
 
     def _finish(self) -> UUID | None:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
@@ -967,7 +976,7 @@ class RunWalker:
         if failed and self.failure is None:
             error = dict(current.get("error") or {})
             self.failure = (
-                str(error.get("code") or "node_failed"),
+                _error_code(error.get("code")),
                 str(error.get("message") or "the workflow failed"),
             )
         run.status = "failed" if failed else "succeeded"
@@ -1075,7 +1084,7 @@ def recover_runs(engine: Engine) -> list[UUID]:
                 queued.append(run.id)
                 continue
             run.status = "failed"
-            run.error_code = "server_restarted"
+            run.error_code = ErrorCode.SERVER_RESTARTED
             run.error_message = "The server restarted while the run was working."
             run.error_stage = run.current_stage
             run.finished_at = utcnow()

@@ -7,9 +7,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Request, Response
 
 from khoailanggraph.api import deps
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.me import schemas, service
+from khoailanggraph.features.me.messages import SIGN_IN_FAILED
 from khoailanggraph.settings import get_settings as get_app_settings
+from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 router = APIRouter()
 
@@ -47,9 +48,7 @@ async def login(
     """204 with the session cookie; nothing else to read (§5)."""
     user = await service.authenticate(db, body.email, body.password)
     if user is None:
-        raise ApiError(
-            401, "unauthenticated", "Unauthenticated", "The email or the password is wrong."
-        )
+        raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)
     _session_row, token = await service.open_session(db, user)
     _set_session_cookie(response, token)
 

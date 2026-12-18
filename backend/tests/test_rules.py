@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.domain.errors import IntegrityError, Violation
+from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.rules import (
     LinkCandidate,
     check_item_in_artifact,
@@ -235,7 +235,10 @@ class TestLinks:
 
 def test_integrity_error_joins_violations() -> None:
     raiseable = IntegrityError(
-        [Violation("content", "enum mismatch", path="priority"), Violation("plan values", "no")]
+        [
+            Violation(RuleName.CONTENT, "enum mismatch", path="priority"),
+            Violation(RuleName.PLAN_VALUES, "no"),
+        ]
     )
     message = str(raiseable)
 
