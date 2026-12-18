@@ -16,15 +16,7 @@ from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.api import deps
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.artifacts import editing, schemas, service
-from khoailanggraph.features.artifacts.messages import (
-    ARTIFACT_NOT_FOUND,
-    CONTENT_INVALID,
-    ITEM_NOT_FOUND,
-    LINK_NOT_FOUND,
-    WORKFLOW_NOT_FOUND,
-    WORKFLOW_VERSION_NOT_FOUND,
-)
+from khoailanggraph.features.artifacts import editing, messages, schemas, service
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
@@ -269,10 +261,10 @@ async def get_workflow_definition(
     """
     chosen = workflows.workflow_named(name or workflow.WORKFLOW_NAME)
     if chosen is None:
-        raise not_found(WORKFLOW_NOT_FOUND)
+        raise not_found(messages.WORKFLOW_NOT_FOUND)
     raw = chosen.definition_bytes_for(version)
     if raw is None:
-        raise not_found(WORKFLOW_VERSION_NOT_FOUND)
+        raise not_found(messages.WORKFLOW_VERSION_NOT_FOUND)
     headers = {"Cache-Control": cache} if version is not None else {}
     return JSONResponse(content=jsonlib.loads(raw.decode("utf-8")), headers=headers)
 
@@ -337,14 +329,14 @@ async def patch_item(
     await editing.ensure_editable(db, await _artifact_of(db, row, user))
     wanted = (if_match or "").strip('"')
     if if_match is not None and wanted not in {str(current.version), f'"v{current.version}"'}:
-        msg = f"The item is at version {current.version}."
+        msg = messages.AT_VERSION.format(what="item", version=current.version)
         raise version_conflict(msg)
     merged = {**current.content, **(body.content or {})}
     if body.content is not None:
         plan_values = await service.plan_values_of(db, UUID(str(row.project_id)))
         errors = service.validate_item_content(str(row.kind), merged, plan_values)
         if errors:
-            raise validation_failed(CONTENT_INVALID, errors)
+            raise validation_failed(messages.CONTENT_INVALID, errors)
     by = Origin.of_user(UUID(str(user.id)))
     row.content_json = jsonlib.dumps(merged, ensure_ascii=False).encode("utf-8")
     if body.review_status is not None:
@@ -365,7 +357,7 @@ async def _owned_artifact(db: deps.DbSession, artifact_id: UUID, user: Any) -> A
     """The artifact of this owner; another user's artifact answers like a missing one."""
     row = await db.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     await get_project_row(db, row.project_id, UUID(str(user.id)))
     return row
 
@@ -380,7 +372,7 @@ async def _owned_item(
     """The item of this owner; `deleted` reads a soft-deleted item at an old version."""
     row = await db.get(ArtifactItemRow, item_id)
     if row is None or (row.deleted_at is not None and not deleted):
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     await get_project_row(db, row.project_id, UUID(str(user.id)))
     return row
 
@@ -561,7 +553,7 @@ async def create_trace_link(
     await get_project_row(db, project_id, UUID(str(user.id)))
     source = await _owned_item(db, body.source_item_id, user)
     if source.project_id != project_id:
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     await editing.ensure_editable(db, await _artifact_of(db, source, user))
     link = await db.run_sync(
         lambda session: editing.create_link(
@@ -589,7 +581,7 @@ async def delete_trace_link(
     """Remove a link; it keeps its row, so earlier steps can show it again."""
     link = await db.get(TraceLinkRow, link_id)
     if link is None or link.deleted_at is not None:
-        raise not_found(LINK_NOT_FOUND)
+        raise not_found(messages.LINK_NOT_FOUND)
     await get_project_row(db, link.project_id, UUID(str(user.id)))
     source = await db.get(ArtifactItemRow, link.source_item_id)
     if source is not None:

@@ -13,6 +13,7 @@ from khoailanggraph.features.me import account_schemas as schemas
 from khoailanggraph.features.me import hashing
 from khoailanggraph.features.me.messages import (
     MONTH_INVALID,
+    PASSWORD_TOO_SHORT,
     PASSWORD_UNCHANGED,
     PASSWORD_WRONG,
     SESSION_NOT_FOUND,
@@ -50,7 +51,7 @@ async def change_password(
     if not stored or not hashing.verify_password(body.current_password, stored):
         raise field_invalid(field="current_password", message=PASSWORD_WRONG)
     if len(body.new_password) < MIN_PASSWORD_LENGTH:
-        msg = f"Use at least {MIN_PASSWORD_LENGTH} characters."
+        msg = PASSWORD_TOO_SHORT.format(length=MIN_PASSWORD_LENGTH)
         raise field_invalid(field="new_password", message=msg)
     if body.new_password == body.current_password:
         raise field_invalid(field="new_password", message=PASSWORD_UNCHANGED)

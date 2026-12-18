@@ -11,7 +11,7 @@ from anyio import to_thread
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
+from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, VERSION_NOT_FOUND
 from khoailanggraph.features.documents.models import (
     DocumentVersionRow,
     SourceDocumentRow,
@@ -139,7 +139,7 @@ async def document_detail(
     wanted = version_requested or versions[-1].version
     chosen = next((row for row in versions if row.version == wanted), None)
     if chosen is None:
-        msg = f"Version {wanted} does not exist."
+        msg = VERSION_NOT_FOUND.format(version=wanted)
         raise not_found(msg)
     return DocumentDetail(
         id=document.id,

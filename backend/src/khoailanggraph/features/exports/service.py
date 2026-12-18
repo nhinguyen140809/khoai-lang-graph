@@ -20,6 +20,7 @@ from khoailanggraph.features.exports.messages import (
     FORMAT_NOT_AVAILABLE,
     NO_DOCUMENT_FOR_TEMPLATE,
     NOT_A_TEMPLATE,
+    TEMPLATE_FORMATS,
 )
 from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
@@ -60,7 +61,7 @@ def check_request(body: schemas.ExportBody) -> dict[str, Any]:
     if template is None:
         raise field_invalid(field="template", message=NOT_A_TEMPLATE)
     if body.format not in template["formats"]:
-        msg = f"This template is exported as {', '.join(template['formats'])}."
+        msg = TEMPLATE_FORMATS.format(formats=", ".join(template["formats"]))
         raise field_invalid(field="format", message=msg)
     if body.format not in renderers.SUPPORTED_FORMATS:
         raise field_invalid(field="format", message=FORMAT_NOT_AVAILABLE)

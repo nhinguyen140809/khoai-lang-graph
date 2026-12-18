@@ -54,7 +54,7 @@ from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
-from khoailanggraph.features.runs import restore, service
+from khoailanggraph.features.runs import messages, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
@@ -208,7 +208,7 @@ class UsageGate:
         walker = self.walker
         limit_seconds = walker.settings.runs.node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
-            msg = f"The step took longer than {limit_seconds:g} seconds."
+            msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
         # What the node wrote so far is saved before the wait for the model, so the stream shows
         # it and no write lock is held while the model works.
@@ -216,11 +216,11 @@ class UsageGate:
         spent = walker.run_usage["cost_usd"]
         limit = walker.config.get("max_cost_usd")
         if limit is not None and spent >= float(limit):
-            msg = f"The run reached its cost limit of {limit} US dollars."
+            msg = messages.RUN_COST_LIMIT.format(limit=limit)
             raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
         budget = walker.month_budget
         if budget is not None and walker.month_before + spent >= budget:
-            msg = f"The monthly budget of {budget} US dollars is spent."
+            msg = messages.MONTH_BUDGET_SPENT.format(budget=budget)
             raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)
 
     def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
@@ -722,7 +722,7 @@ class RunWalker:
             try:
                 return future.result(timeout=limit)
             except FutureTimeout:
-                msg = f"The tool {name} took longer than {limit:g} seconds."
+                msg = messages.TOOL_TOO_LONG.format(tool=name, seconds=limit)
                 raise RunLimitError(ErrorCode.TIMEOUT, msg) from None
             finally:
                 pool.shutdown(wait=False)
