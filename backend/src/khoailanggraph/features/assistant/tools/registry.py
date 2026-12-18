@@ -67,11 +67,13 @@ class ReadLog:
 
 @dataclass(frozen=True)
 class ToolContext:
-    """What every tool reads with: the open session, the project, who asked, and what was read."""
+    """What every tool reads with: the open session, the project, who asked, the budget of a user
+    with none of their own, and what was read."""
 
     session: AsyncSession
     project: ProjectRow
     user: UserRow
+    default_budget_usd: float | None
     reads: ReadLog = field(default_factory=ReadLog)
 
 

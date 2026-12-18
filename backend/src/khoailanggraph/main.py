@@ -101,7 +101,9 @@ async def start_pending_runs(app: FastAPI) -> None:
         logger.exception("the runs left by the last stop were not recovered")
         return
     for run_id in queued:
-        await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id))
+        await app.state.executor.submit(
+            lambda run_id=run_id: run_job(engine, run_id, app.state.settings)
+        )
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

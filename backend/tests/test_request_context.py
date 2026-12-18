@@ -13,6 +13,7 @@ from structlog.contextvars import merge_contextvars
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.features.runs import executor
 from support.params import as_params
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -69,7 +70,7 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     following = {first: second, second: None}
 
     class LoggingWalker:
-        def __init__(self, _engine: object, run_id: UUID) -> None:
+        def __init__(self, _engine: object, run_id: UUID, _settings: object) -> None:
             self.run_id = run_id
 
         def execute(self, _resume: UUID | None = None) -> UUID | None:
@@ -79,6 +80,6 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     monkeypatch.setattr(executor, "RunWalker", LoggingWalker)
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
-        executor.run_job(cast("Engine", None), first)
+        executor.run_job(cast("Engine", None), first, make_settings())
 
     assert [line.get("run_id") for line in lines] == [str(first), str(second)]

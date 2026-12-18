@@ -13,6 +13,14 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from sqlalchemy import Engine
 
+    from khoailanggraph.settings import Settings
+
+
+def settings_of(app: FastAPI) -> Settings:
+    """The settings the app was created with."""
+    settings: Settings = app.state.settings
+    return settings
+
 
 def sync_engine_of(app: FastAPI) -> Engine:
     """The engine the jobs of the runs write with."""
@@ -29,6 +37,7 @@ def executor_of(app: FastAPI) -> RunExecutor:
 async def start_job(app: FastAPI, run_id: UUID, resume_interrupt: UUID | None = None) -> None:
     """Start the job of a run: it goes on in the background, or is waited for in inline mode."""
     engine = sync_engine_of(app)
+    settings = settings_of(app)
     await executor_of(app).submit(
-        lambda: run_job(engine, run_id, resume_interrupt=resume_interrupt)
+        lambda: run_job(engine, run_id, settings, resume_interrupt=resume_interrupt)
     )

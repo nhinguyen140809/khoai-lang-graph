@@ -190,7 +190,7 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
             )
         )
         session.commit()
-    run_job(sync_engine, MENTOR_RUN_ID)
+    run_job(sync_engine, MENTOR_RUN_ID, settings)
     sync_engine.dispose()
     print("seed complete: linh.pham@example.com / secret; run 1 for «Mentor platform»")
 

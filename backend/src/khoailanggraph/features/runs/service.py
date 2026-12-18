@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
+    from khoailanggraph.settings import RunSettings
 
 
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
@@ -42,7 +43,6 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.settings import get_settings
 from khoailanggraph.tools.research import make_research_search as make_research_search  # noqa: PLC0414 - the seam
 
 WF_NAME = "requirements_engineering"
@@ -399,13 +399,11 @@ async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:
         message.delivery = MessageDelivery.UNDELIVERED
 
 
-async def ensure_budget(session: AsyncSession, user: UserRow) -> None:
-    """Answer `429 budget_exceeded` when the month of the user has no budget left for more work."""
-    budget = (
-        user.monthly_budget_usd
-        if user.monthly_budget_usd is not None
-        else get_settings().runs.default_monthly_budget_usd
-    )
+async def ensure_budget(session: AsyncSession, user: UserRow, settings: RunSettings) -> None:
+    """Answer `429 budget_exceeded` when the month of the user has no budget left for more work;
+    a user with no budget of their own has the default."""
+    own = user.monthly_budget_usd
+    budget = own if own is not None else settings.default_monthly_budget_usd
     if budget is None:
         return
     start, end = usage.month_bounds()

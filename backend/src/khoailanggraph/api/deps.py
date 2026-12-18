@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
     from khoailanggraph.features.me.models import UserRow
-    from khoailanggraph.settings import HttpSettings
+    from khoailanggraph.settings import HttpSettings, Settings
 
 SESSION_COOKIE = "khoailanggraph_session"
 
@@ -74,10 +74,19 @@ def check_origin(
         raise forbidden(ORIGIN_CHECK_FAILED)
 
 
-def published_file_cache(request: Request) -> str:
+def app_settings(request: Request) -> Settings:
+    """The settings the app was created with."""
+    settings: Settings = request.app.state.settings
+    return settings
+
+
+CurrentSettings = Annotated["Settings", Depends(app_settings)]
+
+
+def published_file_cache(settings: CurrentSettings) -> str:
     """How long a client keeps one version of a published file: in the local environment the file
     is still edited in place, so the client asks for it each time."""
-    is_local = request.app.state.settings.app.app_env == AppEnv.LOCAL
+    is_local = settings.app.app_env == AppEnv.LOCAL
     return ASKED_AGAIN if is_local else KEPT_FOREVER
 
 
