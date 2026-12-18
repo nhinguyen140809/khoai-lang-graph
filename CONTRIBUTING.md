@@ -55,7 +55,7 @@ just setup          # installs deps + pre-commit hooks
 just lint && just test
 ```
 
-If both pass, you're ready. **Do not skip installing pre-commit hooks** - CI runs the same checks.
+If both pass, you're ready. **Do not skip installing the pre-commit hook**: it formats the staged files before each commit, and CI runs the full checks. `just` lists the other tasks.
 
 ## Workflow
 
