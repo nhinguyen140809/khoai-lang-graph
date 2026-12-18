@@ -11,6 +11,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.schemas import encode_cursor
+from khoailanggraph.domain.statuses import RunStatus
+from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.main import create_app
@@ -495,3 +497,7 @@ async def test_a_thread_with_an_unfinished_run_is_not_deleted(
     response = await signed_in.delete(f"/api/v1/threads/{thread_id}")
 
     assert response.status_code == 409
+
+
+def test_the_rollup_of_a_project_orders_every_status_of_a_run() -> None:
+    assert sorted(ROLLUP_ORDER) == sorted(RunStatus)

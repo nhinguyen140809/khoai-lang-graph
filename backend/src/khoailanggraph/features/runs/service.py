@@ -16,6 +16,7 @@ from sqlalchemy.exc import IntegrityError
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.domain.errors import NotNumberedError
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
 from khoailanggraph.features.runs.messages import BUDGET_SPENT, RUN_NOT_FOUND
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message
@@ -34,7 +35,6 @@ from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import schemas, usage
 from khoailanggraph.features.runs.models import (
-    UNFINISHED_RUN_STATUSES,
     DirectiveRow,
     HumanDecisionRow,
     InterruptRow,
@@ -181,7 +181,7 @@ async def project_has_active_run(session: AsyncSession, project_id: UUID) -> boo
         .select_from(RunRow)
         .where(
             RunRow.project_id == project_id,
-            RunRow.status.in_(("queued", "running", "interrupted")),
+            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
         )
     )
     return bool((await session.scalar(statement)) or 0)
@@ -192,7 +192,7 @@ async def append_message(
     *,
     thread: ThreadRow,
     content: str,
-    delivery: str = "started_run",
+    delivery: MessageDelivery = MessageDelivery.STARTED_RUN,
 ) -> MessageRow:
     """The user's chat message, the only way a run starts (§5).
 
@@ -205,7 +205,7 @@ async def append_message(
         lambda sequence: MessageRow(
             thread_id=thread.id,
             sequence=sequence,
-            author="user",
+            author=MessageAuthor.USER,
             content=content,
             delivery=delivery,  # "pending" while a run is still open
         ),
@@ -213,7 +213,11 @@ async def append_message(
     thread.last_message_at = utcnow()
     await session.flush()
     project = await session.get(ProjectRow, thread.project_id)
-    if project is not None and project.initial_message_id is None and delivery == "started_run":  # noqa: PLR2004 - older than the rule
+    if (
+        project is not None
+        and project.initial_message_id is None
+        and delivery == MessageDelivery.STARTED_RUN
+    ):
         project.initial_message_id = row.id
     return row
 
@@ -330,7 +334,7 @@ async def unfinished_run_of_thread(
         .where(
             RunRow.thread_id == thread_id,
             RunRow.workflow_name == workflow_name,
-            RunRow.status.in_(("queued", "running", "interrupted")),
+            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
         )
         .order_by(RunRow.number.desc())
         .limit(1)
@@ -388,11 +392,11 @@ async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:
         await session.scalars(
             select(MessageRow).where(
                 MessageRow.thread_id == thread_id,
-                MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
+                MessageRow.delivery == MessageDelivery.PENDING,
             )
         )
     ).all():
-        message.delivery = "undelivered"
+        message.delivery = MessageDelivery.UNDELIVERED
 
 
 async def ensure_budget(session: AsyncSession, user: UserRow) -> None:

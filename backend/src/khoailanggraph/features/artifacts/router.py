@@ -15,6 +15,7 @@ from khoailanggraph.agents.requirements_engineering import definition as workflo
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.api import deps
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts import editing, schemas, service
 from khoailanggraph.features.artifacts.messages import (
     ARTIFACT_NOT_FOUND,
@@ -347,7 +348,7 @@ async def patch_item(
     by = Origin.of_user(UUID(str(user.id)))
     row.content_json = jsonlib.dumps(merged, ensure_ascii=False).encode("utf-8")
     if body.review_status is not None:
-        row.review_status = body.review_status
+        row.review_status = ReviewStatus(body.review_status)
     row.version += 1
     origins.write(row, "updated", by)
     row.updated_at = utcnow()

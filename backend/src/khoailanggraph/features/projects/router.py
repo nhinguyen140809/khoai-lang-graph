@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 
 from khoailanggraph.api import deps, idempotency
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
+from khoailanggraph.domain.statuses import ProjectStatus
 from khoailanggraph.features.projects import schemas, service
 from khoailanggraph.features.projects.messages import NAME_EMPTY
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
@@ -28,7 +29,7 @@ async def list_projects(
     user: deps.CurrentUser,
     db: deps.DbSession,
     *,
-    status: Annotated[str, Query()] = "active",
+    status: Annotated[ProjectStatus, Query()] = ProjectStatus.ACTIVE,
     rollup_run_status: Annotated[list[str] | None, Query()] = None,
     last_activity_after: Annotated[datetime | None, Query()] = None,
     cursor: Cursor = 0,

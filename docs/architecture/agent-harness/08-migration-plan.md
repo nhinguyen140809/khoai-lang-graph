@@ -267,7 +267,7 @@ Theo `../target-design.md` mục 8, bước 3 đến 8:
 
 Ngoại lệ của 8.3: các hàm thuần của `nodes.py` mà giai đoạn 6 không xóa (hàng `workflow/context/` ở `../target-design.md` mục 7.1) và phần tính toán của `traceability.py` được chuyển trước giai đoạn 8, mỗi nhóm một PR chỉ chuyển code. Lý do là `nodes.py` đang ở đúng giới hạn số dòng của test kiến trúc, nên mỗi thay đổi thêm dòng đều phải bớt dòng ở chỗ khác trong cùng PR. Các hàm sửa output và ghi DB không chuyển sớm, vì giai đoạn 6 sẽ thay chúng.
 
-Trong cùng giai đoạn này, id trở thành `NewType` ở chữ ký của service và domain ([foundations](15-foundations.md) mục 4.4).
+Trong cùng giai đoạn này, id trở thành `NewType` ở chữ ký của service và domain; enum trạng thái chuyển vào `domain` của module sở hữu ([foundations](15-foundations.md) mục 4.4).
 
 ## 12. Issue theo giai đoạn
 
