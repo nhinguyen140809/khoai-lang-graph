@@ -7,10 +7,11 @@ from khoailanggraph.settings.decisions import DecisionFallback, DecisionProvider
 from khoailanggraph.settings.env import BACKEND_DIR, env_value
 from khoailanggraph.settings.http import HttpSettings
 from khoailanggraph.settings.llm import LlmSettings
-from khoailanggraph.settings.logging import LogFormat, LoggingSettings, LogLevel
+from khoailanggraph.settings.logging import LoggingSettings
 from khoailanggraph.settings.research import ResearchSettings
 from khoailanggraph.settings.runs import RunExecution, RunSettings
 from khoailanggraph.settings.storage import StorageSettings
+from khoailanggraph.shared.observability.logging import LogFormat, LogLevel
 
 __all__ = [
     "BACKEND_DIR",
