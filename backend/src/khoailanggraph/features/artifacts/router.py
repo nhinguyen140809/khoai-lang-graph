@@ -29,7 +29,7 @@ router = APIRouter()
 
 
 @router.get("/projects/{project_id}/items")
-async def search_items(  # noqa: PLR0913 - older than the rule
+async def search_items(
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -58,7 +58,7 @@ async def search_items(  # noqa: PLR0913 - older than the rule
 
 
 @router.get("/projects/{project_id}/artifacts")
-async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
+async def list_project_artifacts(
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -77,7 +77,7 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
 
 
 @router.get("/projects/{project_id}/trace-links")
-async def list_project_trace_links(  # noqa: PLR0913 - older than the rule
+async def list_project_trace_links(
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -170,7 +170,7 @@ async def artifact_trace(
 
 
 @router.get("/artifacts/{artifact_id}/items")
-async def list_artifact_items(  # noqa: PLR0913 - older than the rule
+async def list_artifact_items(
     artifact_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,

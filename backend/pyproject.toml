@@ -61,7 +61,7 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-# The rule sets of the repository conventions (CONTRIBUTING.md: Python backend).
+# The rule sets of the backend conventions.
 select = [
     "E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "ASYNC", "S", "PL", "PT", "TC",
     # Structure and size: complexity, private access, boolean flags, unused arguments.
@@ -126,36 +126,32 @@ convention = "google"
 "logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
-# Tests use assertions and broad fixtures by design.
-# Test names say what they check; fixtures are injected by name and fakes mirror
-# their protocols, so unused arguments are expected; tests set the environment.
+# Exceptions that hold for good, grouped by their reason. An old violation is not listed here: it
+# is marked on its own line, so the rest of the file stays checked.
+
+# Kinds of code with conventions of their own.
+# Tests: assertions are the point and names say what a test checks; fixtures are injected by name
+# and fakes mirror their protocols, so unused arguments are expected; tests set the environment.
 "tests/**" = ["S101", "S106", "PLR2004", "D1", "ARG", "TID251", "ANN401"]
-# Settings is the one place that reads the environment.
-"src/khoailanggraph/settings/**" = ["TID251"]
-# The one place that configures the standard logging behind structlog.
-"src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
-# The one source of the current time.
-"src/khoailanggraph/platform/clock.py" = ["TID251"]
-# The one source of new ids.
-"src/khoailanggraph/platform/ids.py" = ["TID251"]
-# These signatures follow the documented store protocols (docs/DATA_SHAPE §8
-# and ports.py) and the workflow node shapes of definition v1; splitting them
-# would scatter the contract.
-# Migration files are Alembic-generated; their length is the schema itself.
-# Alembic loads the versions folder by path, not as a package.
-"migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003", "D1", "INP001"]
-# Pydantic models resolve their annotations at runtime; the schemas that carry
-# `datetime` fields tolerate the rule with the import being runtime-import.
-# `IsoDatetime` is a runtime Annotated alias Pydantic must see when the
-# schema class is built; TYPE_CHECKING would 500 every response.
-# The run executor is one narrative worker; its wires are the §5 contract.
-# The documents feature follows the same §5 contract shape as its siblings.
-"src/khoailanggraph/features/documents/router.py" = ["PLR0913", "PLR0917"]
-"src/khoailanggraph/features/documents/service.py" = ["PLR0913"]
-"src/khoailanggraph/features/projects/router.py" = ["PLR0913", "PLR0917"]
-"src/khoailanggraph/features/exports/router.py" = ["PLR0913", "PLR0917"]
-# uv scripts may print to stdout; they are developer tools.
+# Developer scripts run by uv: they print to the terminal and write temporary files.
 "scripts/**" = ["T201", "S108", "D1"]
+# Alembic writes the migrations and loads the versions folder by path, not as a package; a
+# migration is as long as the schema it changes.
+"migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003", "D1", "INP001"]
+
+# The one module of a concern, which every other module goes through.
+# Reads the environment.
+"src/khoailanggraph/settings/**" = ["TID251"]
+# Configures the standard logging behind structlog.
+"src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
+# Reads the current time.
+"src/khoailanggraph/platform/clock.py" = ["TID251"]
+# Makes new ids.
+"src/khoailanggraph/platform/ids.py" = ["TID251"]
+
+# Shapes that a framework sets.
+# A FastAPI endpoint takes each dependency and each part of the request as a parameter.
+"src/khoailanggraph/features/*/router.py" = ["PLR0913", "PLR0917"]
 
 [tool.deptry.per_rule_ignores]
 # Used without an import: uvicorn serves the app, FastAPI needs python-multipart for form

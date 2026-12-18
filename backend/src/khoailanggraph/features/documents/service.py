@@ -48,7 +48,7 @@ def extract_text(payload: bytes, fmt: str) -> str:
     return " ".join(raw.split())[:TEXT_LIMIT]
 
 
-async def save_document(
+async def save_document(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     *,
     store: FileStore,
