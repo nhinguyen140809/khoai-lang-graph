@@ -47,6 +47,7 @@ from khoailanggraph.domain.statuses import (
     RunStatus,
     StepStatus,
 )
+from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.documents.service import sync_latest_texts
@@ -101,9 +102,6 @@ ARTIFACT_FIELDS = {
     "validation_report": "validation_report",
 }
 PROJECT_NAME_LENGTH = 60
-# The earlier messages that the router reads: how many, and how much of each.
-HISTORY_MESSAGES = 8
-HISTORY_LINE_LENGTH = 300
 TOKEN_GROUP_SECONDS = 0.2
 ENTRY_NODES = {"planner", "intent_router"}
 
@@ -656,19 +654,10 @@ class RunWalker:
             select(MessageRow)
             .where(MessageRow.thread_id == self.thread.id)
             .order_by(MessageRow.sequence.desc())
-            .limit(HISTORY_MESSAGES + len(waiting))
+            .limit(threads.HISTORY_MESSAGES + len(waiting))
         ).all()
-        lines = []
-        for row in reversed(rows):
-            if str(row.id) in waiting:
-                continue
-            who = (
-                MessageAuthor.USER
-                if row.author == MessageAuthor.USER
-                else f"agent ({row.agent_role or 'workflow'})"
-            )
-            lines.append(f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}")
-        return lines[-HISTORY_MESSAGES:]
+        lines = [threads.history_line(row) for row in reversed(rows) if str(row.id) not in waiting]
+        return lines[-threads.HISTORY_MESSAGES :]
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""
