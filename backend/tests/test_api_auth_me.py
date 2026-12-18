@@ -22,8 +22,7 @@ if TYPE_CHECKING:
 
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.main import create_app
-from khoailanggraph.platform.db import Base, make_async_engine, make_session_factory
+from support.app import open_app
 from support.settings import make_settings
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-auth.db"
@@ -35,15 +34,10 @@ async def app() -> AsyncIterator[FastAPI]:
     TEST_DB.unlink(missing_ok=True)
     url = f"sqlite+aiosqlite:///{TEST_DB}"
     settings = make_settings(database_url=url)
-    application = create_app(settings)
-    engine = make_async_engine(settings.database)
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-    application.state.session_factory = make_session_factory(engine)
     try:
-        yield application
+        async with open_app(settings) as application:
+            yield application
     finally:
-        await engine.dispose()
         TEST_DB.unlink(missing_ok=True)
 
 

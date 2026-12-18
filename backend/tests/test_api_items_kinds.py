@@ -14,14 +14,8 @@ from httpx import ASGITransport, AsyncClient
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.schemas import encode_cursor
 from khoailanggraph.features.runs.models import DirectiveRow
-from khoailanggraph.main import create_app
-from khoailanggraph.platform.db import (
-    ensure_schema,
-    make_async_engine,
-    make_session_factory,
-    make_sync_engine,
-)
 from support.api_helpers import open_review
+from support.app import open_app
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -41,16 +35,10 @@ async def app() -> AsyncIterator[FastAPI]:
     settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{TEST_DB}",
     )
-    application = create_app(settings)
-    engine = make_async_engine(settings.database)
-    await ensure_schema(engine)
-    application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings.database)
     try:
-        yield application
+        async with open_app(settings) as application:
+            yield application
     finally:
-        await engine.dispose()
-        application.state.sync_engine.dispose()
         TEST_DB.unlink(missing_ok=True)
 
 
