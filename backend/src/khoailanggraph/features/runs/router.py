@@ -162,7 +162,7 @@ async def _send(
     if not body.content.strip():
         raise field_invalid(field="content", message=CONTENT_EMPTY)
     run_config.request_problems(body.run_config, body.models)
-    await service.ensure_budget(db, user)
+    await service.ensure_budget(db, user, deps.app_settings(request).runs)
     user_id = UUID(str(user.id))
     # The thread may name any id; only the project of the caller is read, and a thread of another
     # user answers as missing.
@@ -183,7 +183,7 @@ async def _send(
             user_id=user_id,
             message_id=message.id,
             run_id=run.id,
-            choices=answering.RunChoices(run_config=body.run_config, models=body.models),
+            choices=run_config.RunChoices(run_config=body.run_config, models=body.models),
         ),
     )
     # What the job wrote, when it was waited for: a message that went to the work of the project
@@ -553,7 +553,7 @@ async def resume_run(
     ]
     if problems:
         raise fields_invalid(problems)
-    await service.ensure_budget(db, user)
+    await service.ensure_budget(db, user, deps.app_settings(request).runs)
     db.add(
         HumanDecisionRow(
             id=uuid4(),
@@ -608,16 +608,16 @@ async def retry_run(
     step = await db.get(RunStepRow, body.from_step_id)
     if step is None or step.run_id != run_id:
         raise field_invalid(field="from_step_id", message=NOT_A_STEP)
-    await service.ensure_budget(db, user)
+    await service.ensure_budget(db, user, deps.app_settings(request).runs)
     await thread_service.get_thread_row(db, run.thread_id, UUID(str(user.id)))
     project = cast("ProjectRow", await db.get(ProjectRow, run.project_id))
-    chosen_config, chosen_models = run_config.choices_of(run.input_json)
+    choices = run_config.choices_of(run.input_json)
     resolved = await run_config.resolve_run_config(
-        db, project, user_id, run_config=chosen_config, models=chosen_models
+        db, project, user_id, deps.app_settings(request).runs, choices
     )
     run_input = {
         "retry_from_step_id": str(step.id),
-        **run_config.choices_input(chosen_config, chosen_models),
+        **run_config.choices_input(choices),
     }
     try:
         retry = await service.create_run(

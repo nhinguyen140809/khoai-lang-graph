@@ -78,8 +78,11 @@ async def put_model_settings(
 async def get_usage(
     user: deps.CurrentUser,
     db: deps.DbSession,
+    settings: deps.CurrentSettings,
     month: Annotated[str | None, Query()] = None,
     group_by: Annotated[str | None, Query()] = None,
 ) -> schemas.UsageView:
     """The tokens and the cost of the user in a calendar month, in total and by group."""
-    return await account.usage_of_month(db, user, month, group_by)
+    return await account.usage_of_month(
+        db, user, month, group_by, settings.runs.default_monthly_budget_usd
+    )

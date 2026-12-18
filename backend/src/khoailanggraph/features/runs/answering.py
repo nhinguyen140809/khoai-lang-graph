@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import json as jsonlib
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -32,7 +32,8 @@ from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
-from khoailanggraph.features.runs.background import executor_of, start_job
+from khoailanggraph.features.runs.background import executor_of, settings_of, start_job
+from khoailanggraph.features.runs.config import RunChoices
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 
@@ -41,19 +42,10 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.projects.models import ProjectRow
-    from khoailanggraph.features.projects.schemas import RunDefaults
 
 logger = structlog.get_logger(__name__)
 
 _TASKS_ATTRIBUTE = "answer_tasks"
-
-
-@dataclass(frozen=True)
-class RunChoices:
-    """What the sender of a message chose for a run that the message may start."""
-
-    run_config: RunDefaults | None = None
-    models: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -63,7 +55,7 @@ class Answer:
     user_id: UUID
     message_id: UUID
     run_id: UUID
-    choices: RunChoices = RunChoices()
+    choices: RunChoices = field(default_factory=RunChoices)
 
 
 @dataclass(frozen=True)
@@ -89,7 +81,11 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
         message.delivery = MessageDelivery.PENDING
         return
     resolved = await run_config_rules.resolve_run_config(
-        session, project, user.id, run_config=turn.choices.run_config, models=turn.choices.models
+        session,
+        project,
+        user.id,
+        settings_of(app).runs,
+        turn.choices,
     )
     try:
         run = await service.create_run(
@@ -106,9 +102,9 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
                 status=RunStatus.QUEUED,
                 current_stage="intent_routing",
                 run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
-                input_json=jsonlib.dumps(
-                    run_config_rules.choices_input(turn.choices.run_config, turn.choices.models)
-                ).encode("utf-8"),
+                input_json=jsonlib.dumps(run_config_rules.choices_input(turn.choices)).encode(
+                    "utf-8"
+                ),
                 usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
             ),
         )
@@ -156,7 +152,8 @@ async def _answer_one(app: FastAPI, session: AsyncSession, answer: Answer) -> No
         return
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
-    asked = assistant_service.Asked(project, thread, message.content, user)
+    default_budget = settings_of(app).runs.default_monthly_budget_usd
+    asked = assistant_service.Asked(project, thread, message.content, user, default_budget)
     outcome = await assistant_service.decide(session, asked, watcher)
     if outcome.decision.kind != "workflow":  # noqa: PLR2004 - older than the rule
         await recorder.finish_answer(session, thread, run, outcome)

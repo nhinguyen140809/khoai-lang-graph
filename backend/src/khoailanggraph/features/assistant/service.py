@@ -349,12 +349,13 @@ async def _take_arrivals(
 
 @dataclass(frozen=True)
 class Asked:
-    """A message to decide about, with the rows it is decided with."""
+    """A message to decide about, with what it is decided with."""
 
     project: ProjectRow
     thread: ThreadRow
     content: str
     user: UserRow
+    default_budget_usd: float | None
 
 
 async def decide(
@@ -391,10 +392,9 @@ async def decide(
     model_id = resolve_model_id("assistant", config)
     model = get_chat_model("assistant", config)
     handler = UsageHandler()
-    started = time.monotonic()
-    context = ToolContext(session=session, project=project, user=user)
+    context = ToolContext(session, project, user, asked.default_budget_usd)
     reads_allowed = assistance.max_reads()
-    work = _Work(model_id=model_id, handler=handler, started=started, reads=context.reads)
+    work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals
     try:
         while len(context.reads.calls) < reads_allowed:

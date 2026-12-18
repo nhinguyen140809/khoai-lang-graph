@@ -72,7 +72,7 @@ from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
-from khoailanggraph.settings import RunExecution, get_settings
+from khoailanggraph.settings import RunExecution, Settings
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -164,6 +164,7 @@ class DirectiveSink:
         instruction: str,
         items: list[DirectiveItem],
     ) -> str:
+        """Store a directive issued by the current step and return its id."""
         row = DirectiveRow(
             id=uuid4(),
             run_id=UUID(run_id),
@@ -180,6 +181,7 @@ class DirectiveSink:
         return str(row.id)
 
     def read_directive(self, directive_id: str) -> Any:  # noqa: ANN401 - older than the rule
+        """The directive with this id as the nodes read it, or None when there is none."""
         row = self.session.get(DirectiveRow, UUID(directive_id))
         if row is None:
             return None
@@ -204,7 +206,7 @@ class UsageGate:
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.notes = NoteStream()
         walker = self.walker
-        limit_seconds = get_settings().runs.node_timeout_seconds
+        limit_seconds = walker.settings.runs.node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = f"The step took longer than {limit_seconds:g} seconds."
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
@@ -242,6 +244,7 @@ class RunWalker:
 
     engine: Engine
     run_id: UUID
+    settings: Settings
     session: Session = field(init=False)
     run: RunRow = field(init=False)
     thread: ThreadRow = field(init=False)
@@ -296,9 +299,9 @@ class RunWalker:
 
     def _load_budget(self) -> None:
         user = self.session.get(UserRow, self.run.started_by)
-        default_budget = get_settings().runs.default_monthly_budget_usd
+        runs = self.settings.runs
         budget = user.monthly_budget_usd if user is not None else None
-        self.month_budget = budget if budget is not None else default_budget
+        self.month_budget = budget if budget is not None else runs.default_monthly_budget_usd
         start, end = run_usage_totals.month_bounds()
         others = self.session.scalars(
             run_usage_totals.runs_of_user_in(self.run.started_by, start, end).where(
@@ -631,7 +634,7 @@ class RunWalker:
                 "message_history": self._message_history(),
                 "research_search": self.tool(
                     "research_search",
-                    service.make_research_search(get_settings()),
+                    service.make_research_search(self.settings),
                     lambda queries, options=None: {
                         "queries": list(queries),
                         **({"options": dict(options)} if options else {}),
@@ -715,7 +718,7 @@ class RunWalker:
                 self.commit()
             pool = ThreadPoolExecutor(max_workers=1)
             future = pool.submit(call, *args)
-            limit = get_settings().runs.tool_timeout_seconds
+            limit = self.settings.runs.tool_timeout_seconds
             try:
                 return future.result(timeout=limit)
             except FutureTimeout:
@@ -1044,9 +1047,7 @@ class RunWalker:
                 current_stage="intent_routing",
                 run_config_json=self.run.run_config_json,
                 input_json=_dumps(
-                    run_config_rules.choices_input(
-                        *run_config_rules.choices_of(self.run.input_json)
-                    )
+                    run_config_rules.choices_input(run_config_rules.choices_of(self.run.input_json))
                 ),
                 usage_json=_dumps(zero_usage()),
             )
@@ -1073,18 +1074,17 @@ class RunWalker:
         return None
 
 
-def run_job(engine: Engine, run_id: UUID, *, resume_interrupt: UUID | None = None) -> None:
+def run_job(
+    engine: Engine, run_id: UUID, settings: Settings, *, resume_interrupt: UUID | None = None
+) -> None:
     """The job of a run: walk it, then walk the run that its pending messages started, and so on."""
     current: UUID | None = run_id
     resume = resume_interrupt
     while current is not None:
         # Every line logged while the run walks carries its id.
         with structlog.contextvars.bound_contextvars(run_id=str(current)):
-            current = RunWalker(engine, current).execute(resume)
+            current = RunWalker(engine, current, settings).execute(resume)
         resume = None
-
-
-__all__ = ["RunExecutor", "RunWalker", "UsageGate", "run_job"]
 
 
 def recover_runs(engine: Engine) -> list[UUID]:

@@ -169,7 +169,9 @@ async def _tool(
     name: str,
     key: str | None = None,
 ) -> str:
-    return await run_tool(name, ToolContext(session=session, project=project, user=user), key)
+    return await run_tool(
+        name, ToolContext(session=session, project=project, user=user, default_budget_usd=None), key
+    )
 
 
 async def test_read_item_names_the_fields_of_one_item(
@@ -324,7 +326,7 @@ async def test_the_reads_note_what_they_looked_at(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user)
+    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
 
     await run_tool("read_item", context, "REQ-003")
     await run_tool("read_item", context, "REQ-003")
@@ -344,7 +346,7 @@ async def test_list_documents_gives_the_id_that_a_command_opens_each_one_by(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user)
+    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
 
     text = await run_tool("list_documents", context, None)
 
@@ -369,7 +371,7 @@ async def test_search_items_finds_an_item_by_its_words_and_notes_it(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user)
+    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
 
     found = await run_tool("search_items", context, "review round")
     missing = await run_tool("search_items", context, "zebra")

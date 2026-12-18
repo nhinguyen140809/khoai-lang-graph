@@ -23,7 +23,6 @@ from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -166,9 +165,14 @@ def _totals(usage: Usage) -> schemas.UsageTotals:
 
 
 async def usage_of_month(
-    session: AsyncSession, user: UserRow, month: str | None, group_by: str | None
+    session: AsyncSession,
+    user: UserRow,
+    month: str | None,
+    group_by: str | None,
+    default_budget_usd: float | None,
 ) -> schemas.UsageView:
-    """The tokens and the cost of the user in a month: the total and, when asked, the groups."""
+    """The tokens and the cost of the user in a month: the total and, when asked, the groups.
+    A user with no budget of their own has the default."""
     if month is not None and not MONTH_PATTERN.match(month):
         raise invalid_request(MONTH_INVALID)
     if group_by is not None and group_by not in GROUPS:
@@ -231,11 +235,7 @@ async def usage_of_month(
         if group_by == "day"  # noqa: PLR2004 - older than the rule
         else (lambda pair: (-pair[1]["cost_usd"], pair[0])),
     )
-    budget = (
-        user.monthly_budget_usd
-        if user.monthly_budget_usd is not None
-        else get_settings().runs.default_monthly_budget_usd
-    )
+    budget = user.monthly_budget_usd if user.monthly_budget_usd is not None else default_budget_usd
     return schemas.UsageView(
         month=start.strftime("%Y-%m"),
         budget_usd=budget,
