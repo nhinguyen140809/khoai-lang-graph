@@ -104,6 +104,16 @@ max-public-methods = 12
 # A string compared in code is a value of a closed set: name it with an enum or a constant.
 allow-magic-value-types = []
 
+[tool.ruff.lint.flake8-type-checking]
+# Pydantic models, settings and SQLAlchemy tables read their annotations at run time, so the
+# types they name are imported at run time. Ruff follows a base class only within one module, so
+# the bases of this package are listed too.
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "khoailanggraph.settings.env.EnvSettings",
+    "khoailanggraph.platform.db.Base",
+]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
@@ -136,16 +146,14 @@ convention = "google"
 "migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003", "D1", "INP001"]
 # Pydantic models resolve their annotations at runtime; the schemas that carry
 # `datetime` fields tolerate the rule with the import being runtime-import.
-"src/khoailanggraph/features/threads/schemas.py" = ["TC001", "TC003"]
 # `IsoDatetime` is a runtime Annotated alias Pydantic must see when the
 # schema class is built; TYPE_CHECKING would 500 every response.
 # The run executor is one narrative worker; its wires are the §5 contract.
 # The documents feature follows the same §5 contract shape as its siblings.
-"src/khoailanggraph/features/documents/router.py" = ["PLR0913", "PLR0917", "TC003"]
+"src/khoailanggraph/features/documents/router.py" = ["PLR0913", "PLR0917"]
 "src/khoailanggraph/features/documents/service.py" = ["PLR0913"]
 "src/khoailanggraph/features/projects/router.py" = ["PLR0913", "PLR0917"]
-"src/khoailanggraph/features/exports/router.py" = ["PLR0913", "PLR0917", "TC003"]
-"src/khoailanggraph/features/exports/schemas.py" = ["TC001"]
+"src/khoailanggraph/features/exports/router.py" = ["PLR0913", "PLR0917"]
 # uv scripts may print to stdout; they are developer tools.
 "scripts/**" = ["T201", "S108", "D1"]
 

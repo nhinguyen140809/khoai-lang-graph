@@ -9,8 +9,8 @@ version the run froze.
 
 from __future__ import annotations
 
-import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
-from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
+import uuid
+from datetime import datetime
 
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column

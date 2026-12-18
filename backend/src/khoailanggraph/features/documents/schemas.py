@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime  # noqa: TC003 - older than the rule
-from uuid import UUID  # noqa: TC003 - older than the rule
+from datetime import datetime
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from pydantic import PositiveInt  # noqa: TC002 - pydantic reads the annotation at run time
+from pydantic import PositiveInt
 
 from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import EnvSettings
-from khoailanggraph.shared.types.duration import Duration  # noqa: TC001 - pydantic reads the annotation at run time
+from khoailanggraph.shared.types.duration import Duration
 
 
 class AuthSettings(EnvSettings):

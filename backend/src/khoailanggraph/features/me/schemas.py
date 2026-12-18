@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
+from khoailanggraph.platform.serialization import IsoDatetime
 
 # The six fields of the settings the client sends and reads (mock parity).
 Theme = Literal["light", "dark", "system"]

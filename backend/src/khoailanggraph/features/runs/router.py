@@ -24,7 +24,7 @@ from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.models import ProjectRow
-from khoailanggraph.features.projects.schemas import RunDefaults  # noqa: TC001 - body model
+from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import answering, background, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
