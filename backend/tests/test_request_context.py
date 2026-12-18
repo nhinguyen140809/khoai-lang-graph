@@ -1,0 +1,84 @@
+"""Every request and every run has an id that the lines logged while serving it carry."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, cast
+from uuid import UUID, uuid4
+
+import pytest
+import structlog
+from structlog.contextvars import merge_contextvars
+
+from khoailanggraph.api.request_context import REQUEST_ID_HEADER
+from khoailanggraph.features.runs import executor
+from support.params import as_params
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
+    from httpx import AsyncClient
+    from sqlalchemy import Engine
+
+
+@dataclass(frozen=True)
+class IdCase:
+    name: str
+    sent: str | None
+    kept: bool
+    pending: str | None = None
+
+
+CASES = [
+    IdCase("an id set by a proxy is kept", "proxy-42.a_b", kept=True),
+    IdCase("no id gets a new one", None, kept=False),
+    IdCase("an id that could split a log line is replaced", "x\ninjected=1", kept=False),
+    IdCase("an id longer than 128 characters is replaced", "a" * 129, kept=False),
+]
+
+
+@pytest.mark.parametrize("case", as_params(CASES))
+async def test_the_answer_carries_the_id_of_the_request(client: AsyncClient, case: IdCase) -> None:
+    headers = {REQUEST_ID_HEADER: case.sent} if case.sent is not None else {}
+
+    response = await client.get("/health", headers=headers)
+
+    answered = response.headers[REQUEST_ID_HEADER]
+    assert (answered == case.sent) is case.kept
+    assert answered.isprintable()
+
+
+async def test_a_line_logged_while_serving_carries_the_id(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    @app.get("/logs-a-line")
+    async def logs_a_line() -> dict[str, str]:
+        structlog.get_logger("test").info("served")
+        return {}
+
+    with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
+        response = await client.get("/logs-a-line", headers={REQUEST_ID_HEADER: "req-1"})
+
+    assert response.status_code == 200
+    assert [line.get("request_id") for line in lines if line["event"] == "served"] == ["req-1"]
+
+
+def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    first, second = uuid4(), uuid4()
+    following = {first: second, second: None}
+
+    class LoggingWalker:
+        def __init__(self, _engine: object, run_id: UUID) -> None:
+            self.run_id = run_id
+
+        def execute(self, _resume: UUID | None = None) -> UUID | None:
+            structlog.get_logger("test").info("walked")
+            return following[self.run_id]
+
+    monkeypatch.setattr(executor, "RunWalker", LoggingWalker)
+
+    with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
+        executor.run_job(cast("Engine", None), first)
+
+    assert [line.get("run_id") for line in lines] == [str(first), str(second)]
