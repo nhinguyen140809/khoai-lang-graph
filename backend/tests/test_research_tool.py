@@ -6,8 +6,8 @@ import time
 import urllib.request
 from typing import TYPE_CHECKING
 
-from khoailanggraph.settings import Settings
 from khoailanggraph.tools import research
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     import pytest
@@ -68,10 +68,10 @@ def test_live_mode_prefers_tavily_then_the_keyless_chain(monkeypatch: pytest.Mon
     monkeypatch.setattr(research, "live_research_search", lambda queries: [])
     monkeypatch.setattr(research, "academic_research_search", lambda queries, **_: [])
 
-    research.make_research_search(Settings(app_env="test", tavily_api_key="test-key"))(["q"])
+    research.make_research_search(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
     assert web_calls == ["test-key"]
 
-    web_only = Settings(app_env="test", tavily_api_key=None, research_academic=False)
+    web_only = make_settings(app_env="test", tavily_api_key=None, research_academic=False)
     assert research.make_research_search(web_only)(["q"]) == []
 
 
@@ -103,7 +103,7 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
 
     monkeypatch.setattr(research, "academic_research_search", fake_academic)
 
-    settings = Settings(app_env="test", tavily_api_key=None, openalex_api_key="oa-key")
+    settings = make_settings(app_env="test", tavily_api_key=None, openalex_api_key="oa-key")
     hits = research.make_research_search(settings)(["q"])
 
     assert [hit["url"] for hit in hits] == ["https://a.test/x", "https://doi.org/1"]

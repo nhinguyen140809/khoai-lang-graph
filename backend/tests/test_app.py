@@ -7,7 +7,8 @@ from typing import TYPE_CHECKING
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.main import create_app
-from khoailanggraph.settings import Settings
+from khoailanggraph.settings import AppEnv
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -35,7 +36,7 @@ async def test_create_app_has_no_side_effects_between_calls(app: FastAPI) -> Non
 
 
 async def test_docs_served_outside_production(app: FastAPI, client: AsyncClient) -> None:
-    assert app.state.settings.app_env != "production"
+    assert app.state.settings.app.app_env != AppEnv.PRODUCTION
 
     docs = await client.get("/docs")
     schema = await client.get("/openapi.json")
@@ -48,11 +49,9 @@ async def test_docs_served_outside_production(app: FastAPI, client: AsyncClient)
 async def test_docs_hidden_in_production() -> None:
     """The interactive API surface stays private in production (§security)."""
     production = create_app(
-        Settings(
+        make_settings(
             app_env="production",
             database_url="sqlite+aiosqlite:///:memory:",
-            log_level="WARNING",
-            log_format="json",
         )
     )
     transport = ASGITransport(app=production)
@@ -68,12 +67,10 @@ async def test_docs_hidden_in_production() -> None:
 
 async def test_docs_served_in_production_when_enabled() -> None:
     production = create_app(
-        Settings(
+        make_settings(
             app_env="production",
             database_url="sqlite+aiosqlite:///:memory:",
             api_docs_enabled=True,
-            log_level="WARNING",
-            log_format="json",
         )
     )
     transport = ASGITransport(app=production)

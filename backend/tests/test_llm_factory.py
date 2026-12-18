@@ -32,7 +32,7 @@ def registry(monkeypatch: pytest.MonkeyPatch) -> ModelRegistry:
         ]
     )
     monkeypatch.setattr(factory, "default_registry", lambda: built)
-    settings = get_settings()
+    settings = get_settings().llm
     monkeypatch.setattr(settings, "openai_base_url", "https://gateway.example/v1")
     monkeypatch.setattr(settings, "openai_api_key", "gateway-key")
     return built

@@ -15,7 +15,7 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
-from khoailanggraph.settings import get_settings
+from khoailanggraph.settings import AppEnv, get_settings
 from khoailanggraph.shared.types.errors import forbidden, unauthenticated
 
 if TYPE_CHECKING:
@@ -28,7 +28,6 @@ SESSION_COOKIE = "khoailanggraph_session"
 # How long a client keeps an answer: without end, or not without asking the server again.
 KEPT_FOREVER = "public, max-age=31536000, immutable"
 ASKED_AGAIN = "no-cache"
-LOCAL_ENVIRONMENT = "local"
 
 
 async def db_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
@@ -68,7 +67,7 @@ def check_origin(
     origin_host = origin.removeprefix("https://").removeprefix("http://")
     allowed_hosts = {request_host} | {
         allowed.removeprefix("https://").removeprefix("http://")
-        for allowed in settings.csrf_allowed_origins
+        for allowed in settings.http.csrf_allowed_origins
     }
     if origin_host not in allowed_hosts:
         raise forbidden(ORIGIN_CHECK_FAILED)
@@ -77,7 +76,7 @@ def check_origin(
 def published_file_cache(request: Request) -> str:
     """How long a client keeps one version of a published file: in the local environment the file
     is still edited in place, so the client asks for it each time."""
-    is_local = request.app.state.settings.app_env == LOCAL_ENVIRONMENT
+    is_local = request.app.state.settings.app.app_env == AppEnv.LOCAL
     return ASKED_AGAIN if is_local else KEPT_FOREVER
 
 

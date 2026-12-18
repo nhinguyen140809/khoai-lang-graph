@@ -331,7 +331,7 @@ async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     budget = (
         ctx.user.monthly_budget_usd
         if ctx.user.monthly_budget_usd is not None
-        else get_settings().default_monthly_budget_usd
+        else get_settings().runs.default_monthly_budget_usd
     )
     if budget is None:
         return f"spent {spent:.2f} US dollars this month, with no budget set"

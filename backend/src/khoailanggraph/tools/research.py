@@ -32,7 +32,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from khoailanggraph.settings.base import Settings
+    from khoailanggraph.settings import Settings
 
 # A search takes the queries and, optionally, the options of the search tool: `allowed_domains`,
 # `blocked_domains`, `news` and `max_results`.
@@ -137,17 +137,17 @@ def make_research_search(settings: Settings) -> ResearchSearch:
     web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: live_research_search(  # noqa: ARG005, E731 - older than the rule
         queries
     )
-    if settings.tavily_api_key:
-        tavily_key = settings.tavily_api_key
+    if settings.research.tavily_api_key:
+        tavily_key = settings.research.tavily_api_key
         web = lambda queries, options=None: tavily_research_search(  # noqa: E731
             queries, api_key=tavily_key, options=options
         )
-    if not settings.research_academic:
+    if not settings.research.research_academic:
         return _filtered(web)
-    openalex_key = settings.openalex_api_key
+    openalex_key = settings.research.openalex_api_key
     # The run refuses a tool call that outlasts its limit, so the sources work side by side and
     # the academic ones stop asking once their share of that limit is spent.
-    limit = settings.tool_timeout_seconds
+    limit = settings.runs.tool_timeout_seconds
     academic_share = max(limit * 0.55, 5.0)
 
     def search(

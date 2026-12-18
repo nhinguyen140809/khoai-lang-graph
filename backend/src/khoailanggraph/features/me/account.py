@@ -234,7 +234,7 @@ async def usage_of_month(
     budget = (
         user.monthly_budget_usd
         if user.monthly_budget_usd is not None
-        else get_settings().default_monthly_budget_usd
+        else get_settings().runs.default_monthly_budget_usd
     )
     return schemas.UsageView(
         month=start.strftime("%Y-%m"),

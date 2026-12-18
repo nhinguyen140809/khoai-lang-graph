@@ -49,7 +49,7 @@ def parameter_defaults() -> dict[str, Any]:
 
 def server_review_checkpoints() -> list[str]:
     """The checkpoints a run pauses at when no level names any."""
-    configured = get_settings().default_review_checkpoints
+    configured = get_settings().runs.default_review_checkpoints
     return list(wf.checkpoint_nodes()) if configured is None else list(configured)
 
 

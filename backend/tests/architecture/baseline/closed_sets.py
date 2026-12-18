@@ -154,7 +154,6 @@ BARE_STR_FIELDS: set[str] = {
     "features.me.schemas.Me.role",
     "features.me.schemas.Me.status",
     "features.runs.executor.DirectiveSink.create_directive.kind",
-    "features.runs.executor.RunExecutor.__init__.mode",
     "features.runs.executor.UsageGate.before_call.role",
     "features.runs.executor.UsageGate.record_call.role",
     "features.runs.executor.UsageGate.record_text.role",
@@ -185,7 +184,5 @@ BARE_STR_FIELDS: set[str] = {
     "platform.origin.Origin.agent_role",
     "platform.origin.Origin.of_agent.agent_role",
     "platform.origin.UpdatedOriginMixin.updated_agent_role",
-    "settings.base.Settings.log_format",
-    "settings.base.Settings.log_level",
     "tools.research.research_queries.intent",
 }

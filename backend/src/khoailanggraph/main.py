@@ -31,7 +31,7 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import Settings, get_settings
+from khoailanggraph.settings import SCHEMA_ON_START, AppEnv, Settings, get_settings
 from khoailanggraph.settings.logging import configure_logging
 from khoailanggraph.shared.types.errors import AppError
 
@@ -43,8 +43,8 @@ logger = structlog.get_logger(__name__)
 
 async def readiness_check(settings: Settings) -> None:
     """Raise when the process is up but its backing stores are not reachable."""
-    if not settings.models_config_file.exists():  # pragma: no cover - config error
-        msg = f"models config not found: {settings.models_config_file}"
+    if not settings.llm.models_config_file.exists():  # pragma: no cover - config error
+        msg = f"models config not found: {settings.llm.models_config_file}"
         raise RuntimeError(msg)
 
 
@@ -52,20 +52,20 @@ async def readiness_check(settings: Settings) -> None:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Start the engine and session factory; dispose them on shutdown."""
     settings: Settings = app.state.settings
-    configure_logging(settings)
+    configure_logging(settings.logging)
     await readiness_check(settings)
-    engine = make_async_engine(settings)
-    if settings.app_env in {"local", "test", "dev"}:
+    engine = make_async_engine(settings.database)
+    if settings.app.app_env in SCHEMA_ON_START:
         await ensure_schema(engine)
-    app.state.sync_engine = make_sync_engine(settings)
+    app.state.sync_engine = make_sync_engine(settings.database)
     app.state.session_factory = make_session_factory(engine)
-    app.state.executor = RunExecutor(settings.run_execution)
+    app.state.executor = RunExecutor(settings.runs.run_execution)
     await start_pending_runs(app)
-    structlog.contextvars.bind_contextvars(app_env=settings.app_env)
+    structlog.contextvars.bind_contextvars(app_env=settings.app.app_env)
     logger.info(
         "khoailanggraph backend started",
-        env=settings.app_env,
-        database=settings.database_url.split("///", maxsplit=1)[-1],
+        env=settings.app.app_env,
+        database=settings.database.database_url.split("///", maxsplit=1)[-1],
     )
     try:
         yield
@@ -117,9 +117,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     resolved = settings if settings is not None else get_settings()
     # The interactive docs are developer tooling: served outside production
     # by default, absent in production unless explicitly enabled (§security).
-    docs_on = resolved.api_docs_enabled
+    docs_on = resolved.http.api_docs_enabled
     if docs_on is None:
-        docs_on = resolved.app_env != "production"  # noqa: PLR2004 - older than the rule
+        docs_on = resolved.app.app_env != AppEnv.PRODUCTION
     app = FastAPI(
         title="Khoailanggraph API",
         version="0.1.0",

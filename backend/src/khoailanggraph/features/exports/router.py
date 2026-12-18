@@ -37,7 +37,7 @@ async def create_export(
     project = await get_project_row(db, project_id, UUID(str(user.id)))
     row = await service.create_export(
         db,
-        store=Path(request.app.state.settings.exports_dir),
+        store=Path(request.app.state.settings.storage.exports_dir),
         project=project,
         user=user,
         body=body,
@@ -85,7 +85,7 @@ async def download_export(
 ) -> FileResponse:
     """The file of a ready export, as a download."""
     row = await service.get_export_row(db, export_id, UUID(str(user.id)))
-    path = service.file_path(Path(request.app.state.settings.exports_dir), row)
+    path = service.file_path(Path(request.app.state.settings.storage.exports_dir), row)
     return FileResponse(
         path,
         media_type=renderers.MEDIA_TYPES[row.format],
