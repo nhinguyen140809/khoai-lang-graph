@@ -8,15 +8,15 @@ schema of a dev database, the recovery of interrupted runs — waits for the lif
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import structlog
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
-from khoailanggraph.api import deps, rate_limit
+from khoailanggraph.api import rate_limit
 from khoailanggraph.api.errors import (
     app_error_handler,
     request_validation_handler,
@@ -24,7 +24,7 @@ from khoailanggraph.api.errors import (
 )
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
-from khoailanggraph.features.me import service as me_service
+from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
 from khoailanggraph.platform.db import (
     ensure_schema,
@@ -86,32 +86,6 @@ async def start_pending_runs(app: FastAPI) -> None:
         return
     for run_id in queued:
         await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id))
-
-
-def _has_factory(request: Request) -> bool:
-    """True once the lifespan has created the session factory."""
-    return getattr(request.app.state, "session_factory", None) is not None
-
-
-async def session_middleware(
-    request: Request,
-    call_next: Any,  # noqa: ANN401 - older than the rule
-) -> Any:  # noqa: ANN401 - older than the rule
-    """Resolve the session cookie once, onto request.state, before routing."""
-    request.state.user = None
-    token = request.cookies.get(deps.SESSION_COOKIE)
-    if token is not None and _has_factory(request):
-        factory = request.app.state.session_factory
-        session = factory()
-        try:
-            resolved = await me_service.user_by_session_token(session, token)
-            if resolved is not None:
-                request.state.user = resolved[0]
-                request.state.session_id = resolved[1].id
-                await session.commit()
-        finally:
-            await session.close()
-    return await call_next(request)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

@@ -187,7 +187,6 @@ module = [
     "khoailanggraph.agents.requirements_engineering.state",
     "khoailanggraph.agents.requirements_engineering.views",
     "khoailanggraph.agents.shared.catalogs",
-    "khoailanggraph.api.deps",
     "khoailanggraph.api.errors",
     "khoailanggraph.api.idempotency",
     "khoailanggraph.domain.faces.catalog",
@@ -221,7 +220,6 @@ module = [
     "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
-    "khoailanggraph.main",
     "khoailanggraph.platform.origin",
     "khoailanggraph.tools.research",
 ]
