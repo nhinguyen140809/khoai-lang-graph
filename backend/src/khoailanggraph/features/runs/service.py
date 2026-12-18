@@ -404,7 +404,7 @@ async def ensure_budget(session: AsyncSession, user: UserRow) -> None:
     budget = (
         user.monthly_budget_usd
         if user.monthly_budget_usd is not None
-        else get_settings().default_monthly_budget_usd
+        else get_settings().runs.default_monthly_budget_usd
     )
     if budget is None:
         return

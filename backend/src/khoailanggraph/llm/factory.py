@@ -52,12 +52,12 @@ def _credentials(model_id: str, profile: ModelProfile | None) -> dict[str, Any]:
             raise ValueError(msg)
         credentials["api_key"] = key
     elif profile is None or not profile.base_url:
-        if settings.openai_api_key:
-            credentials["api_key"] = settings.openai_api_key
+        if settings.llm.openai_api_key:
+            credentials["api_key"] = settings.llm.openai_api_key
     if profile is not None and profile.base_url:
         credentials["base_url"] = profile.base_url
-    elif settings.openai_base_url:
-        credentials["base_url"] = settings.openai_base_url
+    elif settings.llm.openai_base_url:
+        credentials["base_url"] = settings.llm.openai_base_url
     return credentials
 
 
@@ -87,9 +87,9 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
             model=name,
             temperature=temperature,
             max_retries=default_registry().max_retries,
-            max_tokens=settings.llm_max_output_tokens,
+            max_tokens=settings.llm.llm_max_output_tokens,
             streaming=True,
-            timeout=settings.llm_call_timeout_seconds,
+            timeout=settings.llm.llm_call_timeout_seconds,
             **credentials,
         )
     if provider == "anthropic":  # noqa: PLR2004 - older than the rule
@@ -98,7 +98,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
         return ChatAnthropic(
             model=name,
             temperature=temperature,
-            timeout=get_settings().llm_call_timeout_seconds,
+            timeout=get_settings().llm.llm_call_timeout_seconds,
         )
 
     msg = f"Unknown LLM provider '{provider}' in model id '{model_id}'."

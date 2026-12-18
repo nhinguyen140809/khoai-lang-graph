@@ -104,12 +104,12 @@ async def wipe(engine) -> None:
 
 async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
     settings = get_settings()
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     if reset:
         await wipe(engine)
     await ensure_schema(engine)
     factory = make_session_factory(engine)
-    sync_engine = make_sync_engine(settings)
+    sync_engine = make_sync_engine(settings.database)
 
     async with factory() as session:
         existing = await session.scalar(select(func.count()).select_from(me_models.UserRow))

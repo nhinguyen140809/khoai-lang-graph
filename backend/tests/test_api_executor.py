@@ -28,9 +28,10 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import Settings, get_settings
+from khoailanggraph.settings import get_settings
 from support.api_helpers import REGISTER, TASK
 from support.fake_data import DemoData, _plain
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -44,17 +45,14 @@ API = "/api/v1"
 @pytest.fixture
 async def app() -> AsyncIterator[FastAPI]:
     TEST_DB.unlink(missing_ok=True)
-    settings = Settings(
-        app_env="test",
+    settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{TEST_DB}",
-        log_level="WARNING",
-        log_format="json",
     )
     application = create_app(settings)
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     await ensure_schema(engine)
     application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings)
+    application.state.sync_engine = make_sync_engine(settings.database)
     try:
         yield application
     finally:
@@ -349,7 +347,8 @@ async def test_a_later_message_starts_a_run_at_the_intent_router(client: AsyncCl
 
 
 async def test_a_user_over_the_request_limit_waits(app: FastAPI, client: AsyncClient) -> None:
-    app.state.settings = app.state.settings.model_copy(update={"requests_per_minute": 3})
+    http = app.state.settings.http.model_copy(update={"requests_per_minute": 3})
+    app.state.settings = app.state.settings.model_copy(update={"http": http})
     await _thread(client)  # register and login, then the user is known
 
     answers = [await client.get(f"{API}/projects") for _ in range(6)]
@@ -443,7 +442,7 @@ async def test_the_text_a_node_generates_and_the_tools_it_calls_are_events(
 async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings(), "node_timeout_seconds", 0.0)
+    monkeypatch.setattr(get_settings().runs, "node_timeout_seconds", 0.0)
 
     run = (await _send(client, await _thread(client), []))["run"]
 
@@ -454,7 +453,7 @@ async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
 async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
     client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings(), "tool_timeout_seconds", 0.05)
+    monkeypatch.setattr(get_settings().runs, "tool_timeout_seconds", 0.05)
 
     def slow(_queries: object) -> list[dict[str, object]]:
         time.sleep(0.5)

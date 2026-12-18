@@ -17,15 +17,14 @@ ported to khoai-lang-graph).
 from __future__ import annotations
 
 import json
-import os
 import time
-from typing import Any, Literal, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, assert_never, runtime_checkable
 
 from pydantic import BaseModel
 
 from khoailanggraph.llm import factory as llm_factory
 from khoailanggraph.llm.registry import default_registry
-from khoailanggraph.settings import get_settings
+from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
 
 DecisionKind = Literal["noul", "choice"]
 
@@ -172,15 +171,11 @@ def _render_state_for_llm(context: dict[str, Any]) -> str:
 
 
 def _decision_model_id() -> str:
-    """The model the llm provider decides with: the DECISION_MODEL env var,
-    the Settings field (backend/.env), else the registry default of
-    config/models.yaml."""
-    env = os.environ.get("DECISION_MODEL")  # noqa: TID251 - older than the rule
-    if env:
-        return env.strip()
-    settings_model = get_settings().decision_model
-    if settings_model:
-        return str(settings_model).strip()
+    """The model the llm provider decides with: DECISION_MODEL, else the default model of the
+    model profiles."""
+    configured = decision_settings().decision_model
+    if configured:
+        return configured.strip()
     return default_registry().default_model
 
 
@@ -310,8 +305,9 @@ class JevDecisionModel:  # noqa: D101 - older than the rule
 
         # The key reaches the SDK either way — real env var first (tests),
         # backend/.env through Settings second (the committed-free path).
-        api_key = os.environ.get("TYPESAFE_API_KEY") or get_settings().typesafe_api_key  # noqa: TID251 - older than the rule
-        base_url = os.environ.get("TYPESAFE_BASE_URL") or get_settings().typesafe_base_url  # noqa: TID251 - older than the rule
+        settings = decision_settings()
+        api_key = settings.typesafe_api_key
+        base_url = settings.typesafe_base_url
         credentials: dict[str, Any] = {}
         if api_key:
             credentials["api_key"] = api_key
@@ -345,30 +341,16 @@ class JevDecisionModel:  # noqa: D101 - older than the rule
 # ---------------------------------------------------------------------------
 
 
-def _provider_from_environment() -> str:
-    # The real env var wins over the .env file so per-call toggles (tests)
-    # bypass the settings cache; .env flows through Settings like every
-    # other knob of the backend.
-    env = os.environ.get("DECISION_PROVIDER")  # noqa: TID251 - older than the rule
-    if env is not None:
-        return env.strip().lower()
-    return str(get_settings().decision_provider or "off").strip().lower()
-
-
-def _fallback_from_environment() -> str:
-    env = os.environ.get("DECISION_FALLBACK")  # noqa: TID251 - older than the rule
-    if env is not None:
-        return env.strip().lower()
-    return str(get_settings().decision_fallback or "mock").strip().lower()
+def decision_settings() -> DecisionSettings:
+    """The settings of the decision layer, read again on every call so that a change of the
+    environment (a test, a script) takes effect without a restart."""
+    return DecisionSettings()
 
 
 def policy_from_environment() -> ConfidencePolicy:  # noqa: D103 - older than the rule
-    auto = _as_float(os.environ.get("DECISION_AUTO_CONFIDENCE"))  # noqa: TID251 - older than the rule
-    if auto is None:
-        auto = get_settings().decision_auto_confidence
-    review = _as_float(os.environ.get("DECISION_REVIEW_CONFIDENCE"))  # noqa: TID251 - older than the rule
-    if review is None:
-        review = get_settings().decision_review_confidence
+    settings = decision_settings()
+    auto = settings.decision_auto_confidence
+    review = settings.decision_review_confidence
     return ConfidencePolicy(
         auto=auto if auto is not None else _DEFAULT_AUTO_CONFIDENCE,
         review=review if review is not None else _DEFAULT_REVIEW_CONFIDENCE,
@@ -377,16 +359,17 @@ def policy_from_environment() -> ConfidencePolicy:  # noqa: D103 - older than th
 
 def get_decision_model() -> DecisionModel | None:
     """The decision model the DECISION_PROVIDER env names; None when off."""
-    provider = _provider_from_environment()
-    if provider in {"", "off", "none"}:
-        return None
-    if provider == "mock":  # noqa: PLR2004 - older than the rule
-        return MockDecisionModel()
-    if provider == "llm":  # noqa: PLR2004 - older than the rule
-        return LLMDecisionModel()
-    if provider == "jev":  # noqa: PLR2004 - older than the rule
-        return JevDecisionModel()
-    return None
+    match decision_settings().decision_provider:
+        case DecisionProvider.OFF:
+            return None
+        case DecisionProvider.MOCK:
+            return MockDecisionModel()
+        case DecisionProvider.LLM:
+            return LLMDecisionModel()
+        case DecisionProvider.JEV:
+            return JevDecisionModel()
+        case unknown:
+            assert_never(unknown)
 
 
 def run_decision(
@@ -401,11 +384,9 @@ def run_decision(
     try:
         return model.decide(decision_id, context, specs)
     except DecisionProviderError:
-        fallback_name = _fallback_from_environment()
-        if fallback_name == "mock":  # noqa: PLR2004 - older than the rule
-            fallback_model: DecisionModel = MockDecisionModel()
-        else:
+        if decision_settings().decision_fallback != DecisionFallback.MOCK:
             return None
+        fallback_model: DecisionModel = MockDecisionModel()
         result = fallback_model.decide(decision_id, context, specs)
         result.fallback_used = True
         return result

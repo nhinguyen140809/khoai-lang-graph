@@ -22,7 +22,7 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import Settings
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -39,17 +39,14 @@ PROJECT_BODY = {"name": "Mentor platform", "description": "Find mentors", "outpu
 async def app() -> AsyncIterator[FastAPI]:
     """An app per test on a throwaway SQLite file, tables already present."""
     TEST_DB.unlink(missing_ok=True)
-    settings = Settings(
-        app_env="test",
+    settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{TEST_DB}",
-        log_level="WARNING",
-        log_format="json",
     )
     application = create_app(settings)
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     await ensure_schema(engine)
     application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings)
+    application.state.sync_engine = make_sync_engine(settings.database)
     try:
         yield application
     finally:

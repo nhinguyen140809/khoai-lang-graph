@@ -21,8 +21,8 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import Settings
 from support.api_helpers import open_review
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -38,17 +38,14 @@ TASK = "I want to build an online platform for university students to find mento
 @pytest.fixture
 async def app() -> AsyncIterator[FastAPI]:
     TEST_DB.unlink(missing_ok=True)
-    settings = Settings(
-        app_env="test",
+    settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{TEST_DB}",
-        log_level="WARNING",
-        log_format="json",
     )
     application = create_app(settings)
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     await ensure_schema(engine)
     application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings)
+    application.state.sync_engine = make_sync_engine(settings.database)
     try:
         yield application
     finally:
@@ -382,7 +379,7 @@ async def test_the_local_environment_asks_again_for_a_workflow_definition(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await seeded_run(client)
-    monkeypatch.setattr(app.state.settings, "app_env", "local")
+    monkeypatch.setattr(app.state.settings.app, "app_env", "local")
 
     pinned = await client.get("/api/v1/workflow/definition", params={"version": 1})
 

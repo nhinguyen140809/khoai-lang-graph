@@ -24,7 +24,7 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.main import create_app
 from khoailanggraph.platform.db import Base, make_async_engine, make_session_factory
-from khoailanggraph.settings import Settings
+from support.settings import make_settings
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-auth.db"
 
@@ -34,9 +34,9 @@ async def app() -> AsyncIterator[FastAPI]:
     """An app per test on a throwaway SQLite file, tables fresh."""
     TEST_DB.unlink(missing_ok=True)
     url = f"sqlite+aiosqlite:///{TEST_DB}"
-    settings = Settings(app_env="test", database_url=url, log_level="WARNING", log_format="json")
+    settings = make_settings(database_url=url)
     application = create_app(settings)
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     async with engine.begin() as conn:
         await conn.run_sync(Base.metadata.create_all)
     application.state.session_factory = make_session_factory(engine)

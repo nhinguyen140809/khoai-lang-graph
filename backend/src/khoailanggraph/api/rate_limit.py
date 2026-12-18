@@ -18,6 +18,8 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI, Request, Response
 
+    from khoailanggraph.settings import HttpSettings
+
 WINDOW_SECONDS = 60.0
 AUTH_PATHS = frozenset({"/api/v1/auth/login", "/api/v1/auth/register"})
 
@@ -47,7 +49,7 @@ def install(app: FastAPI) -> None:
     async def middleware(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        settings = request.app.state.settings
+        settings: HttpSettings = request.app.state.settings.http
         path = request.url.path
         wait: int | None = None
         if request.method == "POST" and path in AUTH_PATHS:  # noqa: PLR2004 - older than the rule
