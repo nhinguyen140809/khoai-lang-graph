@@ -27,6 +27,7 @@ from khoailanggraph.features.me import service as me_service
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
 from khoailanggraph.platform.db import (
     ensure_schema,
+    loggable_database_url,
     make_async_engine,
     make_session_factory,
     make_sync_engine,
@@ -65,7 +66,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     logger.info(
         "khoailanggraph backend started",
         env=settings.app.app_env,
-        database=settings.database.database_url.split("///", maxsplit=1)[-1],
+        database=loggable_database_url(settings.database),
     )
     try:
         yield
