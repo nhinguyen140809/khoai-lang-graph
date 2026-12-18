@@ -9,7 +9,6 @@ email or the password is wrong".
 from __future__ import annotations
 
 import json
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select, update
@@ -23,9 +22,9 @@ from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
+    from datetime import timedelta
 
-SESSION_DAYS = 30
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 async def _settings_row(session: AsyncSession, user_id: str) -> UserSettingsRow:
@@ -77,16 +76,17 @@ async def authenticate(
 async def open_session(
     session: AsyncSession,
     user: UserRow,
+    lifetime: timedelta,
     *,
     user_agent: str | None = None,
     ip_address: str | None = None,
 ) -> tuple[SessionRow, str]:
-    """One new session row and its raw token (the cookie value)."""
+    """One new session row that lasts `lifetime`, and its raw token (the cookie value)."""
     token = hashing.new_session_token()
     row = SessionRow(
         token_hash=hashing.session_token_hash(token),
         user_id=user.id,
-        expires_at=utcnow() + timedelta(days=SESSION_DAYS),
+        expires_at=utcnow() + lifetime,
         user_agent=user_agent,
         ip_address=ip_address,
     )

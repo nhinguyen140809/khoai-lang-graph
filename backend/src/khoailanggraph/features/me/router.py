@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -49,7 +50,8 @@ async def login(
     user = await service.authenticate(db, body.email, body.password)
     if user is None:
         raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)
-    _session_row, token = await service.open_session(db, user)
+    lifetime = timedelta(days=settings.auth.session_days)
+    _session_row, token = await service.open_session(db, user, lifetime)
     _set_session_cookie(response, token, secure=settings.auth.session_cookie_secure)
 
 

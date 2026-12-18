@@ -21,12 +21,12 @@ async def change_password(
     request: Request,
     user: deps.CurrentUser,
     db: deps.DbSession,
+    settings: deps.CurrentSettings,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Change the password; the session of the request stays and every other one is revoked."""
-    await account.change_password(
-        db, user, account.current_session_id(getattr(request.state, "session_id", None)), body
-    )
+    current = account.current_session_id(getattr(request.state, "session_id", None))
+    await account.change_password(db, user, current, body, settings.auth.min_password_length)
     return Response(status_code=204)
 
 

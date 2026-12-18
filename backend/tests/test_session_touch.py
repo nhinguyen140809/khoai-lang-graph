@@ -48,7 +48,7 @@ async def test_a_session_used_again_soon_is_not_written(
                     email="ada@example.com", password="long enough", display_name="Ada"
                 ),
             )
-            row, token = await service.open_session(session, user)
+            row, token = await service.open_session(session, user, timedelta(days=30))
             row.last_seen_at = START
             await session.commit()
             session_id = row.id
