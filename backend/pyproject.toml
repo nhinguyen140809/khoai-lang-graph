@@ -251,8 +251,11 @@ omit = ["src/khoailanggraph/shared/observability/logging.py"]
 root_packages = ["khoailanggraph"]
 include_external_packages = true
 
+# The packages, from the top down: a package imports only the packages below it, and the
+# packages of one line never import each other. This also keeps the domain and the shared
+# types free of every other package of the application.
 [[tool.importlinter.contracts]]
-name = "Backend layered imports (CONTRIBUTING: import rules)"
+name = "A package imports only the packages below it"
 type = "layers"
 layers = [
     "khoailanggraph.api",
@@ -263,10 +266,9 @@ layers = [
     "khoailanggraph.domain",
     "khoailanggraph.shared",
 ]
-# The feature routers ARE the HTTP adapter of their use cases:
-# they take the `require_user` dependency and answer with `Page` envelopes
-# directly. Every exception is enumerated, never wildcarded; moving `Page`,
-# `Cursor` and the shared part of `deps` to `shared/types` removes them.
+# Not moved yet: the feature routers are the HTTP adapter of their use cases; they take the
+# `require_user` dependency and answer with `Page` envelopes directly. Moving `Page`, `Cursor`
+# and the shared part of `deps` to `shared/types` removes these entries.
 ignore_imports = [
     "khoailanggraph.features.artifacts.router -> khoailanggraph.api.deps",
     "khoailanggraph.features.artifacts.router -> khoailanggraph.api.schemas",
@@ -289,27 +291,6 @@ ignore_imports = [
     "khoailanggraph.features.runs.router -> khoailanggraph.api.idempotency",
     "khoailanggraph.features.runs.router -> khoailanggraph.api.schemas",
 ]
-
-[[tool.importlinter.contracts]]
-name = "Domain imports no internal package"
-type = "forbidden"
-source_modules = ["khoailanggraph.domain"]
-forbidden_modules = [
-    "khoailanggraph.api",
-    "khoailanggraph.features",
-    "khoailanggraph.agents",
-    "khoailanggraph.llm",
-    "khoailanggraph.tools",
-    "khoailanggraph.integrations",
-    "khoailanggraph.platform",
-    "khoailanggraph.settings",
-]
-
-[[tool.importlinter.contracts]]
-name = "Agents never import the API layer or features"
-type = "forbidden"
-source_modules = ["khoailanggraph.agents"]
-forbidden_modules = ["khoailanggraph.api", "khoailanggraph.features", "fastapi"]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
 # forbids it to the whole package, and `ignore_imports` names the places allowed to import it, so
