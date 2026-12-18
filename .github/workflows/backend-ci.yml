@@ -1,7 +1,8 @@
 name: Backend CI
 
 # Runs on every pull request so that the required check "Backend CI result" always reports. A pull
-# request that changes nothing under backend/ skips the checks, and a skipped job counts as passed.
+# request that changes neither backend/ nor the docs it reads (docs/faces, docs/schemas,
+# docs/workflow) skips the checks, and a skipped job counts as passed.
 on:
   pull_request:
   push:
@@ -37,7 +38,7 @@ jobs:
       - id: diff
         uses: ./.github/actions/changed-files
         with:
-          pattern: '^(backend/|\.github/actions/|\.github/workflows/backend-ci\.yml$)'
+          pattern: '^(backend/|docs/faces/|docs/schemas/|docs/workflow/|\.github/actions/|\.github/workflows/backend-ci\.yml$)'
 
   check:
     name: Checks
