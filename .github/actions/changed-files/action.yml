@@ -1,0 +1,31 @@
+name: Changed files
+description: Tells whether a pull request changes a file whose path matches a pattern. A run that is not for a pull request counts as a change, since its trigger already filters the paths.
+inputs:
+  pattern:
+    description: An extended regular expression matched against the path of each changed file.
+    required: true
+outputs:
+  changed:
+    description: '"true" when a file matches or the run is not for a pull request, else "false".'
+    value: ${{ steps.diff.outputs.changed }}
+runs:
+  using: composite
+  steps:
+    - id: diff
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        PATTERN: ${{ inputs.pattern }}
+      run: |
+        if [ "$EVENT" != pull_request ]; then
+          echo changed=true >> "$GITHUB_OUTPUT"
+          exit 0
+        fi
+        files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/files" --jq '.[].filename')
+        if grep -qE "$PATTERN" <<< "$files"; then
+          echo changed=true >> "$GITHUB_OUTPUT"
+        else
+          echo changed=false >> "$GITHUB_OUTPUT"
+        fi
