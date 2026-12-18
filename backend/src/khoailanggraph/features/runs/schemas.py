@@ -6,8 +6,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from khoailanggraph.features.assistant.schemas import UiCommand  # noqa: TC001 - older than the rule
-from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
+from khoailanggraph.features.assistant.schemas import UiCommand
+from khoailanggraph.platform.serialization import IsoDatetime
 
 InterruptStatus = Literal["pending", "resolved", "cancelled"]
 RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]

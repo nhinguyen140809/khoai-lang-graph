@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from typing import Any, Literal
-from uuid import UUID  # noqa: TC003 - pydantic reads the annotations at run time
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
+from khoailanggraph.platform.serialization import IsoDatetime
 
 
 class Origin(BaseModel):

@@ -7,8 +7,8 @@ append (never rewritten) with the origin and reason of every change.
 
 from __future__ import annotations
 
-import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
-from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
+import uuid
+from datetime import datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid

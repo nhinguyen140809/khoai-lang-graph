@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from pathlib import Path  # noqa: TC003 - pydantic reads the annotation at run time
+from pathlib import Path
 from typing import Annotated
 
 from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import BACKEND_DIR, EnvSettings
-from khoailanggraph.shared.types.duration import Duration  # noqa: TC001 - pydantic reads the annotation at run time
+from khoailanggraph.shared.types.duration import Duration
 
 
 class LlmSettings(EnvSettings):

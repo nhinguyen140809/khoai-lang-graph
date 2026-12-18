@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
+from khoailanggraph.platform.serialization import IsoDatetime
 
 OutputLanguage = Literal["en", "vi"]
 ProjectStatus = Literal["active", "archived"]
