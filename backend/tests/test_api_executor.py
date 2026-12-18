@@ -334,8 +334,8 @@ async def test_a_later_message_starts_a_run_at_the_intent_router(client: AsyncCl
 
 
 async def test_a_user_over_the_request_limit_waits(app: FastAPI, client: AsyncClient) -> None:
-    http = app.state.settings.http.model_copy(update={"requests_per_minute": 3})
-    app.state.settings = app.state.settings.model_copy(update={"http": http})
+    limits = app.state.settings.rate_limits.model_copy(update={"requests_per_minute": 3})
+    app.state.settings = app.state.settings.model_copy(update={"rate_limits": limits})
     await _thread(client)  # register and login, then the user is known
 
     answers = [await client.get(f"{API}/projects") for _ in range(6)]
