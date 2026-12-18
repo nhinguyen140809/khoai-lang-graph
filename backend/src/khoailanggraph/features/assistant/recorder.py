@@ -17,6 +17,7 @@ from sqlalchemy import delete, select
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
+from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, RunStatus, StepStatus
 from khoailanggraph.features.assistant import service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import service as runs_service
@@ -92,7 +93,7 @@ async def start_answer(
             started_by=user.id,
             workflow_name=workflows.ASSISTANCE.name,
             workflow_version=workflows.ASSISTANCE.version,
-            status="running",
+            status=RunStatus.RUNNING,
             current_stage=stage,
             run_config_json=_dumps(_run_config(language)),
             usage_json=_dumps(dict(zero_usage())),
@@ -108,7 +109,7 @@ async def start_answer(
         node=NODE,
         agent_role=NODE,
         stage=stage,
-        status="running",
+        status=StepStatus.RUNNING,
         usage_json=_dumps(dict(zero_usage())),
         notes_json=_dumps([]),
         started_at=now,
@@ -171,8 +172,8 @@ async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) ->
                 select(MessageRow)
                 .where(
                     MessageRow.run_id == run.id,
-                    MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
-                    MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
+                    MessageRow.author == MessageAuthor.USER,
+                    MessageRow.delivery == MessageDelivery.PENDING,
                     MessageRow.id != first.id,
                 )
                 .order_by(MessageRow.sequence)
@@ -180,7 +181,7 @@ async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) ->
         ).all()
     )
     for message in arrived:
-        message.delivery = "delivered"
+        message.delivery = MessageDelivery.DELIVERED
         message.delivered_in_step_id = step.id if step is not None else None
     await session.flush()
     return arrived
@@ -196,15 +197,15 @@ async def finish_answer(
     now = utcnow()
     usage = dict(outcome.usage)
     if step is not None:
-        step.status = "succeeded"
+        step.status = StepStatus.SUCCEEDED
         step.model_id = outcome.model_id or None
         step.llm_calls = len(outcome.reads.calls) + 1
         step.usage_json = _dumps(usage)
         step.finished_at = now
     step_id = str(step.id) if step is not None else None
     events: list[tuple[str, dict[str, Any], bool]] = [
-        ("node_end", {"node": NODE, "step_id": step_id, "status": "succeeded"}, True),
-        ("done", {"status": "succeeded"}, False),
+        ("node_end", {"node": NODE, "step_id": step_id, "status": StepStatus.SUCCEEDED}, True),
+        ("done", {"status": RunStatus.SUCCEEDED}, False),
     ]
     sequence = run.last_event_id
     for kind, data, has_step in events:
@@ -219,7 +220,7 @@ async def finish_answer(
             )
         )
     run.last_event_id = sequence
-    run.status = "succeeded"
+    run.status = RunStatus.SUCCEEDED
     run.usage_json = _dumps(usage)
     run.finished_at = now
     reply = await service.record_reply(
@@ -240,7 +241,7 @@ async def discard_answer(session: AsyncSession, run: RunRow) -> None:
 
 async def fail_answer(session: AsyncSession, run: RunRow, reason: str) -> None:
     """End the run of an answer that could not be written."""
-    run.status = "failed"
+    run.status = RunStatus.FAILED
     run.error_code = ErrorCode.ASSISTANT_FAILED
     run.error_message = reason
     run.error_stage = run.current_stage
@@ -252,7 +253,7 @@ async def fail_answer(session: AsyncSession, run: RunRow, reason: str) -> None:
             sequence=run.last_event_id,
             step_id=None,
             type="done",
-            data_json=_dumps({"status": "failed"}),
+            data_json=_dumps({"status": RunStatus.FAILED}),
         )
     )
     await session.flush()

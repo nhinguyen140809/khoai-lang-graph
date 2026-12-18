@@ -37,6 +37,7 @@ from khoailanggraph.domain.keys import (
 )
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
 from khoailanggraph.domain.rules import LinkCandidate
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts import schemas, traceability
 from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.messages import (
@@ -512,11 +513,11 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         for item in self.session.scalars(
             select(ArtifactItemRow).where(
                 ArtifactItemRow.artifact_id == row.id,
-                ArtifactItemRow.review_status == "draft",  # noqa: PLR2004 - older than the rule
+                ArtifactItemRow.review_status == ReviewStatus.DRAFT,
             )
         ):
             before = item.version
-            item.review_status = "approved"
+            item.review_status = ReviewStatus.APPROVED
             item.version += 1
             # The content did not change: a link that was up to date follows the new version.
             self.session.execute(
@@ -532,8 +533,8 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             origins.write(item, "updated", by)
             item.updated_at = utcnow()
             self._write_item_revision(item, "reviewed", by)
-        if row.review_status == "draft":  # noqa: PLR2004 - older than the rule
-            row.review_status = "approved"
+        if row.review_status == ReviewStatus.DRAFT:
+            row.review_status = ReviewStatus.APPROVED
         bump_artifact(self.session, row, "reviewed", by)
         self._touched_artifacts[row.id] = None
         return ArtifactRef(
@@ -751,7 +752,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         if entry is None:
             msg = f"no item {item_id}"
             raise KeyError(msg)
-        entry.review_status = "superseded"
+        entry.review_status = ReviewStatus.SUPERSEDED
         entry.version += 1
         origins.write(entry, "updated", self._origin())
         entry.updated_at = utcnow()

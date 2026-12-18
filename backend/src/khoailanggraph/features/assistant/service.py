@@ -26,6 +26,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.agents.shared import catalogs
+from khoailanggraph.domain.statuses import MessageAuthor, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS, FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.models import AssistantTurnRow
@@ -118,7 +119,11 @@ async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
 
 
 def _history_line(row: MessageRow) -> str:
-    who = "user" if row.author == "user" else f"agent ({row.agent_role or 'workflow'})"  # noqa: PLR2004 - older than the rule
+    who = (
+        MessageAuthor.USER
+        if row.author == MessageAuthor.USER
+        else f"agent ({row.agent_role or 'workflow'})"
+    )
     return f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}"
 
 
@@ -191,7 +196,7 @@ async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> boo
     """Whether a run of the project waits for the user: what `open_review` brings into view."""
     found = await session.scalar(
         select(RunRow.id)
-        .where(RunRow.project_id == project.id, RunRow.status == "interrupted")  # noqa: PLR2004 - older than the rule
+        .where(RunRow.project_id == project.id, RunRow.status == RunStatus.INTERRUPTED)
         .limit(1)
     )
     return found is not None

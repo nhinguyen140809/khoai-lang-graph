@@ -8,8 +8,9 @@ from datetime import datetime  # noqa: TC003 - the mapped columns read it at run
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.domain.statuses import UserRole, UserStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 
 
 class UserRow(Base):  # noqa: D101 - older than the rule
@@ -20,8 +21,12 @@ class UserRow(Base):  # noqa: D101 - older than the rule
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
     avatar_url: Mapped[str | None] = mapped_column(String, nullable=True)
-    role: Mapped[str] = mapped_column(String, default="user", nullable=False)
-    status: Mapped[str] = mapped_column(String, default="active", nullable=False)
+    role: Mapped[UserRole] = mapped_column(
+        StrEnumType(UserRole), default=UserRole.USER, nullable=False
+    )
+    status: Mapped[UserStatus] = mapped_column(
+        StrEnumType(UserStatus), default=UserStatus.ACTIVE, nullable=False
+    )
     email_verified_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     monthly_budget_usd: Mapped[float | None] = mapped_column(nullable=True)

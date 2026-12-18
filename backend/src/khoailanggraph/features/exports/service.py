@@ -11,6 +11,7 @@ from anyio import to_thread
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.artifacts import service as artifact_service
 from khoailanggraph.features.exports import renderers, schemas
 from khoailanggraph.features.exports.messages import (
@@ -41,7 +42,7 @@ def export_view(row: ExportRow) -> schemas.Export:
         status=row.status,
         file_name=row.file_name,
         size_bytes=row.size_bytes,
-        download_url=f"/api/v1/exports/{row.id}/file" if row.status == "ready" else None,  # noqa: PLR2004 - older than the rule
+        download_url=f"/api/v1/exports/{row.id}/file" if row.status == ExportStatus.READY else None,
         requested_by=str(row.requested_by),
         included_artifacts=[
             schemas.ArtifactRef.model_validate(ref)
@@ -116,7 +117,7 @@ async def _gather(
         kept = [
             item.model_dump(mode="json")
             for item in items
-            if item.review_status != "superseded"  # noqa: PLR2004 - older than the rule
+            if item.review_status != ReviewStatus.SUPERSEDED
         ]
         documents.append(
             renderers.Document(
@@ -163,7 +164,7 @@ async def create_export(
         requested_by=UUID(str(user.id)),
         template=body.template,
         format=body.format,
-        status="ready",
+        status=ExportStatus.READY,
         included_artifacts_json=json.dumps(
             [
                 {
@@ -218,7 +219,7 @@ async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID)
 def file_path(store: Path, row: ExportRow) -> Path:
     """Where the file of a ready export is; 404 when it is not ready or is gone."""
     path = None if row.storage_key is None else store / row.storage_key
-    if row.status != "ready" or path is None or not path.is_file():  # noqa: PLR2004 - older than the rule
+    if row.status != ExportStatus.READY or path is None or not path.is_file():
         raise not_found(EXPORT_FILE_GONE)
     return path
 

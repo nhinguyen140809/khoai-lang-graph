@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects import schemas
@@ -37,9 +38,15 @@ from khoailanggraph.shared.types.errors import (
     not_found,
 )
 
-UNFINISHED_STATUSES = ("queued", "running", "interrupted")
 # The status a project shows, from the one that needs the user most to the one that needs least.
-ROLLUP_ORDER = ("interrupted", "failed", "running", "queued", "cancelled", "succeeded")
+ROLLUP_ORDER = (
+    RunStatus.INTERRUPTED,
+    RunStatus.FAILED,
+    RunStatus.RUNNING,
+    RunStatus.QUEUED,
+    RunStatus.CANCELLED,
+    RunStatus.SUCCEEDED,
+)
 
 
 async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUID) -> ProjectRow:
@@ -84,12 +91,12 @@ async def _unfinished_counts(session: AsyncSession, project_id: UUID) -> dict[st
         select(RunRow.status, func.count())
         .where(
             RunRow.project_id == project_id,
-            RunRow.status.in_(UNFINISHED_STATUSES),
+            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
         )
         .group_by(RunRow.status)
     )
     rows = {status: int(count) for status, count in (await session.execute(statement)).all()}
-    return {status: rows.get(status, 0) for status in UNFINISHED_STATUSES}
+    return {status: rows.get(status, 0) for status in UNFINISHED_RUN_STATUSES}
 
 
 async def rollup_run_status(session: AsyncSession, project_id: UUID) -> schemas.RunStatus | None:
@@ -146,9 +153,9 @@ async def project_view(
         },
         item_counts=item_counts,
         unfinished_run_counts=schemas.UnfinishedRunCounts(
-            queued=unfinished.get("queued", 0),
-            running=unfinished.get("running", 0),
-            interrupted=unfinished.get("interrupted", 0),
+            queued=unfinished.get(RunStatus.QUEUED, 0),
+            running=unfinished.get(RunStatus.RUNNING, 0),
+            interrupted=unfinished.get(RunStatus.INTERRUPTED, 0),
         ),
         rollup_run_status=await rollup_run_status(session, row.id),
         last_activity_at=row.last_activity_at,
@@ -162,7 +169,7 @@ class ProjectFilters:
     """What a project list keeps: a status, some rollup run statuses (`none` matches a project
     without a run) and the projects with activity after a time."""
 
-    status: str = "active"
+    status: ProjectStatus = ProjectStatus.ACTIVE
     rollup_run_statuses: list[str] | None = None
     last_activity_after: datetime | None = None
 
@@ -276,7 +283,7 @@ async def update_project(
     if "description" in given:  # noqa: PLR2004 - older than the rule
         row.description = body.description
     if "status" in given and body.status is not None:  # noqa: PLR2004 - older than the rule
-        row.status = body.status
+        row.status = ProjectStatus(body.status)
     if "run_config" in given and body.run_config is not None:  # noqa: PLR2004 - older than the rule
         row.run_config_json = body.run_config.model_dump_json().encode("utf-8")
     if "model_overrides" in given and body.model_overrides is not None:  # noqa: PLR2004 - older than the rule
@@ -291,7 +298,7 @@ async def has_unfinished_run(session: AsyncSession, project_id: UUID) -> bool:
     return bool(
         await session.scalar(
             select(func.count()).where(
-                RunRow.project_id == project_id, RunRow.status.in_(UNFINISHED_STATUSES)
+                RunRow.project_id == project_id, RunRow.status.in_(UNFINISHED_RUN_STATUSES)
             )
         )
     )
@@ -311,7 +318,7 @@ async def has_unfinished_thread_run(session: AsyncSession, thread_id: UUID) -> b
     return bool(
         await session.scalar(
             select(func.count()).where(
-                RunRow.thread_id == thread_id, RunRow.status.in_(UNFINISHED_STATUSES)
+                RunRow.thread_id == thread_id, RunRow.status.in_(UNFINISHED_RUN_STATUSES)
             )
         )
     )

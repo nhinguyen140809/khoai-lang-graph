@@ -15,8 +15,9 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.registry import schema_version
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.origin import (
     ChangedOriginMixin,
     CreatedOriginMixin,
@@ -49,7 +50,9 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 -
     content_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    review_status: Mapped[str] = mapped_column(String, default="draft", nullable=False)
+    review_status: Mapped[ReviewStatus] = mapped_column(
+        StrEnumType(ReviewStatus), default=ReviewStatus.DRAFT, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
@@ -74,7 +77,9 @@ class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D1
     )
     content_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
-    review_status: Mapped[str] = mapped_column(String, default="draft", nullable=False)
+    review_status: Mapped[ReviewStatus] = mapped_column(
+        StrEnumType(ReviewStatus), default=ReviewStatus.DRAFT, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)

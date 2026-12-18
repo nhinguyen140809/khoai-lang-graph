@@ -20,6 +20,12 @@ import structlog
 from sqlalchemy import select
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.domain.statuses import (
+    UNFINISHED_RUN_STATUSES,
+    MessageAuthor,
+    MessageDelivery,
+    RunStatus,
+)
 from khoailanggraph.features.assistant import recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.me.models import UserRow
@@ -27,7 +33,7 @@ from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
 from khoailanggraph.features.runs.background import executor_of, start_job
-from khoailanggraph.features.runs.models import UNFINISHED_RUN_STATUSES, RunRow
+from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 
 if TYPE_CHECKING:
@@ -80,7 +86,7 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
     )
     if unfinished is not None:
         message.run_id = unfinished.id
-        message.delivery = "pending"
+        message.delivery = MessageDelivery.PENDING
         return
     resolved = await run_config_rules.resolve_run_config(
         session, project, user.id, run_config=turn.choices.run_config, models=turn.choices.models
@@ -97,7 +103,7 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
                 started_by=user.id,
                 workflow_name=service.WF_NAME,
                 workflow_version=service.WF_VERSION,
-                status="queued",
+                status=RunStatus.QUEUED,
                 current_stage="intent_routing",
                 run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
                 input_json=jsonlib.dumps(
@@ -109,10 +115,10 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
     except service.RunConflictError as conflict:
         # Another request started the run of this thread first: the message waits for it.
         message.run_id = conflict.existing.id
-        message.delivery = "pending"
+        message.delivery = MessageDelivery.PENDING
         return
     message.run_id = run.id
-    message.delivery = "started_run"
+    message.delivery = MessageDelivery.STARTED_RUN
     if project.initial_message_id is None:
         project.initial_message_id = message.id
     await session.commit()  # the worker's connection must see the queued rows
@@ -173,8 +179,8 @@ async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | 
         .join(RunRow, RunRow.id == MessageRow.run_id)
         .where(
             MessageRow.thread_id == thread_id,
-            MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
-            MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
+            MessageRow.author == MessageAuthor.USER,
+            MessageRow.delivery == MessageDelivery.PENDING,
             RunRow.workflow_name == workflows.ASSISTANCE.name,
             RunRow.status.not_in(UNFINISHED_RUN_STATUSES),
         )
@@ -205,7 +211,7 @@ async def _answer_thread(app: FastAPI, first: Answer) -> None:
             thread = None if waiting is None else await session.get(ThreadRow, waiting.thread_id)
             if waiting is None or user is None or thread is None:
                 return
-            waiting.delivery = "delivered"
+            waiting.delivery = MessageDelivery.DELIVERED
             try:
                 next_run = await recorder.start_answer(session, user, thread, waiting)
             except service.RunConflictError:

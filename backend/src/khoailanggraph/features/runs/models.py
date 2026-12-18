@@ -15,12 +15,22 @@ from datetime import datetime  # noqa: TC003 - the mapped columns read it at run
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.domain.statuses import (
+    UNFINISHED_RUN_STATUSES,
+    InterruptStatus,
+    RunStatus,
+    StepStatus,
+)
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
+from khoailanggraph.shared.types.errors import ErrorCode
 
-# The statuses of a run that has not ended: a thread has at most one such run of each workflow.
-UNFINISHED_RUN_STATUSES = ("queued", "running", "interrupted")
-_UNFINISHED_SQL = "status IN ('queued', 'running', 'interrupted')"
+# A thread has at most one unfinished run of each workflow.
+_UNFINISHED_SQL = "status IN ({})".format(
+    ", ".join(
+        f"'{status}'" for status in sorted(UNFINISHED_RUN_STATUSES, key=list(RunStatus).index)
+    )
+)
 
 
 class RunRow(Base):  # noqa: D101 - older than the rule
@@ -49,12 +59,14 @@ class RunRow(Base):  # noqa: D101 - older than the rule
     started_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     workflow_name: Mapped[str] = mapped_column(String, nullable=False)
     workflow_version: Mapped[int] = mapped_column(Integer, nullable=False)
-    status: Mapped[str] = mapped_column(String, default="queued", nullable=False, index=True)
+    status: Mapped[RunStatus] = mapped_column(
+        StrEnumType(RunStatus), default=RunStatus.QUEUED, nullable=False, index=True
+    )
     current_stage: Mapped[str] = mapped_column(String, nullable=False)
     iteration_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     run_config_json: Mapped[bytes] = mapped_column(nullable=False)
     retry_of_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    error_code: Mapped[str | None] = mapped_column(String, nullable=True)
+    error_code: Mapped[ErrorCode | None] = mapped_column(StrEnumType(ErrorCode), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_stage: Mapped[str | None] = mapped_column(String, nullable=True)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
@@ -79,7 +91,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     node: Mapped[str] = mapped_column(String, nullable=False)
     agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     stage: Mapped[str] = mapped_column(String, nullable=False)
-    status: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[StepStatus] = mapped_column(StrEnumType(StepStatus), nullable=False)
     iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     model_id: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -123,7 +135,9 @@ class InterruptRow(Base):  # noqa: D101 - older than the rule
     questions_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     allow_edits: Mapped[bool] = mapped_column(nullable=False, default=False)
     artifacts_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
-    status: Mapped[str] = mapped_column(String, default="pending", nullable=False)
+    status: Mapped[InterruptStatus] = mapped_column(
+        StrEnumType(InterruptStatus), default=InterruptStatus.PENDING, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 

@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 
+from khoailanggraph.domain.statuses import UserStatus
 from khoailanggraph.features.me import hashing, schemas
 from khoailanggraph.features.me.messages import EMAIL_TAKEN
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
@@ -110,7 +111,7 @@ async def user_by_session_token(
     if session_row is None:
         return None
     user = await session.get(UserRow, session_row.user_id)
-    if user is None or user.deleted_at is not None or user.status != "active":  # noqa: PLR2004 - older than the rule
+    if user is None or user.deleted_at is not None or user.status != UserStatus.ACTIVE:
         return None
     session_row.last_seen_at = utcnow()
     return user, session_row

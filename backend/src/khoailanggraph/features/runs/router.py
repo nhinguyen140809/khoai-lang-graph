@@ -14,6 +14,13 @@ from sqlalchemy import func, select
 
 from khoailanggraph.api import deps, idempotency
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
+from khoailanggraph.domain.statuses import (
+    FINISHED_RUN_STATUSES,
+    UNFINISHED_RUN_STATUSES,
+    InterruptStatus,
+    MessageDelivery,
+    RunStatus,
+)
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
@@ -33,7 +40,6 @@ from khoailanggraph.features.runs.messages import (
     STEP_STATE_MISSING,
 )
 from khoailanggraph.features.runs.models import (
-    UNFINISHED_RUN_STATUSES,
     DirectiveRow,
     HumanDecisionRow,
     InterruptRow,
@@ -119,7 +125,7 @@ async def _start_job(request: Request, run_id: UUID, resume_interrupt: UUID | No
 
 async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> dict[str, Any]:
     """The answer for a message that waits in the run of its thread that is unfinished."""
-    message.delivery = "pending"
+    message.delivery = MessageDelivery.PENDING
     await db.flush()
     return {
         "message": service.message_output(message).model_dump(mode="json"),
@@ -143,12 +149,12 @@ async def _start_answer_or_wait(
         except service.RunConflictError as conflict:
             waiting_for = conflict.existing.id
         message.run_id = waiting_for
-        message.delivery = "pending"
+        message.delivery = MessageDelivery.PENDING
         await db.commit()
         existing = await db.get(RunRow, waiting_for, populate_existing=True)
         if existing is not None and existing.status in UNFINISHED_RUN_STATUSES:
             return await _wait_for_run(db, message, existing)
-        message.delivery = "delivered"
+        message.delivery = MessageDelivery.DELIVERED
 
 
 async def _send(
@@ -176,7 +182,7 @@ async def _send(
     # The message is stored and the assistant answers it as a job of the server: the request ends
     # here, and the run that answers is the run that the response names.
     message = await service.append_message(
-        db, thread=thread, content=body.content, delivery="delivered"
+        db, thread=thread, content=body.content, delivery=MessageDelivery.DELIVERED
     )
     run = await _start_answer_or_wait(db, user, thread, message)
     if isinstance(run, dict):
@@ -539,7 +545,7 @@ async def resume_run(
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
-    if run.status != "interrupted":  # noqa: PLR2004 - older than the rule
+    if run.status != RunStatus.INTERRUPTED:
         raise invalid_state(RUN_NOT_IN_REVIEW)
     try:
         interrupt = await db.get(InterruptRow, UUID(body.interrupt_id))
@@ -547,7 +553,7 @@ async def resume_run(
         interrupt = None
     if interrupt is None or interrupt.run_id != run_id:
         raise not_found(INTERRUPT_NOT_FOUND)
-    if interrupt.status != "pending":  # noqa: PLR2004 - older than the rule
+    if interrupt.status != InterruptStatus.PENDING:
         raise invalid_state(RUN_NOT_AT_INTERRUPT)
     options = jsonlib.loads((interrupt.options_json or b"[]").decode("utf-8"))
     questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
@@ -572,9 +578,9 @@ async def resume_run(
             modified_items_json=jsonlib.dumps(modified).encode("utf-8"),
         )
     )
-    interrupt.status = "resolved"
+    interrupt.status = InterruptStatus.RESOLVED
     interrupt.resolved_at = utcnow()
-    run.status = "running"
+    run.status = RunStatus.RUNNING
     await db.commit()
     await _start_job(request, run_id, resume_interrupt=interrupt.id)
     await db.refresh(run)
@@ -637,7 +643,7 @@ async def retry_run(
                 started_by=user_id,
                 workflow_name=run.workflow_name,
                 workflow_version=run.workflow_version,
-                status="queued",
+                status=RunStatus.QUEUED,
                 current_stage=step.stage,
                 run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
                 usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
@@ -667,20 +673,20 @@ async def cancel_run(
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
     already written stay. A finished run answers 409."""
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
-    if row.status in {"succeeded", "failed", "cancelled"}:
+    if row.status in FINISHED_RUN_STATUSES:
         msg = f"The run already {row.status}."
         raise invalid_state(msg)
-    row.status = "cancelled"
+    row.status = RunStatus.CANCELLED
     row.finished_at = utcnow()
     for pending in (
         await db.scalars(
             select(InterruptRow).where(
                 InterruptRow.run_id == run_id,
-                InterruptRow.status == "pending",  # noqa: PLR2004 - older than the rule
+                InterruptRow.status == InterruptStatus.PENDING,
             )
         )
     ).all():
-        pending.status = "cancelled"
+        pending.status = InterruptStatus.CANCELLED
     top = await db.scalar(
         select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == run_id)
     )
@@ -690,7 +696,7 @@ async def cancel_run(
             run_id=run_id,
             sequence=sequence,
             type="done",
-            data_json=jsonlib.dumps({"status": "cancelled"}).encode("utf-8"),
+            data_json=jsonlib.dumps({"status": RunStatus.CANCELLED}).encode("utf-8"),
         )
     )
     row.last_event_id = sequence

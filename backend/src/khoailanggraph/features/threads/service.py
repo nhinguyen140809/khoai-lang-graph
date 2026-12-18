@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ThreadStatus
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.service import get_project_row, has_unfinished_thread_run
 from khoailanggraph.features.runs.models import RunRow
@@ -48,7 +49,7 @@ async def active_run_of_thread(session: AsyncSession, thread_id: UUID) -> str | 
         .where(
             RunRow.thread_id == thread_id,
             RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
-            RunRow.status.in_(("queued", "running", "interrupted")),
+            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
         )
         .limit(1)
     )
@@ -180,7 +181,7 @@ async def update_thread(
     if "title" in given and body.title is not None:  # noqa: PLR2004 - older than the rule
         row.title = body.title.strip()
     if "status" in given and body.status is not None:  # noqa: PLR2004 - older than the rule
-        row.status = body.status
+        row.status = ThreadStatus(body.status)
     row.updated_at = utcnow()
     await session.flush()
     return row

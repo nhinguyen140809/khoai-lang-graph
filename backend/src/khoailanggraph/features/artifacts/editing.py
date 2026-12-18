@@ -20,6 +20,7 @@ from sqlalchemy import select
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
+from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.messages import (
     ALREADY_LINKED,
@@ -60,7 +61,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.platform.origin import Origin
 
-REVIEW_STATUSES = ("draft", "approved", "rejected", "superseded")
+REVIEW_STATUSES = frozenset(ReviewStatus)
 
 
 def _refuse(rule: RuleName, message: str, path: str = "") -> IntegrityError:
@@ -78,8 +79,8 @@ async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
             .join(RunRow, RunRow.id == InterruptRow.run_id)
             .where(
                 RunRow.project_id == artifact.project_id,
-                RunRow.status == "interrupted",  # noqa: PLR2004 - older than the rule
-                InterruptRow.status == "pending",  # noqa: PLR2004 - older than the rule
+                RunRow.status == RunStatus.INTERRUPTED,
+                InterruptRow.status == InterruptStatus.PENDING,
                 InterruptRow.allow_edits.is_(True),
             )
         )
@@ -191,7 +192,7 @@ def _apply_snapshot(
     row.position = int(snapshot.get("position", row.position))
     parent = snapshot.get("parent_item_id")
     row.parent_item_id = UUID(parent) if parent and UUID(parent) in live_parents else None
-    row.review_status = str(snapshot.get("review_status", row.review_status))
+    row.review_status = ReviewStatus(snapshot.get("review_status", row.review_status))
 
 
 def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Origin) -> ArtifactRow:

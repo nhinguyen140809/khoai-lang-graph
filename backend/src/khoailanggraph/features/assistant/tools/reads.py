@@ -19,6 +19,7 @@ from yaml import safe_load
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS, RunParameters
+from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.artifacts.service import (
     item_title,
@@ -215,7 +216,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
         lines.append(f"error {run.error_code} at {run.error_stage}: {run.error_message}")
     failed = await ctx.session.scalar(
         select(RunStepRow)
-        .where(RunStepRow.run_id == run.id, RunStepRow.status == "failed")  # noqa: PLR2004 - older than the rule
+        .where(RunStepRow.run_id == run.id, RunStepRow.status == StepStatus.FAILED)
         .order_by(RunStepRow.sequence.desc())
         .limit(1)
     )

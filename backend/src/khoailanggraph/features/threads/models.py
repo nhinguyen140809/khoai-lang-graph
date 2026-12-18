@@ -8,8 +8,9 @@ from datetime import datetime  # noqa: TC003 - the mapped columns read it at run
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, ThreadStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 
 
 class ThreadRow(Base):  # noqa: D101 - older than the rule
@@ -21,7 +22,9 @@ class ThreadRow(Base):  # noqa: D101 - older than the rule
     )
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     title: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String, default="active", nullable=False)
+    status: Mapped[ThreadStatus] = mapped_column(
+        StrEnumType(ThreadStatus), default=ThreadStatus.ACTIVE, nullable=False
+    )
     current_stage: Mapped[str | None] = mapped_column(String, nullable=True)
     last_message_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False, index=True
@@ -44,10 +47,12 @@ class MessageRow(Base):  # noqa: D101 - older than the rule
     )
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
     run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
-    author: Mapped[str] = mapped_column(String, nullable=False)
+    author: Mapped[MessageAuthor] = mapped_column(StrEnumType(MessageAuthor), nullable=False)
     agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    delivery: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    delivery: Mapped[MessageDelivery | None] = mapped_column(
+        StrEnumType(MessageDelivery), nullable=True, index=True
+    )
     delivered_in_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     artifact_refs_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     item_refs_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
