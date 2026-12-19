@@ -32,9 +32,9 @@
 |---|---|---|
 | Ghi chú của bước | `run_steps.notes_json` lưu ghi chú của bước, chỉ để hiện cho người dùng | Lần chạy sau của cùng role không biết lần trước đã làm gì, vì sao, còn dở việc gì; rework có thể làm lại hoặc làm ngược điều đã quyết |
 | Kết quả của bước | `run_steps.produced_json` lưu danh sách item tạo ra | Không ai đọc lại khi dựng context |
-| Lịch sử chat của assistant | `features/assistant/service.py`: 8 message gần nhất (`HISTORY_MESSAGES`), mỗi message cắt ở 300 ký tự | Mất hẳn phần trước message thứ 8; message dài bị cắt giữa chừng; người dùng nhắc lại điều đã nói thì assistant không biết |
+| Lịch sử chat của assistant | `features/assistant/service.py`: 8 message gần nhất (`runs.message_history.max_messages`), mỗi message cắt ở 300 ký tự | Mất hẳn phần trước message thứ 8; message dài bị cắt giữa chừng; người dùng nhắc lại điều đã nói thì assistant không biết |
 | Lịch sử của router | `features/runs/executor.py`: cũng 8 message, 300 ký tự | Như trên, router định tuyến sai khi yêu cầu dựa vào message cũ |
-| Phỏng vấn | Interviewer và persona agent nhận 8 lượt cuối (`TRANSCRIPT_TAIL = 8`) | Hỏi lại câu đã hỏi; persona trả lời mâu thuẫn với lời trước |
+| Phỏng vấn | Interviewer và persona agent nhận 8 lượt cuối (`runs.message_history.max_interview_messages = 8`) | Hỏi lại câu đã hỏi; persona trả lời mâu thuẫn với lời trước |
 | Chỉ thị | Feedback review cũ đưa lại ở mọi lần sau (#136) | Đã xử lý bằng task brief ([context design](04-context-design.md) mục 3) |
 
 Thiết kế cũ coi "lịch sử" là N message gần nhất. N là hằng số, không đo bằng token, và phần bị bỏ không được thay bằng gì. Thiết kế dưới đây thay hoàn toàn cách làm đó.
@@ -147,7 +147,7 @@ Quy tắc chung ([context design](04-context-design.md) mục 9A.2): không tóm
 
 ### 6.4 Compaction cho assistant
 
-Áp dụng mục 6.2 cho thread, thay `HISTORY_MESSAGES` và `HISTORY_LINE_LENGTH`:
+Áp dụng mục 6.2 cho thread, thay `runs.message_history.max_messages` và `runs.message_history.max_message_chars`:
 
 - Ngân sách lịch sử và ngân sách đuôi là cấu hình của role, không là hằng số trong service.
 - Bản tóm tắt của thread dùng chung cho assistant và intent_router, vì cả hai đọc cùng thread.
@@ -218,7 +218,7 @@ Thuộc giai đoạn 4 của `08-migration-plan.md`, sau PR 4.3 (`ContextBuilder
 | PR | Nội dung | Đổi hành vi |
 |---|---|---|
 | 4.6 | `shared/agents/memory.py`: đuôi theo token, tóm tắt tăng dần, dựng lại từ nguồn; bảng `memory_summaries` | Không |
-| 4.7 | Compaction cho thread: assistant và intent_router dùng mục 6.4, bỏ `HISTORY_MESSAGES` và `HISTORY_LINE_LENGTH` | Có |
+| 4.7 | Compaction cho thread: assistant và intent_router dùng mục 6.4, bỏ `runs.message_history.max_messages` và `runs.message_history.max_message_chars` | Có |
 | 4.8 | Nhật ký bước: `journal_json`, `notes` có cấu trúc, phần "Việc bạn đã làm" trong task brief, `memory_scope` trong definition | Có |
 | 4.9 | Tóm tắt cuộc phỏng vấn ([context design](04-context-design.md) mục 8), dùng cùng cơ chế | Có |
 

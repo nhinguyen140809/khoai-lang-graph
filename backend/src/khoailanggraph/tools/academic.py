@@ -20,15 +20,12 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.tools.http import HttpReader
+    from khoailanggraph.tools.sources import AcademicSources, ApiSource
 
 _OPENALEX_URL = "https://api.openalex.org/works"
 _OPENALEX_FIELDS = "title,publication_year,abstract_inverted_index,doi,id,primary_location"
 _ARXIV_URL = "https://export.arxiv.org/api/query"
-_ARXIV_DELAY_SECONDS = 3.0  # arXiv asks for at most one request every three seconds
 _ATOM = "{http://www.w3.org/2005/Atom}"
-_ACADEMIC_HITS_PER_QUERY = 3
-_ABSTRACT_LIMIT = 3000
 _ACADEMIC_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
 
 
@@ -37,7 +34,7 @@ def _abstract_of(inverted: Mapping[str, Sequence[int]] | None) -> str:
     if not inverted:
         return ""
     words = {pos: word for word, positions in inverted.items() for pos in positions}
-    return " ".join(words[pos] for pos in sorted(words))[:_ABSTRACT_LIMIT]
+    return " ".join(words[pos] for pos in sorted(words))
 
 
 def _has_passed(deadline: float | None) -> bool:
@@ -47,7 +44,7 @@ def _has_passed(deadline: float | None) -> bool:
 def search_openalex(
     queries: Sequence[str],
     *,
-    reader: HttpReader,
+    source: ApiSource,
     api_key: str | None = None,
     deadline: float | None = None,
 ) -> list[dict[str, Any]]:
@@ -65,7 +62,7 @@ def search_openalex(
         params = {
             "search": str(query),
             "filter": "has_abstract:true",
-            "per-page": _ACADEMIC_HITS_PER_QUERY,
+            "per-page": source.results_per_query,
             "select": _OPENALEX_FIELDS,
         }
         if api_key:
@@ -75,21 +72,21 @@ def search_openalex(
             headers={"User-Agent": _ACADEMIC_AGENT},
         )
         try:
-            payload = json.loads(reader.read(request, deadline=deadline).decode("utf-8"))
+            payload = json.loads(source.reader.read(request, deadline=deadline).decode("utf-8"))
         except (urllib.error.URLError, TimeoutError, ValueError):
             continue
         for work in payload.get("results", []):
             url = str(work.get("doi") or work.get("id") or "")
-            text = _abstract_of(work.get("abstract_inverted_index"))
+            text = _abstract_of(work.get("abstract_inverted_index"))[: source.max_text_chars]
             if not url or not text or url in seen_urls:
                 continue
             seen_urls.add(url)
-            source = (work.get("primary_location") or {}).get("source") or {}
+            venue = (work.get("primary_location") or {}).get("source") or {}
             hits.append(
                 {
                     "title": str(work.get("title") or ""),
                     "url": url,
-                    "publisher": str(source.get("display_name") or "OpenAlex"),
+                    "publisher": str(venue.get("display_name") or "OpenAlex"),
                     "year": str(work.get("publication_year") or ""),
                     "text": text,
                 }
@@ -97,7 +94,7 @@ def search_openalex(
     return hits
 
 
-def parse_arxiv_atom(feed: str) -> list[dict[str, Any]]:
+def parse_arxiv_atom(feed: str, max_chars: int | None = None) -> list[dict[str, Any]]:
     """The hits of one arXiv Atom feed: title, abstract page, year, abstract."""
     try:
         root = ET.fromstring(feed)  # noqa: S314 - the feed comes from the fixed arXiv endpoint
@@ -106,7 +103,7 @@ def parse_arxiv_atom(feed: str) -> list[dict[str, Any]]:
     hits: list[dict[str, Any]] = []
     for entry in root.findall(f"{_ATOM}entry"):
         url = (entry.findtext(f"{_ATOM}id") or "").strip()
-        text = " ".join((entry.findtext(f"{_ATOM}summary") or "").split())[:_ABSTRACT_LIMIT]
+        text = " ".join((entry.findtext(f"{_ATOM}summary") or "").split())[:max_chars]
         if not url or not text:
             continue
         hits.append(
@@ -122,7 +119,7 @@ def parse_arxiv_atom(feed: str) -> list[dict[str, Any]]:
 
 
 def search_arxiv(
-    queries: Sequence[str], *, reader: HttpReader, deadline: float | None = None
+    queries: Sequence[str], *, source: ApiSource, deadline: float | None = None
 ) -> list[dict[str, Any]]:
     """Paper abstracts from arXiv, a few per query, every keyword required."""
     hits: list[dict[str, Any]] = []
@@ -132,23 +129,23 @@ def search_arxiv(
         if not words:
             continue
         if index:
-            time.sleep(_ARXIV_DELAY_SECONDS)
+            time.sleep(source.query_delay.total_seconds())
         if _has_passed(deadline):
             break
         params = urllib.parse.urlencode(
             {
                 "search_query": " AND ".join(f"all:{word}" for word in words),
-                "max_results": _ACADEMIC_HITS_PER_QUERY,
+                "max_results": source.results_per_query,
             }
         )
         request = urllib.request.Request(
             f"{_ARXIV_URL}?{params}", headers={"User-Agent": _ACADEMIC_AGENT}
         )
         try:
-            feed = reader.read(request, deadline=deadline).decode("utf-8", errors="replace")
+            feed = source.reader.read(request, deadline=deadline).decode("utf-8", errors="replace")
         except (urllib.error.URLError, TimeoutError):
             continue
-        for hit in parse_arxiv_atom(feed):
+        for hit in parse_arxiv_atom(feed, source.max_text_chars):
             if hit["url"] not in seen_urls:
                 seen_urls.add(hit["url"])
                 hits.append(hit)
@@ -158,7 +155,7 @@ def search_arxiv(
 def search_academic(
     queries: Sequence[str],
     *,
-    reader: HttpReader,
+    sources: AcademicSources,
     openalex_api_key: str | None = None,
     deadline: float | None = None,
 ) -> list[dict[str, Any]]:
@@ -171,10 +168,10 @@ def search_academic(
     openalex = pool.submit(
         search_openalex,
         queries,
-        reader=reader,
+        source=sources.openalex,
         api_key=openalex_api_key,
         deadline=deadline,
     )
-    arxiv = pool.submit(search_arxiv, queries, reader=reader, deadline=deadline)
+    arxiv = pool.submit(search_arxiv, queries, source=sources.arxiv, deadline=deadline)
     pool.shutdown(wait=True)
     return [*openalex.result(), *arxiv.result()]

@@ -1,24 +1,35 @@
-"""The earlier messages of a thread as a model reads them: how many, and how much of each."""
+"""The earlier messages of a thread as a model reads them."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from sqlalchemy import select
+
 from khoailanggraph.domain.statuses import MessageAuthor
+from khoailanggraph.features.threads.models import MessageRow
 
 if TYPE_CHECKING:
-    from khoailanggraph.features.threads.models import MessageRow
+    from uuid import UUID
 
-# How many earlier messages a model reads, and how many characters of each.
-HISTORY_MESSAGES = 8
-HISTORY_LINE_LENGTH = 300
+    from sqlalchemy import Select
 
 
-def history_line(row: MessageRow) -> str:
+def latest_messages(thread_id: UUID, count: int) -> Select[MessageRow]:
+    """The last messages of a thread, the newest first."""
+    return (
+        select(MessageRow)
+        .where(MessageRow.thread_id == thread_id)
+        .order_by(MessageRow.sequence.desc())
+        .limit(count)
+    )
+
+
+def history_line(row: MessageRow, max_chars: int) -> str:
     """One earlier message on one line: who wrote it, then the start of its text."""
     who = (
         MessageAuthor.USER
         if row.author == MessageAuthor.USER
         else f"agent ({row.agent_role or 'workflow'})"
     )
-    return f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}"
+    return f"{who}: {' '.join(row.content.split())[:max_chars]}"

@@ -167,7 +167,7 @@ Thiết kế chi tiết ở [context design](04-context-design.md).
 | 4.4 công thức context | Công thức context cho từng role ở chế độ `single`; node gọi `ContextBuilder` thay cho tự ghép `prompt_values`; span `context` | Không (ngân sách đặt đủ lớn để không cắt) | Snapshot test: messages giống hệt trước khi đổi |
 | 4.5 ngân sách context | Đặt ngân sách theo [context design](04-context-design.md) mục 6 | Có khi project lớn | `dev`: không giảm metric; trace ghi chỗ bị cắt |
 | 4.6 memory | `shared/agents/memory.py`: đuôi theo token, tóm tắt tăng dần, dựng lại từ nguồn; bảng `memory_summaries` (`13-agent-memory.md`) | Không | Test unit của [agent memory](13-agent-memory.md) mục 9 |
-| 4.7 compaction cho thread | Compaction cho thread của assistant và intent_router; bỏ `HISTORY_MESSAGES`, `HISTORY_LINE_LENGTH` | Có | Thread dài hơn ngân sách vẫn trả lời đúng điều đã nói ở đầu thread |
+| 4.7 compaction cho thread | Compaction cho thread của assistant và intent_router; bỏ `runs.message_history.max_messages`, `runs.message_history.max_message_chars` | Có | Thread dài hơn ngân sách vẫn trả lời đúng điều đã nói ở đầu thread |
 | 4.8 nhật ký bước | Nhật ký bước (`journal_json`, `notes` có cấu trúc), phần "Việc bạn đã làm" trong task brief, `memory_scope` theo role trong definition | Có | Eval: rework không làm ngược điều đã quyết |
 | 4.9 tóm tắt phỏng vấn | Tóm tắt cuộc phỏng vấn bằng cùng cơ chế | Có | Eval: số câu hỏi lặp và câu trả lời mâu thuẫn giảm |
 

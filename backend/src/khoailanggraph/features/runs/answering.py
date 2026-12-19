@@ -154,8 +154,7 @@ async def _answer_one(app: FastAPI, session: AsyncSession, answer: Answer) -> No
         return
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
-    default_budget = settings_of(app).runs.default_monthly_budget_usd
-    asked = assistant_service.Asked(project, thread, message.content, user, default_budget)
+    asked = assistant_service.Asked(project, thread, message.content, user, settings_of(app).runs)
     outcome = await assistant_service.decide(session, asked, watcher)
     if outcome.decision.kind != "workflow":  # noqa: PLR2004 - older than the rule
         await recorder.finish_answer(session, thread, run, outcome)

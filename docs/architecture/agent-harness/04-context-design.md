@@ -146,7 +146,7 @@ Ngân sách là đề xuất ban đầu, cần chỉnh theo trace của bộ tas
 
 | Role | SLOW | STEP: brief | STEP: dữ liệu làm việc | Ngân sách dữ liệu | Overflow |
 |---|---|---|---|---|---|
-| intent_router | tên project, số item theo kind | message chờ, 8 message gần nhất (giữ `HISTORY_MESSAGES`) | index của spec và backlog | 4.000 | INDEX_ONLY bằng cách bỏ index, giữ `entries_search` |
+| intent_router | tên project, số item theo kind | message chờ, 8 message gần nhất (giữ `runs.message_history.max_messages`) | index của spec và backlog | 4.000 | INDEX_ONLY bằng cách bỏ index, giữ `entries_search` |
 | planner | không | ý tưởng, chỉ thị | plan hiện tại | 4.000 | FAIL |
 | corpus_builder | plan | chỉ thị | danh sách upload (tên, độ dài) | 2.000 | TRUNCATE |
 | stakeholder_miner | plan, nhóm đã biết | tài liệu đang xử lý | nội dung tài liệu theo đoạn | 12.000 mỗi đoạn | chia tài liệu thành nhiều đoạn, mỗi đoạn một loop |
@@ -176,7 +176,7 @@ Role giữ kiểu một lần gọi (planner, router) và role chưa chuyển sa
 
 ## 8. Cuộc phỏng vấn dài
 
-Hiện tại interviewer và persona agent nhận 8 message cuối (`TRANSCRIPT_TAIL = 8`), phần trước bị bỏ hẳn. Trong target design:
+Hiện tại interviewer và persona agent nhận 8 message cuối (`runs.message_history.max_interview_messages = 8`), phần trước bị bỏ hẳn. Trong target design:
 
 - **Coverage do code tính**: chủ đề của plan đã được hỏi hay chưa, tính từ các lượt trước (đã có `coverage` trong input của interviewer). Không cần model tóm tắt.
 - **Tóm tắt cuộc phỏng vấn**: sau mỗi 8 lượt, một lần gọi ngắn (model rẻ của role, cấu hình trong `models.yaml`) viết tóm tắt các lượt cũ hơn phần đuôi: điều persona đã nói theo chủ đề, kèm key message. Tóm tắt lưu như một bản ghi làm việc của run (không phải entry), đưa vào context của cả interviewer và persona agent.

@@ -988,7 +988,7 @@ Rules:
 - Allowed formats (MVP): `txt`, `md`, `html`, `json`; each upload answers
   `422 unsupported_format` otherwise. PDF and DOCX arrive with the
   corresponding parsers.
-- One file per request, at most 10 MB (`max_upload_mb`); over -> `422 too_large`.
+- One file per request, at most `storage.max_upload_size` (10 MB); over -> `422 too_large`.
 - A changed document is uploaded again as a new version with the
   `first_version_id` of the document; the server gives it the next version
   number. A version is never edited in place, the same rule the artifacts

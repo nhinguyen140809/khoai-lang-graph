@@ -65,6 +65,7 @@ def _reader(waits: list[float], max_attempts: int = 2) -> http.HttpReader:
         retry_delay=timedelta(seconds=0.5),
         max_retry_delay=timedelta(seconds=4.0),
         max_retry_after=timedelta(seconds=30.0),
+        min_timeout=timedelta(milliseconds=100),
         sleep=waits.append,
     )
 

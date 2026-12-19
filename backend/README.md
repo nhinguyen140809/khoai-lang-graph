@@ -55,8 +55,9 @@ uv run uvicorn khoailanggraph.main:app --reload --port 8000
 | [`config/app.yaml`](config/app.yaml) | How the application behaves: limits, timeouts, retries, budgets |
 | [`config/models.yaml`](config/models.yaml) | The models, the model of each role and the ones a user may pick |
 
-`config/app.yaml` is the only place of the values it holds. A duration is written with its unit, such as `500ms`,
-`30s`, `15m` or `30d`. To change one for everybody, edit the file;
+A duration or a size in `config/app.yaml` is written with its unit: `500ms`, `30s`, `30d`, `10MB`.
+
+`config/app.yaml` is the only place of the values it holds. To change one for everybody, edit the file;
 to change it on one machine, set the variable named beside it, in `.env` or in the process
 environment. The process environment wins over `.env`, and `.env` over the file. The application does
 not start when the file misses a key or has one that no setting reads.

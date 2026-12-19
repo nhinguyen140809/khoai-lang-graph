@@ -16,6 +16,7 @@ from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, UPLOA
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
+from khoailanggraph.shared.types.size import size_text
 
 if TYPE_CHECKING:
     from khoailanggraph.settings import StorageSettings
@@ -42,10 +43,10 @@ async def upload_document(
     """
     await get_project_row(db, project_id, UUID(str(user.id)))
     settings: StorageSettings = request.app.state.settings.storage
-    limit = settings.max_upload_mb * 1024 * 1024
+    limit = settings.max_upload_size
     payload = await file.read(limit + 1)
     if len(payload) > limit:
-        msg = UPLOAD_TOO_LARGE.format(megabytes=settings.max_upload_mb)
+        msg = UPLOAD_TOO_LARGE.format(limit=size_text(limit))
         raise AppError(ErrorCode.TOO_LARGE, msg)
     filename = file.filename or "untitled.txt"
     detail = await service.save_document(

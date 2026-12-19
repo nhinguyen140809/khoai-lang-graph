@@ -630,6 +630,7 @@ class RunWalker:
                 "models": self.config.get("models", {}),
                 "pending_messages": self.pending_for_router,
                 "message_history": self._message_history(),
+                "max_interview_messages": self.settings.runs.history_max_interview_messages,
                 "research_search": self.tool(
                     "research_search",
                     service.make_research_search(self.settings),
@@ -647,17 +648,15 @@ class RunWalker:
         }
 
     def _message_history(self) -> list[str]:
-        """The last messages of the thread before the ones the router reads now, oldest first, one
-        line each, so that the router knows what was said and done until now."""
+        """The last messages of the thread before the ones the router reads now, oldest first."""
+        runs = self.settings.runs
         waiting = {entry["id"] for entry in self.pending_for_router}
-        rows = self.session.scalars(
-            select(MessageRow)
-            .where(MessageRow.thread_id == self.thread.id)
-            .order_by(MessageRow.sequence.desc())
-            .limit(threads.HISTORY_MESSAGES + len(waiting))
-        ).all()
-        lines = [threads.history_line(row) for row in reversed(rows) if str(row.id) not in waiting]
-        return lines[-threads.HISTORY_MESSAGES :]
+        latest = threads.latest_messages(self.thread.id, runs.history_max_messages + len(waiting))
+        rows = [row for row in self.session.scalars(latest) if str(row.id) not in waiting]
+        return [
+            threads.history_line(row, runs.history_max_message_chars)
+            for row in reversed(rows[: runs.history_max_messages])
+        ]
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""
