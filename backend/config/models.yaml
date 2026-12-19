@@ -29,10 +29,13 @@ defaults:
 #     base_url: https://generativelanguage.googleapis.com/v1beta/openai/
 #     api_key_env: GEMINI_API_KEY
 #     capabilities: [tool_calling, structured_output, streaming]
+# `without_reasoning` holds the options of a call that turn the reasoning of the model off, for small
+# tasks such as labels. Leave it out for a model that has no such option; it then reasons as usual.
 allowlist:
   - id: openai:deepseek-v4.1-flash
     label: DeepSeek V4.1 Flash
     priced_as: deepseek/deepseek-flash
+    without_reasoning: { reasoning_effort: none }
     capabilities: [tool_calling, structured_output, streaming]
   # TODO(P2): confirm with the provider that this variant is billed as the model itself.
   - id: openai:deepseek-v4.1-flash-High

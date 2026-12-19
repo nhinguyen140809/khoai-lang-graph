@@ -3,6 +3,7 @@
 from khoailanggraph.llm.factory import (
     build_chat_model,
     get_chat_model,
+    options_without_reasoning,
     reset_model_cache,
     resolve_model_id,
 )
@@ -14,6 +15,7 @@ __all__ = [
     "build_chat_model",
     "get_chat_model",
     "load_registry",
+    "options_without_reasoning",
     "reset_model_cache",
     "resolve_model_id",
 ]
