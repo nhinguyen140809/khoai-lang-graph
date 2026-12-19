@@ -64,6 +64,7 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
+from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
 from khoailanggraph.llm import reset_model_cache
@@ -235,7 +236,7 @@ class RunWalker:
             self.session = session
             if self.guard is not None:
                 self.guard(session)
-            run = session.get(RunRow, self.run_id)
+            run = run_in_turn(session, self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
             self.run = run
@@ -252,7 +253,6 @@ class RunWalker:
             try:
                 # What `_initial_state` writes is committed with the first step, so that a walk that
                 # stops between the two leaves nothing that the next walk would write again.
-                session.execute(thread_turn(run.thread_id))
                 self._walk(self._initial_state(resume_interrupt))
             except Exception as exc:  # noqa: BLE001 - older than the rule
                 session.rollback()

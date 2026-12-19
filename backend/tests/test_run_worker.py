@@ -4,9 +4,11 @@ repeats at most one step, and leaves no trace of the lost one in the documents."
 from __future__ import annotations
 
 import json
+from contextlib import contextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
+from uuid import UUID
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -14,10 +16,14 @@ from sqlalchemy import func, select
 
 from khoailanggraph.domain.statuses import RunStatus, StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.projects.models import ProjectKeyCounterRow
 from khoailanggraph.features.runs import RUN_JOB, job_handlers
+from khoailanggraph.features.runs import turn as run_turn
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
+from khoailanggraph.features.runs.usage import spent_beside
+from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
@@ -34,9 +40,9 @@ from support.settings import make_settings
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
     from pathlib import Path
-    from uuid import UUID
 
     from fastapi import FastAPI
+    from sqlalchemy import Select
     from sqlalchemy.orm import Session
 
     from khoailanggraph.llm.usage import Usage
@@ -413,3 +419,54 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
     assert paid == usage_of(lost.usage_json)["output_tokens"] > 0
     whole = sum(usage_of(s.usage_json)["output_tokens"] for s in _rows_of(session, run["id"]))
     assert (await _run(client, run["id"]))["usage"]["output_tokens"] == whole
+
+
+@contextmanager
+def _cancelled_before_the_turn(app: FastAPI, run_id: str) -> Iterator[None]:
+    """A cancel ends just before the next transaction gets the turn of the thread."""
+
+    def cancelling(thread_id: UUID) -> Select[UUID]:
+        with make_sync_session_factory(app.state.sync_engine).begin() as session:
+            session.get_one(RunRow, UUID(run_id)).status = RunStatus.CANCELLED
+        return thread_turn(thread_id)
+
+    with patch.object(run_turn, "thread_turn", cancelling):
+        yield
+
+
+async def test_a_walk_that_starts_does_not_bring_back_a_cancelled_run(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    run = await _send(client, app, await open_thread(client), [])
+
+    with _cancelled_before_the_turn(app, run["id"]):
+        RunWalker(app.state.sync_engine, UUID(run["id"]), app.state.settings).execute()
+
+    assert (await _run(client, run["id"]))["status"] == RunStatus.CANCELLED
+
+
+async def test_an_answer_to_a_review_does_not_bring_back_a_cancelled_run(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    run = await _send(client, app, await open_thread(client), ["checkpoint_personas"])
+    assert _work(app) == 1
+    review = await pending_interrupt(client, run["id"])
+
+    with _cancelled_before_the_turn(app, run["id"]):
+        answer = await resume_run(client, run["id"], review, option="approve")
+
+    assert answer.status_code == 409, answer.text
+    assert (await _run(client, run["id"]))["status"] == RunStatus.CANCELLED
+
+
+async def test_the_budget_of_a_walk_counts_the_turns_of_the_assistant(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await open_thread(client), [])
+    turn = session.scalars(select(AssistantTurnRow)).one()
+    turn.usage_json = json.dumps({"cost_usd": 1.5}).encode("utf-8")
+    session.commit()
+
+    row = session.get_one(RunRow, UUID(run["id"]))
+
+    assert spent_beside(session, row) == pytest.approx(1.5)

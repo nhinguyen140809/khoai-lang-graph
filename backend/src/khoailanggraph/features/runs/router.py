@@ -35,6 +35,7 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.features.runs.turn import own_run_in_turn
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
@@ -491,7 +492,7 @@ async def resume_run(
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
-    run = await service.get_run_row(db, run_id, user_id)
+    run = await own_run_in_turn(db, run_id, user_id)
     if run.status != RunStatus.INTERRUPTED:
         raise invalid_state(messages.RUN_NOT_IN_REVIEW)
     try:
@@ -615,9 +616,8 @@ async def cancel_run(
     """Stop an unfinished run (§5): the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
     already written stay. A finished run answers 409. Takes the turn of the thread first."""
-    row = await service.get_run_row(db, run_id, UUID(str(user.id)))
-    thread = await db.get_one(ThreadRow, row.thread_id, with_for_update={"key_share": True})
-    await db.refresh(row)
+    row = await own_run_in_turn(db, run_id, UUID(str(user.id)))
+    thread = await db.get_one(ThreadRow, row.thread_id)
     if row.status in FINISHED_RUN_STATUSES:
         msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)
         raise invalid_state(msg)
