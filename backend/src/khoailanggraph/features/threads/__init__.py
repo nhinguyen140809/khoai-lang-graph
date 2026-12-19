@@ -1,7 +1,16 @@
 """The threads feature (§5): the conversation of a project."""
 
+from khoailanggraph.features.threads.delivery import take_back_from_step
 from khoailanggraph.features.threads.history import history_line, latest_messages
+from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.features.threads.schemas import ThreadSummary
 from khoailanggraph.features.threads.sequence import thread_turn
 
-__all__ = ["ThreadSummary", "history_line", "latest_messages", "thread_turn"]
+__all__ = [
+    "MessageRow",
+    "ThreadSummary",
+    "history_line",
+    "latest_messages",
+    "take_back_from_step",
+    "thread_turn",
+]

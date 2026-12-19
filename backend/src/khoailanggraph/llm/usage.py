@@ -7,6 +7,7 @@ answer of one call; the cost is computed here, from the prices of the model in t
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any, TypedDict
 
 from langchain_core.callbacks import BaseCallbackHandler
@@ -53,6 +54,23 @@ def add_usage(total: Usage, part: Usage) -> Usage:
         cache_write_tokens=total["cache_write_tokens"] + part["cache_write_tokens"],
         cost_usd=round(total["cost_usd"] + part["cost_usd"], 6),
         duration_ms=total["duration_ms"] + part["duration_ms"],
+    )
+
+
+def usage_of(blob: bytes) -> Usage:
+    """The usage that a row stores, as the JSON of a `Usage`."""
+    stored = json.loads((blob or b"{}").decode("utf-8")) or {}
+    total = zero_usage()
+    return add_usage(
+        total,
+        Usage(
+            input_tokens=int(stored.get("input_tokens", 0)),
+            output_tokens=int(stored.get("output_tokens", 0)),
+            cache_read_tokens=int(stored.get("cache_read_tokens", 0)),
+            cache_write_tokens=int(stored.get("cache_write_tokens", 0)),
+            cost_usd=float(stored.get("cost_usd", 0.0)),
+            duration_ms=int(stored.get("duration_ms", 0)),
+        ),
     )
 
 

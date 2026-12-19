@@ -27,7 +27,6 @@ from khoailanggraph.features.artifacts.service import (
     list_artifact_items,
     list_project_artifacts,
 )
-from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.platform.json_bytes import read_object
@@ -304,18 +303,9 @@ async def stage_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 
 async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the month cost so far, against the budget of the user."""
     start, end = run_usage.month_bounds()
-    runs = (await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user.id, start, end))).all()
+    runs = await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user.id, start, end))
     spent = run_usage.total_usage(list(runs))["cost_usd"]
-    turns = (
-        await ctx.session.scalars(
-            select(AssistantTurnRow.usage_json).where(
-                AssistantTurnRow.user_id == ctx.user.id,
-                AssistantTurnRow.created_at >= start.replace(tzinfo=None),
-                AssistantTurnRow.created_at < end.replace(tzinfo=None),
-            )
-        )
-    ).all()
-    spent += sum(run_usage.usage_of(blob)["cost_usd"] for blob in turns)
+    spent += await run_usage.assistant_spend_of(ctx.session, ctx.user.id, start, end)
     budget = (
         ctx.user.monthly_budget_usd
         if ctx.user.monthly_budget_usd is not None

@@ -15,7 +15,7 @@ from __future__ import annotations
 import asyncio
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 import structlog
@@ -58,6 +58,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.settings import RunSettings
@@ -253,16 +254,6 @@ class AssistantOutcome:
     arrived: tuple[MessageRow, ...] = ()
 
 
-class Watcher(Protocol):
-    """What the assistant tells, and asks, of the run that it works in while it works."""
-
-    async def called(self, tool: str, subject: str | None) -> None:
-        """A tool was called, on what `subject` names: the run shows it at once."""
-
-    async def arrived(self) -> list[MessageRow]:
-        """The messages that came into the run since the last time, now taken in."""
-
-
 async def _finish(
     session: AsyncSession, project: ProjectRow, decision: AssistantDecision | None
 ) -> AssistantDecision:
@@ -385,11 +376,12 @@ async def decide(  # noqa: PLR0914 - older than the rule
     try:
         while len(context.reads.calls) < reads_allowed:
             await _take_arrivals(watcher, messages, arrivals)
-            step = AssistantStep.model_validate(
-                await _answered(AssistantStep, model, messages, handler)
-            )
+            raw = await _answered(AssistantStep, model, messages, handler)
+            await _tell_usage(watcher, work)
+            step = AssistantStep.model_validate(raw)
             if not step.tool_calls:
                 answer = await _with_words(step.answer, model, messages, handler)
+                await _tell_usage(watcher, work)
                 return _outcome(await _finish(session, project, answer), work)
             # The calls of a step are independent, so one call of the model asked for all of them;
             # they run one after another on the session, and only the ones the limit still allows.
@@ -404,10 +396,11 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
             messages.append(("human", "\n".join(results)))
         await _take_arrivals(watcher, messages, arrivals)
-        last = AssistantDecision.model_validate(
-            await _answered(AssistantDecision, model, messages, handler)
-        )
+        raw = await _answered(AssistantDecision, model, messages, handler)
+        await _tell_usage(watcher, work)
+        last = AssistantDecision.model_validate(raw)
         final = await _with_words(last, model, messages, handler)
+        await _tell_usage(watcher, work)
     except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
         logger.warning(
             "assistant decision failed; the message goes to the workflow",
@@ -428,9 +421,18 @@ class _Work:
     arrivals: list[MessageRow] = field(default_factory=list)
 
 
-def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
+def _usage_of(work: _Work) -> Usage:
     elapsed_ms = int((time.monotonic() - work.started) * 1000)
-    usage = work.handler.usage(work.model_id, elapsed_ms) if work.model_id else zero_usage()
+    return work.handler.usage(work.model_id, elapsed_ms) if work.model_id else zero_usage()
+
+
+async def _tell_usage(watcher: Watcher | None, work: _Work) -> None:
+    if watcher is not None:
+        await watcher.spent(work.model_id, _usage_of(work))
+
+
+def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
+    usage = _usage_of(work)
     return AssistantOutcome(
         decision=decision,
         model_id=work.model_id,
