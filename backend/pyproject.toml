@@ -223,6 +223,7 @@ module = [
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
     "khoailanggraph.platform.origin",
+    "khoailanggraph.tools.academic",
     "khoailanggraph.tools.research",
 ]
 disallow_any_explicit = false

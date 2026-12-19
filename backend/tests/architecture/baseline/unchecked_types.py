@@ -53,5 +53,6 @@ LOOSE_TYPES: dict[str, int] = {
     "llm.usage": 3,
     "platform.db": 2,
     "platform.origin": 2,
-    "tools.research": 34,
+    "tools.academic": 7,
+    "tools.research": 27,
 }
