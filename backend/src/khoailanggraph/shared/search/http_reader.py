@@ -10,8 +10,10 @@ not tried again. No retry starts when its wait would pass the deadline.
 
 from __future__ import annotations
 
+import json
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
@@ -19,7 +21,7 @@ from typing import TYPE_CHECKING
 from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_random_exponential
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from datetime import timedelta
 
     from tenacity import RetryCallState
@@ -60,6 +62,32 @@ class HttpReader:
     # What a request gets even when it starts closer to its deadline.
     min_timeout: timedelta
     sleep: Callable[[float], None] = time.sleep
+
+    def get(
+        self,
+        url: str,
+        params: Mapping[str, str | int] | None = None,
+        *,
+        user_agent: str,
+        deadline: float | None = None,
+        limit: int | None = None,
+    ) -> bytes:
+        """The body of the answer to a GET of `url` with `params` as its query string."""
+        address = f"{url}?{urllib.parse.urlencode(params)}" if params else url
+        request = urllib.request.Request(address, headers={"User-Agent": user_agent})  # noqa: S310 - read checks the scheme
+        return self.read(request, deadline=deadline, limit=limit)
+
+    def post_json(
+        self, url: str, body: Mapping[str, object], *, deadline: float | None = None
+    ) -> bytes:
+        """The body of the answer to a POST of `body` as JSON."""
+        request = urllib.request.Request(  # noqa: S310 - read checks the scheme
+            url,
+            data=json.dumps(body).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        return self.read(request, deadline=deadline)
 
     def read(
         self,
