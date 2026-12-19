@@ -68,9 +68,11 @@ class WebPageReader:
     max_bytes: int
     max_chars: int
 
-    def read_page(self, hit: SearchHit) -> str:
+    def read_page(self, hit: SearchHit, deadline: float | None) -> str:
         """The readable text of the page."""
-        body = self.reader.get(hit["url"], user_agent=_BROWSER, limit=self.max_bytes)
+        body = self.reader.get(
+            hit["url"], user_agent=_BROWSER, deadline=deadline, limit=self.max_bytes
+        )
         return page_text(body.decode("utf-8", errors="replace"), self.max_chars)
 
 

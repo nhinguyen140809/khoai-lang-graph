@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import time
+from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.search.contract import SearchResult
 from khoailanggraph.shared.search.engine_search import REQUEST_FAILURES
 from khoailanggraph.shared.search.hits import filter_by_domain
 
@@ -31,13 +33,78 @@ class DomainFilterDecorator:
         options: SearchOptions | None = None,
         *,
         deadline: float | None = None,
-    ) -> list[SearchHit]:
+    ) -> SearchResult:
         """The hits of the inner search from the domains that the options allow."""
-        hits = self.inner.search(queries, options, deadline=deadline)
+        result = self.inner.search(queries, options, deadline=deadline)
         wanted = options or {}
-        return filter_by_domain(
-            hits, wanted.get("allowed_domains", ()), wanted.get("blocked_domains", ())
+        kept = filter_by_domain(
+            result.hits, wanted.get("allowed_domains", ()), wanted.get("blocked_domains", ())
         )
+        return replace(result, hits=kept)
+
+
+@dataclass(frozen=True)
+class SitesDecorator:
+    """Searches only the sites that the caller prefers, or else the suggested ones. It is meant to
+    run next to a search of the whole web, so that a site is a hint and never a limit."""
+
+    inner: DocumentSearch
+    suggested: Sequence[str] = ()
+
+    def search(
+        self,
+        queries: Sequence[str],
+        options: SearchOptions | None = None,
+        *,
+        deadline: float | None = None,
+    ) -> SearchResult:
+        """The hits of those sites; nothing is asked when there is no site."""
+        wanted: SearchOptions = {**(options or {})}
+        sites = wanted.pop("preferred_domains", ()) or self.suggested
+        if not sites:
+            return SearchResult([])
+        return self.inner.search(queries, {**wanted, "allowed_domains": sites}, deadline=deadline)
+
+
+@dataclass(frozen=True)
+class FixedOptionsDecorator:
+    """Searches with some options that the caller does not choose."""
+
+    inner: DocumentSearch
+    fixed: SearchOptions
+
+    def search(
+        self,
+        queries: Sequence[str],
+        options: SearchOptions | None = None,
+        *,
+        deadline: float | None = None,
+    ) -> SearchResult:
+        """The hits of the inner search with these options over those of the caller."""
+        wanted: SearchOptions = {**(options or {}), **self.fixed}
+        return self.inner.search(queries, wanted, deadline=deadline)
+
+
+@dataclass(frozen=True)
+class QueryWordsDecorator:
+    """Adds the words that a kind of document usually carries to each query without any of them."""
+
+    inner: DocumentSearch
+    words: str
+
+    def search(
+        self,
+        queries: Sequence[str],
+        options: SearchOptions | None = None,
+        *,
+        deadline: float | None = None,
+    ) -> SearchResult:
+        """The hits for the longer queries."""
+        return self.inner.search([*map(self._aimed, queries)], options, deadline=deadline)
+
+    def _aimed(self, query: str) -> str:
+        said = set(query.lower().split())
+        return f"{query} {self.words}" if said.isdisjoint(self.words.split()) else query
 
 
 @dataclass(frozen=True)
@@ -56,16 +123,19 @@ class PageTextDecorator:
         options: SearchOptions | None = None,
         *,
         deadline: float | None = None,
-    ) -> list[SearchHit]:
+    ) -> SearchResult:
         """The hits of the inner search. A page that cannot be read leaves its hit as it is."""
-        hits = self.inner.search(queries, options, deadline=deadline)
-        return [*map(self._with_page_text, hits[: self.max_pages]), *hits[self.max_pages :]]
+        result = self.inner.search(queries, options, deadline=deadline)
+        read = [self._with_page_text(hit, deadline) for hit in result.hits[: self.max_pages]]
+        return replace(result, hits=[*read, *result.hits[self.max_pages :]])
 
-    def _with_page_text(self, hit: SearchHit) -> SearchHit:
+    def _with_page_text(self, hit: SearchHit, deadline: float | None) -> SearchHit:
         if self.enough_chars is not None and len(hit["text"]) >= self.enough_chars:
             return hit
+        if deadline is not None and time.monotonic() >= deadline:
+            return hit
         try:
-            text = self.pages.read_page(hit)
+            text = self.pages.read_page(hit, deadline)
         except REQUEST_FAILURES:
             return hit
         return {**hit, "text": text or hit["text"]}

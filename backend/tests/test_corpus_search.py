@@ -16,6 +16,9 @@ from khoailanggraph.agents.requirements_engineering.corpus_search import (
     note_of,
     run_search_loop,
 )
+from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.tools.document_kinds import KINDS
+from support.search import ScriptedSearch, hit
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit
@@ -53,24 +56,20 @@ def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
         "query",
         "note",
         "source_type",
-        "allowed_domains",
+        "preferred_domains",
         "blocked_domains",
-        "news",
-        "max_results",
     }
     assert "forum_thread" in str(schema["properties"]["source_type"])
 
 
-def test_the_agent_is_told_to_name_the_places_where_people_talk() -> None:
-    """A plain query returns pages that organizations wrote about themselves, so the task and the
-    tool both ask the agent to name sites in `allowed_domains` for the voices of people."""
-    assert "allowed_domains" in corpus_search.SEARCH_TASK
-    assert "reddit.com" in SEARCH_TOOL_DESCRIPTION
-    assert "allowed_domains" in SearchWeb.model_json_schema()["properties"]
+def test_every_kind_of_the_definition_has_a_place_to_search() -> None:
+    kinds = {entry["key"] for entry in workflow_definition.value_lists()["source_type"]}
+
+    assert kinds - {"other"} == set(KINDS)
 
 
 def test_a_call_that_breaks_the_schema_is_refused() -> None:
-    for args in ({"query": "ab"}, {"query": "valid words", "max_results": 50}):
+    for args in ({"query": "ab"}, {"query": "valid words", "source_type": "rumor"}):
         try:
             SearchWeb.model_validate(args)
         except ValidationError:
@@ -81,9 +80,9 @@ def test_a_call_that_breaks_the_schema_is_refused() -> None:
 def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() -> None:
     searches: list[tuple[Any, ...]] = []
 
-    def search(*args: Any) -> list[SearchHit]:
+    def search(*args: Any) -> SearchResult:
         searches.append(args)
-        return [PAGE]
+        return SearchResult([PAGE])
 
     chat = Script(
         AIMessage(content="", tool_calls=[_call("1", query="students room complaints")]),
@@ -94,7 +93,6 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
                     "2",
                     query="staff survey",
                     source_type="survey",
-                    news=True,
                     note="Checking what the librarians say about the load.",
                 )
             ],
@@ -115,33 +113,67 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
         },
     ]
     assert searches[0] == (["students room complaints"],)
-    assert searches[1] == (["staff survey"], {"news": True})
+    assert searches[1] == (["staff survey"], {"route": "survey"})
     assert pages[0].get("searched_as") is None
     assert chat.seen == [0, 2, 4]
 
 
-def test_a_kind_marks_the_pages_it_found_and_adds_its_words() -> None:
+def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
     chat = Script(
         AIMessage(
-            content="", tool_calls=[_call("1", query="room booking", source_type="forum_thread")]
+            content="",
+            tool_calls=[
+                _call(
+                    "1",
+                    query="room booking",
+                    source_type="forum_thread",
+                    preferred_domains=["quora.com"],
+                )
+            ],
         ),
         AIMessage(content="Done."),
     )
-    queries: list[str] = []
+    search = ScriptedSearch([PAGE])
 
-    def search(batch: list[str], *_: Any) -> list[SearchHit]:
-        queries.extend(batch)
-        return [PAGE]
+    pages = run_search_loop(chat, search.search, [])
 
-    pages = run_search_loop(chat, search, [])
-
-    assert queries == ["room booking forum discussion"]
+    assert search.asked == [
+        (["room booking"], {"route": "forum_thread", "preferred_domains": ["quora.com"]})
+    ]
     assert pages[0]["searched_as"] == "forum_thread"
 
 
+def _told(search: ScriptedSearch) -> str:
+    """What the agent reads after one search."""
+    messages: list[Any] = []
+    chat = Script(AIMessage(content="", tool_calls=[_call("1", query="rooms")]), AIMessage(""))
+    run_search_loop(chat, search.search, messages)
+    return str(messages[-1].content)
+
+
+def test_the_agent_reads_which_sources_did_not_answer() -> None:
+    text = _told(ScriptedSearch([PAGE], failed=("Tavily",)))
+
+    assert "did not answer: Tavily" in text
+    assert "https://a.test/1" in text
+
+
+def test_the_agent_reads_what_to_do_when_nothing_was_found() -> None:
+    text = _told(ScriptedSearch())
+
+    assert "Try other words" in text
+    assert "did not answer" not in text
+
+
+def test_the_agent_reads_that_more_pages_were_found_than_it_is_shown() -> None:
+    pages = [hit(f"https://a.test/{number}") for number in range(9)]
+
+    assert "The first 8 are shown" in _told(ScriptedSearch(pages))
+
+
 def test_the_agent_gets_the_error_of_a_bad_call_and_the_loop_is_bounded() -> None:
-    def search(*_: Any) -> list[SearchHit]:
-        return []
+    def search(*_: Any) -> SearchResult:
+        return SearchResult([])
 
     chat = Script(
         *[
@@ -163,5 +195,5 @@ def test_the_search_note_names_a_tool_that_the_definition_lists() -> None:
 
 
 def test_the_description_of_the_tool_is_read_from_its_file() -> None:
-    assert SEARCH_TOOL_DESCRIPTION.startswith("Search the web and academic papers")
+    assert SEARCH_TOOL_DESCRIPTION.startswith("Search the web, academic papers")
     assert SEARCH_TOOL_DESCRIPTION.endswith("You have at most six rounds.")

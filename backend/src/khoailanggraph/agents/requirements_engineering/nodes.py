@@ -957,7 +957,7 @@ def corpus_builder_node(
     if not found:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
-        found = [dict(hit) for hit in search(queries)]
+        found = [dict(hit) for hit in search(queries).hits]
     hits = [*uploaded, *found]
     known_urls = {str(hit.get("url", "")) for hit in hits}
     hits_lines = "\n".join(json.dumps(hit, ensure_ascii=False) for hit in hits) or "(no hits)"

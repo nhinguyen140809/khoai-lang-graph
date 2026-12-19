@@ -6,6 +6,8 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.search.contract import SearchResult
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -24,23 +26,23 @@ def urls(hits: Sequence[SearchHit]) -> list[str]:
 
 @dataclass
 class ScriptedSearch:
-    """Answers every search with the same hits, or fails, after some seconds."""
+    """Answers every search with the same hits, after some seconds."""
 
     hits: Sequence[SearchHit] = ()
-    failure: Exception | None = None
+    failed: tuple[str, ...] = ()
     takes: float = 0.0
     deadlines: list[float | None] = field(default_factory=list)
+    asked: list[tuple[list[str], SearchOptions]] = field(default_factory=list)
 
     def search(
         self,
-        _queries: Sequence[str],
-        _options: SearchOptions | None = None,
+        queries: Sequence[str],
+        options: SearchOptions | None = None,
         *,
         deadline: float | None = None,
-    ) -> list[SearchHit]:
+    ) -> SearchResult:
         """The scripted hits."""
         self.deadlines.append(deadline)
+        self.asked.append((list(queries), options or {}))
         time.sleep(self.takes)
-        if self.failure:
-            raise self.failure
-        return list(self.hits)
+        return SearchResult(list(self.hits), self.failed)

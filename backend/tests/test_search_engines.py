@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import urllib.parse
+import urllib.request
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
@@ -15,7 +17,9 @@ from khoailanggraph.shared.search.engines.duckduckgo import (
     WebPageReader,
     results_of,
 )
+from khoailanggraph.shared.search.engines.hacker_news import HackerNewsSearchEngine
 from khoailanggraph.shared.search.engines.openalex import OpenAlexSearchEngine
+from khoailanggraph.shared.search.engines.stack_exchange import StackExchangeSearchEngine
 from khoailanggraph.shared.search.engines.tavily import TavilySearchEngine
 from khoailanggraph.shared.search.engines.wikipedia import (
     WikipediaPageReader,
@@ -24,8 +28,6 @@ from khoailanggraph.shared.search.engines.wikipedia import (
 from khoailanggraph.shared.search.http_reader import HttpReader
 
 if TYPE_CHECKING:
-    import urllib.request
-
     from khoailanggraph.shared.search.contract import SearchEngine, SearchHit, SearchOptions
 
 AGENT = "a test"
@@ -170,6 +172,61 @@ ENGINES: list[tuple[SearchEngine, SearchHit]] = [
             text="Interviews with users.",
         ),
     ),
+    (
+        StackExchangeSearchEngine(
+            CannedReader(
+                {
+                    "items": [
+                        {
+                            "question_id": 7,
+                            "answer_id": 8,
+                            "title": "Room &amp; desk",
+                            "body": "We <span class=highlight>book</span> by mail.",
+                            "creation_date": 1600000000,
+                        }
+                    ]
+                }
+            ),
+            AGENT,
+            "ux",
+            3,
+            max_chars=100,
+        ),
+        _hit(
+            title="Room & desk",
+            url="https://ux.stackexchange.com/a/8",
+            publisher="ux.stackexchange.com",
+            year="2020",
+            text="We book by mail.",
+        ),
+    ),
+    (
+        HackerNewsSearchEngine(
+            CannedReader(
+                {
+                    "hits": [
+                        {"objectID": "1", "title": "Only a link"},
+                        {
+                            "objectID": "2",
+                            "story_title": "Room signs",
+                            "comment_text": "<p>Nobody books here.",
+                            "created_at": "2019-01-02T00:00:00Z",
+                        },
+                    ]
+                }
+            ),
+            AGENT,
+            3,
+            max_chars=100,
+        ),
+        _hit(
+            title="Room signs",
+            url="https://news.ycombinator.com/item?id=2",
+            publisher="news.ycombinator.com",
+            year="2019",
+            text="Nobody books here.",
+        ),
+    ),
 ]
 
 
@@ -189,6 +246,8 @@ def test_an_engine_gives_the_documents_of_its_answer(
         WikipediaSearchEngine(CannedReader(b"not json"), AGENT, 5),
         OpenAlexSearchEngine(CannedReader(b"not json"), AGENT, 5, 100),
         ArxivSearchEngine(CannedReader(b"not xml"), AGENT, 5, 100),
+        StackExchangeSearchEngine(CannedReader(b"not json"), AGENT, "ux", 3, 100),
+        HackerNewsSearchEngine(CannedReader(b"not json"), AGENT, 3, 100),
     ],
     ids=lambda engine: type(engine).__name__,
 )
@@ -204,7 +263,6 @@ def test_tavily_takes_every_option_of_a_search() -> None:
         "allowed_domains": ["reddit.com"],
         "blocked_domains": ["a.test"],
         "news": True,
-        "max_results": 3,
     }
 
     engine.find("q", {}, None)
@@ -215,13 +273,34 @@ def test_tavily_takes_every_option_of_a_search() -> None:
     assert not {"include_domains", "exclude_domains", "topic"} & set(plain)
     assert aimed["include_domains"] == ["reddit.com"]
     assert aimed["exclude_domains"] == ["a.test"]
-    assert (aimed["topic"], aimed["max_results"]) == ("news", 3)
+    assert aimed["topic"] == "news"
+
+
+def test_arxiv_is_asked_for_papers_of_its_categories_only() -> None:
+    reader = CannedReader(FEED)
+
+    ArxivSearchEngine(reader, AGENT, 5, 100, ["cs.HC", "cs.SE"]).find("room booking", {}, None)
+
+    asked = urllib.parse.parse_qs(urllib.parse.urlparse(reader.requests[0].full_url).query)
+    assert asked["search_query"] == ["all:room AND all:booking AND (cat:cs.HC OR cat:cs.SE)"]
+
+
+def test_stack_exchange_is_left_alone_for_as_long_as_it_asks() -> None:
+    reader = CannedReader({"items": [], "backoff": 10})
+    engine = StackExchangeSearchEngine(reader, AGENT, "ux", 3, 100)
+    engine.find("q", {}, None)
+
+    with pytest.raises(ConnectionRefusedError):
+        engine.find("q", {}, None)
+    assert len(reader.requests) == 1
 
 
 def test_a_key_is_not_shown_with_its_engine() -> None:
     reader = CannedReader(b"")
 
     assert "secret" not in repr(TavilySearchEngine(reader, "secret", 5))
+    exchange = StackExchangeSearchEngine(reader, AGENT, "ux", 3, 100, api_key="secret")
+    assert "secret" not in repr(exchange)
     assert "secret" not in repr(OpenAlexSearchEngine(reader, AGENT, 5, 100, api_key="secret"))
 
 
@@ -240,7 +319,9 @@ def test_duckduckgo_leaves_out_its_ads_and_its_own_pages() -> None:
 def test_a_page_is_downloaded_up_to_a_size_and_cut_at_a_length() -> None:
     reader = CannedReader(b"<p>Commuters report circling lots.</p>")
 
-    text = WebPageReader(reader, max_bytes=1000, max_chars=9).read_page(_hit(url="https://a.test"))
+    text = WebPageReader(reader, max_bytes=1000, max_chars=9).read_page(
+        _hit(url="https://a.test"), None
+    )
 
     assert text == "Commuters"
     assert reader.limits == [1000]
@@ -249,7 +330,7 @@ def test_a_page_is_downloaded_up_to_a_size_and_cut_at_a_length() -> None:
 def test_the_text_of_a_wikipedia_page_is_its_extract() -> None:
     reader = CannedReader({"query": {"pages": {"1": {}, "2": {"extract": "A  mentor\nhelps."}}}})
 
-    assert WikipediaPageReader(reader, AGENT, 100).read_page(_hit(title="Mentor")) == (
+    assert WikipediaPageReader(reader, AGENT, 100).read_page(_hit(title="Mentor"), None) == (
         "A mentor helps."
     )
 

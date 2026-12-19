@@ -1,0 +1,164 @@
+[
+  {
+    "key": "study_rooms",
+    "idea": "Booking study rooms at a university library",
+    "query": "students booking study rooms in a university library",
+    "source_type": "forum_thread"
+  },
+  {
+    "key": "peer_mentoring",
+    "idea": "Matching students with peer mentors",
+    "query": "first year students and their peer mentors",
+    "source_type": "study"
+  },
+  {
+    "key": "food_waste",
+    "idea": "Sharing leftover food between neighbours",
+    "query": "neighbours sharing leftover food with an app",
+    "source_type": "survey"
+  },
+  {
+    "key": "clinic_queue",
+    "idea": "Booking and waiting at a small clinic",
+    "query": "patients waiting at a small clinic",
+    "source_type": "complaint_log"
+  },
+  {
+    "key": "elder_care",
+    "idea": "Helping families coordinate care for an older parent",
+    "query": "siblings sharing the care of an older parent",
+    "source_type": "interview"
+  },
+  {
+    "key": "bike_sharing",
+    "idea": "Renting bicycles in a city",
+    "query": "people renting a shared city bike",
+    "source_type": "complaint_log"
+  },
+  {
+    "key": "remote_standup",
+    "idea": "Daily status updates of a remote team",
+    "query": "daily standup meetings in a remote team",
+    "source_type": "forum_thread"
+  },
+  {
+    "key": "school_bus",
+    "idea": "Telling parents where the school bus is",
+    "query": "parents following the school bus of their child",
+    "source_type": "news"
+  },
+  {
+    "key": "thesis_supervision",
+    "idea": "Keeping track of thesis supervision",
+    "query": "students and their thesis supervisor between meetings",
+    "source_type": "forum_thread"
+  },
+  {
+    "key": "pet_adoption",
+    "idea": "Adopting pets from a shelter",
+    "query": "people adopting a pet from a shelter",
+    "source_type": "survey"
+  },
+  {
+    "key": "expense_splitting",
+    "idea": "Splitting costs between flatmates",
+    "query": "roommates splitting bills and rent",
+    "source_type": "forum_thread"
+  },
+  {
+    "key": "language_exchange",
+    "idea": "Finding partners to practise a language",
+    "query": "learners talking with a language exchange partner online",
+    "source_type": "study"
+  },
+  {
+    "key": "volunteer_shifts",
+    "idea": "Planning the shifts of volunteers",
+    "query": "volunteers and coordinators planning shifts",
+    "source_type": "interview"
+  },
+  {
+    "key": "parking",
+    "idea": "Finding a parking place on a campus",
+    "query": "students parking on campus",
+    "source_type": "complaint_log"
+  },
+  {
+    "key": "medication",
+    "idea": "Remembering to take medication",
+    "query": "older patients taking their medication every day",
+    "source_type": "study"
+  },
+  {
+    "key": "farm_market",
+    "idea": "Selling farm products to people nearby",
+    "query": "small farmers selling directly to consumers",
+    "source_type": "survey"
+  },
+  {
+    "key": "code_review",
+    "idea": "Reviewing code in a small company",
+    "query": "developers receiving code review comments",
+    "source_type": "study"
+  },
+  {
+    "key": "meeting_rooms",
+    "idea": "Booking meeting rooms in an office",
+    "query": "office workers using shared meeting rooms",
+    "source_type": "complaint_log"
+  },
+  {
+    "key": "museum_guide",
+    "idea": "Guiding visitors through a museum",
+    "query": "museum visitors using a mobile guide",
+    "source_type": "study"
+  },
+  {
+    "key": "exam_schedule",
+    "idea": "Planning exams without conflicts",
+    "query": "students and their exam timetable",
+    "source_type": "news"
+  },
+  {
+    "key": "cham_soc_cha_me",
+    "idea": "Phối hợp chăm sóc cha mẹ lớn tuổi sống xa con cái",
+    "query": "con cái đi làm xa chăm sóc cha mẹ già ở quê",
+    "source_type": "forum_thread"
+  },
+  {
+    "key": "dat_lich_kham",
+    "idea": "Đặt lịch khám ở bệnh viện công",
+    "query": "người bệnh đi khám ở bệnh viện công",
+    "source_type": "complaint_log"
+  },
+  {
+    "key": "phong_tro",
+    "idea": "Tìm phòng trọ cho sinh viên",
+    "query": "sinh viên tìm phòng trọ",
+    "source_type": "news"
+  },
+  {
+    "key": "nong_san",
+    "idea": "Bán nông sản trực tiếp từ nông dân",
+    "query": "nông dân tự bán nông sản trên mạng",
+    "source_type": "study"
+  },
+  {
+    "key": "organ_tuning",
+    "idea": "A logbook for church organ tuners",
+    "query": "church organ tuners keeping records of their work",
+    "source_type": "interview"
+  },
+  {
+    "key": "beekeeping",
+    "idea": "Hive inspection notes for hobby beekeepers",
+    "query": "hobby beekeepers writing down hive inspections",
+    "source_type": "forum_thread"
+  },
+  {
+    "key": "sign_language",
+    "idea": "Booking a sign language interpreter for a doctor visit",
+    "query": "deaf patients arranging a sign language interpreter",
+    "source_type": "study"
+  }
+]

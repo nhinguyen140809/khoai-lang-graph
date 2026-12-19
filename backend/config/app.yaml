@@ -36,7 +36,7 @@ research:
     tavily:
       timeout: 30s  # TAVILY_TIMEOUT
       results_per_query: 8  # TAVILY_RESULTS_PER_QUERY
-    # Used without that key: Wikipedia, or DuckDuckGo when Wikipedia finds nothing.
+    # Used without that key or when Tavily fails: DuckDuckGo, then Wikipedia.
     keyless:
       timeout: 15s  # KEYLESS_TIMEOUT
       # The text of a page is cut at this length.
@@ -64,18 +64,30 @@ research:
     max_abstract_chars: 3000  # ACADEMIC_MAX_ABSTRACT_CHARS
     # arXiv asks for at least 3s between two requests; do not go below it.
     arxiv_query_delay: 3s  # ARXIV_QUERY_DELAY
-  # One search may take `runs.tool_timeout`. The web and the academic part run side by side in it.
+    # Human-computer interaction, software engineering, computers and society, digital libraries.
+    arxiv_categories: [cs.HC, cs.SE, cs.CY, cs.DL]  # ARXIV_CATEGORIES
+  # Posts of people on Stack Exchange and Hacker News.
+  community_search:
+    enabled: true  # COMMUNITY_SEARCH_ENABLED
+    timeout: 10s  # COMMUNITY_TIMEOUT
+    # Of each site.
+    results_per_query: 3  # COMMUNITY_RESULTS_PER_QUERY
+    max_post_chars: 3000  # COMMUNITY_MAX_POST_CHARS
+    # Each site costs one to three requests a search; without a key, 300 a day are free.
+    stack_exchange_sites: [softwarerecs, ux, academia, workplace]  # STACK_EXCHANGE_SITES
+  # One search may take `runs.tool_timeout`. The web and the specialist sources (papers and
+  # communities) run side by side in it.
   time_budget:
-    # After this part of the time, from 0 to 1, the academic part starts no new request.
-    academic_ratio: 0.55  # RESEARCH_ACADEMIC_RATIO
+    # After this part of the time, from 0 to 1, the specialist sources start no new request.
+    specialist_ratio: 0.55  # RESEARCH_SPECIALIST_RATIO
     # What each part gets even when `runs.tool_timeout` is very short.
-    min_academic: 5s  # RESEARCH_MIN_ACADEMIC_TIME
+    min_specialist: 5s  # RESEARCH_MIN_SPECIALIST_TIME
     min_web: 1s  # RESEARCH_MIN_WEB_TIME
-    # The web part ends this long before the limit, to leave time to join the results.
+    # The search ends this long before the limit, to leave time to join the results.
     join_margin: 5s  # RESEARCH_JOIN_MARGIN
-    # The wait for the last academic request, on top of its own timeout.
+    # The wait for the answers of the last requests.
     last_request_margin: 2s  # RESEARCH_LAST_REQUEST_MARGIN
-    # An academic request sent just before the end of its part still gets this long to answer.
+    # A request sent just before the end of its time still gets this long to answer.
     min_request: 100ms  # RESEARCH_MIN_REQUEST_TIME
   # For every source: a request that timed out, lost its connection or got 429 or 5xx is sent again.
   retry:

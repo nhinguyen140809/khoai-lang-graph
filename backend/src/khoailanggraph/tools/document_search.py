@@ -1,78 +1,161 @@
-"""Builds the document search of a run from the settings: which sources, in which order, with which
-limits. A new source is an engine in `shared/search/engines`, added here to the part it belongs to.
+"""Builds the document search of a run from the settings: the sources of each group, with their
+limits, and one search for each kind of document.
+
+A new source is an engine in `shared/search/engines`, added here to the group it belongs to.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.search.combinations import FallbackSearch, MergedSearch, SearchPart
+from khoailanggraph.shared.search.combinations import (
+    FallbackSearch,
+    MergedSearch,
+    RoutedSearch,
+    SearchPart,
+)
+from khoailanggraph.shared.search.engine_decorators import (
+    ShorterQueryDecorator,
+    TitleMatchDecorator,
+)
 from khoailanggraph.shared.search.engine_search import EngineSearch
 from khoailanggraph.shared.search.engines.arxiv import ArxivSearchEngine
 from khoailanggraph.shared.search.engines.duckduckgo import DuckDuckGoSearchEngine, WebPageReader
+from khoailanggraph.shared.search.engines.hacker_news import HackerNewsSearchEngine
 from khoailanggraph.shared.search.engines.openalex import OpenAlexSearchEngine
+from khoailanggraph.shared.search.engines.stack_exchange import StackExchangeSearchEngine
 from khoailanggraph.shared.search.engines.tavily import TavilySearchEngine
 from khoailanggraph.shared.search.engines.wikipedia import (
     WikipediaPageReader,
     WikipediaSearchEngine,
 )
 from khoailanggraph.shared.search.http_reader import HttpReader
-from khoailanggraph.shared.search.search_decorators import DomainFilterDecorator, PageTextDecorator
+from khoailanggraph.shared.search.search_decorators import (
+    DomainFilterDecorator,
+    FixedOptionsDecorator,
+    PageTextDecorator,
+    QueryWordsDecorator,
+    SitesDecorator,
+)
+from khoailanggraph.tools.document_kinds import (
+    ANY_KIND,
+    KINDS,
+    SourceGroup,
+    WebHints,
+    language_of,
+)
 
 if TYPE_CHECKING:
-    from datetime import timedelta
+    from collections.abc import Mapping
 
     from khoailanggraph.settings import Settings
     from khoailanggraph.settings.research import ResearchSettings
-    from khoailanggraph.shared.search.contract import DocumentSearch
+    from khoailanggraph.shared.search.contract import DocumentSearch, SearchEngine
+    from khoailanggraph.tools.document_kinds import DocumentKind
 
 # How the application names itself to the sources that ask for it.
 USER_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
+# What is kept of a query that is too long for a source that wants every word in a document.
+SHORTER_QUERIES = (3, 2)
+# How many words of a query the title of a post or a preprint must have.
+WORDS_IN_TITLE = 2
 
 
 @dataclass(frozen=True)
 class SearchTime:
-    """How long each part of one search may take, counted from its start."""
+    """How long the groups of one search may take, counted from its start."""
 
+    # After this, the web search starts no new request.
     web: timedelta
-    # After this, the academic part starts no new request.
-    academic: timedelta
-    # After this, the search goes on without the academic part.
-    academic_end: timedelta
+    # After this, the papers and the communities start no new request.
+    specialist: timedelta
+    # The search goes on without a group that has not answered by then.
+    end: timedelta
 
 
 def make_document_search(settings: Settings) -> DocumentSearch:
-    """The web search, and next to it the academic one unless it is switched off.
-
-    The web search is Tavily when it has a key, and its failure fails the search: a run says that
-    its research failed instead of going on with less. Without a key, the sources that need none are
-    asked, and a source that fails counts as one that found nothing.
-    """
+    """One search that picks its sources by the kind of document. A source that fails is named in
+    the result, and the others still answer."""
     research = settings.research
-    reader = _reader_of(research)
-    web = _tavily(research, reader) if research.tavily_api_key else _keyless(research, reader)
-    if not research.academic_search_enabled:
-        return web
-    # A run refuses a call that outlasts its limit, so the parts work side by side within it.
+    # A run refuses a call that outlasts its limit, so the groups work side by side within it.
     time = search_time(settings.runs.tool_timeout, research)
-    papers = (
-        SearchPart(search, ask=time.academic, wait=time.academic_end)
-        for search in _academic(research, reader)
+    reader = _reader_of(research)
+    groups = {
+        SourceGroup.WEB: [SearchPart("web", _web(research, reader), time.web, time.end)],
+        SourceGroup.SITES: [SearchPart("sites", _sites(research, reader), time.web, time.end)],
+        SourceGroup.PAPERS: _side_by_side("papers", _papers(research, reader), time, research),
+        SourceGroup.COMMUNITIES: _side_by_side(
+            "communities", _communities(research, reader), time, research
+        ),
+    }
+    return RoutedSearch(
+        routes={key: _search_of(kind, groups) for key, kind in KINDS.items()},
+        default=_search_of(ANY_KIND, groups),
     )
-    return MergedSearch([SearchPart(web, wait=time.web, is_required=True), *papers])
 
 
 def search_time(call_limit: timedelta, research: ResearchSettings) -> SearchTime:
-    """Divide the time that a run gives one call of the search between its parts."""
-    academic = max(
-        call_limit * research.research_academic_ratio, research.research_min_academic_time
-    )
+    """Divide the time that a run gives one call of the search between its groups."""
+    end = max(call_limit - research.research_join_margin, research.research_min_web_time)
     return SearchTime(
-        web=max(call_limit - research.research_join_margin, research.research_min_web_time),
-        academic=academic,
-        academic_end=academic + research.academic_timeout + research.research_last_request_margin,
+        web=max(end - research.research_last_request_margin, research.research_min_web_time),
+        specialist=max(
+            call_limit * research.research_specialist_ratio, research.research_min_specialist_time
+        ),
+        end=end,
     )
+
+
+def _search_of(
+    kind: DocumentKind, groups: Mapping[SourceGroup, list[SearchPart]]
+) -> DocumentSearch:
+    """The search of one kind, with the hints of the language that the query is written in."""
+    return RoutedSearch(
+        routes={
+            language: _with_hints(kind, hints, groups) for language, hints in kind.hints.items()
+        },
+        default=_with_hints(kind, WebHints(), groups),
+        route_of=lambda queries, _options: language_of(" ".join(queries)),
+    )
+
+
+def _with_hints(
+    kind: DocumentKind, hints: WebHints, groups: Mapping[SourceGroup, list[SearchPart]]
+) -> DocumentSearch:
+    aimed = {
+        **groups,
+        SourceGroup.WEB: [
+            replace(part, search=_aimed(part.search, kind, hints))
+            for part in groups[SourceGroup.WEB]
+        ],
+        SourceGroup.SITES: [
+            replace(part, search=SitesDecorator(part.search, hints.sites))
+            for part in groups[SourceGroup.SITES]
+        ],
+    }
+    return MergedSearch([part for group in kind.groups for part in aimed[group]])
+
+
+def _aimed(web: DocumentSearch, kind: DocumentKind, hints: WebHints) -> DocumentSearch:
+    """The web search with the words of a kind of document, and for news only when it is news."""
+    aimed = FixedOptionsDecorator(web, {"news": True}) if kind.news else web
+    return QueryWordsDecorator(aimed, hints.words) if hints.words else aimed
+
+
+def _side_by_side(
+    name: str, searches: list[EngineSearch], time: SearchTime, research: ResearchSettings
+) -> list[SearchPart]:
+    """The sources of a group as one part, so that a group with many sources does not outweigh the
+    others; no part when the group is switched off."""
+    if not searches:
+        return []
+    wait = min(time.specialist + research.research_last_request_margin, time.end)
+    inside = MergedSearch(
+        [SearchPart(search.name, search, time.specialist, wait) for search in searches]
+    )
+    return [SearchPart(name, DomainFilterDecorator(inside), time.specialist, time.end)]
 
 
 def _reader_of(research: ResearchSettings) -> HttpReader:
@@ -86,55 +169,96 @@ def _reader_of(research: ResearchSettings) -> HttpReader:
     )
 
 
-def _tavily(research: ResearchSettings, reader: HttpReader) -> DocumentSearch:
+def _web(research: ResearchSettings, reader: HttpReader) -> DocumentSearch:
+    """Wikipedia comes last: it describes a topic, while the voices of people are on the pages that
+    the others find."""
+    searches = [*_web_searches(research, reader), _wikipedia(research, reader)]
+    return FallbackSearch(searches)
+
+
+def _sites(research: ResearchSettings, reader: HttpReader) -> DocumentSearch:
+    return FallbackSearch(_web_searches(research, reader))
+
+
+def _web_searches(research: ResearchSettings, reader: HttpReader) -> list[DocumentSearch]:
+    """Tavily when it has a key, then DuckDuckGo, which needs none."""
+    searches = [_duckduckgo(research, reader)]
+    if research.tavily_api_key:
+        searches.insert(0, _tavily(research, reader, research.tavily_api_key))
+    return searches
+
+
+def _tavily(research: ResearchSettings, reader: HttpReader, api_key: str) -> DocumentSearch:
     engine = TavilySearchEngine(
         reader=replace(reader, timeout=research.tavily_timeout),
-        api_key=research.tavily_api_key or "",
+        api_key=api_key,
         results_per_query=research.tavily_results_per_query,
     )
-    return DomainFilterDecorator(EngineSearch(engine))
+    return DomainFilterDecorator(EngineSearch("Tavily", engine))
 
 
-def _keyless(research: ResearchSettings, reader: HttpReader) -> DocumentSearch:
-    """Wikipedia first: its API is fast and steady, while DuckDuckGo slows down a caller that asks
-    often. The domains are filtered before the fallback, so that a search for a forum, which
-    Wikipedia cannot answer, reaches DuckDuckGo."""
-    wikipedia = EngineSearch(
-        WikipediaSearchEngine(reader, USER_AGENT, research.wikipedia_results_per_query),
-        pause=research.wikipedia_query_delay,
-        skips_failures=True,
-    )
-    duckduckgo = EngineSearch(
-        DuckDuckGoSearchEngine(reader), pause=research.duckduckgo_query_delay, skips_failures=True
-    )
-    max_chars = research.keyless_max_page_chars
-    return FallbackSearch(
-        [
-            PageTextDecorator(
-                DomainFilterDecorator(wikipedia),
-                pages=WikipediaPageReader(reader, USER_AGENT, max_chars),
-                max_pages=research.wikipedia_max_pages,
-            ),
-            PageTextDecorator(
-                DomainFilterDecorator(duckduckgo),
-                pages=WebPageReader(reader, research.duckduckgo_max_page_size, max_chars),
-                max_pages=research.duckduckgo_max_pages,
-                enough_chars=research.duckduckgo_min_snippet_chars,
-            ),
-        ]
+def _duckduckgo(research: ResearchSettings, reader: HttpReader) -> DocumentSearch:
+    engine = DuckDuckGoSearchEngine(reader)
+    return PageTextDecorator(
+        DomainFilterDecorator(
+            EngineSearch("DuckDuckGo", engine, pause=research.duckduckgo_query_delay)
+        ),
+        pages=WebPageReader(
+            reader, research.duckduckgo_max_page_size, research.keyless_max_page_chars
+        ),
+        max_pages=research.duckduckgo_max_pages,
+        enough_chars=research.duckduckgo_min_snippet_chars,
     )
 
 
-def _academic(research: ResearchSettings, reader: HttpReader) -> list[DocumentSearch]:
+def _wikipedia(research: ResearchSettings, reader: HttpReader) -> DocumentSearch:
+    engine = WikipediaSearchEngine(reader, USER_AGENT, research.wikipedia_results_per_query)
+    return PageTextDecorator(
+        DomainFilterDecorator(
+            EngineSearch("Wikipedia", engine, pause=research.wikipedia_query_delay)
+        ),
+        pages=WikipediaPageReader(reader, USER_AGENT, research.keyless_max_page_chars),
+        max_pages=research.wikipedia_max_pages,
+    )
+
+
+def _strict(engine: SearchEngine, pause: timedelta = timedelta(0)) -> SearchEngine:
+    """A source that wants every word of the query: it is asked again with fewer words, and then
+    only the titles that are still about the whole query count."""
+    return TitleMatchDecorator(
+        ShorterQueryDecorator(engine, SHORTER_QUERIES, pause), WORDS_IN_TITLE
+    )
+
+
+def _papers(research: ResearchSettings, reader: HttpReader) -> list[EngineSearch]:
+    if not research.academic_search_enabled:
+        return []
     reader = replace(reader, timeout=research.academic_timeout)
     results, max_chars = research.academic_results_per_query, research.academic_max_abstract_chars
     openalex = OpenAlexSearchEngine(
         reader, USER_AGENT, results, max_chars, api_key=research.openalex_api_key
     )
-    arxiv = ArxivSearchEngine(reader, USER_AGENT, results, max_chars)
+    pause = research.arxiv_query_delay
+    arxiv = ArxivSearchEngine(reader, USER_AGENT, results, max_chars, research.arxiv_categories)
     return [
-        DomainFilterDecorator(EngineSearch(openalex, skips_failures=True)),
-        DomainFilterDecorator(
-            EngineSearch(arxiv, pause=research.arxiv_query_delay, skips_failures=True)
-        ),
+        EngineSearch("OpenAlex", openalex),
+        EngineSearch("arXiv", _strict(arxiv, pause), pause=pause),
     ]
+
+
+def _communities(research: ResearchSettings, reader: HttpReader) -> list[EngineSearch]:
+    if not research.community_search_enabled:
+        return []
+    reader = replace(reader, timeout=research.community_timeout)
+    results, max_chars = research.community_results_per_query, research.community_max_post_chars
+    sites = {
+        f"Stack Exchange {site}": StackExchangeSearchEngine(
+            reader, USER_AGENT, site, results, max_chars, api_key=research.stack_exchange_api_key
+        )
+        for site in research.stack_exchange_sites
+    }
+    engines: dict[str, SearchEngine] = {
+        **sites,
+        "Hacker News": HackerNewsSearchEngine(reader, USER_AGENT, results, max_chars),
+    }
+    return [EngineSearch(name, _strict(engine)) for name, engine in engines.items()]

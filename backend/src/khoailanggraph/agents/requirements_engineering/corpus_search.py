@@ -19,31 +19,19 @@ from pydantic import BaseModel, Field, ValidationError, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.llm.note_stream import fit_note
-from khoailanggraph.shared.search.contract import SearchHit
+from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 # Searches for some queries, with the options of `SearchWeb` when there are any.
-Search = Callable[..., list[SearchHit]]
+Search = Callable[..., SearchResult]
 
 MAX_ROUNDS = 6
 MAX_CALLS_PER_ROUND = 3
 MAX_SEARCHES = 10
 SNIPPET_LENGTH = 300
 HITS_SHOWN_PER_SEARCH = 8
-
-# Words that real voices use for each kind of document. The search adds them to a query that does
-# not carry them yet, so that naming a kind steers the engine without the agent knowing its tricks.
-KIND_WORDS = {
-    "study": "study findings",
-    "survey": "survey results",
-    "interview": "interview",
-    "forum_thread": "forum discussion",
-    "complaint_log": "complaints reviews",
-    "news": "news",
-    "vendor": "product comparison",
-}
 
 SEARCH_TASK = """\
 You are collecting documents for a stakeholder study. The documents will be mined for what real
@@ -55,8 +43,9 @@ again with a different angle until the plan is covered. Cover each stakeholder t
 and look for documents of different kinds. The kinds are:
 {kinds}
 
-A plain query mostly returns what organizations wrote about themselves. To reach the voices of
-people, name the places where they talk in `allowed_domains`, such as a forum for a forum thread.
+Name the kind you want in `source_type`: it decides where the search looks. You do not know yet
+what these people think, so ask openly, let the pages teach you the words of the field, and look
+for views that do not fit the product idea as well.
 
 When you have enough, or when more searches would find nothing new, answer with one short
 sentence and no tool call. A later step chooses the documents to keep, so collect more than the
@@ -78,7 +67,7 @@ def _source_types() -> list[dict[str, Any]]:
 
 def _search_web_schema() -> type[BaseModel]:
     """The tool schema, with the kinds of document taken from the value list of the definition."""
-    keys = tuple(str(entry["key"]) for entry in _source_types()) or tuple(KIND_WORDS)
+    keys = tuple(str(entry["key"]) for entry in _source_types()) or ("other",)
     kind: Any = Literal[keys]
     return create_model(
         "SearchWeb",
@@ -88,8 +77,8 @@ def _search_web_schema() -> type[BaseModel]:
             Field(
                 min_length=3,
                 description=(
-                    "What to search for, written the way you would type it into a search engine: "
-                    "three to eight keywords naming the people and the situation, not a sentence."
+                    "What to search for, in your own words: an open description of the people or "
+                    "the situation, without the answer that you expect."
                 ),
             ),
         ),
@@ -111,19 +100,19 @@ def _search_web_schema() -> type[BaseModel]:
             Field(
                 default=None,
                 description=(
-                    "The kind of document you hope to find with this query. The search adds the "
-                    "words that such documents usually carry, and the result is marked with it."
+                    "The kind of document you hope to find. It decides which sources are asked, "
+                    "such as papers for a study and communities for a forum thread, and the result "
+                    "is marked with it. Leave empty to ask every source."
                 ),
             ),
         ),
-        allowed_domains=(
+        preferred_domains=(
             list[str],
             Field(
                 default_factory=list,
                 description=(
-                    "Only return pages from these domains, such as `reddit.com`. Name the places "
-                    "where the people of the plan talk, for a forum thread, a complaint record or "
-                    "news. Leave empty only to search the whole web."
+                    "Sites that you expect to hold the voices of these people, such as a student "
+                    "newspaper. They are searched next to the whole web, not instead of it."
                 ),
             ),
         ),
@@ -132,22 +121,6 @@ def _search_web_schema() -> type[BaseModel]:
             Field(
                 default_factory=list,
                 description="Never return pages from these domains. Leave empty for none.",
-            ),
-        ),
-        news=(
-            bool,
-            Field(
-                default=False,
-                description="True to look in news articles only, for recent events or reporting.",
-            ),
-        ),
-        max_results=(
-            int,
-            Field(
-                default=5,
-                ge=1,
-                le=10,
-                description="How many pages to return, from 1 to 10.",
             ),
         ),
     )
@@ -181,41 +154,38 @@ def task_messages(intent: str, plan: str, target: int) -> list[BaseMessage]:
     ]
 
 
-def _query_of(call: BaseModel) -> str:
-    """The query with the words of its kind, unless it already carries them."""
-    query = str(call.query)  # type: ignore[attr-defined]
-    kind = call.source_type  # type: ignore[attr-defined]
-    words = KIND_WORDS.get(str(kind), "") if kind else ""
-    if words and not any(word in query.lower() for word in words.split()):
-        query = f"{query} {words}"
-    return query
-
-
-def _options_of(call: BaseModel) -> dict[str, Any]:
+def _options_of(call: BaseModel) -> SearchOptions:
     """The options of a search that differ from the plain search."""
-    options: dict[str, Any] = {}
-    allowed = list(call.allowed_domains)  # type: ignore[attr-defined]
-    blocked = list(call.blocked_domains)  # type: ignore[attr-defined]
-    if allowed:
-        options["allowed_domains"] = allowed
-    if blocked:
+    given = call.model_dump(
+        include={"source_type", "preferred_domains", "blocked_domains"}, exclude_defaults=True
+    )
+    options: SearchOptions = {}
+    if kind := given.get("source_type"):
+        options["route"] = kind
+    if preferred := given.get("preferred_domains"):
+        options["preferred_domains"] = preferred
+    if blocked := given.get("blocked_domains"):
         options["blocked_domains"] = blocked
-    if call.news:  # type: ignore[attr-defined]
-        options["news"] = True
-    if call.max_results != 5:  # type: ignore[attr-defined]  # noqa: PLR2004 - older than the rule
-        options["max_results"] = call.max_results  # type: ignore[attr-defined]
     return options
 
 
-def _shown(hits: Sequence[Mapping[str, Any]]) -> str:
-    """What the agent reads of the hits of one search."""
-    if not hits:
-        return "No page matched. Try other words, another kind of document or another place."
-    lines = []
-    for index, hit in enumerate(hits[:HITS_SHOWN_PER_SEARCH], start=1):
-        text = " ".join(str(hit.get("text", "")).split())[:SNIPPET_LENGTH]
-        title, publisher, url = hit.get("title", ""), hit.get("publisher", ""), hit.get("url", "")
-        lines.append(f"[{index}] {title} | {publisher} | {url}\n    {text}")
+def _answer_text(result: SearchResult, fresh: Sequence[Mapping[str, Any]]) -> str:
+    """What the agent reads about one search: what is new, what did not answer, what to do next."""
+    lines = [f"{len(result.hits)} pages, {len(fresh)} new."]
+    if len(fresh) > HITS_SHOWN_PER_SEARCH:
+        lines[0] += f" The first {HITS_SHOWN_PER_SEARCH} are shown; all of them are kept."
+    if result.failed:
+        lines.append(
+            f"These sources did not answer: {', '.join(result.failed)}. That does not mean that "
+            "they have nothing on the topic."
+        )
+    if not result.hits:
+        lines.append("Try other words, or another kind of document.")
+    elif not fresh:
+        lines.append("You have seen all of them. Try another angle or another kind of document.")
+    for index, hit in enumerate(fresh[:HITS_SHOWN_PER_SEARCH], start=1):
+        text = " ".join(str(hit["text"]).split())[:SNIPPET_LENGTH]
+        lines.append(f"[{index}] {hit['title']} | {hit['publisher']} | {hit['url']}\n    {text}")
     return "\n".join(lines)
 
 
@@ -276,24 +246,20 @@ def _answer_call(
         parsed = SearchWeb.model_validate(call["args"])
     except ValidationError as exc:
         return f"The call was refused: {exc.errors()[0]['msg']}. Correct it and call again.", False
-    query = _query_of(parsed)
+    query = str(parsed.query)  # type: ignore[attr-defined]
     if on_search is not None:
-        on_search(note_of(parsed.note, str(parsed.query)))  # type: ignore[attr-defined]
+        on_search(note_of(parsed.note, query))  # type: ignore[attr-defined]
     options = _options_of(parsed)
-    hits = search([query], options) if options else search([query])
-    fresh = []
-    for hit in hits:
-        url = str(hit.get("url", ""))
-        if not url:
-            continue
-        if url not in found:
+    result = search([query], options) if options else search([query])
+    fresh: list[dict[str, Any]] = []
+    for hit in result.hits:
+        if hit["url"] not in found:
             marked: dict[str, Any] = dict(hit)
-            if parsed.source_type:  # type: ignore[attr-defined]
-                marked["searched_as"] = str(parsed.source_type)  # type: ignore[attr-defined]
-            found[url] = marked
+            if kind := options.get("route"):
+                marked["searched_as"] = kind
+            found[hit["url"]] = marked
             fresh.append(marked)
-    shown = _shown(fresh)
-    return f"{len(hits)} pages, {len(fresh)} new.\n{shown}", True
+    return _answer_text(result, fresh), True
 
 
 def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:

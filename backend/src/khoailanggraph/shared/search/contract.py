@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol, TypedDict
 
 if TYPE_CHECKING:
@@ -21,10 +22,22 @@ class SearchHit(TypedDict):
 class SearchOptions(TypedDict, total=False):
     """What a caller may ask of a search besides the queries; a source ignores what it cannot do."""
 
+    # Which route of a routed search to take.
+    route: str
+    # Sites that are worth a look of their own, next to the rest of the web.
+    preferred_domains: Sequence[str]
+    # Only pages of these sites.
     allowed_domains: Sequence[str]
     blocked_domains: Sequence[str]
     news: bool
-    max_results: int
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """What a search found, and the sources that did not answer it."""
+
+    hits: list[SearchHit]
+    failed: tuple[str, ...] = ()
 
 
 class DocumentSearch(Protocol):
@@ -36,9 +49,9 @@ class DocumentSearch(Protocol):
         options: SearchOptions | None = None,
         *,
         deadline: float | None = None,
-    ) -> list[SearchHit]:
-        """The documents found, each URL once. No request starts after the `deadline`, a
-        time.monotonic() value."""
+    ) -> SearchResult:
+        """The documents found, the best first and each URL once. No request starts after the
+        `deadline`, a time.monotonic() value."""
         ...
 
 
@@ -53,6 +66,6 @@ class SearchEngine(Protocol):
 class PageReader(Protocol):
     """Reads the text of the page behind a hit."""
 
-    def read_page(self, hit: SearchHit) -> str:
+    def read_page(self, hit: SearchHit, deadline: float | None) -> str:
         """The text of the page, empty when it has none."""
         ...
