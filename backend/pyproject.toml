@@ -295,6 +295,20 @@ ignore_imports = [
 # outside its place today; that part of a list only shrinks.
 
 [[tool.importlinter.contracts]]
+# The layers above leave the domain open to the platform.
+name = "The job worker knows nothing of what its jobs do"
+type = "forbidden"
+source_modules = ["khoailanggraph.platform.jobs"]
+forbidden_modules = [
+    "khoailanggraph.api",
+    "khoailanggraph.features",
+    "khoailanggraph.agents",
+    "khoailanggraph.llm",
+    "khoailanggraph.tools",
+    "khoailanggraph.domain",
+]
+
+[[tool.importlinter.contracts]]
 name = "Only the graph walker imports LangGraph"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
