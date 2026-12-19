@@ -39,7 +39,7 @@ def session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
     return session_factory_of(request.app)
 
 
-async def db_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
+async def db_session(request: Request) -> AsyncGenerator[AsyncSession]:
     """The request's DB session, committed-or-rolled-back on handler exit."""
     session = session_factory_of(request.app)()
     try:

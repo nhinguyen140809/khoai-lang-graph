@@ -13,7 +13,7 @@ import {
 const env = process.env as { NODE_ENV?: string }
 env.NODE_ENV ||= 'development'
 
-const uv = 'uv run --python 3.13 python'
+const uv = 'uv run python'
 
 /**
  * The tests of the pages against the real backend: it starts the backend on a database made from
