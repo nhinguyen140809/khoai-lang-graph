@@ -1537,6 +1537,13 @@ def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
     return [str(topic) for topic in topics]
 
 
+def _recent_messages(
+    config: RunnableConfig | Mapping[str, object], messages: list[ItemRecord]
+) -> list[ItemRecord]:
+    """The last messages of an interview, which is what a model reads of it."""
+    return messages[-int(_configurable(config)["max_interview_messages"]) :]
+
+
 def _ask_interviewer(
     state: REState,
     config: RunnableConfig | Mapping[str, Any],
@@ -1556,20 +1563,21 @@ def _ask_interviewer(
     if plan is not None:
         plan_lines = plan_lines_of(plan)
     data_items = plan_data_items(plan)
+    recent = _recent_messages(config, messages)
     turn: InterviewerTurnOutput = _invoke(
         "interviewer",
         config,
         interviewer_output_for(
             data_items,
             [str(topic) for topic in (plan or {}).get("topics", [])],
-            [str(message["key"]) for message in messages[-TRANSCRIPT_TAIL:]],
+            [str(message["key"]) for message in recent],
         ),
         {
             "output_language": _language(run_config),
             "plan": plan_lines,
             "coverage": coverage_lines(data_items, messages),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "transcript": "\n".join(transcript_lines(persona["key"], messages[-TRANSCRIPT_TAIL:]))
+            "transcript": "\n".join(transcript_lines(persona["key"], recent))
             or "(none yet; this is the opening turn)",
             "turn": str(int(state["interview_turn"]) + 1),
             "max_turns": str(run_config.parameters.max_turns),
@@ -1736,7 +1744,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915 - older than the rule
                         "role": _role_of(transcript, entry),
                         "content": entry["content"]["content"],
                     }
-                    for entry in messages[-TRANSCRIPT_TAIL:]
+                    for entry in _recent_messages(runnable_config, messages)
                 ],
                 "plan_topics": _plan_topics(sink, state),
                 "turn": turn_no,
@@ -2001,6 +2009,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         msg = f"no interviewer question to answer for persona {persona['key']}"
         raise ValueError(msg)
 
+    recent = _recent_messages(config or {}, messages)
     answer: PersonaAnswerOutput = _invoke(
         "persona_agent",
         config or {},
@@ -2010,8 +2019,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
             "knowledge": _persona_knowledge(state, sink, persona),
             "question": question,
-            "conversation": "\n".join(transcript_lines(persona["key"], messages[-TRANSCRIPT_TAIL:]))
-            or "(none)",
+            "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
     )
 
@@ -3223,14 +3231,6 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         updates["current_stage"] = "validation"
     _tell_user(sink, draft)
     return {**updates, "response_validator_status": final_status}
-
-
-# The gateway in front of the models expires single completions that take too
-# long (its proxy answers 504 at ~100s). Late interview turns resend the
-# transcript each turn, so prompts (and their generation time) grow linearly;
-# keeping only this tail bounds them: the conversational nodes answer coherently
-# from the recent lines, and no late turn can outgrow the ceiling.
-TRANSCRIPT_TAIL = 8
 
 
 # ---------------------------------------------------------------------------

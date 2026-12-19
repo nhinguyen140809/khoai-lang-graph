@@ -28,7 +28,7 @@ async def app() -> AsyncIterator[FastAPI]:
     settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{TEST_DB}",
         documents_dir=TEST_STORE,
-        max_upload_mb=1,
+        max_upload_size="1MB",
     )
     try:
         async with open_app(settings) as application:

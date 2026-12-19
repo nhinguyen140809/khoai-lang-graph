@@ -14,7 +14,7 @@ from khoailanggraph.platform.file_store import FileStore
 def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> DocumentUploads:
     """The uploads into the directory and up to the size of the settings."""
     storage = settings.storage
-    return DocumentUploads(db, FileStore(storage.documents_dir), storage.max_upload_mb)
+    return DocumentUploads(db, FileStore(storage.documents_dir), storage.max_upload_size)
 
 
 Uploads = Annotated[DocumentUploads, Depends(document_uploads)]

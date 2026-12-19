@@ -2,7 +2,8 @@
 # the code has no other default. Keys, addresses and what differs between deployments are not here:
 # they come from the environment (.env.example), and the models from models.yaml.
 #
-# A duration has its unit in the value: ms, s, m, h or d, also together as in 1m30s.
+# A duration has its unit in the value: ms, s, m, h or d, also together as in 1m30s. So has a size:
+# B, KB or MB, counted in thousands.
 #
 # The comment beside a value names the environment variable that overrides it. A key that is missing
 # or not known stops the start of the application.
@@ -32,13 +33,50 @@ llm:
 research:
   web_search:
     # Used when TAVILY_API_KEY is set.
-    tavily_timeout: 30s  # TAVILY_TIMEOUT
-    # Used without that key: DuckDuckGo, Wikipedia and the pages they find.
-    keyless_timeout: 15s  # KEYLESS_TIMEOUT
+    tavily:
+      timeout: 30s  # TAVILY_TIMEOUT
+      results_per_query: 8  # TAVILY_RESULTS_PER_QUERY
+    # Used without that key: Wikipedia, or DuckDuckGo when Wikipedia finds nothing.
+    keyless:
+      timeout: 15s  # KEYLESS_TIMEOUT
+      # The text of a page is cut at this length.
+      max_page_chars: 8000  # KEYLESS_MAX_PAGE_CHARS
+      wikipedia:
+        results_per_query: 6  # WIKIPEDIA_RESULTS_PER_QUERY
+        # The pause between two queries, so that the site goes on answering.
+        query_delay: 300ms  # WIKIPEDIA_QUERY_DELAY
+        # The first results of a search whose page is read; the others keep their snippet.
+        max_pages: 8  # WIKIPEDIA_MAX_PAGES
+      # It answers a query with one page of results, so their number is not set.
+      duckduckgo:
+        query_delay: 800ms  # DUCKDUCKGO_QUERY_DELAY
+        max_pages: 10  # DUCKDUCKGO_MAX_PAGES
+        # The most that is downloaded of one page.
+        max_page_size: 200KB  # DUCKDUCKGO_MAX_PAGE_SIZE
+        # A result with a snippet of this length keeps it, and its page is not read.
+        min_snippet_chars: 220  # DUCKDUCKGO_MIN_SNIPPET_CHARS
   # Paper abstracts from OpenAlex and arXiv, added to the web pages.
   academic_search:
     enabled: true  # ACADEMIC_SEARCH_ENABLED
     timeout: 10s  # ACADEMIC_TIMEOUT
+    # Of each source.
+    results_per_query: 3  # ACADEMIC_RESULTS_PER_QUERY
+    max_abstract_chars: 3000  # ACADEMIC_MAX_ABSTRACT_CHARS
+    # arXiv asks for at least 3s between two requests; do not go below it.
+    arxiv_query_delay: 3s  # ARXIV_QUERY_DELAY
+  # One search may take `runs.tool_timeout`. The web and the academic part run side by side in it.
+  time_budget:
+    # After this part of the time, from 0 to 1, the academic part starts no new request.
+    academic_ratio: 0.55  # RESEARCH_ACADEMIC_RATIO
+    # What each part gets even when `runs.tool_timeout` is very short.
+    min_academic: 5s  # RESEARCH_MIN_ACADEMIC_TIME
+    min_web: 1s  # RESEARCH_MIN_WEB_TIME
+    # The web part ends this long before the limit, to leave time to join the results.
+    join_margin: 5s  # RESEARCH_JOIN_MARGIN
+    # The wait for the last academic request, on top of its own timeout.
+    last_request_margin: 2s  # RESEARCH_LAST_REQUEST_MARGIN
+    # An academic request sent just before the end of its part still gets this long to answer.
+    min_request: 100ms  # RESEARCH_MIN_REQUEST_TIME
   # For every source: a request that timed out, lost its connection or got 429 or 5xx is sent again.
   retry:
     # The first attempt counts: 2 is one retry.
@@ -64,7 +102,7 @@ decisions:
     skip_review: 0.4  # DECISION_SKIP_REVIEW_CONFIDENCE
 
 storage:
-  max_upload_mb: 10  # MAX_UPLOAD_MB
+  max_upload_size: 10MB  # MAX_UPLOAD_SIZE
 
 runs:
   # Used when the request, the project and the user set nothing.
@@ -73,6 +111,15 @@ runs:
     review_checkpoints: null  # DEFAULT_REVIEW_CHECKPOINTS
     # Of one user, per calendar month in UTC; null is no limit.
     monthly_budget_usd: 20  # DEFAULT_MONTHLY_BUDGET_USD
+  # How much of what was said before a model reads.
+  message_history:
+    # Of the thread, by the assistant and the intent router.
+    max_messages: 8  # HISTORY_MAX_MESSAGES
+    # A longer message is cut.
+    max_message_chars: 300  # HISTORY_MAX_MESSAGE_CHARS
+    # Of an interview, by the interviewer and the persona. Each turn sends them again, so a high
+    # number makes late turns slow enough for the model gateway to give up the call.
+    max_interview_messages: 8  # HISTORY_MAX_INTERVIEW_MESSAGES
   # A step that has worked for longer gets no further call to a model.
   step_timeout: 15m  # STEP_TIMEOUT
   # One search, or one read of a document.

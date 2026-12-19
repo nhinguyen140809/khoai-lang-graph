@@ -44,6 +44,7 @@ def _config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> RunnableCo
             "research_search": demo_research_search,
             "project_documents": lambda _project_id: [],
             "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
+            "max_interview_messages": 8,
         }
     }
 

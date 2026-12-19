@@ -27,8 +27,6 @@ if TYPE_CHECKING:
 # The answers that ask the client to try again later.
 TRANSIENT_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
 _SCHEMES = ("http://", "https://")
-# A request that starts this close to its deadline still gets a moment to answer.
-_MIN_TIMEOUT_SECONDS = 0.1
 
 
 def is_transient(error: BaseException) -> bool:
@@ -59,6 +57,8 @@ class HttpReader:
     retry_delay: timedelta
     max_retry_delay: timedelta
     max_retry_after: timedelta
+    # What a request gets even when it starts closer to its deadline.
+    min_timeout: timedelta
     sleep: Callable[[float], None] = time.sleep
 
     def read(
@@ -104,7 +104,8 @@ class HttpReader:
     ) -> bytes:
         timeout = self.timeout.total_seconds()
         if deadline is not None:
-            timeout = max(min(timeout, deadline - time.monotonic()), _MIN_TIMEOUT_SECONDS)
+            left = max(deadline - time.monotonic(), self.min_timeout.total_seconds())
+            timeout = min(timeout, left)
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - read checks the scheme
             body: bytes = response.read() if limit is None else response.read(limit)
         return body

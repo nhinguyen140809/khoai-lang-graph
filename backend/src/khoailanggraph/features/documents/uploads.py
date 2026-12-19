@@ -1,4 +1,4 @@
-"""Taking in the file of an upload, up to a size."""
+"""Taking in the file of an upload, up to a size in bytes."""
 
 from __future__ import annotations
 
@@ -7,10 +7,12 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.features.documents import service
 from khoailanggraph.features.documents.messages import UPLOAD_TOO_LARGE
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.size import size_text
 
 if TYPE_CHECKING:
     from uuid import UUID
 
+    from pydantic import ByteSize
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.documents.schemas import DocumentDetail
@@ -32,10 +34,10 @@ class UploadedFile(Protocol):
 class DocumentUploads:
     """Stores uploaded files as versions of documents."""
 
-    def __init__(self, session: AsyncSession, store: FileStore, max_megabytes: int) -> None:
+    def __init__(self, session: AsyncSession, store: FileStore, max_size: ByteSize) -> None:
         self._session = session
         self._store = store
-        self._max_megabytes = max_megabytes
+        self._max_size = max_size
 
     async def save(
         self,
@@ -46,10 +48,9 @@ class DocumentUploads:
         first_version_id: UUID | None,
     ) -> DocumentDetail:
         """Store the file as a new document, or as the next version of an existing one."""
-        limit = self._max_megabytes * 1024 * 1024
-        payload = await file.read(limit + 1)
-        if len(payload) > limit:
-            msg = UPLOAD_TOO_LARGE.format(megabytes=self._max_megabytes)
+        payload = await file.read(self._max_size + 1)
+        if len(payload) > self._max_size:
+            msg = UPLOAD_TOO_LARGE.format(limit=size_text(self._max_size))
             raise AppError(ErrorCode.TOO_LARGE, msg)
         return await service.save_document(
             self._session,

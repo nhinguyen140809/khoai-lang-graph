@@ -73,6 +73,7 @@ def fake_config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> Runnab
             "research_search": demo_research_search,
             "project_documents": lambda _project_id: [],
             "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
+            "max_interview_messages": 8,
         }
     }
 
@@ -421,6 +422,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
             **base["configurable"],
             "project_documents": project_documents,
             "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
+            "max_interview_messages": 8,
         }
     }
     graph = build_re_graph()
@@ -1522,3 +1524,12 @@ def test_a_pass_without_a_validation_report_is_told_nothing() -> None:
     sink = _ReportSink([])
 
     assert nodes.validation_directive(cast("ArtifactSink", sink), {"validation_report": None}) == ""
+
+
+def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:
+    messages = [cast("ItemRecord", {"key": f"MSG-{number}"}) for number in range(5)]
+    config = {"configurable": {"max_interview_messages": 2}}
+
+    recent = nodes._recent_messages(config, messages)  # noqa: SLF001 - the limit has no public entry
+
+    assert [message["key"] for message in recent] == ["MSG-3", "MSG-4"]

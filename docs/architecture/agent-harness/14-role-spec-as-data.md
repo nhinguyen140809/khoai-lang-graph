@@ -48,8 +48,8 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 | Nơi | Hằng số hoặc logic | Loại | Nên chuyển tới |
 |---|---|---|---|
 | `nodes.py`, từng hàm node | Role nào nhận input nào (material), ghép `prompt_values` | Material | `material` của role (mục 4) |
-| `nodes.py:3206` | `TRANSCRIPT_TAIL = 8` | Ký ức | `memory.tail_tokens` của interviewer, persona_agent |
-| `features/assistant/service.py:65`, `features/runs/executor.py:96` | `HISTORY_MESSAGES = 8`, `HISTORY_LINE_LENGTH = 300` | Ký ức | `memory` của assistant, intent_router |
+| `nodes.py:3206` | `runs.message_history.max_interview_messages = 8` | Ký ức | `memory.tail_tokens` của interviewer, persona_agent |
+| `features/assistant/service.py:65`, `features/runs/executor.py:96` | `runs.message_history.max_messages = 8`, `runs.message_history.max_message_chars = 300` | Ký ức | `memory` của assistant, intent_router |
 | `features/assistant/service.py:64` | `ASSISTANT_PROMPT_VERSION` | Version prompt | Đã đọc từ `assistance.v1.json`, definition của workflow thứ hai, trong đó assistant là role duy nhất |
 | `nodes.py:1907`, `1924`, `1925` | `PERSONA_ANSWER_LIMIT = 600`, `PERSONA_KNOWLEDGE_LINES = 12`, `PERSONA_KNOWLEDGE_CHARS = 4000` | Giới hạn output và material | `output.max_chars`, ngân sách section của persona_agent |
 | `nodes.py:1823` | `ITEM_WRITE_ATTEMPTS = 3` | Thử lại | `execution.max_attempts` |
