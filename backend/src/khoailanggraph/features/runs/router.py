@@ -9,13 +9,12 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from khoailanggraph.api import deps, idempotency
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import (
     FINISHED_RUN_STATUSES,
-    UNFINISHED_RUN_STATUSES,
     InterruptStatus,
     MessageDelivery,
     RunStatus,
@@ -25,7 +24,7 @@ from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.schemas import RunDefaults
-from khoailanggraph.features.runs import answering, background, messages, schemas, service
+from khoailanggraph.features.runs import answering, background, events, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
 from khoailanggraph.features.runs.models import (
@@ -98,10 +97,6 @@ class MessageBody(BaseModel):
     models: dict[str, str] | None = None
 
 
-async def _start_job(request: Request, run_id: UUID, resume_interrupt: UUID | None = None) -> None:
-    await background.start_job(request.app, run_id, resume_interrupt)
-
-
 async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> dict[str, Any]:
     """The answer for a message that waits in the run of its thread that is unfinished."""
     message.delivery = MessageDelivery.PENDING
@@ -118,22 +113,15 @@ async def _start_answer_or_wait(
     """The run of the assistant that answers the message, or the response of a message that waits.
 
     The assistant answers one message of a thread at a time. A message that comes while it answers
-    another waits for that run, and the job of that run answers it when it ends. The wait is
-    committed before the run is looked at again: a run that ended meanwhile did not see the message,
-    and then the message is answered here.
+    another waits for that run, and the job of that run answers it when it ends. This request
+    has the turn of the thread since it numbered the message, and a run of the assistant ends in its
+    own turn: it ends after the wait is committed, and sees the message.
     """
-    while True:
-        try:
-            return await assistant_recorder.start_answer(db, user, thread, message)
-        except service.RunConflictError as conflict:
-            waiting_for = conflict.existing.id
-        message.run_id = waiting_for
-        message.delivery = MessageDelivery.PENDING
-        await db.commit()
-        existing = await db.get(RunRow, waiting_for, populate_existing=True)
-        if existing is not None and existing.status in UNFINISHED_RUN_STATUSES:
-            return await _wait_for_run(db, message, existing)
-        message.delivery = MessageDelivery.DELIVERED
+    try:
+        return await assistant_recorder.start_answer(db, user, thread, message)
+    except service.RunConflictError as conflict:
+        message.run_id = conflict.existing.id
+        return await _wait_for_run(db, message, conflict.existing)
 
 
 async def _send(
@@ -166,9 +154,9 @@ async def _send(
     run = await _start_answer_or_wait(db, user, thread, message)
     if isinstance(run, dict):
         return run
-    await db.commit()  # the job's connection must see the rows
-    await answering.submit(
+    await background.commit_and_answer(
         request.app,
+        db,
         answering.Answer(
             user_id=user_id,
             message_id=message.id,
@@ -560,8 +548,7 @@ async def resume_run(
     interrupt.status = InterruptStatus.RESOLVED
     interrupt.resolved_at = utcnow()
     run.status = RunStatus.RUNNING
-    await db.commit()
-    await _start_job(request, run_id, resume_interrupt=interrupt.id)
+    await background.commit_and_start(request.app, db, run_id, interrupt.id)
     await db.refresh(run)
     result = service.runs_output(run).model_dump(mode="json")
     await idempotency.store_response(db, user_id, keyed, 202, result)
@@ -633,8 +620,7 @@ async def retry_run(
     except service.RunConflictError:
         # Another request started a run of the thread between the check above and the write.
         raise run_already_active(messages.RUN_ALREADY_ACTIVE) from None
-    await db.commit()
-    await _start_job(request, retry.id)
+    await background.commit_and_start(request.app, db, retry.id)
     await db.refresh(retry)
     result = service.runs_output(retry).model_dump(mode="json")
     await idempotency.store_response(db, user_id, keyed, 202, result)
@@ -668,20 +654,12 @@ async def cancel_run(
         )
     ).all():
         pending.status = InterruptStatus.CANCELLED
-    top = await db.scalar(
-        select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == run_id)
-    )
-    sequence = int(top or 0) + 1
-    db.add(
-        RunEventRow(
-            run_id=run_id,
-            sequence=sequence,
-            type="done",
-            data_json=jsonlib.dumps({"status": RunStatus.CANCELLED}).encode("utf-8"),
-        )
-    )
-    row.last_event_id = sequence
     thread.current_stage = row.current_stage
     await service.undeliver_pending(db, row.thread_id)
+    await db.commit()
+    done = {"status": RunStatus.CANCELLED}
+    last = await events.append_event_beside_walk(db, run_id, "done", done)
+    row = await service.get_run_row(db, run_id, UUID(str(user.id)))
+    row.last_event_id = last
     await db.flush()
     return service.runs_output(row)

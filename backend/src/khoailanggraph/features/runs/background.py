@@ -1,10 +1,13 @@
-"""What a request hands to the server to go on after it has answered: the executor of the runs and
-the engine its jobs write with, both opened with the application."""
+"""What a request hands to the server to go on after it has answered: the walk of a run, or the
+answer to a message. This process does it, with the executor that the app opened."""
 
 from __future__ import annotations
 
+import asyncio
+from functools import partial
 from typing import TYPE_CHECKING
 
+from khoailanggraph.features.runs.answering import Answer, AnswerContext, answer_message
 from khoailanggraph.features.runs.executor import RunExecutor, run_job
 
 if TYPE_CHECKING:
@@ -12,8 +15,12 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
     from sqlalchemy import Engine
+    from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.settings import Settings
+
+
+_TASKS_ATTRIBUTE = "answer_tasks"
 
 
 def settings_of(app: FastAPI) -> Settings:
@@ -34,10 +41,36 @@ def executor_of(app: FastAPI) -> RunExecutor:
     return executor
 
 
-async def start_job(app: FastAPI, run_id: UUID, resume_interrupt: UUID | None = None) -> None:
-    """Start the job of a run: it goes on in the background, or is waited for in inline mode."""
+async def commit_and_start(
+    app: FastAPI, session: AsyncSession, run_id: UUID, resume_interrupt: UUID | None = None
+) -> None:
+    """Commit what the request wrote and start the walk of its run, which reads those rows: in
+    the background of this process, or waited for in inline mode."""
     engine = sync_engine_of(app)
     settings = settings_of(app)
+    await session.commit()
     await executor_of(app).submit(
         lambda: run_job(engine, run_id, settings, resume_interrupt=resume_interrupt)
     )
+
+
+async def commit_and_answer(app: FastAPI, session: AsyncSession, answer: Answer) -> None:
+    """Commit what the request wrote and start the answer to its message, which reads those rows:
+    as a task of this process, or waited for in inline mode."""
+    settings = settings_of(app)
+    await session.commit()
+    context = AnswerContext(
+        settings.runs,
+        app.state.session_factory,
+        partial(commit_and_start, app),
+        partial(commit_and_answer, app),
+    )
+    job = answer_message(context, answer)
+    if executor_of(app).inline:
+        await job
+        return
+    tasks: set[asyncio.Task[None]] = getattr(app.state, _TASKS_ATTRIBUTE, set())
+    setattr(app.state, _TASKS_ATTRIBUTE, tasks)
+    task = asyncio.create_task(job)
+    tasks.add(task)
+    task.add_done_callback(tasks.discard)

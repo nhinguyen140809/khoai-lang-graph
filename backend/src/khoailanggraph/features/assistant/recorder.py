@@ -10,7 +10,7 @@ tools and its answer.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import delete, select
 
@@ -21,10 +21,10 @@ from khoailanggraph.features.assistant import service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.features.threads import thread_turn
+from khoailanggraph.features.threads import take_back_from_step, thread_turn
 from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
-from khoailanggraph.llm.usage import zero_usage
+from khoailanggraph.llm.usage import add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -36,6 +36,7 @@ if TYPE_CHECKING:
     from khoailanggraph.features.assistant.service import AssistantOutcome
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.threads.models import ThreadRow
+    from khoailanggraph.llm.usage import Usage
 
 # The only node and stage of the workflow: the definition names them, and the step is theirs.
 NODE = "assistant"
@@ -100,40 +101,95 @@ async def start_answer(
         ),
     )
     await session.flush()
+    run.last_event_id = 0
+    _begin_step(session, run)
+    message.run_id = run.id
+    await session.flush()
+    return run
+
+
+def _begin_step(session: AsyncSession, run: RunRow) -> None:
+    """Add the next step of the run, which is the assistant at work."""
+    stage = _stage()
     step = RunStepRow(
         id=new_id(),
         run_id=run.id,
-        sequence=1,
+        sequence=run.step_count,
         node=NODE,
         agent_role=NODE,
         stage=stage,
         status=StepStatus.RUNNING,
         usage_json=json_bytes(dict(zero_usage())),
         notes_json=json_bytes([]),
-        started_at=now,
+        started_at=utcnow(),
     )
     session.add(step)
+    data = {"node": NODE, "step_id": str(step.id), "agent_role": NODE, "stage": stage}
+    _add_event(session, run, "node_start", data, step)
+
+
+def _add_event(
+    session: AsyncSession,
+    run: RunRow,
+    kind: Literal["node_start", "step_note", "node_end", "done"],
+    data: dict[str, Any],
+    step: RunStepRow | None = None,
+) -> None:
+    """Add the next event of the run, about one of its steps or about the run itself."""
+    run.last_event_id += 1
     session.add(
         RunEventRow(
             run_id=run.id,
-            sequence=1,
-            step_id=step.id,
-            type="node_start",
-            data_json=json_bytes(
-                {"node": NODE, "step_id": str(step.id), "agent_role": NODE, "stage": stage}
-            ),
+            sequence=run.last_event_id,
+            step_id=step.id if step is not None else None,
+            type=kind,
+            data_json=json_bytes(data),
         )
     )
-    run.last_event_id = 1
-    message.run_id = run.id
+
+
+async def begin_again(session: AsyncSession, run: RunRow, reason: str) -> None:
+    """Answer in a new step: the process that answered stopped in the last one. What that step cost
+    stays in the run, and the messages that it took in wait for the new one."""
+    lost = await _step_of(session, run)
+    if lost is not None:
+        lost.status = StepStatus.FAILED
+        lost.error = reason
+        lost.finished_at = utcnow()
+        await session.run_sync(take_back_from_step, lost.id)
+        data = {"node": NODE, "step_id": str(lost.id), "status": lost.status}
+        _add_event(session, run, "node_end", data, lost)
+    run.step_count += 1
+    _begin_step(session, run)
     await session.flush()
-    return run
 
 
 async def _step_of(session: AsyncSession, run: RunRow) -> RunStepRow | None:
+    """The step that the assistant works in: the last one of the run."""
     return await session.scalar(
-        select(RunStepRow).where(RunStepRow.run_id == run.id, RunStepRow.sequence == 1)
+        select(RunStepRow)
+        .where(RunStepRow.run_id == run.id)
+        .order_by(RunStepRow.sequence.desc())
+        .limit(1)
     )
+
+
+async def record_usage(session: AsyncSession, run: RunRow, model_id: str, usage: Usage) -> Usage:
+    """Keep what the step has used until now, and return what the run has: its lost steps too."""
+    step = await _step_of(session, run)
+    if step is None:
+        return usage
+    step.model_id = model_id or None
+    step.usage_json = json_bytes(dict(usage))
+    await session.flush()
+    total = zero_usage()
+    for stored in await session.scalars(
+        select(RunStepRow.usage_json).where(RunStepRow.run_id == run.id)
+    ):
+        total = add_usage(total, usage_of(stored))
+    run.usage_json = json_bytes(dict(total))
+    await session.flush()
+    return total
 
 
 async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str | None) -> None:
@@ -147,16 +203,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
     notes.append(note)
     step.notes_json = json_bytes(notes)
     step.llm_calls = len(notes)
-    run.last_event_id += 1
-    session.add(
-        RunEventRow(
-            run_id=run.id,
-            sequence=run.last_event_id,
-            step_id=step.id,
-            type="step_note",
-            data_json=json_bytes({"step_id": str(step.id), **note}),
-        )
-    )
+    _add_event(session, run, "step_note", {"step_id": str(step.id), **note}, step)
     await session.flush()
 
 
@@ -194,33 +241,16 @@ async def finish_answer(
     await session.execute(thread_turn(thread.id))
     step = await _step_of(session, run)
     now = utcnow()
-    usage = dict(outcome.usage)
+    await record_usage(session, run, outcome.model_id, outcome.usage)
     if step is not None:
         step.status = StepStatus.SUCCEEDED
-        step.model_id = outcome.model_id or None
         step.llm_calls = len(outcome.reads.calls) + 1
-        step.usage_json = json_bytes(usage)
         step.finished_at = now
     step_id = str(step.id) if step is not None else None
-    events: list[tuple[str, dict[str, Any], bool]] = [
-        ("node_end", {"node": NODE, "step_id": step_id, "status": StepStatus.SUCCEEDED}, True),
-        ("done", {"status": RunStatus.SUCCEEDED}, False),
-    ]
-    sequence = run.last_event_id
-    for kind, data, has_step in events:
-        sequence += 1
-        session.add(
-            RunEventRow(
-                run_id=run.id,
-                sequence=sequence,
-                step_id=step.id if has_step and step is not None else None,
-                type=kind,
-                data_json=json_bytes(data),
-            )
-        )
-    run.last_event_id = sequence
+    ended = {"node": NODE, "step_id": step_id, "status": StepStatus.SUCCEEDED}
+    _add_event(session, run, "node_end", ended, step)
+    _add_event(session, run, "done", {"status": RunStatus.SUCCEEDED})
     run.status = RunStatus.SUCCEEDED
-    run.usage_json = json_bytes(usage)
     run.finished_at = now
     reply = await service.record_reply(
         session, thread, outcome.decision, outcome.reads, run_id=run.id
@@ -241,19 +271,16 @@ async def discard_answer(session: AsyncSession, run: RunRow) -> None:
 
 async def fail_answer(session: AsyncSession, run: RunRow, reason: str) -> None:
     """End the run of an answer that could not be written."""
+    await session.execute(thread_turn(run.thread_id))
+    step = await _step_of(session, run)
+    if step is not None:
+        step.status = StepStatus.FAILED
+        step.error = reason
+        step.finished_at = utcnow()
     run.status = RunStatus.FAILED
     run.error_code = ErrorCode.ASSISTANT_FAILED
     run.error_message = reason
     run.error_stage = run.current_stage
     run.finished_at = utcnow()
-    run.last_event_id += 1
-    session.add(
-        RunEventRow(
-            run_id=run.id,
-            sequence=run.last_event_id,
-            step_id=None,
-            type="done",
-            data_json=json_bytes({"status": RunStatus.FAILED}),
-        )
-    )
+    _add_event(session, run, "done", {"status": RunStatus.FAILED})
     await session.flush()

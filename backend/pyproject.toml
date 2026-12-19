@@ -356,7 +356,6 @@ ignore_imports = [
     "khoailanggraph.features.*.router -> fastapi",
     "khoailanggraph.features.me.account_router -> fastapi",
     # Not moved yet: jobs started from a request keep the application object to reach its state.
-    "khoailanggraph.features.runs.answering -> fastapi",
     "khoailanggraph.features.runs.background -> fastapi",
 ]
 

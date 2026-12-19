@@ -54,7 +54,7 @@ from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
-from khoailanggraph.features.runs import messages, restore, service
+from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
@@ -68,7 +68,7 @@ from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
 from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.llm.note_stream import NoteStream
-from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
+from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
@@ -234,6 +234,8 @@ class UsageGate:
         walker.run_usage = add_usage(walker.run_usage, usage)
         walker.step_calls += 1
         walker.step_model = model_id
+        walker.store_usage()
+        walker.commit()  # paid, also when the process stops before the end of the step
 
 
 @dataclass
@@ -264,6 +266,11 @@ class RunWalker:
     step_started: float = 0.0
     text_buffer: list[str] = field(default_factory=list)
     text_flushed_at: float = 0.0
+    # Called with the session of the walk, to refuse its commits once the run has another walker.
+    guard: Callable[[Session], None] | None = None
+    # Starts the run that the pending messages started, in the transaction that ends this one;
+    # without it the caller walks that run next.
+    start_next: Callable[[Session, UUID], None] | None = None
 
     # — entry points —
     def execute(self, resume_interrupt: UUID | None = None) -> UUID | None:
@@ -273,6 +280,8 @@ class RunWalker:
         factory = make_sync_session_factory(self.engine)
         with factory() as session:
             self.session = session
+            if self.guard is not None:
+                self.guard(session)
             run = session.get(RunRow, self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
@@ -280,16 +289,17 @@ class RunWalker:
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
             self.project = cast("ProjectRow", session.get(ProjectRow, run.project_id))
             self.config = _loads(run.run_config_json)
-            self.run_usage = run_usage_totals.usage_of(run.usage_json)
+            self.run_usage = usage_of(run.usage_json)
             self._load_budget()
             self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
             self.sink.bind(session)
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
             try:
-                state = self._initial_state(resume_interrupt)
-                self.commit()
-                self._walk(state)
+                # What `_initial_state` writes is committed with the first step, so that a walk that
+                # stops between the two leaves nothing that the next walk would write again.
+                session.execute(thread_turn(run.thread_id))
+                self._walk(self._initial_state(resume_interrupt))
             except Exception as exc:  # noqa: BLE001 - older than the rule
                 session.rollback()
                 self._fail_unexpected(exc)
@@ -299,19 +309,18 @@ class RunWalker:
         user = self.session.get(UserRow, self.run.started_by)
         runs = self.settings.runs
         budget = user.monthly_budget_usd if user is not None else None
-        self.month_budget = budget if budget is not None else runs.default_monthly_budget_usd
-        start, end = run_usage_totals.month_bounds()
-        others = self.session.scalars(
-            run_usage_totals.runs_of_user_in(self.run.started_by, start, end).where(
-                RunRow.id != self.run.id
-            )
-        ).all()
-        self.month_before = run_usage_totals.total_usage(list(others))["cost_usd"]
+        self.month_budget = runs.default_monthly_budget_usd if budget is None else budget
+        self.month_before = run_usage_totals.spent_beside(self.session, self.run)
 
     # — the state a walk begins with —
     def _initial_state(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
         retry = _loads(self.run.input_json) or {}
+        answered = self.session.get(InterruptRow, resume_interrupt) if resume_interrupt else None
+        lost_step = recovery.undo_lost_step(self.session, self.run, answered)
+        saved = recovery.last_saved_state(self.session, self.run) if lost_step is not None else None
+        if lost_step is not None and saved is not None:
+            return self._state_to_walk_on(saved, lost_step.node)
         if resume_interrupt is not None:
             return self._resumed_state(resume_interrupt)
         if retry.get("retry_from_step_id"):
@@ -475,6 +484,18 @@ class RunWalker:
             state["rework_directives"] = [*state["rework_directives"], str(directive.id)]
         state["start_at"] = target
         self.run.current_stage = str(state["current_stage"])
+        # A walk that begins again after this step, or a retry from the next one, finds the answer.
+        step.state_json = _dumps(state)
+        return state
+
+    def _state_to_walk_on(self, saved: bytes, node: str) -> REState:
+        """A stored state, ready to begin at a node."""
+        state = cast("REState", _loads(saved))
+        state["status"] = "running"
+        state["error"] = None
+        state["interrupt_payload"] = None
+        state["run_config"] = self.config
+        state["start_at"] = node
         return state
 
     @staticmethod
@@ -525,10 +546,15 @@ class RunWalker:
         saved by the step before the one that its run retried from, in the run it retried.
         """
         previous = self.session.scalar(
-            select(RunStepRow).where(
+            select(RunStepRow)
+            .where(
                 RunStepRow.run_id == step.run_id,
-                RunStepRow.sequence == step.sequence - 1,
+                RunStepRow.sequence < step.sequence,
+                # A step that was lost saved none.
+                RunStepRow.state_json.is_not(None),
             )
+            .order_by(RunStepRow.sequence.desc())
+            .limit(1)
         )
         if previous is not None:
             return previous
@@ -563,11 +589,7 @@ class RunWalker:
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
                 self._give_to_router(sent)
         else:
-            state = cast("REState", _loads(previous.state_json))
-            state["status"] = "running"
-            state["error"] = None
-            state["interrupt_payload"] = None
-            state["run_config"] = self.config
+            state = self._state_to_walk_on(previous.state_json, original.node)
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
                 # The step read the messages that were handed to it; its retry reads them again.
                 self._give_to_router(
@@ -837,9 +859,7 @@ class RunWalker:
         failed = str(self.chunk.get("status", "")) == "failed"  # noqa: PLR2004 - older than the rule
         step.status = StepStatus.FAILED if failed else StepStatus.SUCCEEDED
         step.finished_at = utcnow()
-        step.usage_json = _dumps(self.step_usage)
-        step.llm_calls = self.step_calls
-        step.model_id = self.step_model
+        self.store_usage()
         step.produced_json = _dumps(self.sink.produced())
         step.state_json = _dumps(state)
         if failed:
@@ -848,7 +868,6 @@ class RunWalker:
             self.failure = (_error_code(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
-        self.run.usage_json = _dumps(self.run_usage)
         self.sink.emit(
             "node_end",
             {
@@ -937,6 +956,13 @@ class RunWalker:
             artifacts_json=_dumps(payload.get("review_artifacts", [])),
         )
 
+    def store_usage(self) -> None:
+        """Write what the step and the run have cost so far to their rows."""
+        if (step := self.step) is not None:
+            step.usage_json, step.llm_calls = _dumps(self.step_usage), self.step_calls
+            step.model_id = self.step_model
+        self.run.usage_json = _dumps(self.run_usage)
+
     def commit(self) -> None:  # noqa: D102 - older than the rule
         top = self.session.scalar(
             select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run.id)
@@ -997,6 +1023,8 @@ class RunWalker:
         sink.emit("done", {"status": run.status})
         self._end_thread()
         follow_up = self._start_follow_up() if run.status == RunStatus.SUCCEEDED else None
+        if follow_up is not None and self.start_next is not None:
+            self.start_next(session, follow_up)
         if run.status == RunStatus.FAILED:
             self._undeliver_pending()
         self.commit()
@@ -1073,45 +1101,3 @@ def run_job(
         with structlog.contextvars.bound_contextvars(run_id=str(current)):
             current = RunWalker(engine, current, settings).execute(resume)
         resume = None
-
-
-def recover_runs(engine: Engine) -> list[UUID]:
-    """What the API does when it starts again: a run that was `running` lost the step in
-    progress and fails with `server_restarted`; a run that was `queued` is returned to be started;
-    a run that was `interrupted` waits as before."""
-    queued: list[UUID] = []
-    with make_sync_session_factory(engine)() as session:
-        for run in session.scalars(
-            select(RunRow).where(RunRow.status.in_((RunStatus.QUEUED, RunStatus.RUNNING)))
-        ).all():
-            if run.status == RunStatus.QUEUED:
-                queued.append(run.id)
-                continue
-            run.status = RunStatus.FAILED
-            run.error_code = ErrorCode.SERVER_RESTARTED
-            run.error_message = "The server restarted while the run was working."
-            run.error_stage = run.current_stage
-            run.finished_at = utcnow()
-            for step in session.scalars(
-                select(RunStepRow).where(
-                    RunStepRow.run_id == run.id,
-                    RunStepRow.status == StepStatus.RUNNING,
-                )
-            ).all():
-                step.status = StepStatus.FAILED
-                step.error = run.error_message
-                step.finished_at = utcnow()
-                # The walk commits before each call to the model, so the lost step may have left
-                # part of its writes; the project goes back to how it was before the step.
-                restore.bring_back(
-                    session, run.project_id, step, Origin.of_agent(run_id=run.id, step_id=step.id)
-                )
-            sink = SqlArtifactSink(engine, run_id=run.id)
-            sink.bind(session)
-            sink.emit(
-                "error",
-                {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},
-            )
-            run.last_event_id = sink.emit("done", {"status": RunStatus.FAILED})
-        session.commit()
-    return queued
