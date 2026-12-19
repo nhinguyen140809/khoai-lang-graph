@@ -44,7 +44,9 @@ async def db_session(request: Request) -> AsyncGenerator[AsyncSession]:
         await session.close()
 
 
-DbSession = Annotated[AsyncSession, Depends(db_session)]
+# `function`: the commit ends before the response is sent, so the client finds what it was told was
+# written, and a commit that fails is an error of the request.
+DbSession = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
 def check_origin(
