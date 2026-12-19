@@ -6,7 +6,7 @@ import time
 import urllib.request
 from typing import TYPE_CHECKING
 
-from khoailanggraph.tools import research
+from khoailanggraph.tools import academic, research
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -113,8 +113,8 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
 def test_abstract_is_rebuilt_from_the_openalex_inverted_index() -> None:
     inverted = {"Mentors": [0], "need": [1], "clear": [2, 4], "rules": [3]}
 
-    assert research._abstract_of(inverted) == "Mentors need clear rules clear"  # noqa: SLF001 - older than the rule
-    assert research._abstract_of(None) == ""  # noqa: SLF001 - older than the rule
+    assert academic._abstract_of(inverted) == "Mentors need clear rules clear"  # noqa: SLF001 - older than the rule
+    assert academic._abstract_of(None) == ""  # noqa: SLF001 - older than the rule
 
 
 def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
@@ -126,7 +126,7 @@ def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
         <summary> </summary></entry>
     </feed>"""
 
-    assert research.parse_arxiv_atom(feed) == [
+    assert academic.parse_arxiv_atom(feed) == [
         {
             "title": "Eliciting needs",
             "url": "http://arxiv.org/abs/1234.5678v1",
@@ -135,7 +135,7 @@ def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
             "text": "Interviews with users.",
         }
     ]
-    assert research.parse_arxiv_atom("not xml") == []
+    assert academic.parse_arxiv_atom("not xml") == []
 
 
 def test_extract_page_text_drops_noise_and_collapses() -> None:
@@ -163,7 +163,7 @@ def test_academic_sources_start_no_request_after_the_deadline(
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     past = time.monotonic() - 1.0
 
-    assert research.academic_research_search(["q", "r"], deadline=past) == []
+    assert academic.academic_research_search(["q", "r"], deadline=past) == []
 
 
 def test_the_domain_options_of_a_search_keep_or_drop_pages() -> None:
