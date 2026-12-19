@@ -648,8 +648,10 @@ async def cancel_run(
 ) -> schemas.Run:
     """Stop an unfinished run (§5): the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
-    already written stay. A finished run answers 409."""
+    already written stay. A finished run answers 409. Takes the turn of the thread first."""
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
+    thread = await db.get_one(ThreadRow, row.thread_id, with_for_update={"key_share": True})
+    await db.refresh(row)
     if row.status in FINISHED_RUN_STATUSES:
         msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)
         raise invalid_state(msg)
@@ -677,9 +679,7 @@ async def cancel_run(
         )
     )
     row.last_event_id = sequence
-    thread = await db.get(ThreadRow, row.thread_id)
-    if thread is not None:
-        thread.current_stage = row.current_stage
+    thread.current_stage = row.current_stage
     await service.undeliver_pending(db, row.thread_id)
     await db.flush()
     return service.runs_output(row)
