@@ -10,7 +10,7 @@ them into trace-link rows.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import (
     Field,
@@ -25,7 +25,9 @@ from khoailanggraph.agents.requirements_engineering.output_parts import (
     ItemTitle,
     NarratedOutput,
     OutputModel,
+    Rationale,
     Report,
+    Summary,
     keys_of,
 )
 
@@ -42,19 +44,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 DEFAULT_QUALITY = None
-
-# The summary of a document: what its content says, for the top of the artifact. It is not the
-# report, which says what the step did.
-Summary = Annotated[
-    str | None,
-    Field(
-        default=None,
-        description=(
-            "One or two sentences, in the output language, about what the document says, for the "
-            "top of it: the content, not what you did. Null when there is nothing to sum up."
-        ),
-    ),
-]
 
 _QUOTE_NOTE = (
     "One run of words, at most 300 characters, copied exactly from one text field of the item."
@@ -116,7 +105,7 @@ class GeneratorOutput(NarratedOutput):
     """The frame of the persona catalog plus its persona items."""
 
     report: Report
-    selection_rationale: str
+    selection_rationale: Rationale
     uncovered_stakeholder_types: list[str]
     personas: list[NewPersona]
 
@@ -146,7 +135,7 @@ class NewSource(OutputModel):
     year: str = ""
     excerpt: str
     text: str = ""
-    relevance_reason: str
+    relevance_reason: Rationale
     origin: Literal["web", "upload"] = "web"
 
     @field_validator("source_type", mode="before")
@@ -161,7 +150,7 @@ class CorpusBuilderOutput(NarratedOutput):
     """The kept documents of the research corpus, with the reason each was kept."""
 
     report: Report
-    selection_rationale: str
+    selection_rationale: Rationale
     sources: list[NewSource]
 
 
@@ -279,7 +268,7 @@ class GeneratorOutputV2(NarratedOutput):
             "review has nothing to add to its usual question."
         ),
     )
-    selection_rationale: str
+    selection_rationale: Rationale
     stakeholder_groups: list[StakeholderGroup]
     uncovered_stakeholder_types: list[str]
     personas: list[NewPersonaV2]
