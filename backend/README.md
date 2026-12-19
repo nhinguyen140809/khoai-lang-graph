@@ -83,10 +83,9 @@ fixture projects plus one finished run for "Mentor platform". The CSRF
 rule accepts the application origins of `settings.csrf_allowed_origins`
 (the Next server on `:3000` by default).
 
-Every role answers through a real model - `config/models.yaml` defaults to
-`openai:glm-5.2` through the BioTuring gateway (the vn endpoint for low
-latency), so `backend/.env` needs `OPENAI_BASE_URL` + `OPENAI_API_KEY`, and
-a full real run takes 15-45 minutes and reports each step as it ends. The research
+Every role answers through a real model: `config/models.yaml` names the default, called through the
+OpenAI-compatible endpoint of the environment, so `backend/.env` needs `OPENAI_BASE_URL` and
+`OPENAI_API_KEY`. A full real run takes 15-45 minutes and reports each step as it ends. The research
 corpus is real too: DuckDuckGo's HTML endpoint with a Wikipedia fallback,
 keyless - Tavily when `TAVILY_API_KEY` is set.
 

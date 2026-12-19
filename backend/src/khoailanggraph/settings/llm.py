@@ -15,6 +15,8 @@ class LlmSettings(EnvSettings):
 
     # The model profiles file (defaults, role mapping, allowlist).
     models_config_file: Path = BACKEND_DIR / "config" / "models.yaml"
+    # The published prices and context windows that the profiles refer to.
+    model_prices_file: Path = BACKEND_DIR / "config" / "model_prices.json"
     # The OpenAI-compatible gateway the models are called through. None keeps what the process
     # environment provides, since the client reads OPENAI_API_KEY and OPENAI_BASE_URL itself.
     openai_api_key: str | None = None

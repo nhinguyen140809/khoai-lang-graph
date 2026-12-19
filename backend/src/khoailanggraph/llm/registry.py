@@ -20,12 +20,35 @@ from khoailanggraph.settings import get_settings
 if TYPE_CHECKING:
     from pathlib import Path
 
+    from khoailanggraph.settings.llm import LlmSettings
+
 
 Capability = Literal["tool_calling", "structured_output", "streaming", "vision"]
 
 
-class ModelProfile(BaseModel):
+class ModelFacts(BaseModel):
+    """What the provider of a model publishes: its context window and its prices, in US dollars
+    per million tokens. A price that is not published is None."""
+
+    context_window: int
+    input_price_per_mtok: float | None = None
+    output_price_per_mtok: float | None = None
+    cache_read_price_per_mtok: float | None = None
+    cache_write_price_per_mtok: float | None = None
+
+
+class PublishedPrices(BaseModel):
+    """The parsed `config/model_prices.json`, which `scripts/sync_model_prices.py` writes."""
+
+    source: str
+    models: dict[str, ModelFacts]
+
+
+class ModelProfile(ModelFacts):
     """One allowlist entry: what a user may pick, and what the model offers.
+
+    `priced_as` names the model in the published prices, so an entry repeats neither its prices
+    nor its context window; a value the entry states itself wins over the published one.
 
     `allowed_roles` names the agent roles the model may serve; left out, it serves every role
     (the catalog lists the roles of the workflow definition in use).
@@ -39,14 +62,10 @@ class ModelProfile(BaseModel):
 
     id: str
     label: str
+    priced_as: str | None = None
     base_url: str | None = None
     api_key_env: str | None = None
     capabilities: list[Capability] = Field(default_factory=list)
-    context_window: int
-    input_price_per_mtok: float | None = None
-    output_price_per_mtok: float | None = None
-    cache_read_price_per_mtok: float | None = None
-    cache_write_price_per_mtok: float | None = None
     allowed_roles: list[str] | None = None
 
     @model_validator(mode="after")
@@ -77,7 +96,7 @@ class ModelCatalogEntry(BaseModel):
 class ModelRegistry(BaseModel):
     """The parsed `config/models.yaml`: defaults, per-role overrides, allowlist."""
 
-    default_model: str = "openai:glm-5.2"
+    default_model: str
     default_temperature: float = 0.2
     max_retries: int = 2
     roles: dict[str, str] = Field(default_factory=dict)
@@ -111,16 +130,36 @@ class ModelRegistry(BaseModel):
         return self.roles.get(role, self.default_model)
 
 
-def load_registry(file: Path | None = None) -> ModelRegistry:
-    """Parse a models.yaml file; a missing file keeps the built-in defaults."""
-    path = file if file is not None else get_settings().llm.models_config_file
-    if not path.exists():
-        return ModelRegistry()
+def _profile_of(entry: dict[str, object], prices_file: Path) -> ModelProfile:
+    """An allowlist entry, completed with the published facts of the model it is priced as."""
+    priced_as = entry.get("priced_as")
+    if priced_as is None:
+        return ModelProfile.model_validate(entry)
+    published = PublishedPrices.model_validate_json(prices_file.read_text(encoding="utf-8"))
+    facts = published.models.get(str(priced_as))
+    if facts is None:
+        msg = (
+            f"Model '{entry.get('id')}' is priced as '{priced_as}', which {prices_file} does not "
+            "list; run scripts/sync_model_prices.py."
+        )
+        raise ValueError(msg)
+    return ModelProfile.model_validate({**facts.model_dump(), **entry})
+
+
+def load_registry(settings: LlmSettings | None = None) -> ModelRegistry:
+    """Parse the models config and the published prices it refers to. A missing file, or a config
+    that names no default model, is an error: no model is chosen in its place."""
+    files = settings if settings is not None else get_settings().llm
+    path = files.models_config_file
     raw: dict[str, Any] = safe_load(path.read_text(encoding="utf-8")) or {}
     defaults = raw.get("defaults") or {}
-    allowlist = [ModelProfile.model_validate(entry) for entry in raw.get("allowlist", [])]
+    default_model = defaults.get("model")
+    if not default_model:
+        msg = f"The models config {path} names no default model (defaults.model)."
+        raise ValueError(msg)
+    allowlist = [_profile_of(entry, files.model_prices_file) for entry in raw.get("allowlist", [])]
     return ModelRegistry(
-        default_model=str(defaults.get("model", "openai:glm-5.2")),
+        default_model=str(default_model),
         default_temperature=float(defaults.get("temperature", 0.2)),
         max_retries=int(defaults.get("max_retries", 2)),
         roles={str(key): str(value) for key, value in (raw.get("roles") or {}).items()},

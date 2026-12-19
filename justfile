@@ -40,6 +40,10 @@ test-backend:
 test-frontend:
     cd frontend && pnpm test
 
+# Update the published prices of the models in backend/config from the price list of LiteLLM.
+prices:
+    cd backend && uv run python scripts/sync_model_prices.py
+
 # Format and fix what the tools fix on their own, in both parts.
 format:
     cd backend && uv run ruff check --fix . && uv run ruff format .

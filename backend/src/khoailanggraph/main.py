@@ -26,6 +26,7 @@ from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
+from khoailanggraph.llm import load_registry
 from khoailanggraph.platform.db import (
     ensure_schema,
     loggable_database_url,
@@ -44,10 +45,8 @@ logger = structlog.get_logger(__name__)
 
 
 async def readiness_check(settings: Settings) -> None:
-    """Raise when the process is up but its backing stores are not reachable."""
-    if not settings.llm.models_config_file.exists():  # pragma: no cover - config error
-        msg = f"models config not found: {settings.llm.models_config_file}"
-        raise RuntimeError(msg)
+    """Raise when the process is up but the config of its models is missing or not valid."""
+    load_registry(settings.llm)
 
 
 @asynccontextmanager
