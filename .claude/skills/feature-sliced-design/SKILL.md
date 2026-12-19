@@ -509,3 +509,7 @@ Do **not** preload all references.
   Query, including query factories, infinite scroll, Suspense mode, and
   `useMutationState`) into FSD structure:
   → Read `references/state-management.md`
+
+## Source
+
+Vendored from github.com/feature-sliced/skills (skill: feature-sliced-design), commit 5e95aae, 2026-11-03. MIT license, as its README states; the repository has no LICENSE file.

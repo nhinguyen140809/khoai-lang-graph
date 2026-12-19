@@ -171,3 +171,7 @@ npx playwright screenshot --wait-for-timeout=400 "file://$PWD/demo.html?state=op
 
 - `references/framer-motion-recipes.md` — variants + stagger, `AnimatePresence` modes, `layout`/`layoutId` magic move, `Reorder` drag-to-sort, drag constraints, gesture composition, and `useReducedMotion`.
 - `references/css-recipes.md` — `@starting-style`, `transition-behavior: allow-discrete`, popover/dialog exit animation, keyframe spinners/toggles, `@property` for animatable custom properties, and `prefers-reduced-motion` patterns.
+
+## Source
+
+Vendored from github.com/iart-ai/web-animation-skills (skill: micro-interaction), commit b6dba3e, 2026-11-22. MIT license, see LICENSE.
