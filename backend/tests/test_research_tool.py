@@ -72,7 +72,7 @@ def test_live_mode_prefers_tavily_then_the_keyless_chain(monkeypatch: pytest.Mon
     research.make_research_search(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
     assert web_calls == ["test-key"]
 
-    web_only = make_settings(app_env="test", tavily_api_key=None, research_academic=False)
+    web_only = make_settings(app_env="test", tavily_api_key=None, academic_search_enabled=False)
     assert research.make_research_search(web_only)(["q"]) == []
 
 

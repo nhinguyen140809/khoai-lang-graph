@@ -187,7 +187,9 @@ To use `backend/config/models.yaml` instead of the gateway file, set `MODELS_CON
 
 ### Environment variables
 
-The variables of the backend are listed in [`backend/.env.example`](backend/.env.example), those of the web app in [`frontend/README.md`](frontend/README.md#environment-variables). Never commit `.env`.
+The keys and addresses of the backend are listed in [`backend/.env.example`](backend/.env.example), those of the web app in [`frontend/README.md`](frontend/README.md#environment-variables). Never commit `.env`.
+
+The limits, timeouts, retries and budgets of the backend are in [`backend/config/app.yaml`](backend/config/app.yaml), grouped by topic; each value names the variable that overrides it.
 
 ## Model Configuration
 

@@ -89,7 +89,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
             max_retries=default_registry().max_retries,
             max_tokens=settings.llm.llm_max_output_tokens,
             streaming=True,
-            timeout=settings.llm.llm_call_timeout_seconds,
+            timeout=settings.llm.llm_call_timeout.total_seconds(),
             **credentials,
         )
     if provider == "anthropic":  # noqa: PLR2004 - older than the rule
@@ -98,7 +98,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
         return ChatAnthropic(
             model=name,
             temperature=temperature,
-            timeout=get_settings().llm.llm_call_timeout_seconds,
+            timeout=get_settings().llm.llm_call_timeout.total_seconds(),
         )
 
     msg = f"Unknown LLM provider '{provider}' in model id '{model_id}'."

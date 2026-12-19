@@ -6,7 +6,6 @@ routes that need one take `CurrentUser`, which refuses a request without a live 
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from khoailanggraph.api.deps import SESSION_COOKIE
@@ -40,7 +39,9 @@ async def session_middleware(
     if token is not None and factory is not None:
         async with factory() as session:
             resolved = await user_by_session_token(
-                session, token, touch_interval=timedelta(seconds=settings.session_touch_seconds)
+                session,
+                token,
+                touch_interval=settings.session_last_seen_interval,
             )
             if resolved is not None:
                 request.state.user, live = resolved
