@@ -7,6 +7,7 @@ from typing import Any
 from pydantic_settings import BaseSettings
 
 from khoailanggraph.settings import AppEnv, LogFormat, LogLevel, Settings
+from support.postgres import database_for_test
 
 # What every test app runs with unless the test says otherwise.
 TEST_DEFAULTS: dict[str, Any] = {
@@ -28,6 +29,8 @@ def _concerns() -> dict[str, type[BaseSettings]]:
 def make_settings(**values: Any) -> Settings:
     """Settings whose fields are given by their flat names; each value goes to its concern."""
     values = {**TEST_DEFAULTS, **values}
+    if "database_url" in values:
+        values["database_url"] = database_for_test(values["database_url"])
     concerns = _concerns()
     known = {key for concern in concerns.values() for key in concern.model_fields}
     unknown = sorted(set(values) - known)

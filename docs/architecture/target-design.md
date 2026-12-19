@@ -423,6 +423,7 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
 6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`.
 7. `ProviderRegistry` thay if/elif.
 8. Nấc 2 worker (một process worker, vẫn SQLite), rồi nấc 3 (Postgres + N worker +
-   StuckRunSweeper), theo mục 5.
+   StuckRunSweeper), theo mục 5. Phần Postgres đã làm trước worker: compose và CI chạy
+   PostgreSQL, schema tạo bằng migration; SQLite vẫn dùng cho test và chạy local không cần Docker.
 
 Mỗi bước là một PR riêng, giữ nguyên hành vi ngoài, test của folder tương ứng đi kèm.

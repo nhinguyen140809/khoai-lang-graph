@@ -15,7 +15,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import TYPE_CHECKING, override
 
-from sqlalchemy import Engine, MetaData, String, create_engine, event, make_url
+from sqlalchemy import URL, Engine, MetaData, String, create_engine, event, make_url
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -29,8 +29,17 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from sqlalchemy.engine import Dialect
+    from sqlalchemy.engine.interfaces import DBAPIConnection
 
     from khoailanggraph.settings import DatabaseSettings
+
+SQLITE = "sqlite"
+SQLITE_IN_MEMORY = ":memory:"
+# One driver for the async and the sync engine.
+POSTGRES_DRIVER = "postgresql+psycopg"
+# The columns hold times in UTC without a zone. PostgreSQL turns a time with a zone into the zone of
+# the connection before it stores it, so the connection is in UTC whatever the server is set to.
+POSTGRES_CONNECT_ARGS = {"options": "-c timezone=utc"}
 
 NAMING_CONVENTIONS = {
     "ix": "ix_%(column_0_label)s",
@@ -67,19 +76,26 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTIONS)
 
 
+def _is_sqlite(settings: DatabaseSettings) -> bool:
+    return make_url(settings.database_url).get_backend_name() == SQLITE
+
+
 def async_database_url(settings: DatabaseSettings) -> str:
     """The URL rows travel over for the API layer (async drivers only).
 
-    A plain `sqlite:///` DATABASE_URL becomes `sqlite+aiosqlite:///` here, so
-    zero-setup dev URLs keep working with the async engine.
+    DATABASE_URL may leave the driver out (`sqlite:///...`, `postgresql://...`): the driver is
+    chosen here.
     """
-    url = settings.database_url
-    if url.startswith("sqlite:///"):
-        path = Path(url.removeprefix("sqlite:///"))
-        if ":memory:" not in str(path):  # noqa: PLR2004 - older than the rule
-            path.parent.mkdir(parents=True, exist_ok=True)
-        return "sqlite+aiosqlite:///" + url.removeprefix("sqlite:///")
-    return url
+    url = make_url(settings.database_url)
+    if not _is_sqlite(settings):
+        return _with_driver(url, POSTGRES_DRIVER)
+    if url.database and SQLITE_IN_MEMORY not in url.database:
+        Path(url.database).parent.mkdir(parents=True, exist_ok=True)
+    return _with_driver(url, "sqlite+aiosqlite")
+
+
+def _with_driver(url: URL, driver: str) -> str:
+    return url.set(drivername=driver).render_as_string(hide_password=False)
 
 
 def loggable_database_url(settings: DatabaseSettings) -> str:
@@ -90,9 +106,9 @@ def loggable_database_url(settings: DatabaseSettings) -> str:
 async def ensure_schema(engine: AsyncEngine) -> None:
     """Create every registered table that is missing (dev/test only).
 
-    The lifespan calls this when `app_env` is local or test: SQLite needs no
-    migration step and tests start from an empty file. Production (Postgres)
-    runs `alembic upgrade head` instead (backend/README).
+    The lifespan calls this for a SQLite database outside production, which
+    needs no migration step. PostgreSQL runs `alembic upgrade head` instead
+    (backend/README).
 
     `create_all` checks each table on its own, so a database created by an
     older build gains the tables added since.
@@ -101,32 +117,46 @@ async def ensure_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(Base.metadata.create_all)
 
 
+def _connect_args(settings: DatabaseSettings) -> dict[str, str]:
+    return {} if _is_sqlite(settings) else POSTGRES_CONNECT_ARGS
+
+
+def creates_schema_at_start(settings: DatabaseSettings) -> bool:
+    """Whether a development process makes the missing tables when it starts. Only SQLite does:
+    the schema of a server database comes from its migrations alone."""
+    return _is_sqlite(settings)
+
+
 def sync_database_url(settings: DatabaseSettings) -> str:
     """The same database through the sync driver (workflow worker threads)."""
-    url = settings.database_url
-    if url.startswith("sqlite+aiosqlite:///"):
-        return "sqlite:///" + url.removeprefix("sqlite+aiosqlite:///")
-    if url.startswith("sqlite:///"):
-        return url
-    if url.startswith("postgresql+asyncpg://"):
-        return "postgresql+psycopg://" + url.removeprefix("postgresql+asyncpg://")
-    return url
+    driver = SQLITE if _is_sqlite(settings) else POSTGRES_DRIVER
+    return _with_driver(make_url(settings.database_url), driver)
+
+
+def _prepare_sqlite(engine: Engine) -> None:
+    """Open each SQLite connection in WAL, for readers beside the one writer, with its foreign
+    keys checked and a wait for the write lock."""
+
+    @event.listens_for(engine, "connect")
+    def _set_pragmas(dbapi_connection: DBAPIConnection, _record: object) -> None:
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA journal_mode=WAL")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=15000")
+        cursor.close()
 
 
 def make_async_engine(settings: DatabaseSettings) -> AsyncEngine:
-    """The process-wide async engine; SQLite runs in WAL for mixed access. A connection is tried
-    before it is lent: one whose request was cancelled in the middle of a query can be dead."""
-    engine = create_async_engine(async_database_url(settings), echo=False, pool_pre_ping=True)
-    if settings.database_url.startswith("sqlite"):
-
-        @event.listens_for(engine.sync_engine, "connect")
-        def _set_wal(dbapi_connection: object, _record: object) -> None:
-            cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
-            cursor.execute("PRAGMA journal_mode=WAL")
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.execute("PRAGMA busy_timeout=15000")
-            cursor.close()
-
+    """The process-wide async engine. A connection is tried before it is lent: one whose request
+    was cancelled in the middle of a query can be dead."""
+    engine = create_async_engine(
+        async_database_url(settings),
+        echo=False,
+        pool_pre_ping=True,
+        connect_args=_connect_args(settings),
+    )
+    if _is_sqlite(settings):
+        _prepare_sqlite(engine.sync_engine)
     return engine
 
 
@@ -136,18 +166,16 @@ def make_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession
 
 
 def make_sync_engine(settings: DatabaseSettings) -> Engine:
-    """A sync engine on the same database, for the runner thread."""
-    engine = create_engine(sync_database_url(settings), echo=False)
-    if settings.database_url.startswith("sqlite"):
-
-        @event.listens_for(engine, "connect")
-        def _set_wal_sync(dbapi_connection: object, _record: object) -> None:
-            cursor = dbapi_connection.cursor()  # type: ignore[attr-defined]
-            cursor.execute("PRAGMA journal_mode=WAL")
-            cursor.execute("PRAGMA foreign_keys=ON")
-            cursor.execute("PRAGMA busy_timeout=15000")
-            cursor.close()
-
+    """A sync engine on the same database, for the runner thread. A connection is tried before it
+    is lent, since a database server can restart between two runs."""
+    engine = create_engine(
+        sync_database_url(settings),
+        echo=False,
+        pool_pre_ping=True,
+        connect_args=_connect_args(settings),
+    )
+    if _is_sqlite(settings):
+        _prepare_sqlite(engine)
     return engine
 
 

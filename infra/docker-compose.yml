@@ -5,8 +5,9 @@
 #   docker compose -f infra/docker-compose.yml --profile tracing up mlflow
 #
 # The web app is on http://localhost:3000 and the API on http://localhost:8000. The trace viewer
-# (profile `tracing`) is on http://localhost:5001. The database is a SQLite file in the `api-data`
-# volume. Secrets come from backend/.env (git-ignored).
+# (profile `tracing`) is on http://localhost:5001. The database is PostgreSQL, on port 5432 of
+# this machine, and `migrate` brings its schema up to date before the API starts. Secrets come from
+# backend/.env (git-ignored).
 name: khoai-lang-graph
 
 x-api: &api
@@ -17,19 +18,49 @@ x-api: &api
       required: false
   environment:
     APP_ENV: local
-    # Outranks the DATABASE_URL of backend/.env, which names a path of the host.
-    DATABASE_URL: sqlite+aiosqlite:////app/data/dev.db
+    # Outranks the DATABASE_URL of backend/.env, which names an address of the host.
+    DATABASE_URL: postgresql://khoai:khoai@db:5432/khoai
     # A path inside the container, so it outranks the one of backend/.env too. Another catalog of
     # backend/config is chosen with MODELS_CONFIG_FILE=/app/config/<file>.
     MODELS_CONFIG_FILE: ${MODELS_CONFIG_FILE:-/app/config/models.yaml}
   volumes:
-    - api-data:/app/data
+    # The uploaded documents and the exports.
+    - api-files:/app/data
     - ../backend/config:/app/config:ro
     - ../backend/src:/app/src
+    - ../backend/migrations:/app/migrations:ro
 
 services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      # For development only: the port is open to this machine alone.
+      POSTGRES_USER: khoai
+      POSTGRES_PASSWORD: khoai
+      POSTGRES_DB: khoai
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U khoai -d khoai"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # One-off at each start: applies the migrations the database does not have yet.
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+
   api:
     <<: *api
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     command:
       - uvicorn
       - khoailanggraph.main:app
@@ -71,6 +102,9 @@ services:
     <<: *api
     profiles: ["tools"]
     command: ["python", "scripts/seed_demo.py", "--reset"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
 
   # Trace viewer for development, started on demand. It keeps its traces in SQLite in the
   # `mlflow-data` volume and receives OpenTelemetry spans on /v1/traces.
@@ -100,5 +134,6 @@ services:
       start_period: 10s
 
 volumes:
-  api-data:
+  api-files:
+  db-data:
   mlflow-data:
