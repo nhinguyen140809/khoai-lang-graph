@@ -20,6 +20,7 @@ from pydantic import (
 )
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+from khoailanggraph.agents.requirements_engineering.face_output import FaceOutput  # noqa: TC001 - pydantic resolves the field annotations at run time
 from khoailanggraph.agents.requirements_engineering.output_parts import (
     ItemTitle,
     NarratedOutput,
@@ -36,7 +37,6 @@ from khoailanggraph.agents.requirements_engineering.review_outputs import (  # n
     SpecificationReview,
 )
 from khoailanggraph.domain.artifacts import ElicitationPlanContent
-from khoailanggraph.domain.faces import FaceSpec  # noqa: TC001 - pydantic resolves the field annotations at run time
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -222,7 +222,7 @@ class NewPersonaV2(OutputModel):
         description="What the person does for a living or in their studies, in a few words."
     )
     age_range: str = Field(description="A range of age such as 18-24.")
-    face: FaceSpec | None = Field(
+    face: FaceOutput | None = Field(
         default=None,
         description=(
             "The face of the persona, picked from <faces>: the variant of every part that fits "
