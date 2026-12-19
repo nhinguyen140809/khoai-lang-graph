@@ -23,14 +23,14 @@ class Readers:
 def readers_of(research: ResearchSettings) -> Readers:
     """The readers with the limits of the settings."""
     base = HttpReader(
-        timeout_seconds=research.keyless_timeout.total_seconds(),
-        attempts=research.research_max_attempts,
-        backoff_seconds=research.research_retry_delay.total_seconds(),
-        backoff_cap_seconds=research.research_retry_max_delay.total_seconds(),
-        retry_after_cap_seconds=research.research_max_retry_after.total_seconds(),
+        timeout=research.keyless_timeout,
+        max_attempts=research.research_max_attempts,
+        retry_delay=research.research_retry_delay,
+        max_retry_delay=research.research_retry_max_delay,
+        max_retry_after=research.research_max_retry_after,
     )
     return Readers(
-        tavily=replace(base, timeout_seconds=research.tavily_timeout.total_seconds()),
+        tavily=replace(base, timeout=research.tavily_timeout),
         web=base,
-        academic=replace(base, timeout_seconds=research.academic_timeout.total_seconds()),
+        academic=replace(base, timeout=research.academic_timeout),
     )

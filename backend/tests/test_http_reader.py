@@ -5,6 +5,7 @@ from __future__ import annotations
 import time
 import urllib.error
 import urllib.request
+from datetime import timedelta
 from email.message import Message
 from typing import TYPE_CHECKING
 
@@ -57,13 +58,13 @@ def answers(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[object]]:
     assert queue == [], "every planned answer was asked for"
 
 
-def _reader(waits: list[float], attempts: int = 2) -> http.HttpReader:
+def _reader(waits: list[float], max_attempts: int = 2) -> http.HttpReader:
     return http.HttpReader(
-        timeout_seconds=5.0,
-        attempts=attempts,
-        backoff_seconds=0.5,
-        backoff_cap_seconds=4.0,
-        retry_after_cap_seconds=30.0,
+        timeout=timedelta(seconds=5.0),
+        max_attempts=max_attempts,
+        retry_delay=timedelta(seconds=0.5),
+        max_retry_delay=timedelta(seconds=4.0),
+        max_retry_after=timedelta(seconds=30.0),
         sleep=waits.append,
     )
 
@@ -98,7 +99,7 @@ def test_the_last_failure_is_raised_when_every_attempt_fails(answers: list[objec
     answers.extend([_error(503), _error(502), _error(500)])
 
     with pytest.raises(urllib.error.HTTPError) as raised:
-        _reader([], attempts=3).read(urllib.request.Request(URL))
+        _reader([], max_attempts=3).read(urllib.request.Request(URL))
     assert raised.value.code == 500
 
 

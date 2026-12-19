@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 import urllib.request
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from khoailanggraph.tools import academic, research
@@ -65,9 +66,9 @@ def test_live_mode_prefers_tavily_then_the_keyless_chain(monkeypatch: pytest.Mon
         web_calls.append(api_key)
         return []
 
-    monkeypatch.setattr(research, "tavily_research_search", fake_tavily)
-    monkeypatch.setattr(research, "live_research_search", lambda queries, **_: [])
-    monkeypatch.setattr(research, "academic_research_search", lambda queries, **_: [])
+    monkeypatch.setattr(research, "search_tavily", fake_tavily)
+    monkeypatch.setattr(research, "search_keyless", lambda queries, **_: [])
+    monkeypatch.setattr(research, "search_academic", lambda queries, **_: [])
 
     research.make_research_search(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
     assert web_calls == ["test-key"]
@@ -94,7 +95,7 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
         "year": "2020",
         "text": "p",
     }
-    monkeypatch.setattr(research, "live_research_search", lambda queries, **_: [dict(web)])
+    monkeypatch.setattr(research, "search_keyless", lambda queries, **_: [dict(web)])
 
     def fake_academic(
         queries: list[str],
@@ -106,7 +107,7 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
         seen_keys.append(openalex_api_key)
         return [dict(web), dict(paper)]
 
-    monkeypatch.setattr(research, "academic_research_search", fake_academic)
+    monkeypatch.setattr(research, "search_academic", fake_academic)
 
     settings = make_settings(app_env="test", tavily_api_key=None, openalex_api_key="oa-key")
     hits = research.make_research_search(settings)(["q"])
@@ -169,13 +170,13 @@ def test_academic_sources_start_no_request_after_the_deadline(
     past = time.monotonic() - 1.0
 
     reader = HttpReader(
-        timeout_seconds=1.0,
-        attempts=2,
-        backoff_seconds=0.5,
-        backoff_cap_seconds=4.0,
-        retry_after_cap_seconds=30.0,
+        timeout=timedelta(seconds=1.0),
+        max_attempts=2,
+        retry_delay=timedelta(seconds=0.5),
+        max_retry_delay=timedelta(seconds=4.0),
+        max_retry_after=timedelta(seconds=30.0),
     )
-    assert academic.academic_research_search(["q", "r"], reader=reader, deadline=past) == []
+    assert academic.search_academic(["q", "r"], reader=reader, deadline=past) == []
 
 
 def test_the_domain_options_of_a_search_keep_or_drop_pages() -> None:

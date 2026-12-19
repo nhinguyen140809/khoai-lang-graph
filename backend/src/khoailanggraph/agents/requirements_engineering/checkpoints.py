@@ -65,7 +65,7 @@ def make_checkpoint(
         if stop_prior_failure(state):
             return {}
         sink = sink_of(config or {})
-        cfg = run_config_of(state)
+        run_config = run_config_of(state)
         records = [
             record
             for kind in spec.get("review_artifact_kinds", [artifact_kind])
@@ -80,7 +80,7 @@ def make_checkpoint(
             )
             for record in records
         ]
-        if node_id in cfg.review_checkpoints:
+        if node_id in run_config.review_checkpoints:
             if spec.get("purpose") == "ask":  # noqa: PLR2004 - older than the rule
                 questions = _questions_to_ask(spec, state)
                 if not questions:

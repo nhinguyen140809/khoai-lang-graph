@@ -4,7 +4,7 @@ try again later (408, 425, 429 and the 5xx answers of an overloaded or restartin
 
 The wait before a retry grows exponentially up to a cap and is drawn at random below it (full
 jitter), so that callers that failed together do not retry together; a `Retry-After` answer
-waits at least as long as it asks, and one that asks for longer than `retry_after_cap_seconds` is
+waits at least as long as it asks, and one that asks for longer than `max_retry_after` is
 not tried again. No retry starts when its wait would pass the deadline.
 """
 
@@ -20,6 +20,7 @@ from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_rand
 
 if TYPE_CHECKING:
     from collections.abc import Callable
+    from datetime import timedelta
 
     from tenacity import RetryCallState
 
@@ -53,11 +54,11 @@ class HttpReader:
     """How one kind of request is read: its time limit, its attempts, the first and the longest wait
     between them, and the longest wait that an answer may ask for."""
 
-    timeout_seconds: float
-    attempts: int
-    backoff_seconds: float
-    backoff_cap_seconds: float
-    retry_after_cap_seconds: float
+    timeout: timedelta
+    max_attempts: int
+    retry_delay: timedelta
+    max_retry_delay: timedelta
+    max_retry_after: timedelta
     sleep: Callable[[float], None] = time.sleep
 
     def read(
@@ -73,7 +74,7 @@ class HttpReader:
             msg = f"only http and https URLs are read, not {request.full_url!r}"
             raise ValueError(msg)
         jitter = wait_random_exponential(
-            multiplier=self.backoff_seconds, max=self.backoff_cap_seconds
+            multiplier=self.retry_delay.total_seconds(), max=self.max_retry_delay.total_seconds()
         )
 
         def wait(state: RetryCallState) -> float:
@@ -81,10 +82,11 @@ class HttpReader:
             drawn = jitter(state)
             return drawn if asked is None else max(drawn, asked)
 
-        attempts_spent = stop_after_attempt(self.attempts)
+        longest_wait = self.max_retry_after.total_seconds()
+        attempts_spent = stop_after_attempt(self.max_attempts)
 
         def stop(state: RetryCallState) -> bool:
-            if attempts_spent(state) or state.upcoming_sleep > self.retry_after_cap_seconds:
+            if attempts_spent(state) or state.upcoming_sleep > longest_wait:
                 return True
             return deadline is not None and time.monotonic() + state.upcoming_sleep >= deadline
 
@@ -100,7 +102,7 @@ class HttpReader:
     def _read_once(
         self, request: urllib.request.Request, deadline: float | None, limit: int | None
     ) -> bytes:
-        timeout = self.timeout_seconds
+        timeout = self.timeout.total_seconds()
         if deadline is not None:
             timeout = max(min(timeout, deadline - time.monotonic()), _MIN_TIMEOUT_SECONDS)
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - read checks the scheme
