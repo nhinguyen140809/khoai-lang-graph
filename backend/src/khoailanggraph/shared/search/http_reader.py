@@ -10,6 +10,7 @@ not tried again. No retry starts when its wait would pass the deadline.
 
 from __future__ import annotations
 
+import gzip
 import json
 import time
 import urllib.error
@@ -30,6 +31,7 @@ if TYPE_CHECKING:
 
 # The answers that ask the client to try again later.
 TRANSIENT_STATUSES = frozenset({408, 425, 429, 500, 502, 503, 504})
+_PACKED = "gzip"
 _SCHEMES = ("http://", "https://")
 
 
@@ -138,4 +140,6 @@ class HttpReader:
             timeout = min(timeout, left)
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310 - read checks the scheme
             body: bytes = response.read() if limit is None else response.read(limit)
-        return body
+            # Some sources compress their answer although the request does not offer to read it.
+            packed = limit is None and response.headers.get("Content-Encoding") == _PACKED
+        return gzip.decompress(body) if packed else body

@@ -1,4 +1,4 @@
-"""Several searches used as one: the first that answers, or all of them side by side."""
+"""Several searches used as one: the first that answers, all side by side, or one by route."""
 
 from __future__ import annotations
 
@@ -8,13 +8,40 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.search.hits import unique_hits
+from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.shared.search.hits import fused
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Iterable, Mapping, Sequence
     from datetime import timedelta
 
-    from khoailanggraph.shared.search.contract import DocumentSearch, SearchHit, SearchOptions
+    from khoailanggraph.shared.search.contract import DocumentSearch, SearchOptions
+
+
+def named_route(_queries: Sequence[str], options: SearchOptions) -> str:
+    """The route that the options name."""
+    return options.get("route", "")
+
+
+@dataclass(frozen=True)
+class RoutedSearch:
+    """Sends a search to one of several, chosen by its options or its queries."""
+
+    routes: Mapping[str, DocumentSearch]
+    # Serves a search whose route is missing or unknown.
+    default: DocumentSearch
+    route_of: Callable[[Sequence[str], SearchOptions], str] = named_route
+
+    def search(
+        self,
+        queries: Sequence[str],
+        options: SearchOptions | None = None,
+        *,
+        deadline: float | None = None,
+    ) -> SearchResult:
+        """The result of the chosen search."""
+        route = self.routes.get(self.route_of(queries, options or {}), self.default)
+        return route.search(queries, options, deadline=deadline)
 
 
 @dataclass(frozen=True)
@@ -29,30 +56,32 @@ class FallbackSearch:
         options: SearchOptions | None = None,
         *,
         deadline: float | None = None,
-    ) -> list[SearchHit]:
-        """The hits of the first search that has any."""
+    ) -> SearchResult:
+        """The hits of the first search that has any, and every source that failed until then."""
+        failed: list[str] = []
         for candidate in self.searches:
-            if hits := candidate.search(queries, options, deadline=deadline):
-                return hits
-        return []
+            result = candidate.search(queries, options, deadline=deadline)
+            failed.extend(result.failed)
+            if result.hits:
+                return SearchResult(result.hits, _unique(failed))
+        return SearchResult([], _unique(failed))
 
 
 @dataclass(frozen=True)
 class SearchPart:
     """One of the searches that run side by side, with its times counted from their start."""
 
+    name: str
     search: DocumentSearch
-    # The result is waited for until then.
+    # After this the part starts no new request.
+    ask: timedelta
+    # The result is waited for until then; a part that is later counts as failed.
     wait: timedelta
-    # After this the part starts no new request; None is no limit of its own.
-    ask: timedelta | None = None
-    # Whether the whole search fails with this part. Otherwise it goes on without it.
-    is_required: bool = False
 
 
 @dataclass(frozen=True)
 class MergedSearch:
-    """Runs its parts side by side and joins their hits in the order of the parts."""
+    """Runs its parts side by side and ranks their hits together."""
 
     parts: Sequence[SearchPart]
 
@@ -62,8 +91,8 @@ class MergedSearch:
         options: SearchOptions | None = None,
         *,
         deadline: float | None = None,
-    ) -> list[SearchHit]:
-        """The hits of every part that answered in time, each URL once."""
+    ) -> SearchResult:
+        """The hits of every part that answered in time."""
         started = time.monotonic()
         pool = ThreadPoolExecutor(max_workers=len(self.parts))
         answers = [
@@ -74,24 +103,29 @@ class MergedSearch:
         ]
         # A part that is late ends on its own; the search does not wait for it.
         pool.shutdown(wait=False)
-        return unique_hits(
-            hit
+        results = [
+            _result_of(part, answer, started)
             for part, answer in zip(self.parts, answers, strict=True)
-            for hit in _hits_of(part, answer, started)
+        ]
+        return SearchResult(
+            fused(result.hits for result in results),
+            _unique(name for result in results for name in result.failed),
         )
 
 
-def _stop(part: SearchPart, started: float, deadline: float | None) -> float | None:
+def _stop(part: SearchPart, started: float, deadline: float | None) -> float:
     """When a part stops asking: its own time, or the deadline of the whole search if sooner."""
-    own = None if part.ask is None else started + part.ask.total_seconds()
-    return min((stop for stop in (own, deadline) if stop is not None), default=None)
+    own = started + part.ask.total_seconds()
+    return own if deadline is None else min(own, deadline)
 
 
-def _hits_of(part: SearchPart, answer: Future[list[SearchHit]], started: float) -> list[SearchHit]:
+def _result_of(part: SearchPart, answer: Future[SearchResult], started: float) -> SearchResult:
     left = max(started + part.wait.total_seconds() - time.monotonic(), 0.0)
     try:
         return answer.result(timeout=left)
     except FutureTimeout:
-        if part.is_required:
-            raise
-        return []
+        return SearchResult([], (part.name,))
+
+
+def _unique(names: Iterable[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(names))

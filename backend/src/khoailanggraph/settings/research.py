@@ -15,14 +15,30 @@ from khoailanggraph.shared.types.size import Size
 class ResearchSettings(EnvSettings):
     """The keys, parts and request limits of the research search."""
 
-    # The key of the web search provider (Tavily). Without it, a keyless chain of DuckDuckGo
-    # then Wikipedia serves the search.
+    # The key of the web search provider (Tavily). Without it, or when it fails, DuckDuckGo and then
+    # Wikipedia serve the search.
     tavily_api_key: str | None = None
     # The academic part of the search: paper abstracts from OpenAlex and arXiv, added to the
     # web hits. The OpenAlex key is optional (a free key gives its own daily budget);
     # `academic_search_enabled=false` turns the whole part off.
     academic_search_enabled: Annotated[bool, InFile("research.academic_search.enabled")]
     openalex_api_key: str | None = None
+    # Only papers of these arXiv categories.
+    arxiv_categories: Annotated[list[str], InFile("research.academic_search.arxiv_categories")]
+    # What people write to each other: the sites of Stack Exchange that are asked, and Hacker News.
+    # The Stack Exchange key is optional (a free key gives a larger daily quota).
+    community_search_enabled: Annotated[bool, InFile("research.community_search.enabled")]
+    community_timeout: Annotated[Duration, InFile("research.community_search.timeout")]
+    community_results_per_query: Annotated[
+        PositiveInt, InFile("research.community_search.results_per_query")
+    ]
+    community_max_post_chars: Annotated[
+        PositiveInt, InFile("research.community_search.max_post_chars")
+    ]
+    stack_exchange_sites: Annotated[
+        list[str], InFile("research.community_search.stack_exchange_sites")
+    ]
+    stack_exchange_api_key: str | None = None
     # How long one request may take: to Tavily, to the keyless web sources and the
     # pages they find, and to the academic sources.
     tavily_timeout: Annotated[Duration, InFile("research.web_search.tavily.timeout")]
@@ -75,11 +91,12 @@ class ResearchSettings(EnvSettings):
     academic_max_abstract_chars: Annotated[
         PositiveInt, InFile("research.academic_search.max_abstract_chars")
     ]
-    # How the web and the academic part, which run side by side, share the time of one search.
-    research_academic_ratio: Annotated[
-        float, Field(gt=0, le=1), InFile("research.time_budget.academic_ratio")
+    # How the time of one search is divided between the web and the specialist sources (papers and
+    # communities), which run side by side.
+    research_specialist_ratio: Annotated[
+        float, Field(gt=0, le=1), InFile("research.time_budget.specialist_ratio")
     ]
-    research_min_academic_time: Annotated[Duration, InFile("research.time_budget.min_academic")]
+    research_min_specialist_time: Annotated[Duration, InFile("research.time_budget.min_specialist")]
     research_min_web_time: Annotated[Duration, InFile("research.time_budget.min_web")]
     research_join_margin: Annotated[Duration, InFile("research.time_budget.join_margin")]
     research_last_request_margin: Annotated[
