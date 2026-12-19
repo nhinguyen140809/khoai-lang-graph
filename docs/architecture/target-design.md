@@ -379,7 +379,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
 | `features/artifacts/service.py` (SqlArtifactSink + views + validate) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository` + `ContentValidator`; adapter của interface workflow nằm ở `modules/execution` |
 | `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
-| `tools/research.py` | `shared/search` (adapter của Document search) |
+| `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu |
 | `settings/` | `shared/settings` |
 | `integrations/` (1 file chết) | xóa |

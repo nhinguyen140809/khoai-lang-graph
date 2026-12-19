@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
@@ -17,7 +17,16 @@ from khoailanggraph.agents.requirements_engineering.corpus_search import (
     run_search_loop,
 )
 
-PAGE = {"title": "T", "url": "https://a.test/1", "publisher": "a.test", "text": "Words."}
+if TYPE_CHECKING:
+    from khoailanggraph.shared.search.contract import SearchHit
+
+PAGE: SearchHit = {
+    "title": "T",
+    "url": "https://a.test/1",
+    "publisher": "a.test",
+    "year": "",
+    "text": "Words.",
+}
 
 
 def _call(call_id: str, **args: Any) -> dict[str, Any]:
@@ -72,9 +81,9 @@ def test_a_call_that_breaks_the_schema_is_refused() -> None:
 def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() -> None:
     searches: list[tuple[Any, ...]] = []
 
-    def search(*args: Any) -> list[dict[str, Any]]:
+    def search(*args: Any) -> list[SearchHit]:
         searches.append(args)
-        return [dict(PAGE)]
+        return [PAGE]
 
     chat = Script(
         AIMessage(content="", tool_calls=[_call("1", query="students room complaints")]),
@@ -120,9 +129,9 @@ def test_a_kind_marks_the_pages_it_found_and_adds_its_words() -> None:
     )
     queries: list[str] = []
 
-    def search(batch: list[str], *_: Any) -> list[dict[str, Any]]:
+    def search(batch: list[str], *_: Any) -> list[SearchHit]:
         queries.extend(batch)
-        return [dict(PAGE)]
+        return [PAGE]
 
     pages = run_search_loop(chat, search, [])
 
@@ -131,7 +140,7 @@ def test_a_kind_marks_the_pages_it_found_and_adds_its_words() -> None:
 
 
 def test_the_agent_gets_the_error_of_a_bad_call_and_the_loop_is_bounded() -> None:
-    def search(*_: Any) -> list[dict[str, Any]]:
+    def search(*_: Any) -> list[SearchHit]:
         return []
 
     chat = Script(

@@ -23,8 +23,8 @@ from khoailanggraph.features.documents.schemas import (
 )
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.html_text import page_text
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
-from khoailanggraph.tools.research import extract_page_text
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -42,7 +42,7 @@ def extract_text(payload: bytes, fmt: str) -> str:
     mining stage never chokes on a book."""
     raw = payload.decode("utf-8", errors="replace")
     if fmt == "html":  # noqa: PLR2004 - older than the rule
-        raw = extract_page_text(raw)
+        raw = page_text(raw)
     elif fmt == "json":  # noqa: PLR2004 - older than the rule
         with contextlib.suppress(ValueError):
             raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=2)

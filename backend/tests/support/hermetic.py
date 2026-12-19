@@ -15,7 +15,7 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.llm import factory as llm_factory
 from support.fake_data import make_demo_data
 from support.fake_llm import FakeChatModel
-from support.fake_search import demo_research_search
+from support.fake_search import FakeDocumentSearch
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -53,4 +53,4 @@ def install_fake_provider() -> None:
         # model in a test, so that no test reaches a provider.
         "assistant": FAKE_MODEL_ID,
     }
-    service_seam.make_research_search = lambda _settings: demo_research_search
+    service_seam.make_document_search = lambda _settings: FakeDocumentSearch()

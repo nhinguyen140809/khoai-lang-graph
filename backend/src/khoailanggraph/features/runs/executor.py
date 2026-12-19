@@ -655,7 +655,7 @@ class RunWalker:
                 "max_interview_messages": self.settings.runs.history_max_interview_messages,
                 "research_search": self.tool(
                     "research_search",
-                    service.make_research_search(self.settings),
+                    service.make_document_search(self.settings).search,
                     lambda queries, options=None: {
                         "queries": list(queries),
                         **({"options": dict(options)} if options else {}),

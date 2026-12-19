@@ -32,6 +32,8 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
+    from khoailanggraph.shared.search.contract import SearchHit
+
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-executor.db"
 API = "/api/v1"
 
@@ -448,11 +450,12 @@ async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
 ) -> None:
     _set_runs(app, tool_timeout=timedelta(milliseconds=50))
 
-    def slow(_queries: object) -> list[dict[str, object]]:
-        time.sleep(0.5)
-        return []
+    class SlowSearch:
+        def search(self, _queries: object) -> list[SearchHit]:
+            time.sleep(0.5)
+            return []
 
-    monkeypatch.setattr(runs_service, "make_research_search", lambda _settings: slow)
+    monkeypatch.setattr(runs_service, "make_document_search", lambda _settings: SlowSearch())
 
     run = (await _send(client, await _thread(client), []))["run"]
 

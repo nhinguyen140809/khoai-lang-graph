@@ -1,7 +1,7 @@
 """The views of runs, steps, messages, interrupts and directives, and the small rules around them.
 
 The walk of a run lives in `executor`; the settings a run starts with are resolved in `config`.
-`role_models` and `make_research_search` are the two seams a test or a script replaces to run the
+`role_models` and `make_document_search` are the two seams a test or a script replaces to run the
 workflow offline.
 """
 
@@ -43,7 +43,7 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.tools.research import make_research_search as make_research_search  # noqa: PLC0414 - the seam
+from khoailanggraph.tools.document_search import make_document_search as make_document_search  # noqa: PLC0414 - the seam
 
 WF_NAME = "requirements_engineering"
 WF_VERSION = workflow_definition.WORKFLOW_VERSION
