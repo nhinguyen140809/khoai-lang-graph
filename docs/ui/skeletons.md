@@ -305,7 +305,7 @@ The side panel lists the runs of a thread and their steps; the editor shows the 
 
 ## 8. Trace
 
-As built in the user view: the feature "Trace" on the activity bar, its side panel with an overview of what needs attention and the tree of the documents, and the chain of a chosen item as a graph. See [Usability 7.8](usability.md#78-trace) for the words and the behavior.
+As built in the user view: the feature "Trace" on the activity bar, its side panel with an overview of what needs attention and the tree of the documents, and the chain of a chosen item as a graph.
 
 ```text
 +----------------------------------------------------------------------------------------------+
