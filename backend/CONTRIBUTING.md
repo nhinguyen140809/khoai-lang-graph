@@ -68,7 +68,7 @@ Target layout ([target design](../docs/architecture/target-design.md)): one pack
 
 ## Naming
 
-Base rules: `snake_case` for functions, variables and modules; `PascalCase` for classes; `UPPER_SNAKE_CASE` for constants. Names reveal intent; abbreviations only when well known (`id`, `url`, `llm`).
+Base rules: `snake_case` for functions, variables and modules; `PascalCase` for classes; `UPPER_SNAKE_CASE` for constants. Names reveal intent; abbreviations only when well known (`id`, `url`, `llm`). A name is as short as its place allows: it does not repeat its class, module or group, and a local variable says what it holds, not its type or a letter of it.
 
 | Kind | Rule | Examples |
 |---|---|---|
@@ -98,12 +98,31 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - **Pydantic models at boundaries:** API schemas, config, tool inputs, LLM structured output. Plain dataclasses and TypedDicts inside.
 - **Async by default for I/O:** routes, database, LLM calls. Never call blocking I/O in async code.
 - **Feature modules:** a feature lives in `features/<name>/` (`router.py`, `schemas.py`, `service.py`, `repository.py`, `models.py`). Start with fewer files and split as it grows. Routers hold no business logic.
-- **Configuration** only through `khoailanggraph.settings`: one class per concern (`AppSettings`, `HttpSettings`, `AuthSettings`, `RateLimitSettings`, `DatabaseSettings`, `LoggingSettings`, `LlmSettings`, `ResearchSettings`, `DecisionSettings`, `StorageSettings`, `RunSettings`), each reading the variables named like its fields; `Settings` holds one of each. A function that needs one concern takes that class, not `Settings`. A setting with a closed set of values has an enum (`AppEnv`, `LogLevel`, `LogFormat`, `RunExecution`, `DecisionProvider`). No `os.getenv` or `os.environ` elsewhere (Ruff `TID251`).
+- **Configuration** only through `khoailanggraph.settings`: one class per concern (`AppSettings`, `HttpSettings`, `AuthSettings`, `RateLimitSettings`, `DatabaseSettings`, `LoggingSettings`, `LlmSettings`, `ResearchSettings`, `DecisionSettings`, `StorageSettings`, `RunSettings`), each reading the variables named like its fields; `Settings` holds one of each. A value of the environment is a plain field; a value of `config/app.yaml` is marked `InFile("<section>.<key>")` and has no other default. See [where a value lives](#where-a-value-lives). A function that needs one concern takes that class, not `Settings`. A setting with a closed set of values has an enum (`AppEnv`, `LogLevel`, `LogFormat`, `RunExecution`, `DecisionProvider`). No `os.getenv` or `os.environ` elsewhere (Ruff `TID251`).
 - **No policy constants in agent code:** limits, history lengths, retry counts and similar values come from the workflow definition or the settings, not from module constants (see [role spec as data](../docs/architecture/agent-harness/14-role-spec-as-data.md)).
 - **Time** is timezone-aware UTC (`datetime.now(UTC)`).
 - **Paths** use `pathlib`.
 - **Docstrings:** Google style for public modules, classes and functions. Comments explain why, not what.
 - **Imports:** absolute (`from khoailanggraph.agents...`), sorted by Ruff.
+
+### Where a value lives
+
+Take the first line that fits:
+
+| The value | Where it lives |
+|---|---|
+| A key, or an address, path or mode that differs between deployments | The environment, listed in `.env.example` |
+| A choice of a user or a project | The database, with its default in `config/app.yaml` |
+| A part of the workflow: steps, options, roles, kinds, their labels | The workflow definition |
+| A model, its price or its role | `config/models.yaml` |
+| A limit, timeout, retry, interval or budget that somebody would tune while the code stays the same | `config/app.yaml` |
+| Everything else | A constant beside the code that uses it |
+
+- What stays a constant: a value fixed by a protocol or another service (an HTTP status, the delay that arXiv asks for), a name that several places share (a header, a key), a message, and a number that is right only together with the algorithm around it.
+- In doubt, start with a constant. Move it to `config/app.yaml` when there is a reason to change it alone; a setting that nobody changes is one more thing to read and to test.
+- A duration has its unit in the value (`500ms`, `30s`, `15m`, `30d`), so its name has none; the field has the type `Duration` and code passes a `timedelta`. Only a plain number that a library or the wire format wants is named `*_seconds` or `*_ms`. Any other unit ends the name (`max_upload_mb`, `monthly_budget_usd`).
+- A value has one place. A test, a document or another file refers to it and does not repeat the number.
+- A key is short and reads together with its group (`research.retry.max_attempts`): it does not repeat the group. A group holds at least two keys.
 
 ## Dependency injection
 

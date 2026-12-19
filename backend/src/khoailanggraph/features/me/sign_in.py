@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import timedelta
 from typing import TYPE_CHECKING
 
 from khoailanggraph.features.me import account, service
@@ -31,8 +30,9 @@ class PasswordSignIn:
         user = await service.authenticate(self._session, email, password)
         if user is None:
             raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)
-        lifetime = timedelta(days=self._settings.session_days)
-        _row, token = await service.open_session(self._session, user, lifetime)
+        _row, token = await service.open_session(
+            self._session, user, self._settings.session_lifetime
+        )
         return token
 
     async def change_password(

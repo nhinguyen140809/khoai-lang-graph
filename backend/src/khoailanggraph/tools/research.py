@@ -132,7 +132,7 @@ def make_research_search(settings: Settings) -> ResearchSearch:
 
     The web part is Tavily with a key (`TAVILY_API_KEY` of .env), else the
     keyless DuckDuckGo HTML endpoint with Wikipedia behind it. Unless
-    `research_academic` is off, paper abstracts from OpenAlex and arXiv are
+    `academic_search_enabled` is off, paper abstracts from OpenAlex and arXiv are
     added to its hits. Never None - a Tavily failure surfaces as an exception
     the safe node turns into a failed run (an honest error, never a fabricated
     corpus).
@@ -146,12 +146,12 @@ def make_research_search(settings: Settings) -> ResearchSearch:
         web = lambda queries, options=None: tavily_research_search(  # noqa: E731
             queries, api_key=tavily_key, reader=readers.tavily, options=options
         )
-    if not settings.research.research_academic:
+    if not settings.research.academic_search_enabled:
         return _filtered(web)
     openalex_key = settings.research.openalex_api_key
     # The run refuses a tool call that outlasts its limit, so the sources work side by side and
     # the academic ones stop asking once their share of that limit is spent.
-    limit = settings.runs.tool_timeout_seconds
+    limit = settings.runs.tool_timeout.total_seconds()
     academic_share = max(limit * 0.55, 5.0)
 
     def search(

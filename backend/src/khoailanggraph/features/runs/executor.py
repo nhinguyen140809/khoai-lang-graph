@@ -204,7 +204,7 @@ class UsageGate:
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.notes = NoteStream()
         walker = self.walker
-        limit_seconds = walker.settings.runs.node_timeout_seconds
+        limit_seconds = walker.settings.runs.step_timeout.total_seconds()
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
@@ -707,7 +707,7 @@ class RunWalker:
                 self.commit()
             pool = ThreadPoolExecutor(max_workers=1)
             future = pool.submit(call, *args)
-            limit = self.settings.runs.tool_timeout_seconds
+            limit = self.settings.runs.tool_timeout.total_seconds()
             try:
                 return future.result(timeout=limit)
             except FutureTimeout:

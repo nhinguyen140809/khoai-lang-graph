@@ -28,9 +28,6 @@ from khoailanggraph.settings import DecisionFallback, DecisionProvider, Decision
 
 DecisionKind = Literal["noul", "choice"]
 
-_DEFAULT_AUTO_CONFIDENCE = 0.7
-_DEFAULT_REVIEW_CONFIDENCE = 0.4
-
 
 class DecisionSpec(BaseModel):
     """One question the decision layer answers."""
@@ -70,8 +67,8 @@ class DecisionResult(BaseModel):
 
 
 class ConfidencePolicy(BaseModel):  # noqa: D101 - older than the rule
-    auto: float = _DEFAULT_AUTO_CONFIDENCE
-    review: float = _DEFAULT_REVIEW_CONFIDENCE
+    auto: float
+    review: float
 
 
 class DecisionProviderError(Exception):
@@ -349,11 +346,8 @@ def decision_settings() -> DecisionSettings:
 
 def policy_from_environment() -> ConfidencePolicy:  # noqa: D103 - older than the rule
     settings = decision_settings()
-    auto = settings.decision_auto_confidence
-    review = settings.decision_review_confidence
     return ConfidencePolicy(
-        auto=auto if auto is not None else _DEFAULT_AUTO_CONFIDENCE,
-        review=review if review is not None else _DEFAULT_REVIEW_CONFIDENCE,
+        auto=settings.decision_apply_confidence, review=settings.decision_skip_review_confidence
     )
 
 
