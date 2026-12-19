@@ -9,6 +9,10 @@ from __future__ import annotations
 
 from typing import Any
 
+from pydantic import BaseModel
+
+from khoailanggraph.agents.requirements_engineering import outputs
+from khoailanggraph.agents.requirements_engineering.face_output import FaceOutput
 from khoailanggraph.domain.faces import FaceSpec, age_tag_of, catalog_view_lines, sanitize_face
 
 ADULT_FACE: dict[str, Any] = {
@@ -162,3 +166,27 @@ def test_the_catalog_view_lists_every_choice_of_the_catalog() -> None:
     )
     assert sum(1 for line in lines if line.startswith("palette ")) == 25
     assert sum(1 for line in lines if line.startswith("  ")) == 134
+
+
+def test_the_schema_a_model_gets_has_no_object_with_free_keys() -> None:
+    def free(schema: object) -> bool:
+        if isinstance(schema, list):
+            return any(free(entry) for entry in schema)
+        if not isinstance(schema, dict):
+            return False
+        is_map = isinstance(schema.get("additionalProperties"), dict)
+        return is_map or any(free(entry) for entry in schema.values())
+
+    models = [
+        model
+        for model in vars(outputs).values()
+        if isinstance(model, type) and issubclass(model, BaseModel)
+    ]
+    assert models
+    assert [model.__name__ for model in models if free(model.model_json_schema())] == []
+
+
+def test_a_color_that_the_model_leaves_null_is_left_to_the_palette() -> None:
+    face = FaceOutput.model_validate({"style": "plain", "colors": {"mouth": None, "hair": "x"}})
+
+    assert face.colors == {"hair": "x"}
