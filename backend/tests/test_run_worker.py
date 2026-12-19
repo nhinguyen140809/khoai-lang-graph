@@ -1,0 +1,411 @@
+"""Runs walked by a worker: a worker that stops in the middle of a run loses nothing the user said,
+repeats at most one step, and leaves no trace of the lost one in the documents."""
+
+from __future__ import annotations
+
+import json
+from datetime import timedelta
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import func, select
+
+from khoailanggraph.domain.statuses import RunStatus, StepStatus
+from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.features.projects.models import ProjectKeyCounterRow
+from khoailanggraph.features.runs import RUN_JOB, job_handlers
+from khoailanggraph.features.runs.executor import RunWalker, UsageGate
+from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
+from khoailanggraph.llm.usage import usage_of
+from khoailanggraph.platform.db import make_sync_session_factory
+from khoailanggraph.platform.jobs import SqlJobQueue
+from khoailanggraph.platform.jobs.models import JobRow
+from khoailanggraph.settings import RunExecution
+from support import fake_data
+from support.app import open_app
+from support.assistant_turns import do_assistant_turns
+from support.fake_llm import DemoCalls
+from support.settings import make_settings
+from test_api_executor import API, _pending, _resume, _thread
+from test_api_executor import _send as send
+
+if TYPE_CHECKING:
+    from collections.abc import AsyncIterator, Iterator
+    from pathlib import Path
+    from uuid import UUID
+
+    from fastapi import FastAPI
+    from sqlalchemy.orm import Session
+
+    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.platform.jobs import Claim, JobHandler
+
+LEASE = timedelta(minutes=5)
+NO_LEASE = timedelta(0)
+
+
+class _Stop(BaseException):
+    """The process of the worker stops: nothing of the walk catches it."""
+
+
+@pytest.fixture
+async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
+    settings = make_settings(
+        database_url=f"sqlite+aiosqlite:///{tmp_path / 'worker.db'}",
+        run_execution=RunExecution.WORKER,
+    )
+    async with open_app(settings) as application:
+        yield application
+
+
+@pytest.fixture
+async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url="http://testserver",
+        headers={"Origin": "http://localhost:3000"},
+    ) as http:
+        yield http
+
+
+@pytest.fixture
+def session(app: FastAPI) -> Iterator[Session]:
+    with make_sync_session_factory(app.state.sync_engine)() as opened:
+        yield opened
+
+
+def _handler(app: FastAPI) -> JobHandler:
+    return job_handlers(app.state.sync_engine, app.state.settings)[RUN_JOB]
+
+
+async def _send(
+    client: AsyncClient, app: FastAPI, thread_id: str, reviews: list[str] | None = None
+) -> dict[str, Any]:
+    """Send a message about the work, have the assistant hand it on, and return the run of it."""
+    await send(client, thread_id, reviews)
+    assert await do_assistant_turns(app) == 1
+    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    return dict(next(run for run in runs if run["workflow_name"] != "assistance"))
+
+
+def _claim(app: FastAPI, lease: timedelta = LEASE) -> Claim | None:
+    return SqlJobQueue(app.state.sync_engine).claim([RUN_JOB], "worker", lease)
+
+
+def _work(app: FastAPI) -> int:
+    """Do the jobs that wait; returns how many there were."""
+    done = 0
+    while (claim := _claim(app)) is not None:
+        _handler(app).run(claim)
+        assert SqlJobQueue(app.state.sync_engine).complete(claim)
+        done += 1
+    return done
+
+
+def _work_until_commit(app: FastAPI, number: int, script: DemoCalls) -> bool:
+    """Do the next job in a worker that stops right after a commit of the walk; False when the walk
+    ended before it. The scripted model is put back to where it was before the lost step: it answers
+    by the number of the call and with fixed keys, where a model answers what its prompt says."""
+    claim = _claim(app, NO_LEASE)
+    assert claim is not None
+    commit, commits = RunWalker.commit, 0
+    begin = RunWalker._begin_step  # noqa: SLF001 - the moment the keys are noted at
+    keys: dict[tuple[UUID, str], int] = {}
+    calls: dict[str, int] = {}
+
+    def noting_script(walker: RunWalker, name: str) -> None:
+        keys.clear()
+        keys.update(_key_counters(walker.session))
+        calls.clear()
+        calls.update(script.counts)
+        begin(walker, name)
+
+    def stopping(walker: RunWalker) -> None:
+        nonlocal commits
+        commit(walker)
+        commits += 1
+        if commits == number:
+            raise _Stop
+
+    # The lease has run out, which the guard does not look at: only a new claim ends this one.
+    with (
+        patch.object(RunWalker, "commit", stopping),
+        patch.object(RunWalker, "_begin_step", noting_script),
+    ):
+        try:
+            _handler(app).run(claim)
+        except _Stop:
+            _number_again_from(app, keys)
+            script.counts = calls
+            return True
+    return False
+
+
+def _key_counters(session: Session) -> dict[tuple[UUID, str], int]:
+    rows = session.scalars(select(ProjectKeyCounterRow)).all()
+    return {(row.project_id, row.prefix): row.last_number for row in rows}
+
+
+def _number_again_from(app: FastAPI, keys: dict[tuple[UUID, str], int]) -> None:
+    """Free the keys of the lost step for the step that is done again; the app never uses a key
+    twice."""
+    with make_sync_session_factory(app.state.sync_engine).begin() as session:
+        for item in session.scalars(select(ArtifactItemRow)).all():
+            # `AR-001`, or `IV-001#1` for a line of the interview with that key.
+            prefix, _, number = str(item.key).partition("#")[0].rpartition("-")
+            if item.kind == "backlog_item":
+                prefix = "backlog"  # epics and stories share one count
+            if int(number) > keys.get((item.project_id, prefix), 0):
+                item.key = f"{item.key}-lost"
+        for row in session.scalars(select(ProjectKeyCounterRow)).all():
+            row.last_number = keys.get((row.project_id, row.prefix), 0)
+
+
+def _stop_in(app: FastAPI, node: str | None = None) -> None:
+    """Do the next job in a worker that stops after a step of the node, or the first step, began."""
+    claim = _claim(app, NO_LEASE)
+    assert claim is not None
+    begin = RunWalker._begin_step  # noqa: SLF001 - the moment a worker is stopped at
+
+    def stopping(walker: RunWalker, name: str) -> None:
+        begin(walker, name)
+        if node in {name, None}:
+            raise _Stop
+
+    with patch.object(RunWalker, "_begin_step", stopping), pytest.raises(_Stop):
+        _handler(app).run(claim)
+
+
+def _steps(session: Session, run_id: str) -> list[tuple[str, str]]:
+    session.expire_all()
+    return [
+        (step.node, step.status)
+        for step in session.scalars(
+            select(RunStepRow).join(RunRow).order_by(RunRow.number, RunStepRow.sequence)
+        )
+        if str(step.run_id) == run_id
+    ]
+
+
+def _rows_of(session: Session, run_id: str) -> list[RunStepRow]:
+    session.expire_all()
+    steps = session.scalars(select(RunStepRow).order_by(RunStepRow.sequence)).all()
+    return [step for step in steps if str(step.run_id) == run_id]
+
+
+def _documents(session: Session) -> dict[str, int]:
+    session.expire_all()
+    rows = session.execute(
+        select(ArtifactItemRow.kind, func.count())
+        .where(ArtifactItemRow.deleted_at.is_(None))
+        .group_by(ArtifactItemRow.kind)
+    )
+    return {str(kind): int(count) for kind, count in rows}
+
+
+async def _run(client: AsyncClient, run_id: str) -> dict[str, Any]:
+    return dict((await client.get(f"{API}/runs/{run_id}")).json())
+
+
+async def test_a_run_waits_for_a_worker_which_walks_it_to_its_end(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    run = await _send(client, app, await _thread(client), [])
+    assert run["status"] == RunStatus.QUEUED
+
+    assert _work(app) == 1
+
+    assert (await _run(client, run["id"]))["status"] == RunStatus.SUCCEEDED
+
+
+async def test_a_review_frees_the_worker_and_its_answer_is_a_new_job(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    run = await _send(client, app, await _thread(client), ["checkpoint_personas"])
+    assert _work(app) == 1
+    assert (await _run(client, run["id"]))["status"] == RunStatus.INTERRUPTED
+    assert _work(app) == 0, "a run that waits for the user holds no worker"
+
+    answer = await _resume(client, run["id"], await _pending(client, run["id"]), option="approve")
+    assert answer.status_code == 202, answer.text
+
+    assert _work(app) == 1
+    assert (await _run(client, run["id"]))["status"] == RunStatus.SUCCEEDED
+
+
+@pytest.mark.parametrize("commit", [1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144])
+async def test_a_worker_that_stops_at_any_commit_is_followed_by_one_that_ends_the_run(
+    client: AsyncClient, app: FastAPI, session: Session, commit: int
+) -> None:
+    whole = await _send(client, app, await _thread(client), [])
+    _work(app)
+    expected_documents = _documents(session)
+    expected_nodes = [node for node, _status in _steps(session, whole["id"])]
+    project = await client.post(f"{API}/projects", json={"name": "Again"})
+    thread = await client.post(f"{API}/projects/{project.json()['id']}/threads")
+
+    run = await _send(client, app, str(thread.json()["id"]), [])
+    script = DemoCalls()
+    with patch.object(fake_data, "DemoCalls", lambda: script):
+        if not _work_until_commit(app, commit, script):
+            pytest.skip("the walk has fewer commits")
+        _work(app)
+
+    assert (await _run(client, run["id"]))["status"] == RunStatus.SUCCEEDED
+    steps = _steps(session, run["id"])
+    assert [node for node, status in steps if status == StepStatus.SUCCEEDED] == expected_nodes
+    assert len(steps) - len(expected_nodes) <= 1, "at most one step is done again"
+    spent = [usage_of(step.usage_json)["output_tokens"] for step in _rows_of(session, run["id"])]
+    total = (await _run(client, run["id"]))["usage"]["output_tokens"]
+    assert total == sum(spent), "the run shows what the lost step cost too"
+    twice = {kind: 2 * count for kind, count in expected_documents.items()}
+    assert _documents(session) == twice, "the lost step left nothing in the documents"
+    assert session.scalar(select(func.count()).select_from(JobRow)) == 0
+
+
+async def test_the_answer_to_a_review_outlives_the_worker_that_took_it(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await _thread(client), ["checkpoint_analysis"])
+    _work(app)
+    before = len(_steps(session, run["id"]))
+    words = "Merge the duplicates."
+    answer = await _resume(
+        client,
+        run["id"],
+        await _pending(client, run["id"]),
+        option="reject_reanalyse",
+        feedback=words,
+    )
+    assert answer.status_code == 202, answer.text
+
+    _stop_in(app)
+    _work(app)
+
+    lost, again = _steps(session, run["id"])[before : before + 2]
+    assert lost[0] == again[0]
+    assert (lost[1], again[1]) == (StepStatus.FAILED, StepStatus.SUCCEEDED)
+    directives = session.scalars(
+        select(DirectiveRow).where(DirectiveRow.human_decision_id.is_not(None))
+    ).all()
+    assert [directive.instruction for directive in directives] == [words]
+    states = session.scalars(
+        select(RunStepRow.state_json)
+        .where(RunStepRow.state_json.is_not(None))
+        .order_by(RunStepRow.sequence)
+    ).all()
+    assert words in json.loads(states[before] or b"{}")["human_feedback"]
+
+
+async def test_a_message_that_a_lost_step_took_in_is_read_again(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    thread_id = await _thread(client)
+    await _send(client, app, thread_id, [])
+
+    _stop_in(app, "intent_router")
+    _work(app)
+
+    sent = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    assert {m["delivery"] for m in sent if m["author"] == "user"} <= {"delivered", "started_run"}
+
+
+async def test_a_job_whose_review_was_answered_since_does_nothing(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await _thread(client), ["checkpoint_personas"])
+    # The worker walks to the review and stops before it says that the job is done.
+    former = _claim(app, NO_LEASE)
+    assert former is not None
+    _handler(app).run(former)
+    again = _claim(app)
+    assert again is not None
+    answer = await _resume(client, run["id"], await _pending(client, run["id"]), option="approve")
+    assert answer.status_code == 202, answer.text
+    before = _steps(session, run["id"])
+
+    _handler(app).run(again)
+
+    assert _steps(session, run["id"]) == before
+
+
+async def test_a_run_that_stops_each_of_its_workers_fails(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await _thread(client), [])
+    _stop_in(app, "planner")
+    claim = _claim(app)
+    assert claim is not None
+
+    _handler(app).gave_up(claim, "stopped")
+
+    failed = await _run(client, run["id"])
+    assert (failed["status"], failed["error"]["code"]) == ("failed", "server_restarted")
+    last = session.scalars(select(RunEventRow).order_by(RunEventRow.sequence.desc())).first()
+    assert last is not None
+    assert last.type == "done"
+
+
+async def test_a_worker_that_lost_the_run_writes_nothing_more(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    await _send(client, app, await _thread(client), [])
+    former = _claim(app, NO_LEASE)
+    assert former is not None
+    assert _claim(app) is not None, "another worker has the run now"
+
+    with pytest.raises(Exception, match="ended"):
+        _handler(app).run(former)
+
+    assert (
+        session.scalars(select(RunStepRow).join(RunRow).where(RunStepRow.node != "assistant")).all()
+        == []
+    )
+
+
+async def test_the_run_that_waiting_messages_start_is_a_job_of_its_own(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    thread_id = await _thread(client)
+    first = await _send(client, app, thread_id, [])
+    waiting = RunWalker._pending_messages  # noqa: SLF001 - the walk reads them at each step
+
+    def only_at_the_end(walker: RunWalker) -> Any:
+        return waiting(walker) if walker.run.status == RunStatus.SUCCEEDED else []
+
+    with patch.object(RunWalker, "_pending_messages", only_at_the_end):
+        claim = _claim(app)
+        assert claim is not None
+        await _send(client, app, thread_id)
+        _handler(app).run(claim)
+    SqlJobQueue(app.state.sync_engine).complete(claim)
+
+    assert (await _run(client, first["id"]))["status"] == RunStatus.SUCCEEDED
+    assert session.scalar(select(func.count()).select_from(JobRow)) == 1
+    assert _work(app) == 1
+
+
+async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await _thread(client), [])
+    claim = _claim(app, NO_LEASE)
+    assert claim is not None
+    record = UsageGate.record_call
+
+    def stopping(gate: UsageGate, role: str, model_id: str, usage: Usage) -> None:
+        record(gate, role, model_id, usage)
+        raise _Stop
+
+    with patch.object(UsageGate, "record_call", stopping), pytest.raises(_Stop):
+        _handler(app).run(claim)
+    paid = (await _run(client, run["id"]))["usage"]["output_tokens"]
+    _work(app)
+
+    lost = _rows_of(session, run["id"])[0]
+    assert lost.status == StepStatus.FAILED
+    assert paid == usage_of(lost.usage_json)["output_tokens"] > 0
+    whole = sum(usage_of(s.usage_json)["output_tokens"] for s in _rows_of(session, run["id"]))
+    assert (await _run(client, run["id"]))["usage"]["output_tokens"] == whole

@@ -148,7 +148,7 @@ With [`just`](https://just.systems) installed (`brew install just`), from the ro
 
 | Command | Starts |
 |---|---|
-| `just up` | Everything in containers: the database, the API and the web app |
+| `just up` | Everything in containers: the database, the API, the worker and the web app |
 | `just backend` | The API alone on port 8000 |
 | `just web` | The web app alone on port 3000, which sends `/api` to port 8000 |
 
@@ -193,7 +193,7 @@ cp backend/.env.example backend/.env     # then set the keys
 docker compose -f infra/docker-compose.yml up --build
 ```
 
-The data is in PostgreSQL, on port 5432 of this machine (`POSTGRES_PORT` for another), and each start applies the missing migrations. Load the demo data with `docker compose -f infra/docker-compose.yml --profile tools run --rm seed`, which empties the database first.
+The runs and the answers of the assistant are done by the service `worker`; restart it after a change of the backend code (`docker compose -f infra/docker-compose.yml restart worker`). The data is in PostgreSQL, on port 5432 of this machine (`POSTGRES_PORT` for another), and each start applies the missing migrations. Load the demo data with `docker compose -f infra/docker-compose.yml --profile tools run --rm seed`, which empties the database first.
 
 The models are those of `backend/config/models.yaml`. To use another file of `backend/config/`, for example a copy of `models.gateway.example.yaml` named `models.gateway.yaml`, set `MODELS_CONFIG_FILE=/app/config/models.gateway.yaml`.
 

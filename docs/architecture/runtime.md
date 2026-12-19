@@ -126,7 +126,7 @@ A run becomes `failed` when one of these happens. The error code is stored on th
 | `budget_exceeded` | The next LLM call would exceed the monthly budget of the user |
 | `timeout` | A node or a tool took longer than its time limit |
 | `item_conflict` | Item updates kept conflicting with another run, see [section 6](#6-runs-at-the-same-time) |
-| `server_restarted` | The API process stopped while the run was in a step, see below |
+| `server_restarted` | The process that executed the run stopped while the run was in a step, see below |
 | `assistant_failed` | A turn of the assistant failed |
 
 The rework loop limit does not fail a run: when it is reached, the workflow stops looping and continues forward with the current artifacts.
@@ -149,7 +149,7 @@ Nothing is lost: every version stays in the revisions, so the original run can s
 
 ### When the API process stops or restarts
 
-Runs execute as tasks inside the API process, see [the deployment constraints](README.md#production). A stop, a crash or a deploy ends the tasks of the runs in progress. Everything already stored remains: the run rows, the event log, the items already written, the pending messages, and the workflow checkpoint saved after every completed step.
+This section is about `RUN_EXECUTION=background`, the default: runs execute as tasks inside the API process, see [the deployment constraints](README.md#production). With separate workers, [the next section](#when-a-worker-stops) applies instead. A stop, a crash or a deploy ends the tasks of the runs in progress. Everything already stored remains: the run rows, the event log, the items already written, the pending messages, and the workflow checkpoint saved after every completed step.
 
 What the API does when it starts again:
 
@@ -159,7 +159,17 @@ For a run that was `running`, the step in progress is lost, including the cost o
 
 A planned deploy first stops starting new runs and waits, up to a configured time limit, for the steps in progress to finish; only steps still running after the limit are lost as above. The event stream of an open page drops with the process, and the browser reconnects by itself and replays what it missed from the event log.
 
-The backend does not resume a `running` run by itself after a restart. The step in progress may already have written items, and running it again would write them twice. Automatic resume becomes possible once every step writes its items in a way that can be repeated safely (keyed by run and step), which is also what moving runs to separate workers requires.
+In this mode the backend does not resume a `running` run by itself after a restart: the user retries it.
+
+### When a worker stops
+
+With `RUN_EXECUTION=worker`, which the Compose stack sets, the runs execute in worker processes, and a restart of the API ends no run. A run goes on by itself after its worker stopped:
+
+1. **Planned stop.** The worker takes no new job, waits up to a configured time limit for the jobs in progress, and gives the others back to the queue.
+2. **Sudden stop.** The worker no longer renews its claim on the run. The claim runs out, and another worker takes the run over.
+3. **Going on.** The worker that takes over undoes what the step in progress had written, as a retry does, and runs that step again from the state saved after the step before it. So nothing is written twice.
+
+The calls to the model that the lost step had made are made again, and the cost of the run counts both. A worker that was only paused cannot write once another one owns the run. A run whose workers stopped a configured number of times fails with `server_restarted`.
 
 ## 8. Open points
 

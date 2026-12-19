@@ -39,6 +39,7 @@ from khoailanggraph.platform.db import (
 from khoailanggraph.settings import (
     SCHEMA_ON_START,
     AppEnv,
+    RunExecution,
     Settings,
     get_settings,
 )
@@ -101,6 +102,9 @@ async def start_pending_runs(app: FastAPI) -> None:
     """Close the runs a stop of the process left in a step and start the queued ones. When that
     fails, the app still serves and the runs stay as they were until the next start."""
     engine = app.state.sync_engine
+    settings: Settings = app.state.settings
+    if settings.runs.run_execution == RunExecution.WORKER:
+        return  # this process walks no run
     try:
         queued = recover_runs(engine)
     except Exception:

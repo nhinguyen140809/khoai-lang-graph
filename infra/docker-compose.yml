@@ -1,8 +1,11 @@
-# Development stack: the API and the web app, each reloading on a change of its source.
+# Development stack: the API and the web app, each reloading on a change of its source, and the
+# worker that walks the runs and answers the messages, which is restarted by hand:
+#   docker compose -f infra/docker-compose.yml restart worker
 #
 #   docker compose -f infra/docker-compose.yml up --build
 #   docker compose -f infra/docker-compose.yml --profile tools run --rm seed
 #   docker compose -f infra/docker-compose.yml --profile tracing up mlflow
+#   docker compose -f infra/docker-compose.yml up --scale worker=2
 #
 # The web app is on http://localhost:3000 and the API on http://localhost:8000. The trace viewer
 # (profile `tracing`) is on http://localhost:5001. The database is PostgreSQL, on port 5432 of
@@ -23,6 +26,8 @@ x-api: &api
     # A path inside the container, so it outranks the one of backend/.env too. Another catalog of
     # backend/config is chosen with MODELS_CONFIG_FILE=/app/config/<file>.
     MODELS_CONFIG_FILE: ${MODELS_CONFIG_FILE:-/app/config/models.yaml}
+    # Outranks backend/.env too: the service `worker` of this stack does the work.
+    RUN_EXECUTION: worker
   volumes:
     # The uploaded documents and the exports.
     - api-files:/app/data
@@ -76,6 +81,17 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+
+  # Walks the runs and answers the messages.
+  worker:
+    <<: *api
+    command: ["python", "-m", "khoailanggraph.worker"]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # Longer than WORKER_SHUTDOWN_TIMEOUT, so that a stop gives back the runs it did not finish.
+    stop_grace_period: 40s
 
   web:
     build:

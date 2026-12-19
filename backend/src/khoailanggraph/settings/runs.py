@@ -19,6 +19,8 @@ class RunExecution(StrEnum):
     BACKGROUND = "background"
     # Inside the request, for tests and scripts that need the finished run in the response.
     INLINE = "inline"
+    # In a worker, which is a process of its own; the request answers at once.
+    WORKER = "worker"
 
 
 class RunSettings(EnvSettings):

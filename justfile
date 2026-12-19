@@ -9,7 +9,7 @@ setup:
     cd frontend && pnpm install
     uvx pre-commit install
 
-# Start everything in containers: the database, the API and the web app.
+# Start everything in containers: the database, the API, the worker and the web app.
 up:
     docker compose -f infra/docker-compose.yml up --build
 

@@ -20,6 +20,7 @@ from khoailanggraph.settings.rate_limits import RateLimitSettings
 from khoailanggraph.settings.research import ResearchSettings
 from khoailanggraph.settings.runs import RunSettings
 from khoailanggraph.settings.storage import StorageSettings
+from khoailanggraph.settings.worker import WorkerSettings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -44,6 +45,7 @@ class Settings(BaseModel):
     decisions: DecisionSettings = Field(default_factory=DecisionSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     runs: RunSettings = Field(default_factory=RunSettings)
+    worker: WorkerSettings = Field(default_factory=WorkerSettings)
 
 
 def concerns() -> dict[str, type[EnvSettings]]:

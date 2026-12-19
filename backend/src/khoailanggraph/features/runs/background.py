@@ -1,5 +1,5 @@
 """What a request hands to the server to go on after it has answered: the walk of a run, or the
-answer to a message. This process does it, with the executor that the app opened."""
+answer to a message. A worker does it, or this process with the executor that the app opened."""
 
 from __future__ import annotations
 
@@ -8,7 +8,10 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.answering import Answer, AnswerContext, answer_message
+from khoailanggraph.features.runs.assistant_turn_jobs import enqueue_assistant_turn
 from khoailanggraph.features.runs.executor import RunExecutor, run_job
+from khoailanggraph.features.runs.jobs import enqueue_run
+from khoailanggraph.settings import RunExecution
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -44,10 +47,14 @@ def executor_of(app: FastAPI) -> RunExecutor:
 async def commit_and_start(
     app: FastAPI, session: AsyncSession, run_id: UUID, resume_interrupt: UUID | None = None
 ) -> None:
-    """Commit what the request wrote and start the walk of its run, which reads those rows: in
-    the background of this process, or waited for in inline mode."""
+    """Commit what the request wrote and start the walk of its run, which reads those rows: by a
+    worker, in the background of this process, or waited for in inline mode."""
     engine = sync_engine_of(app)
     settings = settings_of(app)
+    if settings.runs.run_execution == RunExecution.WORKER:
+        enqueue_run(session, run_id, resume_interrupt)
+        await session.commit()
+        return
     await session.commit()
     await executor_of(app).submit(
         lambda: run_job(engine, run_id, settings, resume_interrupt=resume_interrupt)
@@ -56,8 +63,12 @@ async def commit_and_start(
 
 async def commit_and_answer(app: FastAPI, session: AsyncSession, answer: Answer) -> None:
     """Commit what the request wrote and start the answer to its message, which reads those rows:
-    as a task of this process, or waited for in inline mode."""
+    by a worker, as a task of this process, or waited for in inline mode."""
     settings = settings_of(app)
+    if settings.runs.run_execution == RunExecution.WORKER:
+        enqueue_assistant_turn(session, answer)
+        await session.commit()
+        return
     await session.commit()
     context = AnswerContext(
         settings.runs,
