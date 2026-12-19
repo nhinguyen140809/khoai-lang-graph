@@ -30,7 +30,7 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.tools.academic import academic_research_search
+from khoailanggraph.tools.academic import search_academic
 from khoailanggraph.tools.readers import readers_of
 
 if TYPE_CHECKING:
@@ -87,7 +87,7 @@ def filter_by_domain(
     ]
 
 
-def tavily_research_search(
+def search_tavily(
     queries: Sequence[str],
     *,
     api_key: str,
@@ -138,12 +138,12 @@ def make_research_search(settings: Settings) -> ResearchSearch:
     corpus).
     """
     readers = readers_of(settings.research)
-    web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: live_research_search(  # noqa: ARG005, E731 - older than the rule
+    web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: search_keyless(  # noqa: ARG005, E731 - older than the rule
         queries, reader=readers.web
     )
     if settings.research.tavily_api_key:
         tavily_key = settings.research.tavily_api_key
-        web = lambda queries, options=None: tavily_research_search(  # noqa: E731
+        web = lambda queries, options=None: search_tavily(  # noqa: E731
             queries, api_key=tavily_key, reader=readers.tavily, options=options
         )
     if not settings.research.academic_search_enabled:
@@ -161,7 +161,7 @@ def make_research_search(settings: Settings) -> ResearchSearch:
         pool = ThreadPoolExecutor(max_workers=2)
         web_future = pool.submit(web, queries, options)
         academic_future = pool.submit(
-            academic_research_search,
+            search_academic,
             queries,
             reader=readers.academic,
             openalex_api_key=openalex_key,
@@ -170,7 +170,7 @@ def make_research_search(settings: Settings) -> ResearchSearch:
         pool.shutdown(wait=False)
         hits = web_future.result(timeout=max(limit - 5.0, 1.0))
         seen = {str(hit["url"]) for hit in hits}
-        academic_limit = readers.academic.timeout_seconds
+        academic_limit = readers.academic.timeout.total_seconds()
         wait = max(started + academic_share + academic_limit + 2.0 - time.monotonic(), 0.0)
         try:
             papers = academic_future.result(timeout=wait)
@@ -287,9 +287,7 @@ def _fetch_page_text(url: str, reader: HttpReader) -> str:
     return extract_page_text(page)
 
 
-def duckduckgo_research_search(
-    queries: Sequence[str], *, reader: HttpReader
-) -> list[dict[str, Any]]:
+def search_duckduckgo(queries: Sequence[str], *, reader: HttpReader) -> list[dict[str, Any]]:
     """The keyless live answer: DuckDuckGo's HTML endpoint, one page per query.
 
     A browser User-Agent and a short pause between queries keep the endpoint
@@ -339,9 +337,7 @@ _WIKI_TEXT_HITS = 8
 _WIKI_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
 
 
-def wikipedia_research_search(
-    queries: Sequence[str], *, reader: HttpReader
-) -> list[dict[str, Any]]:
+def search_wikipedia(queries: Sequence[str], *, reader: HttpReader) -> list[dict[str, Any]]:
     """The keyless encyclopedia answer: the MediaWiki search API.
 
     DuckDuckGo rate-limits aggressive callers to an anomaly page; the
@@ -416,15 +412,15 @@ def _wiki_page_text(title: str, reader: HttpReader) -> str:
     return ""
 
 
-def live_research_search(queries: Sequence[str], *, reader: HttpReader) -> list[dict[str, Any]]:
+def search_keyless(queries: Sequence[str], *, reader: HttpReader) -> list[dict[str, Any]]:
     """The keyless live chain: DuckDuckGo's web results, Wikipedia when the
     open web answers with nothing (its anomaly page, a captive portal, ...)."""
     # Wikipedia first: its API is fast and stable, while the DuckDuckGo HTML
     # endpoint throttles and can stall a run for minutes.
-    hits = wikipedia_research_search(queries, reader=reader)
+    hits = search_wikipedia(queries, reader=reader)
     if hits:
         return hits
-    return duckduckgo_research_search(queries, reader=reader)
+    return search_duckduckgo(queries, reader=reader)
 
 
 def research_search_of(config: Mapping[str, Any]) -> ResearchSearch:

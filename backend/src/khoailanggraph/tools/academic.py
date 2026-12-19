@@ -25,7 +25,7 @@ if TYPE_CHECKING:
 _OPENALEX_URL = "https://api.openalex.org/works"
 _OPENALEX_FIELDS = "title,publication_year,abstract_inverted_index,doi,id,primary_location"
 _ARXIV_URL = "https://export.arxiv.org/api/query"
-_ARXIV_DELAY_S = 3.0  # arXiv asks for at most one request every three seconds
+_ARXIV_DELAY_SECONDS = 3.0  # arXiv asks for at most one request every three seconds
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _ACADEMIC_HITS_PER_QUERY = 3
 _ABSTRACT_LIMIT = 3000
@@ -40,11 +40,11 @@ def _abstract_of(inverted: Mapping[str, Sequence[int]] | None) -> str:
     return " ".join(words[pos] for pos in sorted(words))[:_ABSTRACT_LIMIT]
 
 
-def _spent(deadline: float | None) -> bool:
+def _has_passed(deadline: float | None) -> bool:
     return deadline is not None and time.monotonic() >= deadline
 
 
-def openalex_research_search(
+def search_openalex(
     queries: Sequence[str],
     *,
     reader: HttpReader,
@@ -60,7 +60,7 @@ def openalex_research_search(
     hits: list[dict[str, Any]] = []
     seen_urls: set[str] = set()
     for query in queries:
-        if _spent(deadline):
+        if _has_passed(deadline):
             break
         params = {
             "search": str(query),
@@ -121,7 +121,7 @@ def parse_arxiv_atom(feed: str) -> list[dict[str, Any]]:
     return hits
 
 
-def arxiv_research_search(
+def search_arxiv(
     queries: Sequence[str], *, reader: HttpReader, deadline: float | None = None
 ) -> list[dict[str, Any]]:
     """Paper abstracts from arXiv, a few per query, every keyword required."""
@@ -132,8 +132,8 @@ def arxiv_research_search(
         if not words:
             continue
         if index:
-            time.sleep(_ARXIV_DELAY_S)
-        if _spent(deadline):
+            time.sleep(_ARXIV_DELAY_SECONDS)
+        if _has_passed(deadline):
             break
         params = urllib.parse.urlencode(
             {
@@ -155,7 +155,7 @@ def arxiv_research_search(
     return hits
 
 
-def academic_research_search(
+def search_academic(
     queries: Sequence[str],
     *,
     reader: HttpReader,
@@ -169,12 +169,12 @@ def academic_research_search(
     """
     pool = ThreadPoolExecutor(max_workers=2)
     openalex = pool.submit(
-        openalex_research_search,
+        search_openalex,
         queries,
         reader=reader,
         api_key=openalex_api_key,
         deadline=deadline,
     )
-    arxiv = pool.submit(arxiv_research_search, queries, reader=reader, deadline=deadline)
+    arxiv = pool.submit(search_arxiv, queries, reader=reader, deadline=deadline)
     pool.shutdown(wait=True)
     return [*openalex.result(), *arxiv.result()]
