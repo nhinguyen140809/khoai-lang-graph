@@ -361,7 +361,7 @@ Docs to update with step 2: [Web App Modules](web-app-modules.md) sections 1 and
 |---|---|---|---|
 | 1 | Two hosts of one domain, shared session cookie | Proposed | - |
 | 2 | One app, one build, two route trees | Proposed | - |
-| 3 | `proxy.ts` rewrites by host to a hidden top folder, no view override | Built, see the [plan](../frontend-v-two-views-plan.md) | 2026-11-11 |
+| 3 | `proxy.ts` rewrites by host to a hidden top folder, no view override | Built | 2026-11-11 |
 | 4 | One route map per view; shared code imports none | Proposed | - |
 | 5 | The tree states its view; the words of today become the developer words; `user` is optional and falls back | Decided | 2026-11-11 |
 | 6 | A second frame in shared code, filled by `app/user/` | Proposed | - |
