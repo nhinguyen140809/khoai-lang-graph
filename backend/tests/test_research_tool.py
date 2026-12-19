@@ -7,8 +7,8 @@ import urllib.request
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.search.http_reader import HttpReader
 from khoailanggraph.tools import academic, research
-from khoailanggraph.tools.http import HttpReader
 from khoailanggraph.tools.sources import AcademicSources, ApiSource, sources_of
 from support.settings import make_settings
 

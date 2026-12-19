@@ -357,12 +357,12 @@ allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.settings.** -> pydantic_settings", "khoailanggraph.settings.** -> dotenv"]
 
 [[tool.importlinter.contracts]]
-name = "Only the HTTP reader of the tools imports the retry library"
+name = "Only the HTTP reader of the search imports the retry library"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["tenacity"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.tools.http -> tenacity"]
+ignore_imports = ["khoailanggraph.shared.search.http_reader -> tenacity"]
 
 [[tool.importlinter.contracts]]
 # The libraries above already have their own contract.

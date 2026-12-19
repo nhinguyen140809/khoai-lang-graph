@@ -6,7 +6,7 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from khoailanggraph.tools.http import HttpReader
+from khoailanggraph.shared.search.http_reader import HttpReader
 
 if TYPE_CHECKING:
     from khoailanggraph.settings.research import ResearchSettings
