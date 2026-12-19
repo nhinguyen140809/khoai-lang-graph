@@ -6,8 +6,13 @@ skill is a copy of a third-party or personal skill and keeps its own LICENSE.
 
 ## Contents
 
-- `.claude/skills/`: code review (`awesome-code-review`), design
-  (`solid-principles`, `design-patterns`, `architecture-review`), Java-based
+- `.claude/skills/`: code review (`awesome-code-review`), readable code and
+  refactoring (`clean-code`, `fowler-refactor`), design
+  (`solid-principles`, `design-patterns`, `architecture-review`), web app
+  (`feature-sliced-design`, `react-foundation-review`,
+  `vercel-react-best-practices`, `vercel-composition-patterns`,
+  `vercel-react-view-transitions`, `vercel-web-design-guidelines`), motion
+  (`micro-interaction`, `accessible-animation`), Java-based
   checklists used for their principles (`concurrency-review`,
   `logging-patterns`, `test-quality`), LangChain (`langchain-build-agent`) and
   context engineering (`context-*`, `memory-systems`, `tool-design`,
