@@ -25,6 +25,7 @@ dependencies = [
     # The model providers of llm/factory.py.
     "langchain-openai>=1.0",
     "langchain-anthropic>=1.0",
+    "tenacity>=9.1",
 ]
 
 [dependency-groups]
@@ -362,6 +363,14 @@ source_modules = ["khoailanggraph"]
 forbidden_modules = ["pydantic_settings", "dotenv"]
 allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.settings.** -> pydantic_settings", "khoailanggraph.settings.** -> dotenv"]
+
+[[tool.importlinter.contracts]]
+name = "Only the HTTP reader of the tools imports the retry library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["tenacity"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.tools.http -> tenacity"]
 
 [[tool.importlinter.contracts]]
 # The libraries above already have their own contract.

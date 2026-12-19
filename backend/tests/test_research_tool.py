@@ -7,6 +7,7 @@ import urllib.request
 from typing import TYPE_CHECKING
 
 from khoailanggraph.tools import academic, research
+from khoailanggraph.tools.http import HttpReader
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -59,13 +60,13 @@ def test_live_mode_prefers_tavily_then_the_keyless_chain(monkeypatch: pytest.Mon
     web_calls: list[str] = []
 
     def fake_tavily(
-        queries: list[str], *, api_key: str, options: object = None
+        queries: list[str], *, api_key: str, reader: HttpReader, options: object = None
     ) -> list[dict[str, str]]:
         web_calls.append(api_key)
         return []
 
     monkeypatch.setattr(research, "tavily_research_search", fake_tavily)
-    monkeypatch.setattr(research, "live_research_search", lambda queries: [])
+    monkeypatch.setattr(research, "live_research_search", lambda queries, **_: [])
     monkeypatch.setattr(research, "academic_research_search", lambda queries, **_: [])
 
     research.make_research_search(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
@@ -93,10 +94,14 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
         "year": "2020",
         "text": "p",
     }
-    monkeypatch.setattr(research, "live_research_search", lambda queries: [dict(web)])
+    monkeypatch.setattr(research, "live_research_search", lambda queries, **_: [dict(web)])
 
     def fake_academic(
-        queries: list[str], *, openalex_api_key: str | None = None, deadline: float | None = None
+        queries: list[str],
+        *,
+        reader: HttpReader,
+        openalex_api_key: str | None = None,
+        deadline: float | None = None,
     ) -> list[dict[str, str]]:
         seen_keys.append(openalex_api_key)
         return [dict(web), dict(paper)]
@@ -163,7 +168,14 @@ def test_academic_sources_start_no_request_after_the_deadline(
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     past = time.monotonic() - 1.0
 
-    assert academic.academic_research_search(["q", "r"], deadline=past) == []
+    reader = HttpReader(
+        timeout_seconds=1.0,
+        attempts=2,
+        backoff_seconds=0.5,
+        backoff_cap_seconds=4.0,
+        retry_after_cap_seconds=30.0,
+    )
+    assert academic.academic_research_search(["q", "r"], reader=reader, deadline=past) == []
 
 
 def test_the_domain_options_of_a_search_keep_or_drop_pages() -> None:

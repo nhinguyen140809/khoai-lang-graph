@@ -1,5 +1,5 @@
-# ruff: noqa: S310 - every urlopen in this module targets one of the fixed
-# https endpoints above; the audited risk (file:/custom schemes) cannot occur.
+# ruff: noqa: S310 - every request of this module is read by HttpReader, which reads only http
+# and https URLs.
 """The academic part of the research search: paper abstracts from OpenAlex and arXiv.
 
 Both sources need no sign-up (an OpenAlex key only gives its own daily budget). A failing
@@ -20,13 +20,14 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.tools.http import HttpReader
+
 _OPENALEX_URL = "https://api.openalex.org/works"
 _OPENALEX_FIELDS = "title,publication_year,abstract_inverted_index,doi,id,primary_location"
 _ARXIV_URL = "https://export.arxiv.org/api/query"
 _ARXIV_DELAY_S = 3.0  # arXiv asks for at most one request every three seconds
 _ATOM = "{http://www.w3.org/2005/Atom}"
 _ACADEMIC_HITS_PER_QUERY = 3
-_ACADEMIC_REQUEST_S = 10.0
 _ABSTRACT_LIMIT = 3000
 _ACADEMIC_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
 
@@ -44,7 +45,11 @@ def _spent(deadline: float | None) -> bool:
 
 
 def openalex_research_search(
-    queries: Sequence[str], *, api_key: str | None = None, deadline: float | None = None
+    queries: Sequence[str],
+    *,
+    reader: HttpReader,
+    api_key: str | None = None,
+    deadline: float | None = None,
 ) -> list[dict[str, Any]]:
     """Paper abstracts from OpenAlex, a few per query, works without abstract skipped.
 
@@ -70,9 +75,8 @@ def openalex_research_search(
             headers={"User-Agent": _ACADEMIC_AGENT},
         )
         try:
-            with urllib.request.urlopen(request, timeout=_ACADEMIC_REQUEST_S) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError):
+            payload = json.loads(reader.read(request, deadline=deadline).decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, ValueError):
             continue
         for work in payload.get("results", []):
             url = str(work.get("doi") or work.get("id") or "")
@@ -118,7 +122,7 @@ def parse_arxiv_atom(feed: str) -> list[dict[str, Any]]:
 
 
 def arxiv_research_search(
-    queries: Sequence[str], *, deadline: float | None = None
+    queries: Sequence[str], *, reader: HttpReader, deadline: float | None = None
 ) -> list[dict[str, Any]]:
     """Paper abstracts from arXiv, a few per query, every keyword required."""
     hits: list[dict[str, Any]] = []
@@ -141,9 +145,8 @@ def arxiv_research_search(
             f"{_ARXIV_URL}?{params}", headers={"User-Agent": _ACADEMIC_AGENT}
         )
         try:
-            with urllib.request.urlopen(request, timeout=_ACADEMIC_REQUEST_S) as response:
-                feed = response.read().decode("utf-8", errors="replace")
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+            feed = reader.read(request, deadline=deadline).decode("utf-8", errors="replace")
+        except (urllib.error.URLError, TimeoutError):
             continue
         for hit in parse_arxiv_atom(feed):
             if hit["url"] not in seen_urls:
@@ -155,6 +158,7 @@ def arxiv_research_search(
 def academic_research_search(
     queries: Sequence[str],
     *,
+    reader: HttpReader,
     openalex_api_key: str | None = None,
     deadline: float | None = None,
 ) -> list[dict[str, Any]]:
@@ -165,8 +169,12 @@ def academic_research_search(
     """
     pool = ThreadPoolExecutor(max_workers=2)
     openalex = pool.submit(
-        openalex_research_search, queries, api_key=openalex_api_key, deadline=deadline
+        openalex_research_search,
+        queries,
+        reader=reader,
+        api_key=openalex_api_key,
+        deadline=deadline,
     )
-    arxiv = pool.submit(arxiv_research_search, queries, deadline=deadline)
+    arxiv = pool.submit(arxiv_research_search, queries, reader=reader, deadline=deadline)
     pool.shutdown(wait=True)
     return [*openalex.result(), *arxiv.result()]

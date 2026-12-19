@@ -1,5 +1,5 @@
-# ruff: noqa: S310 - every urlopen in this module targets one of the fixed
-# https endpoints above; the audited risk (file:/custom schemes) cannot occur.
+# ruff: noqa: S310 - every request of this module is read by HttpReader, which reads only http
+# and https URLs.
 """Research document search for the corpus builder node (MAJ-EVAL corpus step).
 
 One callable per run, injected through the run's LangGraph configurable as
@@ -30,10 +30,12 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.tools.academic import _ACADEMIC_REQUEST_S, academic_research_search
+from khoailanggraph.tools.academic import academic_research_search
+from khoailanggraph.tools.readers import readers_of
 
 if TYPE_CHECKING:
     from khoailanggraph.settings import Settings
+    from khoailanggraph.tools.http import HttpReader
 
 # A search takes the queries and, optionally, the options of the search tool: `allowed_domains`,
 # `blocked_domains`, `news` and `max_results`.
@@ -89,6 +91,7 @@ def tavily_research_search(
     queries: Sequence[str],
     *,
     api_key: str,
+    reader: HttpReader,
     options: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """The live answer: Tavily search, one call per query, URLs deduplicated.
@@ -106,8 +109,7 @@ def tavily_research_search(
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        payload = json.loads(reader.read(request).decode("utf-8"))
         for result in payload.get("results", []):
             url = str(result.get("url", ""))
             if not url or url in seen_urls:
@@ -135,13 +137,14 @@ def make_research_search(settings: Settings) -> ResearchSearch:
     the safe node turns into a failed run (an honest error, never a fabricated
     corpus).
     """
+    readers = readers_of(settings.research)
     web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: live_research_search(  # noqa: ARG005, E731 - older than the rule
-        queries
+        queries, reader=readers.web
     )
     if settings.research.tavily_api_key:
         tavily_key = settings.research.tavily_api_key
         web = lambda queries, options=None: tavily_research_search(  # noqa: E731
-            queries, api_key=tavily_key, options=options
+            queries, api_key=tavily_key, reader=readers.tavily, options=options
         )
     if not settings.research.research_academic:
         return _filtered(web)
@@ -160,13 +163,15 @@ def make_research_search(settings: Settings) -> ResearchSearch:
         academic_future = pool.submit(
             academic_research_search,
             queries,
+            reader=readers.academic,
             openalex_api_key=openalex_key,
             deadline=started + academic_share,
         )
         pool.shutdown(wait=False)
         hits = web_future.result(timeout=max(limit - 5.0, 1.0))
         seen = {str(hit["url"]) for hit in hits}
-        wait = max(started + academic_share + _ACADEMIC_REQUEST_S + 2.0 - time.monotonic(), 0.0)
+        academic_limit = readers.academic.timeout_seconds
+        wait = max(started + academic_share + academic_limit + 2.0 - time.monotonic(), 0.0)
         try:
             papers = academic_future.result(timeout=wait)
         except FutureTimeout:
@@ -272,18 +277,19 @@ def extract_page_text(page: str) -> str:
     return " ".join(_strip_tags(without_noise).split())[:_PAGE_TEXT_LIMIT]
 
 
-def _fetch_page_text(url: str) -> str:
+def _fetch_page_text(url: str, reader: HttpReader) -> str:
     """The body text of one already-known https URL, '' when unreachable."""
     request = urllib.request.Request(url, headers={"User-Agent": _DDG_AGENT}, method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            page = response.read(200_000).decode("utf-8", errors="replace")
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        page = reader.read(request, limit=200_000).decode("utf-8", errors="replace")
+    except (urllib.error.URLError, TimeoutError, ValueError):
         return ""
     return extract_page_text(page)
 
 
-def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def duckduckgo_research_search(
+    queries: Sequence[str], *, reader: HttpReader
+) -> list[dict[str, Any]]:
     """The keyless live answer: DuckDuckGo's HTML endpoint, one page per query.
 
     A browser User-Agent and a short pause between queries keep the endpoint
@@ -302,12 +308,8 @@ def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
             method="GET",
         )
         try:
-            with urllib.request.urlopen(
-                request,
-                timeout=15,
-            ) as response:
-                page = response.read().decode("utf-8", errors="replace")
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+            page = reader.read(request).decode("utf-8", errors="replace")
+        except (urllib.error.URLError, TimeoutError):
             continue
         for title, url, snippet in parse_duckduckgo_html(page):
             if url in seen_urls:
@@ -327,7 +329,7 @@ def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
     # never spends its whole budget on fetching.
     for hit in hits[:10]:
         if len(str(hit["text"])) < _MIN_SNIPPET:
-            hit["text"] = _fetch_page_text(str(hit["url"])) or hit["text"]
+            hit["text"] = _fetch_page_text(str(hit["url"]), reader) or hit["text"]
     return hits
 
 
@@ -337,7 +339,9 @@ _WIKI_TEXT_HITS = 8
 _WIKI_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
 
 
-def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def wikipedia_research_search(
+    queries: Sequence[str], *, reader: HttpReader
+) -> list[dict[str, Any]]:
     """The keyless encyclopedia answer: the MediaWiki search API.
 
     DuckDuckGo rate-limits aggressive callers to an anomaly page; the
@@ -359,15 +363,12 @@ def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
                 "format": "json",
             }
         )
+        request = urllib.request.Request(
+            f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT}
+        )
         try:
-            with urllib.request.urlopen(
-                urllib.request.Request(
-                    f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT}
-                ),
-                timeout=15,
-            ) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+            payload = json.loads(reader.read(request).decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError):
             continue
         for result in payload.get("query", {}).get("search", []):
             title = str(result.get("title", ""))
@@ -386,11 +387,11 @@ def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
             )
 
     for hit in hits[:_WIKI_TEXT_HITS]:
-        hit["text"] = _wiki_page_text(str(hit["title"])) or str(hit["text"])
+        hit["text"] = _wiki_page_text(str(hit["title"]), reader) or str(hit["text"])
     return hits
 
 
-def _wiki_page_text(title: str) -> str:
+def _wiki_page_text(title: str, reader: HttpReader) -> str:
     """The plain-text extract of one Wikipedia page, '' when unreachable."""
     params = urllib.parse.urlencode(
         {
@@ -402,13 +403,10 @@ def _wiki_page_text(title: str) -> str:
             "format": "json",
         }
     )
+    request = urllib.request.Request(f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT})
     try:
-        with urllib.request.urlopen(
-            urllib.request.Request(f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT}),
-            timeout=15,
-        ) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        payload = json.loads(reader.read(request).decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError):
         return ""
     pages = payload.get("query", {}).get("pages", {})
     for page in pages.values():
@@ -418,15 +416,15 @@ def _wiki_page_text(title: str) -> str:
     return ""
 
 
-def live_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def live_research_search(queries: Sequence[str], *, reader: HttpReader) -> list[dict[str, Any]]:
     """The keyless live chain: DuckDuckGo's web results, Wikipedia when the
     open web answers with nothing (its anomaly page, a captive portal, ...)."""
     # Wikipedia first: its API is fast and stable, while the DuckDuckGo HTML
     # endpoint throttles and can stall a run for minutes.
-    hits = wikipedia_research_search(queries)
+    hits = wikipedia_research_search(queries, reader=reader)
     if hits:
         return hits
-    return duckduckgo_research_search(queries)
+    return duckduckgo_research_search(queries, reader=reader)
 
 
 def research_search_of(config: Mapping[str, Any]) -> ResearchSearch:
