@@ -199,6 +199,31 @@ async def test_a_message_that_comes_while_the_last_one_goes_to_the_work_is_answe
     assert [message["run_id"] for message in sent] == [run["id"], run["id"]]
 
 
+@pytest.mark.parametrize("decision", [ABOUT_THE_WORK, ANSWERED])
+async def test_an_answer_that_is_cancelled_while_the_assistant_decides_starts_nothing(
+    client: AsyncClient, app: FastAPI, decision: dict[str, Any]
+) -> None:
+    thread_id = await _thread(client)
+    with _assistant(**decision):
+        reset_model_cache()
+        OPEN.clear()
+        try:
+            await send(client, thread_id, "Build a mentoring platform.")
+            claimed = claim_assistant_turn(app)
+            assert claimed is not None
+            job = asyncio.create_task(asyncio.to_thread(assistant_turn_handler(app).run, claimed))
+            await asyncio.sleep(0.5)  # the model has its only prompt and is held
+            [run] = await _runs(client, thread_id)
+            cancel = await client.post(f"{API}/runs/{run['id']}/cancel")
+            assert cancel.status_code == 202, cancel.text
+        finally:
+            OPEN.set()
+        await job
+
+    assert [run["status"] for run in await _runs(client, thread_id)] == ["cancelled"]
+    assert [message["author"] for message in await _messages(client, thread_id)] == ["user"]
+
+
 async def test_an_answer_that_is_given_up_fails_and_the_next_message_is_answered(
     client: AsyncClient, app: FastAPI
 ) -> None:

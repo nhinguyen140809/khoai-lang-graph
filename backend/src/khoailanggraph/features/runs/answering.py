@@ -35,6 +35,7 @@ from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
 from khoailanggraph.features.runs.config import RunChoices
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.ids import new_id
@@ -180,6 +181,9 @@ async def _answer_one(
     watcher = _RunWatcher(session, run, message)
     asked = assistant_service.Asked(project, thread, message.content, user, context.settings)
     outcome = await assistant_service.decide(session, asked, watcher)
+    run = await session.run_sync(run_in_turn, answer.run_id)
+    if run is None or run.status not in UNFINISHED_RUN_STATUSES:
+        return  # cancelled meanwhile: neither answered nor handed on
     if outcome.decision.kind != "workflow":  # noqa: PLR2004 - older than the rule
         await recorder.finish_answer(session, thread, run, outcome)
         return
@@ -267,7 +271,7 @@ async def give_up(context: AnswerContext, answer: Answer, reason: str) -> None:
 
 
 async def _fail(session: AsyncSession, answer: Answer, reason: str) -> None:
-    run = await session.get(RunRow, answer.run_id, populate_existing=True)
+    run = await session.run_sync(run_in_turn, answer.run_id)
     if run is not None and run.status in UNFINISHED_RUN_STATUSES:
         await recorder.fail_answer(session, run, reason)
         await session.commit()
