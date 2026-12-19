@@ -5,14 +5,18 @@ so that a change of the search can be compared with what was before it.
     uv run python scripts/measure_search.py                      # ask and print the table
     uv run python scripts/measure_search.py --save after.json    # keep the hits as well
     uv run python scripts/measure_search.py --load before.json   # print a kept run again
+    uv run python scripts/measure_search.py --grade              # let the model say who speaks
 
-It asks the real sources: one or two Tavily searches for each topic, and no model. The measures are
-rough, they do not say whether a document is worth keeping:
+It asks the real sources: one or two Tavily searches for each topic. With `--grade` it also
+calls the model of the corpus builder once for each topic. The measures are rough, they do not say
+whether a document is worth keeping:
 
 - on topic: the part of the shown hits whose title or text has two words of the query
 - sources: how many publishers the shown hits have
 - specialists: the part of the shown hits that are papers or come from a site where people
   write, as listed for the kinds of document
+- voices: with `--grade`, the part of the shown hits in which people speak or are reported, in
+  the order of the search and then in the order of the labels
 """
 
 from __future__ import annotations
@@ -20,12 +24,26 @@ from __future__ import annotations
 import argparse
 import json
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from statistics import mean
 from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.agents.requirements_engineering.corpus_search import HITS_SHOWN_PER_SEARCH
+from khoailanggraph.agents.requirements_engineering.page_grading import (
+    HEARD,
+    PageLabels,
+    Voice,
+    best_first,
+    voices_of,
+)
+from khoailanggraph.llm import (
+    configure_models,
+    get_chat_model,
+    options_without_reasoning,
+    resolve_model_id,
+)
 from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of
 from khoailanggraph.tools.document_kinds import KINDS
@@ -36,6 +54,7 @@ if TYPE_CHECKING:
 
 TOPICS = Path(__file__).parent.parent / "evals" / "search_topics.json"
 WORKERS = 2
+MODEL_WORKERS = 6
 WORDS_ON_TOPIC = 2
 PAPER_HOSTS = ("doi.org", "openalex.org", "arxiv.org")
 VOICE_HOSTS = tuple(
@@ -52,6 +71,7 @@ class Topic(TypedDict):
 
 class Answer(Topic):
     hits: list[SearchHit]
+    voices: list[Voice]
     failed: list[str]
     seconds: float
 
@@ -64,10 +84,49 @@ def ask(topics: list[Topic]) -> list[Answer]:
         started = time.monotonic()
         result = search.search([topic["query"]], {"route": topic["source_type"]})
         seconds = round(time.monotonic() - started, 1)
-        return {**topic, "hits": result.hits, "failed": list(result.failed), "seconds": seconds}
+        return {
+            **topic,
+            "hits": result.hits,
+            "voices": [],
+            "failed": list(result.failed),
+            "seconds": seconds,
+        }
 
     with ThreadPoolExecutor(WORKERS) as pool:
         return list(pool.map(answer, topics))
+
+
+def grade(answers: list[Answer]) -> list[Answer]:
+    model = get_chat_model("corpus_builder").bind_tools(
+        [PageLabels], **options_without_reasoning(resolve_model_id("corpus_builder"))
+    )
+
+    def graded(answer: Answer) -> Answer:
+        voices = voices_of(model.invoke, answer["idea"], answer["query"], answer["hits"])
+        return {**answer, "voices": voices}
+
+    with ThreadPoolExecutor(MODEL_WORKERS) as pool:
+        return list(pool.map(graded, answers))
+
+
+def voices_shown(answer: Answer) -> tuple[float, float]:
+    """The part of the shown hits with a voice, before and after the labels order them."""
+    ordered = [voice for _, voice in best_first(answer["hits"], answer["voices"])]
+    before, after = (
+        mean(voice in HEARD for voice in voices[:HITS_SHOWN_PER_SEARCH]) if voices else 0.0
+        for voices in (answer["voices"], ordered)
+    )
+    return before, after
+
+
+def report_voices(answers: list[Answer]) -> None:
+    row = "{:<20}{:>8}{:>8}  {}"
+    print("\n" + row.format("topic", "voices", "ordered", "labels of all hits"))
+    for answer in answers:
+        counts = ", ".join(f"{voice} {n}" for voice, n in Counter(answer["voices"]).items())
+        print(row.format(answer["key"], *(f"{part:.2f}" for part in voices_shown(answer)), counts))
+    totals = [mean(column) for column in zip(*map(voices_shown, answers), strict=True)]
+    print(row.format("mean", *(f"{part:.2f}" for part in totals), ""))
 
 
 def is_on_topic(query: str, hit: SearchHit) -> bool:
@@ -126,20 +185,32 @@ def report(answers: list[Answer]) -> None:
     )
 
 
+def save(answers: list[Answer], file: Path | None) -> None:
+    if file:
+        file.write_text(json.dumps(answers, indent=2, ensure_ascii=False), encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawTextHelpFormatter
     )
     parser.add_argument("--save", type=Path, help="write the hits to this file")
     parser.add_argument("--load", type=Path, help="print the hits of this file instead of asking")
+    parser.add_argument("--grade", action="store_true", help="let the model say who speaks")
     options = parser.parse_args()
+    configure_models(get_settings().llm)
     if options.load:
         answers = json.loads(options.load.read_text(encoding="utf-8"))
     else:
         answers = ask(json.loads(TOPICS.read_text(encoding="utf-8")))
-    if options.save:
-        options.save.write_text(json.dumps(answers, indent=2), encoding="utf-8")
+        # Kept before the model is asked, so that a failure there does not cost the searches.
+        save(answers, options.save)
     report(answers)
+    if options.grade:
+        answers = grade(answers)
+        save(answers, options.save)
+    if any(answer["voices"] for answer in answers):
+        report_voices(answers)
 
 
 if __name__ == "__main__":

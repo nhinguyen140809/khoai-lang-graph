@@ -26,7 +26,7 @@ import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import wraps
+from functools import partial, wraps
 from typing import TYPE_CHECKING, Any, cast
 
 import structlog
@@ -37,6 +37,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import (
     corpus_search,
     orchestrator,
+    page_grading,
     plan_queries,
     review,
 )
@@ -111,7 +112,7 @@ from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize_face
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.llm import get_chat_model, resolve_model_id
+from khoailanggraph.llm import get_chat_model, options_without_reasoning, resolve_model_id
 from khoailanggraph.llm.usage import UsageHandler
 from khoailanggraph.shared.text import collapse_whitespace, find_words
 from khoailanggraph.shared.types.errors import ErrorCode
@@ -866,13 +867,19 @@ def _search_for_corpus(
     target: int,
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, for the plan."""
-    model = get_chat_model("corpus_builder", context.models).bind_tools([corpus_search.SearchWeb])
-    sink = context.artifact_sink
+    idea = str(state["initial_intent"])
+    quick = options_without_reasoning(resolve_model_id("corpus_builder", context.models))
+
+    def chat_with(tool: type[BaseModel], **options: str) -> page_grading.Chat:
+        model = get_chat_model("corpus_builder", context.models).bind_tools([tool], **options)
+        return lambda messages: _chat_turn("corpus_builder", context, model, messages)
+
     return corpus_search.run_search_loop(
-        lambda messages: _chat_turn("corpus_builder", context, model, messages),
+        chat_with(corpus_search.SearchWeb),
         search,
-        corpus_search.task_messages(str(state["initial_intent"]), plan_json, target),
-        on_search=lambda note: sink.add_notes([note]),
+        corpus_search.task_messages(idea, plan_json, target),
+        on_search=lambda note: context.artifact_sink.add_notes([note]),
+        grade=partial(page_grading.voices_of, chat_with(page_grading.PageLabels, **quick), idea),
     )
 
 
@@ -908,11 +915,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
 ) -> dict[str, Any]:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
-    The queries are built in node code from the plan's topics and stakeholder
-    types — no LLM round trip — and the injected search tool runs them; the
-    one structured call curates the hits into source documents. Anything the
-    model invents beyond the hits is refused by the prompt contract, and the
-    honest-mode check below keeps only hits the tool actually returned.
+    The agent searches on its own, then one structured call curates the pages it found.
     """
     if stop_prior_failure(state):
         return {}
@@ -937,7 +940,6 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         found = [dict(hit) for hit in search(queries).hits]
     hits = [*uploaded, *found]
     known_urls = {str(hit.get("url", "")) for hit in hits}
-    hits_lines = "\n".join(json.dumps(hit, ensure_ascii=False) for hit in hits) or "(no hits)"
 
     draft: CorpusBuilderOutput = _invoke(
         "corpus_builder",
@@ -948,7 +950,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
             "intent": state["initial_intent"],
             "plan": plan_json,
             "target_sources_num": str(run_config.parameters.target_sources_num),
-            "search_results": hits_lines,
+            "search_results": corpus_search.hits_as_json_lines(hits) or "(no hits)",
         },
     )
     outside = [source.url for source in draft.sources if source.url not in known_urls]
@@ -957,9 +959,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         raise ValueError(msg)
 
     if not draft.sources and hits:
-        # The model kept nothing although the search answered (seen on thin
-        # results). Keep the top hits instead of failing: they are real search
-        # results, and the transcript/corpus still trace to real URLs.
+        # The model kept nothing although the search answered: the best pages are kept.
         wanted = max(1, int(run_config.parameters.target_sources_num))
         fallback = []
         for index, hit in enumerate(hits[:wanted], 1):

@@ -11,13 +11,20 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from importlib import resources
 from typing import TYPE_CHECKING, Any, Literal
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field, ValidationError, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+from khoailanggraph.agents.requirements_engineering.page_grading import (
+    HEARD,
+    Chat,
+    Voice,
+    best_first,
+)
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
@@ -26,6 +33,8 @@ if TYPE_CHECKING:
 
 # Searches for some queries, with the options of `SearchWeb` when there are any.
 Search = Callable[..., SearchResult]
+# Says who speaks in the pages that a query found.
+Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
 
 MAX_ROUNDS = 6
 MAX_CALLS_PER_ROUND = 3
@@ -169,7 +178,18 @@ def _options_of(call: BaseModel) -> SearchOptions:
     return options
 
 
-def _answer_text(result: SearchResult, fresh: Sequence[Mapping[str, Any]]) -> str:
+_VOICE_WORDS = {
+    Voice.FIRST_HAND: "the people speak",
+    Voice.REPORTED: "reports what they say or do",
+    Voice.UNKNOWN: "not clear who speaks",
+    Voice.NONE: "nobody concerned speaks",
+    Voice.OFF_TOPIC: "off topic",
+}
+
+
+def _answer_text(
+    result: SearchResult, fresh: Sequence[Mapping[str, Any]], voices: Sequence[Voice] = ()
+) -> str:
     """What the agent reads about one search: what is new, what did not answer, what to do next."""
     lines = [f"{len(result.hits)} pages, {len(fresh)} new."]
     if len(fresh) > HITS_SHOWN_PER_SEARCH:
@@ -183,9 +203,18 @@ def _answer_text(result: SearchResult, fresh: Sequence[Mapping[str, Any]]) -> st
         lines.append("Try other words, or another kind of document.")
     elif not fresh:
         lines.append("You have seen all of them. Try another angle or another kind of document.")
-    for index, hit in enumerate(fresh[:HITS_SHOWN_PER_SEARCH], start=1):
+    elif voices and not HEARD.intersection(voices):
+        lines.append(
+            "None of them lets the people speak. Try the words that they would use, another kind "
+            "of document, or a neighboring group or field."
+        )
+    marks = [f" | {_VOICE_WORDS[voice]}" for voice in voices] or [""] * len(fresh)
+    shown = list(zip(fresh, marks, strict=True))[:HITS_SHOWN_PER_SEARCH]
+    for index, (hit, mark) in enumerate(shown, start=1):
         text = " ".join(str(hit["text"]).split())[:SNIPPET_LENGTH]
-        lines.append(f"[{index}] {hit['title']} | {hit['publisher']} | {hit['url']}\n    {text}")
+        lines.append(
+            f"[{index}] {hit['title']} | {hit['publisher']} | {hit['url']}{mark}\n    {text}"
+        )
     return "\n".join(lines)
 
 
@@ -197,19 +226,34 @@ def note_of(note: str | None, query: str) -> dict[str, str]:
     return {"kind": "tool", "tool": SEARCH_TOOL, "text": fit_note(text)}
 
 
+@dataclass
+class _Found:
+    """Every distinct page of a conversation by its URL, and who speaks in it when that is known."""
+
+    pages: dict[str, dict[str, Any]] = field(default_factory=dict)
+    voices: dict[str, Voice] = field(default_factory=dict)
+
+    def best_first(self) -> list[dict[str, Any]]:
+        voices = [self.voices.get(url, Voice.UNKNOWN) for url in self.pages]
+        return [page for page, _ in best_first(list(self.pages.values()), voices)]
+
+
 def run_search_loop(
-    chat: Callable[[list[BaseMessage]], AIMessage],
+    chat: Chat,
     search: Search,
     messages: list[BaseMessage],
     on_search: Callable[[dict[str, str]], None] | None = None,
+    grade: Grade | None = None,
 ) -> list[dict[str, Any]]:
-    """Let the agent search until it stops, and return every distinct page it found.
+    """Let the agent search until it stops, and return every distinct page it found, those in which
+    the people of the study speak first.
 
-    `chat` asks the model (bound to `SearchWeb`) for its next message, `search` runs one search.
-    A call that breaks the schema is answered with the error so that the agent can correct it. The
-    loop ends when the agent calls no tool, after `MAX_ROUNDS` rounds or `MAX_SEARCHES` searches.
+    `chat` asks the model (bound to `SearchWeb`) for its next message, `search` runs one search and
+    `grade` says who speaks in the new pages. A call that breaks the schema is answered with the
+    error so that the agent can correct it. The loop ends when the agent calls no tool, after
+    `MAX_ROUNDS` rounds or `MAX_SEARCHES` searches.
     """
-    found: dict[str, dict[str, Any]] = {}
+    found = _Found()
     searches = 0
     for _round in range(MAX_ROUNDS):
         reply = chat(messages)
@@ -218,9 +262,12 @@ def run_search_loop(
             break
         messages.append(reply)
         for call in calls:
-            result = _answer_call(call, search, found, on_search, allowed=searches < MAX_SEARCHES)
-            searches += 1 if result[1] else 0
-            messages.append(ToolMessage(content=result[0], tool_call_id=call["id"]))
+            if searches >= MAX_SEARCHES:
+                text = "No more searches: collect what you have and answer."
+            else:
+                text, searched = _answer_call(call, search, found, on_search, grade)
+                searches += searched
+            messages.append(ToolMessage(content=text, tool_call_id=call["id"]))
         for call in reply.tool_calls:
             if call["name"] != "SearchWeb":  # noqa: PLR2004 - older than the rule
                 messages.append(  # noqa: PERF401 - older than the rule
@@ -228,20 +275,17 @@ def run_search_loop(
                 )
         if searches >= MAX_SEARCHES:
             break
-    return list(found.values())
+    return found.best_first()
 
 
 def _answer_call(
     call: Mapping[str, Any],
     search: Search,
-    found: dict[str, dict[str, Any]],
+    found: _Found,
     on_search: Callable[[dict[str, str]], None] | None,
-    *,
-    allowed: bool,
+    grade: Grade | None,
 ) -> tuple[str, bool]:
     """Run one call of the tool; the text for the agent, and whether a search was made."""
-    if not allowed:
-        return "No more searches: collect what you have and answer.", False
     try:
         parsed = SearchWeb.model_validate(call["args"])
     except ValidationError as exc:
@@ -253,13 +297,17 @@ def _answer_call(
     result = search([query], options) if options else search([query])
     fresh: list[dict[str, Any]] = []
     for hit in result.hits:
-        if hit["url"] not in found:
+        if hit["url"] not in found.pages:
             marked: dict[str, Any] = dict(hit)
             if kind := options.get("route"):
                 marked["searched_as"] = kind
-            found[hit["url"]] = marked
+            found.pages[hit["url"]] = marked
             fresh.append(marked)
-    return _answer_text(result, fresh), True
+    if grade is None:
+        return _answer_text(result, fresh), True
+    graded = best_first(fresh, grade(query, fresh))
+    found.voices.update({page["url"]: voice for page, voice in graded})
+    return _answer_text(result, [page for page, _ in graded], [voice for _, voice in graded]), True
 
 
 def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:

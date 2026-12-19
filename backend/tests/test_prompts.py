@@ -167,6 +167,7 @@ def test_a_workflow_keeps_the_prompts_of_its_own_roles_only(
     entries = definition["agent_roles"]
     assert isinstance(entries, list)
     files = [path.name for path in (resources.files(package) / "prompts").iterdir()]
-    roles = {name.partition(".v")[0] for name in files if ".v" in name}
+    # A name that starts with an underscore is a part of a request, not the prompt of a role.
+    roles = {name.partition(".v")[0] for name in files if ".v" in name and name[0] != "_"}
 
     assert roles == {entry["key"] for entry in entries}

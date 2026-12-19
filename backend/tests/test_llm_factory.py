@@ -144,3 +144,13 @@ def test_a_model_takes_its_published_prices_and_keeps_what_its_entry_states(
 def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="priced as 'lab/other'"):
         load_registry(_config(tmp_path, "priced_as: lab/other"))
+
+
+def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
+    registry: ModelRegistry,
+) -> None:
+    registry.allowlist[1].without_reasoning = {"reasoning_effort": "none"}
+
+    assert factory.options_without_reasoning("openai:gpt-4.1") == {"reasoning_effort": "none"}
+    assert factory.options_without_reasoning("gemini:gemini-2.5-flash") == {}
+    assert factory.options_without_reasoning("openai:unlisted") == {}
