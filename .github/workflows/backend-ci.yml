@@ -57,8 +57,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: backend/uv.lock
-      # Python 3.13: the newest release that the locked packages build on.
-      - run: uv sync --frozen --python 3.13
+      # The Python version comes from backend/.python-version.
+      - run: uv sync --frozen
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy src tests

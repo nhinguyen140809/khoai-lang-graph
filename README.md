@@ -7,7 +7,7 @@
 [![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 [![Backend CI](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/frontend-ci.yml)
-[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.13-blue)](https://www.python.org/)
 [![TypeScript](https://img.shields.io/badge/typescript-strict-3178c6)](https://www.typescriptlang.org/)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196)](https://www.conventionalcommits.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -136,7 +136,7 @@ khoai-lang-graph/
 
 | Tool | Version | Notes |
 |---|---|---|
-| Python | 3.12+ | managed by [uv](https://docs.astral.sh/uv/) |
+| Python | 3.13 | pinned in `backend/.python-version`, managed by [uv](https://docs.astral.sh/uv/) |
 | Node.js | 26 | pinned in `.nvmrc` |
 | pnpm | 11 | `npm install -g pnpm` |
 | Docker with Compose | recent | only for the Compose setup |

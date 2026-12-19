@@ -31,7 +31,7 @@ KEPT_FOREVER = "public, max-age=31536000, immutable"
 ASKED_AGAIN = "no-cache"
 
 
-async def db_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
+async def db_session(request: Request) -> AsyncGenerator[AsyncSession]:
     """The request's DB session, committed-or-rolled-back on handler exit."""
     session: AsyncSession = request.app.state.session_factory()
     try:

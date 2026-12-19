@@ -3,7 +3,7 @@ name = "khoailanggraph"
 version = "0.1.0"
 description = "Multi-agent requirements engineering workflow on LangGraph (capstone: khoai-lang-graph)."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -167,7 +167,6 @@ min_confidence = 80
 
 [tool.mypy]
 strict = true
-python_version = "3.12"
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]

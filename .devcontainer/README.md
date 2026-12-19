@@ -9,7 +9,7 @@ setup. Personal preferences (theme, font, personal extensions, dotfiles) are not
 | Item | Value |
 |---|---|
 | Base image | Node 26 (Debian bookworm) |
-| Python | 3.12 (devcontainer feature) |
+| Python | 3.13 (devcontainer feature) |
 | Tools | pnpm (in the image), uv, just (pipx), Docker-in-Docker |
 | Minimum machine | 2 cores, 8 GB RAM |
 | Forwarded ports | 3000 (Next dev server), 8000 (API server) |
