@@ -357,6 +357,7 @@ forbidden_modules = ["sqlalchemy", "alembic"]
 allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.main -> sqlalchemy",
+    "khoailanggraph.worker -> sqlalchemy",
     "khoailanggraph.platform.** -> sqlalchemy",
     # Each feature keeps its tables and its queries.
     "khoailanggraph.features.** -> sqlalchemy",

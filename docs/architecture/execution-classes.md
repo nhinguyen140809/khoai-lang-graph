@@ -48,8 +48,8 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 |---|---|---|
 | 1 | Run | Status changes now spread over `features/runs/executor.py` (`_finish`, `recover_runs`) and `features/runs/service.py` |
 | 2 | RunService | `features/runs/service.py` (`create_run`, `next_run_number`, `unfinished_run_of_thread`, `ensure_budget`), `resume.py` (`option_problems`, `answer_problems`), `restore.py` (`bring_back`), `config.py` (`resolve_run_config`); `follow_up` from `executor._start_follow_up` |
-| 3 | RunQueue | New. Replaces `RunExecutor.submit` and `background.start_job` |
-| 4 | Worker, StuckRunSweeper | `executor.run_job` (the follow-up loop). The sweeper is new; `recover_runs` becomes "queue again" instead of "fail" |
+| 3 | JobQueue | Built: `platform/jobs`, on a table of its own. `background.commit_and_start` writes the job of a run when `RUN_EXECUTION=worker` |
+| 4 | Worker, RunJobHandler | Built: `platform/jobs/worker.py` and `features/runs/jobs.py`. A lease that runs out takes the place of a sweeper; `recovery.undo_lost_step` lets the next worker go on instead of failing the run |
 | 5 | RunExecution | `RunWalker.execute`, `_entry`, `_fail_unexpected`, `_finish` |
 | 6 | GraphWalker | `agents/requirements_engineering/graph.py` (`build_re_graph`), `routing.route_start` for the start edge, the `recursion_limit` of `_graph_config` |
 | 7 | StepExecution | `executor.py`: `_begin_step`, `_on_step_done`, `_record_checkpoint`, `_hand_messages_to_router`; error codes of `nodes.safe_node` |

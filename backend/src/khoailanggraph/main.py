@@ -45,6 +45,7 @@ from khoailanggraph.platform.db import (
 from khoailanggraph.settings import (
     SCHEMA_ON_START,
     AppEnv,
+    RunExecution,
     Settings,
     get_settings,
 )
@@ -109,16 +110,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 async def start_pending_runs(app: FastAPI) -> None:
     """Close the runs a stop of the process left in a step and start the queued ones. When that
     fails, the app still serves and the runs stay as they were until the next start."""
-    engine = sync_engine_of(app)
+    engine, settings = sync_engine_of(app), settings_of(app)
+    if settings.runs.run_execution == RunExecution.WORKER:
+        return  # this process walks no run
     try:
         queued = recover_runs(engine)
     except Exception:
         logger.exception("the runs left by the last stop were not recovered")
         return
     for run_id in queued:
-        await app.state.executor.submit(
-            lambda run_id=run_id: run_job(engine, run_id, settings_of(app))
-        )
+        await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id, settings))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

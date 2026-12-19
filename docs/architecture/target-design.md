@@ -141,8 +141,8 @@ modules/runs/
 ├── domain/           # Run (các transition và việc từ chối transition không hợp lệ),
 │                     # RunConfig
 ├── application/      # RunService, RunConfigResolver, UsageQueries; interface
-│                     # RunQueue, RunStateStore
-└── infrastructure/   # bảng runs và event log, SqlRunQueue, DatabaseStateStore, router
+│                     # RunStateStore
+└── infrastructure/   # bảng runs và event log, DatabaseStateStore, router
 ```
 
 Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`, `llm`); tên trong cột
@@ -198,7 +198,7 @@ Phía chương trình (entry point), thêm 2 port cho scale, nằm trong Runs:
 | Port | Method | Adapter | Ai dùng |
 |---|---|---|---|
 | `RunStarter` | start(run_id, config) | `InlineStarter` (nấc 1, thread như hiện tại), `QueuedStarter` (nấc 2/3) | endpoint tạo run |
-| `RunQueue` | enqueue(run_id), claim(worker_id), complete(run_id) | `SqlRunQueue` (dùng bảng runs, nấc 2), `PostgresRunQueue` (nấc 3) | Worker; QueuedStarter |
+| `JobQueue` | enqueue(kind, payload), claim, renew, complete, release | `SqlJobQueue` (bảng `jobs` riêng, dùng chung cho SQLite và Postgres) | Worker; QueuedStarter |
 
 ## 4. Class theo module (mỗi class đúng một trách nhiệm)
 
@@ -228,7 +228,7 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `UsageQueries` | tổng usage/cost cho budget và GET /me/usage (từ usage.py) |
 | `RunViews` | DTO mapper run/message/interrupt/step (từ các hàm `*_output` trong service.py) |
 | `RunEventReader` | đọc event của run từ một sequence cho trước, trong bảng `run_events`. Endpoint stream chỉ đổi event sang định dạng SSE và gửi heartbeat. Stream không đọc từ graph đang chạy, vì run có thể chạy ở process worker |
-| `RunQueue`, `SqlRunQueue` | claim run giữa worker (mục 5); mỗi write của run chỉ được nhận từ worker còn giữ claim |
+| `RunJobHandler` | nhận job của một run từ worker (mục 5) và chạy run đó từ đầu hoặc từ bước bị mất; mỗi write của run chỉ được nhận từ worker còn giữ claim |
 
 ### execution (tách từ executor.py 1.089 dòng)
 
@@ -289,13 +289,12 @@ là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả
 | `migrations/` | alembic (giữ) |
 | `engine.py` | tạo engine theo settings (sqlite hoặc postgres, một nơi duy nhất) |
 
-### worker/ (nấc 2/3)
+### worker.py và platform/jobs (nấc 3, đã có)
 
 | Class/file | Trách nhiệm |
 |---|---|
-| `__main__.py` | entry point: dựng composition root kiểu worker (không web), chạy `Worker.serve()` |
-| `Worker` | vòng lặp: claim run từ `RunQueue`, dựng `RunExecution`, chạy, complete; backoff khi hàng rỗng; chạy nhiều run cùng lúc tới một capacity là setting |
-| `StuckRunSweeper` | run running mà heartbeat im quá timeout (worker chết) -> đặt lại queued |
+| `worker.py` | entry point: dựng composition root kiểu worker (không web), chạy `Worker.run()` |
+| `Worker` | vòng lặp: claim job từ `JobQueue`, gọi handler của loại job đó, complete; không biết về run; khi hàng rỗng thì chờ một khoảng cố định là setting; chạy nhiều job cùng lúc, số lượng tối đa của mỗi loại job là setting |
 
 ### api/ (API application)
 
@@ -322,12 +321,13 @@ Người dùng tạo project mà không cần đặt tên; run đầu tiên đ�
 
 ## 5. Worker (nấc 3) trong thiết kế này
 
-Luồng: API nhận request -> `RunService` ghi run (status queued) -> `RunStarter.start`
-(QueuedStarter: chỉ đánh dấu, hoặc ghi queue nếu tách bảng) -> trả response ngay.
-`Worker.claim()` lấy run bằng UPDATE có điều kiện (không hai worker nhận cùng run),
-dựng `RunExecution` với cùng graph và interface như nấc 1, walk từng bước, mỗi bước commit
-state qua `RunStateStore`. Chết giữa chừng: `StuckRunSweeper` đưa run về queued, worker
-kế tiếp chạy tiếp từ state đã lưu. Đổi `engine.py` sang Postgres khi có worker thứ hai.
+Phần này đã có trong code, ở `platform/jobs`, `features/runs/jobs.py` và `worker.py`.
+
+Luồng: API ghi run (status queued) và một job trong cùng transaction, rồi trả response ngay.
+`Worker` claim job bằng UPDATE có điều kiện (không hai worker nhận cùng job) và gia hạn lease
+trong lúc chạy. `RunJobHandler` dựng phần thực thi với cùng graph như nấc 1, mỗi bước commit state.
+Chết giữa chừng: lease hết hạn, worker khác claim lại job, hoàn tác bước bị mất rồi chạy lại bước
+đó từ state đã lưu. Không cần một process quét riêng.
 
 Điểm thiết kế quan trọng: `RunExecution` không biết nó đang chạy trong process API
 hay worker; mọi khác biệt nằm ở `RunStarter` (API side) và `Worker` (entry). Đây là cái
@@ -423,8 +423,6 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
    ghi kết quả bước chuyển sang step execution.
 6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`.
 7. `ProviderRegistry` thay if/elif.
-8. Nấc 2 worker (một process worker, vẫn SQLite), rồi nấc 3 (Postgres + N worker +
-   StuckRunSweeper), theo mục 5. Phần Postgres đã làm trước worker: compose và CI chạy
-   PostgreSQL, schema tạo bằng migration; SQLite vẫn dùng cho test và chạy local không cần Docker.
+8. Nhiều worker trên Postgres với `RunJobHandler`, theo `scale-worker-plan.md`. Bước này đã làm.
 
 Mỗi bước là một PR riêng, giữ nguyên hành vi ngoài, test của folder tương ứng đi kèm.

@@ -77,7 +77,7 @@ Besides the web app, the researcher runs experiments on datasets through the eva
 | Building block | Responsibility |
 |---|---|
 | Web app | Chat, workflow graph, artifact panel, settings. Holds no business logic; draws the workflow and the artifacts from data the API provides, see [Web app](web-app.md) |
-| API application | REST and event stream API; authentication; runs the agent workflow as background tasks; calls the LLM providers |
+| API application | REST and event stream API; authentication; runs the agent workflow as background tasks, or hands it to separate workers; calls the LLM providers |
 | Database | Application data, run events, workflow checkpoints, vectors |
 | File storage | Exported documents and uploaded files |
 
@@ -180,7 +180,8 @@ This diagram shows the baseline the repository is planned around: one Linux host
 | Web browser | Runs the web app; holds the session cookie | - | - | - |
 | Reverse proxy | Single public entry: terminates TLS, routes `/` to `web` and `/api` to `api` | Not chosen yet | 443, public | TLS certificates |
 | `web` | Serves the pages and static files of the web app | Next.js server | 3000, internal | None |
-| `api` | Handles API requests; runs the agent workflow as background runs, in one process | FastAPI on Uvicorn | 8000, internal | None |
+| `api` | Handles API requests; without separate workers, also runs the agent workflow, in one process | FastAPI on Uvicorn | 8000, internal | None |
+| `worker` | Runs the agent workflow and answers with the assistant, with `RUN_EXECUTION=worker`; any number of processes. Not drawn in the diagram | The Python package of `api`, started as a worker | - | None |
 | `db` | Stores application data, run events and workflow checkpoints | PostgreSQL with pgvector | 5432, internal | Volume with the database files |
 | Object storage | Stores exported and uploaded files | MinIO | 9000, internal | Volume with the stored files |
 | Tracing | Stores and shows a trace of every agent step | Langfuse and its own data stores | Internal | Its own volumes |
@@ -191,12 +192,12 @@ The ports are the defaults of each product and can change in the Compose file.
 Constraints that follow from this layout:
 
 - **Same origin.** The browser reaches the web app and the API through one host name, so the session cookie is sent on every API and event stream request and no cross-origin configuration is needed.
-- **One API process.** Runs execute as tasks inside the API process, so there is exactly one API process, and a stop, a crash or a deploy ends the runs that are in a step. On startup the API sets those runs to `failed` with error code `server_restarted`, starts again the runs that were still `queued`, and leaves `interrupted` runs waiting for the user. The user retries a failed run from its last completed step; only the step that was in progress is lost. A planned deploy waits, up to a configured time limit, for steps in progress to finish before stopping. The full table is in [Runtime: failures, cancellation and restarts](runtime.md#7-failures-cancellation-and-restarts). Running more than one process requires moving run execution to a queue with separate workers first.
+- **One API process.** By default runs execute inside the API process, so there is exactly one API process, and a stop, a crash or a deploy ends the runs that are in a step. On startup the API sets those runs to `failed` with error code `server_restarted`, starts again the runs that were still `queued`, and leaves `interrupted` runs waiting for the user. The user retries a failed run from its last completed step; only the step that was in progress is lost. A planned deploy waits, up to a configured time limit, for steps in progress to finish before stopping. The full table is in [Runtime: failures, cancellation and restarts](runtime.md#7-failures-cancellation-and-restarts). With separate workers nothing of a run is in the API process, and only the rate limits count per process.
 - **Long-lived responses.** The reverse proxy must not buffer or cache the event stream and must allow connections that stay open for minutes. The API sends a heartbeat every 15 seconds so that an idle stream is not closed while a run waits.
 - **HTTP/2 to the browser.** Over HTTP/1.1 a browser opens about 6 connections per host, so several tabs with an open event stream block further requests. The reverse proxy serves HTTP/2.
-- **Path to separate workers.** When runs must survive a restart or more than one process is needed, run execution moves to a `worker` service fed by a queue, with a publish and subscribe channel for live events. Because events already pass through the event log, the API and the web app do not change.
+- **Separate workers.** With `RUN_EXECUTION=worker`, which the Compose stack sets, the runs execute and the assistant answers in `worker` processes, fed by the table `jobs`, and survive a restart: another worker undoes the step that was in progress and does it again. A worker owns a run for a limited time that it keeps renewing, and it cannot write once another worker owns the run. Events pass through the event log, which the API reads, so the web app does not change.
 - **Outbound only.** The host needs outbound HTTPS to the LLM providers. Only port 443 is open to the internet.
-- **Secrets.** Provider API keys and the session secret exist only in the environment of the `api` service.
+- **Secrets.** Provider API keys exist only in the environment of the `api` service and of the workers, which call the models.
 
 ### Local development
 

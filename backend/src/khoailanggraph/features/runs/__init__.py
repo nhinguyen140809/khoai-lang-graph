@@ -4,18 +4,36 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.features.runs.job_kinds import ASSISTANT_TURN_JOB, RUN_JOB
+
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from uuid import UUID
 
     from sqlalchemy import Engine
 
-__all__ = ["recover_runs"]
+    from khoailanggraph.platform.jobs import JobHandler, JobKind
+    from khoailanggraph.settings import Settings
+
+__all__ = ["ASSISTANT_TURN_JOB", "RUN_JOB", "job_handlers", "recover_runs"]
+
+# The two functions load what they need when they are called: the features that the walk of a run
+# writes with import the models of this one, and would find it half loaded.
+
+
+def job_handlers(engine: Engine, settings: Settings) -> Mapping[JobKind, JobHandler]:
+    """What does each kind of job, for a worker."""
+    from khoailanggraph.features.runs.assistant_turn_jobs import AssistantTurnJobHandler  # noqa: PLC0415
+    from khoailanggraph.features.runs.jobs import RunJobHandler  # noqa: PLC0415
+
+    return {
+        RUN_JOB: RunJobHandler(engine, settings),
+        ASSISTANT_TURN_JOB: AssistantTurnJobHandler(settings),
+    }
 
 
 def recover_runs(engine: Engine) -> list[UUID]:
     """See `recovery.recover_runs`."""
-    # Loaded when it is called: the features that the walk of a run writes with import the models
-    # of this one, and would find it half loaded.
     from khoailanggraph.features.runs import recovery  # noqa: PLC0415
 
     return recovery.recover_runs(engine)
