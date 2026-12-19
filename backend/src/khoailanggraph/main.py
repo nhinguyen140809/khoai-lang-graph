@@ -92,11 +92,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 async def start_pending_runs(app: FastAPI) -> None:
-    """Close the runs a stop of the process left in a step and start the queued ones."""
+    """Close the runs a stop of the process left in a step and start the queued ones. When that
+    fails, the app still serves and the runs stay as they were until the next start."""
     engine = app.state.sync_engine
     try:
         queued = recover_runs(engine)
-    except Exception:  # noqa: BLE001 - older than the rule
+    except Exception:
+        logger.exception("the runs left by the last stop were not recovered")
         return
     for run_id in queued:
         await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id))
