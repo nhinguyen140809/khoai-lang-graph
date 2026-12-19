@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING
 
+import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph import main
@@ -13,7 +14,8 @@ from khoailanggraph.settings import AppEnv
 from support.settings import make_settings
 
 if TYPE_CHECKING:
-    import pytest
+    from pathlib import Path
+
     from fastapi import FastAPI
 
 
@@ -130,3 +132,23 @@ async def test_a_failed_recovery_of_the_runs_is_logged_and_the_app_still_starts(
         "the runs left by the last stop were not recovered"
     ]
     assert "the store is broken" in errors[0]["exception"]
+
+
+async def test_the_app_does_not_start_on_a_models_config_without_a_default_model(
+    tmp_path: Path,
+) -> None:
+    config = tmp_path / "models.yaml"
+    config.write_text("defaults:\n  temperature: 0.2\n", encoding="utf-8")
+    app = create_app(make_settings(models_config_file=config))
+
+    with pytest.raises(ValueError, match=r"models\.yaml names no default model"):
+        async with app.router.lifespan_context(app):
+            pass
+
+
+async def test_the_app_does_not_start_without_its_models_config(tmp_path: Path) -> None:
+    app = create_app(make_settings(models_config_file=tmp_path / "missing.yaml"))
+
+    with pytest.raises(FileNotFoundError, match=r"missing\.yaml"):
+        async with app.router.lifespan_context(app):
+            pass

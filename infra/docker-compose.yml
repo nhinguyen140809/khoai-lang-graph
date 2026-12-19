@@ -19,12 +19,13 @@ x-api: &api
     APP_ENV: local
     # Outranks the DATABASE_URL of backend/.env, which names a path of the host.
     DATABASE_URL: sqlite+aiosqlite:////app/data/dev.db
-    # The models of the BioTuring gateway; set MODELS_CONFIG_FILE=/app/config/models.yaml for the
-    # models of the default catalog.
-    MODELS_CONFIG_FILE: ${MODELS_CONFIG_FILE:-/app/config/models.gateway.yaml}
+    # A path inside the container, so it outranks the one of backend/.env too. Another catalog of
+    # backend/config is chosen with MODELS_CONFIG_FILE=/app/config/<file>.
+    MODELS_CONFIG_FILE: ${MODELS_CONFIG_FILE:-/app/config/models.yaml}
   volumes:
     - api-data:/app/data
     - ../backend/config:/app/config:ro
+    - ../backend/src:/app/src
 
 services:
   api:
@@ -38,10 +39,6 @@ services:
       - --reload-dir=src
     ports:
       - "8000:8000"
-    volumes:
-      - api-data:/app/data
-      - ../backend/config:/app/config:ro
-      - ../backend/src:/app/src
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
       interval: 5s

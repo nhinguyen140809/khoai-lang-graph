@@ -1,0 +1,11 @@
+{
+  "source": "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json",
+  "models": {
+    "deepseek/deepseek-flash": {
+      "context_window": 1000000,
+      "input_price_per_mtok": 0.3,
+      "output_price_per_mtok": 1.2,
+      "cache_read_price_per_mtok": 0.006
+    }
+  }
+}

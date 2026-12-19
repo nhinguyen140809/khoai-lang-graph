@@ -10,7 +10,7 @@ from pydantic import SecretStr
 
 from khoailanggraph.llm import factory
 from khoailanggraph.llm import registry as registry_module
-from khoailanggraph.llm.registry import ModelProfile, ModelRegistry
+from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_registry
 from khoailanggraph.settings import LlmSettings, env_value, get_settings
 
 if TYPE_CHECKING:
@@ -27,10 +27,11 @@ def _profile(model_id: str, **fields: str) -> ModelProfile:
 def registry(monkeypatch: pytest.MonkeyPatch) -> ModelRegistry:
     """A registry with one model on its own endpoint and one on the gateway of the settings."""
     built = ModelRegistry(
+        default_model="openai:gpt-4.1",
         allowlist=[
             _profile("gemini:gemini-2.5-flash", base_url=GEMINI_URL, api_key_env="TEST_GEMINI_KEY"),
             _profile("openai:gpt-4.1"),
-        ]
+        ],
     )
     monkeypatch.setattr(factory, "default_registry", lambda: built)
     settings = get_settings().llm
@@ -111,3 +112,35 @@ def test_env_value_reads_the_environment_and_ignores_empty(
     assert env_value("TEST_ENV_VALUE") == "set"
     assert env_value("TEST_ENV_EMPTY") is None
     assert env_value("TEST_ENV_NEVER_DEFINED_ANYWHERE") is None
+
+
+def _config(tmp_path: Path, entry: str) -> LlmSettings:
+    models, prices = tmp_path / "models.yaml", tmp_path / "prices.json"
+    models.write_text(
+        f"defaults: {{model: 'openai:m'}}\nallowlist:\n  - {{id: 'openai:m', label: M, {entry}}}\n",
+        encoding="utf-8",
+    )
+    prices.write_text(
+        '{"source": "s", "models": {"lab/m": {"context_window": 1000, "input_price_per_mtok": 2,'
+        ' "output_price_per_mtok": 8}}}',
+        encoding="utf-8",
+    )
+    return LlmSettings(models_config_file=models, model_prices_file=prices)
+
+
+def test_a_model_takes_its_published_prices_and_keeps_what_its_entry_states(
+    tmp_path: Path,
+) -> None:
+    settings = _config(tmp_path, "priced_as: lab/m, input_price_per_mtok: 1")
+
+    profile = load_registry(settings).profile("openai:m")
+
+    assert profile is not None
+    assert profile.context_window == 1000
+    assert profile.input_price_per_mtok == 1
+    assert profile.output_price_per_mtok == 8
+
+
+def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="priced as 'lab/other'"):
+        load_registry(_config(tmp_path, "priced_as: lab/other"))

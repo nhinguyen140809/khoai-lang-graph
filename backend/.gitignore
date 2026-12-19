@@ -8,3 +8,5 @@ __pycache__/
 htmlcov/
 data/
 .env
+# A local copy of models.gateway.example.yaml.
+config/models.gateway.yaml
