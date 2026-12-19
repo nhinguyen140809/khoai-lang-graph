@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.tools import http
+from khoailanggraph.shared.search import http_reader as http
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
