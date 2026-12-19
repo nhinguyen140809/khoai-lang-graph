@@ -28,6 +28,7 @@ from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
 from khoailanggraph.llm import load_registry
 from khoailanggraph.platform.db import (
+    creates_schema_at_start,
     ensure_schema,
     loggable_database_url,
     make_async_engine,
@@ -56,7 +57,7 @@ async def app_resources(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     engine = make_async_engine(settings.database)
     sync_engine = make_sync_engine(settings.database)
-    if settings.app.app_env in SCHEMA_ON_START:
+    if settings.app.app_env in SCHEMA_ON_START and creates_schema_at_start(settings.database):
         await ensure_schema(engine)
     app.state.sync_engine = sync_engine
     app.state.session_factory = make_session_factory(engine)

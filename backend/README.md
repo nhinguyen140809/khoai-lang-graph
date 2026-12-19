@@ -44,8 +44,11 @@ uv run uvicorn khoailanggraph.main:app --reload --port 8000
 - Health: http://localhost:8000/health - readiness: http://localhost:8000/ready
 - API docs (OpenAPI): http://localhost:8000/docs
 - The dev database is SQLite at `backend/data/khoailanggraph.db` (created on
-  first use, git-ignored). Production sets `DATABASE_URL` to PostgreSQL;
-  migrations are shared (`alembic upgrade head`).
+  first use, git-ignored). The Compose stack and production set
+  `DATABASE_URL` to PostgreSQL, such as `postgresql://user:password@host:5432/khoai`.
+- SQLite gets its missing tables at start (outside production). PostgreSQL gets its schema from the
+  migrations alone: run `uv run alembic upgrade head` before the API starts. Both use the same
+  migrations.
 
 ## Configuration
 
@@ -155,7 +158,9 @@ uv run mypy src tests                          # strict type checking
 uv run lint-imports                           # layering (import-linter)
 uv run deptry src migrations                  # declared dependencies match the imports
 uv run vulture                                # dead code (vulture_whitelist.py keeps false hits)
-uv run pytest                                 # unit + API tests
+uv run pytest                                 # unit + API tests, on SQLite
+# the same tests on PostgreSQL, each on a database of its own that is dropped after it
+TEST_POSTGRES_URL=postgresql://khoai:khoai@localhost:5432/postgres uv run pytest
 ```
 
 The lint rules that were added after code existed mark each old violation on its line with

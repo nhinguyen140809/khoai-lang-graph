@@ -71,6 +71,41 @@ jobs:
         env:
           PYTHONUNBUFFERED: '1'
 
+  # The same tests on PostgreSQL, the database of a deployment: the migrations, and each test on a
+  # database of its own that the migrations made.
+  postgres:
+    name: Tests on PostgreSQL
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      db:
+        # The version of infra/docker-compose.yml.
+        image: postgres:18-alpine
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 3s
+          --health-retries 30
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - run: uv sync --frozen
+      - run: uv run pytest -v -o faulthandler_timeout=120 --durations=15
+        env:
+          PYTHONUNBUFFERED: '1'
+          TEST_POSTGRES_URL: postgresql://postgres:test@localhost:5432/postgres
+
   # The pages against the real backend, which answers with the scripted model and the fixture
   # corpus (no key, no cost). It runs for a change of the backend, or by hand.
   e2e:
@@ -107,7 +142,7 @@ jobs:
   # run of the same pull request replaces it, skips this job, so only the newer run reports.
   result:
     name: Backend CI result
-    needs: [changes, check, e2e]
+    needs: [changes, check, postgres, e2e]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
