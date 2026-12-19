@@ -10,6 +10,7 @@ back a compact list of what was found and stops after a few rounds.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from importlib import resources
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -18,9 +19,13 @@ from pydantic import BaseModel, Field, ValidationError, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.llm.note_stream import fit_note
+from khoailanggraph.shared.search.contract import SearchHit
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Mapping, Sequence
+
+# Searches for some queries, with the options of `SearchWeb` when there are any.
+Search = Callable[..., list[SearchHit]]
 
 MAX_ROUNDS = 6
 MAX_CALLS_PER_ROUND = 3
@@ -224,7 +229,7 @@ def note_of(note: str | None, query: str) -> dict[str, str]:
 
 def run_search_loop(
     chat: Callable[[list[BaseMessage]], AIMessage],
-    search: Callable[..., list[dict[str, Any]]],
+    search: Search,
     messages: list[BaseMessage],
     on_search: Callable[[dict[str, str]], None] | None = None,
 ) -> list[dict[str, Any]]:
@@ -258,7 +263,7 @@ def run_search_loop(
 
 def _answer_call(
     call: Mapping[str, Any],
-    search: Callable[..., list[dict[str, Any]]],
+    search: Search,
     found: dict[str, dict[str, Any]],
     on_search: Callable[[dict[str, str]], None] | None,
     *,
@@ -282,7 +287,7 @@ def _answer_call(
         if not url:
             continue
         if url not in found:
-            marked = dict(hit)
+            marked: dict[str, Any] = dict(hit)
             if parsed.source_type:  # type: ignore[attr-defined]
                 marked["searched_as"] = str(parsed.source_type)  # type: ignore[attr-defined]
             found[url] = marked

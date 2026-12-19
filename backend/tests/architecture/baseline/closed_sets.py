@@ -184,5 +184,4 @@ BARE_STR_FIELDS: set[str] = {
     "platform.origin.Origin.agent_role",
     "platform.origin.Origin.of_agent.agent_role",
     "platform.origin.UpdatedOriginMixin.updated_agent_role",
-    "tools.research.research_queries.intent",
 }

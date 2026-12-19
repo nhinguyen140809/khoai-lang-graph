@@ -24,6 +24,7 @@ backend/
 │   ├── features/               # one package per business feature (vertical slice)
 │   ├── agents/                 # LangGraph graphs; never import features/ or api/
 │   ├── llm/                    # provider-agnostic model layer (role -> model)
+│   ├── shared/                 # code that knows no business: document search, logging, types
 │   ├── tools/ integrations/    # agent tools and external clients
 │   ├── platform/               # db engine, storage, run executor
 │   ├── domain/                # content models + integrity rules; imports nothing

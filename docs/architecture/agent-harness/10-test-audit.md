@@ -59,7 +59,7 @@ Phân loại kết quả:
 | `test_definition`, `test_schema_*`, `test_content_models`, `test_generator_schema`, `test_face_spec`, `test_stakeholder_types` | 49 | unit | Đúng: kiểm tra dữ liệu của definition và schema |
 | `test_prompts`, `test_prompt_examples` | 10 | unit | Đúng |
 | `test_llm_factory`, `test_decisions`, `test_decision_wiring` | 17 | unit | Đúng với thiết kế hiện tại; `test_llm_factory` thiếu `cache_control` (#126) |
-| `test_corpus_search`, `test_research_tool` | 18 | unit | Đúng: loop của tool có giới hạn, lỗi tool trả về cho agent |
+| `test_corpus_search`, `test_search_engines`, `test_search_parts` (trước là `test_research_tool`) | 18 | unit | Đúng: loop của tool có giới hạn, lỗi tool trả về cho agent |
 | `test_review` | 15 | unit | Đúng; 4 chỗ gọi hàm private (mục 4) |
 | `test_workflow` | 49 | workflow | 8 test sai hoặc thiếu ý (mục 3.1, 3.4, 3.5); 17 chỗ gọi hàm private |
 | `test_new_fields`, `test_persona_knowledge`, `test_interviewer_output`, `test_miner_groups`, `test_message_sequence`, `test_note_stream`, `test_step_notes` | 37 | unit, workflow | Phần lớn đúng; 2 test kiểm tra hàm sửa giá trị (mục 3.5) |

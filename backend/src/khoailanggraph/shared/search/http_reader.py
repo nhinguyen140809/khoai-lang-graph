@@ -20,6 +20,8 @@ from typing import TYPE_CHECKING
 
 from tenacity import Retrying, retry_if_exception, stop_after_attempt, wait_random_exponential
 
+from khoailanggraph.shared.types.media_types import MediaType
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
     from datetime import timedelta
@@ -84,7 +86,7 @@ class HttpReader:
         request = urllib.request.Request(  # noqa: S310 - read checks the scheme
             url,
             data=json.dumps(body).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": MediaType.JSON},
             method="POST",
         )
         return self.read(request, deadline=deadline)

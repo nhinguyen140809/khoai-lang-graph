@@ -37,6 +37,8 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from httpx import AsyncClient
 
+    from khoailanggraph.shared.search.contract import SearchHit
+
 
 async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClient) -> None:
     thread_id = await open_thread(client)
@@ -394,11 +396,12 @@ async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
 ) -> None:
     _set_runs(app, tool_timeout=timedelta(milliseconds=50))
 
-    def slow(_queries: object) -> list[dict[str, object]]:
-        time.sleep(0.5)
-        return []
+    class FakeSlowSearch:
+        def search(self, _queries: object) -> list[SearchHit]:
+            time.sleep(0.5)
+            return []
 
-    monkeypatch.setattr(runs_service, "make_research_search", lambda *_: slow)
+    monkeypatch.setattr(runs_service, "make_document_search", lambda *_: FakeSlowSearch())
 
     run = (await send_task(client, await open_thread(client), []))["run"]
 
