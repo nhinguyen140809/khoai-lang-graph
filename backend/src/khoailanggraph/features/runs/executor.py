@@ -65,7 +65,7 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message_sync
+from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
 from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
@@ -960,11 +960,11 @@ class RunWalker:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
         of the thread start when this one succeeded."""
         session = self.session
-        run = session.get(RunRow, self.run_id)
+        session.execute(thread_turn(self.thread.id))
+        run = session.get(RunRow, self.run_id, populate_existing=True)
         if run is None:
             return None
         self.run = run
-        session.refresh(run)
         if run.status == RunStatus.CANCELLED:
             self._end_thread()
             session.commit()
