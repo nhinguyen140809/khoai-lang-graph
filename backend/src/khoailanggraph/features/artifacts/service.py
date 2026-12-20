@@ -56,6 +56,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.origin import Origin
+from khoailanggraph.platform.paging import fetch_page, page_of
 from khoailanggraph.shared.types.errors import FieldProblem, not_found, validation_failed
 
 if TYPE_CHECKING:
@@ -1029,9 +1030,7 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     views = [item_view(row, numbering) for row in rows]
     if query.strip():
         views = [view for view in views if matches(view, query.strip())]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return page_of(views, cursor=cursor, limit=limit)
 
 
 async def plan_values_of(session: AsyncSession, project_id: UUID) -> dict[str, list[str]]:
@@ -1089,17 +1088,10 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
         conditions.append(ArtifactRow.kind == kind)
     if review_status is not None:
         conditions.append(ArtifactRow.review_status == review_status)
-    rows = list(
-        (
-            await session.scalars(
-                select(ArtifactRow)
-                .where(*conditions)
-                .order_by(ArtifactRow.created_at, ArtifactRow.id)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(ArtifactRow).where(*conditions).order_by(ArtifactRow.created_at, ArtifactRow.id)
     )
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
     counts = dict(
         (
             await session.execute(
@@ -1114,8 +1106,7 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
         .tuples()
         .all()
     )
-    views = [artifact_view(row, int(counts.get(row.id, 0))) for row in rows[:limit]]
-    next_cursor = cursor + limit if len(rows) > limit else None
+    views = [artifact_view(row, int(counts.get(row.id, 0))) for row in rows]
     return views, next_cursor
 
 
@@ -1154,18 +1145,9 @@ def link_view(link: TraceLinkRow) -> schemas.TraceLink:  # noqa: D103 - older th
     )
 
 
-async def list_project_links(
-    session: AsyncSession,
-    project_id: UUID,
-    *,
-    limit: int,
-    cursor: int,
-) -> tuple[list[schemas.TraceLink], int | None]:
+async def list_project_links(session: AsyncSession, project_id: UUID) -> list[schemas.TraceLink]:
     """The current trace links of a project."""
-    views = [link_view(link) for link, _source, _target in await _live_links(session, project_id)]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return [link_view(link) for link, _source, _target in await _live_links(session, project_id)]
 
 
 @lru_cache
@@ -1455,9 +1437,7 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
         and (parent_item_id is None or row.parent_item_id == parent_item_id)
     ]
     views = [outline_item_view(row, numbering) for row in kept]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return page_of(views, cursor=cursor, limit=limit)
 
 
 async def get_item(

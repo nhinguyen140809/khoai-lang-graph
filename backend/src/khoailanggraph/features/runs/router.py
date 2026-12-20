@@ -43,6 +43,7 @@ from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -74,22 +75,11 @@ async def list_messages(
     """The chat messages of a thread in the order they were sent: what the user wrote and the
     report of each step of the agents, with the artifacts and the items it refers to (§5)."""
     await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
-    rows = list(
-        (
-            await db.scalars(
-                select(MessageRow)
-                .where(MessageRow.thread_id == thread_id)
-                .order_by(MessageRow.sequence)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
-    window = rows[:limit]
-    return Page(
-        items=[service.message_output(row) for row in window],
-        next_cursor=cursor + limit if len(rows) > limit else None,
-    )
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.message_output(row) for row in rows], next_cursor=next_cursor)
 
 
 class MessageBody(BaseModel):
@@ -247,14 +237,14 @@ async def list_runs(
     `?workflow=` names."""
     await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     statement = (
-        select(RunRow).where(RunRow.thread_id == thread_id).order_by(RunRow.created_at.desc())
+        select(RunRow)
+        .where(RunRow.thread_id == thread_id)
+        .order_by(RunRow.created_at.desc(), RunRow.id)
     )
     if workflow is not None:
         statement = statement.where(RunRow.workflow_name == workflow)
-    statement = statement.offset(cursor).limit(limit) if cursor else statement.limit(limit)
-    rows = list((await db.scalars(statement)).all())
-    items = [service.runs_output(row) for row in rows]
-    return Page(items=items, next_cursor=cursor + len(items) if len(items) == limit else None)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.runs_output(row) for row in rows], next_cursor=next_cursor)
 
 
 @router.get("/runs/{run_id}")
@@ -278,10 +268,8 @@ async def get_run_steps(
     """Run steps in order, with usage and produced ItemRefs (§5)."""
     await service.get_run_row(db, run_id, UUID(str(user.id)))
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
-    statement = statement.offset(cursor).limit(limit + 1) if cursor else statement.limit(limit + 1)
-    rows = list((await db.scalars(statement)).all())
-    items = [service.run_step_output(row) for row in rows[:limit]]
-    return Page(items=items, next_cursor=cursor + limit if len(rows) > limit else None)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.run_step_output(row) for row in rows], next_cursor=next_cursor)
 
 
 @router.get("/runs/{run_id}/stream")
@@ -368,19 +356,14 @@ async def list_directives(
 ) -> Page[schemas.Directive]:
     """The directives of a run with their items, ordered by iteration: why the run looped."""
     await service.get_run_row(db, run_id, UUID(str(user.id)))
-    rows = list(
-        (
-            await db.scalars(
-                select(DirectiveRow)
-                .where(DirectiveRow.run_id == run_id)
-                .order_by(DirectiveRow.iteration, DirectiveRow.created_at)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(DirectiveRow)
+        .where(DirectiveRow.run_id == run_id)
+        .order_by(DirectiveRow.iteration, DirectiveRow.created_at, DirectiveRow.id)
     )
-    views = [await service.directive_output(db, row) for row in rows[:limit]]
-    return Page(items=views, next_cursor=cursor + limit if len(rows) > limit else None)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    views = [await service.directive_output(db, row) for row in rows]
+    return Page(items=views, next_cursor=next_cursor)
 
 
 @router.get("/runs/{run_id}/state")
@@ -430,7 +413,8 @@ async def list_interrupts(
     statement = select(InterruptRow).where(InterruptRow.run_id == run_id)
     if status is not None:
         statement = statement.where(InterruptRow.status == status)
-    rows = list((await db.scalars(statement.order_by(InterruptRow.created_at))).all())
+    statement = statement.order_by(InterruptRow.created_at, InterruptRow.id)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     decisions = {
         decision.interrupt_id: decision
         for decision in (
@@ -438,9 +422,7 @@ async def list_interrupts(
         ).all()
     }
     views = [service.interrupt_output(row, decisions.get(row.id)) for row in rows]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return Page(items=window, next_cursor=next_cursor)
+    return Page(items=views, next_cursor=next_cursor)
 
 
 class ModifiedItem(BaseModel):

@@ -19,6 +19,7 @@ from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads import messages, schemas
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     fields_invalid,
@@ -103,11 +104,8 @@ async def list_threads(
         )
         .order_by(ThreadRow.last_message_at.desc(), ThreadRow.id)
     )
-    statement = statement.offset(cursor).limit(limit + 1) if cursor else statement.limit(limit + 1)
-    rows = list((await session.scalars(statement)).all())
-    views = [await thread_view(session, row) for row in rows[:limit]]
-    next_cursor = cursor + limit if len(rows) > limit else None
-    return views, next_cursor
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
+    return [await thread_view(session, row) for row in rows], next_cursor
 
 
 async def create_thread(
@@ -147,21 +145,14 @@ async def list_user_threads(
     ]
     if project_id is not None:
         conditions.append(ThreadRow.project_id == project_id)
-    rows = list(
-        (
-            await session.scalars(
-                select(ThreadRow)
-                .join(ProjectRow, ProjectRow.id == ThreadRow.project_id)
-                .where(*conditions)
-                .order_by(ThreadRow.last_message_at.desc(), ThreadRow.id)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(ThreadRow)
+        .join(ProjectRow, ProjectRow.id == ThreadRow.project_id)
+        .where(*conditions)
+        .order_by(ThreadRow.last_message_at.desc(), ThreadRow.id)
     )
-    window = rows[:limit]
-    views = [await thread_view(session, row) for row in window]
-    return views, (cursor + limit if len(rows) > limit else None)
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
+    return [await thread_view(session, row) for row in rows], next_cursor
 
 
 async def update_thread(
