@@ -65,6 +65,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/answering.py` and `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
 | `pydantic_settings`, `dotenv` | `settings/` |
+| `pwdlib` | `features/me/hashing.py` |
 | `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |
 
 Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The contracts that come with it (not in place yet):
