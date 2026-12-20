@@ -22,6 +22,7 @@ from khoailanggraph.features.artifacts.service import (
     item_trace,
     traceability_coverage,
 )
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
@@ -29,7 +30,7 @@ from .guide import page_list, read_guide
 from .registry import Tool, ToolContext
 from .runs import budget_left, latest_run
 from .terms import look_up_term
-from .text import fields_of, fit, loads, title_of
+from .text import fields_of, fit, title_of
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
@@ -73,7 +74,7 @@ async def read_item(ctx: ToolContext, key: str | None) -> str:
         return f"This project has no item with the key {key.strip()}."
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
-    content = loads(row.content_json)
+    content = read_object(row.content_json)
     head = f"{row.key} ({row.kind}), id {row.id}, version {row.version}, {row.review_status}"
     return fit(
         head,
@@ -83,9 +84,7 @@ async def read_item(ctx: ToolContext, key: str | None) -> str:
 
 
 def _is_open(row: ArtifactItemRow) -> bool:
-    content = loads(row.content_json)
-    if not isinstance(content, dict):
-        return False
+    content = read_object(row.content_json)
     status = content.get("status", content.get("validation_status"))
     return isinstance(status, str) and status in _OPEN_STATUS
 
@@ -95,10 +94,11 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     report = await latest_artifact(ctx, "validation_report")
     lines: list[str] = []
     if report is not None:
-        content = loads(report.content_json)
-        verdict = content.get("status") if isinstance(content, dict) else None
-        iteration = content.get("iteration") if isinstance(content, dict) else None
-        lines.append(f"the last validation report (iteration {iteration}): {verdict}")
+        content = read_object(report.content_json)
+        lines.append(
+            f"the last validation report (iteration {content.get('iteration')}): "
+            f"{content.get('status')}"
+        )
     rows = (
         await ctx.session.scalars(
             select(ArtifactItemRow)
@@ -118,8 +118,8 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     lines.append(f"{len(opened)} open:")
     for row in opened:
         ctx.reads.note_item(row)
-        content = loads(row.content_json)
-        severity = content.get("severity") if isinstance(content, dict) else None
+        content = read_object(row.content_json)
+        severity = content.get("severity")
         title = title_of(content, ctx.limits.assistant_read_max_title_chars)
         lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
@@ -265,7 +265,7 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
         ctx.reads.note_item(row)
     title_chars = ctx.limits.assistant_read_max_title_chars
     lines = [
-        f"- {row.key} ({row.kind}): {title_of(loads(row.content_json), title_chars)}"
+        f"- {row.key} ({row.kind}): {title_of(read_object(row.content_json), title_chars)}"
         for row in found
     ]
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)

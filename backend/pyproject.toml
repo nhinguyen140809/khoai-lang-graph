@@ -230,6 +230,7 @@ module = [
     "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
+    "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
 ]
 disallow_any_explicit = false

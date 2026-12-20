@@ -13,7 +13,6 @@ by the process of the API.
 
 from __future__ import annotations
 
-import json as jsonlib
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -42,6 +41,7 @@ from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
+from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -123,11 +123,9 @@ async def enter_workflow(context: AnswerContext, session: AsyncSession, turn: Tu
                 workflow_version=service.WF_VERSION,
                 status=RunStatus.QUEUED,
                 current_stage="intent_routing",
-                run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
-                input_json=jsonlib.dumps(run_config_rules.choices_input(turn.choices)).encode(
-                    "utf-8"
-                ),
-                usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
+                run_config_json=json_bytes(resolved),
+                input_json=json_bytes(run_config_rules.choices_input(turn.choices)),
+                usage_json=json_bytes(service.ZERO_USAGE),
             ),
         )
     except service.RunConflictError as conflict:

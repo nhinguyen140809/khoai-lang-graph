@@ -1,10 +1,31 @@
-"""How a value is written to a column that holds JSON."""
+"""How a value is written to a column that holds JSON, and read from it.
+
+A read gives a new object each time, so changing it changes no row: the row changes when the result
+of `json_bytes` is assigned to the column.
+"""
 
 from __future__ import annotations
 
 import json
+from typing import Any
 
 
 def json_bytes(value: object) -> bytes:
     """The value as JSON text in UTF-8, with every character written as itself."""
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
+
+
+def read_object(column: bytes | None) -> dict[str, Any]:
+    """The JSON object of a column; empty when the column holds nothing or something else."""
+    value = _read(column)
+    return value if isinstance(value, dict) else {}
+
+
+def read_list(column: bytes | None) -> list[Any]:
+    """The JSON list of a column; empty when the column holds nothing or something else."""
+    value = _read(column)
+    return value if isinstance(value, list) else []
+
+
+def _read(column: bytes | None) -> object:
+    return json.loads(column) if column else None

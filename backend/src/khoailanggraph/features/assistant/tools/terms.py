@@ -8,11 +8,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 from .documents import latest_artifact
-from .text import loads
 from .vocabulary import normal, singular, vocabulary
 
 if TYPE_CHECKING:
@@ -28,10 +28,9 @@ SIMILAR_WORDS = 5
 async def _project_meaning(ctx: ToolContext, name: str) -> str | None:
     """What the project says the word means, in the definitions of its specification."""
     document = await latest_artifact(ctx, DEFINING_DOCUMENT)
-    content = None if document is None else loads(document.content_json)
-    if document is None or not isinstance(content, dict):
+    if document is None:
         return None
-    for entry in content.get("definitions") or []:
+    for entry in read_object(document.content_json).get("definitions") or []:
         if normal(str(entry.get("term", ""))) == name:
             ctx.reads.note_artifact(document)
             return str(entry.get("definition", ""))

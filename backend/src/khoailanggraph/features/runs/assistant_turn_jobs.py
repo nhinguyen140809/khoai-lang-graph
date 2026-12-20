@@ -4,7 +4,6 @@ it or hands it to the main workflow."""
 from __future__ import annotations
 
 import asyncio
-import json
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 from uuid import UUID
@@ -17,6 +16,7 @@ from khoailanggraph.features.runs.job_kinds import ASSISTANT_TURN_JOB
 from khoailanggraph.features.runs.jobs import GIVEN_UP, enqueue_run
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.jobs import enqueue
+from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -97,5 +97,5 @@ def _answer_of(claim: Claim) -> Answer:
         user_id=UUID(str(payload["user_id"])),
         message_id=UUID(str(payload["message_id"])),
         run_id=UUID(str(payload["run_id"])),
-        choices=choices_of(json.dumps(payload["input"]).encode("utf-8")),
+        choices=choices_of(json_bytes(payload["input"])),
     )

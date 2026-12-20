@@ -10,8 +10,9 @@ from sqlalchemy import select
 from khoailanggraph.features import documents as uploads
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import list_artifact_items
+from khoailanggraph.platform.json_bytes import read_object
 
-from .text import fields_of, fit, loads, title_of, whole_lines
+from .text import fields_of, fit, title_of, whole_lines
 
 if TYPE_CHECKING:
     from .registry import ToolContext
@@ -80,7 +81,7 @@ async def read_document(ctx: ToolContext, key: str | None) -> str:
         f"{artifact.review_status}"
     )
     # The fields of the document come with its first items; a later part lists only items.
-    content = loads(artifact.content_json) if start == 1 else {}
+    content = read_object(artifact.content_json) if start == 1 else {}
     fields = fields_of(content, ctx.limits.assistant_item_max_field_chars)
     own = fit(head, fields, ctx.limits.assistant_document_max_content_chars)
     return "\n".join([own, await _outline(ctx, artifact, name, start)])

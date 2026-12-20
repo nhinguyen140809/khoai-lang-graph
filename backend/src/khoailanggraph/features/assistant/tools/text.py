@@ -9,14 +9,6 @@ from khoailanggraph.shared.text import collapse_whitespace, truncate
 TITLE_FIELDS = ("title", "name", "statement", "description", "check")
 
 
-def loads(blob: bytes | None) -> object:
-    """The JSON of a stored column; an empty object when it cannot be read."""
-    try:
-        return json.loads((blob or b"{}").decode("utf-8"))
-    except ValueError:
-        return {}
-
-
 def one_line(value: object) -> str:
     """A value of a field on one line: a text as it is, anything else as JSON."""
     if isinstance(value, str):

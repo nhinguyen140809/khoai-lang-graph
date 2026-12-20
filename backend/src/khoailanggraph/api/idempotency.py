@@ -17,6 +17,7 @@ from fastapi.responses import JSONResponse
 
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.idempotency import IdempotencyKeyRow
+from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.types.errors import idempotency_conflict
 
 if TYPE_CHECKING:
@@ -92,7 +93,7 @@ async def store_response(
             scope=request.scope,
             request_hash=request.request_hash,
             response_status=status,
-            response_json=json.dumps(body, ensure_ascii=False).encode("utf-8"),
+            response_json=json_bytes(body),
         )
     )
     await session.flush()

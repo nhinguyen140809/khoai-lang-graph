@@ -7,7 +7,6 @@ the user per agent role in the place of the user level.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
 
@@ -19,6 +18,7 @@ from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import service
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid
 
 if TYPE_CHECKING:
@@ -35,11 +35,6 @@ def server_models() -> dict[str, str]:
     """The model of each agent role the server picks when nothing else does: none, so that each
     role resolves through `config/models.yaml` when it calls a model."""
     return {}
-
-
-def _loads(blob: bytes | None) -> dict[str, Any]:
-    value = json.loads((blob or b"{}").decode("utf-8") or "{}")
-    return value if isinstance(value, dict) else {}
 
 
 def parameter_defaults() -> dict[str, Any]:
@@ -89,7 +84,7 @@ def choices_input(choices: RunChoices) -> dict[str, Any]:
 
 def choices_of(run_input: bytes | None) -> RunChoices:
     """The choices kept in the input of a run."""
-    chosen = _loads(run_input).get(CHOICES_KEY) or {}
+    chosen = read_object(run_input).get(CHOICES_KEY) or {}
     config = chosen.get("run_config")
     return RunChoices(
         run_config=None if config is None else RunDefaults.model_validate(config),
@@ -108,8 +103,8 @@ async def resolve_run_config(
     settings_row = await session.get(UserSettingsRow, user_id)
     levels: list[dict[str, Any]] = [
         choices.run_config.model_dump(exclude_none=True) if choices.run_config is not None else {},
-        _loads(project.run_config_json),
-        _loads(settings_row.default_run_config_json) if settings_row is not None else {},
+        read_object(project.run_config_json),
+        read_object(settings_row.default_run_config_json) if settings_row is not None else {},
     ]
 
     def first(name: str, default: Any) -> Any:  # noqa: ANN401 - older than the rule
@@ -129,7 +124,7 @@ async def resolve_run_config(
         **service.role_models(),
         **server_models(),
         **chosen,
-        **_loads(project.model_overrides_json),
+        **read_object(project.model_overrides_json),
         **dict(choices.models or {}),
     }
     return {

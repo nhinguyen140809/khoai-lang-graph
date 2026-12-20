@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
@@ -10,6 +9,7 @@ from sqlalchemy.exc import IntegrityError
 
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.features.runs.models import RunEventRow
+from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -35,7 +35,7 @@ def _event(
         sequence=(last or 0) + 1,
         step_id=step_id,
         type=event,
-        data_json=json.dumps(dict(data), ensure_ascii=False).encode("utf-8"),
+        data_json=json_bytes(dict(data)),
     )
 
 

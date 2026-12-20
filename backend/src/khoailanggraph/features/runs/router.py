@@ -40,6 +40,7 @@ from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
@@ -311,7 +312,7 @@ async def stream_run_events(
             for row in rows:
                 if row.type == "done":  # noqa: PLR2004 - older than the rule
                     finished = True
-                payload = jsonlib.loads(row.data_json.decode("utf-8"))
+                payload = read_object(row.data_json)
                 yield (
                     f"id: {row.sequence}\n"
                     f"event: {row.type}\n"
@@ -448,10 +449,7 @@ async def _modified_item_problems(
         return [], []
     if not interrupt.allow_edits:
         return [{"field": "modified_items", "message": "This review does not take edits."}], []
-    listed = {
-        UUID(str(ref["artifact_id"]))
-        for ref in jsonlib.loads((interrupt.artifacts_json or b"[]").decode("utf-8"))
-    }
+    listed = {UUID(str(ref["artifact_id"])) for ref in read_list(interrupt.artifacts_json)}
     problems: list[FieldProblem] = []
     refs: list[dict[str, Any]] = []
     for index, entry in enumerate(body.modified_items):
@@ -505,8 +503,8 @@ async def resume_run(
         raise not_found(messages.INTERRUPT_NOT_FOUND)
     if interrupt.status != InterruptStatus.PENDING:
         raise invalid_state(messages.RUN_NOT_AT_INTERRUPT)
-    options = jsonlib.loads((interrupt.options_json or b"[]").decode("utf-8"))
-    questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
+    options = read_list(interrupt.options_json)
+    questions = read_list(interrupt.questions_json)
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
     problems = [
         *resume_rules.option_problems(options, body.option, body.feedback),
@@ -524,8 +522,8 @@ async def resume_run(
             decided_by=user_id,
             option=body.option,
             feedback=body.feedback,
-            answers_json=jsonlib.dumps(_answers_of(body)).encode("utf-8"),
-            modified_items_json=jsonlib.dumps(modified).encode("utf-8"),
+            answers_json=json_bytes(_answers_of(body)),
+            modified_items_json=json_bytes(modified),
         )
     )
     interrupt.status = InterruptStatus.RESOLVED
@@ -594,10 +592,10 @@ async def retry_run(
                 workflow_version=run.workflow_version,
                 status=RunStatus.QUEUED,
                 current_stage=step.stage,
-                run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
-                usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
+                run_config_json=json_bytes(resolved),
+                usage_json=json_bytes(service.ZERO_USAGE),
                 retry_of_run_id=run.id,
-                input_json=jsonlib.dumps(run_input).encode("utf-8"),
+                input_json=json_bytes(run_input),
             ),
         )
     except service.RunConflictError:

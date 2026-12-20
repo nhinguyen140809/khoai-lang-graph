@@ -11,9 +11,10 @@ from khoailanggraph.domain.statuses import InterruptStatus, StepStatus
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.llm.usage import usage_of
+from khoailanggraph.platform.json_bytes import read_list
 from khoailanggraph.shared.text import truncate
 
-from .text import loads, one_line
+from .text import one_line
 
 if TYPE_CHECKING:
     from .registry import ToolContext
@@ -63,11 +64,10 @@ async def _waiting_review(ctx: ToolContext, run: RunRow) -> list[str]:
     if review is None:
         return []
     lines = [f"a review waits for the user ({review.node}): {one_line(review.prompt)}"]
-    options = _labels(loads(review.options_json))
+    options = _labels(read_list(review.options_json))
     if options:
         lines.append(f"options: {options}")
-    questions = loads(review.questions_json)
-    for question in questions if isinstance(questions, list) else []:
+    for question in read_list(review.questions_json):
         choices = _labels(question.get("choices"))
         lines.append(
             f"- question: {one_line(question.get('prompt', ''))}"

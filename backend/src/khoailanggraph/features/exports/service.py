@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path  # noqa: TC003 - older than the rule
 from typing import TYPE_CHECKING, Any
 
@@ -25,6 +24,7 @@ from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
@@ -48,7 +48,7 @@ def export_view(row: ExportRow) -> schemas.Export:
         requested_by=str(row.requested_by),
         included_artifacts=[
             schemas.ArtifactRef.model_validate(ref)
-            for ref in json.loads((row.included_artifacts_json or b"[]").decode("utf-8"))
+            for ref in read_list(row.included_artifacts_json)
         ],
         created_at=row.created_at,
     )
@@ -167,7 +167,7 @@ async def create_export(
         template=body.template,
         format=body.format,
         status=ExportStatus.READY,
-        included_artifacts_json=json.dumps(
+        included_artifacts_json=json_bytes(
             [
                 {
                     "artifact_id": str(document.artifact["id"]),
@@ -177,7 +177,7 @@ async def create_export(
                 }
                 for document in data.documents
             ]
-        ).encode("utf-8"),
+        ),
         file_name=f"{body.template}.{renderers.EXTENSIONS[body.format]}",
         size_bytes=len(content),
         storage_key=storage_key,

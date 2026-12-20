@@ -10,7 +10,6 @@ the activity bar shows. Nothing here touches HTTP.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
@@ -31,6 +30,7 @@ from khoailanggraph.features.projects.validation import model_problems, run_defa
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
@@ -124,10 +124,7 @@ async def rollup_run_status(session: AsyncSession, project_id: UUID) -> schemas.
 
 
 def _run_defaults(raw: bytes) -> schemas.RunDefaults:
-    payload = json.loads(raw.decode("utf-8") or b"{}")
-    if not isinstance(payload, dict):
-        payload = {}
-    return schemas.RunDefaults.model_validate(payload)
+    return schemas.RunDefaults.model_validate(read_object(raw))
 
 
 async def project_view(
@@ -146,12 +143,7 @@ async def project_view(
         output_language=row.output_language,
         run_config=_run_defaults(row.run_config_json),
         initial_message_id=(str(row.initial_message_id) if row.initial_message_id else None),
-        model_overrides={
-            k: v
-            for k, v in json.loads(
-                (row.model_overrides_json or b"{}").decode("utf-8") or "{}"
-            ).items()
-        },
+        model_overrides=read_object(row.model_overrides_json),
         item_counts=item_counts,
         unfinished_run_counts=schemas.UnfinishedRunCounts(
             queued=unfinished.get(RunStatus.QUEUED, 0),
@@ -286,7 +278,7 @@ async def update_project(
     if "run_config" in given and body.run_config is not None:  # noqa: PLR2004 - older than the rule
         row.run_config_json = body.run_config.model_dump_json().encode("utf-8")
     if "model_overrides" in given and body.model_overrides is not None:  # noqa: PLR2004 - older than the rule
-        row.model_overrides_json = json.dumps(body.model_overrides).encode("utf-8")
+        row.model_overrides_json = json_bytes(body.model_overrides)
     row.updated_at = utcnow()
     await session.flush()
     return row

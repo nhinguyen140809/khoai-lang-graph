@@ -8,7 +8,6 @@ a session whose claim is no longer the last one.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING, Protocol
@@ -19,6 +18,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import SQLITE, make_sync_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs.models import JobKind, JobRow, JobStatus
+from khoailanggraph.platform.json_bytes import json_bytes, read_object
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping
@@ -95,7 +95,7 @@ def enqueue(session: Session | AsyncSession, kind: JobKind, payload: Mapping[str
     row = JobRow(
         id=new_id(),
         kind=kind,
-        payload_json=json.dumps(dict(payload)).encode("utf-8"),
+        payload_json=json_bytes(dict(payload)),
         # The time that `claim` compares with: by the clock of this process, the job could be due
         # only in a moment, or an hour, of the database.
         available_at=utcnow() if _is_sqlite(session) else func.clock_timestamp(),
@@ -164,7 +164,7 @@ class SqlJobQueue:
             ).one_or_none()
         if row is None:
             return None
-        return Claim(row.id, row.kind, json.loads(row.payload_json), row.attempt, row.failures)
+        return Claim(row.id, row.kind, read_object(row.payload_json), row.attempt, row.failures)
 
     def renew(self, claim: Claim, lease: timedelta) -> bool:  # noqa: D102 - see JobQueue
         with self._sessions.begin() as session:

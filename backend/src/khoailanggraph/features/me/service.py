@@ -8,7 +8,6 @@ email or the password is wrong".
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select, update
@@ -19,6 +18,7 @@ from khoailanggraph.features.me.messages import EMAIL_TAKEN
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
@@ -164,7 +164,7 @@ def me_view(user: UserRow) -> schemas.Me:
 
 def settings_view(row: UserSettingsRow) -> schemas.UserSettings:
     """The settings response with the six server-managed fields (§5)."""
-    defaults = json.loads(row.default_run_config_json.decode("utf-8") or b"{}")
+    defaults = read_object(row.default_run_config_json)
     return schemas.UserSettings(
         user_id=str(row.user_id),
         theme=row.theme,
