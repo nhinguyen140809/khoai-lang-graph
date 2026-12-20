@@ -1,5 +1,8 @@
 # Tasks of the repository; `just` lists them. The checks are the steps of the CI workflows.
 
+# The evaluation runs in the environment of the backend.
+evals := 'uv run --project ../../backend'
+
 default:
     @just --list
 
@@ -21,24 +24,36 @@ backend:
 web:
     cd frontend && pnpm dev
 
-# Lint, format check and type check of both parts.
-lint: lint-backend lint-frontend
+# Lint, format check and type check of every part.
+lint: lint-backend lint-evals lint-frontend
 
 lint-backend:
     cd backend && uv run ruff check . && uv run ruff format --check . && uv run mypy src tests
     cd backend && uv run lint-imports && uv run deptry src migrations && uv run vulture
 
+lint-evals:
+    cd research/evals && {{ evals }} ruff check . && {{ evals }} ruff format --check .
+    cd research/evals && {{ evals }} mypy --config-file ../../backend/pyproject.toml khoailanggraph_evals
+
 lint-frontend:
     cd frontend && pnpm typecheck && pnpm lint && pnpm format:check
 
-# Unit tests of both parts.
-test: test-backend test-frontend
+# Tests of every part.
+test: test-backend test-evals test-frontend
 
 test-backend:
     cd backend && uv run pytest -n auto
 
+# With the scripted model: no key, no cost.
+test-evals:
+    cd research/evals && {{ evals }} python -m pytest -c ../../backend/pyproject.toml --rootdir . tests
+
 test-frontend:
     cd frontend && pnpm test
+
+# Measure the workflow on the cases of research/evals, such as `just eval check` (see its README).
+eval *arguments:
+    cd research/evals && {{ evals }} python -m khoailanggraph_evals {{ arguments }}
 
 # Update the published prices of the models in backend/config from the price list of LiteLLM.
 prices:
