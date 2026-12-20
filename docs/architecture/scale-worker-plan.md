@@ -149,9 +149,11 @@ Câu trả lời của assistant là loại job thứ hai (`assistant_turn`), c�
 sau mỗi lần gọi model, nên chi phí của run gồm cả bước bị mất; chỉ lần gọi bị ngắt giữa chừng là
 không có số liệu.
 
-Giới hạn còn lại: rate limit đếm trong bộ nhớ của từng process API, nên khi chạy N process thì giới
-hạn thực tế tăng N lần. Phần này không chuyển sang worker được vì phải quyết định trước khi request
-được nhận; cần một bộ đếm dùng chung (Redis hoặc bảng trong Postgres). Khi worker dừng có kế hoạch,
+Rate limit phải được quyết định trước khi request được nhận, nên phần này không chuyển sang worker. Khi
+có nhiều process API, các process đếm chung trong bảng `rate_limits` của database
+(`RATE_LIMIT_STORE=database`). Mặc định mỗi process đếm trong bộ nhớ của nó.
+
+Giới hạn còn lại: khi worker dừng có kế hoạch,
 bước chưa xong trong `WORKER_SHUTDOWN_TIMEOUT` bị chạy lại từ đầu.
 
 Hai giới hạn khác chưa được xử lý:

@@ -26,7 +26,7 @@ from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import answering, events, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
-from khoailanggraph.features.runs.dependencies import Policy, run_dispatcher
+from khoailanggraph.features.runs.dependencies import Policy, RunRequestLimit, run_dispatcher
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
     HumanDecisionRow,
@@ -166,7 +166,7 @@ async def _send(
     }
 
 
-@router.post("/threads/{thread_id}/messages", status_code=201)
+@router.post("/threads/{thread_id}/messages", status_code=201, dependencies=[RunRequestLimit])
 async def send_message(
     thread_id: UUID,
     policy: Policy,
@@ -197,7 +197,7 @@ class CreateRunShim(BaseModel):
     input: str
 
 
-@router.post("/threads/{thread_id}/runs")
+@router.post("/threads/{thread_id}/runs", dependencies=[RunRequestLimit])
 async def create_run_shim(
     thread_id: UUID,
     policy: Policy,
@@ -474,7 +474,7 @@ async def _modified_item_problems(
     return problems, refs
 
 
-@router.post("/runs/{run_id}/resume", status_code=202)
+@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[RunRequestLimit])
 async def resume_run(
     run_id: UUID,
     policy: Policy,
@@ -544,7 +544,7 @@ class RetryBody(BaseModel):
     from_step_id: UUID
 
 
-@router.post("/runs/{run_id}/retry", status_code=202)
+@router.post("/runs/{run_id}/retry", status_code=202, dependencies=[RunRequestLimit])
 async def retry_run(
     run_id: UUID,
     policy: Policy,

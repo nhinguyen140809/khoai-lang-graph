@@ -1,69 +1,49 @@
-"""Rate limits of the API: requests per minute for a user, attempts per minute for an address.
-
-The windows live in the memory of the process, which is the deployment the runtime document
-assumes (one API process); a second process would count its own requests.
+"""The rate limits that the API counts before a route runs: the attempts to sign in or to register
+from an address, and all the requests of a user. A route counts its own limits (see
+`platform.http.rate_limit`).
 """
 
 from __future__ import annotations
 
-import time
-from collections import defaultdict, deque
 from typing import TYPE_CHECKING
 
 from khoailanggraph.api.errors import problem_response
 from khoailanggraph.features.me import UserRow
-from khoailanggraph.platform.app_state import settings_of
+from khoailanggraph.platform.http.rate_limit import Counted, count, limits_of
 from khoailanggraph.platform.http.request_state import user_of
-from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.errors import RateLimitedError
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from fastapi import FastAPI, Request, Response
 
-WINDOW_SECONDS = 60.0
-AUTH_PATHS = frozenset({"/api/v1/auth/login", "/api/v1/auth/register"})
+API_PATH = "/api/v1/"
+AUTH_PATHS = frozenset({f"{API_PATH}auth/login", f"{API_PATH}auth/register"})
+UNKNOWN_ADDRESS = "unknown"
 
 
-class SlidingWindow:
-    """Counts the hits of each key in the last minute."""
-
-    def __init__(self) -> None:
-        self._hits: dict[str, deque[float]] = defaultdict(deque)
-
-    def hit(self, key: str, limit: int, now: float | None = None) -> int | None:
-        """Count one hit; the seconds to wait when the key is over its limit, else None."""
-        moment = time.monotonic() if now is None else now
-        hits = self._hits[key]
-        while hits and hits[0] <= moment - WINDOW_SECONDS:
-            hits.popleft()
-        if len(hits) >= limit:
-            return max(int(hits[0] + WINDOW_SECONDS - moment) + 1, 1)
-        hits.append(moment)
-        return None
+async def _count_request(request: Request) -> None:
+    path = request.url.path
+    if request.method == "POST" and path in AUTH_PATHS:  # noqa: PLR2004 - older than the rule
+        address = request.client.host if request.client else UNKNOWN_ADDRESS
+        limit = limits_of(request).rate_limit_max_auth_attempts
+        await count(request, Counted.AUTH_OF_ADDRESS, address, limit)
+    elif path.startswith(API_PATH) and (user := user_of(request, UserRow)) is not None:
+        limit = limits_of(request).rate_limit_max_requests
+        await count(request, Counted.REQUEST_OF_USER, str(user.id), limit)
 
 
 def install(app: FastAPI) -> None:
-    """Answer `429 rate_limited` with `Retry-After` to a user or an address over its limit."""
-    windows = SlidingWindow()
+    """Answer `429 rate_limited` to a user or an address over its limit."""
 
     async def middleware(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        settings = settings_of(request.app).rate_limits
-        path = request.url.path
-        wait: int | None = None
-        if request.method == "POST" and path in AUTH_PATHS:  # noqa: PLR2004 - older than the rule
-            address = request.client.host if request.client else "unknown"
-            wait = windows.hit(f"ip:{address}", settings.auth_attempts_per_minute)
-        elif path.startswith("/api/v1/") and (user := user_of(request, UserRow)) is not None:
-            wait = windows.hit(f"user:{user.id}", settings.requests_per_minute)
-        if wait is not None:
-            response = problem_response(
-                AppError(ErrorCode.RATE_LIMITED, "Too many requests; try again soon."), request
-            )
-            response.headers["Retry-After"] = str(wait)
-            return response
+        try:
+            await _count_request(request)
+        except RateLimitedError as error:
+            return problem_response(error, request)
         return await call_next(request)
 
     app.middleware("http")(middleware)

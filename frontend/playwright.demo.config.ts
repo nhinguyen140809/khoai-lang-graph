@@ -42,7 +42,7 @@ export default defineConfig({
       env: {
         DATABASE_URL: `sqlite+aiosqlite:///${demoDatabase}`,
         CSRF_ALLOWED_ORIGINS: JSON.stringify([frontendUrl, userViewUrl]),
-        REQUESTS_PER_MINUTE: '100000',
+        RATE_LIMIT_MAX_REQUESTS: '100000',
       },
     },
     {

@@ -247,6 +247,20 @@ What happens at each limit; the values are in [`config/app.yaml`](config/app.yam
 | `runs.step_timeout` | A step that has worked for longer gets no further call to a model (`timeout`) |
 | `runs.tool_timeout` | The run fails with `timeout` |
 | `llm.call_timeout` | The client gives up the call to the model |
-| `rate_limits.requests_per_minute` | `429 rate_limited` with `Retry-After`. Opening the activity of a finished run reads about 60 items |
-| `rate_limits.auth_attempts_per_minute` | The same, on login and registration |
+| `rate_limits.max_requests` | `429 rate_limited` with `Retry-After`. Opening the activity of a finished run reads about 60 items |
+| `rate_limits.max_run_requests` | The same, for a message, an answer to a review and a retry, which make a model work |
+| `rate_limits.max_auth_attempts` | The same, on login and registration from one IP address |
+| `rate_limits.max_login_attempts` | The same, on login to one account, from all addresses together |
 | `worker.max_concurrent` | More runs, or more messages for the assistant, wait in the queue |
+
+A rate limit may be used up at once; after that, one more request passes each time a part of
+`rate_limits.period` has gone (with 20 in `1m`, every 3 seconds). `RATE_LIMIT_STORE` says where the
+requests are counted: `memory` (default) in the process, for one process that serves the API, or
+`database`, for several processes together, as in the Docker Compose stack.
+
+Behind a reverse proxy, every request comes from the address of the proxy. Set the variable
+`FORWARDED_ALLOW_IPS` of Uvicorn to the address of the proxy, so that the limit of an address counts
+the client that `X-Forwarded-For` names. Name only proxies there: a client that is trusted can write
+any address. Uvicorn reads the variable from its own environment, not from `backend/.env`. The
+development server of the web app does not send the header, so behind it all people count as one
+address.

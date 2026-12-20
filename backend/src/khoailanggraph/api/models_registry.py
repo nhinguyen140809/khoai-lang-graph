@@ -16,3 +16,4 @@ from khoailanggraph.features.runs.models import *  # noqa: F403
 from khoailanggraph.features.threads.models import *  # noqa: F403
 from khoailanggraph.platform.idempotency import *  # noqa: F403
 from khoailanggraph.platform.jobs.models import *  # noqa: F403
+from khoailanggraph.platform.rate_limits import *  # noqa: F403

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.runs.background import RunDispatcher
@@ -16,7 +16,10 @@ from khoailanggraph.platform.app_state import (
     settings_of,
     sync_engine_of,
 )
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http import (
+    deps,
+    rate_limit,
+)
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -30,6 +33,15 @@ def run_policy(
 
 
 Policy = Annotated[RunPolicy, Depends(run_policy)]
+
+
+async def count_run_request(request: Request, user: me.CurrentUser) -> None:
+    """Refuse a user who started work of a model, or let it go on, too often lately."""
+    await rate_limit.count_run_request(request, user.id)
+
+
+# For the routes that start work of a model or let it go on.
+RunRequestLimit = Depends(count_run_request)
 
 
 def run_dispatcher(app: FastAPI) -> RunDispatcher:

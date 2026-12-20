@@ -28,6 +28,10 @@ x-api: &api
     MODELS_CONFIG_FILE: ${MODELS_CONFIG_FILE:-/app/config/models.yaml}
     # Outranks backend/.env too: the service `worker` of this stack does the work.
     RUN_EXECUTION: worker
+    # The processes that serve the API count requests together.
+    RATE_LIMIT_STORE: database
+    # The proxies whose X-Forwarded-For names the client: addresses or networks, with commas.
+    FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     # Outranks backend/.env too, which names the viewer by its address on the host. Set but empty,
     # it turns the traces off.
     OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://mlflow:5000}
