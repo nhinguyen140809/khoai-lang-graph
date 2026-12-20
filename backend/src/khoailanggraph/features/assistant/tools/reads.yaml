@@ -11,10 +11,13 @@ project_overview:
 list_documents:
   arg: nothing; leave it empty
   description: >-
-    Lists the documents of the project, each with its id, kind, title, version and review status, at
-    most {list_limit}. Use it before a command that opens a document, because that command needs the
-    id given here, and when the user names a document whose kind you do not know. It does not show
-    what a document says: use `read_document` for that.
+    Lists the documents that the agents wrote, each with its id, kind, title, version and review
+    status, and the files that the user uploaded, each with its title, file name, format and
+    version; at most {list_limit} of each. Use it before a command that opens a document, because
+    that command needs the id given here, when the user names a document whose kind you do not know,
+    and when the message asks about uploaded files. An uploaded file has no id here: no command
+    opens it and no tool reads its text. It does not show what a document says: use `read_document`
+    for that.
 search_items:
   arg: one word or a short phrase to look for, such as export or REQ-003
   description: >-
@@ -39,19 +42,26 @@ read_item:
     Give the id it returns to a command that opens the item. It does not say where the item came
     from: use `trace_item` for that.
 read_document:
-  arg: the kind of the document, such as requirement_specification
+  arg: >-
+    the kind of the document, such as requirement_specification, or the id that `list_documents`
+    gave; to go on in a long document, add a space and the number of the first item, such as
+    requirement_specification 41
   description: >-
-    Reads the newest document of one kind: its title, version and review status, and the outline
-    number, key and title of its first {list_limit} items. Use it when the message asks what a
-    document contains. When the key is empty or the kind does not exist, it returns the kinds that
-    this project has. It does not show the fields of the items: use `read_item` for one of them.
+    Reads one document; a kind means its newest document. Returns its id, title, version and review
+    status, its own fields, such as the objectives of the plan or the scope and the definitions of
+    the specification, and the outline number, key and title of up to {list_limit} items. When items
+    are left, the last line gives the key that reads them. Use it when the message asks what a
+    document says or contains, or what a term of the project means. When the key is empty, it
+    returns the kinds that this project has. It does not show the fields of the items: use
+    `read_item` for one of them.
 latest_run:
   arg: nothing; leave it empty
   description: >-
-    Says how the last run of the requirements workflow stands: its number, status, stage and step
-    count, and the error and the failed step when it failed. Use it when the message asks where the
-    work stands or why it stopped, and `<project>` does not already say it. It does not list what
-    blocks the documents: use `open_issues` for that.
+    Says how the last run of the requirements workflow stands: its number, status, stage, step count
+    and cost so far, the review that waits for the user with its options and questions, and the
+    error and the failed step when it failed. Use it when the message asks where the work stands,
+    why it stopped, what a run cost or what the user is asked, and `<project>` does not already say
+    it. It does not list what blocks the documents: use `open_issues` for that.
 open_issues:
   arg: nothing; leave it empty
   description: >-
@@ -67,6 +77,14 @@ trace_item:
     the keys at its ends, its type and the quote that grounds it. Use it when the message asks where
     an item came from or what depends on it. It does not show the fields of the item: use
     `read_item` for that.
+coverage_gaps:
+  arg: nothing; leave it empty
+  description: >-
+    Lists the gaps in the links of the project: the requirements with no user story, the
+    requirements that no need of an interview supports, and the items whose links are out of date.
+    Each gap has its count and the key, kind and title of up to {gap_item_limit} items. Use it when
+    the message asks what is not covered, not grounded or out of date. It does not follow the links
+    of one item: use `trace_item` for that.
 stage_info:
   arg: the step name, such as analyst; empty lists every step
   description: >-

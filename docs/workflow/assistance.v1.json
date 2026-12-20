@@ -12,7 +12,7 @@
       "key": "assistant",
       "label": "Assistant",
       "description": "Answers a question about the app or the project, looking around the project and the workflow first, and names the commands that the client may run.",
-      "prompt_version": 3
+      "prompt_version": 4
     }
   ],
   "stages": [
@@ -82,7 +82,7 @@
     {
       "key": "list_documents",
       "title": "List the documents",
-      "description": "Lists the documents of the project with their kind, version and review status.",
+      "description": "Lists the documents of the project with their kind, version and review status, and the files that were uploaded.",
       "uses": {
         "one": "Listed the documents",
         "other": "Listed the documents {count} times"
@@ -96,7 +96,7 @@
     {
       "key": "read_document",
       "title": "Read a document",
-      "description": "Reads the head of one document of the project and the list of its items.",
+      "description": "Reads one document of the project: what it says in its own fields, and the list of its items.",
       "uses": {
         "one": "Read a document",
         "other": "Read {count} documents"
@@ -146,6 +146,19 @@
       ]
     },
     {
+      "key": "coverage_gaps",
+      "title": "Check the coverage",
+      "description": "Reads which requirements have no source or no user story, and which links are out of date.",
+      "uses": {
+        "one": "Checked the coverage",
+        "other": "Checked the coverage {count} times"
+      },
+      "icon": "trace",
+      "acts": [
+        "link"
+      ]
+    },
+    {
       "key": "open_issues",
       "title": "Look at the open findings",
       "description": "Reads what still blocks the work: the open findings and the last validation verdict.",
@@ -161,7 +174,7 @@
     {
       "key": "latest_run",
       "title": "Check the last run",
-      "description": "Reads how the last run of the project stands, and why it failed when it did.",
+      "description": "Reads how the last run of the project stands, what it cost, the review that waits, and why it failed when it did.",
       "uses": {
         "one": "Checked the last run",
         "other": "Checked the last run {count} times"

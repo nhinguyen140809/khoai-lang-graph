@@ -139,7 +139,6 @@ BARE_STR_FIELDS: set[str] = {
     "features.artifacts.traceability.kind_title.kind",
     "features.assistant.models.AssistantTurnRow.kind",
     "features.assistant.tools.documents.latest_artifact.kind",
-    "features.assistant.tools.documents.read_document.kind",
     "features.documents.models.SourceDocumentRow.format",
     "features.documents.schemas.Document.format",
     "features.exports.models.ExportRow.format",
