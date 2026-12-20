@@ -1,0 +1,8 @@
+# The raw results of the runs: traces, logs and documents. `scores.json` and `summary.md` are kept.
+experiments/*/results/
+# The results of the scripted model.
+experiments/*/fake/
+# The smoke runs say whether the workflow reaches its end; nothing is compared with them.
+experiments/smoke/scores.json
+experiments/smoke/summary.md
+__pycache__/
