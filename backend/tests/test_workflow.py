@@ -1051,23 +1051,6 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     assert update["routed_target"] == "analyst"
 
 
-def test_the_router_reads_what_the_project_holds_one_line_for_each_stage_of_the_work() -> None:
-    sink = InMemoryArtifactSink()
-    fresh = nodes._project_overview(run_state(), sink)  # noqa: SLF001 - older than the rule
-
-    assert "interview plan: none yet" in fresh
-    assert "personas: none yet" in fresh
-    assert "no document speaks for: not known yet" in fresh
-
-    state = _router_state(asks_on=False)
-    state["current_stage"] = "analysis_review"
-    overview = nodes._project_overview(state, sink)  # noqa: SLF001 - older than the rule
-
-    assert "personas: 1" in overview
-    assert "specification requirements: 1" in overview
-    assert "the run was last at: analysis_review" in overview
-
-
 class _AnswerThatKeepsMoving:
     """An answer item another run of the project keeps writing, seen through the same two calls
     the interviewer makes."""

@@ -23,10 +23,10 @@ through untouched. Nothing here imports FastAPI or the features layer.
 """
 
 import json
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import wraps
-from typing import Any, Literal, cast
+from typing import Any, cast
 
 import structlog
 from langchain_core.messages import BaseMessage
@@ -73,6 +73,7 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     question_rules,
     questions_key,
 )
+from khoailanggraph.agents.requirements_engineering.live_items import live_items, of_kind
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     BacklogOutput,
@@ -105,13 +106,17 @@ from khoailanggraph.agents.requirements_engineering.personas import (
     persona_content,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
-    ArtifactRecord,
     ArtifactSink,
     DirectiveItem,
     DirectiveSink,
     ItemRecord,
     RunLimitError,
     StaleItemError,
+)
+from khoailanggraph.agents.requirements_engineering.project_holdings import (
+    ProjectHoldings,
+    StageKey,
+    read_project,
 )
 from khoailanggraph.agents.requirements_engineering.refs import artifact_ref, item_ref
 from khoailanggraph.agents.requirements_engineering.review_outputs import (
@@ -132,10 +137,7 @@ from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.llm import (
-    options_without_reasoning,
-    resolve_model_id,
-)
+from khoailanggraph.llm import ModelClient, options_without_reasoning, resolve_model_id
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
@@ -331,7 +333,18 @@ def _invoke[T: BaseModel](
     prompt_values: Mapping[str, str],
     closed_fields: Sequence[ClosedField],
 ) -> T:
-    """Assemble the role's prompt and ask its model for a checked answer.
+    """Ask the model of the role in this run for a checked answer; its calls count for the run."""
+    return _ask(role, context.client_of(role), schema, prompt_values, closed_fields)
+
+
+def _ask[T: BaseModel](
+    role: str,
+    client: ModelClient,
+    schema: type[T],
+    prompt_values: Mapping[str, str],
+    closed_fields: Sequence[ClosedField],
+) -> T:
+    """Assemble the role's prompt and ask the client for a checked answer.
 
     The prompt version comes from the workflow definition's `agent_roles`
     entry of the role, so one role can move to a new prompt (the persona
@@ -347,7 +360,7 @@ def _invoke[T: BaseModel](
     # and the check of the questions say the same numbers.
     values = {**{key: str(value) for key, value in question_rules().items()}, **prompt_values}
     messages = prompt_loader.assemble_prompt(prompt, values)
-    return context.client_of(role).structured(messages, schema, closed_fields)
+    return client.structured(messages, schema, closed_fields)
 
 
 # ---------------------------------------------------------------------------
@@ -753,7 +766,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     sink = context.artifact_sink
     plan_record, topics, stakeholder_types = _plan_terms(sink, state)
     corpus_record = sink.read_artifact(state["project_id"], "research_corpus")
-    held = _of_kind(live_items(sink, corpus_record), "source_document")
+    held = of_kind(live_items(sink, corpus_record), "source_document")
     directive = _directive_for(state, context, "checkpoint_plan")
     wanted = int(run_config.parameters.target_sources_num)
 
@@ -932,12 +945,10 @@ def stakeholder_miner_node(  # noqa: PLR0914 - older than the rule
         msg = "no research corpus to mine; run the corpus builder first"
         raise ValueError(msg)
     items = live_items(sink, sink.read_artifact(state["project_id"], "research_corpus"))
-    read_before = _of_kind(items, "stakeholder_observation")
+    read_before = of_kind(items, "stakeholder_observation")
     mined_sources = {str(entry["content"]["source"]) for entry in read_before}
     source_records = [
-        record
-        for record in _of_kind(items, "source_document")
-        if record["key"] not in mined_sources
+        record for record in of_kind(items, "source_document") if record["key"] not in mined_sources
     ]
 
     observations: list[ItemRefDict] = [dict(item_ref(entry)) for entry in read_before]
@@ -1052,7 +1063,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
     catalog_record = sink.read_artifact(state["project_id"], "persona_catalog")
-    current = _of_kind(live_items(sink, catalog_record), "persona")
+    current = of_kind(live_items(sink, catalog_record), "persona")
     current_keys: Known = {item["key"]: dict(item) for item in current}
     inputs = {
         "output_language": _language(run_config),
@@ -2041,25 +2052,6 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
             spec_draft.derived_from = lawful
 
 
-def live_items(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRecord]:
-    """The items of an artifact without the superseded history.
-
-    A superseded item is what a requirement used to say: judging it, or writing it again, would
-    work on a row no reader of the present document sees.
-    """
-    if record is None:
-        return []
-    items = sink.read_items(str(record["artifact_id"]))
-    return [item for item in items if item["review_status"] != "superseded"]  # noqa: PLR2004 - older than the rule
-
-
-def _of_kind(
-    items: Iterable[ItemRecord],
-    kind: Literal["source_document", "stakeholder_observation", "persona"],
-) -> list[ItemRecord]:
-    return [item for item in items if item["kind"] == kind]
-
-
 def _title_of(item: Mapping[str, Any]) -> str:
     """The title of an item as a value to compare: case and spacing do not make another item."""
     content = item.get("content")
@@ -2747,44 +2739,42 @@ def _reachable_target(target: str, state: REState) -> str:
     return names[index]
 
 
-def _project_overview(state: REState, sink: ArtifactSink) -> str:
-    """What the project holds now, one line for each stage of the work, for the router to read."""
-    plan = sink.read_artifact(state["project_id"], "elicitation_plan")
-    plan_line = "none yet"
-    if plan is not None:
-        content = cast("dict[str, Any]", plan["content"])
-        plan_line = (
-            f"written, {len(content.get('topics', []))} topics, "
-            f"{len(content.get('stakeholder_types', []))} stakeholder types"
-        )
-    # The kinds are terms of the plan: the words of a document take no part in the routing.
-    catalog = sink.read_artifact(state["project_id"], "persona_catalog")
-    uncovered = "not known yet"
-    if catalog is not None:
-        kinds = catalog["content"]["uncovered_stakeholder_types"]
-        uncovered = ", ".join(kinds) if isinstance(kinds, list) and kinds else "none"
-    counts = [
-        ("personas", len(state.get("personas", []))),
-        ("interviews held", len(state.get("interview_transcripts", []))),
-        ("analyzed requirements", len(state.get("analyzed_requirements", []))),
-        (
-            "open ambiguities and conflicts",
-            len(state.get("ambiguities", [])) + len(state.get("conflicts", [])),
-        ),
-        ("specification requirements", len(state.get("requirement_specification", []))),
-        ("backlog items", len(state.get("product_backlog", []))),
-    ]
-    lines = [
-        f"- interview plan: {plan_line}",
-        f"- kinds of stakeholders of the plan that no document speaks for: {uncovered}",
-    ]
-    lines += [f"- {name}: {count if count else 'none yet'}" for name, count in counts]  # noqa: FURB110 - older than the rule
-    lines.append(f"- the run was last at: {state.get('current_stage') or 'the start'}")
-    return "\n".join(lines)
+def ask_router(
+    client: ModelClient,
+    holdings: ProjectHoldings,
+    *,
+    messages: str,
+    history: str,
+    output_language: str,
+) -> IntentDirectiveOutput:
+    """The step that the router chooses for the messages, from what the project holds."""
+    return _ask(
+        "intent_router",
+        client,
+        IntentDirectiveOutput,
+        {
+            "output_language": output_language,
+            "messages": messages,
+            "history": history or "(none)",
+            **holdings.prompt_inputs(messages),
+        },
+        SCHEMA_SAYS_ALL,
+    )
+
+
+def _unread_uploads(state: REState, context: RunContext, sink: ArtifactSink) -> list[str]:
+    """The titles of the uploaded documents that are not in the corpus. Without a corpus there is
+    nothing to tell: the first research reads every upload."""
+    documents_tool = context.project_documents
+    corpus = sink.read_artifact(state["project_id"], "research_corpus")
+    if documents_tool is None or corpus is None:
+        return []
+    held = of_kind(live_items(sink, corpus), "source_document")
+    return [str(page["title"]) for page in new_pages(documents_tool(state["project_id"]), held)]
 
 
 @safe_node
-def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
+def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
 ) -> dict[str, Any]:
@@ -2805,32 +2795,18 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
     messages = clarified or "\n".join(
         f"{index}. {entry['content']}" for index, entry in enumerate(pending, start=1)
     )
-    spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
-    spec_items = sink.read_items(spec_record["artifact_id"]) if spec_record is not None else []
-    backlog_record = sink.read_artifact(state["project_id"], "product_backlog")
-    backlog_items = sink.read_items(backlog_record["artifact_id"]) if backlog_record else []
-    listed_lines_spec = (
-        "\n".join(f"{entry['key']} {entry['content'].get('statement', '')}" for entry in spec_items)
-        or "(none yet)"
+    project = read_project(
+        sink,
+        state["project_id"],
+        stage=StageKey(state.get("current_stage") or ""),
+        unread_uploads=_unread_uploads(state, context, sink),
     )
-    listed_lines_backlog = (
-        "\n".join(f"{entry['key']} {entry['content'].get('title', '')}" for entry in backlog_items)
-        or "(none yet)"
-    )
-
-    directive: IntentDirectiveOutput = _invoke(
-        "intent_router",
-        context,
-        IntentDirectiveOutput,
-        {
-            "output_language": _language(run_config),
-            "messages": messages,
-            "history": "\n".join(context.message_history) or "(none)",
-            "project": _project_overview(state, sink),
-            "specification": listed_lines_spec,
-            "backlog": listed_lines_backlog,
-        },
-        SCHEMA_SAYS_ALL,
+    directive = ask_router(
+        context.client_of("intent_router"),
+        project.holdings,
+        messages=messages,
+        history="\n".join(context.message_history),
+        output_language=_language(run_config),
     )
     target = _reachable_target(directive.target_node, state)
     if target != directive.target_node:
@@ -2863,9 +2839,9 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
         iteration=int(state["iteration_count"]),
         instruction=directive.instruction,
         items=[
-            {"item_id": str(entry["item_id"]), "role": "about"}
-            for entry in [*spec_items, *backlog_items]
-            if entry["key"] in set(directive.about)
+            {"item_id": project.item_ids[key], "role": "about"}
+            for key in dict.fromkeys(directive.about)
+            if key in project.item_ids
         ],
     )
     _tell_user(context, directive)
