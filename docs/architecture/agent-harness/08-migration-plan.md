@@ -280,6 +280,7 @@ Trong cùng giai đoạn này, id trở thành `NewType` ở chữ ký của ser
 | #132 ghi và đọc comment | bất kỳ sau 0 | CM.1, CM.2, CM.3 (mục 7A) |
 | #133 agent xử lý comment | sau 4 | CM.4, CM.5 (mục 7A) |
 | #134 yêu cầu của người dùng được ghi là requested | sau 4 | dùng `Directive` với `source` và `origin` của item; chờ chốt câu hỏi mở của issue |
+| Điều ghi rõ trong ý tưởng bị mất (chưa có issue) | cùng PR với #134 | Requirement được phép lấy ý tưởng làm nguồn, với trích dẫn từ ý tưởng; không cần persona xác nhận. Khi persona phản đối, hệ thống ghi một conflict. Đo bằng các kỳ vọng của case trong `research/evals/` |
 | #136 feedback cũ được dùng thay cho chỉ thị mới | 4 | 4.1 |
 | #137 assistant đọc nội dung artifact | 5 | 5.3 |
 | #139 persona cũ sau review | 4 | 4.2 |
