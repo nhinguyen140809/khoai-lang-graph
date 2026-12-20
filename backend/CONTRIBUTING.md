@@ -212,6 +212,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - Migrations are reversible (`downgrade` implemented) and reviewed carefully.
 - Never edit a migration merged to `main`; add a new one.
 - **Expand, then contract:** add a nullable column or a new table first, backfill, and drop the old column in a later pull request. Do not rename a column in one step: the API and the worker may run two versions of the code during a deploy.
+- A `*_json` column is written with `json_bytes` and read with `read_object` or `read_list` of `platform/json_bytes.py`. To change it, read it, change what was read, and assign the result of `json_bytes`.
 
 ## Logging
 

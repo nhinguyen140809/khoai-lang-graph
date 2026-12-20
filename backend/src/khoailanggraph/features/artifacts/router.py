@@ -22,6 +22,7 @@ from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
@@ -337,7 +338,7 @@ async def patch_item(
         if errors:
             raise validation_failed(messages.CONTENT_INVALID, errors)
     by = Origin.of_user(UUID(str(user.id)))
-    row.content_json = jsonlib.dumps(merged, ensure_ascii=False).encode("utf-8")
+    row.content_json = json_bytes(merged)
     if body.review_status is not None:
         row.review_status = ReviewStatus(body.review_status)
     row.version += 1

@@ -30,6 +30,7 @@ from khoailanggraph.features.artifacts.service import (
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.text import collapse_whitespace, truncate
 
 from .registry import Tool, ToolContext
@@ -69,13 +70,6 @@ _LIMITS = {
     "issue_limit": ISSUE_LIMIT,
     "trace_depth": TRACE_DEPTH,
 }
-
-
-def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
-    try:
-        return json.loads((blob or b"{}").decode("utf-8"))
-    except ValueError:
-        return {}
 
 
 def _one_line(value: Any) -> str:  # noqa: ANN401 - older than the rule
@@ -155,7 +149,7 @@ async def read_item(ctx: ToolContext, key: str | None) -> str:
         return f"This project has no item with the key {key.strip()}."
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
-    content = _loads(row.content_json)
+    content = read_object(row.content_json)
     head = f"{row.key} ({row.kind}), id {row.id}, version {row.version}, {row.review_status}"
     return _fit(head, _fields_of(content), ITEM_LIMIT)
 
@@ -222,9 +216,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
 
 
 def _is_open(row: ArtifactItemRow) -> bool:
-    content = _loads(row.content_json)
-    if not isinstance(content, dict):
-        return False
+    content = read_object(row.content_json)
     status = content.get("status", content.get("validation_status"))
     return isinstance(status, str) and status in _OPEN_STATUS
 
@@ -234,9 +226,9 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     report = await _latest_artifact(ctx, "validation_report")
     lines: list[str] = []
     if report is not None:
-        content = _loads(report.content_json)
-        verdict = content.get("status") if isinstance(content, dict) else None
-        iteration = content.get("iteration") if isinstance(content, dict) else None
+        content = read_object(report.content_json)
+        verdict = content.get("status")
+        iteration = content.get("iteration")
         lines.append(f"the last validation report (iteration {iteration}): {verdict}")
     rows = (
         await ctx.session.scalars(
@@ -257,8 +249,8 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     lines.append(f"{len(opened)} open:")
     for row in opened:
         ctx.reads.note_item(row)
-        content = _loads(row.content_json)
-        severity = content.get("severity") if isinstance(content, dict) else None
+        content = read_object(row.content_json)
+        severity = content.get("severity")
         title = _title_of(content)
         lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
     return truncate("\n".join(lines), ANSWER_LIMIT)
@@ -400,7 +392,7 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
         ctx.reads.note_item(row)
     return truncate(
         "\n".join(
-            f"- {row.key} ({row.kind}): {_title_of(_loads(row.content_json))}" for row in found
+            f"- {row.key} ({row.kind}): {_title_of(read_object(row.content_json))}" for row in found
         ),
         ANSWER_LIMIT,
     )
@@ -412,9 +404,7 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG00
     A limit the project does not set falls back to the server default, so the answer names the
     number that a run would really use.
     """
-    config = _loads(ctx.project.run_config_json)
-    if not isinstance(config, dict):
-        config = {}
+    config = read_object(ctx.project.run_config_json)
     values = RunParameters().model_dump()
     setted = config.get("parameters")
     if isinstance(setted, dict):

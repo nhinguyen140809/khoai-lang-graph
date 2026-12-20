@@ -11,7 +11,6 @@ when that run ends, one after the other.
 from __future__ import annotations
 
 import asyncio
-import json as jsonlib
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
@@ -37,6 +36,7 @@ from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.app_state import session_factory_of, settings_of
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -104,11 +104,9 @@ async def enter_workflow(app: FastAPI, session: AsyncSession, turn: Turn) -> Non
                 workflow_version=service.WF_VERSION,
                 status=RunStatus.QUEUED,
                 current_stage="intent_routing",
-                run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
-                input_json=jsonlib.dumps(run_config_rules.choices_input(turn.choices)).encode(
-                    "utf-8"
-                ),
-                usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
+                run_config_json=json_bytes(resolved),
+                input_json=json_bytes(run_config_rules.choices_input(turn.choices)),
+                usage_json=json_bytes(service.ZERO_USAGE),
             ),
         )
     except service.RunConflictError as conflict:

@@ -11,7 +11,6 @@ version of the item, its revision, a new version of the artifact and its revisio
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
@@ -38,6 +37,7 @@ from khoailanggraph.features.artifacts.service import (
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.shared.types.errors import (
     AppError,
     ErrorCode,
@@ -78,7 +78,7 @@ async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
         )
     ).all()
     for interrupt in waiting:
-        listed = json.loads((interrupt.artifacts_json or b"[]").decode("utf-8"))
+        listed = read_list(interrupt.artifacts_json)
         if str(artifact.id) in {str(entry.get("artifact_id")) for entry in listed}:
             return
     raise invalid_state(messages.EDITS_NOT_OPEN)
@@ -159,7 +159,7 @@ def patch_artifact(
         problems.append(
             Violation(RuleName.REVIEW_STATUS, messages.NOT_A_REVIEW_STATUS, "review_status")
         )
-    merged = {**json.loads(row.content_json or b"{}"), **(fields.get("content") or {})}
+    merged = {**read_object(row.content_json), **(fields.get("content") or {})}
     if "content" in fields:  # noqa: PLR2004 - older than the rule
         problems += domain_rules.validate_content(
             str(row.kind), merged, value_lists=wf.value_lists()
@@ -171,7 +171,7 @@ def patch_artifact(
     if "summary" in fields:  # noqa: PLR2004 - older than the rule
         row.summary = fields["summary"]
     if "content" in fields:  # noqa: PLR2004 - older than the rule
-        row.content_json = json.dumps(merged, ensure_ascii=False).encode("utf-8")
+        row.content_json = json_bytes(merged)
     if "review_status" in fields:  # noqa: PLR2004 - older than the rule
         row.review_status = fields["review_status"]
     bump_artifact(session, row, "user_edit", by)
@@ -182,7 +182,7 @@ def _apply_snapshot(
     row: ArtifactItemRow, snapshot: dict[str, Any], live_parents: set[UUID]
 ) -> None:
     """Put an item back to what a revision says: its content, place and review status."""
-    row.content_json = json.dumps(snapshot.get("content", {}), ensure_ascii=False).encode("utf-8")
+    row.content_json = json_bytes(snapshot.get("content", {}))
     row.position = int(snapshot.get("position", row.position))
     parent = snapshot.get("parent_item_id")
     row.parent_item_id = UUID(parent) if parent and UUID(parent) in live_parents else None
@@ -195,14 +195,14 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
     revision = session.get(ArtifactRevisionRow, (artifact_id, version))
     if revision is None:
         raise not_found(messages.VERSION_NOT_FOUND)
-    snapshot = json.loads(revision.snapshot_json or b"{}")
+    snapshot = read_object(revision.snapshot_json)
     row.title = snapshot.get("title", row.title)
     row.summary = snapshot.get("summary")
-    row.content_json = json.dumps(snapshot.get("content", {}), ensure_ascii=False).encode("utf-8")
+    row.content_json = json_bytes(snapshot.get("content", {}))
     row.review_status = snapshot.get("review_status", row.review_status)
     wanted = {
         UUID(entry["item_id"]): int(entry["version"])
-        for entry in json.loads(revision.item_versions_json or b"[]")
+        for entry in read_list(revision.item_versions_json)
     }
     every = list(
         session.scalars(select(ArtifactItemRow).where(ArtifactItemRow.artifact_id == artifact_id))
@@ -214,7 +214,7 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
             if then is None:
                 continue
             item.deleted_at = None
-            _apply_snapshot(item, json.loads(then.snapshot_json or b"{}"), parents)
+            _apply_snapshot(item, read_object(then.snapshot_json), parents)
             _changed_item(item, "restored", by, session)
         elif item.deleted_at is None:
             item.deleted_at = utcnow()
@@ -375,7 +375,7 @@ def restore_item(session: Session, item_id: UUID, version: int, by: Origin) -> A
         raise not_found(messages.VERSION_NOT_FOUND)
     parents = {entry.id for entry in _live_items(session, row.artifact_id)}
     row.deleted_at = None
-    _apply_snapshot(row, json.loads(revision.snapshot_json or b"{}"), parents)
+    _apply_snapshot(row, read_object(revision.snapshot_json), parents)
     _changed_item(row, "restored", by, session)
     bump_artifact(session, artifact, "restored", by)
     return row
@@ -426,7 +426,7 @@ def create_link(  # noqa: PLR0913 - older than the rule
                     link_type=link_type,
                     link_type_definition=types[link_type],
                     kind=str(item.kind),
-                    content=json.loads(item.content_json or b"{}"),
+                    content=read_object(item.content_json),
                 )
             ]
     existing = list(

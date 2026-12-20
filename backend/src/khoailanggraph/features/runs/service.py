@@ -20,6 +20,7 @@ from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAutho
 from khoailanggraph.features.runs import messages
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message, thread_turn
+from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
 if TYPE_CHECKING:
@@ -49,10 +50,6 @@ WF_NAME = "requirements_engineering"
 WF_VERSION = workflow_definition.WORKFLOW_VERSION
 
 
-def _loads(blob: bytes) -> Any:  # noqa: ANN401 - older than the rule
-    return json.loads((blob or b"null").decode("utf-8"))
-
-
 ZERO_USAGE: dict[str, Any] = {
     "input_tokens": 0,
     "output_tokens": 0,
@@ -71,7 +68,7 @@ def role_models() -> dict[str, str]:
 
 def runs_output(row: RunRow) -> schemas.Run:
     """The Run view of the client's Zod (every field of API.md §5)."""
-    config = _loads(row.run_config_json)
+    config = read_object(row.run_config_json)
     return schemas.Run(
         id=str(row.id),
         thread_id=str(row.thread_id),
@@ -94,7 +91,7 @@ def runs_output(row: RunRow) -> schemas.Run:
             if row.error_code
             else None
         ),
-        usage=schemas.Usage.model_validate(_loads(row.usage_json)),
+        usage=schemas.Usage.model_validate(read_object(row.usage_json)),
         trace_id=row.trace_id,
         step_count=row.step_count,
         last_event_id=row.last_event_id,
@@ -115,17 +112,10 @@ def message_output(row: MessageRow) -> schemas.Message:  # noqa: D103 - older th
         delivery=row.delivery,
         delivered_in_step_id=str(row.delivered_in_step_id) if row.delivered_in_step_id else None,
         artifact_refs=[
-            schemas.ArtifactRef.model_validate(ref)
-            for ref in json.loads((row.artifact_refs_json or b"[]").decode("utf-8"))
+            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifact_refs_json)
         ],
-        item_refs=[
-            schemas.ItemRef.model_validate(ref)
-            for ref in json.loads((row.item_refs_json or b"[]").decode("utf-8"))
-        ],
-        commands=[
-            UiCommand.model_validate(command)
-            for command in json.loads((row.commands_json or b"[]").decode("utf-8"))
-        ],
+        item_refs=[schemas.ItemRef.model_validate(ref) for ref in read_list(row.item_refs_json)],
+        commands=[UiCommand.model_validate(command) for command in read_list(row.commands_json)],
         created_at=row.created_at,
     )
 
@@ -133,7 +123,7 @@ def message_output(row: MessageRow) -> schemas.Message:  # noqa: D103 - older th
 def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> schemas.Interrupt:
     """An interrupt with its options, questions and decision; a question written without a
     source is one of the definition."""
-    questions = json.loads((row.questions_json or b"[]").decode("utf-8"))
+    questions = read_list(row.questions_json)
     return schemas.Interrupt(
         id=str(row.id),
         run_id=str(row.run_id),
@@ -144,12 +134,11 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
             workflow_definition.nodes().get(row.node, {}).get("purpose", "review"),
         ),
         prompt=row.prompt,
-        options=json.loads((row.options_json or b"[]").decode("utf-8")),
+        options=read_list(row.options_json),
         questions=[{"source": "definition", **question} for question in questions],
         allow_edits=row.allow_edits,
         review_artifacts=[
-            schemas.ArtifactRef.model_validate(ref)
-            for ref in json.loads((row.artifacts_json or b"[]").decode("utf-8"))
+            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
         ],
         status=cast("schemas.InterruptStatus", row.status),
         created_at=row.created_at,
@@ -161,9 +150,7 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
             feedback=decision.feedback,
             answers={
                 key: schemas.QuestionAnswer.model_validate(answer or {})
-                for key, answer in json.loads(
-                    (decision.answers_json or b"{}").decode("utf-8")
-                ).items()
+                for key, answer in read_object(decision.answers_json).items()
             },
             decided_by=str(decision.decided_by) if decision.decided_by else None,
             decided_at=decision.created_at,
@@ -231,9 +218,9 @@ def workflow_state_values(state: Mapping[str, Any]) -> dict[str, Any]:
 def run_step_output(row: RunStepRow) -> schemas.RunStep:
     """The step view of GET /runs/{id}/steps (§5, envelope on top)."""
 
-    usage = json.loads((row.usage_json or b"null").decode("utf-8")) or {}
-    produced = json.loads((row.produced_json or b"null").decode("utf-8")) or []
-    notes = json.loads((row.notes_json or b"null").decode("utf-8")) or []
+    usage = read_object(row.usage_json)
+    produced = read_list(row.produced_json)
+    notes = read_list(row.notes_json)
     return schemas.RunStep(
         id=str(row.id),
         run_id=str(row.run_id),
@@ -277,7 +264,7 @@ async def get_run_row(session: AsyncSession, run_id: UUID, owner_id: UUID) -> Ru
 
 async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.Directive:
     """A directive with the items it refers to, each as the reference of the item now."""
-    entries = json.loads((row.items_json or b"[]").decode("utf-8"))
+    entries = read_list(row.items_json)
     items: list[schemas.DirectiveItem] = []
     for entry in entries:
         item = await session.get(ArtifactItemRow, UUID(str(entry["item_id"])))
@@ -300,7 +287,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
         iteration=row.iteration,
         instruction=row.instruction,
         items=items,
-        details=json.loads((row.details_json or b"{}").decode("utf-8")),
+        details=read_object(row.details_json),
         created_at=row.created_at,
     )
 
@@ -308,7 +295,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
 def run_state_output(run: RunRow, step: RunStepRow | None) -> schemas.RunState:
     """The workflow state a step saved; a run without a saved step has no values yet."""
     values = (
-        workflow_state_values(json.loads(step.state_json.decode("utf-8")))
+        workflow_state_values(read_object(step.state_json))
         if step is not None and step.state_json is not None
         else {}
     )

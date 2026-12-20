@@ -231,6 +231,7 @@ module = [
     "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
+    "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
     "khoailanggraph.tools.academic",
     "khoailanggraph.tools.research",

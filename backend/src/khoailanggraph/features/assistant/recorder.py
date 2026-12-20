@@ -9,7 +9,6 @@ tools and its answer.
 
 from __future__ import annotations
 
-import json
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import delete, select
@@ -27,7 +26,7 @@ from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -143,7 +142,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
     note = _note_of(tool, subject)
     if step is None or note is None:
         return
-    notes = json.loads((step.notes_json or b"[]").decode("utf-8"))
+    notes = read_list(step.notes_json)
     notes.append(note)
     step.notes_json = json_bytes(notes)
     step.llm_calls = len(notes)
