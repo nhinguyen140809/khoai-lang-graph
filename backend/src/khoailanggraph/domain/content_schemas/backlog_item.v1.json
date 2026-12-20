@@ -40,6 +40,16 @@
         "epic",
         "user_story"
       ],
+      "x-ui-values": {
+        "epic": {
+          "title": "Large goal",
+          "description": "A piece of work that is too large for one user story and is divided into several; also called an epic."
+        },
+        "user_story": {
+          "title": "User story",
+          "description": "A short statement of what a user needs: who needs it, what it is and why, in the form As a <role>, I want <something>, so that <benefit>."
+        }
+      },
       "description": "Epic or user story.",
       "x-ui-widget": "select"
     },
@@ -136,6 +146,20 @@
         "in_progress",
         "done"
       ],
+      "x-ui-values": {
+        "todo": {
+          "title": "Not started",
+          "description": "The work has not begun."
+        },
+        "in_progress": {
+          "title": "In progress",
+          "description": "The work has begun and is not finished."
+        },
+        "done": {
+          "title": "Completed",
+          "description": "The work is finished."
+        }
+      },
       "description": "Progress of the work. Set by the user.",
       "x-ui-widget": "select"
     }

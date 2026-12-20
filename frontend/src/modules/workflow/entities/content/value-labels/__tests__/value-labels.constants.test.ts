@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
 import { artifactKindFixtures } from '@/mocks/workflow/artifact-kinds.fixtures'
-import { assertPresent, isOneOf } from '@/shared/lib/guards'
+import { contentSchemaFiles } from '@/mocks/workflow/data/content-schemas'
+import { assertPresent, isOneOf, isRecord } from '@/shared/lib/guards'
 
 import { contentFields } from '../../fields/content-fields.utils'
 import { valueLabelsByField } from '../value-labels.constants'
@@ -24,6 +25,11 @@ const fixedSelects = artifactKindFixtures.artifact_kinds
     ),
   )
 
+/** The value at a key of a parsed JSON object; undefined when there is none. */
+const entryOf = (value: unknown, key: string) => (isRecord(value) ? value[key] : undefined)
+
+const entriesOf = (value: unknown) => (isRecord(value) ? Object.entries(value) : [])
+
 describe('valueLabelsByField', () => {
   it('has a label for every value of every fixed select of the kinds', () => {
     const missing = fixedSelects.flatMap((field) =>
@@ -33,6 +39,23 @@ describe('valueLabelsByField', () => {
     )
 
     expect(missing).toEqual([])
+  })
+
+  it('labels each value with the title that the schema of its kind gives it', () => {
+    const titles = Object.entries(contentSchemaFiles).flatMap(([kind, schema]) =>
+      entriesOf(entryOf(schema, 'properties')).flatMap(([name, property]) =>
+        entriesOf(entryOf(property, 'x-ui-values')).map(([value, words]) => [
+          `${kind}.${name}`,
+          value,
+          entryOf(words, 'title'),
+        ]),
+      ),
+    )
+    const labels = Object.entries(valueLabelsByField).flatMap(([path, values]) =>
+      Object.entries(values).map(([value, { developer }]) => [path, value, developer]),
+    )
+
+    expect(labels.toSorted()).toEqual(titles.toSorted())
   })
 
   it('has labels only for fields that exist', () => {
