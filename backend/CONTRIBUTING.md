@@ -124,6 +124,13 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - Registries are `Singleton` providers of the `AppContainer`, never module-level singletons.
 - Interfaces exist where there are at least two implementations, counting an in-memory or fake one used by tests or eval.
 
+Until the containers exist, the same rule holds with plain functions:
+
+- The state of the app is read in `platform/app_state.py` only, which gives each part its type.
+- A feature builds what its routes need in its `dependencies.py`: `DocumentUploads` with the directory and the size limit of an upload, `RunPolicy` with the user and the run settings. The route names the part it needs and never sees the settings.
+- A process hands the settings of the models over once when it starts, with `configure_models`.
+- `tests/architecture/settings_access.py` checks this. The modules of the run executor are still in its baseline, which only shrinks.
+
 Today graphs receive their ports through `config["configurable"]`; new code does not add keys to it. In the target design only the graph walker reads it.
 
 ## Agents, prompts and tools

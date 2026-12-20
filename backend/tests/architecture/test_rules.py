@@ -9,6 +9,7 @@ from architecture import (
     closed_sets,
     module_boundaries,
     module_size,
+    settings_access,
     typed_domain,
     unchecked_types,
 )
@@ -21,6 +22,7 @@ RULES = [
     closed_sets.RULE,
     unchecked_types.RULE,
     any_overrides.RULE,
+    settings_access.RULE,
 ]
 
 

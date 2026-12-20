@@ -26,6 +26,12 @@ from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
+from khoailanggraph.platform.app_state import (
+    has_started,
+    session_factory_of,
+    settings_of,
+    sync_engine_of,
+)
 from khoailanggraph.platform.db import (
     ensure_schema,
     loggable_database_url,
@@ -54,7 +60,7 @@ async def readiness_check(settings: Settings) -> None:
 async def app_resources(app: FastAPI) -> AsyncIterator[None]:
     """Open what the requests and the runs of the app share, from its settings: the engines, the
     session factory and the run executor; dispose the engines at the end."""
-    settings: Settings = app.state.settings
+    settings = settings_of(app)
     engine = make_async_engine(settings.database)
     sync_engine = make_sync_engine(settings.database)
     if settings.app.app_env in SCHEMA_ON_START:
@@ -73,7 +79,7 @@ async def app_resources(app: FastAPI) -> AsyncIterator[None]:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Check the stores, open the resources of the app and start the queued runs; on shutdown,
     wait for the running jobs before the resources close."""
-    settings: Settings = app.state.settings
+    settings = settings_of(app)
     configure_logging(settings.logging.log_level, settings.logging.log_format)
     await readiness_check(settings)
     async with app_resources(app):
@@ -94,7 +100,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 async def start_pending_runs(app: FastAPI) -> None:
     """Close the runs a stop of the process left in a step and start the queued ones. When that
     fails, the app still serves and the runs stay as they were until the next start."""
-    engine = app.state.sync_engine
+    engine = sync_engine_of(app)
     try:
         queued = recover_runs(engine)
     except Exception:
@@ -102,7 +108,7 @@ async def start_pending_runs(app: FastAPI) -> None:
         return
     for run_id in queued:
         await app.state.executor.submit(
-            lambda run_id=run_id: run_job(engine, run_id, app.state.settings)
+            lambda run_id=run_id: run_job(engine, run_id, settings_of(app))
         )
 
 
@@ -133,9 +139,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         """Answer only when the backing stores are reachable: the config file and, once the
         lifespan has built one, a session on the database."""
         await readiness_check(resolved)
-        factory = getattr(app.state, "session_factory", None)
-        if factory is not None:
-            async with factory() as session:
+        if has_started(app):
+            async with session_factory_of(app)() as session:
                 await session.execute(text("SELECT 1"))
         return {"status": "ready"}
 

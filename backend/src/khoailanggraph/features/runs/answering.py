@@ -31,10 +31,11 @@ from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
-from khoailanggraph.features.runs.background import executor_of, settings_of, start_job
+from khoailanggraph.features.runs.background import executor_of, start_job
 from khoailanggraph.features.runs.config import RunChoices
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
+from khoailanggraph.platform.app_state import session_factory_of, settings_of
 from khoailanggraph.platform.ids import new_id
 
 if TYPE_CHECKING:
@@ -189,7 +190,7 @@ async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | 
 
 
 async def _answer_thread(app: FastAPI, first: Answer) -> None:
-    factory = app.state.session_factory
+    factory = session_factory_of(app)
     answer = first
     while True:
         async with factory() as session:

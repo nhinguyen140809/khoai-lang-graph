@@ -6,26 +6,12 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.executor import RunExecutor, run_job
+from khoailanggraph.platform.app_state import settings_of, sync_engine_of
 
 if TYPE_CHECKING:
     from uuid import UUID
 
     from fastapi import FastAPI
-    from sqlalchemy import Engine
-
-    from khoailanggraph.settings import Settings
-
-
-def settings_of(app: FastAPI) -> Settings:
-    """The settings the app was created with."""
-    settings: Settings = app.state.settings
-    return settings
-
-
-def sync_engine_of(app: FastAPI) -> Engine:
-    """The engine the jobs of the runs write with."""
-    engine: Engine = app.state.sync_engine
-    return engine
 
 
 def executor_of(app: FastAPI) -> RunExecutor:

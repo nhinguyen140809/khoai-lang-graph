@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from sqlalchemy import select
 
@@ -19,14 +20,15 @@ from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import service
-from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid
+from khoailanggraph.features.runs.messages import CONTENT_EMPTY
+from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.settings import RunSettings
 
@@ -140,3 +142,29 @@ async def resolve_run_config(
         "max_cost_usd": first("max_cost_usd", None),
         "parameters": parameters,
     }
+
+
+class RunPolicy:
+    """Checks the budget of one user and settles the settings of their new runs."""
+
+    def __init__(self, session: AsyncSession, user: UserRow, settings: RunSettings) -> None:
+        self.user = user
+        self._session = session
+        self._settings = settings
+
+    async def check_message(self, content: str, choices: RunChoices) -> None:
+        """Refuse a message that is empty, chooses what does not exist or has no budget left."""
+        if not content.strip():
+            raise field_invalid(field="content", message=CONTENT_EMPTY)
+        request_problems(choices.run_config, choices.models)
+        await self.ensure_budget()
+
+    async def ensure_budget(self) -> None:
+        """Raise `budget_exceeded` when the month of the user has no budget left."""
+        await service.ensure_budget(self._session, self.user, self._settings)
+
+    async def resolve_config(self, project: ProjectRow, choices: RunChoices) -> dict[str, object]:
+        """The settings a run starts with, from the choices down to the defaults."""
+        return await resolve_run_config(
+            self._session, project, UUID(str(self.user.id)), self._settings, choices
+        )

@@ -6,7 +6,6 @@ import json
 from pathlib import Path  # noqa: TC003 - older than the rule
 from typing import TYPE_CHECKING, Any
 
-from anyio import to_thread
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
@@ -31,6 +30,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
+    from khoailanggraph.platform.file_store import FileStore
 
 
 def export_view(row: ExportRow) -> schemas.Export:
@@ -140,7 +140,7 @@ async def _gather(
 async def create_export(
     session: AsyncSession,
     *,
-    store: Path,
+    store: FileStore,
     project: ProjectRow,
     user: UserRow,
     body: schemas.ExportBody,
@@ -152,13 +152,7 @@ async def create_export(
     if not data.documents:
         raise invalid_state(NO_DOCUMENT_FOR_TEMPLATE)
     content = renderers.render(body.template, body.format, data)
-    storage_key = f"{new_id()}.bin"
-
-    def _store() -> None:
-        store.mkdir(parents=True, exist_ok=True)
-        (store / storage_key).write_bytes(content)
-
-    await to_thread.run_sync(_store)
+    storage_key = await store.save(content)
     row = ExportRow(
         id=new_id(),
         project_id=project.id,
@@ -217,10 +211,10 @@ async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID)
     return row
 
 
-def file_path(store: Path, row: ExportRow) -> Path:
+def file_path(store: FileStore, row: ExportRow) -> Path:
     """Where the file of a ready export is; 404 when it is not ready or is gone."""
-    path = None if row.storage_key is None else store / row.storage_key
-    if row.status != ExportStatus.READY or path is None or not path.is_file():
+    path = None if row.storage_key is None else store.path_of(row.storage_key)
+    if row.status != ExportStatus.READY or path is None:
         raise not_found(EXPORT_FILE_GONE)
     return path
 
