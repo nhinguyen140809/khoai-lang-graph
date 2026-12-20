@@ -36,8 +36,10 @@ class _Revising(DemoData):
         self.removes: list[str] = []
         self.prompts: list[str] = []
         self.documents_read = 0
+        self.routing_prompts: list[str] = []
 
     def IntentDirectiveOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.routing_prompts.append(user)
         routed = dict(DemoData.IntentDirectiveOutput(system, user, call_number))
         return {**routed, "target_node": self.target, "instruction": REQUEST}
 
@@ -222,6 +224,8 @@ async def test_a_document_added_later_is_the_only_one_read_and_its_findings_join
 
     run = (await _send(client, thread_id, [], content="Read the notes I added."))["run"]
 
+    assert "- uploaded documents not read yet: staff" in model.routing_prompts[-1]
+    assert "  - PER-001 " in model.routing_prompts[-1]
     assert run["status"] == "succeeded", run["error"]
     assert model.documents_read == read + 1
     after = await _corpus(client, thread_id)
