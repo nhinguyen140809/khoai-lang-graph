@@ -13,6 +13,20 @@ from khoailanggraph.agents.requirements_engineering.output_parts import (
     OutputModel,
     Report,
 )
+from khoailanggraph.agents.requirements_engineering.review import (
+    CHOICE_LENGTH,
+    DESCRIPTION_LENGTH,
+    FEEDBACK_LENGTH,
+    LABEL_LENGTH,
+    MAX_CHOICES,
+    MAX_QUESTIONS,
+    MIN_CHOICES,
+    PROMPT_LENGTH,
+    QUESTION_LENGTH,
+)
+
+# The number of choices of a selection, as the descriptions say it.
+_CHOICES = f"{MIN_CHOICES} to {MAX_CHOICES}"
 
 
 class ReviewOptionOutput(OutputModel):
@@ -22,15 +36,17 @@ class ReviewOptionOutput(OutputModel):
     label: str | None = Field(
         default=None,
         description=(
-            "What the option says in this case, at most 40 characters, in the output language, "
+            f"What the option says in this case, at most {LABEL_LENGTH} characters, in the output "
+            "language, "
             "in plain text. Leave it out to keep the usual words."
         ),
     )
     description: str | None = Field(
         default=None,
         description=(
-            "What happens if the user picks this option, in one sentence of at most 120 "
-            "characters, in the output language, in plain text, for example which conflicts the "
+            "What happens if the user picks this option, in one sentence of at most "
+            f"{DESCRIPTION_LENGTH} characters, in the output language, in plain text, for "
+            "example which conflicts the "
             "analysis will settle. Leave it out when the label already says it."
         ),
     )
@@ -38,7 +54,8 @@ class ReviewOptionOutput(OutputModel):
         default=None,
         description=(
             "Only for an option that asks the user for feedback: what the user would most likely "
-            "say, at most 300 characters, written as the user speaking, in the output language, "
+            f"say, at most {FEEDBACK_LENGTH} characters, written as the user speaking, in the "
+            "output language, "
             "in plain text, so that one click sends it. Leave it out for an option that asks for "
             "none."
         ),
@@ -47,12 +64,14 @@ class ReviewOptionOutput(OutputModel):
 
 class ReviewChoiceOutput(OutputModel):
     key: str = Field(description="A short key in lower case with underscores, such as `students`.")
-    label: str = Field(description="What the user reads, at most 60 characters, in plain text.")
+    label: str = Field(
+        description=f"What the user reads, at most {CHOICE_LENGTH} characters, in plain text."
+    )
     description: str | None = Field(
         default=None,
         description=(
-            "What happens if the user picks it, in one sentence of at most 120 characters, in "
-            "plain text. Leave it out when the label already says it."
+            f"What happens if the user picks it, in one sentence of at most {DESCRIPTION_LENGTH} "
+            "characters, in plain text. Leave it out when the label already says it."
         ),
     )
 
@@ -67,11 +86,13 @@ class ReviewQuestionOutput(OutputModel):
         )
     )
     prompt: str = Field(
-        description="The question in one sentence of at most 140 characters, in plain text."
+        description=(
+            f"The question in one sentence of at most {QUESTION_LENGTH} characters, in plain text."
+        )
     )
     choices: list[ReviewChoiceOutput] = Field(
         default_factory=list,
-        description="Two to four choices for a selection; none for a `free_text`.",
+        description=f"{_CHOICES} choices for a selection; none for a `free_text`.",
     )
     default_choice_keys: list[str] = Field(
         default_factory=list,
@@ -88,7 +109,8 @@ class ReviewOutput(OutputModel):
 
     prompt: str = Field(
         description=(
-            "One to three sentences to the user, at most 300 characters, in the output language: "
+            f"One to three sentences to the user, at most {PROMPT_LENGTH} characters, in the "
+            "output language: "
             "what to look at in this review, with what you found, for example how many conflicts "
             "are still open and what they are about. Plain words, never keys, in plain text "
             "without Markdown."
@@ -101,7 +123,8 @@ class ReviewOutput(OutputModel):
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
-            "At most three questions about decisions that only the user can make and that you "
+            f"At most {MAX_QUESTIONS} questions about decisions that only the user can make and "
+            "that you "
             "cannot settle from what you read, for example which of two conflicting wishes wins. "
             "Do not ask what you can decide yourself, and never ask the same thing twice. Make "
             "each one a choice that you propose, with your own assumption as the default, so "
@@ -149,11 +172,12 @@ class PlannerQuestionsOutput(NarratedOutput):
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
-            "At most three questions whose answers would change the plan, the research and the "
+            f"At most {MAX_QUESTIONS} questions whose answers would change the plan, the "
+            "research and the "
             "interviews that follow and that the idea does not settle, such as who the users "
             "are, the scale, the region, a rule that must hold or a system to connect to. Ask "
             "only what the idea leaves open; return an empty list when it already settles "
-            "these. Prefer `single_select` or `multi_select` with two to four choices that "
+            f"these. Prefer `single_select` or `multi_select` with {_CHOICES} choices that "
             "you propose from what you understand of the idea, and always give your own "
             "assumption in `default_choice_keys`, so that the user only has to pick and may "
             "accept the proposal without typing. Use `free_text` only when no set of choices "

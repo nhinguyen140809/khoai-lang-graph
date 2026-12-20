@@ -18,6 +18,9 @@ stakeholder observations with verbatim evidence, and the persona generator
 version 1 has. `definition.v1.json` stays committed, as the version a run of
 version 1 used.
 
+Version 2 puts every agent role on a prompt that names the topics of the common settings it reads,
+instead of the whole common settings, and names the limits of the questions to the user.
+
 The raw lists of the file are keyed here into the mappings the checks in
 `domain/rules.py` and `domain/links.py` take, so no caller re-keys them.
 """
@@ -125,6 +128,12 @@ def node_of_edge_options(node_id: str) -> list[dict[str, Any]]:
 def persona_aspects() -> list[dict[str, Any]]:
     """The aspects that every persona is scored on, defined by the system (the first tier)."""
     return [dict(entry) for entry in DEFINITION.get("persona_aspects", [])]
+
+
+def question_rules() -> dict[str, int]:
+    """The limits of the questions that an agent puts to the user: `max_questions` at one
+    checkpoint, and `min_choices` to `max_choices` choices for a selection."""
+    return {key: int(value) for key, value in DEFINITION["question_rules"].items()}
 
 
 def run_parameters_schema() -> dict[str, Any]:

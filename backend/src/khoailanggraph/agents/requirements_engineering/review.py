@@ -14,14 +14,17 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.agents.requirements_engineering.state import CheckpointOutcome
 
-MAX_QUESTIONS = 3
-MIN_CHOICES = 2
-MAX_CHOICES = 4
+_RULES = workflow_definition.question_rules()
+MAX_QUESTIONS = _RULES["max_questions"]
+MIN_CHOICES = _RULES["min_choices"]
+MAX_CHOICES = _RULES["max_choices"]
 PROMPT_LENGTH = 300
 LABEL_LENGTH = 40
 DESCRIPTION_LENGTH = 120

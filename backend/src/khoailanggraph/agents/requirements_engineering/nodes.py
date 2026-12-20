@@ -51,6 +51,7 @@ from khoailanggraph.agents.requirements_engineering.definition import nodes as d
 from khoailanggraph.agents.requirements_engineering.definition import (
     persona_aspects as definition_persona_aspects,
 )
+from khoailanggraph.agents.requirements_engineering.definition import question_rules
 from khoailanggraph.agents.requirements_engineering.definition import value_lists as get_value_lists
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
@@ -279,7 +280,10 @@ def _invoke[T: BaseModel](
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
         raise ValueError(msg)
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
-    messages = prompt_loader.assemble_prompt(prompt, prompt_values)
+    # The limits of the questions come from the definition, so that the prompt, the output model
+    # and the check of the questions say the same numbers.
+    values = {**{key: str(value) for key, value in question_rules().items()}, **prompt_values}
+    messages = prompt_loader.assemble_prompt(prompt, values)
     model: BaseChatModel = get_chat_model(role, config)
     gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
     model_id = resolve_model_id(role, cast("Mapping[str, Any]", config))

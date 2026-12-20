@@ -12,19 +12,19 @@
       "key": "planner",
       "label": "Planner",
       "description": "Turns the intent into an elicitation plan.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "corpus_builder",
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "stakeholder_miner",
       "label": "Stakeholder miner",
       "description": "Finds what each kind of stakeholder cares about in those documents.",
-      "prompt_version": 3
+      "prompt_version": 4
     },
     {
       "key": "persona_generator",
@@ -36,19 +36,19 @@
       "key": "interviewer",
       "label": "Interviewer",
       "description": "Asks interview questions.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "persona_agent",
       "label": "Interviewee",
       "description": "Answers as one persona.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "analyst",
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "requirement_engineer",
@@ -60,19 +60,19 @@
       "key": "backlog_manager",
       "label": "Backlog manager",
       "description": "Writes the product backlog.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "validator",
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "intent_router",
       "label": "Request coordinator",
       "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.",
-      "prompt_version": 2
+      "prompt_version": 3
     }
   ],
   "stages": [
@@ -1347,6 +1347,7 @@
       ]
     }
   ],
+  "question_rules": { "max_questions": 3, "min_choices": 2, "max_choices": 4 },
   "persona_aspects": [
     {
       "key": "domain_expertise",

@@ -76,6 +76,17 @@
       "items": { "$ref": "#/$defs/personaAspect" },
       "description": "The aspects that every persona is scored on, defined by the system: the first tier. The agent that plans the interviews may propose more for a project: the second tier."
     },
+    "question_rules": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_questions", "min_choices", "max_choices"],
+      "description": "The limits of the questions that an agent puts to the user: how many at once, and how many choices a selection offers. The output models, the prompts and the check of the questions all read them from here.",
+      "properties": {
+        "max_questions": { "type": "integer", "minimum": 1, "description": "The most questions an agent asks at one checkpoint." },
+        "min_choices": { "type": "integer", "minimum": 2, "description": "The fewest choices of a selection." },
+        "max_choices": { "type": "integer", "minimum": 2, "description": "The most choices of a selection, before the one that lets the user say something else." }
+      }
+    },
     "directive_kinds": {
       "type": "array",
       "items": { "$ref": "#/$defs/directiveKind" },
