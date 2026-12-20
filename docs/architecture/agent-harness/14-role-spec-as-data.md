@@ -150,8 +150,8 @@ Thêm một nguồn hay một tool mới cần code; chọn nguồn, đổi ngâ
 | Tên trong catalog | Mọi `source`, tool, `overflow`, `scope`, `deny` có trong catalog |
 | Prompt và material khớp | Placeholder của file prompt trùng danh sách section của role |
 | Ràng buộc của report | Bảng case: persona_agent không có `user_messages` hay `comments`; validator không có `comments`; test đọc definition, không đọc code |
-| Không còn hằng số chính sách | Test `test_layout.py` mở rộng: không có hằng số tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` trong module của agent; trường hợp còn lại ghi lý do |
-| Không có chỉ dẫn gửi cho model trong Python | Test tìm `SystemMessage(content=` và chuỗi nhiều dòng gửi cho model ngoài `prompts.py` |
+| Không còn hằng số chính sách | `tests/architecture/policy_constants.py`: không thêm hằng số tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` mang giá trị số trong module của agent. Đã có; hằng số cũ nằm trong baseline |
+| Không có chỉ dẫn gửi cho model trong Python | `tests/architecture/model_text.py`: không thêm message gửi model có câu chữ viết trong code. Đã có; chỗ cũ nằm trong baseline |
 
 ## 7. Kế hoạch
 

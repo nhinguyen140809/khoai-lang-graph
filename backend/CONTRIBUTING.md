@@ -86,7 +86,7 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 | Kind | Rule | Examples |
 |---|---|---|
 | Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix (`tests/architecture/interface_names.py` checks it) | `CheckpointStore`, `Tracer`, `ModelClient` |
-| Implementation | The technology or the way it works first, the interface last | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
+| Implementation | The technology or the way it works first, the interface last; its last word is enough | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
 | In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior. A class of the tests that implements an interface of the application is one of the two (`tests/architecture/suite_layout.py` checks it) | `InMemoryCheckpointStore`, `FakeWorkflowWalker` |
 | Decorator | What it adds, then `Decorator` | `BudgetDecorator`, `TransientRetryDecorator` |
 | Use case in `application` | Verb and object | `StartRun`, `AnswerReview`, `RestoreItem` |
@@ -170,7 +170,7 @@ Today graphs receive their ports through `config["configurable"]`; new code does
 - **Graphs:** today one graph per package under `agents/<graph_name>/` (`state.py`, `nodes.py`, `graph.py`, `prompts/`). Target (not in place yet): nodes split by role and the graph built from the workflow definition.
 - **State** is explicitly typed with annotated reducers, and kept minimal: no lists of item references that can be read from the store.
 - **Nodes** take state and return a partial update. Side effects go through injected interfaces, so nodes are unit-testable.
-- **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited.
+- **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited. `tests/architecture/model_text.py` finds the messages whose words are in the code; those of today are in its baseline.
 - **Models:** get a model only through the llm package for a role (`get_chat_model(role=..., config=...)` today, `ModelClient` in the target design); never instantiate a provider client in a node. Roles and their models are in `backend/config/models.yaml`.
 - **Provider-neutral:** use the common LangChain interfaces. A provider-specific feature is isolated in the llm package behind a capability flag.
 - **Tools:** typed inputs (Pydantic), descriptions in versioned files (the model reads them), errors returned to the model with a code and a hint (see [Errors](#errors)), timeouts on external calls.

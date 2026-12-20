@@ -1,0 +1,114 @@
+"""The rules that read more than one pattern of code find what they are for, and nothing else."""
+
+from __future__ import annotations
+
+import ast
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import pytest
+
+from architecture.implementation_names import misnamed_in
+from architecture.model_text import model_texts_in
+from architecture.policy_constants import policy_constants_in
+from architecture.sources import SourceFile
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+
+@dataclass(frozen=True)
+class TextCase:
+    name: str
+    code: str
+    places: set[str]
+
+
+@pytest.mark.parametrize(
+    ("code", "names"),
+    [
+        ("MAX_ROUNDS = 6", {"MAX_ROUNDS"}),
+        ("_ANSWER_LIMIT: int = 20 * 30", {"_ANSWER_LIMIT"}),
+        ("class Search:\n    HISTORY_SIZE = 8", {"HISTORY_SIZE"}),
+        ("MAX_ROUNDS = RULES['max_rounds']", set()),
+        ("COST_LIMIT = 'The run reached its limit.'", set()),
+        ("PAGE_SIZE = 50", set()),
+    ],
+)
+def test_a_number_named_after_a_limit_is_found(code: str, names: set[str]) -> None:
+    assert policy_constants_in(ast.parse(code)) == names
+
+
+TEXT_CASES = [
+    TextCase(
+        "a text in the message",
+        "def ask():\n    return SystemMessage(content='You sort the answers.')",
+        {"one.ask"},
+    ),
+    TextCase(
+        "a constant",
+        "TASK = 'You sort {what} for us.'\n"
+        "def ask():\n    return [('system', TASK.format(what=1))]",
+        {"one.TASK"},
+    ),
+    TextCase(
+        "a constant of another module",
+        "from khoailanggraph.two import TASK\ndef ask():\n    return HumanMessage(TASK)",
+        {"two.TASK"},
+    ),
+    TextCase(
+        "a local text that grows",
+        "def ask():\n    text = data\n    text += 'Choose the best one.'\n"
+        "    return ('human', text)",
+        {"one.ask"},
+    ),
+    TextCase(
+        "data in its tags",
+        "def ask():\n    return ('human', f'<new_message>\\n{text}\\n</new_message>')",
+        set(),
+    ),
+    TextCase(
+        "the keys of data",
+        "def ask():\n    return ('human', dumps({'number': 1, 'publisher': 2, 'text': 3}))",
+        set(),
+    ),
+    TextCase(
+        "words for a person", "def tell():\n    return Note('The search found nothing new.')", set()
+    ),
+]
+
+
+@pytest.mark.parametrize("case", TEXT_CASES, ids=lambda case: case.name)
+def test_words_for_a_model_are_found_where_they_are_written(case: TextCase, tmp_path: Path) -> None:
+    sources = []
+    for module, code in {"one": case.code, "two": "TASK = 'You sort the answers.'"}.items():
+        path = tmp_path / f"{module}.py"
+        path.write_text(code, encoding="utf-8")
+        sources.append(SourceFile(path, f"khoailanggraph.{module}"))
+
+    assert model_texts_in(sources) == case.places
+
+
+INTERFACE = "class DocumentSearch(Protocol):\n    def search(self): ...\n"
+
+
+@pytest.mark.parametrize(
+    ("code", "found"),
+    [
+        ("class WebSearch(DocumentSearch): ...", set()),
+        ("class SitesDecorator:\n    def search(self): ...", set()),
+        ("class Finder:\n    def search(self): ...", {"one.Finder -> DocumentSearch"}),
+        ("class Finder(DocumentSearch): ...", {"one.Finder -> DocumentSearch"}),
+        ("class Finder:\n    def find(self): ...", set()),
+    ],
+)
+def test_an_implementation_with_another_name_is_found(code: str, found: set[str]) -> None:
+    assert misnamed_in({"one": ast.parse(INTERFACE + code)}) == found
+
+
+def test_a_class_without_the_attributes_of_an_interface_does_not_implement_it() -> None:
+    interface = "class Upload(Protocol):\n    name: str\n    def read(self): ...\n"
+    reader = "class Reader:\n    def read(self): ...\n"
+    file = "class File:\n    def __init__(self):\n        self.name = ''\n    def read(self): ...\n"
+
+    assert misnamed_in({"one": ast.parse(interface + reader + file)}) == {"one.File -> Upload"}

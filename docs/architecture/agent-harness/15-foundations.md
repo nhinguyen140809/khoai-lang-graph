@@ -174,14 +174,14 @@ Vi phạm cũ của luật Ruff được đánh dấu trên chính dòng vi ph�
 
 ### 4.2 Kiểm tra bằng test
 
-Thêm vào `test_layout.py` (một chỗ cho mọi luật về cấu trúc mà công cụ không kiểm tra được):
+Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tests/architecture/`. Mọi luật trong bảng đã có test; vi phạm có trước luật nằm trong baseline của luật đó và chỉ được giảm:
 
 | Luật | Ngưỡng | Ngoại lệ |
 |---|---|---|
 | Kích thước module | 400 dòng | Danh sách file hiện vượt, chỉ được giảm |
-| Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | Theo `14-role-spec-as-data.md` mục 6 |
-| Không có chỉ dẫn gửi cho model trong Python | Chuỗi gửi model ngoài file prompt | [role spec](14-role-spec-as-data.md) mục 6 |
-| Tên implementation | Mục 5 | |
+| Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | `POLICY_CONSTANTS`: 13 hằng số, gồm cả của assistant. Chỉ tính giá trị là số viết trong code |
+| Không có chỉ dẫn gửi cho model trong Python | Chuỗi trong message gửi model, viết ngoài file prompt | `MODEL_TEXTS`: 4 chỗ. Không bắt được chuỗi do một hàm khác trả về; mô tả field của output không tính, vì thuộc schema |
+| Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
