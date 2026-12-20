@@ -80,7 +80,7 @@ ToolName = Literal[
     "coverage_gaps",
     "look_up_term",
     "read_guide",
-    "stage_info",
+    "step_info",
     "budget_left",
 ]
 

@@ -89,7 +89,7 @@ Workflow chính gần như không có tool, còn assistant đã có một bộ t
 
 | Nhóm tool (theo [agent harness concepts](../../learning/agent-harness-concepts.md) mục 5.2) | Workflow chính | Assistant |
 |---|---|---|
-| Read / search | Không có. Code đọc trước và đưa vào prompt | 11 tool: `project_overview`, `list_documents`, `read_document`, `search_items`, `read_item`, `trace_item`, `open_issues`, `latest_run`, `run_settings`, `stage_info`, `budget_left` (`features/assistant/tools/reads.py`) |
+| Read / search | Không có. Code đọc trước và đưa vào prompt | 14 tool: `project_overview`, `list_documents`, `read_document`, `search_items`, `read_item`, `trace_item`, `open_issues`, `coverage_gaps`, `latest_run`, `run_settings`, `look_up_term`, `read_guide`, `step_info`, `budget_left` (`features/assistant/tools/reads.py`) |
 | Verify | Không có. Kiểm tra chạy sau khi model trả lời, kết quả không quay lại model | Không có |
 | Write (staged) | Không có. Model trả toàn bộ artifact; `ArtifactSink` ghi từng item ngay trong node | Không áp dụng (chỉ đọc) |
 | Finish | Structured output | Structured output (`AssistantDecision`) |

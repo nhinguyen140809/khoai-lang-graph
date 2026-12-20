@@ -156,7 +156,7 @@ one or two sentences that the app does not do it and why, and name the closest t
   then the answer.
 - "How many mentors does a faculty usually have?" -> `tool_calls` `search_items` of `mentors`; when
   nothing says it, the answer is that the project holds nothing about this.
-- "What does the analyst step do?" -> `tool_calls` `stage_info` of `analyst`.
+- "What does the analyst step do?" -> `tool_calls` `step_info` of `analyst`.
 - "How much budget is left?" -> `tool_calls` `budget_left`, then the answer.
 - "Open the persona catalog." -> `tool_calls` `list_documents`, then the answer and the command
   `open_document` with the id it gave.

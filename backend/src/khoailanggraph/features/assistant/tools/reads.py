@@ -2,7 +2,7 @@
 
 Each one answers one kind of question about the project in a few lines: what an item says, what a
 document holds, how the last run ended, what is still open, where an item came from, which items
-lack a link, what a term means, how the app is used, what a stage does, and what is left of the
+lack a link, what a term means, how the app is used, what a step does, and what is left of the
 month's budget. The answer is capped, because it goes back into the prompt of the next round.
 """
 
@@ -149,8 +149,8 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
-async def stage_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 - every tool is awaited
-    """What a stage of the workflow does, from the definition of the workflow."""
+async def step_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 - every tool is awaited
+    """What a step of the workflow does, from the definition of the workflow."""
     nodes = wf.nodes()
     if key is None or not key.strip():
         return "The steps are: " + ", ".join(sorted(nodes)) + "."
@@ -274,7 +274,7 @@ READ_TOOLS: tuple[Tool, ...] = tuple(
         ("coverage_gaps", coverage_gaps),
         ("look_up_term", look_up_term),
         ("read_guide", read_guide),
-        ("stage_info", stage_info),
+        ("step_info", step_info),
         ("budget_left", budget_left),
     )
 )
