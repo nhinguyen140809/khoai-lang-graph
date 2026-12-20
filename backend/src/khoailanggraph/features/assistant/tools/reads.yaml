@@ -96,7 +96,15 @@ look_up_term:
     document and item, every field, every status and fixed value, and every agent. Use it when the
     message asks what a word, a field, a label or a status means, or how two differ, with one call
     for each. When neither defines the word, it says so and names similar words. It does not say
-    what an item or a document of this project holds: use `read_item` or `read_document` for that.
+    what an item or a document of this project holds: use `read_item` or `read_document` for that. It does not
+    say how to do something in the app: use `read_guide` for that.
+read_guide:
+  arg: "the name of one page: {guide_pages}"
+  description: >-
+    Reads one page of the user guide: the steps of a task, the names of the buttons, and what the app
+    cannot do yet. Use it when the message asks how to do something in the app, where to find
+    something, or why an action is not available. It knows nothing about this project: add
+    `latest_run` when the answer depends on where the work stands.
 stage_info:
   arg: the step name, such as analyst; empty lists every step
   description: >-

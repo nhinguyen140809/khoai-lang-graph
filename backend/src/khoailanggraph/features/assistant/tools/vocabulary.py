@@ -13,13 +13,13 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.registry import schema_dict
+
+from .guide import concepts_page
 
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
-_CONCEPTS = "concepts"
 # A concept is a heading of the page and the text under it, up to the next heading.
 _CONCEPT = re.compile(r"^## (?P<title>.+)\n+(?P<text>(?:(?!## ).*\n?)+)", re.MULTILINE)
 # A value that a concept lists: its label, its key and its meaning.
@@ -72,7 +72,7 @@ def normal(name: str) -> str:
 
 
 def _concepts() -> Iterator[Word]:
-    for concept in _CONCEPT.finditer(catalogs.guide_page(_CONCEPTS)):
+    for concept in _CONCEPT.finditer(concepts_page()):
         title, text = concept["title"], concept["text"].strip()
         yield Word(title, title, text)
         for value in _LISTED_VALUE.finditer(text):

@@ -52,7 +52,7 @@ Bảng dưới đây liệt kê những phần đã có.
 | Khung workflow có thứ tự bước do code quyết định, các giai đoạn và review point cố định | `agents/requirements_engineering/graph.py`, `definition.v2.json` |
 | Mỗi role là một node; node gọi model qua `_invoke` | `nodes.py:260` |
 | Vòng tool duy nhất của workflow: `corpus_builder` tìm web | `nodes.py:822` (`_search_for_corpus`), `corpus_search.run_search_loop` |
-| Assistant đọc dữ liệu qua 13 read tool, tối đa `max_reads` lần | `agents/assistance/definition.v1.json` (khóa `tools`), `features/assistant/service.py` |
+| Assistant đọc dữ liệu qua 14 read tool, tối đa `max_reads` lần | `agents/assistance/definition.v1.json` (khóa `tools`), `features/assistant/service.py` |
 
 Workflow là lựa chọn phù hợp cho khung của hệ thống, vì người dùng review ở các điểm cố định và chi phí của một run ước lượng được trước. Điểm còn thiếu nằm bên trong từng bước. Một số việc đòi hỏi model tra cứu rồi tự sửa, ví dụ phân tích nhiều cuộc phỏng vấn hoặc sửa specification theo lỗi của validator. Hiện tại model phải hoàn thành những việc này trong một lần gọi.
 

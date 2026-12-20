@@ -2,8 +2,8 @@
 
 Each one answers one kind of question about the project in a few lines: what an item says, what a
 document holds, how the last run ended, what is still open, where an item came from, which items
-lack a link, what a term means, what a stage does, and what is left of the month's budget. The
-answer is capped, because it goes back into the prompt of the next round.
+lack a link, what a term means, how the app is used, what a stage does, and what is left of the
+month's budget. The answer is capped, because it goes back into the prompt of the next round.
 """
 
 from __future__ import annotations
@@ -24,6 +24,7 @@ from khoailanggraph.features.artifacts.service import (
 )
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
+from .guide import page_list, read_guide
 from .registry import Tool, ToolContext
 from .runs import budget_left, latest_run, run_settings
 from .terms import look_up_term
@@ -255,7 +256,7 @@ def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -
     return Tool(
         name=name,
         description=words["description"],
-        arg=words["arg"],
+        arg=words["arg"].format(guide_pages=page_list()),
         run=run,
         key_is_words=name in _READS_WORDS,
     )
@@ -275,6 +276,7 @@ READ_TOOLS: tuple[Tool, ...] = tuple(
         ("trace_item", trace_item),
         ("coverage_gaps", coverage_gaps),
         ("look_up_term", look_up_term),
+        ("read_guide", read_guide),
         ("stage_info", stage_info),
         ("budget_left", budget_left),
     )
