@@ -1,0 +1,216 @@
+"""Builds what a model reads: each section within its budget, and a record of what was left out.
+
+The caller says which sections there are, how each is written and what happens to one that is too
+long. Every word that the model reads comes from the caller.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import IntEnum
+from itertools import pairwise
+from typing import TYPE_CHECKING, Protocol
+
+from khoailanggraph.shared.prompt_files import PLACEHOLDER
+from khoailanggraph.shared.text import ELLIPSIS, truncate
+from khoailanggraph.shared.types.errors import AppError, ErrorCode
+
+if TYPE_CHECKING:
+    from collections.abc import Callable, Mapping, Sequence
+
+    from khoailanggraph.shared.agents.tokens import TokenEstimator
+
+SEPARATOR = "\n"
+
+
+class Stability(IntEnum):
+    """How often a section changes, from the least to the most often. A provider reuses the start
+    of a request that stays the same, so what changes less comes first."""
+
+    FIXED = 1
+    SLOW = 2
+    STEP = 3
+    TURN = 4
+
+
+@dataclass(frozen=True)
+class Part:
+    """A piece of a section that is kept or left out as a whole. `key` names what it was written
+    from, when that has a name."""
+
+    text: str
+    key: str | None = None
+
+
+@dataclass(frozen=True)
+class Fitted:
+    """The text of a section that was too long, the parts that are still in it, and how many are
+    not. `is_cut` says that a part of it is not whole."""
+
+    text: str
+    kept: Sequence[Part]
+    left_out: int
+    is_cut: bool = False
+
+
+class Overflow(Protocol):
+    """What to do with the parts of a section that take more than its budget."""
+
+    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:
+        """The section within `budget` tokens, or None when it cannot be made to fit."""
+        ...
+
+
+class RefuseOverflow:
+    """For a section that the model cannot do without: the step stops instead."""
+
+    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:  # noqa: ARG002, PLR6301 - the shape of an overflow
+        """Nothing fits."""
+        return None
+
+
+@dataclass(frozen=True)
+class LatestOverflow:
+    """Keeps the last parts, for a section whose newest part matters most. `notice` writes the line
+    above them that says how many earlier parts are left out."""
+
+    notice: Callable[[int], str]
+
+    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:
+        """As many of the last parts as fit below the notice. When not even the last one does, its
+        beginning is kept."""
+        room = estimator.chars_in(budget)
+        length = len(_joined([part.text for part in parts]))
+        for left_out in range(1, len(parts)):
+            length -= len(parts[left_out - 1].text) + len(SEPARATOR)
+            notice = self.notice(left_out)
+            if len(notice) + len(SEPARATOR) + length <= room:
+                kept = parts[left_out:]
+                text = _joined([notice, *(part.text for part in kept)])
+                return Fitted(text, kept, left_out)
+        return self._start_of_last(parts, room)
+
+    def _start_of_last(self, parts: Sequence[Part], room: int) -> Fitted | None:
+        left_out, last = len(parts) - 1, parts[-1]
+        above = self.notice(left_out) + SEPARATOR if left_out else ""
+        left = room - len(above) - len(ELLIPSIS)
+        if left <= 0:
+            return None
+        return Fitted(above + truncate(last.text, left), [last], left_out, is_cut=True)
+
+
+@dataclass(frozen=True)
+class IndexOverflow:
+    """Replaces the parts by a list of what there is, for a reader that has a tool to open each of
+    them. `index` writes the list."""
+
+    index: Callable[[Sequence[Part]], str]
+
+    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:
+        """The list, unless it is too long as well."""
+        text = self.index(parts)
+        return Fitted(text, [], len(parts)) if estimator.tokens_in(text) <= budget else None
+
+
+@dataclass(frozen=True)
+class Section:
+    """One part of what the model reads. A section without a budget is never shortened."""
+
+    name: str
+    stability: Stability
+    parts: Sequence[Part]
+    budget_tokens: int | None = None
+    overflow: Overflow = field(default_factory=RefuseOverflow)
+
+
+@dataclass(frozen=True)
+class SectionRecord:
+    """What became of a section: its size and the keys that the model can read in it."""
+
+    name: str
+    stability: Stability
+    tokens: int
+    source_keys: tuple[str, ...]
+    left_out: int
+    is_cut: bool
+
+
+@dataclass(frozen=True)
+class BuiltContext:
+    """The text of each section by its name, what changes least first, and the records in the same
+    order."""
+
+    texts: Mapping[str, str]
+    records: Sequence[SectionRecord]
+
+    @property
+    def tokens(self) -> int:
+        """The estimated size of all sections together."""
+        return sum(record.tokens for record in self.records)
+
+    def check_order(self, template: str) -> None:
+        """Raise `ValueError` when the template places a section before one that changes less
+        often: the start of the request would then differ from call to call and not be reused."""
+        stability = {record.name: record.stability for record in self.records}
+        placed = [name for name in PLACEHOLDER.findall(template) if name in stability]
+        for earlier, later in pairwise(placed):
+            if stability[earlier] > stability[later]:
+                msg = (
+                    f"the template places '{earlier}' ({stability[earlier].name}) before "
+                    f"'{later}' ({stability[later].name}), which changes less often"
+                )
+                raise ValueError(msg)
+
+
+class ContextOverflowError(AppError):
+    """`context_overflow`: a section takes more than its budget and may not be shortened."""
+
+    def __init__(self, section: str, tokens: int, budget: int) -> None:
+        super().__init__(
+            ErrorCode.CONTEXT_OVERFLOW,
+            f"the section '{section}' takes about {tokens} tokens of the {budget} it may take",
+        )
+
+
+class ContextBuilder:
+    """Writes the sections of a request, each within its budget."""
+
+    def __init__(self, estimator: TokenEstimator) -> None:
+        self._estimator = estimator
+
+    def build(self, sections: Sequence[Section]) -> BuiltContext:
+        """Write every section. Sections that change as often keep the order they are given in."""
+        texts: dict[str, str] = {}
+        records: list[SectionRecord] = []
+        for section in sorted(sections, key=lambda section: section.stability):
+            if section.name in texts:
+                msg = f"two sections have the name '{section.name}'"
+                raise ValueError(msg)
+            fitted = self._fitted(section)
+            texts[section.name] = fitted.text
+            records.append(
+                SectionRecord(
+                    name=section.name,
+                    stability=section.stability,
+                    tokens=self._estimator.tokens_in(fitted.text),
+                    source_keys=tuple(part.key for part in fitted.kept if part.key is not None),
+                    left_out=fitted.left_out,
+                    is_cut=fitted.is_cut,
+                )
+            )
+        return BuiltContext(texts, records)
+
+    def _fitted(self, section: Section) -> Fitted:
+        parts = section.parts
+        whole = _joined([part.text for part in parts])
+        tokens, budget = self._estimator.tokens_in(whole), section.budget_tokens
+        if budget is None or tokens <= budget:
+            return Fitted(whole, parts, left_out=0)
+        fitted = section.overflow.fit(parts, budget, self._estimator)
+        if fitted is None:
+            raise ContextOverflowError(section.name, tokens, budget)
+        return fitted
+
+
+def _joined(texts: Sequence[str]) -> str:
+    return SEPARATOR.join(texts)

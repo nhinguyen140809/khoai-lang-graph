@@ -268,7 +268,7 @@ Bổ sung cho naming của CONTRIBUTING (snake_case, PascalCase, UPPER_SNAKE_CAS
 | Specification | Mệnh đề đúng sai | `RequirementHasStory`, `NoCycle` |
 | Event của run | `snake_case`, danh từ và quá khứ phân từ hoặc trạng thái | `node_start`, `artifact_created` (đã có) |
 | Span | Theo OpenTelemetry GenAI semantic conventions cho thuộc tính (`gen_ai.request.model`, `gen_ai.usage.input_tokens`); tên span `run`, `step`, `llm`, `tool` ([tracing design](05-tracing-design.md)) | |
-| Key trong definition | `snake_case`, ổn định giữa các version | `memory_scope`, `index_only` |
+| Key trong definition | `snake_case`, ổn định giữa các version | `memory_scope`, `budget_tokens` |
 | Test | `test_<subject>.py`, `<subject>_cases.py` ([test strategy](09-test-strategy.md)) | |
 
 ## 6. CONTRIBUTING cần đổi

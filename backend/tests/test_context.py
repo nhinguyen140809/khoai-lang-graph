@@ -1,0 +1,165 @@
+"""What a model reads is written section by section, each within its budget."""
+
+from __future__ import annotations
+
+import pytest
+
+from khoailanggraph.shared.agents.context import (
+    BuiltContext,
+    ContextBuilder,
+    ContextOverflowError,
+    IndexOverflow,
+    LatestOverflow,
+    Overflow,
+    Part,
+    RefuseOverflow,
+    Section,
+    Stability,
+)
+from khoailanggraph.shared.agents.tokens import TokenEstimator
+from khoailanggraph.shared.types.errors import ErrorCode
+
+# One character is one token, so that a budget can be read off the text.
+ONE_TO_ONE = TokenEstimator(1)
+LATEST = LatestOverflow(lambda count: f"-{count}")
+INDEX = IndexOverflow(lambda parts: ",".join(str(part.key) for part in parts))
+
+
+def _section(
+    *texts: str,
+    budget: int | None = None,
+    overflow: Overflow = LATEST,
+    name: str = "notes",
+    stability: Stability = Stability.STEP,
+) -> Section:
+    parts = [Part(text, key=f"K{number}") for number, text in enumerate(texts, start=1)]
+    return Section(name, stability, parts, budget, overflow)
+
+
+@pytest.mark.parametrize(
+    ("chars_per_token", "text", "tokens"),
+    [(4, "", 0), (4, "abcd", 1), (4, "abcde", 2), (2.5, "abcde", 2), (2.5, "abcdef", 3)],
+)
+def test_the_tokens_of_a_text_are_rounded_up(
+    chars_per_token: float, text: str, tokens: int
+) -> None:
+    assert TokenEstimator(chars_per_token).tokens_in(text) == tokens
+
+
+@pytest.mark.parametrize("chars_per_token", [1, 2.5, 3, 4.3])
+def test_a_text_as_long_as_its_tokens_allow_stays_within_them(chars_per_token: float) -> None:
+    estimator = TokenEstimator(chars_per_token)
+
+    for tokens in range(20):
+        assert estimator.tokens_in("x" * estimator.chars_in(tokens)) <= tokens
+
+
+def test_a_token_holds_some_characters() -> None:
+    with pytest.raises(ValueError, match="more than 0"):
+        TokenEstimator(0)
+
+
+@pytest.mark.parametrize("budget", [None, 7])
+def test_a_section_within_its_budget_is_written_whole(budget: int | None) -> None:
+    built = ContextBuilder(ONE_TO_ONE).build([_section("abc", "def", budget=budget)])
+
+    assert built.texts == {"notes": "abc\ndef"}
+    (record,) = built.records
+    assert (record.source_keys, record.left_out, record.is_cut) == (("K1", "K2"), 0, False)
+    assert record.tokens == built.tokens == 7
+
+
+def test_the_latest_parts_stay_below_a_notice_of_what_is_left_out() -> None:
+    built = ContextBuilder(ONE_TO_ONE).build([_section("aaaa", "bbbb", "cccc", budget=12)])
+
+    assert built.texts["notes"] == "-1\nbbbb\ncccc"
+    (record,) = built.records
+    assert (record.source_keys, record.left_out, record.is_cut) == (("K2", "K3"), 1, False)
+
+
+def test_the_last_part_alone_is_cut_when_it_is_too_long() -> None:
+    built = ContextBuilder(ONE_TO_ONE).build([_section("aa", "bbbbbbbbbb", budget=10)])
+
+    assert built.texts["notes"] == "-1\nbbbb..."
+    (record,) = built.records
+    assert (record.source_keys, record.left_out, record.is_cut) == (("K2",), 1, True)
+
+
+def test_a_single_part_is_cut_without_a_notice() -> None:
+    built = ContextBuilder(ONE_TO_ONE).build([_section("aaaaaaaaaa", budget=8)])
+
+    assert built.texts["notes"] == "aaaaa..."
+
+
+def test_a_list_of_what_there_is_takes_the_place_of_the_parts() -> None:
+    built = ContextBuilder(ONE_TO_ONE).build([_section("aaaa", "bbbb", budget=6, overflow=INDEX)])
+
+    assert built.texts["notes"] == "K1,K2"
+    (record,) = built.records
+    assert (record.source_keys, record.left_out) == ((), 2)
+
+
+@pytest.mark.parametrize(
+    ("overflow", "budget"),
+    [(RefuseOverflow(), 8), (INDEX, 4), (LATEST, 5)],
+    ids=["may not be shortened", "the list is too long", "no room below the notice"],
+)
+def test_a_section_that_cannot_fit_stops_the_step(overflow: Overflow, budget: int) -> None:
+    with pytest.raises(ContextOverflowError, match="'notes' takes about 9 tokens") as raised:
+        ContextBuilder(ONE_TO_ONE).build(
+            [_section("aaaa", "bbbb", budget=budget, overflow=overflow)]
+        )
+
+    assert raised.value.code == ErrorCode.CONTEXT_OVERFLOW
+
+
+@pytest.mark.parametrize("budget", range(6, 40))
+def test_a_shortened_section_never_takes_more_than_its_budget(budget: int) -> None:
+    estimator = TokenEstimator(2.5)
+    texts = ["x" * length for length in (40, 3, 25, 60)]
+
+    built = ContextBuilder(estimator).build([_section(*texts, budget=budget)])
+
+    assert built.tokens <= budget
+
+
+def test_what_changes_less_comes_first_and_the_rest_keeps_its_order() -> None:
+    built = ContextBuilder(ONE_TO_ONE).build(
+        [
+            _section("t", name="turn", stability=Stability.TURN),
+            _section("b", name="second", stability=Stability.STEP),
+            _section("a", name="first", stability=Stability.STEP),
+            _section("s", name="slow", stability=Stability.SLOW),
+            _section("f", name="fixed", stability=Stability.FIXED),
+        ]
+    )
+
+    assert list(built.texts) == ["fixed", "slow", "second", "first", "turn"]
+    assert [record.name for record in built.records] == list(built.texts)
+
+
+def test_two_sections_cannot_share_a_name() -> None:
+    with pytest.raises(ValueError, match="two sections have the name 'notes'"):
+        ContextBuilder(ONE_TO_ONE).build([_section("a"), _section("b")])
+
+
+def _built() -> BuiltContext:
+    return ContextBuilder(ONE_TO_ONE).build(
+        [
+            _section("f", name="fixed", stability=Stability.FIXED),
+            _section("t", name="turn", stability=Stability.TURN),
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    "template",
+    ["{{ fixed }} then {{ turn }}", "{{ fixed }} {{ other }} {{ turn }}", "{{ turn }}", ""],
+)
+def test_a_template_that_keeps_what_changes_less_first_is_accepted(template: str) -> None:
+    _built().check_order(template)
+
+
+def test_a_template_that_places_a_changing_section_first_is_refused() -> None:
+    with pytest.raises(ValueError, match="places 'turn' \\(TURN\\) before 'fixed'"):
+        _built().check_order("{{ turn }} then {{ fixed }}")

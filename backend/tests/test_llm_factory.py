@@ -13,7 +13,7 @@ from khoailanggraph.llm import registry as registry_module
 from khoailanggraph.llm.factory import ModelFactory, ServedModel
 from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
 from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_registry
-from khoailanggraph.settings import LlmSettings, env_value
+from khoailanggraph.settings import LlmSettings, env_value, get_settings
 from support.fake_llm import FakeChatModel
 
 if TYPE_CHECKING:
@@ -197,3 +197,15 @@ def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
     served = ServedModel("openai:m", FakeChatModel(demo=None), OpenAIModelProvider(), profile)
 
     assert ModelClient(served, None, max_attempts=1).options_without_reasoning == options
+
+
+def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:
+    profile = ModelProfile(id="a:own", label="own", context_window=1000, chars_per_token=2)
+    built = ModelRegistry(default_model="a:own", chars_per_token=4, allowlist=[profile])
+
+    assert built.token_estimator("a:own").chars_per_token == 2
+    assert built.token_estimator("a:not-listed").chars_per_token == 4
+
+
+def test_the_models_file_states_the_length_of_a_token() -> None:
+    assert load_registry(get_settings().llm).chars_per_token == 2.5

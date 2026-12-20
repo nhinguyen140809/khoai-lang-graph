@@ -34,7 +34,7 @@
 | TR-1 | Sau một run, nhóm phát triển xem được input, output, model, số token, chi phí và thời gian của mỗi lần gọi model (`nfr:call-records`) | test: run với fake model; `InMemorySpanExporter` có đủ trường cho mọi lần gọi |
 | TR-2 | Xem được mọi tool call: tên, tham số, kết quả, lỗi, thời gian | test như TR-1 |
 | TR-3 | Xem được các lần thử lại và lý do (lỗi parse, lỗi tạm thời của provider) | test: fake model trả JSON hỏng một lần |
-| TR-4 | Xem được context của mỗi lần gọi theo section (`ContextRecord`) và task brief của bước | test |
+| TR-4 | Xem được context của mỗi lần gọi theo section (`SectionRecord`) và task brief của bước | test |
 | TR-5 | Xem được mỗi lần code sửa hoặc bỏ output của model (trong thời gian các hàm sửa còn tồn tại) | test: đếm event `repair` khớp số lần sửa |
 | TR-6 | Trace của một lần gọi vẫn còn khi bước lỗi hoặc bị cancel | test: model ném lỗi ở lần gọi thứ hai; span của lần thứ nhất và thứ hai đều có |
 | TR-7 | Evaluation harness ghi cùng trace mà không cần API, DB server hay dịch vụ ngoài | test: harness ghi trace ra file JSONL |

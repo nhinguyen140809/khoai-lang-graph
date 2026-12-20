@@ -28,46 +28,59 @@
 3. Chỉ thị của bước lấy từ một nguồn có thứ tự ưu tiên rõ (đóng #136).
 4. Dữ liệu đọc tại thời điểm dựng context, không đọc từ bản sao trong state (đóng #139).
 5. Phần đầu của request ổn định để prompt cache có tác dụng với mọi provider (đóng #126).
-6. Mỗi lần dựng context để lại một `ContextRecord` trong trace: phần nào, bao nhiêu token, từ item nào, có bị cắt không.
+6. Mỗi lần dựng context để lại các `SectionRecord` trong trace: phần nào, bao nhiêu token, từ item nào, có bị cắt không.
 
 ## 2. ContextBuilder: phần trừu tượng
 
-Phần này không biết domain (shared code, `shared/agents/context.py`).
+Phần này không biết domain (shared code, `shared/agents/context.py` và `tokens.py`). Phần này đã có code, nhưng chưa role nào dùng; các role chuyển sang ở PR 4.4.
 
 ```python
-class Stability(StrEnum):
-    FIXED = "fixed"        # đổi theo version của prompt và tool
-    SLOW = "slow"          # ít đổi trong một run
-    STEP = "step"          # đổi mỗi bước
-    TURN = "turn"          # đổi mỗi lượt của loop
+class Stability(IntEnum):
+    FIXED = 1              # changes with the version of the prompt and the tools
+    SLOW = 2               # rarely changes in a run
+    STEP = 3               # changes with each step
+    TURN = 4               # changes with each turn of the loop
+
+@dataclass(frozen=True)
+class Part:                # kept or left out as a whole
+    text: str
+    key: str | None
 
 @dataclass(frozen=True)
 class Section:
-    name: str              # tên tag trong prompt, ví dụ "transcripts"
+    name: str              # the tag in the prompt, for example "transcripts"
     stability: Stability
-    render: Callable[[], Rendered]   # Rendered: text + các key nguồn
-    budget_tokens: int | None        # None: không giới hạn (chỉ cho FIXED)
-    overflow: Overflow               # FAIL | TRUNCATE_WITH_NOTICE | INDEX_ONLY
+    parts: Sequence[Part]
+    budget_tokens: int | None        # None: no limit
+    overflow: Overflow               # RefuseOverflow | LatestOverflow | IndexOverflow
+
+class Overflow(Protocol):
+    def fit(self, parts, budget, estimator) -> Fitted | None: ...
 
 @dataclass(frozen=True)
-class ContextRecord:
-    sections: list[SectionRecord]    # name, tokens, source_keys, truncated
-    cache_breakpoints: list[int]     # vị trí trong messages
+class SectionRecord:       # name, stability, tokens, source_keys, left_out, is_cut
+    ...
 
 class ContextBuilder:
-    def build(self, prompt: LoadedPrompt, sections: Sequence[Section]) -> tuple[Messages, ContextRecord]:
-        """Render từng section, đo token, áp overflow, xếp theo stability
-        (FIXED, SLOW, STEP, TURN), đánh dấu cache breakpoint sau FIXED và sau SLOW."""
+    def build(self, sections: Sequence[Section]) -> BuiltContext:
+        """The text of each section by its name, and a record of each."""
+
+class BuiltContext:
+    def check_order(self, template: str) -> None:
+        """ValueError when the template places a section before one that changes less often."""
 ```
 
-- `Overflow.INDEX_ONLY`: khi vượt ngân sách, thay nội dung bằng danh mục (key và tiêu đề) và một dòng hướng dẫn dùng read tool. Đây là restorable compression của [C3]: không mất thông tin, chỉ chuyển sang lấy theo nhu cầu. Chỉ dùng được cho role có read tool.
-- `Overflow.TRUNCATE_WITH_NOTICE`: giữ phần mới nhất, thêm dòng "đã bỏ N mục cũ hơn".
-- `Overflow.FAIL`: bước dừng với lỗi rõ; dùng cho phần không được phép thiếu (ví dụ persona của persona agent).
-- Đếm token: ước lượng bằng số ký tự chia hệ số theo model, hệ số khai báo trong `models.yaml`. Ước lượng này đủ để kiểm soát ngân sách; số chính xác lấy từ usage của provider và được ghi trong trace.
-- `assemble_prompt` hiện có (`agents/prompts.py`) vẫn là nơi điền placeholder; `ContextBuilder` gọi nó sau khi có text của các section. Quy tắc hiện tại (phần System cố định, phần User có tag dữ liệu) được giữ nguyên.
+- Mỗi cách xử lý khi vượt ngân sách là một class (pattern Strategy), nên thêm một cách mới không phải sửa `ContextBuilder`.
+- `IndexOverflow`: khi vượt ngân sách, thay nội dung bằng danh mục (key và tiêu đề) và một dòng hướng dẫn dùng read tool. Đây là restorable compression của [C3]: không mất thông tin, chỉ chuyển sang lấy theo nhu cầu. Chỉ dùng được cho role có read tool.
+- `LatestOverflow`: giữ các phần mới nhất và thêm một dòng báo đã bỏ bao nhiêu phần cũ hơn. Khi phần mới nhất cũng dài hơn ngân sách, phần đó được giữ đoạn đầu.
+- `RefuseOverflow`: bước dừng với mã lỗi `context_overflow`; dùng cho phần không được phép thiếu (ví dụ persona của persona agent). Đây là mặc định. Bước cũng dừng như vậy khi danh mục vẫn dài hơn ngân sách.
+- Câu chữ mà model đọc (dòng báo, danh mục) do bên gọi truyền vào; phần dùng chung không chứa câu chữ nào.
+- Đếm token: ước lượng bằng số ký tự chia `chars_per_token`, khai báo trong `models.yaml` (một giá trị mặc định, và giá trị riêng của từng model khi cần). Giá trị mặc định là 2,5. Số đo trên request thật của baseline ngày 2026-12-21 (model `deepseek-v4.1-flash`, trung vị) là khoảng 4,3 ký tự một token với case tiếng Anh và 3,1 với case tiếng Việt; 34,8% request của case tiếng Việt có dưới 3 ký tự một token, nên giá trị mặc định thấp hơn trung vị. Do đó, ước lượng cao hơn thực tế với tiếng Anh, và một số request tiếng Việt vẫn bị ước lượng thấp. Ước lượng này đủ để kiểm soát ngân sách; số chính xác lấy từ usage của provider và được ghi trong trace.
+- `assemble_prompt` hiện có (`agents/prompts.py`) vẫn là nơi điền placeholder: `BuiltContext.texts` là giá trị của các placeholder. Quy tắc hiện tại (phần System cố định, phần User có tag dữ liệu) được giữ nguyên. Thứ tự của các tag do file prompt quyết định; `BuiltContext.check_order` báo lỗi khi file prompt đặt một section hay đổi trước một section ít đổi hơn, vì khi đó phần đầu của request không được cache.
+- Vị trí đặt cache (mục 5) chưa có trong `BuiltContext`; PR 3.5 thêm phần này cùng với adapter dùng nó.
 - Tên của các mức stability nói về tần suất thay đổi, không gọi tên domain object, vì đây là shared code.
 - Đọc và kiểm tra file prompt (`load_prompt`) là cơ chế, nhưng hiện giữ quy ước của sản phẩm: danh sách heading bắt buộc của phần System và mẫu tên file `<role>.v<n>.md`. Khi phần này chuyển vào `shared/agents/`, các quy ước đó được truyền vào dưới dạng cấu hình từ workflow; việc chuyển chỉ làm khi có caller thứ hai.
-- Phần trừu tượng chỉ nhận `render` của section. Cách hiển thị một entry, một transcript hay một plan cho model thuộc workflow (xem mục 6 và `14-role-spec-as-data.md` mục 5).
+- Phần trừu tượng chỉ nhận `parts` của section. Cách hiển thị một entry, một transcript hay một plan cho model thuộc workflow (xem mục 6 và `14-role-spec-as-data.md` mục 5).
 
 ## 3. Task brief: một nguồn cho chỉ thị của bước
 
@@ -105,7 +118,7 @@ Cách làm này có các tác dụng sau:
 Quy tắc: **context đọc entry qua Entry reader khi dựng, không từ danh sách tham chiếu trong state.**
 
 - State giữ thông tin điều khiển (bước hiện tại, persona đang phỏng vấn theo key, số vòng). Danh sách như `state["personas"]` được thay bằng truy vấn các persona còn hiệu lực (chưa bị supersede hay xóa) của project lúc dựng context.
-- Khi state tham chiếu một item đã bị xóa, builder bỏ qua tham chiếu đó và ghi vào `ContextRecord`, thay vì `read_item` ném `KeyError` làm bước lỗi (#139).
+- Khi state tham chiếu một item đã bị xóa, builder bỏ qua tham chiếu đó và ghi vào `SectionRecord`, thay vì `read_item` ném `KeyError` làm bước lỗi (#139).
 - `_resumed_state` và `_retried_state` không cần gọi lại `_project_refs`, vì state không còn chứa dữ liệu nào cần làm mới.
 - Snapshot dùng cho một bước (cũng là `EntryLookup` của change set, `03-tools-design.md` mục 4.2) đọc một lần ở đầu bước; read tool trong loop đọc snapshot đó cộng thay đổi trong change set, để model thấy nhất quán trong suốt bước.
 
@@ -128,7 +141,7 @@ Theo provider:
 
 | Provider | Cách cache | Việc của harness |
 |---|---|---|
-| Anthropic | chỉ khi request có `cache_control`, đặt ở từng block hoặc một lần ở cấp request (automatic caching); tối đa 4 breakpoint; prefix ngắn hơn 512 đến 4.096 token (tùy model) không được cache và không báo lỗi | model gateway đặt `cache_control` theo `ContextRecord.cache_breakpoints`; đóng #126 |
+| Anthropic | chỉ khi request có `cache_control`, đặt ở từng block hoặc một lần ở cấp request (automatic caching); tối đa 4 breakpoint; prefix ngắn hơn 512 đến 4.096 token (tùy model) không được cache và không báo lỗi | model gateway đặt `cache_control` theo vị trí cache của `BuiltContext`; đóng #126 |
 | OpenAI và gateway tương thích OpenAI | tự động theo prefix khi prefix đủ dài (1.024 token với GPT-5.6 trở đi) | giữ prefix ổn định là đủ; run demo đã có `cache_read_tokens` lớn hơn 0 |
 
 Các quy tắc giữ prefix ổn định (theo [C3]):
@@ -146,22 +159,22 @@ Ngân sách là đề xuất ban đầu, cần chỉnh theo trace của bộ tas
 
 | Role | SLOW | STEP: brief | STEP: dữ liệu làm việc | Ngân sách dữ liệu | Overflow |
 |---|---|---|---|---|---|
-| intent_router | tên project, số item theo kind | message chờ, 8 message gần nhất (giữ `runs.message_history.max_messages`) | index của spec và backlog | 4.000 | INDEX_ONLY bằng cách bỏ index, giữ `entries_search` |
-| planner | không | ý tưởng, chỉ thị | plan hiện tại | 4.000 | FAIL |
-| corpus_builder | plan | chỉ thị | danh sách upload (tên, độ dài) | 2.000 | TRUNCATE |
+| intent_router | tên project, số item theo kind | message chờ, 8 message gần nhất (giữ `runs.message_history.max_messages`) | index của spec và backlog | 4.000 | `IndexOverflow` bằng cách bỏ index, giữ `entries_search` |
+| planner | không | ý tưởng, chỉ thị | plan hiện tại | 4.000 | `RefuseOverflow` |
+| corpus_builder | plan | chỉ thị | danh sách upload (tên, độ dài) | 2.000 | `LatestOverflow` |
 | stakeholder_miner | plan, nhóm đã biết | tài liệu đang xử lý | nội dung tài liệu theo đoạn | 12.000 mỗi đoạn | chia tài liệu thành nhiều đoạn, mỗi đoạn một loop |
-| persona_generator | plan, aspect, face catalog | chỉ thị, số persona | index của observation theo nhóm | 8.000 | INDEX_ONLY |
+| persona_generator | plan, aspect, face catalog | chỉ thị, số persona | index của observation theo nhóm | 8.000 | `IndexOverflow` |
 | interviewer | plan, coverage | chỉ thị (persona cần hỏi), lượt thứ mấy | profile persona, tóm tắt cuộc phỏng vấn, 8 lượt cuối | 6.000 | mục 8 |
-| persona_agent | không | câu hỏi | profile, observation của persona, tóm tắt, 8 lượt cuối | 6.000 | FAIL với profile; TRUNCATE với lượt cũ |
-| analyst | plan topics, index persona | chỉ thị | index transcript (persona, số message, chủ đề), index analysis hiện có | 6.000 | INDEX_ONLY; chi tiết qua `transcript_*`, `entries_read` |
-| requirement_engineer | index analysis | chỉ thị, lỗi validation đang mở | index spec hiện có | 6.000 | INDEX_ONLY |
-| backlog_manager | index spec | chỉ thị | index backlog, danh sách requirement chưa có story | 6.000 | INDEX_ONLY |
-| validator | không | vòng thứ mấy | index spec, backlog, issue mở | 6.000 | INDEX_ONLY |
-| assistant | tên project, số item | message, lịch sử 8 message | không (đọc qua tool) | 3.000 | TRUNCATE |
+| persona_agent | không | câu hỏi | profile, observation của persona, tóm tắt, 8 lượt cuối | 6.000 | `RefuseOverflow` với profile; `LatestOverflow` với lượt cũ |
+| analyst | plan topics, index persona | chỉ thị | index transcript (persona, số message, chủ đề), index analysis hiện có | 6.000 | `IndexOverflow`; chi tiết qua `transcript_*`, `entries_read` |
+| requirement_engineer | index analysis | chỉ thị, lỗi validation đang mở | index spec hiện có | 6.000 | `IndexOverflow` |
+| backlog_manager | index spec | chỉ thị | index backlog, danh sách requirement chưa có story | 6.000 | `IndexOverflow` |
+| validator | không | vòng thứ mấy | index spec, backlog, issue mở | 6.000 | `IndexOverflow` |
+| assistant | tên project, số item | message, lịch sử 8 message | không (đọc qua tool) | 3.000 | `LatestOverflow` |
 
 Ràng buộc của report được giữ: persona agent chỉ nhận persona của chính nó, statement của nhóm stakeholder mà nó thuộc về và cuộc phỏng vấn của chính nó, không nhận message của người dùng hay comment; validator không nhận comment; interviewer chỉ nhận comment được giao. Ràng buộc này được khai báo trong công thức của role và được test kiểm tra (mục 9).
 
-Role giữ kiểu một lần gọi (planner, router) và role chưa chuyển sang loop dùng cùng `ContextBuilder` với overflow `TRUNCATE` hoặc `FAIL`; hành vi giống hiện tại nhưng có ngân sách và có `ContextRecord`.
+Role giữ kiểu một lần gọi (planner, router) và role chưa chuyển sang loop dùng cùng `ContextBuilder` với overflow `LatestOverflow` hoặc `RefuseOverflow`; hành vi giống hiện tại nhưng có ngân sách và có `SectionRecord`.
 
 ## 7. Context trong loop nhiều lượt
 
@@ -190,7 +203,7 @@ Cách này đổi một lần gọi thêm mỗi 8 lượt lấy việc agent kh�
 | Test | Nội dung |
 |---|---|
 | Snapshot của context | với dữ liệu mẫu cố định, messages dựng ra của mỗi role khớp bản đã duyệt; đổi công thức thì cập nhật snapshot trong cùng PR |
-| Ngân sách | dữ liệu lớn hơn ngân sách: overflow đúng kiểu, `ContextRecord.truncated` đúng |
+| Ngân sách | dữ liệu lớn hơn ngân sách: overflow đúng kiểu, `left_out` và `is_cut` của `SectionRecord` đúng |
 | Ràng buộc material | persona agent không có message của người dùng hay comment; validator không có comment |
 | Task brief | review có feedback, sau đó một message: lần chạy sau nhận message, không nhận feedback (#136) |
 | Độ mới | persona thêm và xóa trong lúc review: bước sau thấy danh sách mới, không lỗi (#139) |
@@ -238,20 +251,20 @@ Không lưu "context" thành state để chạy tiếp, vì như vậy lặp l�
 | Cơ chế | Mô tả | Áp dụng ở đây | Trạng thái |
 |---|---|---|---|
 | Clear tool result cũ | Thay nội dung tool result cũ bằng một dòng nhắc đọc lại | Loop của analyst, engineer, corpus builder | Đã có trong mục 7 |
-| Restorable compression | Thay nội dung bằng danh mục và để agent đọc theo nhu cầu | `Overflow.INDEX_ONLY` | Đã có trong mục 2 |
+| Restorable compression | Thay nội dung bằng danh mục và để agent đọc theo nhu cầu | `IndexOverflow` | Đã có trong mục 2 |
 | Truy xuất theo nhu cầu | Không nạp sẵn mọi dữ liệu, mà cung cấp read tool và search | `entries_read`, `entries_search`, `transcript_read` | Đã có trong `03-tools-design.md` |
 | Ghi chú có cấu trúc | Agent ghi chú bằng tool vào một nơi lưu, bước sau đọc lại; tương tự memory tool của Claude API, nhưng lưu trong database | `notes` của `StepResult`: đưa ghi chú của bước trước cùng role vào task brief | Đề xuất mới |
 | Bộ nhớ qua các run | Thông tin giữ giữa các phiên | Entry và quyết định của người dùng đã đóng vai trò này; thêm phần "đã quyết định" vào phần SLOW của context, như `_decisions_of` hiện tại | Một phần đã có (mục 3) |
 | Tách context bằng subagent | Một agent con đọc nhiều, chỉ trả kết quả ngắn | Stakeholder miner với tài liệu dài: mỗi đoạn một loop, chỉ trả observation | Đã có trong mục 6 |
 | Recitation | Nhắc lại mục tiêu và danh sách việc ở cuối context | Bật khi trace cho thấy model quên mục tiêu trong loop dài | Mục 7, chờ số liệu |
 | System message giữa hội thoại | Thêm chỉ dẫn mới vào cuối thay vì sửa system prompt, để giữ cache | Nhắc số lượt còn lại trong loop | Đề xuất mới, chỉ với provider hỗ trợ; provider khác dùng một khối text trong lượt user |
-| Tóm tắt phân tầng | Tóm tắt theo chủ đề, rồi tóm tắt của các tóm tắt | Analyst đọc nhiều transcript: tóm tắt theo persona rồi theo chủ đề của plan | Chờ eval; chỉ khi INDEX_ONLY và read tool không đủ |
+| Tóm tắt phân tầng | Tóm tắt theo chủ đề, rồi tóm tắt của các tóm tắt | Analyst đọc nhiều transcript: tóm tắt theo persona rồi theo chủ đề của plan | Chờ eval; chỉ khi `IndexOverflow` và read tool không đủ |
 
 ## 10. Điểm cần quyết định
 
 - **D-C1. Ngân sách mặc định** ở mục 6: chốt sau khi có trace của bộ task.
 - **D-C2. Tóm tắt phỏng vấn** (mục 8): đã chọn làm, cùng cơ chế của `13-agent-memory.md` (PR 4.9).
 - **D-C3. Bảng `directives` thêm `source` và `consumed_by_step_id`** cần migration; xác nhận không ảnh hưởng API `GET /runs/{run_id}/directives` hiện có (chỉ thêm trường).
-- **D-C4. Hệ số ước lượng token** theo model, hay dùng tokenizer của provider khi có (thêm dependency).
+- **D-C4. Hệ số ước lượng token** theo model, hay dùng tokenizer của provider khi có (thêm dependency). Code đang dùng hệ số theo model (mục 2); nhóm chưa chốt.
 - **D-C5. Compaction cho chat của assistant**: đã chọn làm (`13-agent-memory.md` mục 6.4, PR 4.7).
 - **D-C6. Ghi chú của bước trước trong task brief**: đã chọn làm, thành nhật ký bước (`13-agent-memory.md` mục 4, PR 4.8).

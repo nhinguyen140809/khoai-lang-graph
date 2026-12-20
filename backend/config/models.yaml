@@ -11,6 +11,11 @@ defaults:
   # Agent conversations span dozens of calls; transient 5xx timeouts retry
   # instead of failing the whole run.
   max_retries: 4
+  # The average number of characters in a token, to estimate the size of a request before it is
+  # sent. Measured on real requests: about 4.3 in English. With Vietnamese it is about 3.1, and
+  # below 3 in a third of the requests, so the number is lower. It estimates English too high, and
+  # a few requests with Vietnamese still too low. A model in the list below may state its own.
+  chars_per_token: 2.5
 
 # Models a user may pick (GET /api/v1/models serves this catalog). To add one, write its id, label
 # and capabilities, and either:

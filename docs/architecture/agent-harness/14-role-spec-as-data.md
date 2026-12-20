@@ -84,11 +84,11 @@ Mỗi phần tử của `agent_roles` mở rộng như sau. Tên field là đề
   },
   "material": {
     "sections": [
-      { "source": "plan_topics", "stability": "project", "budget_tokens": 1000, "overflow": "fail" },
-      { "source": "personas_index", "stability": "project", "budget_tokens": 2000, "overflow": "index_only" },
-      { "source": "task_brief", "stability": "step", "budget_tokens": 2000, "overflow": "fail" },
-      { "source": "transcripts_index", "stability": "step", "budget_tokens": 6000, "overflow": "index_only" },
-      { "source": "analysis_index", "stability": "step", "budget_tokens": 4000, "overflow": "index_only" }
+      { "source": "plan_topics", "stability": "project", "budget_tokens": 1000, "overflow": "refuse" },
+      { "source": "personas_index", "stability": "project", "budget_tokens": 2000, "overflow": "index" },
+      { "source": "task_brief", "stability": "step", "budget_tokens": 2000, "overflow": "refuse" },
+      { "source": "transcripts_index", "stability": "step", "budget_tokens": 6000, "overflow": "index" },
+      { "source": "analysis_index", "stability": "step", "budget_tokens": 4000, "overflow": "index" }
     ],
     "comments": "assigned_and_list",
     "deny": []
@@ -134,7 +134,7 @@ Definition chỉ chọn từ những thành phần code đã có; code giữ cá
 |---|---|---|
 | Source của material | `shared/agents/context.py` (phần trừu tượng: `Section`, `Overflow`) và `modules/workflow/` (phần business: đọc plan, đọc transcript qua public interface của module sở hữu dữ liệu, rồi dựng text cho model) | `plan_topics`, `personas_index`, `transcripts_index`, `analysis_index`, `spec_index`, `backlog_index`, `open_issues`, `task_brief`, `journal`, `conversation`, `comments_assigned`, `comments_list` |
 | Tool | `ToolRegistry` | Theo `03-tools-design.md` |
-| Overflow | `shared/agents/context.py` | `fail`, `truncate_with_notice`, `index_only` |
+| Overflow | `shared/agents/context.py` | `refuse`, `latest`, `index` (`RefuseOverflow`, `LatestOverflow`, `IndexOverflow`) |
 | Phạm vi ký ức | `shared/agents/memory.py` | `own`, `inputs`, `run` |
 | Mục bị chặn | module dựng material | `user_messages`, `comments`, `other_interviews`, `journals_of_other_roles` |
 
