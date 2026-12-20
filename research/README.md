@@ -16,11 +16,28 @@ uv run --no-sync python -m khoailanggraph_research.export ../research/experiment
 `human-evaluation/raters/` is sent to the raters. `human-evaluation/private/key.csv` links each
 package code to its method and stays with the team.
 
-Tests, without model calls: `uv run --no-sync pytest -c pyproject.toml --rootdir . ../research/tests`.
+A whole experiment (`experiments/<name>/config.yaml`; recorded runs are skipped, so it resumes):
+
+```sh
+uv run --no-sync python -m khoailanggraph_research.batch ../research/experiments/main --dry-run
+uv run --no-sync python -m khoailanggraph_research.batch ../research/experiments/main --limit 4
+```
+
+Then the judge, the measures and the rater files:
+
+```sh
+uv run --no-sync python -m khoailanggraph_research.judge ../research/experiments/main --model openai:kimi-k3
+uv run --no-sync --with numpy --with scipy --with fastembed \
+  python -m khoailanggraph_research.measures ../research/experiments/main ../research/experiments/variants
+uv run --no-sync python -m khoailanggraph_research.export ../research/experiments/main \
+  --methods khoailanggraph without_grounding zero_shot
+```
+
+Tests, without model calls:
+`uv run --no-sync --with numpy --with scipy pytest -c pyproject.toml --rootdir . ../research/tests`.
 Lint from this folder: `../backend/.venv/bin/ruff check .`
 
-Not built yet: MetaGPT-WritePRD, MARE, QUARE, iReDev, the
-`llm_judge` and the metrics.
+Not built yet: MARE, QUARE and iReDev, debate rounds, and the study of human involvement.
 
 Known limits: the models take no seed; the prices in `config/models.yaml` are not those of the
 gateway, so `cost_usd` is an estimate to be replaced.

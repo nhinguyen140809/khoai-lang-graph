@@ -7,5 +7,7 @@ extend = "../backend/pyproject.toml"
 # Reads the commit of the working tree with a fixed `git` command.
 # A run is described by these arguments.
 "src/khoailanggraph_research/run.py" = ["S603", "S607", "PLR0913"]
+# `statistics` is the module of the measures, not the one of the library.
+"src/khoailanggraph_research/statistics.py" = ["A005"]
 "src/khoailanggraph_research/baselines.py" = ["TC001", "PLR0913", "PLR0917"]
 "src/khoailanggraph_research/runner.py" = ["TC001"]

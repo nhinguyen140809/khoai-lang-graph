@@ -25,7 +25,7 @@ ATTEMPTS = 3
 Priority = Literal["must", "should", "could", "wont"]
 
 
-Written = tuple[list[dict[str, Any]], dict[str, Any]]
+Written = list[dict[str, Any]]
 
 
 class Requirement(BaseModel):
@@ -46,7 +46,7 @@ class Story(BaseModel):
     i_want: str
     so_that: str
     priority: Priority
-    acceptance_criteria: list[str] = Field(description="Each in Given/When/Then form")
+    acceptance_criteria: list[str]
 
 
 class Backlog(BaseModel):
@@ -79,7 +79,7 @@ def ask[T: BaseModel](
     raise AssertionError(msg)
 
 
-def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter) -> Written:
+def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter, extra: dict[str, Any]) -> Written:
     written = ask(
         "zero_shot",
         model,
@@ -90,10 +90,10 @@ def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter) -> Written:
         "one item states one requirement, never a summary of the product or of a whole document.",
         scenario.brief,
     )
-    return written.model_dump()["requirements"], {}
+    return written.model_dump()["requirements"]
 
 
-def _metagpt(scenario: Scenario, model: str, meter: UsageMeter) -> Written:
+def _metagpt(scenario: Scenario, model: str, meter: UsageMeter, extra: dict[str, Any]) -> Written:
     prd = ask(
         "product_manager",
         model,
@@ -102,7 +102,8 @@ def _metagpt(scenario: Scenario, model: str, meter: UsageMeter) -> Written:
         metagpt_prd.SYSTEM,
         metagpt_prd.context(scenario.brief),
     )
-    return metagpt_prd.requirements_of(prd), {"prd": prd.model_dump()}
+    extra["prd"] = prd.model_dump()  # kept even when no requirement can be read from it
+    return metagpt_prd.requirements_of(prd)
 
 
 METHODS = {"zero_shot": _zero_shot, "metagpt_write_prd": _metagpt}
@@ -119,14 +120,15 @@ def run_baseline(
     extra: dict[str, Any] = {}
     error: str | None = None
     try:
-        requirements, extra = METHODS[method](scenario, model, meter)
+        requirements = METHODS[method](scenario, model, meter, extra)
         backlog = ask(
             "shared_backlog",
             model,
             meter,
             Backlog,
             "Write the product backlog of user stories for the requirements. Use only the "
-            "scenario and these requirements. Every requirement is covered by at least one story.",
+            "scenario and these requirements. Every requirement is covered by at least one story, "
+            "and every story has acceptance criteria in the Given/When/Then form.",
             f"{scenario.brief}\n\nRequirements:\n{json.dumps(requirements, ensure_ascii=False)}",
         )
         package = {
