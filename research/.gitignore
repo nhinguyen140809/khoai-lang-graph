@@ -1,0 +1,5 @@
+# Sources of the baselines that are downloaded to read or run them; their licenses are their own.
+external/
+__pycache__/
+# The pilot runs from a working tree that was not committed.
+experiments/pilot/

@@ -1,0 +1,10 @@
+extend = "../backend/pyproject.toml"
+
+[lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]
+# A copy of the sinks of the backend tests, with the signatures of the workflow ports.
+"src/khoailanggraph_research/artifact_store.py" = ["PLR0913"]
+# Reads the commit of the working tree with a fixed `git` command.
+"src/khoailanggraph_research/__main__.py" = ["S603", "S607"]
+"src/khoailanggraph_research/baselines.py" = ["TC001", "PLR0913", "PLR0917"]
+"src/khoailanggraph_research/runner.py" = ["TC001"]
