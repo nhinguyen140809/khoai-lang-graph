@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
@@ -149,7 +149,8 @@ def _told(search: FakeScriptedSearch) -> str:
     messages: list[Any] = []
     chat = Script(AIMessage(content="", tool_calls=[_call("1", query="rooms")]), AIMessage(""))
     run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS), messages)
-    return str(messages[-1].content)
+    (result,) = [message for message in messages if isinstance(message, ToolMessage)]
+    return str(result.content)
 
 
 def test_the_agent_reads_which_sources_did_not_answer() -> None:

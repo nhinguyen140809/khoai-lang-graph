@@ -139,6 +139,7 @@ from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import ModelClient
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
+from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
@@ -727,7 +728,7 @@ def _search_for_corpus(
     idea = str(state["initial_intent"])
     client = context.client_of("corpus_builder")
 
-    def chat_with(tool: type[BaseModel], **options: str) -> page_grading.Chat:
+    def chat_with(tool: type[BaseModel], **options: str) -> Chat:
         return lambda messages: client.turn(messages, [tool], options)
 
     grade_with = chat_with(page_grading.PageLabels, **client.options_without_reasoning)
@@ -741,11 +742,8 @@ def _search_for_corpus(
         on_search=lambda note: context.artifact_sink.add_notes([note]),
         grade=grade,
     )
-    return corpus_search.run_search_loop(
-        chat_with(corpus_search.search_tool(context.limits)),
-        setup,
-        brief,
-    )
+    search_with = chat_with(corpus_search.search_tool(context.limits))
+    return corpus_search.run_search_loop(search_with, setup, brief)
 
 
 @safe_node

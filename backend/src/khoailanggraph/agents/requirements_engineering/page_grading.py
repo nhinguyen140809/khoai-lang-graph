@@ -10,12 +10,11 @@ from __future__ import annotations
 
 import json
 import re
-from collections.abc import Callable
 from enum import StrEnum
 from typing import TYPE_CHECKING, Literal
 
 import structlog
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import Field, ValidationError
 
 from khoailanggraph.agents.requirements_engineering.output_parts import OutputModel
@@ -24,12 +23,12 @@ from khoailanggraph.shared.prompt_files import fill, load_text
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from langchain_core.messages import AIMessage
+
     from khoailanggraph.settings import AgentSettings
+    from khoailanggraph.shared.agents.loop import Chat
 
 logger = structlog.get_logger(__name__)
-
-# Asks a model with a tool for its next message.
-Chat = Callable[[list[BaseMessage]], AIMessage]
 
 
 class Voice(StrEnum):

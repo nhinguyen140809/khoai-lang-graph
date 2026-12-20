@@ -215,8 +215,8 @@ Thiết kế chi tiết ở [tools design](03-tools-design.md) mục 3 và 8, [t
 
 | PR | Nội dung | Đổi hành vi | Xong khi |
 |---|---|---|---|
-| 5.1 AgentLoop | `shared/agents/`: `Tool`, `ToolResult`, `ToolRegistry`, `AgentLoop`, `LoopLimits`, `ModelClient`; `fake_llm` hỗ trợ kịch bản gọi tool | Không | Test unit: tool lỗi quay về model; giới hạn; cancel |
-| 5.2 corpus builder dạng loop | Vòng tìm của corpus builder (`corpus_search.run_search_loop`) chạy trên `AgentLoop`; `web_search` trả `hit_id`; `sources_select` thay cho chọn bằng URL | Có, nhỏ | `smoke`: số tài liệu được chọn không giảm |
+| 5.1 AgentLoop | `shared/agents/`: `Tool`, `ToolError`, `AgentLoop`, `LoopLimits`, `ModelClient`; `fake_llm` hỗ trợ kịch bản gọi tool | Không | Test unit: tool lỗi quay về model; giới hạn; cancel. Đã làm ([tools design](03-tools-design.md) mục 3), gồm cả việc chuyển vòng tìm của corpus builder sang loop này; kịch bản gọi tool nằm trong test của loop |
+| 5.2 corpus builder dạng loop | Vòng tìm của corpus builder (`corpus_search.run_search_loop`) đã chạy trên `AgentLoop` từ PR 5.1; phần còn lại: `web_search` trả `hit_id`; `sources_select` thay cho chọn bằng URL | Có, nhỏ | `smoke`: số tài liệu được chọn không giảm |
 | 5.3 read tool | Operation đọc của Artifacts (list, read, search, trace, coverage, read artifact) trong `features/artifacts/`, bản sync và async; read tool của assistant dùng chúng; `entries_read_artifact` (#137) | Có (#137) | Test của assistant qua; tool mới có test |
 | 5.4 mô tả tool có version | Mô tả tool có version (`tools/<tool>.v<n>.md`) và khai báo tool của role trong definition | Không | Test schema của definition |
 

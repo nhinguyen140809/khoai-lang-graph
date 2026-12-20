@@ -44,7 +44,7 @@ Thứ tự dựa trên hai điều kiện. Trước khi đổi cấu trúc, nhó
 
 ### 3.1 Có cần không
 
-Hệ thống cần dependency injection theo nghĩa sau: class nhận dependency qua constructor dưới dạng interface, không tự tạo và không đọc global. Target design đã có nhiều interface (`ModelClient`, `WorkflowWalker`, `CheckpointStore`, `ToolRegistry`, các port của Artifacts), và mỗi interface có ít nhất hai implementation (thật, in-memory cho test hoặc eval). Nếu không inject, code không thay được implementation thật bằng implementation khác.
+Hệ thống cần dependency injection theo nghĩa sau: class nhận dependency qua constructor dưới dạng interface, không tự tạo và không đọc global. Target design đã có nhiều interface (`ModelClient`, `WorkflowWalker`, `CheckpointStore`, `LoopTool`, các port của Artifacts), và mỗi interface có ít nhất hai implementation (thật, in-memory cho test hoặc eval). Nếu không inject, code không thay được implementation thật bằng implementation khác.
 
 Hiện tại executor tạo một `RunContext` có kiểu cho mỗi run và truyền vào graph qua runtime context của LangGraph (`context_schema`); node nhận `RunContext` làm tham số, không đọc `config["configurable"]`. Trong target design, role nhận interface qua constructor ([target architecture](07-target-architecture.md) mục 12.1) và chỉ `GraphWalker` biết runtime context của LangGraph.
 

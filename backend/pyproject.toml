@@ -349,7 +349,7 @@ forbidden_modules = ["khoailanggraph.llm.factory", "khoailanggraph.llm.providers
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "Only the agents and the model access import LangChain"
+name = "Only the agents, their loop and the model access import LangChain"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["langchain_core"]
@@ -357,6 +357,8 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.agents.** -> langchain_core",
     "khoailanggraph.llm.** -> langchain_core",
+    # The loop speaks in the messages of LangChain, whichever provider answers.
+    "khoailanggraph.shared.agents.loop -> langchain_core",
 ]
 
 [[tool.importlinter.contracts]]
