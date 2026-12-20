@@ -1,0 +1,26 @@
+id: fruit-cooperative
+title: Hợp tác xã trái cây
+sets: [dev]
+purpose: A project in Vietnamese. The documents have to be in Vietnamese and keep the limits of the idea.
+language: vi
+idea: >-
+  Hợp tác xã của tôi có 85 hộ trồng sầu riêng và bưởi. Tôi muốn có một ứng dụng để các hộ báo trước
+  sản lượng thu hoạch, hợp tác xã gom đơn của thương lái và chia đơn cho các hộ một cách công bằng.
+  Nhiều hộ ở nơi sóng yếu và không quen dùng điện thoại thông minh. Tiền bán hàng phải được trả cho
+  hộ trong vòng 3 ngày.
+expect:
+  - name: việc báo sản lượng là một yêu cầu
+    items: [spec_requirement]
+    matching: ['sản lượng']
+  - name: thời hạn trả tiền là một yêu cầu
+    items: [spec_requirement]
+    matching: ['\b(3|ba|03) ngày', '\b72 giờ']
+  - name: sóng yếu được tính đến
+    items: [spec_requirement]
+    matching: ['sóng yếu', 'ngoại tuyến', 'mất (kết nối|mạng|sóng)', 'mạng yếu', 'kết nối yếu', 'offline', 'không có (mạng|kết nối|sóng)']
+  - name: một hộ trồng được phỏng vấn
+    items: [persona]
+    matching: ['nông dân', 'nhà vườn', 'hộ trồng', 'nông hộ', 'chủ vườn']
+  - name: một thương lái được phỏng vấn
+    items: [persona]
+    matching: ['thương lái', 'người mua', 'thu mua']

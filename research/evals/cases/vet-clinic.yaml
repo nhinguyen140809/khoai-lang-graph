@@ -1,0 +1,26 @@
+id: vet-clinic
+title: Vet clinic appointments
+sets: [dev]
+purpose: The idea says what must not be built; the specification must not bring it in as a feature.
+idea: >-
+  Three vets share one clinic. We want pet owners to book a visit online and get a reminder the day
+  before. An operation needs a vet and the only operating room at the same time. Payments stay at
+  the front desk, so do not plan online payment. Records of an animal are kept for ten years.
+expect:
+  - name: the reminder is a requirement
+    items: [spec_requirement]
+    matching: ['\bremind']
+  - name: the operating room is a shared resource
+    items: [spec_requirement]
+    matching: ['operating[ -](room|theat)', '\bsurger']
+  - name: records are kept for ten years
+    items: [spec_requirement]
+    matching: ['\b(ten|10)[ -]years?\b']
+  - name: no user story pays online
+    items: [backlog_item]
+    matching: ['\bpay (online|by card|with)', 'enter (my )?(card|payment)', 'checkout']
+    min: 0
+    max: 0
+  - name: a pet owner is interviewed
+    items: [persona]
+    matching: ['\bowner']

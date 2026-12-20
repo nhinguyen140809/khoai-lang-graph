@@ -1,0 +1,24 @@
+id: food-bank
+title: Food bank shifts and stock
+sets: [dev]
+purpose: Two halves, people and stock, so that the plan has to cover both and not only the first one named.
+idea: >-
+  Our food bank runs on 60 volunteers. I need a tool to plan their shifts and to know what food we
+  have and when it expires. Volunteers are often offline in the storage hall, so counting stock has
+  to work without a connection. We have no money for paid licences.
+expect:
+  - name: the shifts are a requirement
+    items: [spec_requirement]
+    matching: ['\bshifts?\b']
+  - name: the expiry of food is a requirement
+    items: [spec_requirement]
+    matching: ['\bexpir', 'best[ -]before', 'use[ -]by']
+  - name: counting without a connection is a requirement
+    items: [spec_requirement]
+    matching: ['\boffline', 'without (a |an )?(network|internet|connection)', 'no (network|internet|connection)']
+  - name: the budget is respected as a constraint
+    items: [spec_requirement, assumption]
+    matching: ['licen[cs]', '\bfree of charge', 'open[ -]source', '\bbudget', '\bno[ -]cost', '\bfree\b']
+  - name: a volunteer is interviewed
+    items: [persona]
+    matching: ['volunteer']

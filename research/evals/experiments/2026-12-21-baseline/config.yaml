@@ -1,0 +1,30 @@
+question: >-
+  How good is the workflow now, what does a run use, and how much do the repeats of one case differ?
+  Every later change is compared with these scores.
+
+# The sets `dev` and `rework`: 10 cases.
+cases: [dev, rework]
+# Fewer than three repeats say too little about the noise.
+repeats: 3
+concurrency: 2
+max_steps: 120
+run_timeout_minutes: 60
+max_run_cost_usd: 2
+max_total_cost_usd: 40
+
+shared:
+  # Named here, so that a new default of the product does not change the baseline.
+  model: openai:deepseek-v4.1-flash
+  parameters:
+    target_personas_num: 3
+    max_turns: 6
+    max_iterations: 2
+    target_sources_num: 3
+  settings:
+    # No second opinion on the decisions of the gates, as in config/app.yaml. The model is read only
+    # when a variant turns the provider on.
+    DECISION_PROVIDER: "off"
+    DECISION_MODEL: openai:deepseek-v4.1-flash
+
+variants:
+  baseline: {}
