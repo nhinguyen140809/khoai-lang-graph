@@ -109,7 +109,7 @@ This section describes the code as it is. The target structure (modules cut by f
 | `shared/` | Code that knows no business: `types/` (the error of the API and the media types) and `observability/` (the setup of logging) |
 | `settings/` | Application settings, one class per concern |
 
-The evaluation harness (`research/`) is designed in [Experiments](experiments.md) and not built yet; `notebooks/` holds the notebooks of the demonstration and of a benchmark run.
+The [evaluation harness](../../research/evals/README.md) (`research/evals/`) runs the workflow on written cases and compares a change with the baseline; the larger design for the research track is in [Experiments](experiments.md) and not built yet; `notebooks/` holds the notebooks of the demonstration and of a benchmark run.
 
 Reading the diagram: a solid arrow means "may import", and the dashed arrow means `tools/` imports only the port interfaces of `agents/`. `domain/` and `settings/` are imported by almost every module, so their arrows are not drawn; the exact rules are in the next list.
 

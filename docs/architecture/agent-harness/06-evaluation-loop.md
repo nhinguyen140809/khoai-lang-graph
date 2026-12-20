@@ -28,7 +28,7 @@ Các thay đổi harness ở `03-tools-design.md` và `04-context-design.md` (lo
 
 | Điểm trong `experiments.md` | Điều chỉnh |
 |---|---|
-| Runner (mục 5) dựng graph với `InMemorySaver` của LangGraph và lặp `interrupts` | Runner dùng cùng `RunExecution` và `StepExecution` với worker, với các required interface cài đặt in-memory, theo quyết định giữ store riêng (`07-target-architecture.md` mục 6). Như vậy eval chạy đúng code của sản phẩm |
+| Runner (mục 5) dựng graph với `InMemorySaver` của LangGraph và lặp `interrupts` | Bản đã làm gọi ứng dụng qua API trong cùng process, mỗi run một process và một DB SQLite (mục 6). Khi module Execution được tách, runner có thể dùng cùng `RunExecution` và `StepExecution` với worker, với các required interface cài đặt in-memory, theo quyết định giữ store riêng (`07-target-architecture.md` mục 6). Như vậy eval chạy đúng code của sản phẩm |
 | `StepRecorder` là callback | Thay bằng span của OTel ghi ra file JSONL (`05-tracing-design.md` mục 4.1): trace của eval có cùng span với trace gửi tới MLflow |
 | Metric chỉ về kết quả và chi phí | Thêm nhóm metric harness (mục 4.2), tính từ trace |
 | Record của run (`runs.jsonl`) | Thêm đường dẫn file trace và hash của definition, prompt, tool version |
@@ -38,8 +38,8 @@ Các thay đổi harness ở `03-tools-design.md` và `04-context-design.md` (lo
 | Tập | Nội dung | Dùng để |
 |---|---|---|
 | `smoke` | 2 ý tưởng ngắn, review policy `default`, 1 trial | kiểm tra harness chạy được sau mỗi thay đổi lớn; chi phí thấp |
-| `dev` | 8 đến 12 ý tưởng thuộc nhiều domain, có `reference` khi có, 3 trial | đo mỗi thay đổi; dùng để chỉnh prompt |
-| `rework` | 4 ý tưởng với `scripted` decision có feedback và message giữa run | đo vòng sửa, task brief (#136), độ mới dữ liệu (#139), vòng về phỏng vấn (#130) |
+| `dev` | 6 ý tưởng thuộc nhiều domain, một ý tưởng bằng tiếng Việt, 3 trial; kiểm tra bằng danh sách kỳ vọng, chưa có `reference` | đo mỗi thay đổi; dùng để chỉnh prompt |
+| `rework` | 4 ý tưởng với decision có feedback và message gửi sau khi run kết thúc | đo vòng sửa, task brief (#136), độ mới dữ liệu (#139), vòng về phỏng vấn (#130) |
 | `test` | đóng băng, chỉ chạy cho số liệu báo cáo | report |
 | `regression` | các trace của lỗi đã sửa, chuyển thành task có kiểm tra cụ thể | bảo đảm lỗi đã sửa không xuất hiện lại |
 
@@ -91,17 +91,17 @@ Hai loại thay đổi không cần qua quy trình này: sửa lỗi hạ tầng
 
 ## 6. Bản đầu tiên tối thiểu
 
-Mục tiêu là có baseline nhanh, không phải làm đủ `experiments.md` ngay:
+Mục tiêu là có baseline nhanh, không phải làm đủ `experiments.md` ngay. Bản này đã làm ở `research/evals/`; cách dùng và cách thêm case ở [README của harness](../../../research/evals/README.md). Baseline với model thật chưa chạy.
 
 | Phần | Bản tối thiểu |
 |---|---|
-| Runner | script trong `research/` ở gốc repo, chạy `RunWalker` hiện tại trên DB SQLite tạm, mỗi run một file DB; review policy `default` và `scripted` |
+| Runner | Mỗi run là một process mở ứng dụng trên một DB SQLite riêng và gọi API như một người dùng: gửi ý tưởng, trả lời review, gửi message. Case ghi câu trả lời cho review; chỗ case không ghi thì lấy đề xuất mặc định |
 | Trace | File JSONL ghi bằng exporter của OTel, giai đoạn 1 (`05-tracing-design.md` mục 4, 8) |
-| Task | `smoke` và 6 ý tưởng đầu của `dev` |
-| Grader | các grader code ở mục 4.1 và toàn bộ mục 4.2; chưa có LLM judge |
-| Báo cáo | một bảng markdown mỗi experiment: metric theo variant, trung bình và độ lệch chuẩn |
+| Task | 12 case, mỗi case một file YAML: 2 `smoke`, 6 `dev`, 4 `rework` |
+| Grader | Danh sách kỳ vọng của từng case (đếm item hoặc step khớp điều kiện) và metric tính bằng code. Chưa có: LLM judge, kiểm tra trích dẫn đúng nguyên văn, tỷ lệ item vi phạm domain rule, số liệu theo từng role, và các metric cần agent loop (`step_submit`, `stop_reason`) |
+| Báo cáo | một bảng markdown mỗi experiment: metric theo variant, trung bình và độ lệch chuẩn; lệnh `compare` cho biết có nên giữ thay đổi hay không |
 
-Bản này dùng code hiện tại, không đợi tách module. Khi `RunExecution` tách xong, runner chuyển sang dùng nó với adapter in-memory, bỏ SQLite tạm.
+Runner chỉ dùng API, vì vậy việc tách module trong backend không làm hỏng harness. Phần trả lời review và tiếp tục run hiện nằm ở router của API, nên đi qua API cũng là cách đo đúng đường chạy của sản phẩm.
 
 ## 7. Chi phí
 
@@ -111,9 +111,9 @@ Run demo (3 persona, model rẻ) tốn khoảng 0,86 USD (tổng `cost_usd` củ
 - Dùng `--limit 1` của `experiments.md` để ước lượng chi phí trước.
 - Đặt giới hạn `max_total_cost_usd` cho mỗi experiment.
 
-## 8. Điểm cần quyết định
+## 8. Các quyết định
 
-- **D-E1. Ngưỡng chấp nhận** một thay đổi: metric mục tiêu tăng bao nhiêu, metric khác được giảm bao nhiêu, chi phí tăng tối đa bao nhiêu.
-- **D-E2. Bộ ý tưởng của `dev`** và người viết `reference`.
-- **D-E3. Model dùng cho baseline**: model rẻ như run demo hay model sẽ dùng trong đánh giá của report.
-- **D-E4. Nơi lưu kết quả experiment**: trong repo (`research/experiments/`, như `experiments.md`) hay ngoài repo khi file trace lớn.
+- **D-E1. Ngưỡng chấp nhận.** Một khác biệt chỉ được tính khi lớn hơn cả hai giá trị: độ dao động giữa các trial của cùng case nhân với một hệ số, và mức thay đổi nhỏ nhất đáng kể của metric đó. Chi phí được tăng tối đa 20%, thời gian và token tối đa 30%. Một thay đổi được giữ khi metric mục tiêu tốt hơn và không metric nào khác kém đi. Các con số nằm trong `research/evals/thresholds.yaml` và cần xem lại sau baseline đầu tiên.
+- **D-E2. Bộ case.** Nhóm dùng bộ case riêng để cải thiện. Các scenario dùng cho số liệu của report là tập `test`: không dùng chúng để chỉnh prompt, vì số liệu đo trên case đã dùng để chỉnh sẽ cao hơn thực tế. Kỳ vọng của mỗi case chỉ gồm điều mà ý tưởng, decision hoặc message nêu rõ; nhóm cần duyệt lại các kỳ vọng này.
+- **D-E3. Model của baseline.** `openai:deepseek-v4.1-flash`, là model mặc định của sản phẩm. Tên model được ghi trong config của experiment, nên baseline không đổi khi sản phẩm đổi model mặc định.
+- **D-E4. Nơi lưu kết quả.** `scores.json` và `summary.md` được commit. Tài liệu, trace và log của từng run nằm ở máy chạy và không được commit.
