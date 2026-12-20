@@ -15,6 +15,7 @@ once: what it needs it looks at with its tools.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,12 +38,23 @@ class UiCommand(BaseModel):
     label: str | None = None
 
 
+class DecisionKind(StrEnum):
+    """Where a message goes."""
+
+    # It changes the requirements work, so the workflow takes it.
+    WORKFLOW = "workflow"
+    # It is about the app or the project, and is answered.
+    GENERAL = "general"
+    # It asks for something that the app does not do, and is refused with the reason.
+    OUT_OF_SCOPE = "out_of_scope"
+
+
 class AssistantDecision(BaseModel):
     """What the model decides for one message: the workflow, or an answer of the assistant."""
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["workflow", "general", "out_of_scope"]
+    kind: DecisionKind
     text: str = Field(
         default="",
         description=(

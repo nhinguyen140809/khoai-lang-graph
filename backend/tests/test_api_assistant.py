@@ -15,6 +15,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.assistant import DecisionKind
 from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
@@ -203,9 +204,9 @@ async def test_an_answer_without_words_is_asked_for_again(
     )
 
 
-@pytest.mark.parametrize("kind", ["general", "out_of_scope"])
+@pytest.mark.parametrize("kind", [DecisionKind.GENERAL, DecisionKind.OUT_OF_SCOPE])
 async def test_an_answer_that_never_gets_words_has_those_of_the_app_and_starts_no_work(
-    client: AsyncClient, project_and_thread: tuple[str, str], kind: str
+    client: AsyncClient, project_and_thread: tuple[str, str], kind: DecisionKind
 ) -> None:
     _project_id, thread_id = project_and_thread
     with assistant_answers(kind=kind, text=" "):

@@ -33,6 +33,7 @@ from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
     AssistantStep,
+    DecisionKind,
     ToolCall,
     UiCommand,
 )
@@ -238,7 +239,7 @@ _CHECKS: dict[str, Callable[..., Awaitable[bool]]] = {
 
 def _workflow() -> AssistantDecision:
     """The safe answer: a message nothing is certain about enters the workflow and is never lost."""
-    return AssistantDecision(kind="workflow")
+    return AssistantDecision(kind=DecisionKind.WORKFLOW)
 
 
 @dataclass(frozen=True)
@@ -259,13 +260,12 @@ async def _finish(
 ) -> AssistantDecision:
     """The decision as it leaves, one path for each kind.
 
-    Only a message of kind `workflow`, or one that nothing was decided about, enters the workflow.
-    The other two kinds are answered here, with the words of the app when the model gave none. The
-    commands of an answer name records of this project, and a refusal opens nothing."""
-    if decision is None or decision.kind == "workflow":  # noqa: PLR2004 - older than the rule
+    Only `workflow`, or a message that nothing was decided about, enters the workflow. The others
+    are answered here, with the words of the app when the model gave none; refusals open nothing."""
+    if decision is None or decision.kind == DecisionKind.WORKFLOW:
         return _workflow()
     words = decision.text.strip() or FALLBACK_ANSWERS[decision.kind][project.output_language]
-    if decision.kind == "out_of_scope":  # noqa: PLR2004 - older than the rule
+    if decision.kind == DecisionKind.OUT_OF_SCOPE:
         return AssistantDecision(kind=decision.kind, text=words)
     commands = await _kept_commands(session, project, decision)
     return decision.model_copy(update={"text": words, "commands": commands})
