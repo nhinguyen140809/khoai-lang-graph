@@ -62,7 +62,14 @@ class AssistantDecision(BaseModel):
             "`out_of_scope` they give the reason of the refusal. Empty only for `workflow`."
         ),
     )
-    commands: list[UiCommand] = Field(default_factory=list)
+    commands: list[UiCommand] = Field(
+        default_factory=list,
+        description=(
+            "What the client opens after the answer. Required when the user asks to open or to see "
+            "something that exists: the words of `text` open nothing. Empty otherwise, also when "
+            "`text` only offers to open something."
+        ),
+    )
 
 
 # The reads the model may ask for before it answers. Closed, so a name it invents fails here rather
