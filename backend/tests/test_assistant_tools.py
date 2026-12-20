@@ -208,7 +208,7 @@ async def test_read_item_gives_a_long_item_whole_and_names_what_it_leaves_out(
     text = await _tool(session, project, user, "read_item", "REQ-004")
 
     assert "p" * 900 in text, "a field that fits is not cut"
-    assert "b" * 1500 + " …" in text, "a field that is cut says so"
+    assert "b" * 1500 + "..." in text, "a field that is cut says so"
     assert "(not shown, too long: fears)" in text, "a field that is left out is named"
 
 

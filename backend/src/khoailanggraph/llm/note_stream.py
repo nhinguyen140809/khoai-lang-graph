@@ -11,6 +11,8 @@ from __future__ import annotations
 import json
 import re
 
+from khoailanggraph.shared.text import shorten
+
 _NOTES_KEY = re.compile(r'"notes"\s*:\s*\[')
 # The notes are the first field; a key that appears later is a value of something else.
 _SEARCH_LIMIT = 2000
@@ -21,17 +23,9 @@ MAX_NOTES_PER_ANSWER = 5
 NOTE_LENGTH = 160
 
 
-def fit_note(text: str, limit: int = NOTE_LENGTH) -> str:
-    """The note within `limit` characters: cut at the last word that fits and ended with `...`,
-    instead of in the middle of a word."""
-    text = " ".join(text.split())
-    if len(text) <= limit:
-        return text
-    cut = text[: limit - 3]
-    space = cut.rfind(" ")
-    if space > limit // 2:
-        cut = cut[:space]
-    return cut.rstrip(" ,;:-.") + "..."
+def fit_note(text: str) -> str:
+    """The note on one line, shortened when it is too long."""
+    return shorten(text, NOTE_LENGTH)
 
 
 class NoteStream:

@@ -30,6 +30,7 @@ from khoailanggraph.features.artifacts.service import (
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
+from khoailanggraph.shared.text import collapse_whitespace, truncate
 
 from .registry import Tool, ToolContext
 
@@ -77,24 +78,20 @@ def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
         return {}
 
 
-def _cap(text: str, limit: int = ANSWER_LIMIT) -> str:
-    return text if len(text) <= limit else text[:limit].rstrip() + " …"
-
-
 def _one_line(value: Any) -> str:  # noqa: ANN401 - older than the rule
     if isinstance(value, str):
-        return " ".join(value.split())
+        return collapse_whitespace(value)
     return json.dumps(value, ensure_ascii=False)
 
 
 def _fields_of(content: Any) -> list[tuple[str, str]]:  # noqa: ANN401 - older than the rule
     """The fields of one item as named lines, the ones a person reads first at the top."""
     if not isinstance(content, dict):
-        return [("", _cap(_one_line(content), ITEM_FIELD_LIMIT))]
+        return [("", truncate(_one_line(content), ITEM_FIELD_LIMIT))]
     named = [name for name in _TITLE_FIELDS if name in content]
     rest = [name for name in content if name not in named]
     return [
-        (name, f"- {name}: {_cap(_one_line(content[name]), ITEM_FIELD_LIMIT)}")
+        (name, f"- {name}: {truncate(_one_line(content[name]), ITEM_FIELD_LIMIT)}")
         for name in [*named, *rest]
         if content[name] not in (None, "", [], {})
     ]
@@ -187,7 +184,7 @@ async def read_document(ctx: ToolContext, kind: str | None) -> str:
         f"{artifact.review_status}, {len(items)} items listed"
     )
     lines = [f"{item.outline_number} {item.key}: {_title_of(item.content)}" for item in items]
-    return _cap("\n".join([head, *lines]))
+    return truncate("\n".join([head, *lines]), ANSWER_LIMIT)
 
 
 async def _artifacts_of(ctx: ToolContext) -> list[Any]:
@@ -221,7 +218,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
     )
     if failed is not None and failed.error:
         lines.append(f"the step that failed: {failed.node} ({failed.stage}): {failed.error}")
-    return _cap("\n".join(lines))
+    return truncate("\n".join(lines), ANSWER_LIMIT)
 
 
 def _is_open(row: ArtifactItemRow) -> bool:
@@ -256,7 +253,7 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     opened = [row for row in rows if _is_open(row)][:ISSUE_LIMIT]
     if not opened:
         lines.append("nothing is open")
-        return _cap("\n".join(lines))
+        return truncate("\n".join(lines), ANSWER_LIMIT)
     lines.append(f"{len(opened)} open:")
     for row in opened:
         ctx.reads.note_item(row)
@@ -264,7 +261,7 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
         severity = content.get("severity") if isinstance(content, dict) else None
         title = _title_of(content)
         lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
-    return _cap("\n".join(lines))
+    return truncate("\n".join(lines), ANSWER_LIMIT)
 
 
 async def trace_item(ctx: ToolContext, key: str | None) -> str:
@@ -289,7 +286,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         names = f"{left} -{link.link_type}-> {right}"
         quote = link.source_quote or link.target_quote
         lines.append(f"- {names}" + (f' | "{quote[:FIELD_LIMIT]}"' if quote else ""))
-    return _cap("\n".join(lines))
+    return truncate("\n".join(lines), ANSWER_LIMIT)
 
 
 async def stage_info(ctx: ToolContext, key: str | None) -> str:
@@ -309,7 +306,7 @@ async def stage_info(ctx: ToolContext, key: str | None) -> str:
         parts.append(f"stage: {node['stage']}")
     if node.get("agent_role"):
         parts.append(f"agent role: {node['agent_role']}")
-    return _cap("\n".join(parts))
+    return truncate("\n".join(parts), ANSWER_LIMIT)
 
 
 async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
@@ -344,12 +341,13 @@ async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG
         return "This project has no document yet."
     for document in documents[:LIST_LIMIT]:
         ctx.reads.note_artifact(document)
-    return _cap(
+    return truncate(
         "\n".join(
             f"- id {row.id} | {row.kind} | {row.title} | version {row.version} | "
             f"{row.review_status}"
             for row in documents[:LIST_LIMIT]
-        )
+        ),
+        ANSWER_LIMIT,
     )
 
 
@@ -372,7 +370,7 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
         f"documents: {len(documents)}",
     ]
     lines += [f"- {kind}: {int(count)}" for kind, count in counted] or ["nothing written yet"]
-    return _cap("\n".join(lines))
+    return truncate("\n".join(lines), ANSWER_LIMIT)
 
 
 async def search_items(ctx: ToolContext, key: str | None) -> str:
@@ -400,10 +398,11 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
         return f"No item of this project holds '{key.strip()}'."
     for row in found:
         ctx.reads.note_item(row)
-    return _cap(
+    return truncate(
         "\n".join(
             f"- {row.key} ({row.kind}): {_title_of(_loads(row.content_json))}" for row in found
-        )
+        ),
+        ANSWER_LIMIT,
     )
 
 
