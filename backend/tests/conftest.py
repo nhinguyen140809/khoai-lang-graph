@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import tempfile
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import pytest
@@ -18,7 +20,6 @@ from support.snapshots import UPDATE_OPTION
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
-    from pathlib import Path
 
     from fastapi import FastAPI
 
@@ -38,6 +39,11 @@ os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"
 get_settings.cache_clear()
 install_fake_provider()
+# Tests that run at the same time (`-n`) keep their files apart: a temporary folder for each worker.
+if worker := os.environ.get("PYTEST_XDIST_WORKER"):
+    own_folder = Path(tempfile.gettempdir()) / f"khoailang-{worker}"
+    own_folder.mkdir(exist_ok=True)
+    tempfile.tempdir = str(own_folder)
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:
