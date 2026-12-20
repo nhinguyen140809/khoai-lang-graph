@@ -5,7 +5,8 @@ room for questions of the agent. The node before the checkpoint knows what it ju
 writes a `ReviewOutput`: a prompt that fits this case, suggested answers for the options that ask
 for feedback, and a few questions with a default each. `checkpoint_review` turns it into the
 payload of the interrupt, dropping whatever does not hold the rules of a question, and
-`describe_answers` turns the answers back into words for the agents that continue the run.
+`describe_answers` turns the answers back into words for the agents that continue the run, and
+`answered_outcome` records them as the outcome of the checkpoint.
 """
 
 from __future__ import annotations
@@ -13,12 +14,17 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-MAX_QUESTIONS = 3
-MIN_CHOICES = 2
-MAX_CHOICES = 4
+    from khoailanggraph.agents.requirements_engineering.state import CheckpointOutcome
+
+_RULES = workflow_definition.question_rules()
+MAX_QUESTIONS = _RULES["max_questions"]
+MIN_CHOICES = _RULES["min_choices"]
+MAX_CHOICES = _RULES["max_choices"]
 PROMPT_LENGTH = 300
 LABEL_LENGTH = 40
 DESCRIPTION_LENGTH = 120
@@ -163,6 +169,38 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
     if not lines:
         return ""
     return "What the user decided at the review:\n" + "\n".join(lines)
+
+
+def answered_outcome(
+    node: str,
+    option: str,
+    feedback: str | None,
+    questions: Sequence[Mapping[str, Any]],
+    answers: Mapping[str, Any],
+) -> CheckpointOutcome:
+    """The outcome that a checkpoint records once the user answered it: the option, and the words
+    of the user followed by the answers as lines."""
+    decided = describe_answers(questions, answers)
+    return {
+        "node": node,
+        "option": option,
+        "feedback": "\n\n".join(part for part in (feedback or "", decided) if part),
+        "automatic": False,
+    }
+
+
+def unasked_outcome(node: str) -> CheckpointOutcome:
+    """The outcome of a checkpoint that had nothing to ask: its default option, or none for a
+    checkpoint that only asks, taken at once."""
+    options = workflow_definition.nodes()[node].get("options", [])
+    default = next((option for option in options if option.get("is_default")), None)
+    return {
+        "node": node,
+        "option": "" if default is None else str(default["key"]),
+        "feedback": "",
+        "automatic": True,
+        "silent": True,
+    }
 
 
 def _answer_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:

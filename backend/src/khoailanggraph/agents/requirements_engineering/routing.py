@@ -13,6 +13,7 @@ from collections.abc import Callable
 from langgraph.graph import END
 
 from khoailanggraph.agents.requirements_engineering import orchestrator
+from khoailanggraph.agents.requirements_engineering.definition import questions_key
 from khoailanggraph.agents.requirements_engineering.state import REState
 
 
@@ -134,25 +135,34 @@ def route_after_intent_router(state: REState) -> str:
     return target if target in allowed else "analyst"
 
 
-def route_after_planner(state: REState) -> str:
-    """`planner → {checkpoint_plan, corpus_builder}`: a planning round that left questions to ask
-    goes to the checkpoint that asks them, and the planner comes back to write the plan; a round
-    that wrote the plan goes on to the research."""
-    if route_error(state):
-        return route_error(state)
-    waiting = state.get("review_briefs", {}).get("checkpoint_plan", {}).get("questions")
-    return "checkpoint_plan" if waiting else "corpus_builder"
+def _route_after_author(ask_node: str, written: str) -> Callable[[REState], str]:
+    """The route of an agent that asks before it writes: a round that left questions goes to the
+    checkpoint that asks them, and the agent comes back to write; a round that wrote its document
+    goes on to `written`."""
+    brief = questions_key(ask_node)
+
+    def route(state: REState) -> str:
+        if route_error(state):
+            return route_error(state)
+        waiting = state.get("review_briefs", {}).get(brief, {}).get("questions")
+        return ask_node if waiting else written
+
+    return route
 
 
-def route_after_plan(state: REState) -> str:
-    """`checkpoint_plan → planner`: the answers are in the idea, and the plan is written."""
-    if route_error(state):
-        return route_error(state)
-    return "planner"
+def _back_to(author: str) -> Callable[[REState], str]:
+    """The route of a checkpoint that asks before a document is written: after the answers, back
+    to the agent that asked, which writes it with them."""
+
+    def route(state: REState) -> str:
+        return route_error(state) or author
+
+    return route
 
 
 def _route_after_ask(review_node: str) -> Callable[[REState], str]:
-    """The route of an `ask` checkpoint: after the answers, on to the review it precedes."""
+    """The route of an `ask` checkpoint that comes after a document: on to the review it precedes,
+    with the answers for the agents after it."""
 
     def route(state: REState) -> str:
         return route_error(state) or review_node
@@ -160,9 +170,15 @@ def _route_after_ask(review_node: str) -> Callable[[REState], str]:
     return route
 
 
-route_after_ask_personas = _route_after_ask("checkpoint_personas")
+route_after_planner = _route_after_author("checkpoint_plan", "corpus_builder")
+route_after_plan = _back_to("planner")
+route_after_persona_generator = _route_after_author("ask_personas", "checkpoint_personas")
+route_after_ask_personas = _back_to("persona_generator")
+# The questions of the analyst are about what the specification settles, so their answers go on
+# to the requirement engineer and never back to the analyst.
 route_after_ask_analysis = _route_after_ask("checkpoint_analysis")
-route_after_ask_spec = _route_after_ask("checkpoint_spec")
+route_after_requirement_engineer = _route_after_author("ask_spec", "checkpoint_spec")
+route_after_ask_spec = _back_to("requirement_engineer")
 route_after_ask_message = _route_after_ask("intent_router")
 
 

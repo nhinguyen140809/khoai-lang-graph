@@ -8,27 +8,27 @@
     "pending_messages": "intent_router"
   },
   "agent_roles": [
-    { "key": "planner", "label": "Planner", "description": "Turns the intent into an elicitation plan.", "prompt_version": 2 },
-    { "key": "corpus_builder", "label": "Corpus builder", "description": "Chooses the documents that the interviewees are based on.", "prompt_version": 2 },
+    { "key": "planner", "label": "Planner", "description": "Turns the intent into an elicitation plan.", "prompt_version": 3 },
+    { "key": "corpus_builder", "label": "Corpus builder", "description": "Chooses the documents that the interviewees are based on.", "prompt_version": 3 },
     {
       "key": "stakeholder_miner",
       "label": "Stakeholder miner",
       "description": "Finds what each kind of stakeholder cares about in those documents.",
-      "prompt_version": 3
+      "prompt_version": 4
     },
     {
       "key": "persona_generator",
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
-      "prompt_version": 4
+      "prompt_version": 5
     },
-    { "key": "interviewer", "label": "Interviewer", "description": "Asks interview questions.", "prompt_version": 2 },
-    { "key": "persona_agent", "label": "Interviewee", "description": "Answers as one persona.", "prompt_version": 2 },
-    { "key": "analyst", "label": "Analyst", "description": "Extracts and analyzes requirements.", "prompt_version": 2 },
-    { "key": "requirement_engineer", "label": "Requirement engineer", "description": "Writes the requirement specification.", "prompt_version": 2 },
-    { "key": "backlog_manager", "label": "Backlog manager", "description": "Writes the product backlog.", "prompt_version": 2 },
-    { "key": "validator", "label": "Validator", "description": "Checks the outputs and reports issues.", "prompt_version": 2 },
-    { "key": "intent_router", "label": "Request coordinator", "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.", "prompt_version": 2 }
+    { "key": "interviewer", "label": "Interviewer", "description": "Asks interview questions.", "prompt_version": 3 },
+    { "key": "persona_agent", "label": "Interviewee", "description": "Answers as one persona.", "prompt_version": 3 },
+    { "key": "analyst", "label": "Analyst", "description": "Extracts and analyzes requirements.", "prompt_version": 3 },
+    { "key": "requirement_engineer", "label": "Requirement engineer", "description": "Writes the requirement specification.", "prompt_version": 3 },
+    { "key": "backlog_manager", "label": "Backlog manager", "description": "Writes the product backlog.", "prompt_version": 3 },
+    { "key": "validator", "label": "Validator", "description": "Checks the outputs and reports issues.", "prompt_version": 3 },
+    { "key": "intent_router", "label": "Request coordinator", "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.", "prompt_version": 3 }
   ],
   "stages": [
     {
@@ -304,7 +304,7 @@
       "label": "ask_spec",
       "title": "Questions about the specification",
       "stage": "specification_review",
-      "prompt": "A few questions about the specification, before the backlog is written from it. Answer what you can; any of them may be left blank.",
+      "prompt": "A few questions, so that the specification settles what only you can decide before I write it. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
       "allow_edits": false,
       "asks_before": "checkpoint_spec",
@@ -366,8 +366,9 @@
     { "source": "planner", "target": "corpus_builder", "label": "plan written", "conditional": true, "option": null },
     { "source": "corpus_builder", "target": "stakeholder_miner", "label": null, "conditional": false, "option": null },
     { "source": "stakeholder_miner", "target": "persona_generator", "label": null, "conditional": false, "option": null },
-    { "source": "persona_generator", "target": "ask_personas", "label": null, "conditional": false, "option": null },
-    { "source": "ask_personas", "target": "checkpoint_personas", "label": null, "conditional": false, "option": null },
+    { "source": "persona_generator", "target": "ask_personas", "label": "questions", "conditional": true, "option": null },
+    { "source": "persona_generator", "target": "checkpoint_personas", "label": "personas written", "conditional": true, "option": null },
+    { "source": "ask_personas", "target": "persona_generator", "label": null, "conditional": false, "option": null },
     { "source": "checkpoint_personas", "target": "interviewer", "label": "approve / modify", "conditional": true, "option": "approve" },
     { "source": "checkpoint_personas", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
     { "source": "interviewer", "target": "persona_agent", "label": "question", "conditional": true, "option": null },
@@ -381,8 +382,9 @@
     { "source": "checkpoint_analysis", "target": "analyst", "label": "reject + re-analyse", "conditional": true, "option": "reject_reanalyse" },
     { "source": "checkpoint_analysis", "target": "rework_elicitation", "label": "reject + re-interview", "conditional": true, "option": "reject_reinterview" },
     { "source": "checkpoint_analysis", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
-    { "source": "requirement_engineer", "target": "ask_spec", "label": null, "conditional": false, "option": null },
-    { "source": "ask_spec", "target": "checkpoint_spec", "label": null, "conditional": false, "option": null },
+    { "source": "requirement_engineer", "target": "ask_spec", "label": "questions", "conditional": true, "option": null },
+    { "source": "requirement_engineer", "target": "checkpoint_spec", "label": "specification written", "conditional": true, "option": null },
+    { "source": "ask_spec", "target": "requirement_engineer", "label": null, "conditional": false, "option": null },
     { "source": "checkpoint_spec", "target": "backlog_manager", "label": "OK", "conditional": true, "option": "ok" },
     { "source": "checkpoint_spec", "target": "requirement_engineer", "label": "not OK", "conditional": true, "option": "not_ok" },
     { "source": "checkpoint_spec", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
@@ -1003,6 +1005,7 @@
       ]
     }
   ],
+  "question_rules": { "max_questions": 3, "min_choices": 2, "max_choices": 4 },
   "persona_aspects": [
     { "key": "domain_expertise", "title": "Knowledge of the subject", "description": "How well the person knows the subject that the product is about.", "low": "Knows little about it", "high": "Is an expert in it" },
     { "key": "usage_frequency", "title": "Frequency of use", "description": "How often the person would use the product.", "low": "Rarely, a few times a year", "high": "Every day" },

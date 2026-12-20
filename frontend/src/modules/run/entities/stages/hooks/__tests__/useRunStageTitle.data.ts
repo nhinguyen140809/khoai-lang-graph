@@ -1,3 +1,5 @@
+import { workflowRefFixture } from '@/mocks/workflow/workflow.fixtures'
+
 import type { RunStatus } from '../../../status/run-status.types'
 
 function runAt(status: RunStatus, stage: string) {
@@ -5,7 +7,7 @@ function runAt(status: RunStatus, stage: string) {
     id: 'r1',
     status,
     workflow_name: 'requirements_engineering',
-    workflow_version: 2,
+    workflow_version: workflowRefFixture.version,
     current_stage: stage,
   }
 }

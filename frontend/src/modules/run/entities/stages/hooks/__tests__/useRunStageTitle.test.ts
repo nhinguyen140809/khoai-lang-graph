@@ -1,6 +1,7 @@
 import { waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import { workflowRefFixture } from '@/mocks/workflow/workflow.fixtures'
 import { sleep } from '@/shared/lib/scheduling'
 import { renderHookWithProviders } from '@/test/render'
 
@@ -28,7 +29,7 @@ describe('useRunStageTitle', () => {
         id: 'r1',
         status: 'running',
         workflow_name: 'requirements_engineering',
-        workflow_version: 2,
+        workflow_version: workflowRefFixture.version,
         current_stage: 'analysis',
       }),
     )

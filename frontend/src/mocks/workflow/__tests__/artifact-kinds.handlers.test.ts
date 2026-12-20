@@ -5,6 +5,7 @@ import { HttpHeader } from '@/shared/api/http'
 import { callApi, openPage } from '@/test/msw'
 import { itRejectsRequests } from '@/test/suites'
 
+import { workflowRefFixture } from '../workflow.fixtures'
 import { schemaRejectedCases } from './artifact-kinds.handlers.data'
 
 describe('the artifact kind handlers', () => {
@@ -31,10 +32,10 @@ describe('the artifact kind handlers', () => {
   it('serve the kinds of the one workflow version', async () => {
     const answer = await callApi({
       method: 'GET',
-      path: `${apiEndpoints.artifactKinds.path()}?workflow_version=2`,
+      path: `${apiEndpoints.artifactKinds.path()}?workflow_version=${String(workflowRefFixture.version)}`,
     })
 
-    expect(answer.body).toMatchObject({ workflow_version: 2 })
+    expect(answer.body).toMatchObject({ workflow_version: workflowRefFixture.version })
   })
 
   it('let a content schema be kept for ever, and the kinds of the current version not', async () => {

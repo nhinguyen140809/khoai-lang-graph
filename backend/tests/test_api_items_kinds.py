@@ -11,6 +11,7 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.schemas import encode_cursor
 from khoailanggraph.features.runs.models import DirectiveRow
 from khoailanggraph.main import create_app
@@ -334,7 +335,7 @@ async def test_artifact_kinds_full_contract(client: AsyncClient) -> None:
 
     body = response.json()
     assert response.status_code == 200
-    assert body["workflow_version"] == 2
+    assert body["workflow_version"] == wf.WORKFLOW_VERSION
     kinds = [k["kind"] for k in body["artifact_kinds"]]
     assert "elicitation_plan" in kinds
     assert "research_corpus" in kinds
@@ -788,7 +789,7 @@ async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncCli
     assert response.status_code == 200
     assert set(body) == {"run_id", "step_id", "workflow_version", "values"}
     assert body["run_id"] == run_id
-    assert body["workflow_version"] == 2
+    assert body["workflow_version"] == wf.WORKFLOW_VERSION
     values = body["values"]
     assert values["current_stage"] == "done"
     assert len(values["personas"]) == 3

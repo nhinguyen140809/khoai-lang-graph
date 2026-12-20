@@ -2,6 +2,7 @@ import { waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
 import { runIds } from '@/mocks/shared/db'
+import { workflowRefFixture } from '@/mocks/workflow/workflow.fixtures'
 import { renderHookWithProviders } from '@/test/render'
 
 import { useRunActs } from '../useRunActs'
@@ -13,7 +14,7 @@ describe('useRunActs', () => {
         id: runIds.mentorMain3,
         status: 'running',
         workflow_name: 'requirements_engineering',
-        workflow_version: 2,
+        workflow_version: workflowRefFixture.version,
         current_stage: 'interviewing',
       }),
     )

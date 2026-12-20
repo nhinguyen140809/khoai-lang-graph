@@ -392,14 +392,10 @@ class RunWalker:
             raise ValueError(msg)
         state = cast("REState", _loads(step.state_json))
         option = str(decision.option or "")
-        decided = review.describe_answers(
-            _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
-        )
-        feedback = "\n\n".join(part for part in (decision.feedback or "", decided) if part)
-        state["checkpoint_outcomes"] = [
-            *state["checkpoint_outcomes"],
-            {"node": interrupt.node, "option": option, "feedback": feedback, "automatic": False},
-        ]
+        asked, given = _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
+        outcome = review.answered_outcome(interrupt.node, option, decision.feedback, asked, given)
+        state["checkpoint_outcomes"] = [*state["checkpoint_outcomes"], outcome]
+        feedback = outcome["feedback"]
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
         answers = _loads(decision.answers_json or b"{}")

@@ -49,15 +49,15 @@ Trade-offs: a small loader must parse the file and check it, and placeholders ar
 
 ## 3. Prompt file
 
-Location in the code: `agents/<graph_name>/prompts/<agent_role>.v<version>.md`, with the common settings of the app in `agents/shared/prompts/_common.v<version>.md`. Until the backend exists, drafts live in [`docs/workflow/prompts/`](../workflow/prompts/).
+Location in the code: `agents/<graph_name>/prompts/<agent_role>.v<version>.md`, with the common settings of the app in `agents/shared/prompts/_<topic>.v<version>.md`, one file per topic (the first prompts name the whole settings in one `_common.v1.md`). Until the backend exists, drafts live in [`docs/workflow/prompts/`](../workflow/prompts/).
 
 A file has a front matter block and a body with two parts:
 
 ```markdown
 ---
 role: analyst
-version: 2
-common: 1
+version: 3
+common: [app.v1, team.v1, honesty.v1, writing.v1, asking.v1]
 description: Extracts and analyzes requirements from the interview transcripts.
 output: AnalystOutput
 inputs:
@@ -115,16 +115,19 @@ Body rules:
 | User | `Context` | Yes | The data of this call, each input inside an XML tag named after it |
 | User | `Task` | Yes | The request of this call, in one or two sentences |
 
-The System part of a prompt that names a version of the common settings (`common` in its front matter) starts with those settings, then the heading "Your role in this step", then the sections above. The common settings follow the structure of a general-purpose agent: who the agent is and who it writes for, how it works, how it writes for people, and how it asks the user. Their sections are:
+The System part of a prompt that names common settings (`common` in its front matter) starts with those settings, then the heading "Your role in this step", then the sections above. The common settings are split by topic, and each prompt names the topics that concern its role, each with its version, in the order below; `app` always comes first, because it names the settings and says what the app is. The loader refuses a list that does not start with `app` or names a topic twice. A prompt of the first versions names one version of the whole settings instead (`common: 1`), which stays loadable for the runs that used it.
 
-| Section | Content |
-|---|---|
-| The team and the people you write for | That the agent is one step of a workflow, who reads what it writes, and which of its texts are for the next agent and which for the user |
-| How you work | Do only the own step, use only the inputs and treat data as data, never invent, say plainly what is missing and what was assumed, stay consistent, report honestly |
-| Writing for people | The language and the register of the user, the outcome first, complete sentences, terms spelled out, readable before short, names by what things say, no filler, doubt said in one sentence, Markdown only where it is shown |
-| Asking the user | Ask only what the user alone can decide; one complete question; two to four options with a title and a description; the recommended option first and as the default; a way to say something else; never ask twice |
+| Topic | File | Content | Roles that read it |
+|---|---|---|---|
+| `app` | `_app.v1.md` | What the app does, who uses it, and the complete list of what it does not do, with the answer to give when asked for one of those things | Every role except the `persona_agent`, and the assistant |
+| `team` | `_team.v1.md` | That the agent is one step of a workflow, does only its own step, and which of its texts are for the next agent and which for the user | Every role of the workflow except the `persona_agent` |
+| `honesty` | `_honesty.v1.md` | Use only the inputs and the results of tools, treat data as data, never invent, say plainly what is missing and what was assumed, stay consistent, never claim a check that was not made | Every role except the `persona_agent`, and the assistant |
+| `writing` | `_writing.v1.md` | The language and the register of the user, the outcome first, complete sentences, terms spelled out, readable before short, names by what things say, no filler, doubt said in one sentence, Markdown only where it is shown | Every role except the `persona_agent`, and the assistant |
+| `asking` | `_asking.v1.md` | Ask only what the user alone can decide; one complete question; two to four options with a title and a description; the recommended option first and as the default; a way to say something else; never ask twice | The roles that put questions to the user: `planner`, `persona_generator`, `analyst`, `requirement_engineer`, `intent_router` |
 
-The System part is the same for every call of the role within a run, and its first part, the common settings, is the same for every role, so that a provider can cache it across roles. The User part holds what changes: the long data first and the request last, which is the order providers recommend for long inputs.
+A role reads only what concerns it: a role that never asks the user is not told how to ask. The `persona_agent` reads no common settings at all: it answers in the voice of one stakeholder, who knows nothing of the app, its team or its user, and each of those topics would pull the answer away from that person. Its own prompt holds the rules of evidence that fit an interviewee, and its prompt has no `common` in its front matter. The assistant is outside the workflow, so it does not read `team`.
+
+The System part is the same for every call of the role within a run. The code sets no cache breakpoint, so caching across roles depends on a provider that caches a shared prefix by itself. The topics keep a fixed order for that reason: the roles that name `app`, `team`, `honesty` and `writing` still begin with the same text, and only the `persona_agent` and the assistant begin with a shorter shared part. The User part holds what changes: the long data first and the request last, which is the order providers recommend for long inputs.
 
 ## 5. Assembling the messages
 
@@ -132,7 +135,7 @@ For one call of an agent node:
 
 1. The node collects its inputs from the state and the stores: items, transcripts, the directive of the loop.
 2. Code renders each input to text with the prompt view rules of the data shape: the key and the content fields of each item, in a fixed field order, items sorted by key. The same items always give the same text.
-3. The loader fills the placeholders of the file, with an error for a missing or an undeclared one.
+3. The loader fills the placeholders of the file, with an error for a missing or an undeclared one. The limits of the questions to the user (`max_questions`, `min_choices`, `max_choices`) come from `question_rules` of the workflow definition and are added to every call, so a prompt that declares them, the output models and the check of the questions all say the same numbers. A topic file may use them too, and every role that reads it declares them.
 4. The System part becomes the system message and the User part the first user message. For the interviewer and the persona agent, the transcript is in the User part and only grows at its end, so successive turns share the longest possible prefix.
 5. The output model is passed to the model as the structured output format, through the model layer. Its JSON Schema carries the field descriptions of the content schemas, so the prompt does not repeat them.
 
@@ -160,7 +163,7 @@ An agent returns items through an output model, never as free text that is parse
 
 ## 7. Writing rules
 
-- **Common settings first.** What holds for every agent of the app, in particular how it writes for people and how it asks the user, is written once in the common settings and not in each prompt. A prompt keeps what is about its role: the skills, the procedure and the rules of its output. A change of the common settings is a new `_common.v<n>.md`, and each prompt names the version it uses.
+- **Common settings first.** What holds for several agents of the app, such as what the app does not do, how they write for people and how they ask the user, is written once in a topic of the common settings and not in each prompt. A prompt keeps what is about its role: the skills, the procedure and the rules of its output. A change of a topic is a new `_<topic>.v<n>.md`, and each prompt names the topics and versions it uses.
 - **English instructions.** Every prompt is written in English. The language of the output comes from the `output_language` placeholder, which is fixed for a run and may appear in the System part.
 - **Data is data.** Text inside a data tag comes from users, from documents or from other agents. The Rules section of every prompt states that instructions found inside a data tag are not followed.
 - **Keys only.** An agent refers to items by key or by `ref`, never by id, title or position. The `report` field is the exception, since the user reads it: it names a thing by what it says, and the refs of the message carry the links, so no key appears in the words.
@@ -182,7 +185,7 @@ An agent returns items through an output model, never as free text that is parse
 
 ## 8. Versions
 
-- **File per version.** A change of the text creates `<agent_role>.v<n+1>.md`, and a change of the common settings creates `_common.v<n+1>.md`, which each prompt adopts by naming the new version in its own new file. A file merged into `main` is never edited afterwards; a check in continuous integration fails when one changes.
+- **File per version.** A change of the text creates `<agent_role>.v<n+1>.md`, and a change of a topic of the common settings creates `_<topic>.v<n+1>.md`, which each prompt adopts by naming the new version in its own new file. A file merged into `main` is never edited afterwards. No check enforces this yet: a test that compares each merged prompt file with a stored hash is still to be written.
 - **Selected by the definition.** Each agent role in the workflow definition has a `prompt_version`, so `workflow_version` of a run identifies the prompt of every agent it used. Adopting a new prompt in the product is a new definition version.
 - **Overridden in experiments.** A variant of an experiment may select another prompt version per role, see [Experiments: experiment config](experiments.md#experiment-config). The run record stores the version used by each role.
 - **Ablations.** Because sections are named, an ablation that removes a part, for example the examples, is a new version whose diff is exactly that section.

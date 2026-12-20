@@ -241,12 +241,12 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
     assert analysis["review_status"] in {"approved"}
     assert spec["review_status"] == "approved"
     outcomes = final["checkpoint_outcomes"]
+    # The agents that ask before they write do not ask when their checkpoint is off, so the run
+    # never walks `checkpoint_plan`, `ask_personas` or `ask_spec`.
     assert {outcome["node"] for outcome in outcomes} == {
-        "ask_personas",
         "checkpoint_personas",
         "ask_analysis",
         "checkpoint_analysis",
-        "ask_spec",
         "checkpoint_spec",
     }
     assert all(outcome["option"] in {"", "approve", "accept", "ok"} for outcome in outcomes)
@@ -326,7 +326,7 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
 
     The research chain is plain edges, so a failing node's successors would
     run anyway and their own surface error would overwrite the root cause's;
-    the `_stop_prior_failure` guard keeps the kept error on the first failing
+    the `stop_prior_failure` guard keeps the kept error on the first failing
     node. Each variant of the demo dataset lies in one place and the run must
     fail on exactly that node's gate message.
     """
@@ -943,7 +943,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
         )
     reset_model_cache()
 
-    budget = nodes._run_config(state).parameters.max_turns
+    budget = nodes.run_config_of(state).parameters.max_turns
     assert seen
     assert all(f"<max_turns>\n{budget}\n</max_turns>" in user for user in seen)
     assert "<limit_reached>\nno\n" in seen[0]

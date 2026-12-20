@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 
 import { buildRun } from '@/mocks/runs/fixtures/runs.fixtures'
 import { projectIds, runIds, threadIds } from '@/mocks/shared/db'
+import { workflowRefFixture } from '@/mocks/workflow/workflow.fixtures'
 import type { RunStatus } from '@/modules/run/entities'
 import { renderWithProviders } from '@/test/render'
 import { expectNoRole } from '@/test/steps'
@@ -39,7 +40,7 @@ describe('RunStatusLine', () => {
       number: 1,
       status: 'running',
       current_stage: 'interviewing',
-      workflow_version: 2,
+      workflow_version: workflowRefFixture.version,
     })
     const { container } = renderWithProviders(<RunStatusLine run={run} />)
 
