@@ -30,7 +30,6 @@ from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
@@ -38,9 +37,9 @@ from khoailanggraph.agents.requirements_engineering import review, routing
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
+from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.domain.statuses import (
-    UNFINISHED_RUN_STATUSES,
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
@@ -1011,52 +1010,44 @@ class RunWalker:
 
         A request may have started a run of the thread meanwhile, and the database refuses a second
         unfinished run of the workflow: the messages then wait for that run, as they would have
-        if they had come after it. A run that took the number is written again with the next one.
+        if they had come after it. They also stay pending when the new run gets no number.
         """
         waiting = self._pending_messages()
         if not waiting:
             return None
-        for _attempt in range(service.RUN_NUMBER_ATTEMPTS):
-            top = self.session.scalar(
-                select(func.max(RunRow.number)).where(RunRow.thread_id == self.thread.id)
-            )
-            run = RunRow(
-                id=new_id(),
-                thread_id=self.thread.id,
-                project_id=self.project.id,
-                number=int(top or 0) + 1,
-                started_by=self.run.started_by,
-                workflow_name=self.run.workflow_name,
-                workflow_version=self.run.workflow_version,
-                status=RunStatus.QUEUED,
-                current_stage="intent_routing",
-                run_config_json=self.run.run_config_json,
-                input_json=_dumps(
-                    run_config_rules.choices_input(run_config_rules.choices_of(self.run.input_json))
+        try:
+            run = service.create_run_sync(
+                self.session,
+                self.thread.id,
+                lambda number: RunRow(
+                    id=new_id(),
+                    thread_id=self.thread.id,
+                    project_id=self.project.id,
+                    number=number,
+                    started_by=self.run.started_by,
+                    workflow_name=self.run.workflow_name,
+                    workflow_version=self.run.workflow_version,
+                    status=RunStatus.QUEUED,
+                    current_stage="intent_routing",
+                    run_config_json=self.run.run_config_json,
+                    input_json=_dumps(
+                        run_config_rules.choices_input(
+                            run_config_rules.choices_of(self.run.input_json)
+                        )
+                    ),
+                    usage_json=_dumps(zero_usage()),
                 ),
-                usage_json=_dumps(zero_usage()),
             )
-            try:
-                with self.session.begin_nested():
-                    self.session.add(run)
-            except IntegrityError:
-                existing = self.session.scalar(
-                    select(RunRow).where(
-                        RunRow.thread_id == self.thread.id,
-                        RunRow.workflow_name == self.run.workflow_name,
-                        RunRow.status.in_(UNFINISHED_RUN_STATUSES),
-                    )
-                )
-                if existing is not None:
-                    for message in waiting:
-                        message.run_id = existing.id
-                    return None
-                continue
+        except service.RunConflictError as conflict:
             for message in waiting:
-                message.delivery = MessageDelivery.STARTED_RUN
-                message.run_id = run.id
-            return run.id
-        return None
+                message.run_id = conflict.existing.id
+            return None
+        except NotNumberedError:
+            return None
+        for message in waiting:
+            message.delivery = MessageDelivery.STARTED_RUN
+            message.run_id = run.id
+        return run.id
 
 
 def run_job(
