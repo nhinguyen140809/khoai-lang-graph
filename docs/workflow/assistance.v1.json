@@ -224,7 +224,7 @@
       ]
     },
     {
-      "key": "stage_info",
+      "key": "step_info",
       "title": "Look up a step",
       "description": "Reads what a step of the requirements workflow does, from its definition.",
       "uses": {

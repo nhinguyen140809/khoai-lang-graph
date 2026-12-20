@@ -285,23 +285,23 @@ async def test_latest_run_explains_the_failure(
     assert "timed out" in text
 
 
-async def test_stage_info_reads_the_definition(
+async def test_step_info_reads_the_definition(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
 
-    text = await _tool(session, project, user, "stage_info", "analyst")
+    text = await _tool(session, project, user, "step_info", "analyst")
 
     assert "analyst" in text
     assert "agent role" in text
 
 
-async def test_stage_info_without_a_step_lists_them(
+async def test_step_info_without_a_step_lists_them(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
 
-    text = await _tool(session, project, user, "stage_info")
+    text = await _tool(session, project, user, "step_info")
 
     assert "planner" in text
     assert "backlog_manager" in text

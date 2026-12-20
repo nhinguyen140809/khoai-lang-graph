@@ -105,7 +105,7 @@ read_guide:
     cannot do yet. Use it when the message asks how to do something in the app, where to find
     something, or why an action is not available. It knows nothing about this project: add
     `latest_run` when the answer depends on where the work stands.
-stage_info:
+step_info:
   arg: the step name, such as analyst; empty lists every step
   description: >-
     Describes one step of the workflow from its definition: its label, its purpose, its stage and

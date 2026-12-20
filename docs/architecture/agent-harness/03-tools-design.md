@@ -314,7 +314,7 @@ Thứ tự triển khai theo cột cuối: role có output lớn và nhiều hà
 | persona_agent | một lượt mỗi node | `entries_read` giới hạn ở observation của persona đó, `interview_answer` | nhận kiến thức trong prompt | 8 |
 | planner | một lần gọi | không thêm | | giữ |
 | intent_router | một lần gọi | `entries_search` (tùy chọn), `route_to` | | giữ, đo sau |
-| assistant | loop (đã có) | `entries_*` dùng chung, `runs_latest`, `runs_settings`, `budget_left`, `stage_info` | read tool riêng trong `features/assistant/tools/reads.py` | cùng lúc với bước 1 |
+| assistant | loop (đã có) | `entries_*` dùng chung, `runs_latest`, `runs_settings`, `budget_left`, `step_info` | read tool riêng trong `features/assistant/tools/reads.py` | cùng lúc với bước 1 |
 
 "Giữ" nghĩa là role tiếp tục gọi model một lần. Context và output của các role này nhỏ (planner và router nhận dưới 3.000 token input trên run demo), nên chuyển sang loop không có lợi rõ ràng.
 
@@ -340,7 +340,7 @@ Hiện có 14 read tool trong `features/assistant/tools/`, chạy async trên `A
 
 1. Truy vấn đọc entry chuyển về `application` của Artifacts thành các operation đọc (list, read by key, search, trace, coverage, read artifact content). Đây là phần dùng chung thật (2 caller: workflow và assistant), nên đặt ở module sở hữu dữ liệu.
 2. Tool `entries_*` của workflow và của assistant là hai adapter chỉ gọi cùng một operation; khác nhau ở cách truy cập DB (sync trong bước của run, async trong request) và ở `CtxT`.
-3. Tool không thuộc Artifacts của assistant (`latest_run`, `run_settings`, `budget_left`, `stage_info`) giữ trong module Assistant, gọi qua `Project reader`.
+3. Tool không thuộc Artifacts của assistant (`latest_run`, `run_settings`, `budget_left`, `step_info`) giữ trong module Assistant, gọi qua `Project reader`.
 4. Catalog hiển thị (`uses`, `icon`, `acts`) giữ trong definition, áp dụng cho cả tool của workflow để trang playground hiển thị tool call của mọi role bằng một cách.
 
 Hai phiên bản sync và async của cùng truy vấn là chi phí của việc node chạy đồng bộ. Khi worker chạy bước trên event loop (nấc 2 của [target design](../target-design.md) mục 5), có thể bỏ bản sync.
