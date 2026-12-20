@@ -219,7 +219,6 @@ module = [
     "khoailanggraph.features.artifacts.traceability",
     "khoailanggraph.features.assistant.recorder",
     "khoailanggraph.features.assistant.service",
-    "khoailanggraph.features.assistant.tools.reads",
     "khoailanggraph.features.assistant.tools.registry",
     "khoailanggraph.features.documents.service",
     "khoailanggraph.features.exports.renderers",
