@@ -6,20 +6,26 @@ generator that receives only the scenario and these requirements (evaluation pla
 
 from __future__ import annotations
 
+import json
 import time
 from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
 from khoailanggraph.llm.factory import get_chat_model, reset_model_cache
+from khoailanggraph.llm.registry import default_registry
 from khoailanggraph.llm.usage import UsageHandler
 
+from . import metagpt_prd
 from .runner import UsageMeter
 from .scenarios import Scenario
 
 # The attempts the workflow gives a reply that cannot be read.
 ATTEMPTS = 3
 Priority = Literal["must", "should", "could", "wont"]
+
+
+Written = tuple[list[dict[str, Any]], dict[str, Any]]
 
 
 class Requirement(BaseModel):
@@ -47,7 +53,7 @@ class Backlog(BaseModel):
     stories: list[Story]
 
 
-def _ask[T: BaseModel](
+def ask[T: BaseModel](
     role: str, model: str, meter: UsageMeter, schema: type[T], system: str, user: str
 ) -> T:
     chat = get_chat_model(role, {"configurable": {"models": {role: model}}})
@@ -73,8 +79,8 @@ def _ask[T: BaseModel](
     raise AssertionError(msg)
 
 
-def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter) -> Requirements:
-    return _ask(
+def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter) -> Written:
+    written = ask(
         "zero_shot",
         model,
         meter,
@@ -84,9 +90,22 @@ def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter) -> Requirement
         "one item states one requirement, never a summary of the product or of a whole document.",
         scenario.brief,
     )
+    return written.model_dump()["requirements"], {}
 
 
-METHODS = {"zero_shot": _zero_shot}
+def _metagpt(scenario: Scenario, model: str, meter: UsageMeter) -> Written:
+    prd = ask(
+        "product_manager",
+        model,
+        meter,
+        metagpt_prd.Prd,
+        metagpt_prd.SYSTEM,
+        metagpt_prd.context(scenario.brief),
+    )
+    return metagpt_prd.requirements_of(prd), {"prd": prd.model_dump()}
+
+
+METHODS = {"zero_shot": _zero_shot, "metagpt_write_prd": _metagpt}
 
 
 def run_baseline(
@@ -97,20 +116,21 @@ def run_baseline(
     meter = UsageMeter(max_cost_usd)
     started = time.monotonic()
     package: dict[str, Any] | None = None
+    extra: dict[str, Any] = {}
     error: str | None = None
     try:
-        written = METHODS[method](scenario, model, meter)
-        backlog = _ask(
+        requirements, extra = METHODS[method](scenario, model, meter)
+        backlog = ask(
             "shared_backlog",
             model,
             meter,
             Backlog,
             "Write the product backlog of user stories for the requirements. Use only the "
             "scenario and these requirements. Every requirement is covered by at least one story.",
-            f"{scenario.brief}\n\nRequirements:\n{written.model_dump_json()}",
+            f"{scenario.brief}\n\nRequirements:\n{json.dumps(requirements, ensure_ascii=False)}",
         )
         package = {
-            "requirements": written.model_dump()["requirements"],
+            "requirements": requirements,
             "stories": backlog.model_dump()["stories"],
             "personas": [],
             "interviews": {},
@@ -122,6 +142,8 @@ def run_baseline(
         "error": error,
         "duration_ms": int((time.monotonic() - started) * 1000),
         "model": model,
+        "temperature": default_registry().default_temperature,
+        **extra,
         **meter.record(),
         "package": package,
     }

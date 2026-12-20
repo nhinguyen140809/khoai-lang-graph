@@ -57,6 +57,7 @@ def run_khoailanggraph(
     model: str,
     parameters: dict[str, int],
     max_cost_usd: float | None,
+    grounded: bool = True,
 ) -> dict[str, Any]:
     """The record of one run: status, usage, the steps walked and every artifact written."""
     reset_model_cache()
@@ -92,7 +93,7 @@ def run_khoailanggraph(
     error: str | None = None
     started = time.monotonic()
     try:
-        for mode, payload in build_re_graph().stream(
+        for mode, payload in build_re_graph(grounded=grounded).stream(
             state, stream_mode=["updates", "values"], config=config
         ):
             if mode == "values":

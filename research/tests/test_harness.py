@@ -1,8 +1,10 @@
 """The parts of the harness that need no model: the input of the methods and the rater files."""
 
 import csv
+from pathlib import Path
 
-from khoailanggraph_research.export import export
+from khoailanggraph_research import batch, metagpt_prd
+from khoailanggraph_research.export import export, sample_numbers
 from khoailanggraph_research.rubric import load_rubric
 from khoailanggraph_research.scenarios import load_scenarios
 
@@ -93,3 +95,47 @@ def test_a_long_package_is_rated_on_a_sample_of_ten(tmp_path):
     rows = _rows(tmp_path / "raters/rater-1-scores.csv")
     assert len({row["item"] for row in rows if row["level"] == "requirement"}) == 10
     assert not any(row["level"] == "personas and interviews" for row in rows)
+
+
+def test_a_batch_resumes_and_stops_before_it_can_pass_its_cost_limit(tmp_path):
+    (tmp_path / "config.yaml").write_text(
+        "cases: [hr_onboarding, education_feedback]\nrepeats: 2\nmax_total_cost_usd: 10\n"
+        "max_run_cost_usd: 4\nmethods:\n  one: {method: zero_shot}\n",
+        "utf-8",
+    )
+    done = []
+
+    def record(folder, scenario, **run):
+        path = batch.result_path(folder, run["name"], scenario.id, run["repeat"])
+        path.parent.mkdir(exist_ok=True)
+        path.write_text('{"usage": {"cost_usd": 3.5}}', "utf-8")
+        done.append((scenario.id, run["repeat"]))
+        return {"status": "succeeded", "error": None}
+
+    # The limit of the command stops first, then the batch resumes where it stopped.
+    assert "3 runs left" in batch.run_batch(tmp_path, limit=1, record=record)
+    # After 7 dollars, one more run of up to 4 could pass the limit of 10.
+    assert "cost limit after 7.00" in batch.run_batch(tmp_path, record=record)
+    assert done == [("education_feedback", 0), ("hr_onboarding", 0)]
+
+
+def test_the_experiments_of_the_folder_are_valid():
+    for name in ("main", "variants"):
+        folder = Path(__file__).parents[1] / "experiments" / name
+        assert batch.planned(batch.load_experiment(folder))
+
+
+def test_the_requirements_of_a_prd_are_its_requirement_pool():
+    prd = metagpt_prd.Prd.model_construct(
+        requirement_pool=[["P0", "Store a booking"], ["P2", "Send a reminder"], ["P1"]]
+    )
+    found = metagpt_prd.requirements_of(prd)
+    assert [(item["priority"], item["statement"]) for item in found] == [
+        ("must", "Store a booking"),
+        ("could", "Send a reminder"),
+    ]
+
+
+def test_the_same_items_of_a_run_are_always_sampled():
+    assert sample_numbers("m-s-r0", "R", 40) == sample_numbers("m-s-r0", "R", 40)
+    assert len(sample_numbers("m-s-r0", "R", 4)) == 4

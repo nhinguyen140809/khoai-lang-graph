@@ -71,8 +71,10 @@ def _lines(value: Any) -> str:
 def render(code: str, brief: str, package: dict[str, Any]) -> str:
     out = [f"# Package {code}", "", "## Scenario", "", brief, "", "## Requirements", ""]
     for number, item in enumerate(package["requirements"], 1):
-        out += [f"### R{number}. {_clean(item['title'])}", "", _clean(item["statement"]), ""]
-        out += [f"- Type: {item['type']}", f"- Priority: {item['priority']}"]
+        heading = f"### R{number}. {_clean(item['title'])}".rstrip(". ")
+        out += [heading, "", _clean(item["statement"]), ""]
+        out += [f"- Type: {item['type']}"] if item["type"] else []
+        out += [f"- Priority: {item['priority']}"]
         out += [f"- Criterion: {_clean(line)}" for line in item["acceptance_criteria"]]
         out.append("")
     out += ["## User stories", ""]
@@ -107,14 +109,24 @@ def render(code: str, brief: str, package: dict[str, Any]) -> str:
     return "\n".join(out)
 
 
-def _sheet_rows(code: str, package: dict[str, Any], rng: random.Random) -> list[list[str]]:
+def sample_numbers(run: str, prefix: str, count: int) -> list[int]:
+    """The numbers of the requirements or stories of a run that are rated. The judge rates the
+    same ones as the people, so their scores can be compared."""
+    rng = random.Random(f"{SEED}:{run}:{prefix}")  # noqa: S311 - a repeatable choice
+    return sorted(rng.sample(range(1, count + 1), min(SAMPLE, count)))
+
+
+def run_name(record: dict[str, Any]) -> str:
+    return f"{record['method']}-{record['scenario']}-r{record['repeat']}"
+
+
+def _sheet_rows(code: str, package: dict[str, Any], run: str) -> list[list[str]]:
     rows = [[code, LEVELS["package"], "", name] for name in _criteria("package")]
     for prefix, items, group in (
         ("R", package["requirements"], "requirement"),
         ("U", package["stories"], "user_story"),
     ):
-        numbers = range(1, len(items) + 1)
-        for number in sorted(rng.sample(numbers, min(SAMPLE, len(items)))):
+        for number in sample_numbers(run, prefix, len(items)):
             rows += [[code, LEVELS[group], f"{prefix}{number}", name] for name in _criteria(group)]
     if package["personas"]:
         rows += [[code, LEVELS["personas"], "", name] for name in _criteria("personas")]
@@ -152,7 +164,7 @@ def export(records: list[dict[str, Any]], briefs: dict[str, str], out: Path, rat
             render(code, briefs[scenario], package), "utf-8"
         )
         key_rows.append([code, method, scenario, str(record["repeat"]), record.get("git_sha", "")])
-        sheets.setdefault(scenario, []).append((code, _sheet_rows(code, package, rng)))
+        sheets.setdefault(scenario, []).append((code, _sheet_rows(code, package, run_name(record))))
     _write_csv(
         out / "private/key.csv", ["code", "method", "scenario", "repeat", "git_sha"], key_rows
     )
@@ -191,10 +203,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="khoailanggraph_research.export")
     parser.add_argument("experiment", type=Path, help="folder with results/")
     parser.add_argument("--raters", type=int, default=4)
+    parser.add_argument("--methods", nargs="+", help="the methods that people rate")
     args = parser.parse_args()
     records = [
         json.loads(path.read_text("utf-8")) for path in (args.experiment / "results").glob("*.json")
     ]
+    if args.methods:
+        records = [record for record in records if record["method"] in args.methods]
     briefs = {key: scenario.brief for key, scenario in load_scenarios().items()}
     out = args.experiment / "human-evaluation"
     if out.exists():

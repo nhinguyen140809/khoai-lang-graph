@@ -1,0 +1,12 @@
+# The variants of the design-choice question, on four scenarios: low, medium and high ambiguity,
+# and one with five stakeholder types. The default (3 personas, 2 rounds) is in experiments/main.
+cases: [education_feedback, it_incident_response, government_permit_portal, ecommerce_circular_marketplace]
+repeats: 3
+max_run_cost_usd: 8.0
+max_total_cost_usd: 250.0
+methods:
+  personas_1: {method: khoailanggraph, parameters: {target_personas_num: 1}}
+  personas_5: {method: khoailanggraph, parameters: {target_personas_num: 5}}
+  personas_7: {method: khoailanggraph, parameters: {target_personas_num: 7}}
+  revisions_0: {method: khoailanggraph, parameters: {max_iterations: 0}}
+  revisions_1: {method: khoailanggraph, parameters: {max_iterations: 1}}
