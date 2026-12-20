@@ -9,6 +9,18 @@ setup:
     cd frontend && pnpm install
     uvx pre-commit install
 
+# Start everything in containers: the API and the web app.
+up:
+    docker compose -f infra/docker-compose.yml up --build
+
+# Start the API alone on port 8000, with the variables of backend/.env.
+backend:
+    cd backend && uv run uvicorn khoailanggraph.main:app --reload --port 8000
+
+# Start the web app alone on port 3000; it sends /api to port 8000.
+web:
+    cd frontend && pnpm dev
+
 # Lint, format check and type check of both parts.
 lint: lint-backend lint-frontend
 

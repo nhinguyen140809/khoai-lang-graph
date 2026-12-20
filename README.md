@@ -143,6 +143,18 @@ khoai-lang-graph/
 
 On Windows, work inside WSL2 and keep the repository on the Linux filesystem.
 
+### Short commands
+
+With [`just`](https://just.systems) installed (`brew install just`), from the root of the repository:
+
+| Command | Starts |
+|---|---|
+| `just up` | Everything in containers: the API and the web app |
+| `just backend` | The API alone on port 8000 |
+| `just web` | The web app alone on port 3000, which sends `/api` to port 8000 |
+
+The API starts with no variable set, on a SQLite file. A run or an answer of the assistant needs the key of the model provider in `backend/.env`.
+
 ### Run without keys (scripted model)
 
 The demo server answers with a scripted model and fixed sources, so a run finishes in seconds and costs nothing.
