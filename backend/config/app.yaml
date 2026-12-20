@@ -32,6 +32,8 @@ llm:
   call_timeout: 5m  # LLM_CALL_TIMEOUT
   # The hidden reasoning counts too. A reply cut at this length cannot be parsed.
   max_output_tokens: 65536  # LLM_MAX_OUTPUT_TOKENS
+  # The first call counts: 3 is two calls in which the model corrects its answer.
+  answer_max_attempts: 3  # LLM_ANSWER_MAX_ATTEMPTS
 
 # The search for the sources of a run. A timeout is for one HTTP request.
 research:

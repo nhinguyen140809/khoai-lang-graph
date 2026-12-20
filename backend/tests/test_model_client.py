@@ -1,0 +1,146 @@
+"""Every answer of a model goes through the client, which sends a wrong one back with the reason."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any, cast
+
+import pytest
+from pydantic import BaseModel
+
+from khoailanggraph.llm.client import Choices, ModelClient
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
+from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
+from khoailanggraph.shared.types.vocabulary import Vocabulary
+
+if TYPE_CHECKING:
+    from langchain_core.language_models.chat_models import BaseChatModel
+
+    from khoailanggraph.llm.usage import Usage
+
+ASKED = [("system", "You sort."), ("human", "Sort this.")]
+
+
+class Sorted(BaseModel):
+    text: str
+    bin: str
+
+
+BINS = [ClosedField("bin", Vocabulary(("paper", "glass")))]
+
+
+class ScriptedModel:
+    """Gives one reply after another: a dict is parsed as the schema that is asked for, an error is
+    raised. Keeps the last message and the schema of every call."""
+
+    def __init__(self, *replies: object) -> None:
+        self.replies = list(replies)
+        self.calls: list[tuple[str, list[Any]]] = []
+        self.schema: type[BaseModel] = BaseModel
+
+    def with_structured_output(self, schema: type[BaseModel]) -> ScriptedModel:
+        self.schema = schema
+        return self
+
+    def invoke(self, messages: list[Any], config: object = None) -> object:
+        del config
+        self.calls.append((self.schema.__name__, messages))
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return self.schema.model_validate(reply) if isinstance(reply, dict) else reply
+
+
+class Meter:
+    def __init__(self, allowed: int = 100) -> None:
+        self.allowed = allowed
+        self.recorded = 0
+
+    def before_call(self) -> None:
+        if self.allowed == 0:
+            msg = "no budget left"
+            raise RuntimeError(msg)
+        self.allowed -= 1
+
+    def record_text(self, text: str) -> None:
+        del text
+
+    def record_call(self, model_id: str, usage: Usage) -> None:
+        del model_id, usage
+        self.recorded += 1
+
+
+def _client(model: ScriptedModel, meter: Meter | None = None) -> ModelClient:
+    return ModelClient(cast("BaseChatModel", model), "fake:one", meter, max_attempts=3)
+
+
+def test_an_answer_that_breaks_the_schema_goes_back_with_the_reason() -> None:
+    model = ScriptedModel({"text": "a"}, {"text": "a", "bin": "paper"})
+
+    answer = _client(model).structured(ASKED, Sorted, BINS)
+
+    assert answer.bin == "paper"
+    (_, first), (_, second) = model.calls
+    assert first == ASKED
+    assert second[:2] == ASKED
+    assert "`bin`: Field required" in second[-1].content
+
+
+def test_a_lost_connection_is_tried_again_without_blaming_the_model() -> None:
+    model = ScriptedModel(ConnectionError("reset"), {"text": "a", "bin": "paper"})
+
+    _client(model).structured(ASKED, Sorted, BINS)
+
+    assert model.calls[1][1] == ASKED
+
+
+def test_an_answer_cut_at_the_length_limit_is_asked_for_shorter() -> None:
+    class TooLongError(Exception):
+        completion = "the cut reply"
+
+    model = ScriptedModel(TooLongError(), {"text": "a", "bin": "paper"})
+
+    _client(model).structured(ASKED, Sorted, BINS)
+
+    assert "Write it shorter" in model.calls[1][1][-1].content
+
+
+def test_the_model_chooses_a_wrong_value_again_and_the_rest_is_kept() -> None:
+    model = ScriptedModel(
+        {"text": "a long answer", "bin": "carton"}, {"choices": [{"number": 1, "value": "Paper"}]}
+    )
+
+    answer = _client(model).structured(ASKED, Sorted, BINS)
+
+    assert answer == Sorted(text="a long answer", bin="paper")
+    schema, messages = model.calls[1]
+    assert schema == Choices.__name__
+    assert "a long answer" in messages[-2].content
+    assert "paper | glass" in messages[-1].content
+    assert "carton" in messages[-1].content
+
+
+def test_the_attempts_cover_writing_and_choosing_together() -> None:
+    wrong: dict[str, object] = {"choices": [{"number": 1, "value": "metal"}]}
+    model = ScriptedModel({}, {"text": "a", "bin": "carton"}, wrong, wrong)
+
+    with pytest.raises(InvalidOutputError, match="carton"):
+        _client(model).structured(ASKED, Sorted, BINS)
+
+    assert len(model.calls) == 3
+
+
+def test_the_last_error_is_raised_when_no_attempt_is_left() -> None:
+    with pytest.raises(InvalidOutputError, match="does not follow the schema"):
+        _client(ScriptedModel(None, None, None)).structured(ASKED, Sorted, SCHEMA_SAYS_ALL)
+    with pytest.raises(ConnectionError):
+        _client(ScriptedModel(*[ConnectionError()] * 3)).structured(ASKED, Sorted, SCHEMA_SAYS_ALL)
+
+
+def test_every_call_is_counted_and_the_budget_stops_the_next_one() -> None:
+    meter = Meter(allowed=2)
+    model = ScriptedModel({}, {"text": "a", "bin": "carton"}, {"choices": []})
+
+    with pytest.raises(RuntimeError, match="no budget left"):
+        _client(model, meter).structured(ASKED, Sorted, BINS)
+
+    assert meter.recorded == len(model.calls) == 2
