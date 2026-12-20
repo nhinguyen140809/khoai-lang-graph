@@ -31,6 +31,7 @@ dependencies = [
     "opentelemetry-sdk>=1.30",
     "opentelemetry-exporter-otlp-proto-http>=1.30",
     "langsmith>=0.4",
+    "pwdlib[argon2]>=0.3",
 ]
 
 [dependency-groups]
@@ -387,6 +388,14 @@ source_modules = ["khoailanggraph"]
 forbidden_modules = ["tenacity"]
 allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.shared.search.http_reader -> tenacity"]
+
+[[tool.importlinter.contracts]]
+name = "Only the password hashing imports the hashing library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["pwdlib"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.features.me.hashing -> pwdlib"]
 
 [[tool.importlinter.contracts]]
 name = "Only the shared tracing imports OpenTelemetry"

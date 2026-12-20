@@ -68,8 +68,13 @@ async def authenticate(
     statement = select(UserRow).where(UserRow.email == email.lower())
     user = await session.scalar(statement)
     stored = user.password_hash.strip() if user and user.password_hash else ""
-    if user is None or not stored or not hashing.verify_password(password, stored):
+    if user is None or not stored:
         return None
+    is_valid, renewed = hashing.verify_and_renew(password, stored)
+    if not is_valid:
+        return None
+    if renewed is not None:
+        user.password_hash = renewed
     return user
 
 
