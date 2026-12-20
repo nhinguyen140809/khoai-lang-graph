@@ -20,8 +20,12 @@ auth:
 rate_limits:
   # Of one user.
   requests_per_minute: 1200  # REQUESTS_PER_MINUTE
+  # Of one user: a message, an answer to a review or a retry, which make a model work.
+  run_requests_per_minute: 20  # RUN_REQUESTS_PER_MINUTE
   # Login and registration, from one IP address.
   auth_attempts_per_minute: 20  # AUTH_ATTEMPTS_PER_MINUTE
+  # Login to one account, from all addresses together.
+  login_attempts_per_minute: 10  # LOGIN_ATTEMPTS_PER_MINUTE
 
 # The limits of one call to a model.
 llm:

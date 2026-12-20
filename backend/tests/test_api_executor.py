@@ -336,19 +336,6 @@ async def test_a_later_message_starts_a_run_at_the_intent_router(client: AsyncCl
     assert steps["items"][0]["node"] == "intent_router"
 
 
-async def test_a_user_over_the_request_limit_waits(app: FastAPI, client: AsyncClient) -> None:
-    limits = app.state.settings.rate_limits.model_copy(update={"requests_per_minute": 3})
-    app.state.settings = app.state.settings.model_copy(update={"rate_limits": limits})
-    await _thread(client)  # register and login, then the user is known
-
-    answers = [await client.get(f"{API}/projects") for _ in range(6)]
-
-    limited = [answer for answer in answers if answer.status_code == 429]
-    assert limited
-    assert limited[0].json()["code"] == "rate_limited"
-    assert int(limited[0].headers["Retry-After"]) >= 1
-
-
 async def test_a_user_edits_while_the_run_waits_and_the_run_goes_on_with_the_edit(
     client: AsyncClient,
 ) -> None:

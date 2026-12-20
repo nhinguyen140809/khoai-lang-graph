@@ -9,7 +9,7 @@ from khoailanggraph.settings.env import BACKEND_DIR, env_value
 from khoailanggraph.settings.http import HttpSettings
 from khoailanggraph.settings.llm import LlmSettings
 from khoailanggraph.settings.logging import LoggingSettings
-from khoailanggraph.settings.rate_limits import RateLimitSettings
+from khoailanggraph.settings.rate_limits import RateLimitSettings, RateLimitStoreKind
 from khoailanggraph.settings.research import ResearchSettings
 from khoailanggraph.settings.runs import RunExecution, RunSettings
 from khoailanggraph.settings.storage import StorageSettings
@@ -31,6 +31,7 @@ __all__ = [
     "LogLevel",
     "LoggingSettings",
     "RateLimitSettings",
+    "RateLimitStoreKind",
     "ResearchSettings",
     "RunExecution",
     "RunSettings",

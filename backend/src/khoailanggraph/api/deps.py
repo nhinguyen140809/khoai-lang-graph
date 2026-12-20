@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from khoailanggraph.api import rate_limit
 from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
 from khoailanggraph.settings import AppEnv
 from khoailanggraph.shared.types.errors import forbidden, unauthenticated
@@ -104,3 +105,17 @@ async def require_user(request: Request) -> UserRow:
 
 
 CurrentUser = Annotated["UserRow", Depends(require_user)]
+
+
+async def count_login(request: Request, email: str) -> None:
+    """Refuse an attempt to sign in to an account that had too many of them lately."""
+    await rate_limit.count_login(request, email)
+
+
+async def count_run_request(request: Request, user: CurrentUser) -> None:
+    """Refuse a user who started work of a model, or let it go on, too often lately."""
+    await rate_limit.count_run_request(request, user.id)
+
+
+# For the routes that start work of a model or let it go on.
+RunRequestLimit = Depends(count_run_request)

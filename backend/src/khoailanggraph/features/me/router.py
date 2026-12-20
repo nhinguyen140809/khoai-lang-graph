@@ -39,6 +39,7 @@ async def register(
 
 @router.post("/auth/login", status_code=204)
 async def login(
+    request: Request,
     response: Response,
     body: schemas.LoginBody,
     db: deps.DbSession,
@@ -46,6 +47,7 @@ async def login(
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> None:
     """204 with the session cookie; nothing else to read (§5)."""
+    await deps.count_login(request, body.email)
     user = await service.authenticate(db, body.email, body.password)
     if user is None:
         raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)

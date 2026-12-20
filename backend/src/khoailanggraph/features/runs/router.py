@@ -175,7 +175,7 @@ async def _send(
     }
 
 
-@router.post("/threads/{thread_id}/messages", status_code=201)
+@router.post("/threads/{thread_id}/messages", status_code=201, dependencies=[deps.RunRequestLimit])
 async def send_message(
     thread_id: UUID,
     user: deps.CurrentUser,
@@ -206,7 +206,7 @@ class CreateRunShim(BaseModel):
     input: str
 
 
-@router.post("/threads/{thread_id}/runs")
+@router.post("/threads/{thread_id}/runs", dependencies=[deps.RunRequestLimit])
 async def create_run_shim(
     thread_id: UUID,
     user: deps.CurrentUser,
@@ -494,7 +494,7 @@ async def _modified_item_problems(
     return problems, refs
 
 
-@router.post("/runs/{run_id}/resume", status_code=202)
+@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[deps.RunRequestLimit])
 async def resume_run(
     run_id: UUID,
     user: deps.CurrentUser,
@@ -564,7 +564,7 @@ class RetryBody(BaseModel):
     from_step_id: UUID
 
 
-@router.post("/runs/{run_id}/retry", status_code=202)
+@router.post("/runs/{run_id}/retry", status_code=202, dependencies=[deps.RunRequestLimit])
 async def retry_run(
     run_id: UUID,
     user: deps.CurrentUser,

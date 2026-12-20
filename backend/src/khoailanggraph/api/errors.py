@@ -20,6 +20,7 @@ from khoailanggraph.shared.types.errors import (
     AppError,
     ErrorCode,
     FieldProblem,
+    RateLimitedError,
     validation_failed,
 )
 
@@ -56,6 +57,11 @@ def problem_body(error: AppError, base_url: str | None = None) -> dict[str, Any]
     return body
 
 
+def _headers(error: AppError) -> dict[str, str]:
+    """What the answer to an error says outside its body."""
+    return {"Retry-After": str(error.retry_after)} if isinstance(error, RateLimitedError) else {}
+
+
 def problem_response(error: AppError, request: Request) -> JSONResponse:
     """Render an error as a Problem Details response."""
     http: HttpSettings = request.app.state.settings.http
@@ -65,7 +71,10 @@ def problem_response(error: AppError, request: Request) -> JSONResponse:
         msg = f"{error.code} is not an error of the HTTP layer"
         raise ValueError(msg)
     return JSONResponse(
-        status_code=status, content=problem_body(error, base_url), media_type=MEDIA_TYPE
+        status_code=status,
+        content=problem_body(error, base_url),
+        media_type=MEDIA_TYPE,
+        headers=_headers(error),
     )
 
 

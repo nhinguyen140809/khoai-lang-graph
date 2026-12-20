@@ -162,6 +162,9 @@ An artifact and an item each carry `version`. A restore or a deletion sends the 
 | Limit | Scope | Response when exceeded |
 |---|---|---|
 | Requests per minute | Per user | `429 rate_limited` |
+| Requests per minute that start or continue LLM work: send message, resume, retry | Per user | `429 rate_limited` |
+| Login and registration attempts per minute | Per IP address | `429 rate_limited` |
+| Login attempts per minute | Per account, from all addresses together | `429 rate_limited`, also with the right password |
 | Unfinished runs | One per thread | A message sent meanwhile is delivered into that run. A retry answers `409 run_already_active` while any run of the project is unfinished |
 | Cost per run | `max_cost_usd` in the run configuration | The run fails with an `error` event, code `cost_limit_exceeded` |
 | Cost per user per calendar month in UTC | `monthly_budget_usd` of the user | `429 budget_exceeded` on send message and resume; a run that reaches it while working fails with code `budget_exceeded` |
@@ -239,7 +242,7 @@ All paths are relative to `/api/v1`. The Phase column uses the phases of the dat
 | `GET /me/sessions` | The sessions of the user that are not revoked and not expired, ordered by `last_seen_at` descending; `last_seen_at` is written at most once per configured interval (five minutes by default), so it may be up to that long behind the last request. Each has the fields of [Session](DATA_SHAPE.md#session-mvp) that are not `server-only`, and `current`, true for the session of the request | MVP |
 | `DELETE /me/sessions/{session_id}` | Revoke one session; `204`. Revoking the session of the request signs the user out, as `POST /auth/logout`. A session that is revoked, expired or of another user answers `404` | MVP |
 
-Login and register answer the same way for a wrong password and an unknown email, and are rate limited per IP address.
+Login and register answer the same way for a wrong password and an unknown email, and are rate limited per IP address. Login is also limited per account, whether the account exists or not.
 
 ### Settings and models
 
