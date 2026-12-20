@@ -300,13 +300,26 @@ class RunWalker:
             return self._retried_state(UUID(str(retry["retry_from_step_id"])))
         return self._started_state()
 
-    def _started_state(self) -> REState:
-        starting = self.session.scalar(
-            select(MessageRow)
-            .where(MessageRow.run_id == self.run.id, MessageRow.author == "user")  # noqa: PLR2004 - older than the rule
-            .order_by(MessageRow.sequence)
-            .limit(1)
+    def _user_messages(self, *where: Any) -> list[MessageRow]:  # noqa: ANN401 - older than the rule
+        """The messages of the user that match `where`, in the order they were sent."""
+        return list(
+            self.session.scalars(
+                select(MessageRow)
+                .where(MessageRow.author == "user", *where)  # noqa: PLR2004 - older than the rule
+                .order_by(MessageRow.sequence)
+            ).all()
         )
+
+    def _for_router(self, messages: list[MessageRow]) -> None:
+        """The intent router of this walk reads `messages`, each of them. The list is changed in
+        place: the config of the graph holds it."""
+        self.pending_for_router[:] = [
+            {"id": str(message.id), "content": message.content} for message in messages
+        ]
+
+    def _started_state(self) -> REState:
+        sent = self._user_messages(MessageRow.run_id == self.run.id)
+        starting = sent[0] if sent else None
         first_message = (
             self.session.get(MessageRow, self.project.initial_message_id)
             if self.project.initial_message_id
@@ -315,10 +328,9 @@ class RunWalker:
         intent = first_message.content if first_message is not None else ""
         first_run = starting is not None and self.project.initial_message_id == starting.id
         state = make_initial_state(str(self.project.id), intent, self.config, first_run=first_run)
-        # Every run begins at the intent router, which reads the message the run starts with: the
-        # first message is the idea itself, and a later one says what to do next.
-        if starting is not None:
-            self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
+        # Every run begins at the intent router, which reads the messages the run starts with: the
+        # first message is the idea itself, and later ones say what to do next.
+        self._for_router(sent)
         if not first_run:
             cast("dict[str, Any]", state).update(self._project_refs())
             state["current_stage"] = self.run.current_stage
@@ -517,12 +529,8 @@ class RunWalker:
             raise ValueError(msg)
         previous = self._step_before(original)
         if previous is None or previous.state_json is None:
-            starting = self.session.scalar(
-                select(MessageRow)
-                .where(MessageRow.run_id == original.run_id, MessageRow.author == "user")  # noqa: PLR2004 - older than the rule
-                .order_by(MessageRow.sequence)
-                .limit(1)
-            )
+            sent = self._user_messages(MessageRow.run_id == original.run_id)
+            starting = sent[0] if sent else None
             first = (
                 self.session.get(MessageRow, self.project.initial_message_id)
                 if self.project.initial_message_id
@@ -534,14 +542,19 @@ class RunWalker:
                 self.config,
                 first_run=starting is not None and self.project.initial_message_id == starting.id,
             )
-            if original.node == "intent_router" and starting is not None:  # noqa: PLR2004 - older than the rule
-                self.pending_for_router = [{"id": str(starting.id), "content": starting.content}]
+            if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
+                self._for_router(sent)
         else:
             state = cast("REState", _loads(previous.state_json))
             state["status"] = "running"
             state["error"] = None
             state["interrupt_payload"] = None
             state["run_config"] = self.config
+            if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
+                # The step read the messages that were handed to it; its retry reads them again.
+                self._for_router(
+                    self._user_messages(MessageRow.delivered_in_step_id == original.id)
+                )
         state["start_at"] = original.node
         restore.bring_back(
             self.session,
@@ -801,9 +814,7 @@ class RunWalker:
                 step_id=step.id,
             )
         if waiting:
-            self.pending_for_router[:] = [
-                {"id": str(message.id), "content": message.content} for message in waiting
-            ]
+            self._for_router(waiting)
 
     def _on_step_done(self) -> bool:
         """A step ended: record it. Returns True when the walk must stop here."""
@@ -1077,6 +1088,11 @@ def recover_runs(engine: Engine) -> list[UUID]:
                 step.status = "failed"
                 step.error = run.error_message
                 step.finished_at = utcnow()
+                # The walk commits before each call to the model, so the lost step may have left
+                # part of its writes; the project goes back to how it was before the step.
+                restore.bring_back(
+                    session, run.project_id, step, Origin.of_agent(run_id=run.id, step_id=step.id)
+                )
             sink = SqlArtifactSink(engine, run_id=run.id)
             sink.bind(session)
             sink.emit(

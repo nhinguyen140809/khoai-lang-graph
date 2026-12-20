@@ -19,9 +19,9 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.errors import ApiError
-from khoailanggraph.domain import links as link_rules
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, Violation
+from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -445,14 +445,10 @@ def create_link(  # noqa: PLR0913 - older than the rule
             )
         )
     )
-    if link_type in link_rules.ACYCLIC_LINK_TYPES and not problems:
-        rows = [
-            (str(row.source_item_id), str(row.target_item_id), str(row.link_type))
-            for row in existing
-        ]
-        rows.append((str(source.id), str(target.id), link_type))
-        if link_rules.has_cycle(rows, link_type):
-            problems.append(Violation("no cycle", f"{link_type} would loop back", "target_item_id"))
+    if not problems and closes_loop(
+        session, project_id, (str(source.id), str(target.id), link_type)
+    ):
+        problems.append(Violation("no cycle", f"{link_type} would loop back", "target_item_id"))
     if problems:
         raise IntegrityError(problems)
     if any(

@@ -45,3 +45,10 @@ def backlog_key(number: int, *, epic: bool) -> str:
 def interview_message_key(persona_key: str, position: int) -> str:
     """The key of one interview message: its persona's key, #, transcript position."""
     return f"{persona_key}#{position}"
+
+
+def interview_message_position(message_key: str) -> int:
+    """The transcript position that the key of an interview message names (`PER-001#12` is 12);
+    0 for a key without one."""
+    _, _, position = message_key.rpartition("#")
+    return int(position) if position.isdigit() else 0

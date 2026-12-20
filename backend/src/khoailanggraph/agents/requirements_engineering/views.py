@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.domain.keys import interview_message_position
 from khoailanggraph.domain.registry import schema_dict
 
 if TYPE_CHECKING:
@@ -69,8 +70,9 @@ def transcript_lines(
     `participants` (the transcript's list); without it the persona's key is the
     persona and anything else is the interviewer.
 
-    A message key is its persona's key, `#` and the position, such as
-    `PER-001#4` — the form analyst.v1 expects.
+    Each line carries the key the message is stored under, such as `PER-001#4`, so a
+    model that cites a line names the message it read, also in the tail of a long
+    interview. The order is the position the key names, not the text of the key.
     """
     roles = {str(p["key"]): str(p["role"]) for p in participants or []}
 
@@ -78,8 +80,8 @@ def transcript_lines(
         key = str(speaker)
         return roles.get(key, "persona" if key == persona_key else "interviewer")
 
+    ordered = sorted(items, key=lambda item: interview_message_position(str(item["key"])))
     return [
-        f"{persona_key}#{position} {role_of(entry['content']['speaker'])}: "
-        f"{entry['content']['content']}"
-        for position, entry in enumerate(sorted(items, key=lambda item: item["key"]), start=1)
+        f"{entry['key']} {role_of(entry['content']['speaker'])}: {entry['content']['content']}"
+        for entry in ordered
     ]

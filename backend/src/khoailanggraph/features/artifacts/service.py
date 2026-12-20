@@ -39,6 +39,7 @@ from khoailanggraph.domain.keys import (
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
 from khoailanggraph.domain.rules import LinkCandidate
 from khoailanggraph.features.artifacts import schemas, traceability
+from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -698,7 +699,15 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         if expected_version is not None and entry.version != expected_version:
             msg = f"{entry.key} is at version {entry.version}, not {expected_version}"
             raise StaleItemError(msg)
-        merged = {**_loads(entry.content_json), **content}
+        current = _loads(entry.content_json)
+        merged = {**current, **content}
+        if merged == current:
+            return ItemRef(
+                item_id=str(entry.id),
+                kind=str(entry.kind),
+                key=str(entry.key),
+                version=entry.version,
+            )
         self._raise(
             domain_rules.validate_content(str(entry.kind), merged, value_lists=wf.value_lists())
         )
@@ -801,6 +810,10 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                     kind=str(item.kind),
                     content=_loads(item.content_json),
                 )
+        if closes_loop(
+            self.session, UUID(str(source.project_id)), (source_id, target_id, link_type)
+        ):
+            violations.append(Violation("no cycle", f"{link_type} would loop back", "target_id"))
         self._raise(violations)
         statement = (
             update(TraceLinkRow)
@@ -826,6 +839,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                 target_quote=target_quote,
                 note=note,
                 created_by_run_id=self.run_id,
+                created_by_step_id=self.step_id,
             )
         )
         self.session.flush()

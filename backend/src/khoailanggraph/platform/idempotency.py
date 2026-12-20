@@ -18,6 +18,8 @@ class IdempotencyKeyRow(Base):  # noqa: D101 - older than the rule
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True)
     key: Mapped[str] = mapped_column(String, primary_key=True)
     scope: Mapped[str] = mapped_column(String, nullable=False)
+    # Hash of the method, the path and the body; null for a key stored before it was kept.
+    request_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     response_status: Mapped[int] = mapped_column(Integer, nullable=False)
     response_json: Mapped[bytes] = mapped_column(nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

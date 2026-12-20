@@ -340,6 +340,8 @@ class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
                     msg = f"{entry['key']} is at version {entry['version']}, not {expected_version}"
                     raise StaleItemError(msg)
                 merged = {**entry["content"], **content}
+                if merged == entry["content"]:
+                    return self._item_ref(entry)
                 self._raise(
                     domain_rules.validate_content(
                         str(entry["kind"]), merged, value_lists=VALUE_LISTS

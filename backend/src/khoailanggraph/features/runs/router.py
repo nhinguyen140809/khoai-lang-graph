@@ -203,14 +203,13 @@ async def send_message(
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
     run that is unfinished, as the job of the assistant decides (§5)."""
     thread = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
-    key = request.headers.get("Idempotency-Key")
-    scope = f"POST {request.url.path}"
+    keyed = await idempotency.keyed(request)
     user_id = UUID(str(user.id))
-    stored = await idempotency.find_response(db, user_id, key, scope)
+    stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     result = await _send(request, db, user, thread, body)
-    await idempotency.store_response(db, user_id, key, scope, 201, result)
+    await idempotency.store_response(db, user_id, keyed, 201, result)
     return JSONResponse(status_code=201, content=result)
 
 
@@ -465,8 +464,13 @@ class ResumeBody(BaseModel):
     interrupt_id: str
     option: str | None = None
     feedback: str | None = None
-    answers: dict[str, Any] = {}
+    answers: dict[str, schemas.QuestionAnswer] = {}
     modified_items: list[ModifiedItem] = []
+
+
+def _answers_of(body: ResumeBody) -> dict[str, dict[str, Any]]:
+    """The answers of a resume with every field of an answer, as they are checked and stored."""
+    return {key: answer.model_dump() for key, answer in body.answers.items()}
 
 
 async def _modified_item_problems(
@@ -519,9 +523,8 @@ async def resume_run(
     A run that is not waiting at this interrupt answers 409 invalid_state.
     """
     user_id = UUID(str(user.id))
-    key = request.headers.get("Idempotency-Key")
-    scope = f"POST {request.url.path}"
-    stored = await idempotency.find_response(db, user_id, key, scope)
+    keyed = await idempotency.keyed(request)
+    stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
@@ -544,7 +547,7 @@ async def resume_run(
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
     problems = [
         *resume_rules.option_problems(options, body.option, body.feedback),
-        *resume_rules.answer_problems(questions, body.answers),
+        *resume_rules.answer_problems(questions, _answers_of(body)),
         *item_problems,
     ]
     if problems:
@@ -564,7 +567,7 @@ async def resume_run(
             decided_by=user_id,
             option=body.option,
             feedback=body.feedback,
-            answers_json=jsonlib.dumps(body.answers).encode("utf-8"),
+            answers_json=jsonlib.dumps(_answers_of(body)).encode("utf-8"),
             modified_items_json=jsonlib.dumps(modified).encode("utf-8"),
         )
     )
@@ -575,7 +578,7 @@ async def resume_run(
     await _start_job(request, run_id, resume_interrupt=interrupt.id)
     await db.refresh(run)
     result = service.runs_output(run).model_dump(mode="json")
-    await idempotency.store_response(db, user_id, key, scope, 202, result)
+    await idempotency.store_response(db, user_id, keyed, 202, result)
     return JSONResponse(status_code=202, content=result)
 
 
@@ -600,9 +603,8 @@ async def retry_run(
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
     user_id = UUID(str(user.id))
-    key = request.headers.get("Idempotency-Key")
-    scope = f"POST {request.url.path}"
-    stored = await idempotency.find_response(db, user_id, key, scope)
+    keyed = await idempotency.keyed(request)
+    stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
@@ -664,7 +666,7 @@ async def retry_run(
     await _start_job(request, retry.id)
     await db.refresh(retry)
     result = service.runs_output(retry).model_dump(mode="json")
-    await idempotency.store_response(db, user_id, key, scope, 202, result)
+    await idempotency.store_response(db, user_id, keyed, 202, result)
     return JSONResponse(status_code=202, content=result)
 
 

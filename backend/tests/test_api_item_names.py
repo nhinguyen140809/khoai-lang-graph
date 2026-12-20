@@ -12,6 +12,9 @@ from khoailanggraph.settings import Settings
 
 # A schema whose content holds the title of the item, through the title field of its kind.
 TITLE_SOURCES = ("title", "content")
+# Lists of keys that name no item: the chosen choices of a question, which the question lists
+# with their labels.
+NOT_ITEM_KEYS = {"QuestionAnswer.choice_keys"}
 
 
 def _schemas() -> dict[str, Any]:
@@ -36,7 +39,9 @@ def test_no_response_gives_a_list_of_keys() -> None:
         f"{name}.{field}"
         for name, schema in sorted(_schemas().items())
         for field, value in schema.get("properties", {}).items()
-        if field.endswith("keys") and value.get("items", {}).get("type") == "string"
+        if field.endswith("keys")
+        and value.get("items", {}).get("type") == "string"
+        and f"{name}.{field}" not in NOT_ITEM_KEYS
     ]
 
     assert lists_of_keys == []
