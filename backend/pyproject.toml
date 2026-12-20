@@ -335,6 +335,20 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
+# The package gives out a client that checks every answer, and never the chat model itself.
+name = "Only the model client gets a chat model"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.api",
+    "khoailanggraph.features",
+    "khoailanggraph.agents",
+    "khoailanggraph.main",
+    "khoailanggraph.worker",
+]
+forbidden_modules = ["khoailanggraph.llm.factory"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
 name = "Only the agents and the model access import LangChain"
 type = "forbidden"
 source_modules = ["khoailanggraph"]

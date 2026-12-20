@@ -38,13 +38,15 @@ from khoailanggraph.agents.requirements_engineering.page_grading import (
     best_first,
     voices_of,
 )
-from khoailanggraph.llm import get_chat_model, options_without_reasoning, resolve_model_id
+from khoailanggraph.llm import client_of_role, options_without_reasoning, resolve_model_id
 from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of
 from khoailanggraph.tools.document_kinds import KINDS
 from khoailanggraph.tools.document_search import make_document_search
 
 if TYPE_CHECKING:
+    from langchain_core.messages import AIMessage, BaseMessage
+
     from khoailanggraph.shared.search.contract import SearchHit
 
 TOPICS = Path(__file__).parent.parent / "evals" / "search_topics.json"
@@ -91,12 +93,14 @@ def ask(topics: list[Topic]) -> list[Answer]:
 
 
 def grade(answers: list[Answer]) -> list[Answer]:
-    model = get_chat_model("corpus_builder").bind_tools(
-        [PageLabels], **options_without_reasoning(resolve_model_id("corpus_builder"))
-    )
+    model = client_of_role("corpus_builder")
+    quick = options_without_reasoning(resolve_model_id("corpus_builder"))
+
+    def chat(messages: list[BaseMessage]) -> AIMessage:
+        return model.turn(messages, [PageLabels], quick)
 
     def graded(answer: Answer) -> Answer:
-        voices = voices_of(model.invoke, answer["idea"], answer["query"], answer["hits"])
+        voices = voices_of(chat, answer["idea"], answer["query"], answer["hits"])
         return {**answer, "voices": voices}
 
     with ThreadPoolExecutor(MODEL_WORKERS) as pool:

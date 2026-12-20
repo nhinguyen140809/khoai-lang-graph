@@ -22,9 +22,10 @@ from typing import Any, Literal, Protocol, assert_never, runtime_checkable
 
 from pydantic import BaseModel
 
-from khoailanggraph.llm import factory as llm_factory
+from khoailanggraph.llm import client_of_model
 from khoailanggraph.llm.registry import default_registry
 from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 
 DecisionKind = Literal["noul", "choice"]
 
@@ -222,9 +223,8 @@ class LLMDecisionModel:
                 lines.append(f"- `{spec.name}`: choose one of [{rendered}]")
         lines.append("INPUT STATE (JSON):\n" + _render_state_for_llm(context))
 
-        model = llm_factory.chat_model_of(_decision_model_id())
-        outcome = model.with_structured_output(prompt_schema).invoke(
-            [("system", lines[0]), ("human", "\n".join(lines[1:]))]
+        outcome = client_of_model(_decision_model_id()).structured(
+            [("system", lines[0]), ("human", "\n".join(lines[1:]))], prompt_schema, SCHEMA_SAYS_ALL
         )
         answers: dict[str, DecisionAnswer] = {}
         for spec in specs:

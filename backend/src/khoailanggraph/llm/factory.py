@@ -1,4 +1,4 @@
-"""The single entry point every agent uses to obtain its chat model.
+"""Builds the chat models; only the client of this package asks for one.
 
 `get_chat_model(role, config)` resolves the role to a `provider:model` string
 (run override > project > user > the role's models.yaml default; the run's
@@ -7,7 +7,7 @@ reuses — the chat model for it. Every model id resolves through the provider
 registry (models.yaml) — production always uses a real provider.
 
 A node never hard-codes a model and never builds a chat model itself
-(CONTRIBUTING: LangGraph/agents): it asks for its role.
+(CONTRIBUTING: LangGraph/agents): it asks for the client of its role.
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
         # ran 305s streamed where every non-streamed attempt 504'd
         # (verified 2026-10-27 against the real gateway). The token cap
         # bounds a degenerate streamed generation (one looped to 386KB of
-        # carriage returns) so the _invoke retry takes over instead of a
+        # carriage returns) so the retry of the client takes over instead of a
         # runaway. The largest lawful output (the analyst's one-call batch:
         # RAW+AR+latent+assumptions+conflicts) truncated at 16k on the real
         # run of 2026-10-27 and at 32k, hidden reasoning included, on the

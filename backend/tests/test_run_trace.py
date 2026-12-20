@@ -103,7 +103,7 @@ async def test_a_failed_call_is_kept_with_its_reason_and_the_retry_after_it(
     assert "closed the connection" in str(failed[0].events[0].attributes)
     assert step is not None
     assert step.name == "step planner"
-    assert "llm retry" in [event.name for event in step.events]
+    assert "model answer failed" in [event.name for event in step.events]
 
 
 async def test_the_key_of_a_provider_is_in_no_span(

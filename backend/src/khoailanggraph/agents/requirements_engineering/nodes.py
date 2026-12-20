@@ -13,8 +13,8 @@ options walk the conditional edges named after them; the analyst verdict
 decides whether the stakeholders are interviewed again; the validator ends a
 still-failing run at the iteration limit instead of failing the run.
 
-Every agent node calls `llm.get_chat_model(role, config)` — never a
-hard-coded model — and returns a structured output model, never prose. Every
+Every agent node calls its model through `_invoke`, never a hard-coded
+model, and returns a structured output model, never prose. Every
 artifact and link goes through the `ArtifactSink` of the run, which enforces
 the domain rules; the state keeps references only. A node failure becomes an
 error update that drains the run to the graph exit (the safe_node pattern of
@@ -23,14 +23,12 @@ through untouched. Nothing here imports FastAPI or the features layer.
 """
 
 import json
-import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import partial, wraps
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import Any, TypeVar, cast
 
 import structlog
-from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
@@ -41,6 +39,13 @@ from khoailanggraph.agents.requirements_engineering import (
     page_grading,
     plan_queries,
     review,
+)
+from khoailanggraph.agents.requirements_engineering.closed_fields import (
+    analysis_fields,
+    corpus_fields,
+    persona_fields,
+    specification_fields,
+    validation_fields,
 )
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
@@ -62,7 +67,6 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     question_rules,
     questions_key,
 )
-from khoailanggraph.agents.requirements_engineering.definition import value_lists as get_value_lists
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     BacklogOutput,
@@ -113,17 +117,17 @@ from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize_face
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.llm import get_chat_model, options_without_reasoning, resolve_model_id
-from khoailanggraph.llm.usage import UsageHandler
+from khoailanggraph.llm import (
+    ModelClient,
+    client_of_role,
+    options_without_reasoning,
+    resolve_model_id,
+)
+from khoailanggraph.llm.usage import Usage
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.types.errors import ErrorCode
 
-if TYPE_CHECKING:
-    from langchain_core.language_models.chat_models import BaseChatModel
-
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
-
-# One degenerate streamed generation retries fresh twice before failing.
-_LLM_PARSE_ATTEMPTS = 3
 
 logger = structlog.get_logger(__name__)
 
@@ -228,7 +232,9 @@ def _ask_before_writing(
     draft is written twice. The call is small: it returns questions, not the document."""
     if not _may_ask(state, asks.ask_node):
         return AskRound({}, waits=False)
-    asked: Any = _invoke(asks.role, config, asks.schema, {**inputs, "task": asks.task})
+    asked: Any = _invoke(
+        asks.role, config, asks.schema, {**inputs, "task": asks.task}, SCHEMA_SAYS_ALL
+    )
     _tell_user(sink_of(config), asked)
     if not asked.questions:
         nothing = review.unasked_outcome(asks.ask_node)
@@ -326,15 +332,28 @@ def _language(run_config: RunConfig) -> str:
     return "English" if run_config.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
 
 
-def _reply_tail(exc: Exception) -> str:
-    """The last characters of a reply that was cut at the length limit, '' for other errors."""
-    try:
-        message = exc.completion.choices[0].message  # type: ignore[attr-defined]
-        calls = message.tool_calls or []
-        text = calls[0].function.arguments if calls else (message.content or "")
-    except (AttributeError, IndexError, TypeError):
-        return ""
-    return f"{len(text)} chars, ends: {text[-300:]!r}"
+@dataclass(frozen=True)
+class _RoleMeter:
+    """The gate of the run, told which role its calls are for."""
+
+    gate: LlmGate
+    agent: str
+
+    def before_call(self) -> None:
+        self.gate.before_call(self.agent)
+
+    def record_text(self, text: str) -> None:
+        self.gate.record_text(self.agent, text)
+
+    def record_call(self, model_id: str, usage: Usage) -> None:
+        self.gate.record_call(self.agent, model_id, usage)
+
+
+def _client_of(agent: str, config: Mapping[str, Any] | RunnableConfig | None) -> ModelClient:
+    """The model of an agent, whose calls count for the run of `config`."""
+    gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
+    meter = None if gate is None else _RoleMeter(gate, agent)
+    return client_of_role(agent, cast("Mapping[str, object]", config), meter)
 
 
 def _invoke[T: BaseModel](
@@ -342,8 +361,9 @@ def _invoke[T: BaseModel](
     config: Mapping[str, Any] | RunnableConfig | None,
     schema: type[T],
     prompt_values: Mapping[str, str],
+    closed_fields: Sequence[ClosedField],
 ) -> T:
-    """Assemble the role's prompt, ask its model, and parse the structured output.
+    """Assemble the role's prompt and ask its model for a checked answer.
 
     The prompt version comes from the workflow definition's `agent_roles`
     entry of the role, so one role can move to a new prompt (the persona
@@ -359,71 +379,7 @@ def _invoke[T: BaseModel](
     # and the check of the questions say the same numbers.
     values = {**{key: str(value) for key, value in question_rules().items()}, **prompt_values}
     messages = prompt_loader.assemble_prompt(prompt, values)
-    model: BaseChatModel = get_chat_model(role, config)
-    gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
-    model_id = resolve_model_id(role, cast("Mapping[str, Any]", config))
-    # A streamed generation can degenerate (a repetition loop that ends in a
-    # truncated, unparseable tool call — seen as 386KB of junk on the real
-    # gateway 2026-10-27). One fresh attempt is almost always clean, so a bad
-    # parse retries instead of failing the whole run.
-    last_error: Exception | None = None
-    for attempt in range(_LLM_PARSE_ATTEMPTS):
-        if gate is not None:
-            gate.before_call(role)
-        handler = UsageHandler(
-            on_text=None if gate is None else (lambda text: gate.record_text(role, text))
-        )
-        started = time.monotonic()
-        try:
-            answer = model.with_structured_output(schema).invoke(
-                messages, config={"callbacks": [handler]}
-            )
-            if not isinstance(answer, schema):
-                msg = f"{role} returned {type(answer).__name__}, expected {schema.__name__}"
-                raise TypeError(msg)  # noqa: TRY301 - older than the rule
-            return answer  # noqa: TRY300 - older than the rule
-        except Exception as exc:  # noqa: BLE001 - older than the rule
-            last_error = exc
-            if attempt < _LLM_PARSE_ATTEMPTS - 1:
-                logger.warning(
-                    "llm retry",
-                    role=role,
-                    attempt=attempt + 1,
-                    error=f"{type(exc).__name__}: {str(exc)[:200]}",
-                    reply_tail=_reply_tail(exc),
-                )
-        finally:
-            # A call that failed was paid for as well: its tokens count.
-            if gate is not None:
-                elapsed = int((time.monotonic() - started) * 1000)
-                gate.record_call(role, model_id, handler.usage(model_id, elapsed))
-    if last_error is None:  # unreachable: the loop always ran at least once
-        msg = f"{role} produced no answer"
-        raise RuntimeError(msg)
-    raise last_error
-
-
-def _chat_turn(
-    role: str,
-    config: Mapping[str, Any] | RunnableConfig | None,
-    model: Any,  # noqa: ANN401 - older than the rule
-    messages: list[BaseMessage],
-) -> AIMessage:
-    """One turn of a conversation with a model that has tools, counted like any other call."""
-    gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
-    model_id = resolve_model_id(role, cast("Mapping[str, Any]", config))
-    if gate is not None:
-        gate.before_call(role)
-    handler = UsageHandler(
-        on_text=None if gate is None else (lambda text: gate.record_text(role, text))
-    )
-    started = time.monotonic()
-    try:
-        return cast("AIMessage", model.invoke(messages, config={"callbacks": [handler]}))
-    finally:
-        if gate is not None:
-            elapsed = int((time.monotonic() - started) * 1000)
-            gate.record_call(role, model_id, handler.usage(model_id, elapsed))
+    return _client_of(role, config).structured(messages, schema, closed_fields)
 
 
 # ---------------------------------------------------------------------------
@@ -463,97 +419,6 @@ def safe_node(fn: NodeFn) -> NodeFn:
             }
 
     return wrapper
-
-
-def _plan_term(value: str) -> str:
-    """A plan term as compared: trimmed and without sentence punctuation.
-
-    Real plans type their stakeholder types as short sentences ("…staff."),
-    and models copy them with or without the trailing period — the term is
-    the words, the punctuation is not.
-    """
-    return value.strip().strip(".,;:").casefold()
-
-
-_WORD_MIN = 4
-_PARAPHRASE_THRESHOLD = 0.7
-
-
-def _content_words(text: str) -> frozenset[str]:
-    """The content words of a plan term: 4+ letters, simple plural stemming."""
-    return frozenset(
-        (w if len(w) <= _WORD_MIN else w.removesuffix("s"))
-        for w in text.replace(".", " ")
-        .replace(",", " ")
-        .replace("(", " ")
-        .replace(")", " ")
-        .split()
-        if len(w) >= _WORD_MIN
-    )
-
-
-def match_plan_value(value: str, allowed: Sequence[str]) -> str | None:  # noqa: C901, PLR0911, PLR0912 - older than the rule
-    """The plan term `value` stands for, verbatim; None when it matches none.
-
-    The controlled vocabulary of the plan is the one the artifacts must
-    reuse. Five matching tiers, from strict to tolerant:
-
-    1. Verbatim — the value is exactly a plan term.
-    2. Casefold + punctuation — the same words, different case or period.
-    3. Decoration — the plan term appears inside the value's wording.
-    4. Shortening — the value is inside a plan term, keeping at least
-       half its words (a dropped parenthetical or trailing clause).
-    5. Paraphrase — the value and the plan term share at least 70% of
-       their content words (with simple plural stemming). A model may
-       reorder or drop words while keeping the topic's meaning.
-
-    A value matching none of these stays None so the caller can reject it
-    honestly. Sentence punctuation around either side never decides the
-    match.
-    """
-    if value in allowed:
-        return value
-    lowered = _plan_term(value)
-    candidates = [(term, _plan_term(term)) for term in allowed]
-    for original, candidate in candidates:
-        if candidate == lowered:
-            return original
-    best_pair = max(
-        ((original, candidate) for original, candidate in candidates if candidate),
-        key=lambda pair: len(pair[1]),
-        default=("", ""),
-    )
-    best_term, best_candidate = best_pair
-    if best_candidate and best_candidate in lowered:
-        return best_term
-    containing = [
-        (original, candidate)
-        for original, candidate in candidates
-        if lowered
-        and candidate
-        and lowered in candidate
-        and len(lowered.split()) * 2 >= len(candidate.split())
-    ]
-    if containing:
-        return max(containing, key=lambda pair: len(pair[1]))[0]
-    # Paraphrase: word overlap with simple stemming — the model reworded
-    # the term but kept most of its content words.
-    if lowered:
-        value_words = _content_words(lowered)
-        best_overlap, best_original = 0.0, None
-        for original, candidate in candidates:
-            if not candidate:
-                continue
-            term_words = _content_words(candidate)
-            if not term_words:
-                continue
-            overlap = len(value_words & term_words) / len(term_words)
-            if overlap > best_overlap:
-                best_overlap = overlap
-                best_original = original
-        if best_original is not None and best_overlap >= _PARAPHRASE_THRESHOLD:
-            return best_original
-    return None
 
 
 # ---------------------------------------------------------------------------
@@ -806,6 +671,7 @@ def planner_node(
         config or {},
         PlannerOutput,
         {**context, "task": PLANNER_PLAN_TASK},
+        SCHEMA_SAYS_ALL,
     )
     created = sink.create_artifact(
         state["project_id"],
@@ -893,9 +759,10 @@ def _search_for_corpus(
     idea = str(state["initial_intent"])
     quick = options_without_reasoning(resolve_model_id("corpus_builder", config))
 
+    client = _client_of("corpus_builder", config or {})
+
     def chat_with(tool: type[BaseModel], **options: str) -> page_grading.Chat:
-        model = get_chat_model("corpus_builder", config or {}).bind_tools([tool], **options)
-        return lambda messages: _chat_turn("corpus_builder", config, model, messages)
+        return lambda messages: client.turn(messages, [tool], options)
 
     return corpus_search.run_search_loop(
         chat_with(corpus_search.SearchWeb),
@@ -975,6 +842,7 @@ def corpus_builder_node(
             "target_sources_num": str(run_config.parameters.target_sources_num),
             "search_results": corpus_search.hits_as_json_lines(hits) or "(no hits)",
         },
+        corpus_fields(),
     )
     outside = [source.url for source in draft.sources if source.url not in known_urls]
     if outside:
@@ -1160,6 +1028,7 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
                 "source": json.dumps(prompt_view(record), ensure_ascii=False),
                 "document": document,
             },
+            SCHEMA_SAYS_ALL,
         )
         for mined in draft.observations:
             if str(mined.source) != str(record["key"]):
@@ -1224,22 +1093,6 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
     }
 
 
-def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]:
-    """The stakeholder types of `values` that the plan names, written as the plan writes them.
-
-    The model phrases a plan term without its sentence punctuation, so the match is tolerant. The
-    list of uncovered types is a note for the user: a type outside the plan is left out (logged)
-    instead of failing the run."""
-    kept = []
-    for value in values:
-        matched = match_plan_value(value, allowed)
-        if matched is None:
-            logger.warning("stakeholder type outside plan dropped", value=value)
-        else:
-            kept.append(matched)
-    return kept
-
-
 def _write_catalog(
     sink: ArtifactSink, project_id: str, content: dict[str, Any], summary: str
 ) -> ArtifactRef:
@@ -1260,7 +1113,7 @@ def _write_catalog(
 
 
 @safe_node
-def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rule
+def persona_generator_node(  # noqa: PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1275,7 +1128,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
         return {}
     run_config = run_config_of(state)
     sink = sink_of(config or {})
-    plan_record, _topics, _stakeholder_types = _plan_terms(sink, state)
+    plan_record, _topics, stakeholder_types = _plan_terms(sink, state)
 
     observation_records: list[ItemRecord] = [
         sink.read_item(reference["item_id"]) for reference in state.get("observations", [])
@@ -1310,16 +1163,9 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
         config or {},
         generator_output_for(sorted(known_observations), [entry["key"] for entry in aspects]),
         {**inputs, "task": PERSONAS_WRITE_TASK},
+        persona_fields(stakeholder_types),
     )
 
-    if plan_record is not None:
-        plan_content = cast("dict[str, list[str]]", plan_record["content"])
-        allowed = plan_content.get("stakeholder_types", [])
-        draft.uncovered_stakeholder_types = _plan_types_only(
-            draft.uncovered_stakeholder_types, allowed
-        )
-    else:
-        allowed = []
     check_groups(draft, known_observations)
 
     catalog = _write_catalog(
@@ -1390,21 +1236,6 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
             }
             for score in content.get("scores", [])
         ]
-        if allowed:
-            matched = match_plan_value(str(content.get("stakeholder_type", "")), allowed)
-            if matched is None:
-                # The plan's stakeholder_types are the lawful vocabulary: a
-                # persona typed outside it is skipped (logged) — the evidence
-                # may be real (e.g. parents in the uploaded document) but the
-                # plan didn't list it, so the persona doesn't enter the store.
-                logger.warning(
-                    "persona skipped: stakeholder_type outside plan",
-                    name=str(content.get("name", "?")),
-                    stakeholder_type=str(content.get("stakeholder_type", "")),
-                    plan_types=sorted(allowed),
-                )
-                continue
-            content["stakeholder_type"] = matched
         content["interview_status"] = "not_started"
         item = sink.add_item(catalog["artifact_id"], "persona", content, ref=persona_draft.ref)
         personas.append(dict(item))
@@ -1416,7 +1247,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
             )
     _tell_user(sink, draft)
     if not personas:
-        msg = "every persona cited unknown observations; nothing grounded to write"
+        msg = "no persona is left: each has a type outside the plan or cites unknown observations"
         raise ValueError(msg)
     return {
         "personas": personas,
@@ -1590,6 +1421,7 @@ def _ask_interviewer(
             ),
             "open_assumptions": open_assumptions_lines(sink, state),
         },
+        SCHEMA_SAYS_ALL,
     )
     return turn
 
@@ -2021,6 +1853,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             "question": question,
             "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
+        SCHEMA_SAYS_ALL,
     )
 
     sink.add_item(
@@ -2051,122 +1884,11 @@ def persona_agent_node(  # noqa: D103 - older than the rule
 # The analyst and the rework control node
 
 
-def _normalize_raw_topics(analysis: AnalystOutput, plan_topic_values: list[str]) -> None:
-    """The plan's topics are the lawful vocabulary of a raw requirement's
-    topic; the model's phrasing resolves to the plan term, and a topic
-    matching none becomes None — the field is optional, an unresolvable
-    phrasing loses the linkage rather than failing the whole run."""
-    for draft in analysis.raw_requirements:
-        if draft.topic and plan_topic_values:
-            matched = match_plan_value(draft.topic, plan_topic_values)
-            if matched is not None:
-                draft.topic = matched
-            else:
-                logger.warning(
-                    "analyst topic dropped",
-                    ref=str(draft.ref),
-                    dropped=str(draft.topic),
-                    note="no plan topic matched; topic is optional (str | None)",
-                )
-                draft.topic = None
-
-
 # Valid target kinds per link field, from definition.v2.json link_types.
 _PERSONA = frozenset({"persona"})
 _MSG = frozenset({"interview_message"})
 _REQ_LEVEL = frozenset({"raw_requirement", "analyzed_requirement", "spec_requirement"})
 _AR_OR_RAW = frozenset({"raw_requirement", "latent_need"})
-
-
-def _normalize_analyzed_quality(analysis: AnalystOutput) -> None:
-    """quality_category is an optional enum: a model value outside the
-    value list becomes None (the field is str | None in the schema)."""
-    allowed = frozenset(
-        str(entry["key"]) for entry in get_value_lists().get("quality_category", [])
-    )
-    if not allowed:
-        return
-    for analyzed_draft in analysis.analyzed_requirements:
-        if analyzed_draft.quality_category and str(analyzed_draft.quality_category) not in allowed:
-            logger.warning(
-                "analyst quality_category normalized",
-                ref=str(analyzed_draft.ref),
-                dropped=str(analyzed_draft.quality_category),
-                note="value outside the quality_category value list",
-            )
-            analyzed_draft.quality_category = None
-
-
-_AMBIGUITY_SYNONYMS = {
-    "ambiguous": "vague",
-    "inconsistent": "semantic",
-    "contradictory": "semantic",
-    "conflicting": "semantic",
-    "unclear": "vague",
-    "missing": "incomplete",
-    "undefined": "incomplete",
-    "grammar": "syntactic",
-    "wording": "lexical",
-    "terminology": "lexical",
-}
-_CONFLICT_SYNONYMS = {
-    "requirements": "between_requirements",
-    "requirement": "between_requirements",
-    "stakeholders": "between_stakeholders",
-    "stakeholder": "between_stakeholders",
-    "constraint": "with_constraint",
-    "constraints": "with_constraint",
-}
-_PRIORITY_SYNONYMS = {
-    "high": "must",
-    "critical": "must",
-    "mandatory": "must",
-    "required": "must",
-    "medium": "should",
-    "normal": "should",
-    "low": "could",
-    "optional": "could",
-}
-
-
-def _normalize_enum(
-    value: object, allowed: list[str], synonyms: dict[str, str], fallback: str
-) -> str:
-    text = str(value)
-    if text in allowed:
-        return text
-    matched = match_plan_value(text, allowed) or synonyms.get(text.strip().casefold())
-    return matched if matched in allowed else fallback
-
-
-def _normalize_analyst_enums(analysis: AnalystOutput) -> None:
-    """Map the model's enum words onto the value lists before the items are
-    written (an out-of-list value would fail the whole run at the sink)."""
-    ambiguity_values = [str(e["key"]) for e in get_value_lists().get("ambiguity_type", [])]
-    if ambiguity_values:
-        fallback = "vague" if "vague" in ambiguity_values else ambiguity_values[0]  # noqa: PLR2004 - older than the rule
-        for ambiguity in analysis.ambiguity_issues:
-            ambiguity.ambiguity_type = _normalize_enum(
-                ambiguity.ambiguity_type, ambiguity_values, _AMBIGUITY_SYNONYMS, fallback
-            )
-    conflict_values = [str(e["key"]) for e in get_value_lists().get("conflict_type", [])]
-    if conflict_values:
-        fallback = (
-            "between_requirements"
-            if "between_requirements" in conflict_values  # noqa: PLR2004 - older than the rule
-            else conflict_values[0]
-        )
-        for conflict in analysis.conflicts:
-            conflict.conflict_type = _normalize_enum(
-                conflict.conflict_type, conflict_values, _CONFLICT_SYNONYMS, fallback
-            )
-    priorities = [str(e["key"]) for e in get_value_lists().get("priority", [])]
-    if priorities:
-        fallback = "should" if "should" in priorities else priorities[0]  # noqa: PLR2004 - older than the rule
-        for analyzed in analysis.analyzed_requirements:
-            analyzed.priority = _normalize_enum(
-                analyzed.priority, priorities, _PRIORITY_SYNONYMS, fallback
-            )
 
 
 def _normalize_analyst_links(analysis: AnalystOutput, known: Known) -> None:
@@ -2256,6 +1978,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
                 _directive_for(state, runnable_config, "checkpoint_analysis"),
             ),
         },
+        analysis_fields(plan_topic_values),
     )
 
     if analysis_record is not None:
@@ -2322,10 +2045,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         refs[slot].append(item)
         return item
 
-    _normalize_raw_topics(analysis, plan_topic_values)
-    _normalize_analyst_enums(analysis)
     _normalize_analyst_links(analysis, known)
-    _normalize_analyzed_quality(analysis)
 
     for draft in analysis.raw_requirements:
         item = write(
@@ -2482,24 +2202,6 @@ def rework_elicitation_node(
         items=_rework_items(sink, state, open_issues),
     )
     return {"rework_directives": [directive_id], "current_stage": "rework_planning"}
-
-
-def _normalize_engineer_quality(draft: EngineerOutput) -> None:
-    """quality_category is an optional enum (value list): a model value outside
-    the list becomes None — same normalization the analyst already applies."""
-    allowed = frozenset(
-        str(entry["key"]) for entry in get_value_lists().get("quality_category", [])
-    )
-    if not allowed:
-        return
-    for spec_draft in draft.requirements:
-        if spec_draft.quality_category and str(spec_draft.quality_category) not in allowed:
-            logger.warning(
-                "engineer quality_category normalized",
-                ref=str(spec_draft.ref),
-                dropped=str(spec_draft.quality_category),
-            )
-            spec_draft.quality_category = None
 
 
 def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> None:
@@ -2733,9 +2435,8 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915 - older tha
         runnable_config,
         EngineerOutput,
         {**inputs, "task": SPEC_WRITE_TASK},
+        specification_fields(),
     )
-
-    _normalize_engineer_quality(draft)
 
     # Gate point 2/3 — spec_type_priority_review: the bounded decision layer
     # (Jev/mock via DECISION_PROVIDER, off by default) reviews every
@@ -2917,6 +2618,7 @@ def backlog_manager_node(  # noqa: D103 - older than the rule
                 validation_directive(sink, state),
             ),
         },
+        SCHEMA_SAYS_ALL,
     )
 
     known: Known = {
@@ -2992,16 +2694,6 @@ def backlog_manager_node(  # noqa: D103 - older than the rule
     return {"product_backlog": written, "current_stage": "backlog"}
 
 
-def _normalized_check(check: Any) -> dict[str, str]:  # noqa: ANN401 - older than the rule
-    """A check of the validator as the report keeps it: a result that is not in the value list
-    reads as the closest one, and `partly` when none is close."""
-    allowed = sorted(str(entry["key"]) for entry in get_value_lists().get("check_result", []))
-    result = str(check.result)
-    if result not in allowed:
-        result = match_plan_value(result, allowed) or "partly"
-    return {"check": str(check.check), "result": result, "note": str(check.note)}
-
-
 def _fail_on_untestable(draft: ValidatorOutput, spec_items: Sequence[ItemRecord]) -> None:
     """Turn the checks the code can make into issues of this report, and fail it when one fires."""
     unchecked = untestable_issues(spec_items)
@@ -3052,7 +2744,7 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
 
 
 @safe_node
-def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
+def validator_node(  # noqa: D103, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -3087,6 +2779,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
             "iteration": str(iteration),
         },
+        validation_fields(),
     )
 
     # The shapes that always fail a test are checked here, so a model that looked past one cannot
@@ -3165,23 +2858,6 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         }
         for entry in spec_items + backlog_items
     }
-    # validation_category is an enum (value list): a model value outside the
-    # list maps to the closest stage word — the field is required (str).
-    _vc_allowed = frozenset(
-        str(entry["key"]) for entry in get_value_lists().get("validation_category", [])
-    )
-    if _vc_allowed:
-        for issue in draft.issues:
-            if str(issue.category) not in _vc_allowed:
-                original = str(issue.category)
-                matched = match_plan_value(original, sorted(_vc_allowed))
-                issue.category = matched if matched is not None else "specification"
-                logger.warning(
-                    "validator category normalized",
-                    ref=str(issue.ref),
-                    dropped=original,
-                    mapped=str(issue.category),
-                )
     report = sink.create_artifact(
         state["project_id"],
         "validation_report",
@@ -3189,7 +2865,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         content={
             "iteration": iteration,
             "status": final_status,
-            "checks": [_normalized_check(check) for check in draft.checks],
+            "checks": [check.model_dump(mode="json") for check in draft.checks],
         },
         summary=f"{len(draft.issues)} issue(s)",
     )
@@ -3337,6 +3013,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
             "specification": listed_lines_spec,
             "backlog": listed_lines_backlog,
         },
+        SCHEMA_SAYS_ALL,
     )
     target = _reachable_target(directive.target_node, state)
     if target != directive.target_node:
