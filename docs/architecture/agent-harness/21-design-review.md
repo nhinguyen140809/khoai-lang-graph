@@ -43,9 +43,11 @@ Các khẳng định còn lại về nguồn đã khớp với trang gốc; danh
 
 ## 3. Thiết kế bị code hiện có dẫn dắt
 
+Mục này ghi lại các tài liệu như lúc review ngày 2026-12-16, trước khi sửa. Đoạn "Thiết kế lúc review" của mỗi mục mô tả bản cũ, không mô tả tài liệu bây giờ. Mọi đề xuất dưới đây đã được duyệt và sửa vào tài liệu gốc, theo cột cuối của bảng ở [mục 6](#6-quyết-định); ví dụ [20](20-agent-loop.md) nay dùng P5, và P3 chỉ còn là một phương án bị loại.
+
 ### 3.1 Nhật ký lượt tự viết của agent loop
 
-**Thiết kế hiện tại.** [20 agent loop](20-agent-loop.md) chọn P3: bảng `step_turns` tự viết, ghi mỗi response của model và mỗi lô kết quả tool, để chạy tiếp mà không gọi lại model. Hai lý do quyết định: P3 "dùng được trước khi có checkpointer" (tức là chạy được trên executor hiện tại), và yêu cầu L6 "checkpoint không chứa message".
+**Thiết kế lúc review.** [20 agent loop](20-agent-loop.md) chọn P3: bảng `step_turns` tự viết, ghi mỗi response của model và mỗi lô kết quả tool, để chạy tiếp mà không gọi lại model. Hai lý do quyết định: P3 "dùng được trước khi có checkpointer" (tức là chạy được trên executor hiện tại), và yêu cầu L6 "checkpoint không chứa message".
 
 **Vì sao cần xem lại.** Bản trước không xét một phương án: mỗi lần gọi model trong node là một `@task` của LangGraph. Mã nguồn LangGraph 1.2.14 gắn hàm gọi task vào config của mọi node (`pregel/_runner.py`), không chỉ của Functional API. Hai script thử ngày 2026-12-16 cho kết quả:
 
@@ -60,9 +62,9 @@ Lý do "dùng được trước khi có checkpointer" là lý do của hiện tr
 
 Phép thử dùng exception thay cho việc kill process; nhóm chưa thử với process bị kill giữa chừng.
 
-**Phương án đề xuất (P5).** Loop trong node; mỗi lần gọi model và mỗi lô tool ghi là một `@task`; `ChangeSet` dựng lại bằng cách áp lại kết quả của các task ghi theo thứ tự, như P3. Không có bảng `step_turns`; trace (05) giữ phần xem lại từng lượt.
+**Phương án đề xuất (P5).** Loop trong node; mỗi lần gọi model, mỗi lô tool đọc và mỗi lần gọi tool ngoài là một `@task`. Tool ghi không là task: `ChangeSet` là đối tượng thuần trên snapshot đầu bước, nên khi node chạy lại, nó được dựng lại bằng cách áp lại các call ghi theo đúng thứ tự ([20](20-agent-loop.md) mục 4.2). Không có bảng `step_turns`; trace (05) giữ phần xem lại từng lượt. Bản đầu của đề xuất này cho lô tool ghi là task; 20 chốt lại như trên.
 
-| Tiêu chí | P3 (hiện tại) | P5 |
+| Tiêu chí | P3 (lúc review) | P5 |
 |---|---|---|
 | L1, L2: không gọi lại model | Có, bằng code tự viết | Có, do LangGraph đảm nhận |
 | Code phải viết và test | Bảng, repository, phần đọc lại | Bọc lời gọi trong task |
@@ -73,7 +75,7 @@ Phép thử dùng exception thay cho việc kill process; nhóm chưa thử vớ
 
 ### 3.2 Lý do chọn loop tự viết (A4)
 
-**Thiết kế hiện tại.** [07](07-target-architecture.md) mục 7 chọn O1 (loop tự viết trên langchain-core) thay cho O2 (`create_agent`); một tiêu chí của bảng là dependency: "`langchain` từ nhóm dev lên runtime".
+**Thiết kế lúc review.** [07](07-target-architecture.md) mục 7 chọn O1 (loop tự viết trên langchain-core) thay cho O2 (`create_agent`); một tiêu chí của bảng là dependency: "`langchain` từ nhóm dev lên runtime".
 
 **Vì sao cần xem lại.** Dependency đang ở nhóm nào là hiện trạng. Theo tài liệu LangChain, middleware dựng sẵn của `create_agent` gồm summarization, human in the loop, giới hạn số lần gọi model, giới hạn số tool call, retry tool và retry model, tức là phần lớn những gì O1 phải tự viết (`LoopLimits`, retry, compaction).
 
@@ -83,7 +85,7 @@ Lý do còn đúng là thứ tự ghi: `ToolNode` chạy các tool call của m�
 
 ### 3.3 Nội dung ngoài đặt trong text của prompt
 
-**Thiết kế hiện tại.** [16](16-prompt-injection.md) PI1: tài liệu upload và trang web nằm trong tag dữ liệu (`<document source="SRC-001">`) ở phần User của prompt, có escape tag đóng. Thiết kế này lấy từ cách `stakeholder_miner` đang làm.
+**Thiết kế lúc review.** [16](16-prompt-injection.md) PI1: tài liệu upload và trang web nằm trong tag dữ liệu (`<document source="SRC-001">`) ở phần User của prompt, có escape tag đóng. Thiết kế này lấy từ cách `stakeholder_miner` đang làm.
 
 **Vì sao cần xem lại.** Hướng dẫn hiện tại của Anthropic ([P2]) cho indirect prompt injection: đưa nội dung bên thứ ba chỉ qua `tool_result`, "never in `system` prompts or plain user `text` blocks", vì model được train để thận trọng với chỉ dẫn trong tool result; mã hóa nội dung thành chuỗi JSON thay cho ghép vào text; nêu rõ nguồn của nội dung trong mô tả tool hoặc trong kết quả.
 
@@ -95,7 +97,7 @@ Lý do còn đúng là thứ tự ghi: `ToolNode` chạy các tool call của m�
 
 ### 3.4 Hỏi trước khi viết tốn một lần gọi kể cả khi không có gì để hỏi
 
-**Thiết kế hiện tại.** Khi bước hỏi (node `ask_*`) đang bật, planner, persona generator và requirement engineer gọi một task hỏi riêng trước khi viết ([03](03-tools-design.md) mục 5.4). Cách này có tiền lệ: `open_deep_research` của LangChain có bước `clarify_with_user` ngay sau START, dùng structured output với `need_clarification`, `question` và `verification`, tắt được bằng `allow_clarification` ([L4]). Repo này đã được lưu trữ (archived) ngày 2026-08-21, nên chỉ dùng làm ví dụ, không làm chuẩn.
+**Thiết kế lúc review.** Khi bước hỏi (node `ask_*`) đang bật, planner, persona generator và requirement engineer gọi một task hỏi riêng trước khi viết ([03](03-tools-design.md) mục 5.4). Cách này có tiền lệ: `open_deep_research` của LangChain có bước `clarify_with_user` ngay sau START, dùng structured output với `need_clarification`, `question` và `verification`, tắt được bằng `allow_clarification` ([L4]). Repo này đã được lưu trữ (archived) ngày 2026-08-21, nên chỉ dùng làm ví dụ, không làm chuẩn.
 
 **Phương án chưa xét.** Một lần gọi với output là một trong hai dạng (câu hỏi, hoặc bản nháp). Ưu điểm của phương án này là không tốn lần gọi thêm khi không có gì để hỏi. Nhược điểm là schema lớn, model có xu hướng viết luôn thay vì hỏi vì phần viết chiếm gần hết output, và khó kiểm tra model đã cân nhắc việc hỏi hay chưa.
 
@@ -103,7 +105,7 @@ Lý do còn đúng là thứ tự ghi: `ToolNode` chạy các tool call của m�
 
 ### 3.5 Store của trace (A6)
 
-**Thiết kế hiện tại.** [05](05-tracing-design.md) mục 2.2 so ba phương án store (LangSmith, Langfuse, bảng riêng); MLflow chỉ được xét làm viewer.
+**Thiết kế lúc review.** [05](05-tracing-design.md) mục 2.2 so ba phương án store (LangSmith, Langfuse, bảng riêng); MLflow chỉ được xét làm viewer.
 
 **Vì sao cần xem lại.** Bảng so sánh store không có MLflow, dù MLflow đã được chọn làm viewer. Tài liệu quickstart của MLflow Tracing đã đọc yêu cầu một MLflow server đang chạy, nên MLflow có thể không đạt K3 (eval không cần server) như Langfuse; điều này chưa được kiểm tra với tracking URI dạng file hay SQLite.
 
