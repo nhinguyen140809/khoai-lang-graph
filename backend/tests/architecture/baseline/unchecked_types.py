@@ -29,7 +29,7 @@ LOOSE_TYPES: dict[str, int] = {
     "features.artifacts.service": 24,
     "features.artifacts.traceability": 8,
     "features.assistant.recorder": 2,
-    "features.assistant.service": 3,
+    "features.assistant.service": 2,
     "features.assistant.tools.registry": 2,
     "features.documents.service": 1,
     "features.exports.renderers": 8,
