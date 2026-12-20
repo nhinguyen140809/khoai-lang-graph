@@ -120,11 +120,12 @@ jobs:
           retention-days: 7
 
   # The only required check of the backend: it fails when a job above failed or was cancelled, and
-  # passes when they passed or were skipped.
+  # passes when they passed or were skipped. A run that is cancelled as a whole, as when a newer
+  # run of the same pull request replaces it, skips this job, so only the newer run reports.
   result:
     name: Backend CI result
     needs: [changes, check, e2e]
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
