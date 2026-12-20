@@ -2,8 +2,8 @@
 
 Each one answers one kind of question about the project in a few lines: what an item says, what a
 document holds, how the last run ended, what is still open, where an item came from, which items
-lack a link, what a stage does, and what is left of the month's budget. The answer is
-capped, because it goes back into the prompt of the next round.
+lack a link, what a term means, what a stage does, and what is left of the month's budget. The
+answer is capped, because it goes back into the prompt of the next round.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ from khoailanggraph.features.artifacts.service import (
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .registry import Tool, ToolContext
 from .runs import budget_left, latest_run, run_settings
+from .terms import look_up_term
 from .text import cap, fields_of, fit, loads, title_of
 
 if TYPE_CHECKING:
@@ -244,10 +245,20 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
     return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
+# The tools whose key is words of the user, which the note of a read shows as they are.
+_READS_WORDS = {"search_items", "look_up_term"}
+
+
 def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -> Tool:
     """One tool, with the words that the model reads for it."""
     words = _WORDS[name]
-    return Tool(name=name, description=words["description"], arg=words["arg"], run=run)
+    return Tool(
+        name=name,
+        description=words["description"],
+        arg=words["arg"],
+        run=run,
+        key_is_words=name in _READS_WORDS,
+    )
 
 
 READ_TOOLS: tuple[Tool, ...] = tuple(
@@ -263,6 +274,7 @@ READ_TOOLS: tuple[Tool, ...] = tuple(
         ("open_issues", open_issues),
         ("trace_item", trace_item),
         ("coverage_gaps", coverage_gaps),
+        ("look_up_term", look_up_term),
         ("stage_info", stage_info),
         ("budget_left", budget_left),
     )

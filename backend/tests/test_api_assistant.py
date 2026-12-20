@@ -770,3 +770,18 @@ async def test_a_run_that_cannot_get_a_number_answers_409_and_not_a_server_error
 
     assert response.status_code == 409
     assert response.json()["code"] == "invalid_state"
+
+
+async def test_the_meaning_of_a_term_comes_from_the_app_and_not_from_the_model(
+    client: AsyncClient, project_and_thread: tuple[str, str]
+) -> None:
+    _project_id, thread_id = project_and_thread
+    with _assistant(kind="general", text="It says who needs something, what and why."):
+        STEPS.append({"tool_calls": [{"tool": "look_up_term", "key": "user story"}]})
+        reset_model_cache()
+        response = await _send(client, thread_id, "What is a user story?")
+
+    assert response.json()["run"]["workflow_name"] == "assistance"
+    assert "A short statement of what a user needs" in SEEN[-1], (
+        "the model answers from what was read"
+    )

@@ -13,8 +13,11 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from khoailanggraph.domain.registry import all_kinds, schema_dict
+from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
+from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
@@ -555,3 +558,76 @@ async def test_list_documents_lists_the_files_that_the_user_uploaded(
 
     assert "no uploaded file" in before
     assert "- Survey of mentors | survey.pdf | pdf | version 1" in after
+
+
+async def test_look_up_term_gives_the_meaning_of_the_project_before_that_of_the_app(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    spec = await _specification(session)
+    spec.content_json = json.dumps(
+        {
+            "definitions": [
+                {"term": "Persona", "definition": "A mentor or a student of the faculty."},
+                {"term": "Round", "definition": "One review of a rating."},
+            ]
+        }
+    ).encode("utf-8")
+    await session.commit()
+
+    both = await _tool(session, project, user, "look_up_term", "persona")
+    only_project = await _tool(session, project, user, "look_up_term", "round")
+
+    assert both.startswith("This project defines persona: A mentor or a student of the faculty.")
+    assert "In the app:\n- Persona: A fictional character" in both
+    assert only_project == "This project defines round: One review of a rating."
+
+
+@pytest.mark.parametrize(
+    ("name", "meaning"),
+    [
+        ("traceability", "Traceability: The ability to follow a requirement"),
+        (
+            "non-functional requirement",
+            "Non-functional requirement: A requirement that says",
+        ),
+        ("User-Stories", "User story (Item type of User story): A short statement"),
+        ("spec_requirement", "Requirement: A requirement as written in the specification."),
+        ("fit criterion", "Fit criterion (Requirement): Measurable threshold."),
+        ("status of conflict", "Values: Not decided - The two sides still disagree."),
+        ("Not required", "Not required (Status of Disagreement): "),
+        ("Compromise", "Both sides give up part of what they want."),
+        ("superseded", "Replaced (Review status): A newer item took its place"),
+        ("waiting for you", "Waiting for you (Run status): The run stopped at a review"),
+        ("planner", "Planner (the agents): "),
+    ],
+)
+async def test_look_up_term_knows_the_concepts_the_fields_the_values_and_the_agents_of_the_app(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow], name: str, meaning: str
+) -> None:
+    session, project, user = seeded
+
+    text = await _tool(session, project, user, "look_up_term", name)
+
+    assert meaning in text
+
+
+async def test_look_up_term_says_when_nobody_defines_the_word_and_names_similar_ones(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+
+    unknown = await _tool(session, project, user, "look_up_term", "zebra")
+    misspelled = await _tool(session, project, user, "look_up_term", "tracebility")
+
+    assert unknown == "Neither the project nor the app defines zebra."
+    assert "similar name: traceability" in misspelled
+
+
+def test_every_field_and_every_status_of_the_app_has_a_meaning() -> None:
+    words = vocabulary()
+
+    fields = {field for kind in all_kinds() for field in schema_dict(kind)["properties"]}
+    statuses = {*ReviewStatus, *RunStatus}
+    assert {name for name in (*fields, *statuses) if normal(name) not in words} == set()
+    assert all(word.meaning.strip() for entries in words.values() for word in entries)

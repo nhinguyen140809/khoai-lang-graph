@@ -17,6 +17,7 @@ What is copied:
 - every `docs/workflow/assistance.v<N>.json` to `agents/assistance/definition.v<N>.json`;
 - `docs/workflow/definition.schema.json`, `docs/workflow/acts.catalog.json` and
   `docs/workflow/commands.catalog.json` to `agents/shared/`, which every workflow reads;
+- every `docs/guide/*.md`, the pages for the users of the app, to `agents/shared/guide/`;
 - every `docs/workflow/prompts/*.md` (the template and the example prompts) to
   `agents/requirements_engineering/prompts/`. The prompts of the other roles live only in the
   package.
@@ -38,6 +39,7 @@ SCHEMAS_DST = PACKAGE / "domain" / "content_schemas"
 FACES_SRC = REPO_ROOT / "docs" / "faces"
 FACES_DST = PACKAGE / "domain" / "faces"
 WORKFLOW_SRC = REPO_ROOT / "docs" / "workflow"
+GUIDE_SRC = REPO_ROOT / "docs" / "guide"
 WORKFLOW_DST = PACKAGE / "agents" / "requirements_engineering"
 SHARED_DST = PACKAGE / "agents" / "shared"
 ASSISTANCE_DST = PACKAGE / "agents" / "assistance"
@@ -63,6 +65,8 @@ def plan() -> dict[Path, Path]:
             pairs[ASSISTANCE_DST / f"definition.v{match.group(1)}.json"] = source
     for shared in ("definition.schema.json", "acts.catalog.json", "commands.catalog.json"):
         pairs[SHARED_DST / shared] = WORKFLOW_SRC / shared
+    for source in sorted(GUIDE_SRC.glob("*.md")):
+        pairs[SHARED_DST / "guide" / source.name] = source
     for source in sorted((WORKFLOW_SRC / "prompts").glob("*.md")):
         pairs[WORKFLOW_DST / "prompts" / source.name] = source
     return pairs

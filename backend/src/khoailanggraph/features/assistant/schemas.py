@@ -78,6 +78,7 @@ ToolName = Literal[
     "open_issues",
     "trace_item",
     "coverage_gaps",
+    "look_up_term",
     "stage_info",
     "budget_left",
 ]
