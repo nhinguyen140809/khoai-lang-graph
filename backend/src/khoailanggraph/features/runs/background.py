@@ -57,7 +57,11 @@ class RunDispatcher:
             return
         await session.commit()
         context = AnswerContext(
-            self.settings.runs, self.open_session, self.commit_and_start, self.commit_and_answer
+            self.settings.runs,
+            self.settings.assistant,
+            self.open_session,
+            self.commit_and_start,
+            self.commit_and_answer,
         )
         job = answer_message(context, answer)
         if self.executor.inline:

@@ -12,16 +12,10 @@ from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import list_artifact_items
 from khoailanggraph.platform.json_bytes import read_object
 
-from .text import LIST_LIMIT, fields_of, fit, title_of, whole_lines
+from .text import fields_of, fit, title_of, whole_lines
 
 if TYPE_CHECKING:
     from .registry import ToolContext
-
-# How many documents of a project are looked at.
-DOCUMENT_LIMIT = 100
-# How long the fields of a document and the list of its items may be, in characters.
-CONTENT_LIMIT = 4000
-OUTLINE_LIMIT = 3000
 
 
 async def latest_artifact(ctx: ToolContext, kind: str) -> ArtifactRow | None:
@@ -84,8 +78,10 @@ async def read_document(ctx: ToolContext, key: str | None) -> str:
         f"{artifact.review_status}"
     )
     # The fields of the document come with its first items; a later part lists only items.
-    fields = fields_of(read_object(artifact.content_json)) if start == 1 else []
-    return "\n".join([fit(head, fields, CONTENT_LIMIT), await _outline(ctx, artifact, name, start)])
+    content = read_object(artifact.content_json) if start == 1 else {}
+    fields = fields_of(content, ctx.limits.assistant_item_max_field_chars)
+    own = fit(head, fields, ctx.limits.assistant_document_max_content_chars)
+    return "\n".join([own, await _outline(ctx, artifact, name, start)])
 
 
 async def _outline(ctx: ToolContext, artifact: ArtifactRow, name: str, start: int) -> str:
@@ -96,13 +92,16 @@ async def _outline(ctx: ToolContext, artifact: ArtifactRow, name: str, start: in
         kind=None,
         review_status=None,
         parent_item_id=None,
-        limit=LIST_LIMIT,
+        limit=ctx.limits.assistant_read_max_rows,
         cursor=start - 1,
     )
     if not items:
         return "no items" if start == 1 else f"no items from number {start} on"
-    lines = [f"{item.outline_number} {item.key}: {title_of(item.content)}" for item in items]
-    shown = whole_lines(lines, OUTLINE_LIMIT)
+    title_chars = ctx.limits.assistant_read_max_title_chars
+    lines = [
+        f"{item.outline_number} {item.key}: {title_of(item.content, title_chars)}" for item in items
+    ]
+    shown = whole_lines(lines, ctx.limits.assistant_document_max_outline_chars)
     end = start + len(shown) - 1
     text = "\n".join([f"items {start} to {end}:", *shown])
     if following is None and len(shown) == len(lines):
@@ -116,7 +115,7 @@ async def artifacts_of(ctx: ToolContext) -> list[ArtifactRow]:
         select(ArtifactRow)
         .where(ArtifactRow.project_id == ctx.project.id, ArtifactRow.deleted_at.is_(None))
         .order_by(ArtifactRow.created_at, ArtifactRow.id)
-        .limit(DOCUMENT_LIMIT)
+        .limit(ctx.limits.assistant_read_max_scanned_documents)
     )
     return list(rows)
 
@@ -124,7 +123,7 @@ async def artifacts_of(ctx: ToolContext) -> list[ArtifactRow]:
 async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """The documents that the agents wrote, each with the id that a command may open it by, and
     the files that the user uploaded."""
-    documents = (await artifacts_of(ctx))[:LIST_LIMIT]
+    documents = (await artifacts_of(ctx))[: ctx.limits.assistant_read_max_rows]
     for document in documents:
         ctx.reads.note_artifact(document)
     written = [
@@ -132,7 +131,7 @@ async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG
         for row in documents
     ]
     files, more_files = await uploads.list_documents(
-        ctx.session, UUID(str(ctx.project.id)), limit=LIST_LIMIT, cursor=0
+        ctx.session, UUID(str(ctx.project.id)), limit=ctx.limits.assistant_read_max_rows, cursor=0
     )
     uploaded = [
         f"- {file.title} | {file.filename} | {file.format} | version {file.latest_version}"

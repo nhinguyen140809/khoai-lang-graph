@@ -15,7 +15,7 @@ from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.shared.text import truncate
 
-from .text import ITEM_LIMIT, one_line
+from .text import one_line
 
 if TYPE_CHECKING:
     from .registry import ToolContext
@@ -53,7 +53,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
     if failed is not None and failed.error:
         lines.append(f"the step that failed: {failed.node} ({failed.stage}): {failed.error}")
     lines.extend(await _waiting_review(ctx, run))
-    return truncate("\n".join(lines), ITEM_LIMIT)
+    return truncate("\n".join(lines), ctx.limits.assistant_item_max_chars)
 
 
 async def _waiting_review(ctx: ToolContext, run: RunRow) -> list[str]:

@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -116,7 +116,7 @@ class AssistantOutcome:
     model_id: str
     usage: Usage
     # What the reads looked at: the references of the answer.
-    reads: ReadLog = field(default_factory=ReadLog)
+    reads: ReadLog
     # The messages that came while the assistant worked and that it read in a later step.
     arrived: tuple[MessageRow, ...] = ()
 
@@ -166,6 +166,7 @@ class Asked:
     content: str
     user: UserRow
     settings: RunSettings
+    limits: AssistantSettings
 
 
 async def decide(  # noqa: PLR0914 - older than the rule
@@ -188,7 +189,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 "output_language": _language(project),
                 "project": await _project_lines(session, project),
                 "history": await _history(session, thread, asked.settings),
-                "tools": catalog_of(READ_TOOLS),
+                "tools": catalog_of(READ_TOOLS, asked.limits),
                 "commands": command_lines(),
                 "max_reads": str(assistance.max_reads()),
                 "message": content,
@@ -201,7 +202,8 @@ async def decide(  # noqa: PLR0914 - older than the rule
     model_id = resolve_model_id("assistant", models)
     model = get_chat_model("assistant", models)
     handler = UsageHandler()
-    context = ToolContext(session, project, user, asked.settings.default_monthly_budget_usd)
+    budget = asked.settings.default_monthly_budget_usd
+    context = ToolContext(session, project, user, budget, asked.limits)
     reads_allowed = assistance.max_reads()
     work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals
