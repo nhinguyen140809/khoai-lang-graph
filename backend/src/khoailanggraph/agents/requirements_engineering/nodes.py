@@ -25,6 +25,7 @@ through untouched. Nothing here imports FastAPI or the features layer.
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
@@ -350,9 +351,14 @@ def _chat_turn(
 # The safe_node wrapper (kept from the prototype)
 
 
+# The nodes of an evaluation variant stand in the graph at the place of a node of the definition.
+_VARIANT_NODES = {"ungrounded_persona_generator": "persona_generator"}
+
+
 def _agent_role_of_node(name: str) -> str | None:
     """The agent role of a node by the name of its function (`analyst_node`, or the node id)."""
-    node = definition_nodes().get(name.removesuffix("_node").removeprefix("ungrounded_"))
+    node_id = name.removesuffix("_node")
+    node = definition_nodes().get(_VARIANT_NODES.get(node_id, node_id))
     role = None if node is None else node.get("agent_role")
     return None if role is None else str(role)
 
@@ -1237,6 +1243,24 @@ def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]
     return kept
 
 
+@dataclass(frozen=True)
+class _PersonaBasis:
+    """What the personas rest on: the difference of the persona step from its variant."""
+
+    output_for: Callable[[Sequence[str], Sequence[str]], type[GeneratorOutputV2]]
+    # None is the prompt that the definition names for the role.
+    prompt_file: tuple[str, int] | None
+    needs_evidence: bool
+
+
+_FROM_OBSERVATIONS = _PersonaBasis(generator_output_for, None, needs_evidence=True)
+_FROM_IDEA_AND_PLAN = _PersonaBasis(
+    lambda _observation_keys, aspect_keys: ungrounded_output_for(aspect_keys),
+    ("persona_generator_ungrounded", 1),
+    needs_evidence=False,
+)
+
+
 @safe_node
 def persona_generator_node(
     state: REState,
@@ -1249,7 +1273,7 @@ def persona_generator_node(
     that drifted from what was mined, or an observation key that does not
     exist, fails the run instead of entering the store.
     """
-    return _write_personas(state, config, grounded=True)
+    return _write_personas(state, config, _FROM_OBSERVATIONS)
 
 
 @safe_node
@@ -1259,14 +1283,13 @@ def ungrounded_persona_generator_node(
 ) -> dict[str, Any]:
     """The persona step of the evaluation variant without grounding: the personas are written
     from the idea and the plan, carry no evidence and are linked to no observation."""
-    return _write_personas(state, config, grounded=False)
+    return _write_personas(state, config, _FROM_IDEA_AND_PLAN)
 
 
-def _write_personas(  # noqa: PLR0912 - one step, grounded or not
+def _write_personas(  # noqa: PLR0912 - one step for both kinds of basis
     state: REState,
     config: RunnableConfig | None,
-    *,
-    grounded: bool,
+    basis: _PersonaBasis,
 ) -> dict[str, Any]:
     if _stop_prior_failure(state):
         return {}
@@ -1289,9 +1312,7 @@ def _write_personas(  # noqa: PLR0912 - one step, grounded or not
     draft: GeneratorOutputV2 = _invoke(
         "persona_generator",
         config or {},
-        generator_output_for(sorted(known_observations), aspect_keys)
-        if grounded
-        else ungrounded_output_for(aspect_keys),
+        basis.output_for(sorted(known_observations), aspect_keys),
         {
             "output_language": _language(cfg),
             "intent": state["initial_intent"],
@@ -1305,7 +1326,7 @@ def _write_personas(  # noqa: PLR0912 - one step, grounded or not
             "faces": "\n".join(catalog_view_lines()),
             "target_personas_num": str(cfg.parameters.target_personas_num),
         },
-        prompt_file=None if grounded else ("persona_generator_ungrounded", 1),
+        prompt_file=basis.prompt_file,
     )
 
     if plan_record is not None:
@@ -1331,7 +1352,7 @@ def _write_personas(  # noqa: PLR0912 - one step, grounded or not
         },
         summary=(
             f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations"
-            if grounded
+            if basis.needs_evidence
             else f"{len(draft.personas)} personas, written from the idea and the plan"
         ),
     )
@@ -1356,13 +1377,13 @@ def _write_personas(  # noqa: PLR0912 - one step, grounded or not
         persona_draft.grounded_in = [
             key for key in persona_draft.grounded_in if key in known_observations
         ]
-        if grounded and not kept_evidence:
+        if basis.needs_evidence and not kept_evidence:
             logger.warning(
                 "persona skipped: no grounded evidence",
                 persona=str(getattr(persona_draft, "name", "?")),
             )
             continue
-        if grounded:
+        if basis.needs_evidence:
             _check_persona_grounding(persona_draft, known_observations)
         # The face of the persona is checked against the catalog before it is
         # stored: a key the model invented, or a choice that does not fit the

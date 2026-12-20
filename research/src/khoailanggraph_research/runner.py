@@ -7,44 +7,17 @@ from typing import Any
 
 from khoailanggraph.agents.requirements_engineering import definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import make_initial_state
 from khoailanggraph.llm.factory import reset_model_cache
 from khoailanggraph.llm.registry import default_registry
-from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.settings import get_settings
 from khoailanggraph.tools.research import make_research_search
 
 from .artifact_store import InMemoryArtifactSink, InMemoryDirectiveSink
+from .model import UsageMeter
 from .scenarios import Scenario
 
 MAX_STEPS = 200
-
-
-class UsageMeter:
-    """Counts what each agent role used and stops a run at its cost limit."""
-
-    def __init__(self, max_cost_usd: float | None) -> None:
-        self.max_cost_usd = max_cost_usd
-        self.total = zero_usage()
-        self.roles: dict[str, Usage] = {}
-        self.calls: dict[str, int] = {}
-
-    def before_call(self, role: str) -> None:
-        if self.max_cost_usd is not None and self.total["cost_usd"] >= self.max_cost_usd:
-            msg = f"The run reached its cost limit of {self.max_cost_usd} US dollars."
-            raise RunLimitError("cost_limit_exceeded", msg)
-
-    def record_text(self, role: str, text: str) -> None:
-        pass
-
-    def record_call(self, role: str, model_id: str, usage: Usage) -> None:
-        self.total = add_usage(self.total, usage)
-        self.roles[role] = add_usage(self.roles.get(role, zero_usage()), usage)
-        self.calls[role] = self.calls.get(role, 0) + 1
-
-    def record(self) -> dict[str, Any]:
-        return {"usage": self.total, "usage_by_role": self.roles, "calls_by_role": self.calls}
 
 
 def agent_roles() -> list[str]:

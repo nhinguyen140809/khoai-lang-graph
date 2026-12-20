@@ -10,23 +10,13 @@ import argparse
 import csv
 import json
 import random
-import re
 from pathlib import Path
 from typing import Any
 
-from .package import package_of_workflow
-from .rubric import load_rubric
+from .package import package_of, render, run_name
+from .rubric import LEVELS, SEED, load_rubric, sample_numbers
 from .scenarios import load_scenarios
 
-SEED = 2026
-SAMPLE = 10
-METHOD_WORDS = re.compile(r"khoai\s*lang\s*graph|metagpt|iredev|\bmare\b|\bquare\b", re.I)
-LEVELS = {
-    "package": "package",
-    "requirement": "requirement",
-    "user_story": "user story",
-    "personas": "personas and interviews",
-}
 WRITTEN_ANSWERS = ("missing needs", "strongest point", "weakest point")
 BACKGROUND = (
     "role",
@@ -58,66 +48,6 @@ def rubric_text() -> str:
             out += ["", f"### {criterion['key']}: {criterion['question']}", ""]
             out += [f"- {score}: {text}" for score, text in criterion["scores"].items()]
     return "\n".join(out) + "\n"
-
-
-def _clean(text: Any) -> str:
-    return METHOD_WORDS.sub("the system", str(text or "")).strip()
-
-
-def _lines(value: Any) -> str:
-    return "; ".join(map(_clean, value)) if isinstance(value, list) else _clean(value)
-
-
-def render(code: str, brief: str, package: dict[str, Any]) -> str:
-    out = [f"# Package {code}", "", "## Scenario", "", brief, "", "## Requirements", ""]
-    for number, item in enumerate(package["requirements"], 1):
-        heading = f"### R{number}. {_clean(item['title'])}".rstrip(". ")
-        out += [heading, "", _clean(item["statement"]), ""]
-        out += [f"- Type: {item['type']}"] if item["type"] else []
-        out += [f"- Priority: {item['priority']}"]
-        out += [f"- Criterion: {_clean(line)}" for line in item["acceptance_criteria"]]
-        out.append("")
-    out += ["## User stories", ""]
-    for number, item in enumerate(package["stories"], 1):
-        out += [
-            f"### U{number}. {_clean(item['title'])}",
-            "",
-            f"As {_clean(item['as_a'])}, I want {_clean(item['i_want'])}, "
-            f"so that {_clean(item['so_that'])}.",
-            "",
-            f"- Priority: {item['priority']}",
-        ]
-        out += [f"- Criterion: {_clean(line)}" for line in item["acceptance_criteria"]]
-        out.append("")
-    if package["personas"]:
-        out += ["## Personas", ""]
-        for number, persona in enumerate(package["personas"], 1):
-            out += [f"### P{number}. {_clean(persona['name'])}", ""]
-            for name, value in persona.items():
-                label = name.replace("_", " ").capitalize()
-                if name == "evidence" and value:
-                    out += [f"- {label}:", *(f'    - "{_clean(quote)}"' for quote in value)]
-                elif name != "name" and value:
-                    out.append(f"- {label}: {_lines(value)}")
-            out.append("")
-    if package["interviews"]:
-        out += ["## Interviews", ""]
-        for title, messages in package["interviews"].items():
-            out += [f"### {_clean(title)}", ""]
-            for message in messages:
-                out += [f"**{message['speaker']}:** {_clean(message['content'])}", ""]
-    return "\n".join(out)
-
-
-def sample_numbers(run: str, prefix: str, count: int) -> list[int]:
-    """The numbers of the requirements or stories of a run that are rated. The judge rates the
-    same ones as the people, so their scores can be compared."""
-    rng = random.Random(f"{SEED}:{run}:{prefix}")  # noqa: S311 - a repeatable choice
-    return sorted(rng.sample(range(1, count + 1), min(SAMPLE, count)))
-
-
-def run_name(record: dict[str, Any]) -> str:
-    return f"{record['method']}-{record['scenario']}-r{record['repeat']}"
 
 
 def _sheet_rows(code: str, package: dict[str, Any], run: str) -> list[list[str]]:
@@ -159,7 +89,7 @@ def export(records: list[dict[str, Any]], briefs: dict[str, str], out: Path, rat
     sheets: dict[str, list[tuple[str, list[list[str]]]]] = {}
     for ((scenario, method), record), number in zip(chosen.items(), codes, strict=True):
         code = f"PKG-{number}"
-        package = record.get("package") or package_of_workflow(record)
+        package = package_of(record)
         (out / f"raters/packages/{code}.md").write_text(
             render(code, briefs[scenario], package), "utf-8"
         )

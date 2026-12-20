@@ -7,19 +7,12 @@ import subprocess
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.domain.run_config import RunParameters
-
-from .baselines import METHODS, run_baseline
-from .runner import run_khoailanggraph
+from .methods import METHODS
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from .scenarios import Scenario
-
-WORKFLOW = "khoailanggraph"
-WITHOUT_GROUNDING = "without_grounding"
-ALL_METHODS = [WORKFLOW, WITHOUT_GROUNDING, *METHODS]
 
 
 def _git(*args: str) -> str:
@@ -48,16 +41,9 @@ def record_run(
         msg = f"{target} is already recorded"
         raise FileExistsError(msg)
     started_at = datetime.now(UTC).isoformat()
-    if method in (WORKFLOW, WITHOUT_GROUNDING):
-        record = run_khoailanggraph(
-            scenario,
-            model=model,
-            parameters=RunParameters(**(parameters or {})).model_dump(),
-            max_cost_usd=max_cost_usd,
-            grounded=method == WORKFLOW,
-        )
-    else:
-        record = run_baseline(method, scenario, model=model, max_cost_usd=max_cost_usd)
+    record = METHODS[method](
+        scenario, model=model, parameters=parameters or {}, max_cost_usd=max_cost_usd
+    )
     record = {
         "method": name,
         "scenario": scenario.id,

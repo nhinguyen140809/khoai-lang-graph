@@ -15,11 +15,9 @@ from typing import Any
 
 from pydantic import BaseModel, Field, create_model
 
-from .baselines import ask
-from .export import LEVELS, render, run_name, sample_numbers
-from .package import package_of_workflow
-from .rubric import load_rubric
-from .runner import UsageMeter
+from .model import UsageMeter, ask
+from .package import package_of, render, run_name
+from .rubric import LEVELS, load_rubric, sample_numbers
 from .scenarios import Scenario, load_scenarios
 
 REPEAT_ONE_IN = 5
@@ -57,7 +55,7 @@ def rate(
     record: dict[str, Any], scenario: Scenario, model: str, meter: UsageMeter
 ) -> dict[str, Any]:
     """The scores of one run."""
-    package = record.get("package") or package_of_workflow(record)
+    package = package_of(record)
     text = render("under review", scenario.brief, package)
 
     def question(group: str, task: str, schema: type[BaseModel]) -> Any:

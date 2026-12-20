@@ -17,8 +17,8 @@ from typing import Any
 import numpy as np
 
 from . import statistics
-from .export import LEVELS, run_name
-from .package import package_of_workflow
+from .package import package_of, run_name
+from .rubric import LEVELS
 
 # A multilingual model is not needed: every run writes English.
 EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
@@ -47,7 +47,7 @@ def run_row(record: dict[str, Any], rating: dict[str, Any] | None, embed: Embed)
     }
     if record["status"] != "succeeded":
         return row, None
-    package = record.get("package") or package_of_workflow(record)
+    package = package_of(record)
     vectors = np.asarray(embed([item["statement"] or "" for item in package["requirements"]]))
     vectors = vectors[statistics.distinct(vectors)]
     row |= {

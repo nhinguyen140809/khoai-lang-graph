@@ -6,7 +6,10 @@ interviews when the method has them. It holds nothing that names the method.
 
 from __future__ import annotations
 
+import re
 from typing import Any
+
+METHOD_WORDS = re.compile(r"khoai\s*lang\s*graph|metagpt|iredev|\bmare\b|\bquare\b", re.I)
 
 
 def _current(record: dict[str, Any], kind: str) -> list[dict[str, Any]]:
@@ -100,3 +103,61 @@ def package_of_workflow(record: dict[str, Any]) -> dict[str, Any]:
         "personas": [_persona(item["content"]) for item in _current(record, "persona")],
         "interviews": transcripts,
     }
+
+
+def package_of(record: dict[str, Any]) -> dict[str, Any]:
+    """The package of any record: a baseline stores it, the workflow has it in its artifacts."""
+    return record.get("package") or package_of_workflow(record)
+
+
+def run_name(record: dict[str, Any]) -> str:
+    return f"{record['method']}-{record['scenario']}-r{record['repeat']}"
+
+
+def _clean(text: Any) -> str:
+    return METHOD_WORDS.sub("the system", str(text or "")).strip()
+
+
+def _lines(value: Any) -> str:
+    return "; ".join(map(_clean, value)) if isinstance(value, list) else _clean(value)
+
+
+def render(code: str, brief: str, package: dict[str, Any]) -> str:
+    out = [f"# Package {code}", "", "## Scenario", "", brief, "", "## Requirements", ""]
+    for number, item in enumerate(package["requirements"], 1):
+        heading = f"### R{number}. {_clean(item['title'])}".rstrip(". ")
+        out += [heading, "", _clean(item["statement"]), ""]
+        out += [f"- Type: {item['type']}"] if item["type"] else []
+        out += [f"- Priority: {item['priority']}"]
+        out += [f"- Criterion: {_clean(line)}" for line in item["acceptance_criteria"]]
+        out.append("")
+    out += ["## User stories", ""]
+    for number, item in enumerate(package["stories"], 1):
+        out += [
+            f"### U{number}. {_clean(item['title'])}",
+            "",
+            f"As {_clean(item['as_a'])}, I want {_clean(item['i_want'])}, "
+            f"so that {_clean(item['so_that'])}.",
+            "",
+            f"- Priority: {item['priority']}",
+        ]
+        out += [f"- Criterion: {_clean(line)}" for line in item["acceptance_criteria"]]
+        out.append("")
+    if package["personas"]:
+        out += ["## Personas", ""]
+        for number, persona in enumerate(package["personas"], 1):
+            out += [f"### P{number}. {_clean(persona['name'])}", ""]
+            for name, value in persona.items():
+                label = name.replace("_", " ").capitalize()
+                if name == "evidence" and value:
+                    out += [f"- {label}:", *(f'    - "{_clean(quote)}"' for quote in value)]
+                elif name != "name" and value:
+                    out.append(f"- {label}: {_lines(value)}")
+            out.append("")
+    if package["interviews"]:
+        out += ["## Interviews", ""]
+        for title, messages in package["interviews"].items():
+            out += [f"### {_clean(title)}", ""]
+            for message in messages:
+                out += [f"**{message['speaker']}:** {_clean(message['content'])}", ""]
+    return "\n".join(out)

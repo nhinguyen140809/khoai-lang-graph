@@ -1,11 +1,12 @@
 """The parts of the harness that need no model: the input of the methods and the rater files."""
 
+import ast
 import csv
 from pathlib import Path
 
 from khoailanggraph_research import batch, metagpt_prd
-from khoailanggraph_research.export import export, sample_numbers
-from khoailanggraph_research.rubric import load_rubric
+from khoailanggraph_research.export import export
+from khoailanggraph_research.rubric import load_rubric, sample_numbers
 from khoailanggraph_research.scenarios import load_scenarios
 
 
@@ -139,3 +140,29 @@ def test_the_requirements_of_a_prd_are_its_requirement_pool():
 def test_the_same_items_of_a_run_are_always_sampled():
     assert sample_numbers("m-s-r0", "R", 40) == sample_numbers("m-s-r0", "R", 40)
     assert len(sample_numbers("m-s-r0", "R", 4)) == 4
+
+
+# Who may import whom inside the harness. The judge and the measures read records; they must not
+# depend on how a method runs or on the files of the raters.
+ALLOWED_IMPORTS = {
+    "package": set(),
+    "rubric": set(),
+    "scenarios": set(),
+    "model": set(),
+    "statistics": set(),
+    "judge": {"model", "package", "rubric", "scenarios"},
+    "measures": {"package", "rubric", "statistics"},
+    "export": {"package", "rubric", "scenarios"},
+    "batch": {"methods", "run", "scenarios"},
+}
+
+
+def test_the_parts_of_the_harness_import_only_what_they_may():
+    package = Path(__file__).parents[1] / "src/khoailanggraph_research"
+    for name, allowed in ALLOWED_IMPORTS.items():
+        tree = ast.parse((package / f"{name}.py").read_text("utf-8"))
+        found = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom) and node.level:
+                found |= {node.module} if node.module else {alias.name for alias in node.names}
+        assert found <= allowed, f"{name} imports {sorted(found - allowed)}"

@@ -16,7 +16,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.llm.registry import default_registry
 
-from .run import ALL_METHODS, record_run, result_path
+from .methods import METHODS
+from .run import record_run, result_path
 from .scenarios import load_scenarios
 
 
@@ -43,7 +44,7 @@ class Experiment(BaseModel):
 def load_experiment(folder: Path) -> Experiment:
     config = yaml.safe_load((folder / "config.yaml").read_text("utf-8"))
     experiment = Experiment.model_validate(config)
-    unknown = {entry.method for entry in experiment.methods.values()} - set(ALL_METHODS)
+    unknown = {entry.method for entry in experiment.methods.values()} - set(METHODS)
     cases = set(experiment.cases)
     for entry in experiment.methods.values():
         cases |= set(entry.cases or [])

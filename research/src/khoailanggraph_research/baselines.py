@@ -12,16 +12,13 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-from khoailanggraph.llm.factory import get_chat_model, reset_model_cache
+from khoailanggraph.llm.factory import reset_model_cache
 from khoailanggraph.llm.registry import default_registry
-from khoailanggraph.llm.usage import UsageHandler
 
 from . import metagpt_prd
-from .runner import UsageMeter
+from .model import UsageMeter, ask
 from .scenarios import Scenario
 
-# The attempts the workflow gives a reply that cannot be read.
-ATTEMPTS = 3
 Priority = Literal["must", "should", "could", "wont"]
 
 
@@ -51,32 +48,6 @@ class Story(BaseModel):
 
 class Backlog(BaseModel):
     stories: list[Story]
-
-
-def ask[T: BaseModel](
-    role: str, model: str, meter: UsageMeter, schema: type[T], system: str, user: str
-) -> T:
-    chat = get_chat_model(role, {"configurable": {"models": {role: model}}})
-    for attempt in range(1, ATTEMPTS + 1):
-        meter.before_call(role)
-        handler = UsageHandler()
-        started = time.monotonic()
-        try:
-            answer = chat.with_structured_output(schema).invoke(
-                [("system", system), ("user", user)], config={"callbacks": [handler]}
-            )
-            if not isinstance(answer, schema):
-                msg = f"{role} returned no {schema.__name__}"
-                raise TypeError(msg)
-            return answer
-        except Exception:  # a cut or unreadable reply, tried again as the workflow does
-            if attempt == ATTEMPTS:
-                raise
-        finally:
-            elapsed = int((time.monotonic() - started) * 1000)
-            meter.record_call(role, model, handler.usage(model, elapsed))
-    msg = "unreachable"
-    raise AssertionError(msg)
 
 
 def _zero_shot(scenario: Scenario, model: str, meter: UsageMeter, extra: dict[str, Any]) -> Written:

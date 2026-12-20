@@ -9,5 +9,6 @@ extend = "../backend/pyproject.toml"
 "src/khoailanggraph_research/run.py" = ["S603", "S607", "PLR0913"]
 # `statistics` is the module of the measures, not the one of the library.
 "src/khoailanggraph_research/statistics.py" = ["A005"]
-"src/khoailanggraph_research/baselines.py" = ["TC001", "PLR0913", "PLR0917"]
+"src/khoailanggraph_research/baselines.py" = ["TC001"]
+"src/khoailanggraph_research/model.py" = ["PLR0913", "PLR0917"]
 "src/khoailanggraph_research/runner.py" = ["TC001"]
