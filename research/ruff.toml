@@ -1,0 +1,14 @@
+extend = "../backend/pyproject.toml"
+
+[lint.per-file-ignores]
+"tests/**" = ["S101", "PLR2004"]
+# A copy of the sinks of the backend tests, with the signatures of the workflow ports.
+"src/khoailanggraph_research/artifact_store.py" = ["PLR0913"]
+# Reads the commit of the working tree with a fixed `git` command.
+# A run is described by these arguments.
+"src/khoailanggraph_research/run.py" = ["S603", "S607", "PLR0913"]
+# `statistics` is the module of the measures, not the one of the library.
+"src/khoailanggraph_research/statistics.py" = ["A005"]
+"src/khoailanggraph_research/baselines.py" = ["TC001"]
+"src/khoailanggraph_research/model.py" = ["PLR0913", "PLR0917"]
+"src/khoailanggraph_research/runner.py" = ["TC001"]

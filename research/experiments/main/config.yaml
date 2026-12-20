@@ -1,0 +1,13 @@
+# The first study of the evaluation plan. Costs are those of config/models.yaml, not the bill.
+# iReDev, MARE and QUARE are not connected yet.
+cases: [it_incident_response, healthcare_care_coordination, finance_small_business_books,
+        education_feedback, ecommerce_circular_marketplace, government_permit_portal,
+        mobility_fleet_charging, hr_onboarding]
+repeats: 3
+max_run_cost_usd: 6.0
+max_total_cost_usd: 250.0
+methods:
+  khoailanggraph: {method: khoailanggraph}
+  without_grounding: {method: without_grounding}
+  zero_shot: {method: zero_shot}
+  metagpt_write_prd: {method: metagpt_write_prd}

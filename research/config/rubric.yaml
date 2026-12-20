@@ -1,0 +1,102 @@
+# The rubric of the evaluation, copied from the appendix of the report (evaluation-rubric.tex).
+# Scores 2 and 4 lie between the described ones.
+package:
+  - key: coverage
+    name: "Coverage of needs"
+    question: "Do the requirements cover the needs that the idea implies?"
+    scores: {1: "Most needs are missing", 3: "The main needs are covered, several secondary ones are missing", 5: "Nearly every expected need is covered"}
+  - key: stakeholder_coverage
+    name: "Stakeholder coverage"
+    question: "Are the needs of every stakeholder type of the scenario addressed?"
+    scores: {1: "Only one type is addressed", 3: "Most types appear, some only briefly", 5: "Every type has specific needs"}
+  - key: relevance
+    name: "Relevance"
+    question: "Are the requirements specific to this idea rather than generic?"
+    scores: {1: "Mostly generic", 3: "About half are specific", 5: "Nearly all are specific"}
+  - key: insight
+    name: "Insight"
+    question: "Does the set find latent needs, edge cases or risks?"
+    scores: {1: "Nothing beyond the idea", 3: "A few needs or risks that are not obvious", 5: "Several important needs, risks or edge cases that a reader might have missed"}
+  - key: consistency
+    name: "Consistency"
+    question: "Is the set free of contradictions and duplicates?"
+    scores: {1: "Many", 3: "A few minor overlaps", 5: "None"}
+  - key: feasibility
+    name: "Feasibility"
+    question: "Could an ordinary team build what is asked?"
+    scores: {1: "Much is unrealistic", 3: "Mostly realistic, some doubtful", 5: "Fully realistic"}
+  - key: usefulness
+    name: "Overall usefulness"
+    question: "How useful is the set as a starting point for a team?"
+    scores: {1: "The team would start over", 3: "Useful after substantial editing", 5: "Usable almost as it is"}
+requirement:
+  - key: necessary
+    name: "Necessary"
+    question: "Is the requirement needed for this idea?"
+    scores: {1: "Not needed or out of scope", 3: "Useful but could be dropped", 5: "Clearly needed; removing it leaves a gap"}
+  - key: unambiguous
+    name: "Unambiguous"
+    question: "Can it be read in only one way?"
+    scores: {1: "Vague or several readings", 3: "One main reading, some terms undefined", 5: "Precise, one reading"}
+  - key: singular
+    name: "Singular"
+    question: "Does it state exactly one requirement?"
+    scores: {1: "Bundles several", 3: "Mostly one, with a minor addition", 5: "Exactly one"}
+  - key: verifiable
+    name: "Verifiable"
+    question: "Could a test or a measurement show that it is met?"
+    scores: {1: "No way to test it", 3: "Testable in principle, criterion unclear", 5: "A clear test or measure"}
+  - key: correct
+    name: "Correct"
+    question: "Is it consistent with the scenario?"
+    scores: {1: "Contradicts the scenario", 3: "Partly matches, with assumptions not in the scenario", 5: "Fully consistent"}
+user_story:
+  - key: independent
+    name: "Independent"
+    question: "Can it be built without other stories?"
+    scores: {1: "Needs several others", 3: "Depends on one or two", 5: "Self-contained"}
+  - key: negotiable
+    name: "Negotiable"
+    question: "Does it state a need and leave the solution open?"
+    scores: {1: "Dictates the solution", 3: "Some details of the solution, need clear", 5: "States the need, solution open"}
+  - key: valuable
+    name: "Valuable"
+    question: "Are there a clear user and a clear benefit?"
+    scores: {1: "No clear user or benefit", 3: "Benefit given, value weak", 5: "Clear user, goal and benefit"}
+  - key: estimable
+    name: "Estimable"
+    question: "Could a team estimate the effort?"
+    scores: {1: "Too vague", 3: "Estimable with assumptions", 5: "Clear enough now"}
+  - key: small
+    name: "Small"
+    question: "Does it fit in one iteration?"
+    scores: {1: "Clearly an epic", 3: "Large, may need splitting", 5: "Fits easily"}
+  - key: testable
+    name: "Testable"
+    question: "Are the acceptance criteria complete and checkable?"
+    scores: {1: "None, or not checkable", 3: "Some, incomplete", 5: "Complete and checkable"}
+personas:
+  - key: realism
+    name: "Realism"
+    question: "Are the personas believable people?"
+    scores: {1: "Generic or exaggerated", 3: "Plausible but thin", 5: "Believable and specific"}
+  - key: distinctness
+    name: "Distinctness"
+    question: "Do the personas differ in needs and views?"
+    scores: {1: "Interchangeable", 3: "Some differences", 5: "Clearly different, some in tension"}
+  - key: grounding
+    name: "Grounding"
+    question: "Are the traits of the personas supported by the listed evidence?"
+    scores: {1: "No support", 3: "Some traits supported", 5: "Every key trait supported"}
+  - key: question_quality
+    name: "Question quality"
+    question: "Are the interview questions specific and open?"
+    scores: {1: "Generic or leading", 3: "Mostly relevant, few follow-up questions", 5: "Specific, open, good follow-up questions"}
+  - key: answer_consistency
+    name: "Answer consistency"
+    question: "Do the answers stay in character?"
+    scores: {1: "Contradict the persona", 3: "Mostly in character", 5: "Always in character"}
+  - key: usefulness
+    name: "Usefulness"
+    question: "Did the interviews bring out useful needs?"
+    scores: {1: "Nothing new", 3: "A few useful points", 5: "Several valuable insights"}

@@ -25,6 +25,7 @@ through untouched. Nothing here imports FastAPI or the features layer.
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
@@ -73,6 +74,7 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     ValidatorOutput,
     generator_output_for,
     interviewer_output_for,
+    ungrounded_output_for,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
@@ -262,6 +264,7 @@ def _invoke[T: BaseModel](
     config: Mapping[str, Any] | RunnableConfig | None,
     schema: type[T],
     prompt_values: Mapping[str, str],
+    prompt_file: tuple[str, int] | None = None,
 ) -> T:
     """Assemble the role's prompt, ask its model, and parse the structured output.
 
@@ -269,12 +272,13 @@ def _invoke[T: BaseModel](
     entry of the role, so one role can move to a new prompt (the persona
     generator's v2) while every other role keeps the version it shipped.
     """
-    roles = definition_agent_roles()
-    entry = roles.get(role)
-    if entry is None:
-        msg = f"role '{role}' has no agent_roles entry in the workflow definition"
-        raise ValueError(msg)
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
+    if prompt_file is None:
+        entry = definition_agent_roles().get(role)
+        if entry is None:
+            msg = f"role '{role}' has no agent_roles entry in the workflow definition"
+            raise ValueError(msg)
+        prompt_file = (role, int(entry["prompt_version"]))
+    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, *prompt_file)
     messages = prompt_loader.assemble_prompt(prompt, prompt_values)
     model: BaseChatModel = get_chat_model(role, config)
     gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
@@ -347,9 +351,14 @@ def _chat_turn(
 # The safe_node wrapper (kept from the prototype)
 
 
+# The nodes of an evaluation variant stand in the graph at the place of a node of the definition.
+_VARIANT_NODES = {"ungrounded_persona_generator": "persona_generator"}
+
+
 def _agent_role_of_node(name: str) -> str | None:
     """The agent role of a node by the name of its function (`analyst_node`, or the node id)."""
-    node = definition_nodes().get(name.removesuffix("_node"))
+    node_id = name.removesuffix("_node")
+    node = definition_nodes().get(_VARIANT_NODES.get(node_id, node_id))
     role = None if node is None else node.get("agent_role")
     return None if role is None else str(role)
 
@@ -1234,6 +1243,24 @@ def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]
     return kept
 
 
+@dataclass(frozen=True)
+class _PersonaBasis:
+    """What the personas rest on: the difference of the persona step from its variant."""
+
+    output_for: Callable[[Sequence[str], Sequence[str]], type[GeneratorOutputV2]]
+    # None is the prompt that the definition names for the role.
+    prompt_file: tuple[str, int] | None
+    needs_evidence: bool
+
+
+_FROM_OBSERVATIONS = _PersonaBasis(generator_output_for, None, needs_evidence=True)
+_FROM_IDEA_AND_PLAN = _PersonaBasis(
+    lambda _observation_keys, aspect_keys: ungrounded_output_for(aspect_keys),
+    ("persona_generator_ungrounded", 1),
+    needs_evidence=False,
+)
+
+
 @safe_node
 def persona_generator_node(
     state: REState,
@@ -1246,6 +1273,24 @@ def persona_generator_node(
     that drifted from what was mined, or an observation key that does not
     exist, fails the run instead of entering the store.
     """
+    return _write_personas(state, config, _FROM_OBSERVATIONS)
+
+
+@safe_node
+def ungrounded_persona_generator_node(
+    state: REState,
+    config: RunnableConfig | None = None,
+) -> dict[str, Any]:
+    """The persona step of the evaluation variant without grounding: the personas are written
+    from the idea and the plan, carry no evidence and are linked to no observation."""
+    return _write_personas(state, config, _FROM_IDEA_AND_PLAN)
+
+
+def _write_personas(  # noqa: PLR0912 - one step for both kinds of basis
+    state: REState,
+    config: RunnableConfig | None,
+    basis: _PersonaBasis,
+) -> dict[str, Any]:
     if _stop_prior_failure(state):
         return {}
     cfg = _run_config(state)
@@ -1263,10 +1308,11 @@ def persona_generator_node(
     aspects = persona_aspect_list(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
+    aspect_keys = [entry["key"] for entry in aspects]
     draft: GeneratorOutputV2 = _invoke(
         "persona_generator",
         config or {},
-        generator_output_for(sorted(known_observations), [entry["key"] for entry in aspects]),
+        basis.output_for(sorted(known_observations), aspect_keys),
         {
             "output_language": _language(cfg),
             "intent": state["initial_intent"],
@@ -1280,6 +1326,7 @@ def persona_generator_node(
             "faces": "\n".join(catalog_view_lines()),
             "target_personas_num": str(cfg.parameters.target_personas_num),
         },
+        prompt_file=basis.prompt_file,
     )
 
     if plan_record is not None:
@@ -1305,6 +1352,8 @@ def persona_generator_node(
         },
         summary=(
             f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations"
+            if basis.needs_evidence
+            else f"{len(draft.personas)} personas, written from the idea and the plan"
         ),
     )
     personas: list[ItemRefDict] = []
@@ -1328,13 +1377,14 @@ def persona_generator_node(
         persona_draft.grounded_in = [
             key for key in persona_draft.grounded_in if key in known_observations
         ]
-        if not kept_evidence:
+        if basis.needs_evidence and not kept_evidence:
             logger.warning(
                 "persona skipped: no grounded evidence",
                 persona=str(getattr(persona_draft, "name", "?")),
             )
             continue
-        _check_persona_grounding(persona_draft, known_observations)
+        if basis.needs_evidence:
+            _check_persona_grounding(persona_draft, known_observations)
         # The face of the persona is checked against the catalog before it is
         # stored: a key the model invented, or a choice that does not fit the
         # age of the persona, is dropped (the seed of the item draws that
