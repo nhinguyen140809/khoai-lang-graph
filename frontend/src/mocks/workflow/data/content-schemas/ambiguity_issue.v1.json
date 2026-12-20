@@ -78,6 +78,20 @@
         "resolved",
         "dismissed"
       ],
+      "x-ui-values": {
+        "open": {
+          "title": "Not clarified",
+          "description": "What the statement means is still unclear."
+        },
+        "resolved": {
+          "title": "Clarified",
+          "description": "The meaning was decided, and the resolution says how."
+        },
+        "dismissed": {
+          "title": "Not required",
+          "description": "The point was set aside and needs no answer."
+        }
+      },
       "description": "State of the issue.",
       "x-ui-widget": "badge"
     },

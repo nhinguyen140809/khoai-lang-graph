@@ -31,6 +31,16 @@
         "pass",
         "fail"
       ],
+      "x-ui-values": {
+        "pass": {
+          "title": "Passed",
+          "description": "The documents are good enough to build from."
+        },
+        "fail": {
+          "title": "Not passed",
+          "description": "The documents have problems that must be solved first."
+        }
+      },
       "description": "Overall result.",
       "x-ui-widget": "badge"
     },

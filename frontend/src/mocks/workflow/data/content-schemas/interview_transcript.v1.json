@@ -48,6 +48,16 @@
               "interviewer",
               "persona"
             ],
+            "x-ui-values": {
+              "interviewer": {
+                "title": "Interviewer",
+                "description": "Asks the questions."
+              },
+              "persona": {
+                "title": "Persona",
+                "description": "Answers the questions as the simulated stakeholder."
+              }
+            },
             "description": "What the participant does in the interview.",
             "x-ui-widget": "select"
           },
@@ -87,6 +97,16 @@
         "in_progress",
         "completed"
       ],
+      "x-ui-values": {
+        "in_progress": {
+          "title": "In progress",
+          "description": "The interview is still running."
+        },
+        "completed": {
+          "title": "Completed",
+          "description": "The interview has ended."
+        }
+      },
       "description": "Whether the interview is still running.",
       "x-ui-widget": "separator",
       "readOnly": true
@@ -103,6 +123,20 @@
         "stopping_condition_met",
         null
       ],
+      "x-ui-values": {
+        "max_turns": {
+          "title": "Turn limit reached",
+          "description": "The interview used all the turns that the settings of the run allow."
+        },
+        "interviewer_stopped": {
+          "title": "Ended by the interviewer",
+          "description": "The interviewer had what it needed and ended the interview."
+        },
+        "stopping_condition_met": {
+          "title": "Stopping condition reached",
+          "description": "A condition of the interview plan for ending an interview was met."
+        }
+      },
       "description": "Why the interview ended. Null while it is in progress.",
       "x-ui-widget": "separator",
       "readOnly": true

@@ -135,3 +135,22 @@ def test_value_lists_exist_in_a_definition_that_uses_the_file(path: Path) -> Non
             for definition in users:
                 keys = {entry["key"] for entry in definition["value_lists"]}
                 assert field["x-value-list"] in keys, f"{name}: no list {field['x-value-list']}"
+
+
+def _enum_fields(schema: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
+    """The fields with a fixed list of values, those of the entries of a list included."""
+    found = []
+    for name, field in schema.get("properties", {}).items():
+        if "enum" in field:
+            found.append((name, field))
+        found += _enum_fields(field) + _enum_fields(field.get("items", {}))
+    return found
+
+
+@pytest.mark.parametrize("path", FILES, ids=_ids)
+def test_every_value_of_an_enum_says_what_it_means(path: Path) -> None:
+    for name, field in _enum_fields(_load(path)):
+        values = {value for value in field["enum"] if value is not None}
+
+        assert set(field.get("x-ui-values", {})) == values, name
+        assert all(entry["description"].strip() for entry in field["x-ui-values"].values()), name
