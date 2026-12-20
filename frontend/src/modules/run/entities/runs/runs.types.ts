@@ -44,7 +44,6 @@ export const runSchema = z.object({
   retry_of_run_id: z.string().nullable(),
   error: z.object({ code: z.string(), message: z.string(), stage: z.string() }).nullable(),
   usage: runUsageSchema,
-  trace_id: z.string().nullable(),
   /** Steps so far; also the sequence of the latest step. */
   step_count: z.number().int(),
   last_event_id: z.number().int(),

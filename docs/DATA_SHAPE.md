@@ -488,7 +488,6 @@ Each choice therefore has one place per level: models are chosen in ModelSetting
 | `retry_of_run_id` | ref\<Run\>? | Set when this run re-runs from a checkpoint of another run |
 | `error` | RunError? | `{ code: string, message: string, stage: Stage }` |
 | `usage` | Usage | Totals over all steps, see below |
-| `trace_id` | string? | Id in the tracing tool |
 | `step_count` | int | Derived. Number of steps of the run so far, which is also the `sequence` of its latest step; 0 before the first step |
 | `last_event_id` | int | Derived. Sequence of the newest event of the run; a client continues the event stream from it |
 | `started_at` | datetime? | |
