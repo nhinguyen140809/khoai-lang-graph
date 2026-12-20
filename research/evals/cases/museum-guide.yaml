@@ -1,0 +1,20 @@
+id: museum-guide
+title: Museum visitor guide
+sets: [dev]
+purpose: A vague idea. The agents have to find what is open and say what they assume, instead of inventing facts.
+idea: We are a small museum and want something on the phones of our visitors that makes a visit better.
+expect:
+  - name: what is not known is said as an assumption or an ambiguity
+    items: [assumption, ambiguity_issue]
+    matching: ['.']
+    min: 2
+  - name: a visitor is interviewed
+    items: [persona]
+    matching: ['visitor', 'tourist', 'parent', 'family']
+  - name: the people of the museum are interviewed
+    items: [persona]
+    matching: ['curator', '\bstaff', 'museum (guide|educator|manager|director|employee)', 'docent', 'front[ -]desk']
+  - name: the specification has something to build
+    items: [spec_requirement]
+    matching: ['.']
+    min: 5

@@ -1,0 +1,28 @@
+id: sports-club-interviewee
+title: Sports club training times
+sets: [rework]
+purpose: A message after the run adds one interviewee. Only the new one is interviewed, and the others stay.
+idea: >-
+  A sports club wants an app where members sign up for training times in the hall. The hall takes at
+  most 20 people at a time, and trainers see who comes.
+messages:
+  - >-
+    Please also interview the caretaker of the hall. He opens and closes it and nobody asked him yet.
+expect:
+  - name: the caretaker is interviewed
+    items: [persona]
+    matching: ['caretaker', 'janitor', 'custodian', 'facility (manager|keeper)']
+  - name: a member still is an interviewee
+    items: [persona]
+    matching: ['\bmember', 'athlete', 'player']
+  - name: the research is not done again
+    steps: corpus_builder
+    run: 2
+    min: 0
+    max: 0
+  - name: the message leads to an interview
+    steps: interviewer
+    run: 2
+  - name: the limit of 20 people is still a requirement
+    items: [spec_requirement]
+    matching: ['\b(20|twenty)\b']

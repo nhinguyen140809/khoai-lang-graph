@@ -1,0 +1,28 @@
+id: translation-desk
+title: Translation desk for freelancers
+sets: [dev]
+purpose: Many numbers and rules in one idea, to see which of them are lost on the way to the backlog.
+idea: >-
+  I run a translation desk with 12 freelancers and eight language pairs. Clients upload a document
+  and get a quote within one working hour. A freelancer accepts or refuses a job within four hours;
+  otherwise it goes to the next one. Each text is checked by a second person before delivery.
+  Documents are confidential and have to be deleted 90 days after delivery.
+expect:
+  - name: the quote within an hour is a requirement
+    items: [spec_requirement]
+    matching: ['\b(one|1|60)[ -](working |business )?(hour|minutes)', '\bquote[^.]*\bhour']
+  - name: the answer within four hours is a requirement
+    items: [spec_requirement]
+    matching: ['\b(four|4)[ -]hours?\b']
+  - name: the check by a second person is a requirement
+    items: [spec_requirement]
+    matching: ['second (person|translator|reviewer|linguist|freelancer)', '\brevis(er|or|ion)\b', 'different (person|translator|freelancer|reviewer)', '\breviewer\b', 'proofread']
+  - name: the deletion after 90 days is a requirement
+    items: [spec_requirement]
+    matching: ['\b(90|ninety)[ -]days?\b']
+  - name: the deletion after 90 days reaches the backlog
+    items: [backlog_item]
+    matching: ['\b(90|ninety)[ -]days?\b']
+  - name: a freelancer is interviewed
+    items: [persona]
+    matching: ['freelanc', 'translator']

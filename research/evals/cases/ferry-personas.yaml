@@ -1,0 +1,28 @@
+id: ferry-personas
+title: Island ferry tickets
+sets: [rework]
+purpose: >-
+  The user changes the interviewees at their review. The interviews that follow have to use the list
+  as it is after the change.
+idea: >-
+  A small ferry takes people and cars to an island. I want an app to buy tickets, with a fixed number
+  of places for cars on each trip.
+decisions:
+  - checkpoint: checkpoint_personas
+    visit: 1
+    option: other
+    feedback: >-
+      Add an islander who takes the ferry to work every day and has a season ticket. Keep the other
+      interviewees.
+expect:
+  - name: the daily passenger is an interviewee
+    items: [persona]
+    matching: ['islander', 'commut', 'season ticket']
+    issue: 139
+  - name: the season ticket comes up in the interviews
+    items: [interview_message]
+    matching: ['season ticket', '\b(monthly|weekly|annual|yearly) (ticket|pass)']
+    issue: 139
+  - name: the places for cars are a requirement
+    items: [spec_requirement]
+    matching: ['\b(car|vehicle)s?\b']
