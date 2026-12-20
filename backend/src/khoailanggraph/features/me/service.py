@@ -173,6 +173,7 @@ def settings_view(row: UserSettingsRow) -> schemas.UserSettings:
         user_id=str(row.user_id),
         theme=row.theme,
         ui_language=row.ui_language,
+        preferred_view=row.preferred_view,
         default_output_language=row.default_output_language,
         default_run_config=schemas.RunDefaultsShape.model_validate(defaults),
         notify_on_interrupt=row.notify_on_interrupt,

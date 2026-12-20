@@ -32,6 +32,11 @@ Enum auth_provider {
   github
 }
 
+Enum view {
+  user
+  developer
+}
+
 Enum theme {
   light
   dark
@@ -224,6 +229,7 @@ Table user_settings {
   user_id uuid [pk, ref: - users.id]
   theme theme [not null, default: 'system']
   ui_language language [not null, default: 'en']
+  preferred_view view [note: 'Null until the user chooses one']
   default_output_language language [not null, default: 'en']
   default_run_config jsonb [not null, default: '{}', note: 'RunDefaults: every field optional']
   notify_on_interrupt boolean [not null, default: true]
