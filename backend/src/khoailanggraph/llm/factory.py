@@ -24,6 +24,9 @@ if TYPE_CHECKING:
 
     from khoailanggraph.llm.registry import ModelProfile
 
+# The model that a caller gets here, named so that it needs no import of LangChain.
+type ChatModel = BaseChatModel
+
 _model_cache: dict[tuple[str, float | None], BaseChatModel] = {}
 
 

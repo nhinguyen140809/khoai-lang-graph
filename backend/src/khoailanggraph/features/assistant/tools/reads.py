@@ -8,42 +8,28 @@ prompt of the next round.
 
 from __future__ import annotations
 
-import json
 from importlib import resources
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import func, select
 from yaml import safe_load
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS, RunParameters
-from khoailanggraph.domain.statuses import StepStatus
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.artifacts.service import (
     item_title,
     item_trace,
-    list_artifact_items,
-    list_project_artifacts,
 )
-from khoailanggraph.features.runs import usage as run_usage
-from khoailanggraph.features.runs.models import RunRow, RunStepRow
 
+from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .registry import Tool, ToolContext
+from .runs import budget_left, latest_run, run_settings
+from .text import FIELD_LIMIT, ITEM_LIMIT, LIST_LIMIT, cap, fields_of, fit, loads, title_of
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
-# The caps that keep an answer short enough to read in the prompt of the next round.
-ANSWER_LIMIT = 1800
-LIST_LIMIT = 40
-FIELD_LIMIT = 220
-
-# One item that a person names is read whole, so it has room that a list does not: a profile or a
-# requirement says its priorities and its background in the last fields.
-ITEM_LIMIT = 6000
-ITEM_FIELD_LIMIT = 1500
 ISSUE_LIMIT = 20
 # How many links away from an item a trace follows, in both directions.
 TRACE_DEPTH = 2
@@ -53,7 +39,6 @@ SEARCH_SCAN_LIMIT = 500
 
 # The kinds of item that say something is still open, and the field that says whether it is.
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
-_TITLE_FIELDS = ("title", "name", "statement", "description", "check")
 _OPEN_STATUS = {"open", "unverified"}
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
@@ -67,72 +52,6 @@ _LIMITS = {
     "issue_limit": ISSUE_LIMIT,
     "trace_depth": TRACE_DEPTH,
 }
-
-
-def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
-    try:
-        return json.loads((blob or b"{}").decode("utf-8"))
-    except ValueError:
-        return {}
-
-
-def _cap(text: str, limit: int = ANSWER_LIMIT) -> str:
-    return text if len(text) <= limit else text[:limit].rstrip() + " …"
-
-
-def _one_line(value: Any) -> str:  # noqa: ANN401 - older than the rule
-    if isinstance(value, str):
-        return " ".join(value.split())
-    return json.dumps(value, ensure_ascii=False)
-
-
-def _fields_of(content: Any) -> list[tuple[str, str]]:  # noqa: ANN401 - older than the rule
-    """The fields of one item as named lines, the ones a person reads first at the top."""
-    if not isinstance(content, dict):
-        return [("", _cap(_one_line(content), ITEM_FIELD_LIMIT))]
-    named = [name for name in _TITLE_FIELDS if name in content]
-    rest = [name for name in content if name not in named]
-    return [
-        (name, f"- {name}: {_cap(_one_line(content[name]), ITEM_FIELD_LIMIT)}")
-        for name in [*named, *rest]
-        if content[name] not in (None, "", [], {})
-    ]
-
-
-def _fit(head: str, fields: list[tuple[str, str]], limit: int) -> str:
-    """The head and as many whole fields as fit, naming the fields that are left out."""
-    lines = [head]
-    used = len(head)
-    for index, (_, line) in enumerate(fields):
-        if used + len(line) + 1 > limit and index > 0:
-            left = ", ".join(name for name, _ in fields[index:] if name)
-            lines.append(f"(not shown, too long: {left})")
-            break
-        lines.append(line)
-        used += len(line) + 1
-    return "\n".join(lines)
-
-
-def _title_of(content: Any) -> str:  # noqa: ANN401 - older than the rule
-    if not isinstance(content, dict):
-        return ""
-    return next((_one_line(content[name]) for name in _TITLE_FIELDS if content.get(name)), "")[
-        :FIELD_LIMIT
-    ]
-
-
-async def _latest_artifact(ctx: ToolContext, kind: str) -> ArtifactRow | None:
-    """The newest document of `kind`: the one a person means when they name the document."""
-    return await ctx.session.scalar(
-        select(ArtifactRow)
-        .where(
-            ArtifactRow.project_id == ctx.project.id,
-            ArtifactRow.kind == kind,
-            ArtifactRow.deleted_at.is_(None),
-        )
-        .order_by(ArtifactRow.created_at.desc(), ArtifactRow.version.desc())
-        .limit(1)
-    )
 
 
 async def _item_by_key(ctx: ToolContext, key: str) -> ArtifactItemRow | None:
@@ -157,74 +76,13 @@ async def read_item(ctx: ToolContext, key: str | None) -> str:
         return f"This project has no item with the key {key.strip()}."
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
-    content = _loads(row.content_json)
+    content = loads(row.content_json)
     head = f"{row.key} ({row.kind}), id {row.id}, version {row.version}, {row.review_status}"
-    return _fit(head, _fields_of(content), ITEM_LIMIT)
-
-
-async def read_document(ctx: ToolContext, kind: str | None) -> str:
-    """One document of the project: its head and the list of its items."""
-    if kind is None or not kind.strip():
-        kinds = sorted({row.kind for row in await _artifacts_of(ctx)})
-        return "Name the kind of the document. This project has: " + ", ".join(kinds) + "."
-    artifact = await _latest_artifact(ctx, kind.strip())
-    if artifact is None:
-        return f"This project has no {kind.strip()} document yet."
-    items, _next = await list_artifact_items(
-        ctx.session,
-        UUID(str(artifact.id)),
-        kind=None,
-        review_status=None,
-        parent_item_id=None,
-        limit=LIST_LIMIT,
-        cursor=0,
-    )
-    ctx.reads.note_artifact(artifact)
-    ctx.reads.subject = artifact.title
-    head = (
-        f"{artifact.title} ({artifact.kind}), version {artifact.version}, "
-        f"{artifact.review_status}, {len(items)} items listed"
-    )
-    lines = [f"{item.outline_number} {item.key}: {_title_of(item.content)}" for item in items]
-    return _cap("\n".join([head, *lines]))
-
-
-async def _artifacts_of(ctx: ToolContext) -> list[Any]:
-    artifacts, _next = await list_project_artifacts(
-        ctx.session, UUID(str(ctx.project.id)), limit=100, cursor=0
-    )
-    return list(artifacts)
-
-
-async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
-    """How the last run of the project stands, and why it failed when it did."""
-    run = await ctx.session.scalar(
-        select(RunRow)
-        .where(
-            RunRow.project_id == ctx.project.id,
-            RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
-        )
-        .order_by(RunRow.created_at.desc(), RunRow.number.desc())
-        .limit(1)
-    )
-    if run is None:
-        return "This project has not run yet."
-    lines = [f"run {run.number}: {run.status}, stage {run.current_stage}, {run.step_count} steps"]
-    if run.error_message:
-        lines.append(f"error {run.error_code} at {run.error_stage}: {run.error_message}")
-    failed = await ctx.session.scalar(
-        select(RunStepRow)
-        .where(RunStepRow.run_id == run.id, RunStepRow.status == StepStatus.FAILED)
-        .order_by(RunStepRow.sequence.desc())
-        .limit(1)
-    )
-    if failed is not None and failed.error:
-        lines.append(f"the step that failed: {failed.node} ({failed.stage}): {failed.error}")
-    return _cap("\n".join(lines))
+    return fit(head, fields_of(content), ITEM_LIMIT)
 
 
 def _is_open(row: ArtifactItemRow) -> bool:
-    content = _loads(row.content_json)
+    content = loads(row.content_json)
     if not isinstance(content, dict):
         return False
     status = content.get("status", content.get("validation_status"))
@@ -233,10 +91,10 @@ def _is_open(row: ArtifactItemRow) -> bool:
 
 async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What still blocks the work: the open findings and the last validation verdict."""
-    report = await _latest_artifact(ctx, "validation_report")
+    report = await latest_artifact(ctx, "validation_report")
     lines: list[str] = []
     if report is not None:
-        content = _loads(report.content_json)
+        content = loads(report.content_json)
         verdict = content.get("status") if isinstance(content, dict) else None
         iteration = content.get("iteration") if isinstance(content, dict) else None
         lines.append(f"the last validation report (iteration {iteration}): {verdict}")
@@ -255,15 +113,15 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     opened = [row for row in rows if _is_open(row)][:ISSUE_LIMIT]
     if not opened:
         lines.append("nothing is open")
-        return _cap("\n".join(lines))
+        return cap("\n".join(lines))
     lines.append(f"{len(opened)} open:")
     for row in opened:
         ctx.reads.note_item(row)
-        content = _loads(row.content_json)
+        content = loads(row.content_json)
         severity = content.get("severity") if isinstance(content, dict) else None
-        title = _title_of(content)
+        title = title_of(content)
         lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
-    return _cap("\n".join(lines))
+    return cap("\n".join(lines))
 
 
 async def trace_item(ctx: ToolContext, key: str | None) -> str:
@@ -288,7 +146,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         names = f"{left} -{link.link_type}-> {right}"
         quote = link.source_quote or link.target_quote
         lines.append(f"- {names}" + (f' | "{quote[:FIELD_LIMIT]}"' if quote else ""))
-    return _cap("\n".join(lines))
+    return cap("\n".join(lines))
 
 
 async def stage_info(ctx: ToolContext, key: str | None) -> str:
@@ -308,39 +166,7 @@ async def stage_info(ctx: ToolContext, key: str | None) -> str:
         parts.append(f"stage: {node['stage']}")
     if node.get("agent_role"):
         parts.append(f"agent role: {node['agent_role']}")
-    return _cap("\n".join(parts))
-
-
-async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
-    """What the month cost so far, against the budget of the user."""
-    start, end = run_usage.month_bounds()
-    runs = await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user.id, start, end))
-    spent = run_usage.total_usage(list(runs))["cost_usd"]
-    spent += await run_usage.assistant_spend_of(ctx.session, ctx.user.id, start, end)
-    budget = (
-        ctx.user.monthly_budget_usd
-        if ctx.user.monthly_budget_usd is not None
-        else ctx.default_budget_usd
-    )
-    if budget is None:
-        return f"spent {spent:.2f} US dollars this month, with no budget set"
-    return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"
-
-
-async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
-    """The documents of the project, each with the id that a command may open it by."""
-    documents = await _artifacts_of(ctx)
-    if not documents:
-        return "This project has no document yet."
-    for document in documents[:LIST_LIMIT]:
-        ctx.reads.note_artifact(document)
-    return _cap(
-        "\n".join(
-            f"- id {row.id} | {row.kind} | {row.title} | version {row.version} | "
-            f"{row.review_status}"
-            for row in documents[:LIST_LIMIT]
-        )
-    )
+    return cap("\n".join(parts))
 
 
 async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
@@ -355,14 +181,14 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
             .group_by(ArtifactItemRow.kind)
         )
     ).all()
-    documents = await _artifacts_of(ctx)
+    documents = await artifacts_of(ctx)
     lines = [
         f"name: {ctx.project.name or 'not named yet'}",
         f"language of the documents: {ctx.project.output_language}",
         f"documents: {len(documents)}",
     ]
     lines += [f"- {kind}: {int(count)}" for kind, count in counted] or ["nothing written yet"]
-    return _cap("\n".join(lines))
+    return cap("\n".join(lines))
 
 
 async def search_items(ctx: ToolContext, key: str | None) -> str:
@@ -390,33 +216,9 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
         return f"No item of this project holds '{key.strip()}'."
     for row in found:
         ctx.reads.note_item(row)
-    return _cap(
-        "\n".join(
-            f"- {row.key} ({row.kind}): {_title_of(_loads(row.content_json))}" for row in found
-        )
+    return cap(
+        "\n".join(f"- {row.key} ({row.kind}): {title_of(loads(row.content_json))}" for row in found)
     )
-
-
-async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
-    """The limits the workflow of this project runs under, the effective value of each one.
-
-    A limit the project does not set falls back to the server default, so the answer names the
-    number that a run would really use.
-    """
-    config = _loads(ctx.project.run_config_json)
-    if not isinstance(config, dict):
-        config = {}
-    values = RunParameters().model_dump()
-    setted = config.get("parameters")
-    if isinstance(setted, dict):
-        values.update(setted)
-    cost = config.get("max_cost_usd")
-    lines = [
-        f"- max steps in one run: {config.get('max_steps', DEFAULT_MAX_STEPS)}",
-        f"- cost limit in one run: {'none' if cost is None else f'{cost} US dollars'}",
-        *[f"- {name.replace('_', ' ')}: {value}" for name, value in values.items()],
-    ]
-    return "\n".join(lines)
 
 
 def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -> Tool:

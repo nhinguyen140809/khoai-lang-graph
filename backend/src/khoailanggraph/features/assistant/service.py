@@ -12,7 +12,6 @@ What each message costs is kept in `assistant_turns`, because no run step holds 
 
 from __future__ import annotations
 
-import asyncio
 import json
 import time
 from dataclasses import dataclass, field
@@ -29,7 +28,8 @@ from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS, FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.messages import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.model_calls import answered, with_words
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
@@ -271,40 +271,6 @@ async def _finish(
     return decision.model_copy(update={"text": words, "commands": commands})
 
 
-async def _with_words(
-    decision: AssistantDecision | None,
-    model: Any,  # noqa: ANN401 - the model of a provider or a scripted one
-    messages: list[Any],
-    handler: UsageHandler,
-) -> AssistantDecision | None:
-    """The decision with words for the user: the model is asked once more when it gave none.
-
-    The kind that was decided stands whatever comes back, so a failure here never turns an answer
-    into a run of the workflow."""
-    needs_words = decision is not None and decision.kind != "workflow"  # noqa: PLR2004 - a kind of the schema
-    if decision is None or not needs_words or decision.text.strip():
-        return decision
-    asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
-    try:
-        again = AssistantDecision.model_validate(
-            await _answered(AssistantDecision, model, asked, handler)
-        )
-    except Exception as exc:  # noqa: BLE001 - whatever fails here, the kind stands
-        logger.warning("assistant gave no words", error=f"{type(exc).__name__}: {str(exc)[:200]}")
-        return decision
-    return decision.model_copy(update={"text": again.text})
-
-
-async def _answered(raw: Any, model: Any, messages: list[Any], handler: UsageHandler) -> Any:  # noqa: ANN401 - older than the rule
-    """One structured step of the model, with the usage handler attached to the call.
-
-    The call waits on the provider for seconds, so it runs off the event loop: the other requests
-    of the server go on meanwhile.
-    """
-    bound = model.with_structured_output(raw)
-    return await asyncio.to_thread(bound.invoke, messages, config={"callbacks": [handler]})
-
-
 def _subject_of(call: ToolCall, reads: ReadLog) -> str | None:
     """What the note of a call says it was about: the title of the record that the tool read, or
     the words of the user for a tool that looks for them; never the key of a record."""
@@ -377,11 +343,11 @@ async def decide(
     try:
         while len(context.reads.calls) < reads_allowed:
             await _take_arrivals(watcher, messages, arrivals)
-            raw = await _answered(AssistantStep, model, messages, handler)
+            raw = await answered(AssistantStep, model, messages, handler)
             await _tell_usage(watcher, work)
             step = AssistantStep.model_validate(raw)
             if not step.tool_calls:
-                answer = await _with_words(step.answer, model, messages, handler)
+                answer = await with_words(step.answer, model, messages, handler)
                 await _tell_usage(watcher, work)
                 return _outcome(await _finish(session, project, answer), work)
             # The calls of a step are independent, so one call of the model asked for all of them;
@@ -397,10 +363,10 @@ async def decide(
                 results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
             messages.append(("human", "\n".join(results)))
         await _take_arrivals(watcher, messages, arrivals)
-        raw = await _answered(AssistantDecision, model, messages, handler)
+        raw = await answered(AssistantDecision, model, messages, handler)
         await _tell_usage(watcher, work)
         last = AssistantDecision.model_validate(raw)
-        final = await _with_words(last, model, messages, handler)
+        final = await with_words(last, model, messages, handler)
         await _tell_usage(watcher, work)
     except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
         logger.warning(
