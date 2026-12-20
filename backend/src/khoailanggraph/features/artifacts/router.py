@@ -23,6 +23,7 @@ from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.origin import Origin
+from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
 
 router = APIRouter()
@@ -91,15 +92,14 @@ async def list_project_trace_links(
     """Current links of the project, both ends resolved (API.md §5); the
     optional filters keep one link type or one link end."""
     await get_project_row(db, project_id, UUID(str(user.id)))
-    links, _all_fetched = await service.list_project_links(db, project_id, limit=10_000, cursor=0)
+    links = await service.list_project_links(db, project_id)
     if link_type is not None:
         links = [link for link in links if link.link_type == link_type]
     if source_item_id is not None:
         links = [link for link in links if link.source_item_id == str(source_item_id)]
     if target_item_id is not None:
         links = [link for link in links if link.target_item_id == str(target_item_id)]
-    window = links[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(links) else None
+    window, next_cursor = page_of(links, cursor=cursor, limit=limit)
     return Page(items=window, next_cursor=next_cursor)
 
 
@@ -299,8 +299,7 @@ async def list_models(
 ) -> Page[ModelCatalogEntry]:
     """The models a user may pick, ordered by `model_id` (§5)."""
     catalog = default_registry().catalog(list(workflow.agent_roles()))
-    window = catalog[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(catalog) else None
+    window, next_cursor = page_of(catalog, cursor=cursor, limit=limit)
     return Page(items=window, next_cursor=next_cursor)
 
 

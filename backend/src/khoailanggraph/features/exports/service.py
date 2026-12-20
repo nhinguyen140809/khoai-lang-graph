@@ -25,6 +25,7 @@ from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
 if TYPE_CHECKING:
@@ -190,20 +191,13 @@ async def list_exports(
     session: AsyncSession, project_id: UUID, *, cursor: int, limit: int
 ) -> tuple[list[schemas.Export], int | None]:
     """The exports of a project, newest first."""
-    rows = list(
-        (
-            await session.scalars(
-                select(ExportRow)
-                .where(ExportRow.project_id == project_id)
-                .order_by(ExportRow.created_at.desc(), ExportRow.id)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(ExportRow)
+        .where(ExportRow.project_id == project_id)
+        .order_by(ExportRow.created_at.desc(), ExportRow.id)
     )
-    return [export_view(row) for row in rows[:limit]], (
-        cursor + limit if len(rows) > limit else None
-    )
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
+    return [export_view(row) for row in rows], next_cursor
 
 
 async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID) -> ExportRow:

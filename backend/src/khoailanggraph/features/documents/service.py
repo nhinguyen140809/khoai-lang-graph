@@ -23,6 +23,7 @@ from khoailanggraph.features.documents.schemas import (
 )
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.html_text import page_text
 from khoailanggraph.shared.text import tidy_lines
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
@@ -182,20 +183,15 @@ async def list_documents(
     cursor: int,
 ) -> tuple[list[Document], int | None]:
     """The live documents of one project, newest first (API.md envelope)."""
-    rows = list(
-        (
-            await session.scalars(
-                select(SourceDocumentRow)
-                .where(
-                    SourceDocumentRow.project_id == project_id,
-                    SourceDocumentRow.deleted_at.is_(None),
-                )
-                .order_by(SourceDocumentRow.created_at.desc())
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(SourceDocumentRow)
+        .where(
+            SourceDocumentRow.project_id == project_id,
+            SourceDocumentRow.deleted_at.is_(None),
+        )
+        .order_by(SourceDocumentRow.created_at.desc(), SourceDocumentRow.id)
     )
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
     views: list[Document] = [
         Document(
             id=row.id,
@@ -207,9 +203,8 @@ async def list_documents(
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
-        for row in rows[:limit]
+        for row in rows
     ]
-    next_cursor = cursor + limit if len(rows) > limit else None
     return views, next_cursor
 
 

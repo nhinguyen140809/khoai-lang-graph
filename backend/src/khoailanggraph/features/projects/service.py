@@ -31,6 +31,7 @@ from khoailanggraph.features.projects.validation import model_problems, run_defa
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     fields_invalid,
@@ -204,9 +205,7 @@ async def list_projects(
     if filters.rollup_run_statuses:
         wanted = {None if value == "none" else value for value in filters.rollup_run_statuses}  # noqa: PLR2004 - older than the rule
         views = [view for view in views if view.rollup_run_status in wanted]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return page_of(views, cursor=cursor, limit=limit)
 
 
 async def _default_output_language(session: AsyncSession, owner: UserRow) -> str:
