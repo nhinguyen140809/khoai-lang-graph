@@ -59,7 +59,7 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
+PROMPTS_PACKAGE = "khoailanggraph.agents.assistance"
 ASSISTANT_PROMPT_VERSION = 2
 HISTORY_MESSAGES = 8
 HISTORY_LINE_LENGTH = 300

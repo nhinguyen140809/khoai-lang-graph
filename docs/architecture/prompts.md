@@ -49,7 +49,7 @@ Trade-offs: a small loader must parse the file and check it, and placeholders ar
 
 ## 3. Prompt file
 
-Location in the code: `agents/<graph_name>/prompts/<agent_role>.v<version>.md`, with the common settings of the app in `agents/<graph_name>/prompts/_common.v<version>.md`. Until the backend exists, drafts live in [`docs/workflow/prompts/`](../workflow/prompts/).
+Location in the code: `agents/<graph_name>/prompts/<agent_role>.v<version>.md`, with the common settings of the app in `agents/shared/prompts/_common.v<version>.md`. Until the backend exists, drafts live in [`docs/workflow/prompts/`](../workflow/prompts/).
 
 A file has a front matter block and a body with two parts:
 
@@ -203,6 +203,8 @@ An agent returns items through an output model, never as free text that is parse
 ```text
 backend/src/khoailanggraph/agents/
 ├── prompts.py                         loader: parse, check, render
+├── shared/
+│   └── prompts/                       common settings, which the roles of every graph may name
 └── <graph_name>/
     ├── prompts/
     │   ├── planner.v1.md

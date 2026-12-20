@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+from importlib import resources
+
 import pytest
 
 from khoailanggraph.agents import prompts as prompt_loader
+from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering.nodes import PROMPTS_PACKAGE
+from khoailanggraph.features.assistant.service import PROMPTS_PACKAGE as ASSISTANT_PROMPTS
 
 ROLES = sorted(wf.agent_roles())
 
@@ -74,3 +78,18 @@ def test_the_skills_come_after_the_goal_and_before_the_inputs_or_the_prompt_is_r
 
     with pytest.raises(ValueError, match="must appear in the order"):
         prompt_loader._validate_system_sections("planner", 2, wrong)
+
+
+@pytest.mark.parametrize(
+    ("package", "definition"),
+    [(PROMPTS_PACKAGE, wf.DEFINITION), (ASSISTANT_PROMPTS, assistance.DEFINITION)],
+)
+def test_a_workflow_keeps_the_prompts_of_its_own_roles_only(
+    package: str, definition: dict[str, object]
+) -> None:
+    entries = definition["agent_roles"]
+    assert isinstance(entries, list)
+    files = [path.name for path in (resources.files(package) / "prompts").iterdir()]
+    roles = {name.partition(".v")[0] for name in files if ".v" in name}
+
+    assert roles == {entry["key"] for entry in entries}

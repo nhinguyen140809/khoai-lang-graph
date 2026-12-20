@@ -158,7 +158,7 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Execution | `execution` | `features/runs/executor.py` | thực thi run, guard, giữ state |
 | Model access | `llm` | `llm/` | provider, model profile, key mã hóa, giới hạn chi phí; không lưu usage |
 | Workflow | `workflow` | `agents/` | definition, prompt, node, routing, graph, interface cần từ ngoài |
-| Assistant | `assistant` | `features/assistant`, `agents/assistance` | chat trợ giúp; khai báo interface Project reader |
+| Assistant | `assistant` | `features/assistant` | chat trợ giúp; khai báo interface Project reader |
 
 Execution không có bảng. Runs giữ run và bảng của nó, nên request chỉ đọc hoặc đổi run không
 phụ thuộc các module mà việc thực thi một bước dùng. Model access không lưu usage: nó nhận
@@ -347,8 +347,8 @@ và Anti-Corruption Layer không thuộc GoF nhưng thường đi cùng thiết 
 | `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain` |
 | `domain/run_config` | `modules/runs/domain` |
 | `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py` |
-| `agents/shared/` (catalogs, definition schema) | `modules/workflow` (`definition/`) |
-| `agents/assistance/` | `modules/workflow` một graph thứ hai, hoặc `modules/assistant` chứa definition riêng |
+| `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`) |
+| `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`) |
 | `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`; `threads`, `artifacts`, `llm` giữ tên hiện tại) |
 | `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
