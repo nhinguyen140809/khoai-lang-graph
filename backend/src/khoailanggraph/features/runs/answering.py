@@ -27,7 +27,7 @@ from khoailanggraph.domain.statuses import (
     MessageDelivery,
     RunStatus,
 )
-from khoailanggraph.features.assistant import recorder
+from khoailanggraph.features.assistant import DecisionKind, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects import service as projects_service
@@ -186,7 +186,7 @@ async def _answer_one(
     run = await session.run_sync(run_in_turn, answer.run_id)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither answered nor handed on
-    if outcome.decision.kind != "workflow":  # noqa: PLR2004 - older than the rule
+    if outcome.decision.kind != DecisionKind.WORKFLOW:
         await recorder.finish_answer(session, thread, run, outcome)
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.

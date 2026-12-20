@@ -13,8 +13,9 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.features.assistant.schemas import DecisionKind
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 
 
@@ -33,8 +34,7 @@ class AssistantTurnRow(Base):
     thread_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )
-    # Which way the message went: "workflow", "general" or "out_of_scope".
-    kind: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[DecisionKind] = mapped_column(StrEnumType(DecisionKind), nullable=False)
     model_id: Mapped[str] = mapped_column(String, nullable=False)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

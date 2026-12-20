@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 import structlog
 
 from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS
-from khoailanggraph.features.assistant.schemas import AssistantDecision
+from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -46,7 +46,7 @@ async def with_words(
 
     The kind that was decided stands whatever comes back, so a failure here never turns an answer
     into a run of the workflow."""
-    needs_words = decision is not None and decision.kind != "workflow"  # noqa: PLR2004 - a kind of the schema
+    needs_words = decision is not None and decision.kind != DecisionKind.WORKFLOW
     if decision is None or not needs_words or decision.text.strip():
         return decision
     asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
