@@ -9,12 +9,13 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
-from khoailanggraph.api import deps
-from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.documents import schemas, service
 from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, UPLOAD_TOO_LARGE
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
+from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.shared.types.size import size_text
 
@@ -27,7 +28,7 @@ router = APIRouter()
 @router.post("/projects/{project_id}/documents", status_code=201)
 async def upload_document(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     request: Request,
     file: UploadFile,
@@ -68,7 +69,7 @@ async def upload_document(
 @router.get("/projects/{project_id}/documents")
 async def list_documents(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -84,7 +85,7 @@ async def list_documents(
 @router.get("/documents/{document_id}")
 async def get_document(
     document_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     version: Annotated[int | None, Query()] = None,
 ) -> schemas.DocumentDetail:
@@ -99,7 +100,7 @@ async def get_document(
 @router.delete("/documents/{document_id}", status_code=204)
 async def delete_document(
     document_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> Response:

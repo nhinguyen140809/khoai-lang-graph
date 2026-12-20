@@ -8,14 +8,15 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from khoailanggraph.api import deps, idempotency
-from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import ProjectStatus
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects import schemas, service
 from khoailanggraph.features.projects.messages import NAME_EMPTY
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.threads import schemas as thread_schemas
 from khoailanggraph.features.threads import service as thread_service
+from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.shared.types.errors import field_invalid, invalid_request
 
 # The values a project list may be filtered by: the rollup statuses and "none" for no run yet.
@@ -26,7 +27,7 @@ router = APIRouter()
 
 @router.get("/projects")
 async def list_projects(
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     status: Annotated[ProjectStatus, Query()] = ProjectStatus.ACTIVE,
@@ -57,7 +58,7 @@ async def list_projects(
 async def create_project(
     body: schemas.ProjectBody,
     request: Request,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
@@ -91,7 +92,7 @@ async def create_project(
 @router.get("/projects/{project_id}")
 async def get_project(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.ProjectSummary:
     """One project with the derived counts the project list shows."""
@@ -103,7 +104,7 @@ async def get_project(
 async def update_project(
     project_id: UUID,
     body: schemas.ProjectPatch,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.ProjectSummary:
@@ -116,7 +117,7 @@ async def update_project(
 @router.delete("/projects/{project_id}", status_code=204)
 async def delete_project(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
@@ -129,7 +130,7 @@ async def delete_project(
 @router.get("/projects/{project_id}/threads")
 async def list_threads(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -148,7 +149,7 @@ async def list_threads(
 @router.post("/projects/{project_id}/threads", status_code=201)
 async def create_thread(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
     _origin: Annotated[None, Depends(deps.check_origin)],
@@ -166,7 +167,7 @@ async def create_thread(
 
 @router.get("/threads")
 async def list_user_threads(
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     project_id: Annotated[UUID | None, Query()] = None,
     cursor: Cursor = 0,
@@ -184,7 +185,7 @@ async def list_user_threads(
 async def update_thread(
     thread_id: UUID,
     body: thread_schemas.ThreadPatch,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> thread_schemas.ThreadSummary:
@@ -197,7 +198,7 @@ async def update_thread(
 @router.delete("/threads/{thread_id}", status_code=204)
 async def delete_thread(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
@@ -210,7 +211,7 @@ async def delete_thread(
 @router.get("/threads/{thread_id}")
 async def get_thread(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> thread_schemas.ThreadSummary:
     """One thread, with its unfinished run and the status of its latest run."""

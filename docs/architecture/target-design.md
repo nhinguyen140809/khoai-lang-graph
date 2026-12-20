@@ -301,7 +301,7 @@ là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả
 | Thành phần | Trách nhiệm |
 |---|---|
 | `api/` | tạo app, gắn endpoint của các module dưới `/api/v1`, kiểm tra session và membership của project, trả lỗi theo một format; KHÔNG tự dựng executor |
-| `api/deps.py` | request scope: session, current user, idempotency (dùng `shared`) |
+| dependency của request | DB session, kiểm tra origin, idempotency nằm ở shared code (hiện là `platform/http/`); current user nằm ở `accounts` (hiện là `features/me`), module sở hữu user |
 
 Composition root là nơi DUY NHẤT biết mọi implementation: mỗi entry point (API application,
 worker, evaluation harness) tạo implementation mà chương trình của nó cần rồi đưa cho các
@@ -368,7 +368,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 
 | Hiện tại | Đích |
 |---|---|
-| `api/errors.py`, `api/schemas.py` (Page, Cursor), `api/deps.py` (phần chung) | `shared/types` |
+| `api/errors.py`, `platform/http/` (dependency của request, Page, Cursor, idempotency, rate limit) | Phần error đã ở `shared/types`. `platform/http/` chuyển thành một package của `shared/`, không vào `shared/types` vì nó dùng FastAPI và SQLAlchemy |
 | `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain` |
 | `domain/run_config` | `modules/runs/domain` |
 | `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py` |
@@ -408,7 +408,8 @@ là trách nhiệm đã có chỗ khác trong thiết kế, không chuyển hàm
 Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context) nằm ở `agent-harness/08-migration-plan.md`; các bước dưới đây là giai đoạn 0 và 8 của lộ trình đó.
 
 1. Dời shared kernel (ApiError, Page, Cursor, deps chung) ra `shared/types`; xóa import ngược
-   features -> api. Cơ khí, ít rủi ro.
+   features -> api. Cơ khí, ít rủi ro. Đã làm: import ngược không còn, phần dùng chung của router
+   nằm ở `platform/http/`.
 2. Thêm import-linter vào CI, bắt đầu bằng các contract đã đúng ở codebase hiện tại (`shared`,
    `workflow` không import ngược); thêm contract giữa module khi từng module đã tách.
 3. Dựng khung ba package cho từng module, từ module không import module nào (Accounts,

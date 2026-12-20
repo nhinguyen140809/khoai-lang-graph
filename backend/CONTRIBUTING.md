@@ -40,7 +40,7 @@ Current layout and rules, enforced by import-linter in `just lint` and CI:
 
 ```text
 features/*    -> agents, llm, tools, integrations, platform, domain, settings
-api/          -> features/* (routers only), domain, settings
+api/          -> features/* (through their package and routers), platform, domain, settings
 agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
 tools         -> agents.ports, integrations, platform, domain, settings
 llm           -> settings
@@ -61,7 +61,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `langgraph` | The graph walker; today `agents/requirements_engineering/graph.py` and `routing.py` |
 | `langchain_openai`, `langchain_anthropic`, `typesafe_sdk` | `llm/factory.py`; `typesafe_sdk` by the decision layer |
 | `langchain_core` | `agents/` and `llm/` |
-| `fastapi`, `starlette` | `main.py`, `api/`, the routers of `features/`; today also `runs/background.py` |
+| `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
 | `pydantic_settings`, `dotenv` | `settings/` |
 | `opentelemetry` | `shared/observability/tracing.py` |
@@ -187,7 +187,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 
 - Every error code is defined once, in `khoailanggraph.shared.types.errors`: `ErrorCode` lists the codes, `ERRORS` gives each one its layers, HTTP status and title ([design](../docs/architecture/agent-harness/18-error-codes.md)). Code never writes an error code as a string literal; a test checks the registry against the tables of [API.md](../docs/API.md#errors) and the runtime doc, so a new code goes into the registry and the docs in the same pull request.
 - Raise an `AppError` by its code: use the helper named after the code (`not_found(...)`, `field_invalid(field=..., message=...)`, `invalid_state(...)`), or `AppError(ErrorCode.X, detail)` for a code raised in one place only. Add a helper when a code is raised in a second place.
-- The words of an error (`detail`, the message of a field problem) are constants in the `messages.py` of the feature, or of `api/`; a text built at run time goes into `msg` first. Services and routers raise errors, never build responses: `api/errors.py` turns every error into Problem Details (RFC 9457), with `type` built from `PROBLEM_TYPE_BASE_URL` and the code.
+- The words of an error (`detail`, the message of a field problem) are constants in the `messages.py` of the feature, of `platform/http/` or of `api/`; a text built at run time goes into `msg` first. Services and routers raise errors, never build responses: `api/errors.py` turns every error into Problem Details (RFC 9457), with `type` built from `PROBLEM_TYPE_BASE_URL` and the code.
 - Domain exceptions (`khoailanggraph.domain.errors`) are `AppError`s with their own codes; a broken integrity rule names its `RuleName`.
 - Not in place yet: tool and LLM error codes, `retryable`, and a message table with translations.
 - Messages shown to users come from the message table, not from code.

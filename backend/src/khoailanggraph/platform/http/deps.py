@@ -1,10 +1,8 @@
-"""Shared request dependencies: the session, the DB session and CSRF.
+"""What a route takes from its request: the DB session, the settings and the origin check.
 
-Every protected endpoint depends on `current_user` (session cookie). Every
-state-changing request passes the origin check: a POST/PATCH/PUT/DELETE with
-a foreign `Origin` is rejected with 403, the browser being the only client
-and the same origin deployed (docs/API.md §3). A request that carries no
-`Origin` at all is refused too, so a script or a tool must send one.
+Every state-changing request passes the origin check: a POST/PATCH/PUT/DELETE with a foreign
+`Origin` is rejected with 403, the browser being the only client and the same origin deployed. A
+request that carries no `Origin` at all is refused too, so a script or a tool must send one.
 """
 
 from __future__ import annotations
@@ -14,18 +12,14 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from khoailanggraph.api import rate_limit
-from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
+from khoailanggraph.platform.http.messages import ORIGIN_CHECK_FAILED
 from khoailanggraph.settings import AppEnv
-from khoailanggraph.shared.types.errors import forbidden, unauthenticated
+from khoailanggraph.shared.types.errors import forbidden
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.settings import HttpSettings, Settings
-
-SESSION_COOKIE = "khoailanggraph_session"
 
 # How long a client keeps an answer: without end, or not without asking the server again.
 KEPT_FOREVER = "public, max-age=31536000, immutable"
@@ -94,28 +88,3 @@ def published_file_cache(settings: CurrentSettings) -> str:
 
 
 PublishedFileCache = Annotated[str, Depends(published_file_cache)]
-
-
-async def require_user(request: Request) -> UserRow:
-    """The signed-in user that the session middleware found; 401 without one."""
-    user: UserRow | None = getattr(request.state, "user", None)
-    if user is None:
-        raise unauthenticated()
-    return user
-
-
-CurrentUser = Annotated["UserRow", Depends(require_user)]
-
-
-async def count_login(request: Request, email: str) -> None:
-    """Refuse an attempt to sign in to an account that had too many of them lately."""
-    await rate_limit.count_login(request, email)
-
-
-async def count_run_request(request: Request, user: CurrentUser) -> None:
-    """Refuse a user who started work of a model, or let it go on, too often lately."""
-    await rate_limit.count_run_request(request, user.id)
-
-
-# For the routes that start work of a model or let it go on.
-RunRequestLimit = Depends(count_run_request)

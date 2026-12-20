@@ -36,6 +36,7 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
+from khoailanggraph.platform.http.rate_limits import make_limiter
 from khoailanggraph.settings import (
     SCHEMA_ON_START,
     AppEnv,
@@ -72,9 +73,7 @@ async def app_resources(app: FastAPI) -> AsyncIterator[None]:
         await ensure_schema(engine)
     app.state.sync_engine = sync_engine
     app.state.session_factory = make_session_factory(engine)
-    app.state.rate_limiter = rate_limit.make_limiter(
-        settings.rate_limits, app.state.session_factory
-    )
+    app.state.rate_limiter = make_limiter(settings.rate_limits, app.state.session_factory)
     app.state.executor = RunExecutor(settings.runs.run_execution)
     try:
         yield

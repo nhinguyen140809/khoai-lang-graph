@@ -1,4 +1,4 @@
-"""Shared API schemas: the list envelope and pagination (docs/API.md §3)."""
+"""The page of a list as a request asks for it and as a response carries it."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Annotated, TypeVar
 from fastapi import Query
 from pydantic import BaseModel, BeforeValidator, field_validator
 
-from khoailanggraph.api.messages import CURSOR_INVALID
+from khoailanggraph.platform.http.messages import CURSOR_INVALID
 
 ItemT = TypeVar("ItemT")
 
@@ -60,10 +60,3 @@ class Page[ItemT](BaseModel):
     @classmethod
     def _opaque(cls, value: object) -> object:
         return encode_cursor(value) if isinstance(value, int) else value
-
-
-class FieldProblem(BaseModel):
-    """One validation failure, at its field (frontend Zod expects `errors[]`)."""
-
-    field: str
-    message: str

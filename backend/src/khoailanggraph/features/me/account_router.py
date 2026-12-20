@@ -7,10 +7,11 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from khoailanggraph.api import deps
-from khoailanggraph.api.schemas import Page
 from khoailanggraph.features.me import account
 from khoailanggraph.features.me import account_schemas as schemas
+from khoailanggraph.features.me.current_user import SESSION_COOKIE, CurrentUser
+from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http.pages import Page
 
 router = APIRouter()
 
@@ -19,7 +20,7 @@ router = APIRouter()
 async def change_password(
     body: schemas.PasswordBody,
     request: Request,
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     settings: deps.CurrentSettings,
     _origin: Annotated[None, Depends(deps.check_origin)],
@@ -32,7 +33,7 @@ async def change_password(
 
 @router.get("/me/sessions")
 async def list_sessions(
-    request: Request, user: deps.CurrentUser, db: deps.DbSession
+    request: Request, user: CurrentUser, db: deps.DbSession
 ) -> Page[schemas.SessionView]:
     """The sessions of the user that are not revoked and not expired."""
     current = account.current_session_id(getattr(request.state, "session_id", None))
@@ -43,7 +44,7 @@ async def list_sessions(
 async def revoke_session(
     session_id: UUID,
     request: Request,
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
@@ -51,14 +52,12 @@ async def revoke_session(
     await account.revoke_session(db, user, session_id)
     response = Response(status_code=204)
     if session_id == getattr(request.state, "session_id", None):
-        response.delete_cookie(key=deps.SESSION_COOKIE, path="/")
+        response.delete_cookie(key=SESSION_COOKIE, path="/")
     return response
 
 
 @router.get("/me/model-settings")
-async def get_model_settings(
-    user: deps.CurrentUser, db: deps.DbSession
-) -> Page[schemas.ModelSetting]:
+async def get_model_settings(user: CurrentUser, db: deps.DbSession) -> Page[schemas.ModelSetting]:
     """The model the user chose for each agent role."""
     return Page(items=await account.model_settings(db, user), next_cursor=None)
 
@@ -66,7 +65,7 @@ async def get_model_settings(
 @router.put("/me/model-settings")
 async def put_model_settings(
     body: schemas.ModelSettingsBody,
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Page[schemas.ModelSetting]:
@@ -76,7 +75,7 @@ async def put_model_settings(
 
 @router.get("/me/usage")
 async def get_usage(
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     settings: deps.CurrentSettings,
     month: Annotated[str | None, Query()] = None,

@@ -11,14 +11,13 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from khoailanggraph.api import deps, idempotency
-from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import (
     FINISHED_RUN_STATUSES,
     InterruptStatus,
     MessageDelivery,
     RunStatus,
 )
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
@@ -35,10 +34,13 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.features.runs.request_limit import RunRequestLimit
 from khoailanggraph.features.runs.turn import own_run_in_turn
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.platform.paging import fetch_page
@@ -56,15 +58,13 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.me.models import UserRow
-
 router = APIRouter()
 
 
 @router.get("/threads/{thread_id}/messages")
 async def list_messages(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -100,7 +100,7 @@ async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> d
 
 
 async def _start_answer_or_wait(
-    db: AsyncSession, user: UserRow, thread: ThreadRow, message: MessageRow
+    db: AsyncSession, user: me.UserRow, thread: ThreadRow, message: MessageRow
 ) -> RunRow | dict[str, Any]:
     """The run of the assistant that answers the message, or the response of a message that waits.
 
@@ -119,7 +119,7 @@ async def _start_answer_or_wait(
 async def _send(
     request: Request,
     db: AsyncSession,
-    user: UserRow,
+    user: me.UserRow,
     thread: ThreadRow,
     body: MessageBody,
 ) -> dict[str, Any]:
@@ -166,10 +166,10 @@ async def _send(
     }
 
 
-@router.post("/threads/{thread_id}/messages", status_code=201, dependencies=[deps.RunRequestLimit])
+@router.post("/threads/{thread_id}/messages", status_code=201, dependencies=[RunRequestLimit])
 async def send_message(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     request: Request,
     body: MessageBody,
@@ -197,10 +197,10 @@ class CreateRunShim(BaseModel):
     input: str
 
 
-@router.post("/threads/{thread_id}/runs", dependencies=[deps.RunRequestLimit])
+@router.post("/threads/{thread_id}/runs", dependencies=[RunRequestLimit])
 async def create_run_shim(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     request: Request,
     body: CreateRunShim,
@@ -215,7 +215,7 @@ async def create_run_shim(
 @router.get("/threads/{thread_id}/runs")
 async def list_runs(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -238,7 +238,7 @@ async def list_runs(
 @router.get("/runs/{run_id}")
 async def get_run(  # noqa: D103 - older than the rule
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Run:
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
@@ -248,7 +248,7 @@ async def get_run(  # noqa: D103 - older than the rule
 @router.get("/runs/{run_id}/steps")
 async def get_run_steps(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -263,7 +263,7 @@ async def get_run_steps(
 @router.get("/runs/{run_id}/stream")
 async def stream_run_events(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     request: Request,
     db: deps.DbSession,
     after: Annotated[int | None, Query(ge=0)] = None,
@@ -339,7 +339,7 @@ async def stream_run_events(
 @router.get("/runs/{run_id}/directives")
 async def list_directives(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -359,7 +359,7 @@ async def list_directives(
 @router.get("/runs/{run_id}/state")
 async def get_run_state(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state after the latest step that saved one (§5)."""
@@ -377,7 +377,7 @@ async def get_run_state(
 async def get_step_state(
     run_id: UUID,
     step_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state saved after one step: the starting point of a retry from the next."""
@@ -391,7 +391,7 @@ async def get_step_state(
 @router.get("/runs/{run_id}/interrupts")
 async def list_interrupts(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
     cursor: Cursor = 0,
@@ -474,10 +474,10 @@ async def _modified_item_problems(
     return problems, refs
 
 
-@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[deps.RunRequestLimit])
+@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[RunRequestLimit])
 async def resume_run(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     request: Request,
     body: ResumeBody,
@@ -544,10 +544,10 @@ class RetryBody(BaseModel):
     from_step_id: UUID
 
 
-@router.post("/runs/{run_id}/retry", status_code=202, dependencies=[deps.RunRequestLimit])
+@router.post("/runs/{run_id}/retry", status_code=202, dependencies=[RunRequestLimit])
 async def retry_run(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     request: Request,
     body: RetryBody,
@@ -611,7 +611,7 @@ async def retry_run(
 @router.post("/runs/{run_id}/cancel", status_code=202)
 async def cancel_run(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Run:

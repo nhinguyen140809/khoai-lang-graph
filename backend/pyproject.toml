@@ -200,7 +200,6 @@ module = [
     "khoailanggraph.agents.requirements_engineering.views",
     "khoailanggraph.agents.shared.catalogs",
     "khoailanggraph.api.errors",
-    "khoailanggraph.api.idempotency",
     "khoailanggraph.domain.faces.catalog",
     "khoailanggraph.domain.links",
     "khoailanggraph.domain.registry",
@@ -230,6 +229,7 @@ module = [
     "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
+    "khoailanggraph.platform.http.idempotency",
     "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
 ]
@@ -268,27 +268,6 @@ layers = [
     "khoailanggraph.settings",
     "khoailanggraph.domain",
     "khoailanggraph.shared",
-]
-# Not moved yet: the feature routers are the HTTP adapter of their use cases; they take the
-# `require_user` dependency and answer with `Page` envelopes directly. Moving `Page`, `Cursor`
-# and the shared part of `deps` to `shared/types` removes these entries.
-ignore_imports = [
-    "khoailanggraph.features.artifacts.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.artifacts.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.documents.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.documents.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.exports.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.exports.router -> khoailanggraph.api.idempotency",
-    "khoailanggraph.features.exports.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.me.account_router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.me.account_router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.me.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.idempotency",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.idempotency",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.schemas",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
@@ -371,6 +350,9 @@ ignore_imports = [
     "khoailanggraph.api.** -> fastapi",
     "khoailanggraph.features.*.router -> fastapi",
     "khoailanggraph.features.me.account_router -> fastapi",
+    "khoailanggraph.features.me.current_user -> fastapi",
+    "khoailanggraph.features.runs.request_limit -> fastapi",
+    "khoailanggraph.platform.http.** -> fastapi",
     # Not moved yet: jobs started from a request keep the application object to reach its state.
     "khoailanggraph.features.runs.background -> fastapi",
 ]
