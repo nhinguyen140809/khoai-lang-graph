@@ -21,20 +21,20 @@ from khoailanggraph.shared.types.errors import (
     FieldProblem,
     validation_failed,
 )
+from khoailanggraph.shared.types.media_types import MediaType
 
 if TYPE_CHECKING:
     from fastapi import Request
 
-MEDIA_TYPE = "application/problem+json"
-# The type of a problem that the code alone tells apart (RFC 9457).
-BLANK_TYPE = "about:blank"
+# The `type` of a problem that has no page of its own: its code tells it apart (RFC 9457).
+BLANK_PROBLEM_TYPE = "about:blank"
 
 logger = structlog.get_logger(__name__)
 
 
 def problem_type(code: ErrorCode, base_url: str | None) -> str:
     """The URI of the type of an error: the base followed by the code, or `about:blank`."""
-    return f"{base_url}{code}" if base_url else BLANK_TYPE
+    return f"{base_url}{code}" if base_url else BLANK_PROBLEM_TYPE
 
 
 def problem_body(error: AppError, base_url: str | None = None) -> dict[str, Any]:
@@ -61,7 +61,7 @@ def problem_response(error: AppError, request: Request) -> JSONResponse:
         msg = f"{error.code} is not an error of the HTTP layer"
         raise ValueError(msg)
     return JSONResponse(
-        status_code=status, content=problem_body(error, base_url), media_type=MEDIA_TYPE
+        status_code=status, content=problem_body(error, base_url), media_type=MediaType.PROBLEM_JSON
     )
 
 

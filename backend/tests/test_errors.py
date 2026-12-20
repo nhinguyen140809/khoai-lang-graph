@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.api.errors import BLANK_TYPE, problem_body
+from khoailanggraph.api.errors import BLANK_PROBLEM_TYPE, problem_body
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import Settings
 from khoailanggraph.shared.types import errors
@@ -121,7 +121,7 @@ def test_a_field_problem_names_its_field() -> None:
 @pytest.mark.parametrize(
     ("base_url", "expected"),
     [
-        pytest.param(None, BLANK_TYPE, id="no base"),
+        pytest.param(None, BLANK_PROBLEM_TYPE, id="no base"),
         pytest.param(
             "https://docs.example/problems/",
             "https://docs.example/problems/not_found",

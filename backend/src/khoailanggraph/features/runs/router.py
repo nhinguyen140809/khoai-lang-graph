@@ -58,6 +58,7 @@ from khoailanggraph.shared.types.errors import (
     not_found,
     run_already_active,
 )
+from khoailanggraph.shared.types.media_types import MediaType
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -337,8 +338,7 @@ async def stream_run_events(
         while True:
             if await request.is_disconnected():
                 return
-            # Each read has a session of its own: a stream lives far longer than the request
-            # session, which is closed when the client leaves.
+            # A session for each read: the stream outlives the session of the request.
             async with session_factory() as session:
                 rows = list(
                     (
@@ -374,7 +374,7 @@ async def stream_run_events(
 
     return StreamingResponse(
         event_source(),
-        media_type="text/event-stream",
+        media_type=MediaType.EVENT_STREAM,
         headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
     )
 
