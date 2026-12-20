@@ -1,0 +1,25 @@
+question: Does a run still reach its end? Two short cases, once each, after a larger change.
+
+cases: [smoke]
+repeats: 1
+concurrency: 2
+max_steps: 80
+run_timeout_minutes: 40
+max_run_cost_usd: 1.5
+max_total_cost_usd: 3
+
+shared:
+  model: openai:deepseek-v4.1-flash
+  parameters:
+    target_personas_num: 2
+    max_turns: 3
+    max_iterations: 1
+    target_sources_num: 2
+  settings:
+    # No second opinion on the decisions of the gates, as in config/app.yaml. The model is read only
+    # when a variant turns the provider on.
+    DECISION_PROVIDER: "off"
+    DECISION_MODEL: openai:deepseek-v4.1-flash
+
+variants:
+  baseline: {}

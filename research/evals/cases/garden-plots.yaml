@@ -1,0 +1,18 @@
+id: garden-plots
+title: Community garden plots
+sets: [smoke]
+purpose: A short idea with two groups of users whose wishes differ.
+idea: >-
+  Our community garden has 40 plots and a long waiting list. I need a simple app where people apply
+  for a plot, see their place on the list, and where the two coordinators give free plots to the
+  next person. Many gardeners are over 65.
+expect:
+  - name: the waiting list is a requirement
+    items: [spec_requirement]
+    matching: ['waiting[ -]?list', 'waitlist', '\bqueue']
+  - name: a coordinator is interviewed
+    items: [persona]
+    matching: ['coordinator']
+  - name: the needs of older people are a requirement
+    items: [spec_requirement]
+    matching: ['\b(older|elderly|senior)', '\b65\b', 'accessib', '(large|font|text)[ -](text|size|print)']
