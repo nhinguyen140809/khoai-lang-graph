@@ -499,6 +499,22 @@ class GeneratorOutputV2(_Narrated):
     personas: list[NewPersonaV2]
 
 
+class UngroundedGeneratorOutput(GeneratorOutputV2):
+    """The personas of the variant without grounding: no observations, so no groups of them."""
+
+    stakeholder_groups: list[StakeholderGroup] = Field(default_factory=list)
+
+
+def ungrounded_output_for(aspect_keys: Sequence[str]) -> type[GeneratorOutputV2]:
+    """`UngroundedGeneratorOutput` with one score for each aspect, as the grounded schema asks."""
+    scored = generator_output_for((), aspect_keys)
+    return create_model(
+        "GeneratorOutputV2",
+        __base__=scored,
+        stakeholder_groups=(list[StakeholderGroup], Field(default_factory=list)),
+    )
+
+
 def generator_output_for(
     observation_keys: Sequence[str], aspect_keys: Sequence[str] = ()
 ) -> type[GeneratorOutputV2]:

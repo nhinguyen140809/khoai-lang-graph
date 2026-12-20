@@ -44,6 +44,7 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
     requirement_engineer_node,
     rework_elicitation_node,
     stakeholder_miner_node,
+    ungrounded_persona_generator_node,
     validator_node,
 )
 from khoailanggraph.agents.requirements_engineering.state import REState
@@ -82,14 +83,23 @@ EDGE_COUNT = 36
 
 def build_re_graph(
     checkpointer: BaseCheckpointSaver[Any] | None = None,
+    *,
+    grounded: bool = True,
 ) -> CompiledStateGraph[REState]:
-    """Assemble and compile the workflow graph, with an optional checkpointer."""
+    """Assemble and compile the workflow graph, with an optional checkpointer.
+
+    `grounded=False` is the variant of the evaluation: the plan leads straight to the persona
+    step, which writes the personas from the idea and the plan, so no document is searched or
+    mined. The product always runs the grounded graph."""
     builder = StateGraph(REState)
 
     builder.add_node("planner", planner_node)
     builder.add_node("corpus_builder", corpus_builder_node)
     builder.add_node("stakeholder_miner", stakeholder_miner_node)
-    builder.add_node("persona_generator", persona_generator_node)
+    builder.add_node(
+        "persona_generator",
+        persona_generator_node if grounded else ungrounded_persona_generator_node,
+    )
     builder.add_node("checkpoint_plan", checkpoint_plan)
     builder.add_node("ask_personas", ask_personas)
     builder.add_node("checkpoint_personas", checkpoint_personas)
@@ -129,7 +139,13 @@ def build_re_graph(
         "ask_message", routing.route_after_ask_message, ["intent_router", END]
     )
     builder.add_conditional_edges(
-        "planner", routing.route_after_planner, ["checkpoint_plan", "corpus_builder", END]
+        "planner",
+        routing.route_after_planner,
+        {
+            "checkpoint_plan": "checkpoint_plan",
+            "corpus_builder": "corpus_builder" if grounded else "persona_generator",
+            END: END,
+        },
     )
     builder.add_conditional_edges("checkpoint_plan", routing.route_after_plan, ["planner", END])
     builder.add_edge("corpus_builder", "stakeholder_miner")
