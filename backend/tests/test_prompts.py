@@ -59,7 +59,13 @@ ASKING_ROLES = {"planner", "persona_generator", "analyst", "requirement_engineer
 
 
 # The roles that read what the user wrote about the documents, and so may read of a missing item.
-REFERRED_ROLES = {"intent_router"}
+REFERRED_ROLES = {
+    "persona_generator",
+    "analyst",
+    "requirement_engineer",
+    "backlog_manager",
+    "intent_router",
+}
 
 
 def _common_of(role: str) -> str:
@@ -110,7 +116,12 @@ def test_the_assistant_reads_the_app_and_the_writing_rules_but_not_the_team_or_h
     common = prompt.system.split(prompt_loader.COMMON_HEADING)[0]
 
     assert common.startswith("# Common settings")
-    for heading in ("The app and its users", "What the app does not do", "Writing for people"):
+    for heading in (
+        "The app and its users",
+        "What the app does not do",
+        "Writing for people",
+        "What the user refers to",
+    ):
         assert f"## {heading}" in common
     assert "## The team" not in common
     assert "## Asking the user" not in common
