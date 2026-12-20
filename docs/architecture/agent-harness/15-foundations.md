@@ -22,7 +22,7 @@
 | Ruff | `E`, `F`, `W`, `I`, `N`, `UP`, `B`, `SIM`, `RUF`, `ASYNC`, `S`, `PL`, `PT`, `TC` và các luật ở mục 4.1; dòng 100 ký tự | Đủ |
 | mypy | `strict`, plugin Pydantic, `warn_unreachable` và các mã lỗi ở mục 4.1 | Đủ |
 | import-linter | Contract layers, và mỗi thư viện ngoài có một contract nêu package được import nó, gồm `langgraph` và provider | Chưa có contract theo target module (`domain`, `application`, `infrastructure`), vì code chưa chia theo module |
-| pytest | CI chạy toàn bộ | Đủ; thêm test layout ([test strategy](09-test-strategy.md)), snapshot của prompt, property test |
+| pytest | CI chạy toàn bộ | Đủ; thêm test layout ([test strategy](09-test-strategy.md)), property test. Snapshot của request gửi model đã có ở `tests/model_requests/` |
 | Kích thước file | Test ở `tests/architecture/` giới hạn mỗi module 400 dòng | Đủ; các file đang vượt, như `nodes.py`, `artifacts/service.py` và `executor.py`, nằm trong baseline và chỉ được giảm |
 | ADR | `CONTRIBUTING.md` đã quy định `docs/adr/NNNN-title.md` theo mẫu `docs/adr/0000-template.md`; thư mục mới chỉ có file mẫu, quyết định đang nằm trong bảng của [target architecture](07-target-architecture.md) mục 16 | Cần một file cho mỗi quyết định |
 
@@ -33,7 +33,7 @@ Thứ tự dựa trên hai điều kiện. Trước khi đổi cấu trúc, nhó
 | Thứ tự | Việc | Lý do đi trước | Ở đâu trong plan |
 |---|---|---|---|
 | 1 | Test infrastructure: `as_params`, `test_layout.py`, case table, pending xfail | Mọi PR sau dùng | [migration plan](08-migration-plan.md) PR 0.4 (đã làm phần lớn trong đợt này) |
-| 2 | Snapshot của request gửi model cho từng role, với dữ liệu mẫu cố định | Snapshot không giữ hành vi cũ, vì hành vi cũ có thể sai; nó làm cho mọi thay đổi của prompt và context hiện ra trong diff. PR refactor phải giữ snapshot không đổi; PR đổi hành vi đổi snapshot có chủ đích và được đánh giá bằng test của target behavior và eval ([migration plan](08-migration-plan.md) nguyên tắc 8) | Mới: PR 0.5 |
+| 2 | Snapshot của request gửi model cho từng role, với dữ liệu mẫu cố định | Snapshot không giữ hành vi cũ, vì hành vi cũ có thể sai; nó làm cho mọi thay đổi của prompt và context hiện ra trong diff. PR refactor phải giữ snapshot không đổi; PR đổi hành vi đổi snapshot có chủ đích và được đánh giá bằng test của target behavior và eval ([migration plan](08-migration-plan.md) nguyên tắc 8) | Mới: PR 0.5. Đã làm |
 | 3 | Ratchet: contract import theo target module ở chế độ có danh sách ngoại lệ, test kích thước file có danh sách ngoại lệ, luật Ruff mới đánh dấu vi phạm cũ trên từng dòng | Code mới không đi sai hướng trong lúc migrate | [migration plan](08-migration-plan.md) PR 0.2, thêm phần của mục 4. Đã làm |
 | 4 | Container DI và cách inject (mục 3) | Mọi interface mới (tracer, model client, runtime, checkpoint store) cần chỗ wiring | Mới: PR 0.6 |
 | 5 | MLflow setup | Có nơi nhận trace trước khi backend ghi span | [migration plan](08-migration-plan.md) PR 1.0. Đã làm |
@@ -261,7 +261,7 @@ Bổ sung cho naming của CONTRIBUTING (snake_case, PascalCase, UPPER_SNAKE_CAS
 
 ## 8. Checklist
 
-- [ ] Snapshot request của mọi role có trước giai đoạn 4.
+- [x] Snapshot request của mọi role có trước giai đoạn 4.
 - [x] Ratchet: contract, kích thước file, luật Ruff mới; mỗi loại có danh sách ngoại lệ chỉ được giảm.
 - [ ] Composition root theo scope app, run, step; không đọc setting ngoài composition root.
 - [ ] ADR cho từng quyết định.

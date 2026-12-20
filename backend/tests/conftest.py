@@ -14,6 +14,7 @@ from khoailanggraph.settings import get_settings
 from support.app import open_app
 from support.hermetic import install_fake_provider
 from support.settings import make_settings
+from support.snapshots import UPDATE_OPTION
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
@@ -37,6 +38,12 @@ os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"
 get_settings.cache_clear()
 install_fake_provider()
+
+
+def pytest_addoption(parser: pytest.Parser) -> None:
+    parser.addoption(
+        UPDATE_OPTION, action="store_true", help="write the snapshots instead of comparing them"
+    )
 
 
 @pytest.fixture(autouse=True)
