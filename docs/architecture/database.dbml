@@ -50,7 +50,6 @@ Enum project_status {
 
 Enum member_role {
   owner
-  editor
   viewer
 }
 
@@ -126,9 +125,14 @@ Enum review_status {
   superseded
 }
 
+Enum input_kind {
+  decision
+  message
+  comment
+}
+
 Enum change_reason {
   generated
-  user_edit
   rework
   reviewed
   restored
@@ -526,16 +530,6 @@ Table human_decisions {
   created_at timestamptz [not null]
 }
 
-Table human_decision_items {
-  human_decision_id uuid [not null, ref: > human_decisions.id]
-  item_id uuid [not null, ref: > artifact_items.id]
-  version int [not null, note: 'Version created by the user edit']
-
-  indexes {
-    (human_decision_id, item_id) [pk]
-  }
-}
-
 Table directives {
   id uuid [pk]
   run_id uuid [not null, ref: > runs.id]
@@ -694,7 +688,6 @@ Table artifact_revisions {
   changed_by_user_id uuid [ref: >? users.id]
   changed_run_id uuid [ref: >? runs.id]
   changed_step_id uuid [ref: >? run_steps.id]
-  human_decision_id uuid [ref: >? human_decisions.id]
   created_at timestamptz [not null]
 
   indexes {
@@ -714,7 +707,6 @@ Table item_revisions {
   changed_by_user_id uuid [ref: >? users.id]
   changed_run_id uuid [ref: >? runs.id]
   changed_step_id uuid [ref: >? run_steps.id]
-  human_decision_id uuid [ref: >? human_decisions.id]
   created_at timestamptz [not null]
 
   indexes {
@@ -722,6 +714,38 @@ Table item_revisions {
     changed_step_id
   }
   Note: 'Never updated or deleted, also after the item, the artifact or the project is deleted; the saved workflow state references these versions'
+}
+
+Table artifact_revision_inputs {
+  artifact_revision_id uuid [not null, ref: > artifact_revisions.id]
+  input_kind input_kind [not null]
+  human_decision_id uuid [ref: >? human_decisions.id]
+  message_id uuid [ref: >? messages.id]
+  comment_id uuid [ref: >? comments.id]
+
+  indexes {
+    artifact_revision_id
+    human_decision_id
+    message_id
+    comment_id
+  }
+  Note: 'An input of the user that caused a version of an artifact. Exactly one of human_decision_id, message_id and comment_id is set, the one that input_kind names'
+}
+
+Table item_revision_inputs {
+  item_revision_id uuid [not null, ref: > item_revisions.id]
+  input_kind input_kind [not null]
+  human_decision_id uuid [ref: >? human_decisions.id]
+  message_id uuid [ref: >? messages.id]
+  comment_id uuid [ref: >? comments.id]
+
+  indexes {
+    item_revision_id
+    human_decision_id
+    message_id
+    comment_id
+  }
+  Note: 'An input of the user that caused a version of an item; one step that addresses several comments writes one version with several inputs. Exactly one of human_decision_id, message_id and comment_id is set, the one that input_kind names'
 }
 
 // ---------------------------------------------------------------- supporting
@@ -848,7 +872,6 @@ TableGroup conversation_and_execution {
   interrupts
   interrupt_artifacts
   human_decisions
-  human_decision_items
   directives
   directive_items
 }
@@ -858,6 +881,8 @@ TableGroup artifacts_and_trace {
   artifact_items
   artifact_revisions
   item_revisions
+  artifact_revision_inputs
+  item_revision_inputs
   item_embeddings
   trace_links
 }

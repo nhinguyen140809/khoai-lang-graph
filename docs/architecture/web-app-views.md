@@ -304,7 +304,7 @@ This is a product question more than a code question, and it decides how much of
 | C. A plain page | `/projects/[id]/documents/[artifactId]` on the user host, read-only | One route in the user tree and the same views |
 | D. A link to the developer host | The reference opens the workbench | Only the cross-view link. Breaks the idea of a simple view |
 
-**Decision (Decided):** B, a read-only sheet that opens beside the chat. Editing items before answering (`allow_edits`) stays in the developer view until we see a user ask for it.
+**Decision (Decided):** B, a read-only sheet that opens beside the chat. No view edits items before answering: the user asks for changes in words, see [Data shape: changes come from inputs of the user](../DATA_SHAPE.md#changes-come-from-inputs-of-the-user).
 
 **Also to decide:** how the user gets the result at the end (an export button in the chat when the run is done would reuse `artifact` exports).
 
@@ -361,7 +361,7 @@ Docs to update with step 2: [Web App Modules](web-app-modules.md) sections 1 and
 |---|---|---|---|
 | 1 | Two hosts of one domain, shared session cookie | Proposed | - |
 | 2 | One app, one build, two route trees | Proposed | - |
-| 3 | `proxy.ts` rewrites by host to a hidden top folder, no view override | Built, see the [plan](../frontend-v-two-views-plan.md) | 2026-11-11 |
+| 3 | `proxy.ts` rewrites by host to a hidden top folder, no view override | Built | 2026-11-11 |
 | 4 | One route map per view; shared code imports none | Proposed | - |
 | 5 | The tree states its view; the words of today become the developer words; `user` is optional and falls back | Decided | 2026-11-11 |
 | 6 | A second frame in shared code, filled by `app/user/` | Proposed | - |

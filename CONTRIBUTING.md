@@ -36,7 +36,7 @@ It applies to all team members and to both the **engineering** and **research** 
 
 ## Code of Conduct
 
-By participating, you agree to follow our [Code of Conduct](CODE_OF_CONDUCT.md). Be kind, be specific, assume good intent.
+Be kind, be specific, assume good intent.
 
 ## Ways to Contribute
 
@@ -244,7 +244,7 @@ Research work follows the same PR process, with extra rules for reproducibility.
 
 - **Never commit secrets.** Use `.env` (git-ignored) and keep `.env.example` updated with placeholder values.
 - `gitleaks` runs in pre-commit and CI. If a secret leaks, **rotate it immediately** and tell the team.
-- Report vulnerabilities privately per [SECURITY.md](SECURITY.md), not in public issues.
+- Report vulnerabilities privately to the maintainers, not in public issues.
 - Treat LLM output as untrusted input (prompt injection): validate tool arguments, never execute generated code without sandboxing.
 
 ## Releases

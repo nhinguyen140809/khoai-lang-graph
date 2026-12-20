@@ -1,17 +1,18 @@
 # Thiết kế kiến trúc đích (target design)
 
-Ngày 2026-12-04, cập nhật 2026-12-12. Bản thiết kế toàn diện dựa trên chức năng hiện có của
-codebase (xem `codebase-audit.md` để biết hiện trạng và lý do đổi). Thiết kế KHÁC
+Ngày 2026-12-04, cập nhật 2026-12-20. Bản thiết kế toàn diện dựa trên chức năng hiện có của
+codebase (hiện trạng của phần harness ở
+[current state gap](agent-harness/02-current-state-gap.md)). Thiết kế KHÁC
 implementation một cách có ý định: implementation chỉ là nguồn cho biết đang có gì và chỗ nào
 không ổn.
 Phong cách: modular monolith cắt theo chức năng (package-by-feature). Bên trong mỗi module,
 code chia ba package `domain`, `application`, `infrastructure` theo các vòng của Clean
 Architecture. Hexagonal (port và adapter) áp ở những seam có thay đổi thật, worker theo kế
-hoạch nấc 3 (`scale-worker-plan.md`).
+hoạch nấc 3 (mục 5).
 Mục 1, mục 2 và bảng import giữa module đồng bộ với mục "Structure of the Code" của chương 5
 (System Design) trong report. Tài liệu này là bản nháp thiết kế của nhóm, chưa duyệt chung.
 Bản bung chi tiết từng file lớn (trách nhiệm thật bên trong và interface của đơn vị mới) nằm
-ở `large-file-decomposition.md`; vị trí class trong ba package của từng module nằm ở
+ở mục 4 và mục 7.1; vị trí class trong ba package của từng module nằm ở
 `execution-classes.md` cho phần thực thi run.
 
 ## 1. Luật phụ thuộc
@@ -43,7 +44,7 @@ Các luật:
    được import shared code, trừ shared types mà mọi package được import.
 5. **Entry point** (API application, worker, evaluation harness) tạo implementation mà
    chương trình của nó cần rồi đưa cho các module (composition root).
-6. **Workflow** chỉ import `domain` của Entries. Mọi thứ khác nó cần thì khai báo interface
+6. **Workflow** chỉ import `domain` của Artifacts. Mọi thứ khác nó cần thì khai báo interface
    nhỏ của riêng nó, Execution implement (mục 3).
 7. Một thao tác ghi xuyên module (ví dụ lưu kết quả một bước) chạy trong một transaction do
    `infrastructure` của bên gọi mở bằng shared database access; repository của các module
@@ -68,20 +69,20 @@ Import một module được phép thực hiện từ module khác (mọi import
 | Module | Được import | Khai báo để module khác implement | Lý do |
 |---|---|---|---|
 | Accounts | không | không | |
-| Projects | Accounts, Conversations, Documents, Entries, Comments, Runs, Exports | không | xóa dữ liệu của project ở mọi module |
+| Projects | Accounts, Conversations, Documents, Artifacts, Comments, Runs, Exports | không | xóa dữ liệu của project ở mọi module |
 | Conversations | không | kiểm tra run chưa xong của một conversation (Runs) | |
 | Documents | không | không | |
-| Entries | không | không | |
+| Artifacts | không | không | |
 | Model access | không | không | |
-| Comments | Entries | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
-| Workflow | `domain` của Entries | các interface của workflow chính (Execution) | cùng một rule áp dụng cho ghi từ bước chạy và ghi từ request, nên không lệch nhau |
+| Comments | Artifacts | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
+| Workflow | `domain` của Artifacts | các interface của workflow chính (Execution) | cùng một rule áp dụng cho ghi từ bước chạy và ghi từ request, nên không lệch nhau |
 | Assistant | Workflow | interface của assistant (Execution) | chưa ghi; nhóm bổ sung |
-| Exports | Entries, Comments, Conversations, Documents | không | đọc dữ liệu để render ra định dạng xuất |
-| Runs | Conversations, Comments, Entries, `domain` của Workflow | không | run thuộc conversation, và cấu trúc workflow có một nguồn duy nhất để đọc |
-| Execution | Runs, Conversations, Documents, Entries, Comments, Model access, Workflow, Assistant | không | gom các module mà một bước dùng |
+| Exports | Artifacts, Comments, Conversations, Documents | không | đọc dữ liệu để render ra định dạng xuất |
+| Runs | Conversations, Comments, Artifacts, `domain` của Workflow | không | run thuộc conversation, và cấu trúc workflow có một nguồn duy nhất để đọc |
+| Execution | Runs, Conversations, Documents, Artifacts, Comments, Model access, Workflow, Assistant, Projects | không | gom các module mà một bước dùng; đặt tên cho project chưa có tên |
 
 Projects chỉ import nhiều module để xóa dữ liệu của project; Execution gom các module mà một
-bước dùng.
+bước dùng. Execution import Projects không tạo vòng, vì Projects không import Execution.
 
 Đóng băng bằng import-linter, mỗi luật một contract:
 
@@ -90,7 +91,8 @@ bước dùng.
    repository interface của module khác.
 3. Không vòng giữa các module.
 4. `shared` không import module nào, và `shared/types` không import gì ngoài chính nó.
-5. `workflow` chỉ import `domain` của `artifacts`; không import `api`, `worker`, `research`.
+5. `workflow` chỉ import `domain` của `artifacts`; không import `api`, `worker`.
+6. Package `khoailanggraph` không import evaluation harness (`khoailanggraph_research`); chiều ngược lại được phép, vì harness dùng backend như một thư viện.
 
 ## 2. Cây thư mục đích
 
@@ -102,7 +104,7 @@ backend/src/khoailanggraph/
 │   ├── database/              # engine, session, transaction dùng chung
 │   ├── security/              # hash mật khẩu, mã hóa key, giới hạn tốc độ request
 │   ├── search/                # công cụ tìm web và bài báo (từ tools/)
-│   └── settings/              # đọc setting một lần lúc khởi động, truyền tường minh
+│   └── settings/              # đọc setting một lần lúc khởi động, truyền explicitly
 ├── modules/                   # từng chức năng một module (từ features/)
 │   ├── accounts/
 │   ├── projects/
@@ -118,9 +120,10 @@ backend/src/khoailanggraph/
 │   └── assistant/
 ├── api/                       # API application: app, middleware, deps, format lỗi,
 │                              # gắn endpoint của các module
-├── worker/                    # entry point của worker (nấc 2/3)
-└── research/                  # evaluation harness: chạy workflow không cần API
+└── worker/                    # entry point của worker (nấc 2/3)
 ```
+
+Evaluation harness không nằm trong `backend/`. Khi được làm, harness là thư mục `research/` ở gốc repo, cạnh `backend/` và `frontend/`, theo cấu trúc ở [experiments](experiments.md#9-files); harness chạy workflow không cần API và dùng package `khoailanggraph` như một thư viện. Hiện thư mục này chưa có.
 
 Mỗi module có cấu trúc giống nhau:
 
@@ -151,13 +154,13 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Projects | `projects` | `features/projects` | project, idea, setting, membership, xóa dữ liệu project |
 | Conversations | `threads` | `features/threads` | thread và message |
 | Documents | `documents` | `features/documents` | upload, lưu, đọc document của project |
-| Entries | `artifacts` | `features/artifacts`, `domain/` | artifact, item, trace link, rule toàn vẹn, version |
+| Artifacts | `artifacts` | `features/artifacts`, `domain/` | artifact, item, trace link, rule toàn vẹn, version |
 | Comments | `comments` | mới (issue #132, #133) | comment của user trên entry |
 | Exports | `exports` | `features/exports` | render artifact ra định dạng xuất |
 | Runs | `runs` | `features/runs` (service, config, usage, router) | run, event log, queue, cấu hình run, usage |
 | Execution | `execution` | `features/runs/executor.py` | thực thi run, guard, giữ state |
 | Model access | `llm` | `llm/` | provider, model profile, key mã hóa, giới hạn chi phí; không lưu usage |
-| Workflow | `workflow` | `agents/` | definition, prompt, node, routing, graph, interface cần từ ngoài |
+| Workflow | `workflow` | `agents/` | definition, prompt, node, chọn node kế tiếp (`next_node`), interface cần từ ngoài |
 | Assistant | `assistant` | `features/assistant` | chat trợ giúp; khai báo interface Project reader |
 
 Execution không có bảng. Runs giữ run và bảng của nó, nên request chỉ đọc hoặc đổi run không
@@ -174,18 +177,18 @@ của nó cần. Execution implement từng interface bằng cách gọi module 
 
 | Interface | Dùng để | Implement bằng |
 |---|---|---|
-| Entry reader | đọc entry hiện tại của project, kèm version và link | Entries |
-| Progress sink | báo event cho thấy tiến độ của bước | event log của Runs |
+| Entry reader | đọc entry hiện tại của project, kèm version và link | Artifacts |
+| Progress sink | báo event cho thấy tiến độ của bước; adapter gom text đang stream thành từng đoạn trước khi ghi, nên role không giữ buffer | event log của Runs |
 | Model client | gọi model của một role trong giới hạn chi phí và budget | Model access |
 | Answer confidence | lấy độ tin cậy mà một model riêng gán cho câu trả lời, khi được bật | Model access |
 | Document search | tìm web và bài báo | `shared/search` |
 | Upload reader | đọc document user đã upload | Documents |
 | Message reader | đọc message đang chờ | Conversations |
 | Comment reader | đọc comment mà bước phải xử lý và các comment chưa giải quyết khác | Comments |
-| Project reader (do Assistant khai báo) | đọc kết quả, comment, run và budget còn lại của project, không sửa gì | Entries, Comments, Runs, settings |
+| Project reader (do Assistant khai báo) | đọc kết quả, comment, run và budget còn lại của project, không sửa gì | Artifacts, Comments, Runs, settings |
 
 Workflow không ghi entry hay state. Khi một bước kết thúc, step execution (Execution) kiểm
-tra kết quả bằng domain rule của Entries rồi lưu cùng state của run trong một transaction
+tra kết quả bằng domain rule của Artifacts rồi lưu cùng state của run trong một transaction
 ngắn. So với bản trước của tài liệu này, các port `ArtifactWriter`, `TraceWriter`,
 `DirectiveSink`, `RunStateStore` và `BudgetGate` không còn là port của workflow: chúng thành
 interface bên trong Runs và Execution.
@@ -210,20 +213,21 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `prompts/PromptRegistry` | trả prompt text của (role, version), từ file .md |
 | `outputs/*` | pydantic model output theo role (từ outputs.py, tách file theo role); chọn version theo definition |
 | `nodes/planner.py` ... `nodes/validation.py` | mỗi file nhóm node của 1-2 role: planner, corpus (corpus_builder), miner (stakeholder_miner), generator (persona_generator), interviewing (interviewer + persona_agent), analysis (analyst), engineering (requirement_engineer + backlog_manager), validation (validator), routing (intent_router), checkpoints (checkpoint_plan/personas/analysis/spec, ask_*, rework_elicitation) |
-| `nodes/common.py` | `safe_node`, `_invoke` (qua Model client), lắp instruction; phần link/quote chuyển sang dùng domain của Entries |
-| `routing.py` | các hàm conditional edge, đọc options từ definition (giữ) |
-| `graph.py` | build_re_graph(interfaces): dịch definition sang StateGraph, node nhận interface qua configurable (giữ cách hiện tại) |
+| `nodes/common.py` | `safe_node`, `_invoke` (qua Model client), lắp instruction; phần link/quote chuyển sang dùng domain của Artifacts |
+| `context/` | công thức context của từng role và các hàm thuần dựng chữ cho section: chủ đề và dữ liệu cần thu thập của plan, phần đã thu thập được, kiến thức của persona, transcript. Interviewer và persona agent dùng chung các hàm này. Hàm nhận dữ liệu đã đọc, không tự đọc, nên test được mà không cần DB |
+| `next_node` | hàm thuần chọn node kế tiếp từ definition và state, thay các hàm của `routing.py`; không import LangGraph |
 
 ### runs
 
 | Class | Trách nhiệm |
 |---|---|
 | `Run` | entity; mỗi operation là một transition, từ chối transition không hợp lệ |
-| `RunService` | CRUD, list, chi tiết run (từ service.py) |
+| `RunService` | CRUD, list, chi tiết run (từ service.py); các operation `resume`, `retry`, `cancel`. Hiện phần kiểm tra, ghi bảng và tạo job của chúng nằm trong hàm endpoint của `router.py`; endpoint chỉ còn đọc request, gọi operation và trả response |
 | `RunConfigResolver` | resolve config theo thứ tự request -> project -> setting rồi freeze (từ config.py) |
 | `ResumeRules` | validate câu trả lời của interrupt (từ resume.py) |
 | `UsageQueries` | tổng usage/cost cho budget và GET /me/usage (từ usage.py) |
 | `RunViews` | DTO mapper run/message/interrupt/step (từ các hàm `*_output` trong service.py) |
+| `RunEventReader` | đọc event của run từ một sequence cho trước, trong bảng `run_events`. Endpoint stream chỉ đổi event sang định dạng SSE và gửi heartbeat. Stream không đọc từ graph đang chạy, vì run có thể chạy ở process worker |
 | `RunQueue`, `SqlRunQueue` | claim run giữa worker (mục 5); mỗi write của run chỉ được nhận từ worker còn giữ claim |
 
 ### execution (tách từ executor.py 1.089 dòng)
@@ -234,12 +238,12 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `RunExecution` | điều phối MỘT run: nhận state, walk graph, lưu state qua `RunStateStore`, chạy guard giữa các bước (từ RunWalker, không còn biết DB) |
 | `StepExecution` | thực thi một bước, kiểm tra kết quả bằng domain rule và lưu kết quả cùng state trong một transaction ngắn |
 | `StepGuard` (port nội bộ) | kiểm tra giữa hai bước; các guard: `CancelGuard`, `StepLimitGuard`, `MessageGuard` (message user gửi giữa chừng); thêm hành vi = append guard, không sửa RunExecution |
-| `GraphWalker` | duy nhất import langgraph; invoke graph theo node, đọc stream events, đẩy notes sang Progress sink |
+| `GraphWalker` | duy nhất import langgraph; dựng `StateGraph` từ definition (thay `build_re_graph` của `graph.py`), gắn conditional edge vào `next_node` của Workflow; invoke graph theo node, đọc stream events, đẩy notes sang Progress sink |
 | `DocumentRestorer` | đưa documents về điểm retry bắt đầu (từ restore.py) |
 | `AnsweringJob` | message của thread -> run assistance (từ answering.py) |
 | adapter của interface workflow | implement các interface ở mục 3 bằng operation của module trong cột "Implement bằng" |
 
-### artifacts (Entries)
+### artifacts
 
 | Class | Trách nhiệm |
 |---|---|
@@ -248,7 +252,8 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `SqlArtifactReader` / `SqlArtifactWriter` / `SqlTraceWriter` | repository đọc, ghi, ghi trace link (từ `SqlArtifactSink`); tham gia transaction do bên gọi mở |
 | `ContentValidator` | validate_item_content + content schema (từ service.py) |
 | `EditingService` | sửa entry của user (giữ editing.py) |
-| `TraceabilityService` | trace link hai chiều (giữ traceability.py) |
+| `domain/trace` | graph của trace link và các phép tính trên nó: chuỗi kind, matrix, coverage, trace hai chiều (từ traceability.py, vốn là hàm thuần). Nằm ở `domain` để tool `entries_trace`, `entries_coverage` và check của validator dùng cùng phép tính với API, vì Workflow chỉ được import `domain` của Artifacts |
+| `TraceabilityService` | đọc item và link của project, dựng graph rồi gọi `domain/trace` (từ `_graph_of` và các hàm trace của service.py) |
 | `RevisionPolicy` | khi nào tạo version mới, origin của thay đổi (từ bump_artifact, item_revision_row) |
 
 ### Các module còn lại
@@ -257,7 +262,7 @@ Vị trí chính xác của từng class trong ba package của module được 
 |---|---|---|
 | documents | `DocumentService`, `DocumentRepository` | upload, lưu, đọc documents của project |
 | exports | `ExportService`, `Renderers` | render artifact ra định dạng xuất (renderers.py giữ) |
-| projects | `ProjectService`, `ProjectValidation` | project CRUD, idea, setting (validation.py giữ) |
+| projects | `ProjectService`, `ProjectValidation` | project CRUD, idea, setting (validation.py giữ); operation `name_from_idea` (từ `RunWalker._name_project`) |
 | threads (Conversations) | `ThreadService`, `MessageSequence` | thread và message (sequence.py giữ) |
 | accounts | `AccountService`, `AuthHasher`, `MeRouter` | account, mật khẩu (hashing.py đổi tên AuthHasher); hash và mã hóa dùng `shared/security` |
 | assistant | `AssistantService`, `AssistantRecorder`, `ReadTools` | chat trợ giúp, ghi cuộc trò chuyện, tool chỉ đọc (reads.py giữ) |
@@ -270,6 +275,11 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `ModelProfiles` | đọc models.yaml, profile của model id (giữ default_registry) |
 | `ProviderRegistry` | map provider -> hàm dựng client; `register("openai", ...)`; thêm provider = đăng ký, không sửa if/elif (sửa OCP) |
 | `ChatClient` | implement Model client; cache model theo role, lazy import provider, kiểm tra giới hạn chi phí và budget trước mỗi call, trả usage của call (từ UsageGate + _chat_turn) |
+
+Interface Answer confidence (từ `decisions.py`) chia theo cùng cách: mỗi provider (`MockDecisionModel`,
+`LLMDecisionModel`, `JevDecisionModel`) một file trong `infrastructure` của Model access, chọn theo
+setting ở composition root. Ngưỡng áp dụng câu trả lời (`ConfidencePolicy`, `apply_confidence_policy`)
+là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả lời kèm độ tin cậy.
 
 ### shared/database và migrations
 
@@ -298,6 +308,18 @@ Composition root là nơi DUY NHẤT biết mọi implementation: mỗi entry po
 worker, evaluation harness) tạo implementation mà chương trình của nó cần rồi đưa cho các
 module. Chọn `RunStarter` theo config (inline hay queue).
 
+### Đặt tên cho project chưa có tên
+
+Người dùng tạo project mà không cần đặt tên; run đầu tiên đặt tên từ ý tưởng của họ.
+
+- **Rule ở Projects.** `name_from_idea(project_id, idea)` gộp khoảng trắng, cắt ở độ dài tối đa của
+  tên, và chỉ ghi khi project chưa có tên, nên không bao giờ đè tên người dùng đã đặt. Operation trả
+  tên vừa đặt, hoặc không trả gì.
+- **Thời điểm ở Execution.** `RunExecution` gọi operation ở bước đầu của run, trong cùng transaction
+  với việc ghi bước đó. Khi có tên mới, Execution báo event `project_named` qua event log của Runs.
+- **Không đặt ở Runs hay Workflow.** Runs không import Projects, vì Projects đã import Runs để xóa dữ
+  liệu. Workflow không cần biết tên project để làm việc này.
+
 ## 5. Worker (nấc 3) trong thiết kế này
 
 Luồng: API nhận request -> `RunService` ghi run (status queued) -> `RunStarter.start`
@@ -319,7 +341,7 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 | O | thêm provider: đăng ký vào ProviderRegistry; thêm node/edge/prompt: sửa definition.json; thêm hành vi giữa bước: append StepGuard; thêm worker: thêm process, không sửa code; thêm chức năng: thêm một module, các module khác không đổi |
 | L | interface nhỏ với hợp đồng rõ + `safe_node` đồng nhất lỗi; không có cặp class biến thể thay hành vi của nhau; test hợp đồng từng interface trong CI |
 | I | ArtifactSink 16 method không còn là interface của workflow; workflow nhận đúng các interface đọc ở mục 3, mỗi role chỉ nhận những interface task của nó cần |
-| D | `application` khai báo interface, `infrastructure` implement; workflow chỉ import `domain` của Entries và interface của chính nó; module không import `infrastructure` của nhau; mọi wiring nằm ở composition root; adapter không import interface (structural) |
+| D | `application` khai báo interface, `infrastructure` implement; workflow chỉ import `domain` của Artifacts và interface của chính nó; module không import `infrastructure` của nhau; mọi wiring nằm ở composition root; adapter không import interface (structural) |
 
 ### Design pattern
 
@@ -338,6 +360,9 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 Repository, Unit of Work (transaction chung mà các repository tham gia, mục 1 quy tắc 7), Registry
 và Anti-Corruption Layer không thuộc GoF nhưng thường đi cùng thiết kế này. Một pattern chỉ
 được thêm khi giải quyết một vấn đề đang có, vì mỗi pattern thêm class và độ phức tạp.
+
+Pattern của phần harness (runtime và checkpoint, context, ký ức, role spec, change set, tracing) ở
+[agent-harness/07-target-architecture.md mục 15A](agent-harness/07-target-architecture.md#15a-design-pattern-của-harness).
 
 ## 7. Bảng migration (cũ -> mới)
 
@@ -359,22 +384,43 @@ và Anti-Corruption Layer không thuộc GoF nhưng thường đi cùng thiết 
 | `settings/` | `shared/settings` |
 | `integrations/` (1 file chết) | xóa |
 
+### 7.1 Hàm của `nodes.py` và `service.py` đi về đâu
+
+Bảng này bổ sung bảng trên ở mức hàm, để khi tách không bỏ sót phần dùng chung. Số phận "bỏ" nghĩa
+là trách nhiệm đã có chỗ khác trong thiết kế, không chuyển hàm đi.
+
+| Hàm hiện tại | Đích | Số phận |
+|---|---|---|
+| `_configurable`, `sink_of`, `_directive_sink`, `_run_id`, `_language` | dữ liệu của `StepContext` và interface nhận qua constructor của role | bỏ |
+| `_invoke`, `_chat_turn`, `_reply_tail` | `ModelClient` và các decorator của nó | chuyển |
+| `safe_node`, `_agent_role_of_node` | `StepExecution` | chuyển |
+| `_key_of`, `_quotes_of`, `_held_quote`, `_add_link`, `_link_each`, `_evidence_links`, `_supersede_each`, `write_or_update`, `_close_resolved` | thao tác và rule của `ChangeSet` (`domain` của Artifacts) | thay thế |
+| `_directive_for`, `_decisions_of`, `validation_directive` | `TaskBriefBuilder` | thay thế |
+| `match_plan_value`, `_plan_term`, `_content_words`, `_group_name`, `_plan_types_only`, `kind_of_source` | `Vocabulary` và các check riêng, theo [tools design](agent-harness/03-tools-design.md) mục 4.7 | thay thế |
+| `_normalize_*`, `_keep_valid`, `_normalized_check`, `_fail_on_untestable`, `_salvage_observations` | adapter `single` của role đó, rồi xóa khi role dùng loop | tạm giữ, rồi bỏ |
+| `untestable_issues` | check do code làm của validator (`CheckSpec`) | chuyển |
+| `plan_data_items`, `data_items_of`, `coverage_lines`, `_covers_of`, `_coverage_of`, `plan_lines_of`, `persona_aspect_list`, `aspect_lines`, `open_assumptions_lines`, `_persona_knowledge`, `_transcript_of`, `_project_overview` | `workflow/context/` | chuyển, phần đọc tách khỏi phần dựng chữ |
+| `make_checkpoint` và các hàm của nó | `ReviewRole` | đã tách ra `checkpoints.py` |
+| `artifact_kinds_response`, `content_schema_at`, `_with_value_lists` (`service.py`) | `infrastructure` của Workflow, vì chúng đọc definition và Artifacts không được import Workflow; schema gốc vẫn lấy từ `domain` của Artifacts | chuyển |
+
 ## 8. Lộ trình (không rewrite, stack sau PR #122 và #123)
+
+Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context) nằm ở `agent-harness/08-migration-plan.md`; các bước dưới đây là giai đoạn 0 và 8 của lộ trình đó.
 
 1. Dời shared kernel (ApiError, Page, Cursor, deps chung) ra `shared/types`; xóa import ngược
    features -> api. Cơ khí, ít rủi ro.
 2. Thêm import-linter vào CI, bắt đầu bằng các contract đã đúng ở codebase hiện tại (`shared`,
    `workflow` không import ngược); thêm contract giữa module khi từng module đã tách.
 3. Dựng khung ba package cho từng module, từ module không import module nào (Accounts,
-   Documents, Entries, Model access, Conversations) đến Projects và Execution theo bảng
+   Documents, Artifacts, Model access, Conversations) đến Projects và Execution theo bảng
    import ở mục 1. Mỗi module một PR.
 4. Sau khi #122, #123 merge: tách executor thành `runs` và `execution` theo mục 4; đây là bước
    đụng run logic nên không làm trước.
 5. Thay `SqlArtifactSink` bằng các interface đọc ở mục 3 cùng adapter trong Execution; việc
    ghi kết quả bước chuyển sang step execution.
-6. Tách `nodes.py` theo role (làm khi đụng đến node, không cần một đợt riêng).
+6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`.
 7. `ProviderRegistry` thay if/elif.
 8. Nấc 2 worker (một process worker, vẫn SQLite), rồi nấc 3 (Postgres + N worker +
-   StuckRunSweeper), theo `scale-worker-plan.md`.
+   StuckRunSweeper), theo mục 5.
 
 Mỗi bước là một PR riêng, giữ nguyên hành vi ngoài, test của folder tương ứng đi kèm.

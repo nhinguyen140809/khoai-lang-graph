@@ -45,8 +45,9 @@ agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, 
 tools         -> agents.ports, integrations, platform, domain, settings
 llm           -> settings
 domain        -> nothing                       (standard library and Pydantic only; no I/O, no settings)
-research/     -> agents, llm, tools, domain, settings  (runs graphs without the API)
 ```
+
+The evaluation harness is not part of `backend/`. It is `research/` at the root of the repository, next to `backend/` and `frontend/`, a separate package (`khoailanggraph_research`) that uses the backend as a library and runs graphs without the API. It imports only `agents`, `llm`, `tools`, `domain` and `settings`; the backend never imports it. It is not built yet ([experiments](../docs/architecture/experiments.md#9-files)).
 
 - **Features don't import each other's internals.** Use the other feature's public service, exported from its `__init__.py`. Cross-feature database links are foreign keys referenced by id, not ORM relationships.
 - **Business rules live in `domain/`:** content schemas, the integrity rules of artifacts, items and trace links, key generation, and domain exceptions. They are pure functions and models: no database, no HTTP, no LangGraph, no settings.
@@ -63,6 +64,7 @@ Target layout ([target design](../docs/architecture/target-design.md)): one pack
 | Providers | Only the llm infrastructure imports `langchain_openai`, `langchain_anthropic` |
 | Observability | Only the observability adapters import `opentelemetry`, `mlflow` |
 | DI | Only `infrastructure/di.py` files, the composition roots and the run and step executions import `dependency_injector` |
+| Research | `khoailanggraph` never imports `khoailanggraph_research` |
 
 ## Naming
 
