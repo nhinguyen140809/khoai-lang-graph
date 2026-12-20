@@ -2,9 +2,9 @@
 
 The keys, types and instructions are those of the nodes that MetaGPT uses for a new PRD
 (`metagpt/actions/write_prd_an.py`, MetaGPT, MIT license). Their examples, which are about a
-game, are left out
-except that of the requirement pool, which fixes its shape, and the other agents and procedures of MetaGPT are not run. The requirements
-of the package are the requirement pool, which MetaGPT limits to five.
+game, are left out except that of the requirement pool, which fixes its shape. The other agents
+and procedures of MetaGPT are not run. The requirements of the package are the requirement pool,
+which MetaGPT limits to five.
 """
 
 from __future__ import annotations
