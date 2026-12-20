@@ -126,6 +126,7 @@ def route_after_intent_router(state: REState) -> str:
     target = str(state.get("routed_target", ""))
     allowed = {
         "planner",
+        "corpus_builder",
         "persona_generator",
         "interviewer",
         "analyst",

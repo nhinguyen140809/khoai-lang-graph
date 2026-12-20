@@ -9,7 +9,7 @@
   },
   "agent_roles": [
     { "key": "planner", "label": "Planner", "description": "Turns the intent into an elicitation plan.", "prompt_version": 3 },
-    { "key": "corpus_builder", "label": "Corpus builder", "description": "Chooses the documents that the interviewees are based on.", "prompt_version": 3 },
+    { "key": "corpus_builder", "label": "Corpus builder", "description": "Chooses the documents that the interviewees are based on.", "prompt_version": 4 },
     {
       "key": "stakeholder_miner",
       "label": "Stakeholder miner",
@@ -357,6 +357,7 @@
     { "source": "intent_router", "target": "ask_message", "label": "questions", "conditional": true, "option": null },
     { "source": "ask_message", "target": "intent_router", "label": null, "conditional": false, "option": null },
     { "source": "intent_router", "target": "planner", "label": null, "conditional": true, "option": null },
+    { "source": "intent_router", "target": "corpus_builder", "label": null, "conditional": true, "option": null },
     { "source": "intent_router", "target": "persona_generator", "label": null, "conditional": true, "option": null },
     { "source": "intent_router", "target": "interviewer", "label": null, "conditional": true, "option": null },
     { "source": "intent_router", "target": "analyst", "label": null, "conditional": true, "option": null },

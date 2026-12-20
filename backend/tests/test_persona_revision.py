@@ -1,5 +1,5 @@
-"""A request about the interviewees changes only the ones it names, proven over HTTP: the others
-keep their words and their interviews, and no document is searched again."""
+"""A request about the interviewees goes to the step it needs and changes only what it names, proven
+over HTTP: the plan, the documents, or the personas alone."""
 
 from __future__ import annotations
 
@@ -26,18 +26,24 @@ REQUEST = "Make the student a part-time student."
 
 
 class _Revising(DemoData):
-    """The scripted model, which sends every later message to the persona generator and returns the
-    revision that a test sets."""
+    """The scripted model, which sends every later message to the step that a test sets and returns
+    the revision that it sets."""
 
     def __init__(self) -> None:
         super().__init__()
+        self.target = "persona_generator"
         self.replaces: list[str] = []
         self.removes: list[str] = []
         self.prompts: list[str] = []
+        self.documents_read = 0
 
     def IntentDirectiveOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         routed = dict(DemoData.IntentDirectiveOutput(system, user, call_number))
-        return {**routed, "target_node": "persona_generator", "instruction": REQUEST}
+        return {**routed, "target_node": self.target, "instruction": REQUEST}
+
+    def MinerOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.documents_read += 1
+        return dict(DemoData.MinerOutput(system, user, call_number))
 
     def PersonaRevisionOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         self.prompts.append(user)
@@ -158,6 +164,74 @@ async def test_another_answer_at_the_review_of_the_personas_changes_only_what_it
     personas = await _personas(client, thread_id)
     live = {key for key, row in personas.items() if row["review_status"] != "superseded"}
     assert live == {"PER-002", "PER-003", "PER-004"}
+
+
+async def _corpus(client: AsyncClient, thread_id: str) -> dict[str, Any]:
+    thread = (await client.get(f"{API}/threads/{thread_id}")).json()
+    listed = await client.get(f"{API}/projects/{thread['project_id']}/artifacts")
+    (corpus,) = [row for row in listed.json()["items"] if row["kind"] == "research_corpus"]
+    items = (await client.get(f"{API}/artifacts/{corpus['id']}/items")).json()["items"]
+    kinds = [row["kind"] for row in items]
+    return {kind: kinds.count(kind) for kind in ("source_document", "stakeholder_observation")}
+
+
+RESEARCH = ["corpus_builder", "stakeholder_miner", "persona_generator", "checkpoint_personas"]
+
+
+@pytest.mark.parametrize(
+    ("target", "way"),
+    [
+        ("planner", ["planner", *RESEARCH]),
+        ("corpus_builder", RESEARCH),
+        ("persona_generator", RESEARCH[2:]),
+    ],
+)
+async def test_a_later_request_may_begin_again_at_the_plan_the_documents_or_the_personas(
+    client: AsyncClient, model: _Revising, target: str, way: list[str]
+) -> None:
+    """The plan and the corpus were created again, which a project with one of each refuses."""
+    thread_id = await _thread(client)
+    await _send(client, thread_id, [])
+    corpus, read = await _corpus(client, thread_id), model.documents_read
+    model.target = target
+
+    run = (await _send(client, thread_id, [], content=REQUEST))["run"]
+
+    assert run["status"] == "succeeded", run["error"]
+    walked = await _walked(client, run["id"])
+    assert walked[: len(way) + 2] == ["intent_router", *way, "analyst"]
+    assert await _corpus(client, thread_id) == corpus, "the search found nothing new"
+    assert model.documents_read == read, "a document is read once"
+
+
+async def test_a_document_added_later_is_the_only_one_read_and_its_findings_join_the_others(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await _thread(client)
+    await _send(client, thread_id, [])
+    before, read = await _corpus(client, thread_id), model.documents_read
+    project_id = (await client.get(f"{API}/threads/{thread_id}")).json()["project_id"]
+    uploaded = await client.post(
+        f"{API}/projects/{project_id}/documents",
+        files={
+            "file": ("staff.txt", b"Parking staff repeat the same answers daily.", "text/plain")
+        },
+    )
+    assert uploaded.status_code == 201, uploaded.text
+    model.target = "corpus_builder"
+
+    run = (await _send(client, thread_id, [], content="Read the notes I added."))["run"]
+
+    assert run["status"] == "succeeded", run["error"]
+    assert model.documents_read == read + 1
+    after = await _corpus(client, thread_id)
+    assert {kind: after[kind] - before[kind] for kind in after} == {
+        "source_document": 1,
+        "stakeholder_observation": 1,
+    }
+    given = model.prompts[-1].split("<observations>")[1].split("</observations>")[0]
+    assert "Parking staff repeat the same answers daily." in given
+    assert '"key": "OBS-001"' in given
 
 
 def _revision(**changes: Any) -> dict[str, Any]:

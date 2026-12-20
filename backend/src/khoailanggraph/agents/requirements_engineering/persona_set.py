@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
+from khoailanggraph.agents.requirements_engineering.refs import artifact_ref, item_ref
+from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef  # noqa: TC001 - the fields of a typed dict
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -28,16 +29,6 @@ class InterviewsToHold(TypedDict):
     interviewer_stop: bool
 
 
-def write_catalog(sink: ArtifactSink, project_id: str, content: dict[str, object]) -> ArtifactRef:
-    """The catalog of interviewees: a new one, or a new version of the one the project has."""
-    current = sink.read_artifact(project_id, "persona_catalog")
-    if current is None:
-        return sink.create_artifact(
-            project_id, "persona_catalog", title="Interviewees", content=content
-        )
-    return sink.update_artifact_content(current["artifact_id"], content)
-
-
 def interviews_to_hold(
     sink: ArtifactSink, project_id: str, kept: Sequence[ItemRecord], added: Sequence[ItemRef]
 ) -> InterviewsToHold:
@@ -46,17 +37,11 @@ def interviews_to_hold(
     heard = [entry for entry in kept if entry["content"].get("interview_status") == INTERVIEWED]
     waiting = [entry for entry in kept if entry not in heard]
     return InterviewsToHold(
-        personas=[*map(_item_ref, [*heard, *waiting]), *added],
+        personas=[*map(item_ref, [*heard, *waiting]), *added],
         interview_transcripts=_transcripts_of(sink, project_id, kept),
         interview_turn=0,
         active_persona_index=len(heard),
         interviewer_stop=False,
-    )
-
-
-def _item_ref(item: ItemRecord) -> ItemRef:
-    return ItemRef(
-        item_id=item["item_id"], kind=item["kind"], key=item["key"], version=item["version"]
     )
 
 
@@ -68,13 +53,4 @@ def _transcripts_of(
         sink.read_artifact(project_id, "interview_transcript", subject_id=entry["item_id"])
         for entry in personas
     )
-    return [
-        ArtifactRef(
-            artifact_id=record["artifact_id"],
-            kind=record["kind"],
-            title=record["title"],
-            version=record["version"],
-        )
-        for record in found
-        if record is not None
-    ]
+    return [artifact_ref(record) for record in found if record is not None]

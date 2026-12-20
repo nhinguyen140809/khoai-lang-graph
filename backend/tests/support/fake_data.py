@@ -112,7 +112,8 @@ def _corpus(system: str, user: str, call_number: int) -> dict[str, Any]:
         "Mentor perspective on filtering, agendas and declining",
         "Administrator needs: verification, moderation and reporting",
     )
-    uploads, _web_hits = _hit_lines(user)
+    uploads, web_hits = _hit_lines(user)
+    offered = {str(hit.get("url", "")) for hit in web_hits}
     sources: list[dict[str, Any]] = []
     for number, hit in enumerate(uploads, start=1):
         sources.append(
@@ -128,7 +129,7 @@ def _corpus(system: str, user: str, call_number: int) -> dict[str, Any]:
                 "relevance_reason": "Member upload: a trusted hand-picked source.",
             }
         )
-    kept = DEMO_SEARCH_HITS[: max(0, 3 - len(uploads))]
+    kept = [page for page in DEMO_SEARCH_HITS[: max(0, 3 - len(uploads))] if page["url"] in offered]
     for index, page in enumerate(kept):
         number = len(uploads) + index + 1
         sources.append(

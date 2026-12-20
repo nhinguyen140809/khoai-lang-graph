@@ -69,6 +69,18 @@ Elicitation plan:
 
 Documents that will be kept at the end: {target}."""
 
+FOLLOW_UP = """\
+
+
+The project already has these documents:
+{held}
+
+What the user asked since:
+{request}
+
+Search only for what these documents lack for that request and for the plan, and do not look for
+the same pages again. When they are enough, call no tool."""
+
 
 def _source_types() -> list[dict[str, Any]]:
     return list(workflow_definition.value_lists().get("source_type", []))
@@ -155,11 +167,17 @@ def kind_lines() -> str:
     )
 
 
-def task_messages(intent: str, plan: str, target: int) -> list[BaseMessage]:
-    """The first messages of the search conversation."""
+def task_messages(
+    intent: str, plan: str, target: int, *, held: str = "", request: str = ""
+) -> list[BaseMessage]:
+    """The first messages of the search conversation. `held` lists the documents that the project
+    has, when there are any, and `request` is what the user asked since they were found."""
+    brief = BRIEF.format(intent=intent, plan=plan, target=target)
+    if held:
+        brief += FOLLOW_UP.format(held=held, request=request or "(nothing)")
     return [
         SystemMessage(content=SEARCH_TASK.format(kinds=kind_lines(), target=target)),
-        HumanMessage(content=BRIEF.format(intent=intent, plan=plan, target=target)),
+        HumanMessage(content=brief),
     ]
 
 
