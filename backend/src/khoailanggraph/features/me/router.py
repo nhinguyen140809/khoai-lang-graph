@@ -6,12 +6,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from khoailanggraph.api import deps
 from khoailanggraph.features.me import schemas, service
+from khoailanggraph.features.me.current_user import SESSION_COOKIE, CurrentUser
 from khoailanggraph.features.me.dependencies import (
     Cookie,  # noqa: TC001 - FastAPI reads the annotation at run time
     SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
+from khoailanggraph.platform.http import deps
 
 router = APIRouter()
 
@@ -47,15 +48,15 @@ async def logout(
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> None:
     """204: revoke the current session and drop the cookie."""
-    cookie_token = request.cookies.get(deps.SESSION_COOKIE, "")
+    cookie_token = request.cookies.get(SESSION_COOKIE, "")
     if cookie_token:
         await service.close_session(db, cookie_token)
-    response.delete_cookie(key=deps.SESSION_COOKIE, path="/")
+    response.delete_cookie(key=SESSION_COOKIE, path="/")
 
 
 @router.get("/me")
 async def me(
-    user: deps.CurrentUser,
+    user: CurrentUser,
 ) -> schemas.Me:
     """The signed-in user."""
     return service.me_view(user)
@@ -64,7 +65,7 @@ async def me(
 @router.patch("/me")
 async def patch_me(
     body: schemas.PatchMeBody,
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Me:
@@ -75,7 +76,7 @@ async def patch_me(
 
 @router.get("/me/settings")
 async def get_settings(
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
 ) -> schemas.UserSettings:
     """The settings; the theme follows the user across devices."""
@@ -86,7 +87,7 @@ async def get_settings(
 @router.put("/me/settings")
 async def put_settings(
     body: schemas.UserSettingsBody,
-    user: deps.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.UserSettings:

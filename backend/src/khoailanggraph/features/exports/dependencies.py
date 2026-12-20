@@ -6,8 +6,8 @@ from typing import Annotated
 
 from fastapi import Depends
 
-from khoailanggraph.api import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.file_store import FileStore
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 
 
 def export_files(settings: deps.CurrentSettings) -> FileStore:

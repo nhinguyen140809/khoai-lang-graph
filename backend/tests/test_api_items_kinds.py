@@ -12,8 +12,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.api.schemas import encode_cursor
 from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.platform.http.pages import encode_cursor
 from support.api_helpers import open_review
 from support.app import open_app
 from support.settings import make_settings

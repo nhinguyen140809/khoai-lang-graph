@@ -3,7 +3,6 @@
 INTERNAL_IMPORTS: set[str] = {
     "agents.workflows -> agents.assistance.definition",
     "agents.workflows -> agents.requirements_engineering.definition",
-    "api.deps -> features.me.models",
     "api.models_registry -> features.artifacts.models",
     "api.models_registry -> features.assistant.models",
     "api.models_registry -> features.documents.models",
@@ -99,7 +98,6 @@ INTERNAL_IMPORTS: set[str] = {
     "features.runs.restore -> features.artifacts.service",
     "features.runs.router -> features.artifacts.models",
     "features.runs.router -> features.assistant.recorder",
-    "features.runs.router -> features.me.models",
     "features.runs.router -> features.projects.models",
     "features.runs.router -> features.projects.schemas",
     "features.runs.router -> features.projects.service",
