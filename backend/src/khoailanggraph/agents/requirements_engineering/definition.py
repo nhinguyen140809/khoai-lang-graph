@@ -19,7 +19,9 @@ version 1 has. `definition.v1.json` stays committed, as the version a run of
 version 1 used.
 
 Version 2 puts every agent role on a prompt that names the topics of the common settings it reads,
-instead of the whole common settings, and names the limits of the questions to the user.
+instead of the whole common settings, and lets the persona generator and the requirement engineer
+ask before they write: `ask_personas` and `ask_spec` come before the agent writes its document, as
+`checkpoint_plan` comes before the plan.
 
 The raw lists of the file are keyed here into the mappings the checks in
 `domain/rules.py` and `domain/links.py` take, so no caller re-keys them.
@@ -134,6 +136,12 @@ def question_rules() -> dict[str, int]:
     """The limits of the questions that an agent puts to the user: `max_questions` at one
     checkpoint, and `min_choices` to `max_choices` choices for a selection."""
     return {key: int(value) for key, value in DEFINITION["question_rules"].items()}
+
+
+def questions_key(ask_node: str) -> str:
+    """The review brief where the questions of an `ask` checkpoint wait: the brief of the review
+    that it comes before (`asks_before`), or its own when no review follows it."""
+    return str(nodes()[ask_node].get("asks_before") or ask_node)
 
 
 def run_parameters_schema() -> dict[str, Any]:

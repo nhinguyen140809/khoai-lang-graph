@@ -412,6 +412,24 @@ def _no_questions(system: str, user: str, call_number: int) -> dict[str, Any]:
     return {"questions": []}
 
 
+def _persona_questions(system: str, user: str, call_number: int) -> dict[str, Any]:
+    """The one question the persona generator asks before it writes the personas."""
+    return {
+        "questions": [
+            {
+                "key": "focus",
+                "kind": "single_select",
+                "prompt": "Whom should the interviews focus on?",
+                "choices": [
+                    {"key": "students", "label": "The students"},
+                    {"key": "mentors", "label": "The mentors"},
+                ],
+                "default_choice_keys": ["students"],
+            }
+        ]
+    }
+
+
 def _plain(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The plan of the mentor platform (PlannerOutput)."""
     return {
@@ -1758,10 +1776,13 @@ class DemoData:
     PlannerQuestionsOutput = staticmethod(_no_questions)
     CorpusBuilderOutput = staticmethod(_corpus)
     MinerOutput = staticmethod(_mined)
+    # The generator asks whom to focus on before it writes; the analysis settles the specification.
+    PersonaQuestionsOutput = staticmethod(_persona_questions)
     GeneratorOutputV2 = staticmethod(_personas)
     InterviewerTurnOutput = staticmethod(_interviewer_turn)
     PersonaAnswerOutput = staticmethod(_persona_answer)
     AnalystOutput = staticmethod(_analyst)
+    SpecificationQuestionsOutput = staticmethod(_no_questions)
     EngineerOutput = staticmethod(_engineer)
     BacklogOutput = staticmethod(_backlog)
     ValidatorOutput = staticmethod(_validation)

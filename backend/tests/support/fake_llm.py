@@ -161,6 +161,8 @@ def invoke_demo(
 # reports once, when it stops.
 _REPORTS = {
     "PlannerQuestionsOutput": "I read your idea and have nothing to ask you, so I plan next.",
+    "PersonaQuestionsOutput": "I have one question about whom to interview before I write them.",
+    "SpecificationQuestionsOutput": "The analysis settles what matters, so I write it next.",
     "PlannerOutput": "I read your idea and planned the interviews around who will use it.",
     "CorpusBuilderOutput": "I gathered the documents the interviewees will be based on.",
     "MinerOutput": "I read a document and noted what its stakeholders care about.",
@@ -192,18 +194,6 @@ _REVIEWS = {
     "GeneratorOutputV2": {
         "prompt": "I proposed the interviewees. Check that they cover the people who matter.",
         "options": [],
-        "questions": [
-            {
-                "key": "focus",
-                "kind": "single_select",
-                "prompt": "Whom should the interviews focus on?",
-                "choices": [
-                    {"key": "students", "label": "The students"},
-                    {"key": "mentors", "label": "The mentors"},
-                ],
-                "default_choice_keys": ["students"],
-            }
-        ],
     },
     "AnalystOutput": {
         "prompt": (

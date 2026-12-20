@@ -27,8 +27,10 @@ def _examples(name: str) -> list[Any]:
     ("name", "model"),
     [
         ("persona_generator.v3.md", review_outputs.PersonasReview),
+        ("persona_generator.v5.md", review_outputs.PersonasReview),
         ("analyst.v2.md", review_outputs.AnalysisReview),
         ("requirement_engineer.v2.md", review_outputs.SpecificationReview),
+        ("requirement_engineer.v3.md", review_outputs.SpecificationReview),
     ],
 )
 def test_the_review_example_holds_the_rules_of_its_checkpoint(name: str, model: Any) -> None:
@@ -37,6 +39,19 @@ def test_the_review_example_holds_the_rules_of_its_checkpoint(name: str, model: 
     assert reviews, f"{name} has no review example"
     for review in reviews:
         model.model_validate(review)
+
+
+@pytest.mark.parametrize("name", ["persona_generator.v5.md", "requirement_engineer.v3.md"])
+def test_an_agent_that_asks_before_it_writes_shows_valid_questions_and_none_in_its_review(
+    name: str,
+) -> None:
+    examples = _examples(name)
+    asked = [question for example in examples for question in example.get("questions", [])]
+
+    assert asked, f"{name} has no example of the questions it asks before it writes"
+    for question in asked:
+        review_outputs.ReviewQuestionOutput.model_validate(question)
+    assert all("questions" not in example.get("review", {}) for example in examples)
 
 
 def test_the_interviewer_examples_are_valid_turns() -> None:

@@ -1,13 +1,15 @@
 """Graph assembly of the requirements engineering workflow (version 2).
 
-The 22 nodes and 36 conditional/plain edges below are `definition.v2.json`
+The 22 nodes and 38 conditional/plain edges below are `definition.v2.json`
 mapped onto LangGraph under the §2.1 mapping: `__start__ → {planner |
 intent_router}`, the plan questions of the checkpoint that asks them, the
 research stage of the evidence-grounded persona pipeline
 (`planner ⇄ checkpoint_plan, planner → corpus_builder → stakeholder_miner →
 persona_generator`, the MAJ-EVAL mechanism of arXiv:2507.21028), the interview
 loop under the in-node orchestrator, the analyst with the rework control node,
-the v1 checkpoint options on the conditional edges that carry their keys, and
+the v1 checkpoint options on the conditional edges that carry their keys, the
+questions that the persona generator and the requirement engineer ask before they
+write (`ask_personas` and `ask_spec`, as the planner asks at `checkpoint_plan`), and
 the iteration guard on the validator (a still-failing run closes at
 `max_iterations`; it never fails).
 
@@ -79,7 +81,7 @@ NODE_NAMES = (
     "__end__",
 )
 
-EDGE_COUNT = 36
+EDGE_COUNT = 38
 
 
 def build_re_graph(
@@ -136,9 +138,13 @@ def build_re_graph(
     builder.add_conditional_edges("checkpoint_plan", routing.route_after_plan, ["planner", END])
     builder.add_edge("corpus_builder", "stakeholder_miner")
     builder.add_edge("stakeholder_miner", "persona_generator")
-    builder.add_edge("persona_generator", "ask_personas")
     builder.add_conditional_edges(
-        "ask_personas", routing.route_after_ask_personas, ["checkpoint_personas", END]
+        "persona_generator",
+        routing.route_after_persona_generator,
+        ["ask_personas", "checkpoint_personas", END],
+    )
+    builder.add_conditional_edges(
+        "ask_personas", routing.route_after_ask_personas, ["persona_generator", END]
     )
     builder.add_conditional_edges(
         "checkpoint_personas",
@@ -165,9 +171,13 @@ def build_re_graph(
         routing.route_after_analysis,
         ["requirement_engineer", "analyst", "rework_elicitation", "intent_router", END],
     )
-    builder.add_edge("requirement_engineer", "ask_spec")
     builder.add_conditional_edges(
-        "ask_spec", routing.route_after_ask_spec, ["checkpoint_spec", END]
+        "requirement_engineer",
+        routing.route_after_requirement_engineer,
+        ["ask_spec", "checkpoint_spec", END],
+    )
+    builder.add_conditional_edges(
+        "ask_spec", routing.route_after_ask_spec, ["requirement_engineer", END]
     )
     builder.add_conditional_edges(
         "checkpoint_spec",

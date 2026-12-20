@@ -30,7 +30,7 @@
       "key": "persona_generator",
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
-      "prompt_version": 4
+      "prompt_version": 5
     },
     {
       "key": "interviewer",
@@ -54,7 +54,7 @@
       "key": "requirement_engineer",
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
-      "prompt_version": 2
+      "prompt_version": 3
     },
     {
       "key": "backlog_manager",
@@ -381,7 +381,7 @@
       "label": "ask_spec",
       "title": "Questions about the specification",
       "stage": "specification_review",
-      "prompt": "A few questions about the specification, before the backlog is written from it. Answer what you can; any of them may be left blank.",
+      "prompt": "A few questions, so that the specification settles what only you can decide before I write it. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
       "allow_edits": false,
       "asks_before": "checkpoint_spec",
@@ -540,13 +540,20 @@
     {
       "source": "persona_generator",
       "target": "ask_personas",
-      "label": null,
-      "conditional": false,
+      "label": "questions",
+      "conditional": true,
+      "option": null
+    },
+    {
+      "source": "persona_generator",
+      "target": "checkpoint_personas",
+      "label": "personas written",
+      "conditional": true,
       "option": null
     },
     {
       "source": "ask_personas",
-      "target": "checkpoint_personas",
+      "target": "persona_generator",
       "label": null,
       "conditional": false,
       "option": null
@@ -645,13 +652,20 @@
     {
       "source": "requirement_engineer",
       "target": "ask_spec",
-      "label": null,
-      "conditional": false,
+      "label": "questions",
+      "conditional": true,
+      "option": null
+    },
+    {
+      "source": "requirement_engineer",
+      "target": "checkpoint_spec",
+      "label": "specification written",
+      "conditional": true,
       "option": null
     },
     {
       "source": "ask_spec",
-      "target": "checkpoint_spec",
+      "target": "requirement_engineer",
       "label": null,
       "conditional": false,
       "option": null

@@ -616,6 +616,83 @@ async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continu
     assert ask["decision"]["answers"]["focus"]["choice_keys"] == ["mentors"]
 
 
+async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_answers(
+    client: AsyncClient,
+) -> None:
+    seen_by_the_generator: list[str] = []
+
+    class RecordingData(DemoData):
+        @staticmethod
+        def GeneratorOutputV2(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            seen_by_the_generator.append(user)
+            return dict(DemoData.GeneratorOutputV2(system, user, call_number))
+
+    thread_id = await _thread(client)
+    with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
+        reset_model_cache()
+        run = (await _send(client, thread_id, ["ask_personas", "checkpoint_personas"]))["run"]
+        ask = await _pending(client, run["id"])
+        written_before_the_answers = list(seen_by_the_generator)
+        answered = await _resume(
+            client,
+            run["id"],
+            ask,
+            answers={"focus": {"choice_keys": ["mentors"], "text": None, "number": None}},
+        )
+        review = await _pending(client, run["id"])
+    reset_model_cache()
+
+    assert ask["node"] == "ask_personas"
+    assert written_before_the_answers == [], "no persona is written before the answers"
+    assert answered.status_code == 202
+    assert review["node"] == "checkpoint_personas"
+    (written,) = seen_by_the_generator
+    assert "Whom should the interviews focus on? The mentors" in written
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    walked = [step["node"] for step in steps["items"]]
+    start = walked.index("persona_generator")
+    assert walked[start : start + 4] == [
+        "persona_generator",
+        "ask_personas",
+        "persona_generator",
+        "checkpoint_personas",
+    ]
+
+
+async def test_an_agent_with_nothing_to_ask_is_not_asked_again_when_it_writes_again(
+    client: AsyncClient,
+) -> None:
+    rounds: list[str] = []
+
+    class RecordingData(DemoData):
+        @staticmethod
+        def SpecificationQuestionsOutput(  # noqa: N802 - schema name
+            system: str, user: str, call_number: int
+        ) -> dict[str, Any]:
+            rounds.append("ask")
+            return dict(DemoData.SpecificationQuestionsOutput(system, user, call_number))
+
+        @staticmethod
+        def EngineerOutput(system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+            rounds.append("write")
+            return dict(DemoData.EngineerOutput(system, user, call_number))
+
+    thread_id = await _thread(client)
+    with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
+        reset_model_cache()
+        run = (await _send(client, thread_id, ["ask_spec", "checkpoint_spec"]))["run"]
+        review = await _pending(client, run["id"])
+        answered = await _resume(
+            client, run["id"], review, option="not_ok", feedback="Name the booking window."
+        )
+        again = await _pending(client, run["id"])
+    reset_model_cache()
+
+    assert answered.status_code == 202
+    assert (review["node"], again["node"]) == ("checkpoint_spec", "checkpoint_spec")
+    assert rounds == ["ask", "write", "write"]
+
+
 async def test_something_else_needs_words_and_goes_to_the_intent_router_as_a_message(
     client: AsyncClient,
 ) -> None:

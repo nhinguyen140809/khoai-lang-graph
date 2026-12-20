@@ -7,13 +7,14 @@ continues the run from the node that the answer leads to.
 
 # No postponed annotations here: LangGraph hands a node its config only when the annotation of
 # `config` is the class itself, not its name as a string.
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 from langchain_core.runnables import RunnableConfig
 
 from khoailanggraph.agents.requirements_engineering import review
 from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
+from khoailanggraph.agents.requirements_engineering.definition import questions_key
 from khoailanggraph.agents.requirements_engineering.nodes import (
     NodeFn,
     run_config_of,
@@ -24,32 +25,12 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 
 
-def _take_default(node_id: str, stage: str, options: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The outcome of a checkpoint that has nothing to ask: its default option, taken at once."""
-    outcome = {
-        "node": node_id,
-        "option": _default_key(options),
-        "feedback": "",
-        "automatic": True,
-        # Nothing was asked, so there is no answer for the user to read in the record.
-        "silent": True,
-    }
-    return {"checkpoint_outcomes": [outcome], "current_stage": stage}
-
-
-def _default_key(options: Sequence[Mapping[str, Any]]) -> str:
-    """The key of the default option; empty for a checkpoint that only asks and has no option."""
-    chosen = next((opt for opt in options if opt.get("is_default")), None)
-    return "" if chosen is None else str(chosen["key"])
-
-
 def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str, Any]]:
     """The questions of an `ask` checkpoint, which the agent chose.
 
     They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
     no review after it, in the brief written for the checkpoint itself."""
-    key = str(spec.get("asks_before") or spec["id"])
-    brief = state.get("review_briefs", {}).get(key)
+    brief = state.get("review_briefs", {}).get(questions_key(str(spec["id"])))
     questions: list[dict[str, Any]] = review.checkpoint_review(
         {**spec, "agent_questions": True}, brief
     )["questions"]
@@ -104,7 +85,8 @@ def make_checkpoint(
                 questions = _questions_to_ask(spec, state)
                 if not questions:
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
-                    return _take_default(node_id, stage, options)
+                    outcome = review.unasked_outcome(node_id)
+                    return {"checkpoint_outcomes": [outcome], "current_stage": stage}
                 asked = {"prompt": spec["prompt"], "options": options, "questions": questions}
             else:
                 asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
@@ -121,7 +103,7 @@ def make_checkpoint(
         chosen: dict[str, Any] = next((opt for opt in options if opt.get("is_default")), {})
         outcome = {
             "node": node_id,
-            "option": _default_key(options),
+            "option": str(chosen.get("key", "")),
             "feedback": "",
             "automatic": True,
             # A checkpoint with no document under review has nothing to answer yet, so the

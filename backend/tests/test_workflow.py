@@ -241,12 +241,12 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:
     assert analysis["review_status"] in {"approved"}
     assert spec["review_status"] == "approved"
     outcomes = final["checkpoint_outcomes"]
+    # The agents that ask before they write do not ask when their checkpoint is off, so the run
+    # never walks `checkpoint_plan`, `ask_personas` or `ask_spec`.
     assert {outcome["node"] for outcome in outcomes} == {
-        "ask_personas",
         "checkpoint_personas",
         "ask_analysis",
         "checkpoint_analysis",
-        "ask_spec",
         "checkpoint_spec",
     }
     assert all(outcome["option"] in {"", "approve", "accept", "ok"} for outcome in outcomes)

@@ -17,9 +17,7 @@ ROLES = sorted(wf.agent_roles())
 # The roles that speak in the voice of a stakeholder: they know only the person they play, so they
 # read none of the common settings, which are about the app and its team.
 IN_CHARACTER_ROLES = {"persona_agent"}
-# The roles whose prompt still names the whole common settings instead of its topics.
-WHOLE_SETTINGS_ROLES = {"persona_generator", "requirement_engineer"}
-APP_ROLES = [role for role in ROLES if role not in IN_CHARACTER_ROLES | WHOLE_SETTINGS_ROLES]
+APP_ROLES = [role for role in ROLES if role not in IN_CHARACTER_ROLES]
 
 
 def _system_of(role: str) -> str:
@@ -57,7 +55,7 @@ def test_the_language_of_the_user_is_the_one_of_the_run() -> None:
 
 
 # The roles that put questions to the user, and so read how to ask.
-ASKING_ROLES = {"planner", "analyst", "intent_router"}
+ASKING_ROLES = {"planner", "persona_generator", "analyst", "requirement_engineer", "intent_router"}
 
 
 def _common_of(role: str) -> str:
@@ -148,7 +146,7 @@ def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None
 
 def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> None:
     rules = wf.question_rules()
-    asked = review_outputs.PlannerQuestionsOutput.model_fields["questions"].description
+    asked = review_outputs.SpecificationQuestionsOutput.model_fields["questions"].description
 
     assert (
         rules["max_questions"],

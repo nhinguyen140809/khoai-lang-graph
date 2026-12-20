@@ -189,6 +189,20 @@ def answered_outcome(
     }
 
 
+def unasked_outcome(node: str) -> CheckpointOutcome:
+    """The outcome of a checkpoint that had nothing to ask: its default option, or none for a
+    checkpoint that only asks, taken at once."""
+    options = workflow_definition.nodes()[node].get("options", [])
+    default = next((option for option in options if option.get("is_default")), None)
+    return {
+        "node": node,
+        "option": "" if default is None else str(default["key"]),
+        "feedback": "",
+        "automatic": True,
+        "silent": True,
+    }
+
+
 def _answer_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
     labels = {str(choice["key"]): str(choice["label"]) for choice in question.get("choices", [])}
     chosen = [labels.get(str(key), str(key)) for key in answer.get("choice_keys") or []]

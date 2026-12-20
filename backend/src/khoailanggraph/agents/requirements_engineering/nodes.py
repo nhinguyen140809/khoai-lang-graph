@@ -25,6 +25,7 @@ through untouched. Nothing here imports FastAPI or the features layer.
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, Any, TypeVar, cast
 
@@ -34,7 +35,11 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents.requirements_engineering import corpus_search, orchestrator
+from khoailanggraph.agents.requirements_engineering import (
+    corpus_search,
+    orchestrator,
+    review,
+)
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
     DecisionResult,
@@ -51,7 +56,10 @@ from khoailanggraph.agents.requirements_engineering.definition import nodes as d
 from khoailanggraph.agents.requirements_engineering.definition import (
     persona_aspects as definition_persona_aspects,
 )
-from khoailanggraph.agents.requirements_engineering.definition import question_rules
+from khoailanggraph.agents.requirements_engineering.definition import (
+    question_rules,
+    questions_key,
+)
 from khoailanggraph.agents.requirements_engineering.definition import value_lists as get_value_lists
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
@@ -88,7 +96,11 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     RunLimitError,
     StaleItemError,
 )
-from khoailanggraph.agents.requirements_engineering.review_outputs import PlannerQuestionsOutput
+from khoailanggraph.agents.requirements_engineering.review_outputs import (
+    PersonaQuestionsOutput,
+    PlannerQuestionsOutput,
+    SpecificationQuestionsOutput,
+)
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.agents.requirements_engineering.views import (
     prompt_view,
@@ -154,12 +166,73 @@ def _configurable(config: Mapping[str, Any] | RunnableConfig | None) -> Mapping[
 
 
 def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:
-    """The state update that keeps what a node wrote for the review after it."""
+    """The state update that keeps what a node wrote for the review after it.
+
+    The brief replaces whatever an earlier round left for that checkpoint, the questions asked
+    before the draft included, so that the review reads only what the draft under it says."""
+    briefs = {key: value for key, value in state.get("review_briefs", {}).items()}
+    briefs.pop(checkpoint, None)
     brief = getattr(output, "review", None)
-    if brief is None:
-        return {}
-    briefs = {**state.get("review_briefs", {}), checkpoint: brief.model_dump(mode="json")}
+    if brief is not None:
+        briefs[checkpoint] = brief.model_dump(mode="json")
     return {"review_briefs": briefs}
+
+
+def _may_ask(state: REState, ask_node: str) -> bool:
+    """Whether an agent starts by asking: the checkpoint that asks is on for the run and has no
+    outcome in it yet. It gets one when the user answers, or when the agent finds nothing to ask,
+    so an agent that comes back after a rework does not weigh the same questions again."""
+    settled = any(outcome["node"] == ask_node for outcome in state.get("checkpoint_outcomes", []))
+    return ask_node in run_config_of(state).review_checkpoints and not settled
+
+
+def _with_questions(
+    state: REState, ask_node: str, questions: Sequence[BaseModel]
+) -> dict[str, Any]:
+    """The review briefs with the questions that `ask_node` asks, replacing any left by an earlier
+    round."""
+    asked = {"questions": [question.model_dump(mode="json") for question in questions]}
+    return {**state.get("review_briefs", {}), questions_key(ask_node): asked}
+
+
+@dataclass(frozen=True)
+class AskFirst:
+    """How an agent asks before it writes its document: the role, the checkpoint that puts the
+    questions to the user, the output of the questions, and the task of that round."""
+
+    role: str
+    ask_node: str
+    schema: type[BaseModel]
+    task: str
+
+
+@dataclass(frozen=True)
+class AskRound:
+    """What came of the round in which an agent may ask: the state update it leaves, and whether
+    the agent waits for the answers before it writes."""
+
+    update: dict[str, Any]
+    waits: bool
+
+
+def _ask_before_writing(
+    state: REState, config: RunnableConfig, asks: AskFirst, inputs: Mapping[str, str]
+) -> AskRound:
+    """Let the agent ask before it writes its draft. With questions, the update sends them to the
+    checkpoint of the agent; with none, it records that there was nothing to ask, and the agent
+    writes at once, as it does when it may not ask.
+
+    Asking first means that the draft the user reviews already follows the answers, and that no
+    draft is written twice. The call is small: it returns questions, not the document."""
+    if not _may_ask(state, asks.ask_node):
+        return AskRound({}, waits=False)
+    asked: Any = _invoke(asks.role, config, asks.schema, {**inputs, "task": asks.task})
+    _tell_user(sink_of(config), asked)
+    if not asked.questions:
+        nothing = review.unasked_outcome(asks.ask_node)
+        return AskRound({"checkpoint_outcomes": [nothing]}, waits=False)
+    briefs = _with_questions(state, asks.ask_node, asked.questions)
+    return AskRound({"review_briefs": briefs}, waits=True)
 
 
 def _decisions_of(state: REState, checkpoint: str) -> str:
@@ -714,22 +787,11 @@ def planner_node(
     the round ends there: the checkpoint asks them and the planner comes back, with the answers
     as a part of the idea, to write the plan. With none, or when that checkpoint is off, the plan
     is written at once."""
-    cfg = run_config_of(state)
     sink = sink_of(config or {})
     context = _planner_context(state, config, sink)
-    if _may_ask(state, cfg):
-        asked: PlannerQuestionsOutput = _invoke(
-            "planner",
-            config or {},
-            PlannerQuestionsOutput,
-            {**context, "task": PLANNER_CLARIFY_TASK},
-        )
-        _tell_user(sink, asked)
-        if asked.questions:
-            return {
-                "review_briefs": _plan_brief(state, asked.questions),
-                "current_stage": "planning",
-            }
+    asked = _ask_before_writing(state, config or {}, PLANNER_ASKS, context)
+    if asked.waits:
+        return {**asked.update, "current_stage": "planning"}
     plan: PlannerOutput = _invoke(
         "planner",
         config or {},
@@ -746,8 +808,9 @@ def planner_node(
     _tell_user(sink, plan)
     # Nothing waits to be asked any more: a later planning round must not ask what is settled.
     return {
+        **asked.update,
         "elicitation_plan": dict(created),
-        "review_briefs": _plan_brief(state, []),
+        "review_briefs": _with_questions(state, "checkpoint_plan", []),
         "current_stage": "planning",
     }
 
@@ -763,6 +826,7 @@ PLANNER_PLAN_TASK = (
     "and a current plan, make the plan again as the directive says. Return the elicitation plan "
     "in the output format."
 )
+PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
 
 
 def _planner_context(
@@ -778,24 +842,6 @@ def _planner_context(
         "current_plan": "(none yet)"
         if record is None
         else json.dumps(record["content"], ensure_ascii=False),
-    }
-
-
-def _may_ask(state: REState, cfg: Any) -> bool:
-    """Whether this planning round starts by asking: the plan checkpoint is on and the user has
-    not answered it in this run. The planner itself decides whether it has a question."""
-    answered = any(
-        outcome["node"] == "checkpoint_plan" for outcome in state.get("checkpoint_outcomes", [])
-    )
-    return "checkpoint_plan" in cfg.review_checkpoints and not answered
-
-
-def _plan_brief(state: REState, questions: Sequence[BaseModel]) -> dict[str, Any]:
-    """The review briefs with the questions that the plan checkpoint asks, replacing any left by
-    an earlier round."""
-    return {
-        **state.get("review_briefs", {}),
-        "checkpoint_plan": {"questions": [q.model_dump(mode="json") for q in questions]},
     }
 
 
@@ -818,8 +864,8 @@ def _plan_terms(
 def stop_prior_failure(state: REState) -> bool:
     """True when a node earlier in the plain-edge chain already failed.
 
-    The research stage sits on plain edges (`planner → checkpoint_plan →
-    corpus_builder → stakeholder_miner → persona_generator → ask_personas`), and
+    The research stage sits on plain edges (`checkpoint_plan -> planner`,
+    `corpus_builder -> stakeholder_miner -> persona_generator`), and
     conditional routing reads `status` only at routing points — so without
     this guard, a failed node's plain successors still execute and their
     own surface error would overwrite the root cause's.
@@ -1186,8 +1232,27 @@ def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]
     return kept
 
 
+def _write_catalog(
+    sink: ArtifactSink, project_id: str, content: dict[str, Any], summary: str
+) -> ArtifactRef:
+    """The catalog of interviewees: a new one, or a new version of the one the project has.
+
+    A revised draft replaces the whole set of personas, so the personas of the version before are
+    marked superseded and the new ones are written next to them."""
+    current = sink.read_artifact(project_id, "persona_catalog")
+    if current is None:
+        return sink.create_artifact(
+            project_id, "persona_catalog", title="Interviewees", content=content, summary=summary
+        )
+    for item in live_items(sink, current):
+        if item["kind"] == "persona":
+            sink.mark_item_superseded(item["item_id"])
+    ref = sink.update_artifact_content(current["artifact_id"], content)
+    return sink.set_artifact_summary(str(ref["artifact_id"]), summary)
+
+
 @safe_node
-def persona_generator_node(
+def persona_generator_node(  # noqa: PLR0912 - split when the node becomes an agent loop
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1215,23 +1280,28 @@ def persona_generator_node(
     aspects = persona_aspect_list(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
+    inputs = {
+        "output_language": _language(cfg),
+        "intent": state["initial_intent"],
+        "plan": (
+            json.dumps(plan_record["content"], ensure_ascii=False)
+            if plan_record is not None
+            else "(no plan; cover the intent's obvious stakeholder types)"
+        ),
+        "observations": observations_lines,
+        "aspects": aspect_lines(aspects),
+        "faces": "\n".join(catalog_view_lines()),
+        "target_personas_num": str(cfg.parameters.target_personas_num),
+        "decisions": _decisions_of(state, "checkpoint_personas") or "(none)",
+    }
+    asked = _ask_before_writing(state, config or {}, PERSONAS_ASK, inputs)
+    if asked.waits:
+        return {**asked.update, "current_stage": "persona_generation"}
     draft: GeneratorOutputV2 = _invoke(
         "persona_generator",
         config or {},
         generator_output_for(sorted(known_observations), [entry["key"] for entry in aspects]),
-        {
-            "output_language": _language(cfg),
-            "intent": state["initial_intent"],
-            "plan": (
-                json.dumps(plan_record["content"], ensure_ascii=False)
-                if plan_record is not None
-                else "(no plan; cover the intent's obvious stakeholder types)"
-            ),
-            "observations": observations_lines,
-            "aspects": aspect_lines(aspects),
-            "faces": "\n".join(catalog_view_lines()),
-            "target_personas_num": str(cfg.parameters.target_personas_num),
-        },
+        {**inputs, "task": PERSONAS_WRITE_TASK},
     )
 
     if plan_record is not None:
@@ -1244,20 +1314,17 @@ def persona_generator_node(
         allowed = []
     check_groups(draft, known_observations)
 
-    catalog = sink.create_artifact(
+    catalog = _write_catalog(
+        sink,
         state["project_id"],
-        "persona_catalog",
-        title="Interviewees",
-        content={
+        {
             "selection_rationale": draft.selection_rationale,
             "stakeholder_groups": [
                 group.model_dump(mode="json", exclude={"ref"}) for group in draft.stakeholder_groups
             ],
             "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
         },
-        summary=(
-            f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations"
-        ),
+        f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations",
     )
     personas: list[ItemRefDict] = []
     for persona_draft in draft.personas:
@@ -1350,8 +1417,24 @@ def persona_generator_node(
         "active_persona_index": 0,
         "interviewer_stop": False,
         "current_stage": "persona_generation",
+        **asked.update,
         **_review_for(state, "checkpoint_personas", draft),
     }
+
+
+PERSONAS_ASK_TASK = (
+    "Do not write the personas yet. Read the plan and the observations and decide whether they "
+    "leave open something that only the user can decide and that would change who is "
+    "interviewed, such as a stakeholder group that the plan names but no document speaks for. "
+    "Return the questions for the user, or none, in the output format."
+)
+PERSONAS_WRITE_TASK = (
+    "Build the grounded personas for the stakeholder types of the plan, following the decisions "
+    "of the user, and return them in the output format."
+)
+PERSONAS_ASK = AskFirst(
+    "persona_generator", "ask_personas", PersonaQuestionsOutput, PERSONAS_ASK_TASK
+)
 
 
 INTERVIEWER_KEY = "interviewer"
@@ -2536,8 +2619,23 @@ def _close_resolved(
             )
 
 
+SPEC_ASK_TASK = (
+    "Do not write the specification yet. Read the analysis and decide whether it leaves open "
+    "something that only the user can decide and that would change the requirements, such as a "
+    "limit that no interviewee gave or a conflict that the analysis did not settle. Return the "
+    "questions for the user, or none, in the output format."
+)
+SPEC_WRITE_TASK = (
+    "Write the requirement specification pass above and return the requirements in the output "
+    "format. If the directive is not empty, address it first."
+)
+SPEC_ASKS = AskFirst(
+    "requirement_engineer", "ask_spec", SpecificationQuestionsOutput, SPEC_ASK_TASK
+)
+
+
 @safe_node
-def requirement_engineer_node(
+def requirement_engineer_node(  # noqa: PLR0912 - split when the node becomes an agent loop
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2568,51 +2666,54 @@ def requirement_engineer_node(
     # Only verified analysis flows back into the law the way analyst.v1 demands.
     verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
 
+    inputs = {
+        "output_language": _language(cfg),
+        "analyzed_requirements": verified_lines,
+        "latent_needs": prompt_views(
+            [
+                entry
+                for entry in analysis_items
+                if entry["kind"] == "latent_need" and entry["content"].get("disposition") == "open"
+            ]
+        )
+        or "(none)",
+        "assumptions": prompt_views(
+            [entry for entry in analysis_items if entry["kind"] == "assumption"]
+        )
+        or "(none)",
+        "conflicts": prompt_views(
+            [
+                entry
+                for entry in analysis_items
+                if entry["kind"] == "conflict" and entry["content"].get("status") == "open"
+            ]
+        )
+        or "(none)",
+        "open_questions": prompt_views(
+            [
+                entry
+                for entry in analysis_items
+                if entry["kind"] in {"ambiguity_issue", "conflict"}
+                and entry["content"].get("status") == "open"
+            ]
+        )
+        or "(none)",
+        "current_specification": current_lines,
+        "directive": _instruction(
+            _decisions_of(state, "checkpoint_analysis"),
+            _decisions_of(state, "checkpoint_spec"),
+            _directive_for(state, runnable_config, "checkpoint_spec"),
+            validation_directive(sink, state),
+        ),
+    }
+    asked = _ask_before_writing(state, runnable_config, SPEC_ASKS, inputs)
+    if asked.waits:
+        return {**asked.update, "current_stage": "specification"}
     draft: EngineerOutput = _invoke(
         "requirement_engineer",
         runnable_config,
         EngineerOutput,
-        {
-            "output_language": _language(cfg),
-            "analyzed_requirements": verified_lines,
-            "latent_needs": prompt_views(
-                [
-                    entry
-                    for entry in analysis_items
-                    if entry["kind"] == "latent_need"
-                    and entry["content"].get("disposition") == "open"
-                ]
-            )
-            or "(none)",
-            "assumptions": prompt_views(
-                [entry for entry in analysis_items if entry["kind"] == "assumption"]
-            )
-            or "(none)",
-            "conflicts": prompt_views(
-                [
-                    entry
-                    for entry in analysis_items
-                    if entry["kind"] == "conflict" and entry["content"].get("status") == "open"
-                ]
-            )
-            or "(none)",
-            "open_questions": prompt_views(
-                [
-                    entry
-                    for entry in analysis_items
-                    if entry["kind"] in {"ambiguity_issue", "conflict"}
-                    and entry["content"].get("status") == "open"
-                ]
-            )
-            or "(none)",
-            "current_specification": current_lines,
-            "directive": _instruction(
-                _decisions_of(state, "checkpoint_analysis"),
-                _decisions_of(state, "checkpoint_spec"),
-                _directive_for(state, runnable_config, "checkpoint_spec"),
-                validation_directive(sink, state),
-            ),
-        },
+        {**inputs, "task": SPEC_WRITE_TASK},
     )
 
     _normalize_engineer_quality(draft)
@@ -2757,6 +2858,7 @@ def requirement_engineer_node(
     return {
         "requirement_specification": written,
         "current_stage": "specification",
+        **asked.update,
         **_review_for(state, "checkpoint_spec", draft),
     }
 

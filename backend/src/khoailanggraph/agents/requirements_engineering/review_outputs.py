@@ -1,11 +1,11 @@
 """What an agent writes for the user to answer: the review that follows its step, and the
-questions that the planner asks before it writes the plan."""
+questions that it asks before it writes its document."""
 
 from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import Field, create_model
+from pydantic import ConfigDict, Field, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.output_parts import (
@@ -103,9 +103,14 @@ class ReviewQuestionOutput(OutputModel):
     )
 
 
-class ReviewOutput(OutputModel):
-    """What the user is asked at the review that follows the node: what to look at, the answers
-    it suggests, and the few decisions that only the user can make."""
+class ReviewBriefOutput(OutputModel):
+    """What the user is asked at the review that follows the node: what to look at and the
+    answers it suggests. A node that asks its questions before it writes has no question here.
+
+    Questions written here anyway are dropped, not refused: the prompts of earlier versions still
+    teach questions in the review, and a run of such a version goes on without them."""
+
+    model_config = ConfigDict(extra="ignore")
 
     prompt: str = Field(
         description=(
@@ -120,6 +125,12 @@ class ReviewOutput(OutputModel):
         default_factory=list,
         description="Suggestions for the options of the review, only for the ones that exist.",
     )
+
+
+class ReviewOutput(ReviewBriefOutput):
+    """The review of a node whose questions come with it, before the review: the few decisions
+    that only the user can make about what it found."""
+
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
@@ -134,7 +145,7 @@ class ReviewOutput(OutputModel):
     )
 
 
-def _review_for(checkpoint: str) -> Any:
+def _review_for(checkpoint: str, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:
     """The review of one checkpoint: the key of each suggestion is one of the options that the
     checkpoint has, which the schema tells the model with what each one is."""
     options = workflow_definition.nodes()[checkpoint]["options"]
@@ -147,7 +158,7 @@ def _review_for(checkpoint: str) -> Any:
     )
     return create_model(
         f"ReviewOf_{checkpoint}",
-        __base__=ReviewOutput,
+        __base__=base,
         options=(
             list[option_model],
             Field(
@@ -159,16 +170,63 @@ def _review_for(checkpoint: str) -> Any:
     )
 
 
-PersonasReview = _review_for("checkpoint_personas")
+# The personas and the specification ask before they are written, so their reviews hold no question.
+PersonasReview = _review_for("checkpoint_personas", ReviewBriefOutput)
 AnalysisReview = _review_for("checkpoint_analysis")
-SpecificationReview = _review_for("checkpoint_spec")
+SpecificationReview = _review_for("checkpoint_spec", ReviewBriefOutput)
 
 
-class PlannerQuestionsOutput(NarratedOutput):
-    """What the planner asks the user before it writes the plan: the questions that the idea
-    leaves open, or none. The questions are not a part of the plan document."""
+class _QuestionsOutput(NarratedOutput):
+    """What an agent asks the user before it writes its document: the questions that what it read
+    leaves open, or none. The questions are not a part of the document."""
 
     report: Report
+    questions: list[ReviewQuestionOutput]
+
+
+# How every question asked before a document is put, after what it is about.
+_ASK_HOW = (
+    f"Prefer `single_select` or `multi_select` with {_CHOICES} choices that you propose, and "
+    "always give your own assumption in `default_choice_keys`, so that the user only has to pick "
+    "and may accept the proposal without typing. Use `free_text` only when no set of choices "
+    "could fit. The user can always answer something else, so do not add a choice for it. Never "
+    "ask what the decisions of the user already settle."
+)
+
+
+class PersonaQuestionsOutput(_QuestionsOutput):
+    """What the persona generator asks before it writes the personas."""
+
+    questions: list[ReviewQuestionOutput] = Field(
+        default_factory=list,
+        description=(
+            f"At most {MAX_QUESTIONS} questions whose answers would change who is interviewed "
+            "and that the "
+            "plan and the observations do not settle, such as whether to add a persona for a "
+            "stakeholder group that no document speaks for. Return an empty list when they "
+            "settle it. " + _ASK_HOW
+        ),
+    )
+
+
+class SpecificationQuestionsOutput(_QuestionsOutput):
+    """What the requirement engineer asks before it writes the specification."""
+
+    questions: list[ReviewQuestionOutput] = Field(
+        default_factory=list,
+        description=(
+            f"At most {MAX_QUESTIONS} questions whose answers would change the requirements "
+            "and that the "
+            "analysis does not settle, such as a limit that no interviewee gave or what happens "
+            "in a case that nobody described. Return an empty list when it settles them. "
+            + _ASK_HOW
+        ),
+    )
+
+
+class PlannerQuestionsOutput(_QuestionsOutput):
+    """What the planner asks the user before it writes the plan."""
+
     questions: list[ReviewQuestionOutput] = Field(
         default_factory=list,
         description=(
