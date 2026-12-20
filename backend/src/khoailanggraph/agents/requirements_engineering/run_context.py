@@ -18,10 +18,29 @@ if TYPE_CHECKING:
         DirectiveSink,
         LlmGate,
     )
+    from khoailanggraph.llm import ModelClient, ModelClients
+    from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import AgentSettings, DecisionSettings
 
 # The uploaded documents of a project, by the id of the project, as pages of the corpus.
 type ProjectDocuments = Callable[[str], Sequence[Mapping[str, str]]]
+
+
+@dataclass(frozen=True)
+class _AgentMeter:
+    """The gate of the run, told which agent its calls are for."""
+
+    gate: LlmGate
+    agent: str
+
+    def before_call(self) -> None:
+        self.gate.before_call(self.agent)
+
+    def record_text(self, text: str) -> None:
+        self.gate.record_text(self.agent, text)
+
+    def record_call(self, model_id: str, usage: Usage) -> None:
+        self.gate.record_call(self.agent, model_id, usage)
 
 
 @dataclass(frozen=True)
@@ -33,6 +52,8 @@ class RunContext:
     artifact_sink: ArtifactSink
     # How many of the last messages of an interview a model reads.
     max_interview_messages: int
+    # Gives the client of the model that an agent calls.
+    clients: ModelClients
     research_search: Search
     # Whether a bounded decision model reviews some choices of the agents, and which.
     decisions: DecisionSettings
@@ -48,3 +69,8 @@ class RunContext:
     # The messages of the thread that the run answers, and the ones before them.
     pending_messages: Sequence[Mapping[str, str]] = ()
     message_history: Sequence[str] = ()
+
+    def client_of(self, agent: str) -> ModelClient:
+        """The model of an agent, whose calls count for the run."""
+        meter = None if self.llm_gate is None else _AgentMeter(self.llm_gate, agent)
+        return self.clients.of_role(agent, self.models, meter)

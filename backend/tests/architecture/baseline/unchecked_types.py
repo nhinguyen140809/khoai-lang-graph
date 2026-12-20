@@ -8,7 +8,7 @@ LOOSE_TYPES: dict[str, int] = {
     "agents.requirements_engineering.decisions": 17,
     "agents.requirements_engineering.definition": 16,
     "agents.requirements_engineering.graph": 1,
-    "agents.requirements_engineering.nodes": 78,
+    "agents.requirements_engineering.nodes": 73,
     "agents.requirements_engineering.outputs": 22,
     "agents.requirements_engineering.personas": 2,
     "agents.requirements_engineering.review": 14,

@@ -25,7 +25,7 @@ from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.features import threads
 from khoailanggraph.features.assistant.commands import command_lines, kept_commands
 from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
-from khoailanggraph.features.assistant.model_calls import answered, with_words
+from khoailanggraph.features.assistant.model_calls import MessageMeter, answered, with_words
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
@@ -45,8 +45,8 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message
-from khoailanggraph.llm import get_chat_model, resolve_model_id
-from khoailanggraph.llm.usage import Usage, UsageHandler, zero_usage
+from khoailanggraph.llm import resolve_model_id
+from khoailanggraph.llm.usage import Usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 
@@ -59,6 +59,7 @@ if TYPE_CHECKING:
     from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.llm import ModelClients
     from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
@@ -168,6 +169,7 @@ class Asked:
     user: UserRow
     settings: RunSettings
     limits: AssistantSettings
+    clients: ModelClients
     # The configuration of the run that the message would start.
     run_config: RunConfig
 
@@ -203,21 +205,20 @@ async def decide(  # noqa: PLR0914 - older than the rule
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
     model_id = resolve_model_id("assistant", models)
-    model = get_chat_model("assistant", models)
-    handler = UsageHandler()
+    meter = MessageMeter()
+    model = asked.clients.of_role("assistant", models, meter)
     budget = asked.settings.default_monthly_budget_usd
     context = ToolContext(session, project, user, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
-    work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
+    work = _Work(model_id=model_id, meter=meter, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals
     try:
         while len(context.reads.calls) < reads_allowed:
             await _take_arrivals(watcher, messages, arrivals)
-            raw = await answered(AssistantStep, model, messages, handler)
+            step = await answered(AssistantStep, model, messages)
             await _tell_usage(watcher, work)
-            step = AssistantStep.model_validate(raw)
             if not step.tool_calls:
-                answer = await with_words(step.answer, model, messages, handler)
+                answer = await with_words(step.answer, model, messages)
                 await _tell_usage(watcher, work)
                 return _outcome(await _finish(session, project, answer), work)
             # The calls of a step are independent, so one call of the model asked for all of them;
@@ -233,10 +234,9 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
             messages.append(("human", "\n".join(results)))
         await _take_arrivals(watcher, messages, arrivals)
-        raw = await answered(AssistantDecision, model, messages, handler)
+        last = await answered(AssistantDecision, model, messages)
         await _tell_usage(watcher, work)
-        last = AssistantDecision.model_validate(raw)
-        final = await with_words(last, model, messages, handler)
+        final = await with_words(last, model, messages)
         await _tell_usage(watcher, work)
     except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
         logger.warning(
@@ -252,7 +252,7 @@ class _Work:
     """What a message cost the assistant while it decided, and what it looked at on the way."""
 
     model_id: str
-    handler: UsageHandler
+    meter: MessageMeter
     started: float
     reads: ReadLog
     arrivals: list[MessageRow] = field(default_factory=list)
@@ -260,7 +260,9 @@ class _Work:
 
 def _usage_of(work: _Work) -> Usage:
     elapsed_ms = int((time.monotonic() - work.started) * 1000)
-    return work.handler.usage(work.model_id, elapsed_ms) if work.model_id else zero_usage()
+    if not work.model_id:
+        return zero_usage()
+    return Usage({**work.meter.usage, "duration_ms": elapsed_ms})
 
 
 async def _tell_usage(watcher: Watcher | None, work: _Work) -> None:

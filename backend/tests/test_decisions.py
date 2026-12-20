@@ -13,6 +13,7 @@ from khoailanggraph.agents.requirements_engineering.decisions import (
     run_decision,
 )
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
+from support.run_context import CLIENTS
 
 
 def test_spec_model_round_trips() -> None:
@@ -81,13 +82,14 @@ def test_confidence_policy_kept_low() -> None:
 
 def test_a_provider_that_is_off_makes_no_decision() -> None:
     off = DecisionSettings(decision_provider=DecisionProvider.OFF)
-    assert get_decision_model(off) is None
-    assert run_decision(off, "t", {}, []) is None
+    assert get_decision_model(off, CLIENTS) is None
+    assert run_decision(off, CLIENTS, "t", {}, []) is None
 
 
 def test_the_mock_provider_answers() -> None:
     result = run_decision(
         DecisionSettings(decision_provider=DecisionProvider.MOCK),
+        CLIENTS,
         "t",
         {},
         [

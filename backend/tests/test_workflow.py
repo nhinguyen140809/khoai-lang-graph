@@ -17,7 +17,6 @@ from typing import TYPE_CHECKING, Any, ClassVar, cast
 from unittest.mock import patch
 
 import pytest
-from pydantic import BaseModel
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering import nodes, routing
@@ -426,43 +425,6 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
     reports = [a for a in sink.artifacts if a["kind"] == "validation_report"]
     assert len(reports) == 1
     assert reports[0]["content"]["status"] == "pass"
-
-
-def test_invoke_retries_a_degenerate_generation() -> None:
-    """A bad structured output (the streamed repetition loop of the real
-    gateway) retries fresh instead of failing the run (nodes._invoke)."""
-
-    class Probe(BaseModel):
-        answer: str
-
-    class FlakyModel:
-        calls = 0
-
-        def with_structured_output(self, _schema: type) -> FlakyModel:
-            return self
-
-        def invoke(self, _messages: object, config: object = None) -> Probe:
-            FlakyModel.calls += 1
-            if FlakyModel.calls == 1:
-                msg = "Invalid JSON: EOF while parsing an object"
-                raise ValueError(msg)
-            return Probe(answer="clean")
-
-    with patch.object(nodes, "get_chat_model", lambda _role, _cfg: FlakyModel()):
-        result = nodes._invoke(  # noqa: SLF001 - older than the rule
-            "planner",
-            fake_run_context(),
-            Probe,
-            {
-                "output_language": "English",
-                "intent": "test",
-                "directive": "",
-                "current_plan": "(none yet)",
-                "task": "plan",
-            },
-        )
-    assert result.answer == "clean"
-    assert FlakyModel.calls == 2
 
 
 def _item(sink: InMemoryArtifactSink, item_id: str) -> dict[str, object]:

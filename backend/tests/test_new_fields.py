@@ -2,12 +2,9 @@
 
 from __future__ import annotations
 
-from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.agents.requirements_engineering.outputs import kind_of_source
 from support.scripted_run import finished_run
 
 if TYPE_CHECKING:
@@ -73,25 +70,9 @@ def test_the_backlog_says_what_done_means_and_the_report_what_was_checked() -> N
         assert {check["result"] for check in report["checks"]} <= _keys("check_result")
 
 
-def test_the_result_of_a_check_that_is_not_in_the_list_reads_as_the_closest_one() -> None:
-    check = SimpleNamespace(check="Testable", result="Passed", note="Fine.")
-    odd = SimpleNamespace(check="Testable", result="no idea at all", note="Fine.")
-
-    assert nodes._normalized_check(check)["result"] == "passed"  # noqa: SLF001 - older than the rule
-    assert nodes._normalized_check(odd)["result"] == "partly"  # noqa: SLF001 - older than the rule
-
-
 def test_the_value_lists_have_the_new_kinds_of_ambiguity_and_conflict() -> None:
     assert {"pragmatic", "referential"} <= _keys("ambiguity_type")
     assert "organizational" in _keys("conflict_type")
-
-
-def test_a_kind_of_source_in_other_words_is_read_as_the_kind_of_the_list() -> None:
-    assert kind_of_source("news_article") == "news"
-    assert kind_of_source("Forum post") == "forum_thread"
-    assert kind_of_source("complaint") == "complaint_log"
-    assert kind_of_source("blog") == "other"
-    assert kind_of_source("survey") == "survey"
 
 
 def test_a_persona_carries_the_face_the_generator_picked() -> None:

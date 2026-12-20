@@ -68,7 +68,7 @@ from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
-from khoailanggraph.llm import reset_model_cache
+from khoailanggraph.llm import ModelClients, reset_model_cache
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
@@ -615,6 +615,7 @@ class RunWalker:
             max_interview_messages=settings.runs.history_max_interview_messages,
             decisions=settings.decisions,
             limits=settings.agents,
+            clients=ModelClients(settings.llm),
             research_search=self.tool(
                 "research_search",
                 service.make_document_search(settings.research, settings.runs.tool_timeout).search,

@@ -18,13 +18,16 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Literal, Protocol, assert_never, runtime_checkable
+from typing import TYPE_CHECKING, Any, Literal, Protocol, assert_never, runtime_checkable
 
 from pydantic import BaseModel
 
-from khoailanggraph.llm import factory as llm_factory
 from khoailanggraph.llm.registry import default_registry
 from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+
+if TYPE_CHECKING:
+    from khoailanggraph.llm import ModelClients
 
 DecisionKind = Literal["noul", "choice"]
 
@@ -187,8 +190,9 @@ class LLMDecisionModel:
     provider_name = "llm"
     calibrated = False
 
-    def __init__(self, settings: DecisionSettings) -> None:
+    def __init__(self, settings: DecisionSettings, clients: ModelClients) -> None:
         self._settings = settings
+        self._clients = clients
 
     def decide(  # noqa: D102 - older than the rule
         self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
@@ -225,9 +229,8 @@ class LLMDecisionModel:
                 lines.append(f"- `{spec.name}`: choose one of [{rendered}]")
         lines.append("INPUT STATE (JSON):\n" + _render_state_for_llm(context))
 
-        model = llm_factory.chat_model_of(_decision_model_id(self._settings))
-        outcome = model.with_structured_output(prompt_schema).invoke(
-            [("system", lines[0]), ("human", "\n".join(lines[1:]))]
+        outcome = self._clients.of_model(_decision_model_id(self._settings)).structured(
+            [("system", lines[0]), ("human", "\n".join(lines[1:]))], prompt_schema, SCHEMA_SAYS_ALL
         )
         answers: dict[str, DecisionAnswer] = {}
         for spec in specs:
@@ -349,7 +352,7 @@ def confidence_policy(settings: DecisionSettings) -> ConfidencePolicy:
     )
 
 
-def get_decision_model(settings: DecisionSettings) -> DecisionModel | None:
+def get_decision_model(settings: DecisionSettings, clients: ModelClients) -> DecisionModel | None:
     """The decision model that the settings name; None when off."""
     match settings.decision_provider:
         case DecisionProvider.OFF:
@@ -357,7 +360,7 @@ def get_decision_model(settings: DecisionSettings) -> DecisionModel | None:
         case DecisionProvider.MOCK:
             return MockDecisionModel()
         case DecisionProvider.LLM:
-            return LLMDecisionModel(settings)
+            return LLMDecisionModel(settings, clients)
         case DecisionProvider.JEV:
             return JevDecisionModel(settings)
         case unknown:
@@ -366,12 +369,13 @@ def get_decision_model(settings: DecisionSettings) -> DecisionModel | None:
 
 def run_decision(
     settings: DecisionSettings,
+    clients: ModelClients,
     decision_id: str,
     context: dict[str, Any],
     specs: list[DecisionSpec],
 ) -> DecisionResult | None:
     """Call the provider that the settings name; on error, fall back (mock by default)."""
-    model = get_decision_model(settings)
+    model = get_decision_model(settings, clients)
     if model is None:
         return None
     try:
@@ -407,26 +411,3 @@ def apply_confidence_policy(
         action="needs_review",
         needs_human=True,
     )
-
-
-def new_decision_id(prefix: str) -> str:  # noqa: D103 - older than the rule
-    return f"{prefix}-{time.time_ns()}"
-
-
-__all__ = [
-    "AppliedDecision",
-    "ConfidencePolicy",
-    "DecisionAnswer",
-    "DecisionKind",
-    "DecisionModel",
-    "DecisionProviderError",
-    "DecisionResult",
-    "DecisionSpec",
-    "JevDecisionModel",
-    "LLMDecisionModel",
-    "MockDecisionModel",
-    "apply_confidence_policy",
-    "confidence_policy",
-    "new_decision_id",
-    "run_decision",
-]

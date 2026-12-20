@@ -10,12 +10,12 @@ them into trace-link rows.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import (
+    BeforeValidator,
     Field,
     create_model,
-    field_validator,
     model_validator,
 )
 
@@ -39,6 +39,7 @@ from khoailanggraph.agents.requirements_engineering.review_outputs import (  # n
     SpecificationReview,
 )
 from khoailanggraph.domain.artifacts import ElicitationPlanContent
+from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -110,18 +111,6 @@ class GeneratorOutput(NarratedOutput):
     personas: list[NewPersona]
 
 
-def kind_of_source(value: object) -> object:
-    """The key of the list `source_type` that `value` means, or `other` when it means none."""
-    keys = [str(entry["key"]) for entry in workflow_definition.value_lists().get("source_type", [])]
-    if not isinstance(value, str) or not keys or value in keys:
-        return value
-    words = set(value.strip().lower().replace("-", "_").replace(" ", "_").split("_"))
-    for key in keys:
-        if key != "other" and words & set(key.split("_")):  # noqa: PLR2004 - older than the rule
-            return key
-    return "other" if "other" in keys else value  # noqa: PLR2004 - older than the rule
-
-
 class NewSource(OutputModel):
     """A curated research document draft; the system assigns the key."""
 
@@ -137,13 +126,6 @@ class NewSource(OutputModel):
     text: str = ""
     relevance_reason: Rationale
     origin: Literal["web", "upload"] = "web"
-
-    @field_validator("source_type", mode="before")
-    @classmethod
-    def _a_kind_of_the_list(cls, value: object) -> object:
-        """A kind the model phrased its own way (`news_article`) is read as the kind of the list
-        it names (`news`); one that names none is `other`."""
-        return kind_of_source(value)
 
 
 class CorpusBuilderOutput(NarratedOutput):
@@ -499,12 +481,17 @@ def _enum(name: str, fallback: tuple[str, ...]) -> object:
     """A Literal of the value list of the current definition version.
 
     The provider enforces the enum at generation time, so a value outside the
-    list cannot reach the store; the analyst normalizer stays as a second
-    line of defence for older records.
+    list cannot reach the store. A value that differs in its form only, such as
+    `Must`, is read as the one of the list.
     """
     entries = workflow_definition.value_lists().get(name, [])
     values = tuple(str(entry["key"]) for entry in entries) or fallback
-    return Literal[values]
+    vocabulary = Vocabulary(values)
+
+    def spelled_as_listed(value: object) -> object:
+        return (vocabulary.same_as(value) or value) if isinstance(value, str) else value
+
+    return Annotated[Literal[values], BeforeValidator(spelled_as_listed)]
 
 
 Priority = _enum("priority", ("must", "should", "could", "wont"))

@@ -27,6 +27,8 @@ from support.run_context import fake_run_context
 if TYPE_CHECKING:
     from collections.abc import Generator
 
+    from khoailanggraph.llm import ModelClients
+
 
 ROLES = sorted(agent_roles())
 
@@ -87,6 +89,7 @@ def test_gate_points_call_the_decision_layer() -> None:
 
     def _run(
         _settings: DecisionSettings,
+        _clients: ModelClients,
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
@@ -114,6 +117,7 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
 
     def _run(
         _settings: DecisionSettings,
+        _clients: ModelClients,
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
@@ -136,6 +140,7 @@ def test_low_confidence_keeps_the_llm_values() -> None:
 
     def _run(
         _settings: DecisionSettings,
+        _clients: ModelClients,
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
