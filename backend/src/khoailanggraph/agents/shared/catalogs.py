@@ -35,3 +35,8 @@ def command_catalog() -> dict[str, dict[str, Any]]:
     (`item`) of the project, or a `review` that waits for the user.
     """
     return {str(entry["key"]): entry for entry in _read("commands.catalog.json")["commands"]}
+
+
+def guide_page(name: str) -> str:
+    """One page of the guide for the users of the app, in Markdown, such as `concepts`."""
+    return (resources.files(_PACKAGE) / "guide" / f"{name}.md").read_text(encoding="utf-8")

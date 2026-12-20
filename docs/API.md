@@ -366,7 +366,7 @@ Sending a message is the only way the chat box starts work, and it is never reje
 
 Before the message goes to the run, one call decides whether it is work for the run, a question
 about the application or something the app does not do, and answers the last two: about 1–3 sentences, a few reads of the project (`max_reads` of [`assistance.v1.json`](workflow/assistance.v1.json), 5 by default, and the reads that do not depend on each other go in one step:  an item, a document,
-the last run, the open findings, a trace, the gaps in the coverage, a step of the definition, the month's budget, the settings), and the
+the last run, the open findings, a trace, the gaps in the coverage, the meaning of a term, a step of the definition, the month's budget, the settings), and the
 commands for the client to run. Each command in `commands` of the answer message is
 `{command, artifact_id, item_id, label}`: `command` is a key of
 [`commands.catalog.json`](workflow/commands.catalog.json), which says in `needs` what is checked

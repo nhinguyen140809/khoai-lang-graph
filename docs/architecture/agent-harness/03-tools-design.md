@@ -336,7 +336,7 @@ Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của
 
 ## 8. Dùng lại read tool của assistant
 
-Hiện có 12 read tool trong `features/assistant/tools/`, chạy async trên `AsyncSession`, mỗi tool nhận một tham số `key` chung. Trong target design:
+Hiện có 13 read tool trong `features/assistant/tools/`, chạy async trên `AsyncSession`, mỗi tool nhận một tham số `key` chung. Trong target design:
 
 1. Truy vấn đọc entry chuyển về `application` của Artifacts thành các operation đọc (list, read by key, search, trace, coverage, read artifact content). Đây là phần dùng chung thật (2 caller: workflow và assistant), nên đặt ở module sở hữu dữ liệu.
 2. Tool `entries_*` của workflow và của assistant là hai adapter chỉ gọi cùng một operation; khác nhau ở cách truy cập DB (sync trong bước của run, async trong request) và ở `CtxT`.

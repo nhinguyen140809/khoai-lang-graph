@@ -176,6 +176,17 @@
       "acts": ["read"]
     },
     {
+      "key": "look_up_term",
+      "title": "Look up a term",
+      "description": "Reads what a term means, from the definitions of the project and from the words that the app uses.",
+      "uses": {
+        "one": "Looked up a term",
+        "other": "Looked up {count} terms"
+      },
+      "icon": "lookup",
+      "acts": ["read"]
+    },
+    {
       "key": "stage_info",
       "title": "Look up a step",
       "description": "Reads what a step of the requirements workflow does, from its definition.",

@@ -85,6 +85,18 @@ coverage_gaps:
     Each gap has its count and the key, kind and title of up to {assistant_read_max_gap_items} items. Use it when
     the message asks what is not covered, not grounded or out of date. It does not follow the links
     of one item: use `trace_item` for that.
+look_up_term:
+  arg: >-
+    the word in English and without abbreviation, such as user story, fit criterion or superseded;
+    add ` of ` and the kind of item or document when the word is used in several, such as status of
+    conflict
+  description: >-
+    Looks up a word and gives its meaning and whose meaning it is: the one that the specification of this
+    project defines, the one of the app, or both. The app explains its concepts, every kind of
+    document and item, every field, every status and fixed value, and every agent. Use it when the
+    message asks what a word, a field, a label or a status means, or how two differ, with one call
+    for each. When neither defines the word, it says so and names similar words. It does not say
+    what an item or a document of this project holds: use `read_item` or `read_document` for that.
 stage_info:
   arg: the step name, such as analyst; empty lists every step
   description: >-
