@@ -4,11 +4,11 @@
 #
 #   docker compose -f infra/docker-compose.yml up --build
 #   docker compose -f infra/docker-compose.yml --profile tools run --rm seed
-#   docker compose -f infra/docker-compose.yml --profile tracing up mlflow
+#   docker compose -f infra/docker-compose.yml up -d --wait mlflow   (for a backend on the host)
 #   docker compose -f infra/docker-compose.yml up --scale worker=2
 #
 # The web app is on http://localhost:3000 and the API on http://localhost:8000. The trace viewer
-# (profile `tracing`) is on http://localhost:5001. The database is PostgreSQL, on port 5432 of
+# is on http://localhost:5001. The database is PostgreSQL, on port 5432 of
 # this machine, and `migrate` brings its schema up to date before the API starts. Secrets come from
 # backend/.env (git-ignored).
 name: khoai-lang-graph
@@ -28,6 +28,10 @@ x-api: &api
     MODELS_CONFIG_FILE: ${MODELS_CONFIG_FILE:-/app/config/models.yaml}
     # Outranks backend/.env too: the service `worker` of this stack does the work.
     RUN_EXECUTION: worker
+    # Outranks backend/.env too, which names the viewer by its address on the host. Set but empty,
+    # it turns the traces off.
+    OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT-http://mlflow:5000}
+    OTEL_EXPORTER_OTLP_HEADERS: ${OTEL_EXPORTER_OTLP_HEADERS:-x-mlflow-experiment-id=0}
   volumes:
     # The uploaded documents and the exports.
     - api-files:/app/data
@@ -66,6 +70,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      # Up first, so that no trace is lost; without it the stack still starts.
+      mlflow:
+        condition: service_healthy
+        required: false
     command:
       - uvicorn
       - khoailanggraph.main:app
@@ -89,6 +97,10 @@ services:
     depends_on:
       migrate:
         condition: service_completed_successfully
+      # Up first, so that no trace is lost; without it the stack still starts.
+      mlflow:
+        condition: service_healthy
+        required: false
     restart: unless-stopped
     # Longer than WORKER_SHUTDOWN_TIMEOUT, so that a stop gives back the runs it did not finish.
     stop_grace_period: 40s
@@ -122,11 +134,10 @@ services:
       migrate:
         condition: service_completed_successfully
 
-  # Trace viewer for development, started on demand. It keeps its traces in SQLite in the
-  # `mlflow-data` volume and receives OpenTelemetry spans on /v1/traces.
+  # Trace viewer for development. It keeps its traces in SQLite in the `mlflow-data` volume and
+  # receives OpenTelemetry spans on /v1/traces.
   mlflow:
     image: ghcr.io/mlflow/mlflow:v3.18.1
-    profiles: ["tracing"]
     command:
       - mlflow
       - server

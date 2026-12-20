@@ -69,7 +69,7 @@ class FakeChatModel(BaseChatModel):
 
     def bind_tools(self, tools: Any, **kwargs: Any) -> FakeChatModel:
         """Remember the single structured-output schema the caller binds."""
-        clone = FakeChatModel(demo=self.demo)
+        clone = FakeChatModel(demo=self.demo, callbacks=self.callbacks)
         clone._bound_schema = next(
             (
                 schema

@@ -27,7 +27,7 @@ from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs import recover_runs
 from khoailanggraph.features.runs.executor import RunExecutor, run_job
-from khoailanggraph.llm import load_registry
+from khoailanggraph.llm import load_registry, turn_off_langsmith
 from khoailanggraph.platform.db import (
     creates_schema_at_start,
     ensure_schema,
@@ -44,12 +44,16 @@ from khoailanggraph.settings import (
     get_settings,
 )
 from khoailanggraph.shared.observability.logging import configure_logging
+from khoailanggraph.shared.observability.tracing import configure_tracing
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 logger = structlog.get_logger(__name__)
+
+# The name of this process in the traces.
+SERVICE_NAME = "khoai-api"
 
 
 async def readiness_check(settings: Settings) -> None:
@@ -82,6 +86,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     wait for the running jobs before the resources close."""
     settings: Settings = app.state.settings
     configure_logging(settings.logging.log_level, settings.logging.log_format)
+    turn_off_langsmith()
+    stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())
     await readiness_check(settings)
     async with app_resources(app):
         await start_pending_runs(app)
@@ -95,6 +101,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             yield
         finally:
             app.state.executor.wait()
+            stop_tracing()
             logger.info("khoailanggraph backend stopped")
 
 

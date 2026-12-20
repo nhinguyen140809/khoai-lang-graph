@@ -173,15 +173,38 @@ in `tests/architecture/baseline/`. New code adds no mark and no baseline entry; 
 
 ## Traces
 
-A trace viewer (MLflow) runs on demand in the development stack:
+The backend can send a trace of each run and of each answer of the assistant to a viewer: the steps,
+every call to a model with its messages, tokens and cost, every call of a tool, and the lines that
+were logged meanwhile. The viewer is MLflow, on http://localhost:5001 (set `MLFLOW_PORT` for another
+port), which keeps its data in the `mlflow-data` volume.
+
+The Docker Compose stack starts the viewer before the backend and sends the traces to it. To turn
+them off, start the stack with `OTEL_EXPORTER_OTLP_ENDPOINT=` (empty).
+
+For a backend on the host, the traces are off until an endpoint is set in `backend/.env`:
 
 ```bash
-docker compose -f infra/docker-compose.yml --profile tracing up mlflow
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:5001
+OTEL_EXPORTER_OTLP_HEADERS=x-mlflow-experiment-id=0
 ```
 
-It is on http://localhost:5001 (set `MLFLOW_PORT` for another port) and keeps its data in the
-`mlflow-data` volume. It receives OpenTelemetry spans on `/v1/traces`; the backend does not send
-any yet.
+Start only the viewer, and wait until it answers, before the backend:
+
+```bash
+docker compose -f infra/docker-compose.yml up -d --wait mlflow
+```
+
+A run that waits for a review goes on in another trace, so a run may have several. This filter of
+MLflow finds them all (`=` finds nothing on an attribute of a span). The first trace after MLflow
+starts takes some seconds to appear:
+
+```text
+span.attributes.khoai.run_id LIKE '%<run id>%'
+```
+
+A trace holds the content of the project. Send it only to a viewer on your machine, or set
+`TRACE_PAYLOADS` to `truncated` or `off`. The tracing of LangSmith, which comes with LangChain, is
+switched off in the code.
 
 ## Runs, reviews and limits
 

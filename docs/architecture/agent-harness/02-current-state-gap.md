@@ -4,7 +4,7 @@ Tài liệu này mô tả phần harness của hệ thống hiện tại và so 
 
 - **Phạm vi:** tám thành phần của harness theo [agent harness concepts](../../learning/agent-harness-concepts.md) mục 2. Cách chia module và layer thuộc [target design](../target-design.md) nên không được xét ở đây.
 - **Phương pháp:** nhóm đọc code ở commit `dc5edbfb8` (có trên `main` qua PR #155) và dùng số liệu của run demo trong `docs/demo/run/steps.jsonl`. Nhóm không chạy run mới. Số dòng trong cột "Bằng chứng" là số dòng ở commit đó.
-- **Ngày:** 2026-12-15.
+- **Ngày:** 2026-12-15. Phần đã làm sau ngày này được đánh dấu trong [migration plan](08-migration-plan.md).
 
 ## Mục lục
 

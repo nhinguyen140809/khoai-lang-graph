@@ -30,6 +30,8 @@ if TYPE_CHECKING:
 os.environ.pop("OPENAI_API_KEY", None)
 os.environ.pop("OPENAI_BASE_URL", None)
 os.environ["DECISION_PROVIDER"] = "off"
+# No test sends a trace to the viewer that a developer has configured.
+os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = ""
 # Runs finish inside the request and pause at no review, so a test sees the whole run at once.
 os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"

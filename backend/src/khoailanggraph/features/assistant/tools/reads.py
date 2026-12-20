@@ -447,13 +447,5 @@ READ_TOOLS: tuple[Tool, ...] = tuple(
 _TOOLS = {tool.name: tool for tool in READ_TOOLS}
 
 
-async def run_tool(name: str, ctx: ToolContext, key: str | None) -> str:
-    """Run one tool by the name the model gave. An unknown name reads nothing."""
-    tool = _TOOLS.get(name)
-    if tool is None:
-        return f"There is no tool called {name}."
-    return await tool.run(ctx, key)
-
-
 def known_tools() -> Mapping[str, Tool]:  # noqa: D103 - older than the rule
     return _TOOLS

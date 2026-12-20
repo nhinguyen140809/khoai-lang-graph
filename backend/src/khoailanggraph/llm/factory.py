@@ -16,6 +16,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.llm.registry import default_registry
+from khoailanggraph.llm.tracing import with_trace
 from khoailanggraph.settings import env_value, get_settings
 
 if TYPE_CHECKING:
@@ -108,10 +109,14 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
 def get_chat_model(role: str, config: Mapping[str, Any] | None = None) -> BaseChatModel:
     """The chat model a node with `role` uses for the run of `config`."""
     model_id = resolve_model_id(role, config)
-    temperature = default_registry().default_temperature
+    return chat_model_of(model_id, default_registry().default_temperature)
+
+
+def chat_model_of(model_id: str, temperature: float | None = None) -> BaseChatModel:
+    """The model of the id, whose calls are traced; built once and then reused."""
     key = (model_id, temperature)
     if key not in _model_cache:
-        _model_cache[key] = build_chat_model(model_id, temperature)
+        _model_cache[key] = with_trace(build_chat_model(model_id, temperature), model_id)
     return _model_cache[key]
 
 

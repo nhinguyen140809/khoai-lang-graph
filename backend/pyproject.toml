@@ -27,6 +27,10 @@ dependencies = [
     "langchain-openai>=1.0",
     "langchain-anthropic>=1.0",
     "tenacity>=9.1",
+    "opentelemetry-api>=1.30",
+    "opentelemetry-sdk>=1.30",
+    "opentelemetry-exporter-otlp-proto-http>=1.30",
+    "langsmith>=0.4",
 ]
 
 [dependency-groups]
@@ -387,6 +391,14 @@ source_modules = ["khoailanggraph"]
 forbidden_modules = ["tenacity"]
 allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.shared.search.http_reader -> tenacity"]
+
+[[tool.importlinter.contracts]]
+name = "Only the shared tracing imports OpenTelemetry"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["opentelemetry", "mlflow"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.shared.observability.tracing -> opentelemetry"]
 
 [[tool.importlinter.contracts]]
 # The libraries above already have their own contract.

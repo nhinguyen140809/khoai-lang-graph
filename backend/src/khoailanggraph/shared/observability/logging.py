@@ -1,13 +1,19 @@
 """The configuration of the log: readable lines in a terminal, one JSON object per line for a
-collector."""
+collector. A line logged while a span is open is an event of that span too."""
 
 from __future__ import annotations
 
 import logging
 import sys
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 import structlog
+
+from khoailanggraph.shared.observability.tracing import current_span, current_trace_id
+
+if TYPE_CHECKING:
+    from structlog.typing import EventDict, WrappedLogger
 
 
 class LogLevel(StrEnum):
@@ -29,6 +35,20 @@ class LogFormat(StrEnum):
 
     CONSOLE = "console"
     JSON = "json"
+
+
+DEBUG_METHOD = "debug"
+
+
+def link_to_trace(_logger: WrappedLogger, method: str, line: EventDict) -> EventDict:
+    """Add the line to the open span as an event, and the id of the trace to the line. A debug line
+    stays out of the trace."""
+    opened = current_span()
+    if opened is None or method == DEBUG_METHOD:
+        return line
+    fields = {key: str(value) for key, value in line.items()}
+    opened.add_event(fields.pop("event", method), {"log.level": method}, fields)
+    return {**line, "trace_id": current_trace_id()}
 
 
 def configure_logging(log_level: LogLevel, log_format: LogFormat) -> None:
@@ -57,6 +77,7 @@ def configure_logging(log_level: LogLevel, log_format: LogFormat) -> None:
 
     structlog.configure(
         processors=[
+            link_to_trace,
             *shared_processors,
             structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
         ],

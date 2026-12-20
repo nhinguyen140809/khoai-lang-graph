@@ -222,7 +222,7 @@ class LLMDecisionModel:
                 lines.append(f"- `{spec.name}`: choose one of [{rendered}]")
         lines.append("INPUT STATE (JSON):\n" + _render_state_for_llm(context))
 
-        model = llm_factory.build_chat_model(_decision_model_id())
+        model = llm_factory.chat_model_of(_decision_model_id())
         outcome = model.with_structured_output(prompt_schema).invoke(
             [("system", lines[0]), ("human", "\n".join(lines[1:]))]
         )

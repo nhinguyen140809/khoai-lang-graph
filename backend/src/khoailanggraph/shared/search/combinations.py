@@ -8,6 +8,7 @@ from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.observability.tracing import in_current_context
 from khoailanggraph.shared.search.contract import SearchResult
 from khoailanggraph.shared.search.hits import fused
 
@@ -97,7 +98,10 @@ class MergedSearch:
         pool = ThreadPoolExecutor(max_workers=len(self.parts))
         answers = [
             pool.submit(
-                part.search.search, queries, options, deadline=_stop(part, started, deadline)
+                in_current_context(part.search.search),
+                queries,
+                options,
+                deadline=_stop(part, started, deadline),
             )
             for part in self.parts
         ]

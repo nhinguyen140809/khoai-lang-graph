@@ -7,6 +7,7 @@ Each entry says why it stays. Remove an entry when its name goes away.
 LlmGate  # noqa: B018, F821
 # Parameters of the LangChain callback signature, which the callback manager passes by name.
 parent_run_id  # noqa: B018, F821
+serialized  # noqa: B018, F821
 kwargs  # noqa: B018, F821
 # A parameter of the SQLAlchemy column type methods, which SQLAlchemy passes by position.
 dialect  # noqa: B018, F821
