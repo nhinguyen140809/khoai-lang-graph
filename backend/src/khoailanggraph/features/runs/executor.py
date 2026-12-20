@@ -23,9 +23,8 @@ import asyncio
 import json
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor
-from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
+from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
 import structlog
@@ -64,6 +63,8 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
+from khoailanggraph.features.runs.tool_calls import call_tool
+from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
@@ -203,6 +204,7 @@ class RunWalker:
     thread: ThreadRow = field(init=False)
     project: ProjectRow = field(init=False)
     sink: SqlArtifactSink = field(init=False)
+    trace: WalkTrace = field(init=False)
     config: dict[str, Any] = field(default_factory=dict)
     limits: ExecutionConfig = field(default_factory=ExecutionConfig)
     state: REState | None = None
@@ -250,13 +252,15 @@ class RunWalker:
             self.sink.bind(session)
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
-            try:
-                # What `_initial_state` writes is committed with the first step, so that a walk that
-                # stops between the two leaves nothing that the next walk would write again.
-                self._walk(self._initial_state(resume_interrupt))
-            except Exception as exc:  # noqa: BLE001 - older than the rule
-                session.rollback()
-                self._fail_unexpected(exc)
+            with walk_trace(run, is_resumed=resume_interrupt is not None) as self.trace:
+                try:
+                    # What `_initial_state` writes is committed with the first step, so a walk that
+                    # stops between the two leaves nothing that the next walk would write again.
+                    self._walk(self._initial_state(resume_interrupt))
+                except Exception as exc:  # noqa: BLE001 - older than the rule
+                    session.rollback()
+                    self._fail_unexpected(exc)
+                    self.trace.fail(exc)
             return self._finish()
 
     def _load_budget(self) -> None:
@@ -671,6 +675,7 @@ class RunWalker:
         """A tool of the run: each call is an event, and it may take only so long."""
 
         def run(*args: Any) -> Any:  # noqa: ANN401 - older than the rule
+            described = describe(*args)
             if self.step is not None:
                 self.sink.emit(
                     "tool_call",
@@ -678,21 +683,12 @@ class RunWalker:
                         "node": self.step.node,
                         "step_id": str(self.step.id),
                         "tool": name,
-                        "args": describe(*args),
+                        "args": described,
                     },
                     step_id=self.step.id,
                 )
                 self.commit()
-            pool = ThreadPoolExecutor(max_workers=1)
-            future = pool.submit(call, *args)
-            limit = self.settings.runs.tool_timeout.total_seconds()
-            try:
-                return future.result(timeout=limit)
-            except FutureTimeout:
-                msg = messages.TOOL_TOO_LONG.format(tool=name, seconds=limit)
-                raise RunLimitError(ErrorCode.TIMEOUT, msg) from None
-            finally:
-                pool.shutdown(wait=False)
+            return call_tool(name, described, self.settings.runs.tool_timeout, partial(call, *args))
 
         return run
 
@@ -754,6 +750,7 @@ class RunWalker:
         self.run.current_stage = step.stage
         self.session.flush()
         self.step = step
+        self.trace.begin_step(step)
         self.step_started = time.monotonic()
         self.text_buffer = []
         self.chunk = {}
@@ -836,6 +833,7 @@ class RunWalker:
             step_id=step.id,
         )
         self._record_checkpoint(step)
+        self.trace.end_step(step.error if failed else None)
         self.step = None
         self.sink.step_id = None
         self.commit()

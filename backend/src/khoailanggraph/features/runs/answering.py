@@ -34,6 +34,7 @@ from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
 from khoailanggraph.features.runs.config import RunChoices
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.features.runs.tracing import walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
@@ -178,7 +179,8 @@ async def _answer_one(
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
     asked = assistant_service.Asked(project, thread, message.content, user, context.settings)
-    outcome = await assistant_service.decide(session, asked, watcher)
+    with walk_trace(run):
+        outcome = await assistant_service.decide(session, asked, watcher)
     run = await session.run_sync(run_in_turn, answer.run_id)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither answered nor handed on

@@ -74,10 +74,10 @@ Các bảng của từng giai đoạn liệt kê việc ở mức nhỏ để d�
 |---|---|---|---|
 | G1 docs và ADR | 0.1 docs, 0.7 ADR, `backend/CONTRIBUTING.md` | docs | |
 | G2 test và snapshot | 0.4 test infrastructure, 0.5 snapshot của request | test | |
-| G3 lint và contract | 0.2 import contracts, luật Ruff và mypy mới, luật trong `test_layout.py` ([foundations](15-foundations.md) mục 4), cùng danh sách ngoại lệ | build | G2 |
+| G3 lint và contract | 0.2 import contracts, luật Ruff và mypy mới, luật trong `test_layout.py` ([foundations](15-foundations.md) mục 4), cùng danh sách ngoại lệ | build | G2. Đã làm, trừ luật về hằng số chính sách, chỉ dẫn viết trong Python và tên implementation |
 | G4 shared kernel và container DI | 0.3 shared kernel, 0.6 container DI | refactor | G3 |
-| G5 MLflow | 1.0 MLflow | build | |
-| G6 tracing lõi | 1.1 phần dùng chung, 1.2 span run và step, 1.3 span llm, 1.4 span tool | feat | G4 |
+| G5 MLflow | 1.0 MLflow | build | Đã làm |
+| G6 tracing lõi | 1.1 phần dùng chung, 1.2 span run và step, 1.3 span llm, 1.4 span tool | feat | Đã làm trước, không cần G4 |
 | G7 eval baseline | 2.1 runner của eval, 2.2 task và grader, 2.3 baseline | feat | G6 |
 | G8 fix từ PR #122 | T1 các lỗi còn trên `main`, T2 research không hỏng run, T5 trạng thái validation, T8 review rỗng không dừng run; một PR, mỗi lỗi một commit, test đỏ vào trước | fix | G2 |
 | G9 tracing đầy đủ | 1.5 event repair | feat | G6 |
@@ -119,10 +119,10 @@ Bảng chống prompt injection (`16-prompt-injection.md`), đổi version khi r
 | 0.1 docs | Thư mục `docs/architecture/agent-harness/`; sửa mục 4 của `docs/architecture/README.md` theo code hiện tại | Đã làm trong đợt này, chờ review |
 | 0.2 import contracts | Mỗi thư viện ngoài chỉ được import ở phần code làm adapter cho nó, viết theo đích của target design: cấm `langgraph` ở mọi package, ngoại lệ `agents.requirements_engineering.graph` và `.routing` cho tới khi có `GraphWalker`; cấm package của provider ngoài `llm.factory` (ngoại lệ `typesafe_sdk` trong `decisions.py`); giới hạn chỗ import `langchain_core`, `fastapi`, `sqlalchemy`, `pydantic_settings`; `domain` và `shared` không import thư viện hạ tầng. Ngoại lệ nằm trong `ignore_imports` và chỉ được giảm | `uv run lint-imports` qua trên code hiện tại. Đã làm ngày 2026-12-18 |
 | 0.3 shared kernel | Bước 1 của `../target-design.md` mục 8: dời `ApiError`, `Page`, `Cursor`, phần chung của `deps` ra `shared/types`; bỏ 31 dòng `ignore_imports` của contract layers | Contract layers không còn ngoại lệ. Đã làm: error ở `shared/types`, phần cần FastAPI (`Page`, `Cursor`, dependency của request, idempotency) ở `platform/http/` |
-| 0.4 test infrastructure | `support/params.py`, `test_layout.py`, luật link theo bảng case, test pending của vòng link trên đường ghi của agent (`09-test-strategy.md` mục 9); sửa các test sai của `10-test-audit.md` mục 3.3, 3.4 và đánh dấu pending | Suite xanh; `pytest -rx` liệt kê các case pending với issue |
+| 0.4 test infrastructure | `support/params.py`, `test_layout.py`, luật link theo bảng case, test pending của vòng link trên đường ghi của agent (`09-test-strategy.md` mục 9); sửa các test sai của `10-test-audit.md` mục 3.3, 3.4 và đánh dấu pending | Suite xanh; `pytest -rx` liệt kê các case pending với issue. Đã có `support/params.py`, `test_layout.py` và bảng case của luật link |
 | 0.5 snapshot của request | Snapshot request gửi model của từng role với dữ liệu mẫu cố định (`15-foundations.md` mục 2); snapshot ghi lại hiện trạng, không khẳng định hiện trạng đúng (nguyên tắc 8) | Mọi role có snapshot; đổi prompt hay context thì snapshot đổi trong cùng PR |
 | 0.6 container DI | `dependency-injector`: `AppContainer`, `RunContainer`, `StepContainer`; luật không đọc setting ngoài container ([foundations](15-foundations.md) mục 3) | Contract import và test layout kiểm tra luật; container kiểm tra graph phụ thuộc khi tạo |
-| 0.7 ADR | Thư mục `docs/adr/` với mẫu `0000-template.md` mà `CONTRIBUTING.md` đã quy định; một file cho mỗi quyết định A1 đến A6 và các quyết định đã chốt | Bảng [target architecture](07-target-architecture.md) mục 16 trỏ tới file ADR |
+| 0.7 ADR | Thư mục `docs/adr/` với mẫu `0000-template.md` mà `CONTRIBUTING.md` đã quy định; một file cho mỗi quyết định A1 đến A6 và các quyết định đã chốt | Bảng [target architecture](07-target-architecture.md) mục 16 trỏ tới file ADR. Đã có thư mục và file mẫu; chưa có file của từng quyết định |
 
 ## 4. Giai đoạn 1: tracing
 
@@ -130,11 +130,11 @@ Thiết kế chi tiết ở [tracing design](05-tracing-design.md).
 
 | PR | Nội dung | Xong khi |
 |---|---|---|
-| 1.0 setup | Service `mlflow` trong `infra/docker-compose.yml` có volume riêng và khởi động trước API và worker; hướng dẫn trong `backend/README.md` | `docker compose up -d --wait mlflow` mở được giao diện MLflow |
-| 1.1 phần dùng chung | `shared/observability/` cấu hình SDK của OTel và có các hàm mở span, ghi event, cắt payload, truyền context qua thread. Settings gồm `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` và `TRACE_PAYLOADS`. API và worker gọi `configure_tracing` khi khởi động. Tracing của LangSmith bị tắt | Test unit qua; luật import chỉ cho `shared/observability` import `opentelemetry`; key giả không có trong payload (TR-9) |
-| 1.2 span run và step | `RunWalker` mở một trace cho mỗi lần thực thi, với `khoai.run_id` và id của thread, và một span cho mỗi bước | Test với `InMemorySpanExporter` (TR-10); một run demo hiện cây span trong MLflow và tìm được theo `khoai.run_id` |
-| 1.3 span llm | Factory của Model access gắn một callback vào model; callback mở một span cho mỗi lần gọi, ghi messages, câu trả lời, usage, chi phí và lỗi. Dòng log từ mức `INFO` trở thành event của span đang mở | TR-1, TR-3, TR-6 qua với `fake_llm` |
-| 1.4 span tool | Span `tool` ở nơi chạy tool của run và trong `run_tool` của assistant: tham số, kết quả, lỗi; truyền context qua `ThreadPoolExecutor` | TR-2 qua |
+| 1.0 setup | Service `mlflow` trong `infra/docker-compose.yml` có volume riêng và khởi động trước API và worker; hướng dẫn trong `backend/README.md` | `docker compose up -d --wait mlflow` mở được giao diện MLflow. Đã làm |
+| 1.1 phần dùng chung | `shared/observability/` cấu hình SDK của OTel và có các hàm mở span, ghi event, cắt payload, truyền context qua thread. Settings gồm `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_HEADERS` và `TRACE_PAYLOADS`. API và worker gọi `configure_tracing` khi khởi động. Tracing của LangSmith bị tắt | Test unit qua; luật import chỉ cho `shared/observability` import `opentelemetry`; key giả không có trong payload (TR-9). Đã làm |
+| 1.2 span run và step | `RunWalker` mở một trace cho mỗi lần thực thi, với `khoai.run_id` và id của thread, và một span cho mỗi bước | Test với `InMemorySpanExporter` (TR-10); một run demo hiện cây span trong MLflow và tìm được theo `khoai.run_id`. Đã làm |
+| 1.3 span llm | Factory của Model access gắn một callback vào model; callback mở một span cho mỗi lần gọi, ghi messages, câu trả lời, usage, chi phí và lỗi. Dòng log từ mức `INFO` trở thành event của span đang mở | TR-1, TR-3, TR-6 qua với `fake_llm`. Đã làm |
+| 1.4 span tool | Span `tool` ở nơi chạy tool của run và trong `run_tool` của assistant: tham số, kết quả, lỗi; truyền context qua `ThreadPoolExecutor` | TR-2 qua. Đã làm |
 | 1.5 ghi log khi sửa output | Các hàm sửa output và fallback của corpus builder chưa ghi log thì ghi một dòng log với `function`, `field`, `before`, `after`; dòng log tự thành event của bước | TR-5 qua: số event khớp số lần sửa trong test |
 
 Sau giai đoạn này, nhóm chạy lại một run demo, đọc trace và cập nhật `02-current-state-gap.md` bằng số liệu thật (số repair, số retry theo role).

@@ -66,6 +66,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
 | `pydantic_settings`, `dotenv` | `settings/` |
 | `pwdlib` | `features/me/hashing.py` |
+| `opentelemetry` | `shared/observability/tracing.py` |
 | `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |
 
 Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The contracts that come with it (not in place yet):
@@ -76,7 +77,6 @@ Target layout ([target design](../docs/architecture/target-design.md)): one pack
 | Shared | `shared` imports no module |
 | LangGraph | Only the execution infrastructure imports `langgraph` |
 | Providers | Only the llm infrastructure imports `langchain_openai`, `langchain_anthropic` |
-| Observability | Only the observability adapters import `opentelemetry`, `mlflow` |
 | DI | Only `infrastructure/di.py` files, the composition roots and the run and step executions import `dependency_injector` |
 | Research | `khoailanggraph` never imports `khoailanggraph_research` |
 
@@ -146,7 +146,7 @@ Take the first line that fits:
 | Container | Lives for | Providers | Examples |
 |---|---|---|---|
 | `AppContainer` | The process | `Singleton`, `Resource` | Engine, checkpoint saver factory, registries, base model client, settings |
-| `RunContainer` | One run | `Factory`, `Singleton`; the run comes in through `providers.Dependency` | Run config, tracer of the run, definition version of the run |
+| `RunContainer` | One run | `Factory`, `Singleton`; the run comes in through `providers.Dependency` | Run config, definition version of the run |
 | `StepContainer` | One step | `Resource` for the session and the transaction | Change set, read snapshot, task brief |
 
 - A class takes its dependencies as constructor arguments typed with interfaces. It does not import `dependency_injector`, read settings or build infrastructure itself.

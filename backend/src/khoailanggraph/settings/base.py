@@ -21,6 +21,7 @@ from khoailanggraph.settings.rate_limits import RateLimitSettings
 from khoailanggraph.settings.research import ResearchSettings
 from khoailanggraph.settings.runs import RunSettings
 from khoailanggraph.settings.storage import StorageSettings
+from khoailanggraph.settings.tracing import TracingSettings
 from khoailanggraph.settings.worker import WorkerSettings
 
 if TYPE_CHECKING:
@@ -41,6 +42,7 @@ class Settings(BaseModel):
     rate_limits: RateLimitSettings = Field(default_factory=RateLimitSettings)
     database: DatabaseSettings = Field(default_factory=DatabaseSettings)
     logging: LoggingSettings = Field(default_factory=LoggingSettings)
+    tracing: TracingSettings = Field(default_factory=TracingSettings)
     llm: LlmSettings = Field(default_factory=LlmSettings)
     research: ResearchSettings = Field(default_factory=ResearchSettings)
     decisions: DecisionSettings = Field(default_factory=DecisionSettings)

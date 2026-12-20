@@ -14,16 +14,20 @@ import structlog
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.features.runs import ASSISTANT_TURN_JOB, RUN_JOB, job_handlers
-from khoailanggraph.llm import configure_models, load_registry
+from khoailanggraph.llm import configure_models, load_registry, turn_off_langsmith
 from khoailanggraph.platform.db import loggable_database_url, make_sync_engine
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.settings import RunExecution, Settings, get_settings
 from khoailanggraph.shared.observability.logging import configure_logging
+from khoailanggraph.shared.observability.tracing import configure_tracing
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine
 
 logger = structlog.get_logger(__name__)
+
+# The name of this process in the traces.
+SERVICE_NAME = "khoai-worker"
 
 
 def build_worker(engine: Engine, settings: Settings) -> Worker:
@@ -50,6 +54,8 @@ def main() -> None:
     """Work until the process is told to stop (SIGTERM or Ctrl+C)."""
     settings = get_settings()
     configure_logging(settings.logging.log_level, settings.logging.log_format)
+    turn_off_langsmith()
+    stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())
     load_registry(settings.llm)  # refuses to start on a models config that is not valid
     configure_models(settings.llm)
     if settings.runs.run_execution != RunExecution.WORKER:
@@ -62,6 +68,7 @@ def main() -> None:
     try:
         worker.run()
     finally:
+        stop_tracing()
         engine.dispose()
 
 
