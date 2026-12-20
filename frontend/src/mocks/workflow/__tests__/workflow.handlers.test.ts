@@ -9,7 +9,7 @@ import { callApi, openPage } from '@/test/msw'
 import { itRejectsRequests } from '@/test/suites'
 
 import type { workflowDefinitionWithEveryParameterType } from '../workflow.fixtures'
-import { assistanceDefinitionFixture } from '../workflow.fixtures'
+import { assistanceDefinitionFixture, workflowRefFixture } from '../workflow.fixtures'
 import { definitionRejectedCases } from './workflow.handlers.data'
 
 // The definition file that the mock copies, read from the root of the repository.
@@ -79,7 +79,10 @@ describe('the workflow handlers', () => {
 
   it('let a version be kept for ever, and the current definition not', async () => {
     const path = apiEndpoints.workflowDefinition.path()
-    const version = await callApi({ method: HttpMethod.Get, path: `${path}?version=2` })
+    const version = await callApi({
+      method: HttpMethod.Get,
+      path: `${path}?version=${String(workflowRefFixture.version)}`,
+    })
     const current = await callApi({ method: HttpMethod.Get, path })
 
     expect(version.headers.get(HttpHeader.CacheControl)).toContain('immutable')

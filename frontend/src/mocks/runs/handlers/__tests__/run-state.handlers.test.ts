@@ -6,6 +6,7 @@ import { getApi } from '@/test/msw'
 import { itRejectsRequests } from '@/test/suites'
 
 import { runIds } from '../../../shared/db'
+import { workflowRefFixture } from '../../../workflow/workflow.fixtures'
 import { runStepFixtures } from '../../fixtures/runs.fixtures'
 import { refusedRunStateCases, stepStateCases } from './run-state.handlers.data'
 
@@ -18,7 +19,7 @@ describe('GET /runs/{run_id}/state', () => {
     expect(body).toMatchObject({
       run_id: runIds.mentorMain3,
       step_id: stepsOfRun3.at(-1)?.id,
-      workflow_version: 2,
+      workflow_version: workflowRefFixture.version,
     })
     expect(body.values).toMatchObject({ current_stage: 'analysis_review', iteration_count: 0 })
   })

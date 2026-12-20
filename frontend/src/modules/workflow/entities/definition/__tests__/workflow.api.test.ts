@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assistanceDefinitionFixture,
   assistanceRefFixture,
+  workflowRefFixture,
 } from '@/mocks/workflow/workflow.fixtures'
 import { itSendsRequests, itThrowsApiErrors } from '@/test/suites'
 
@@ -13,7 +14,7 @@ describe('workflow api', () => {
   it('reads the graph and the names of the definition', async () => {
     const definition = await getWorkflowDefinition()
 
-    expect(definition).toMatchObject({ name: 'requirements_engineering', version: 2 })
+    expect(definition).toMatchObject(workflowRefFixture)
     expect(definition.nodes.map(({ id }) => id)).toContain('checkpoint_analysis')
     expect(definition.stages.find(({ key }) => key === 'analysis_review')?.title).toBe(
       'Reviewing the analysis',

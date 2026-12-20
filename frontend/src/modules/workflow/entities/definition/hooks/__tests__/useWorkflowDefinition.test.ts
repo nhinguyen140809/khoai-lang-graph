@@ -31,7 +31,7 @@ describe('useWorkflowDefinition', () => {
     const { result } = renderHookWithProviders(() => useWorkflowDefinition())
 
     await waitForSuccess(result)
-    expect(result.current.data?.version).toBe(2)
+    expect(result.current.data?.version).toBe(workflowRefFixture.version)
   })
 
   it('loads the definition at a version', async () => {

@@ -3,6 +3,7 @@ import type { Run, RunStep } from '@/modules/run/entities'
 import { itemFixtures } from '../../artifacts/fixtures/artifacts.fixtures'
 import { IdPrefix, isoTime, mockId, projectIds, runIds, threadIds, userId } from '../../shared/db'
 import type { MockRunStatus } from '../../shared/scenario'
+import { workflowRefFixture } from '../../workflow/workflow.fixtures'
 
 // Mock runs and run steps. The third run of the main thread of the mentor platform is the run of
 // the API examples: it retries the second run from its planner step and waits at the analysis
@@ -67,7 +68,7 @@ function run(fields: Partial<Run> & Pick<Run, 'id' | 'thread_id' | 'project_id' 
   return {
     started_by: userId,
     workflow_name: 'requirements_engineering',
-    workflow_version: 2,
+    workflow_version: workflowRefFixture.version,
     status: 'succeeded',
     current_stage: 'done',
     iteration_count: 0,

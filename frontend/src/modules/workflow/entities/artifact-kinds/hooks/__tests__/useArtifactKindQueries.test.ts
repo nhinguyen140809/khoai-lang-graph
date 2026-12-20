@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
+import { workflowRefFixture } from '@/mocks/workflow/workflow.fixtures'
 import { renderHookWithProviders } from '@/test/render'
 import { waitForSuccess } from '@/test/steps'
 
@@ -14,9 +15,9 @@ describe('useArtifactKinds', () => {
   })
 
   it('loads the kinds of a workflow version', async () => {
-    const { result } = renderHookWithProviders(() => useArtifactKinds(2))
+    const { result } = renderHookWithProviders(() => useArtifactKinds(workflowRefFixture.version))
 
     await waitForSuccess(result)
-    expect(result.current.data?.workflow_version).toBe(2)
+    expect(result.current.data?.workflow_version).toBe(workflowRefFixture.version)
   })
 })

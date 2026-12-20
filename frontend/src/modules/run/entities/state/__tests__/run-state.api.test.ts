@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { runStepFixtures } from '@/mocks/runs/fixtures/runs.fixtures'
 import { runIds } from '@/mocks/shared/db'
+import { workflowRefFixture } from '@/mocks/workflow/workflow.fixtures'
 import { itSendsRequests } from '@/test/suites'
 
 import { getCurrentRunState, getRunStateAfterStep } from '../run-state.api'
@@ -11,7 +12,10 @@ describe('getCurrentRunState', () => {
   it('reads the state of a run now, at the stage where it waits', async () => {
     const state = await getCurrentRunState(runIds.mentorMain3)
 
-    expect(state).toMatchObject({ run_id: runIds.mentorMain3, workflow_version: 2 })
+    expect(state).toMatchObject({
+      run_id: runIds.mentorMain3,
+      workflow_version: workflowRefFixture.version,
+    })
     expect(state.values).toMatchObject({ current_stage: 'analysis_review', status: 'interrupted' })
   })
 
