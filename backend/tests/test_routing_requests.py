@@ -3,10 +3,7 @@ the measuring script judges an answer as the request says. No model is called.""
 
 from __future__ import annotations
 
-import sys
 from collections import Counter
-from importlib.util import module_from_spec, spec_from_file_location
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any, get_args
 
@@ -14,25 +11,14 @@ import pytest
 
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.agents.requirements_engineering.outputs import ROUTER_TARGETS
+from support.scripts import load_script
 
-BACKEND = Path(__file__).parent.parent
 STEPS = set(get_args(ROUTER_TARGETS))
 # The tests give the answer themselves, so no model is asked.
 NO_MODEL = None
 
 
-def _script() -> Any:
-    name = "measure_routing"
-    spec = spec_from_file_location(name, BACKEND / "scripts" / f"{name}.py")
-    assert spec is not None
-    assert spec.loader is not None
-    module = module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    return module
-
-
-script = _script()
+script = load_script("measure_routing")
 PROJECTS, REQUESTS = script.read_requests()
 each_request = pytest.mark.parametrize("request_", REQUESTS, ids=lambda request: request.key)
 

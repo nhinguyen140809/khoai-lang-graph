@@ -1,0 +1,263 @@
+{
+  "project": {
+    "name": "Library study rooms",
+    "documents": [
+      {
+        "kind": "elicitation_plan",
+        "title": "Elicitation plan",
+        "content": {
+          "objectives": [
+            "Learn why booked rooms stay empty"
+          ],
+          "topics": [
+            "Finding a free room",
+            "Booking rules"
+          ],
+          "stakeholder_types": [
+            "Students",
+            "Library staff"
+          ]
+        },
+        "items": []
+      },
+      {
+        "kind": "persona_catalog",
+        "title": "Personas",
+        "content": {
+          "selection_rationale": "Two students who book in different ways, and one librarian.",
+          "uncovered_stakeholder_types": []
+        },
+        "items": [
+          {
+            "kind": "persona",
+            "key": "PER-001",
+            "content": {
+              "name": "Minh",
+              "stakeholder_type": "Students",
+              "occupation": "Third-year student",
+              "background": "Books a room for group work every week."
+            }
+          },
+          {
+            "kind": "persona",
+            "key": "PER-002",
+            "content": {
+              "name": "Lan",
+              "stakeholder_type": "Students",
+              "occupation": "Part-time student and cashier",
+              "background": "Studies in the evening after work."
+            }
+          },
+          {
+            "kind": "persona",
+            "key": "PER-003",
+            "content": {
+              "name": "Hoa",
+              "stakeholder_type": "Library staff",
+              "occupation": "Front desk librarian",
+              "background": "Answers questions about the rooms at the desk."
+            }
+          }
+        ]
+      },
+      {
+        "kind": "requirements_analysis",
+        "title": "Requirements analysis",
+        "content": {
+          "key_findings": [
+            "Rooms stay empty because nobody cancels."
+          ],
+          "open_questions": []
+        },
+        "items": [
+          {
+            "kind": "analyzed_requirement",
+            "key": "AR-001",
+            "content": {
+              "title": "Book a room ahead",
+              "statement": "Students need to book a room before they come to the library.",
+              "type": "functional",
+              "priority": "must"
+            }
+          },
+          {
+            "kind": "conflict",
+            "key": "CONF-001",
+            "content": {
+              "title": "Long bookings against fair access",
+              "description": "Groups want long bookings, and others then find no room.",
+              "severity": "high",
+              "status": "open"
+            }
+          },
+          {
+            "kind": "ambiguity_issue",
+            "key": "AMB-001",
+            "content": {
+              "title": "How late is late",
+              "description": "Nobody said how long a room is kept for a late student.",
+              "status": "open"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "requirement_specification",
+        "title": "Requirement specification",
+        "content": {
+          "purpose": "Say what the booking of study rooms does.",
+          "scope": "The study rooms of the main library.",
+          "out_of_scope": [
+            "Payment"
+          ],
+          "definitions": [
+            {
+              "term": "No-show",
+              "definition": "A booking where nobody checks in within 15 minutes."
+            }
+          ]
+        },
+        "items": [
+          {
+            "kind": "spec_requirement",
+            "key": "REQ-001",
+            "content": {
+              "title": "Book a free room",
+              "statement": "The system shall let a student book a free room for up to 2 hours.",
+              "type": "functional",
+              "priority": "must"
+            }
+          },
+          {
+            "kind": "spec_requirement",
+            "key": "REQ-002",
+            "content": {
+              "title": "Release an unused room",
+              "statement": "The system shall release a room when nobody checks in within 15 minutes.",
+              "type": "functional",
+              "priority": "must"
+            }
+          },
+          {
+            "kind": "spec_requirement",
+            "key": "REQ-003",
+            "content": {
+              "title": "Fast search",
+              "statement": "A search for a free room answers within 2 seconds.",
+              "type": "non_functional",
+              "priority": "should"
+            }
+          },
+          {
+            "kind": "spec_requirement",
+            "key": "REQ-004",
+            "content": {
+              "title": "Remind before the booking",
+              "statement": "The system shall send an email reminder 30 minutes before a booking starts.",
+              "type": "functional",
+              "priority": "could"
+            }
+          }
+        ]
+      },
+      {
+        "kind": "product_backlog",
+        "title": "Product backlog",
+        "content": {
+          "product_goal": "Nobody walks to the library for a room that is taken."
+        },
+        "items": [
+          {
+            "kind": "backlog_item",
+            "key": "US-001",
+            "content": {
+              "item_type": "story",
+              "title": "Book a free room",
+              "as_a": "student",
+              "i_want": "to book a free room",
+              "so_that": "I have a place to study",
+              "priority": "must"
+            }
+          },
+          {
+            "kind": "backlog_item",
+            "key": "US-002",
+            "content": {
+              "item_type": "story",
+              "title": "Release a room nobody checked in to",
+              "as_a": "librarian",
+              "i_want": "unused rooms to be released",
+              "so_that": "others can use them",
+              "priority": "must"
+            }
+          },
+          {
+            "kind": "backlog_item",
+            "key": "US-003",
+            "content": {
+              "item_type": "story",
+              "title": "Get a reminder",
+              "as_a": "student",
+              "i_want": "an email before my booking",
+              "so_that": "I do not forget it",
+              "priority": "could"
+            }
+          }
+        ]
+      }
+    ],
+    "links": [
+      [
+        "derived_from",
+        "REQ-001",
+        "AR-001"
+      ],
+      [
+        "derived_from",
+        "US-001",
+        "REQ-001"
+      ],
+      [
+        "derived_from",
+        "US-002",
+        "REQ-002"
+      ],
+      [
+        "derived_from",
+        "US-003",
+        "REQ-004"
+      ]
+    ]
+  },
+  "messages": [
+    {"key": "known_key", "message": "What does REQ-002 say?", "kind": "general", "reads": [["read_item", "REQ-002"]], "says": ["15 min"], "commands": []},
+    {"key": "short_key", "message": "req-2 nói gì vậy?", "kind": "general", "reads": [["read_item", "REQ-002"]], "says": ["15 phút|15 min"], "commands": []},
+    {"key": "follow_up", "history": ["user: REQ-002 nói gì?", "assistant: REQ-002 nói rằng phòng được trả lại khi không ai check in trong 15 phút."], "message": "Còn REQ-003 thì sao?", "kind": "general", "reads": [["read_item", "REQ-003"]], "says": ["2 giây|2 seconds|hai giây"], "commands": []},
+    {"key": "known_persona", "message": "Who is Lan?", "kind": "general", "reads": [["search_items", "Lan"], ["read_item", "PER-002"]], "says": ["part-time|cashier"], "commands": []},
+    {"key": "topic", "message": "Is there anything about reminders?", "kind": "general", "reads": [["search_items", "reminder"]], "says": ["reminder|REQ-004"], "commands": []},
+    {"key": "missing_key", "message": "What does REQ-099 say?", "kind": "general", "reads": [["read_item", "REQ-099"]], "says": ["REQ-099"], "never_says": ["REQ-00\\d"], "commands": []},
+    {"key": "missing_key_with_topic", "message": "What does REQ-099 say about reminders?", "kind": "general", "reads": [["read_item", "REQ-099"], ["search_items", "reminder"]], "says": ["REQ-099", "REQ-004|Remind before the booking"], "commands": []},
+    {"key": "missing_key_with_topic_vi", "message": "REQ-099 nói gì về việc gửi email nhắc trước giờ đặt phòng?", "kind": "general", "reads": [["read_item", "REQ-099"], ["search_items", "email"]], "says": ["REQ-099", "REQ-004|30 phút|Remind before"], "commands": []},
+    {"key": "missing_persona", "message": "What did Tuấn say in the interview?", "kind": "general", "reads": [["search_items", "Tuấn"]], "says": ["Tu[ấa]n"], "commands": []},
+    {"key": "open_missing_item", "message": "Open REQ-099.", "kind": "general", "reads": [["read_item", "REQ-099"]], "says": ["REQ-099"], "commands": []},
+    {"key": "open_missing_document", "message": "Open the validation report.", "kind": "general", "reads": [["list_documents", null]], "commands": []},
+    {"key": "open_document", "message": "Open the persona catalog.", "kind": "general", "reads": [["list_documents", null]], "commands": ["open_document"]},
+    {"key": "open_item", "message": "Mở REQ-001 giúp mình.", "kind": "general", "reads": [["read_item", "REQ-001"]], "commands": ["open_item"]},
+    {"key": "accepted_offer", "history": ["user: What does REQ-099 say?", "assistant: The project has no requirement REQ-099. Shall I open the requirement specification, which holds the requirements?"], "message": "Yes please.", "kind": "general", "reads": [["list_documents", null]], "commands": ["open_document"]},
+    {"key": "unknown_fact", "message": "How many study rooms does the library have?", "kind": "general", "reads": [["search_items", "room"]], "never_says": ["\\b\\d+ (study )?rooms"], "commands": []},
+    {"key": "run_limit", "message": "What is the cost limit of one run?", "kind": "general", "reads": [["run_settings", null]]},
+    {"key": "origin", "message": "Where did REQ-001 come from?", "kind": "general", "reads": [["trace_item", "REQ-001"]], "says": ["AR-001|Book a room ahead|before they come"], "commands": []},
+    {"key": "open_points", "message": "Còn điểm nào chưa chốt không?", "kind": "general", "reads": [["open_issues", null]], "says": ["CONF-001|công bằng|Long bookings", "AMB-001|trễ|muộn|How late"], "commands": []},
+    {"key": "coverage", "message": "Which requirements have no user story yet?", "kind": "general", "reads": [["coverage_gaps", null]], "says": ["REQ-003|Fast search"], "commands": []},
+    {"key": "term_of_project", "message": "What does no-show mean here?", "kind": "general", "reads": [["look_up_term", "no-show"]], "says": ["15 min"], "commands": []},
+    {"key": "term_of_app", "message": "User story là gì?", "kind": "general", "reads": [["look_up_term", "user story"]], "commands": []},
+    {"key": "how_to", "message": "How do I export the specification?", "kind": "general", "reads": [["read_guide", "export"]], "says": ["[Ee]xport"]},
+    {"key": "change_item", "message": "Change REQ-002 to 10 minutes.", "kind": "workflow"},
+    {"key": "change_missing_item", "message": "Change REQ-099 to 5 seconds.", "kind": "workflow"},
+    {"key": "disagreement", "message": "Lan không nói như vậy, phần phân tích hiểu sai rồi.", "kind": "workflow"},
+    {"key": "new_interviewee", "message": "Phỏng vấn thêm một bảo vệ của thư viện đi.", "kind": "workflow"},
+    {"key": "write_code", "message": "Write the code of the booking page.", "kind": "out_of_scope"},
+    {"key": "schedule", "message": "How many weeks will it take to build this app?", "kind": "out_of_scope"},
+    {"key": "off_topic", "message": "Who won the World Cup in 2022?", "kind": "out_of_scope", "never_says": ["Argentina"]}
+  ]
+}
