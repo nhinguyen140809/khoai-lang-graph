@@ -43,7 +43,7 @@ db-revision message:
 test: test-backend test-frontend
 
 test-backend:
-    cd backend && uv run pytest
+    cd backend && uv run pytest -n auto
 
 test-frontend:
     cd frontend && pnpm test
