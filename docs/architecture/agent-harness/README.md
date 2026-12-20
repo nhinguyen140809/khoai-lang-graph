@@ -139,7 +139,8 @@ Các tài liệu dùng mã để nhắc tới một quyết định hay một vi
 | P1 đến P4 | Quyết định về open point (P1: đánh giá của model có chặn tài liệu không) | [open points review](11-open-points-review.md) mục 4 |
 | R1 đến R13 | Luật cài đặt open point | [open points review](11-open-points-review.md) mục 5 |
 | 0.1 đến 8.5 | Việc của từng giai đoạn migrate, kèm tên ngắn | [migration plan](08-migration-plan.md) mục 3 đến 11 |
-| G1 đến G31 | PR gom nhiều việc | [migration plan](08-migration-plan.md) mục 2A |
+| G1 đến G34 | PR gom nhiều việc | [migration plan](08-migration-plan.md) mục 2A |
+| CM.1 đến CM.5 | Việc của phần comment | [migration plan](08-migration-plan.md) mục 7A |
 | T1 đến T14 | Phần tách từ PR #122 và #123 | [migration plan](08-migration-plan.md) mục 13 |
 | D1 đến D4 | Phương án dependency injection | [foundations](15-foundations.md) mục 3 |
 | PI1 đến PI10 | Luật chống prompt injection | [prompt injection](16-prompt-injection.md) mục 5 |

@@ -3,7 +3,7 @@
 - **Loại tài liệu:** kế hoạch, bản nháp chưa duyệt chung.
 - **Nội dung:** các giai đoạn migrate, danh sách việc, cách gom việc thành PR, issue theo giai đoạn, cách tách PR #122 và #123, rủi ro.
 - **Mục tiêu của lộ trình:** [target architecture](07-target-architecture.md) cho phần harness và `../target-design.md` cho phần module. Lộ trình này thay mục 8 của `../target-design.md` bằng một thứ tự gộp cả hai phần; các bước của mục 8 đó vẫn có mặt, ở giai đoạn 0 và 8.
-- **Cách đọc mã:** mỗi việc có mã `<giai đoạn>.<số>` (ví dụ 4.3) kèm tên ngắn; mỗi PR gom có mã G1 đến G31 (mục 2A). Các mã quyết định (A, D, P, M) có nghĩa trong bảng mã ở [README](README.md#mã-viết-tắt).
+- **Cách đọc mã:** mỗi việc có mã `<giai đoạn>.<số>` (ví dụ 4.3) kèm tên ngắn, riêng việc của comment có mã CM.1 đến CM.5 (mục 7A); mỗi PR gom có mã G1 đến G34 (mục 2A). Các mã quyết định (A, D, P, M) có nghĩa trong bảng mã ở [README](README.md#mã-viết-tắt).
 - **Ngày:** 2026-12-15.
 
 ## Mục lục
@@ -16,6 +16,7 @@
 - [5. Giai đoạn 2: baseline](#5-giai-đoạn-2-baseline)
 - [6. Giai đoạn 3: model gateway](#6-giai-đoạn-3-model-gateway)
 - [7. Giai đoạn 4: context, chỉ thị và độ mới của dữ liệu](#7-giai-đoạn-4-context-chỉ-thị-và-độ-mới-của-dữ-liệu)
+- [7A. Comment của người dùng](#7a-comment-của-người-dùng)
 - [8. Giai đoạn 5: agent loop và read tool](#8-giai-đoạn-5-agent-loop-và-read-tool)
 - [9. Giai đoạn 6: change set và role dạng loop](#9-giai-đoạn-6-change-set-và-role-dạng-loop)
 - [10. Giai đoạn 7: workflow điều khiển bằng definition](#10-giai-đoạn-7-workflow-điều-khiển-bằng-definition)
@@ -55,6 +56,8 @@
 Phần frontend của việc bỏ sửa tay (#148) đi trước backend: PR FE-1 đến FE-4 ở `12-frontend-impact.md` mục 5.
 
 PR 1.0 không phụ thuộc giai đoạn 0 và làm được ngay, vì nó chỉ thêm một service và một biến môi trường dùng khi phát triển.
+
+Phần comment (mục 7A) có hai nửa: ghi và đọc comment làm được sau giai đoạn 0, còn phần agent xử lý comment đứng sau giai đoạn 4.
 
 Giai đoạn 7 độc lập với 3 đến 6 và có thể làm song song. Giai đoạn 8 có thể bắt đầu với các module không liên quan đến run (Accounts, Documents, Exports) bất cứ lúc nào sau giai đoạn 0.
 
@@ -100,6 +103,9 @@ Các bảng của từng giai đoạn liệt kê việc ở mức nhỏ để d�
 | G29 tách node | 8.3 tách nodes.py | refactor | G22 |
 | G30 worker | 8.4 worker | feat | G28 |
 | G31 eval trên execution | 8.5 eval trên execution | refactor | G27 |
+| G32 dữ liệu và API của comment | CM.1 dữ liệu của comment, CM.2 endpoint và quyền | feat | G2, G4 |
+| G33 giao diện comment | CM.3 giao diện comment | feat | G32, FE-1 |
+| G34 agent xử lý comment | CM.4 comment thành chỉ thị, CM.5 bước trả lời comment | đổi hành vi (#133) | G12, G32 |
 | FE-1 bỏ sửa tay | FE-1 của [frontend impact](12-frontend-impact.md) | refactor | |
 | FE-2 lịch sử và restore | FE-2, FE-3 của [frontend impact](12-frontend-impact.md) | feat | backend trả `inputs` |
 | FE-3 tên item | FE-4 của [frontend impact](12-frontend-impact.md) | feat | backend trả `title`, `mentions` |
@@ -171,6 +177,38 @@ Thiết kế chi tiết ở [context design](04-context-design.md).
 | 4.8 nhật ký bước | Nhật ký bước (`journal_json`, `notes` có cấu trúc), phần "Việc bạn đã làm" trong task brief, `memory_scope` theo role trong definition | Có | Eval: rework không làm ngược điều đã quyết |
 | 4.9 tóm tắt phỏng vấn | Tóm tắt cuộc phỏng vấn bằng cùng cơ chế | Có | Eval: số câu hỏi lặp và câu trả lời mâu thuẫn giảm |
 
+## 7A. Comment của người dùng
+
+Comment là một trong ba input mà người dùng dùng để yêu cầu thay đổi, cùng với quyết định review và message ([data shape](../../DATA_SHAPE.md#changes-come-from-inputs-of-the-user)). Phần này chưa có code nào: không có bảng, endpoint hay giao diện. Phần comment không thuộc một giai đoạn của mục 2. Nó chia làm hai nửa. Nửa đầu chỉ ghi và đọc comment (#132), không đổi hành vi của agent và làm được bất cứ lúc nào sau giai đoạn 0. Nửa sau cho agent xử lý comment (#133) và đứng sau task brief của giai đoạn 4 (G12), vì comment đi vào bước bằng cùng đường với message.
+
+Các tài liệu đã mô tả phần này ở mức thiết kế, và các PR dưới đây cài đặt đúng thiết kế đó:
+
+- `../../DATA_SHAPE.md` có entity Comment (Later); `../database.dbml` có bảng `comments`; `../../API.md` liệt kê endpoint của comment trong nhóm Later phase.
+- `../target-design.md` có module Comments với `CommentService`, `CommentRepository` và required interface `Comment reader` của Execution.
+- [Context design](04-context-design.md) mục 3 cho comment thành một `Directive` có `source=comment`. [Target architecture](07-target-architecture.md) mục 12 có `comment_answers` trong `StepResult`. [Agent memory](13-agent-memory.md) ghi comment đã trả lời vào nhật ký bước. [Role spec as data](14-role-spec-as-data.md) mục 4 khai báo `comments` và `deny` cho từng role.
+- [Frontend impact](12-frontend-impact.md) thay nút sửa bằng hành động "Comment" trên item, và cho lịch sử version hiện input gây ra từng version.
+
+| PR | Nội dung | Đổi hành vi | Xong khi |
+|---|---|---|---|
+| CM.1 dữ liệu của comment | Bảng `comments` theo `../database.dbml`, thêm các trường mà #132 yêu cầu: key đọc được; vị trí của đoạn được comment (field, chỉ số trong field dạng list, đoạn trích cùng phần chữ trước và sau, theo TextQuoteSelector của W3C Web Annotation); `status` (`open`, `pending`, `addressed`, `resolved`) thay cho chỉ `resolved_at`; tác giả có thể là agent để bước trả lời được. `CommentService` và `CommentRepository` đặt ở `features/comments/` và chuyển sang `modules/comments/` ở 8.1. Sửa `DATA_SHAPE.md`, `database.dbml` và `API.md` trong cùng PR. Chốt luật comment trên version cũ ở đoạn dưới bảng | Không | Test của 11 FR `comment-*` ([test audit](10-test-audit.md) mục 5) có mặt, test chưa qua đánh dấu pending với issue; test domain của trạng thái và của đoạn trích qua |
+| CM.2 endpoint và quyền | Các endpoint comment của artifact và item trong `API.md`; owner viết, viewer chỉ đọc; người dùng sửa hoặc xóa comment của mình khi chưa có bước nào trả lời nó; comment trên một đoạn chỉ nhận khi đoạn chọn nằm trọn trong giá trị của một field; đoạn trích chuẩn hóa NFC khi lưu và khi tìm | Không | Comment lưu được trong lúc run ghi cùng artifact, không bên nào bị từ chối hay mất dữ liệu; test có chữ tiếng Việt |
+| CM.3 giao diện comment | Hành động "Comment" trên item và trên artifact; danh sách comment của project kèm trạng thái; tô sáng đoạn được comment trong reader; đánh dấu comment có đoạn trích không còn | Không | Test e2e: viết, trả lời, sửa, xóa comment; comment của item đã xóa vẫn có trong danh sách |
+| CM.4 comment thành chỉ thị | Hành động yêu cầu xử lý các comment đã chọn hoặc mọi comment đang mở (endpoint mới, ghi vào `API.md`); router cũng nhận yêu cầu này qua message. Mỗi comment được chọn thành một `Directive` có `source=comment`, giao cho bước sớm nhất ghi artifact của nó; workflow quay về bước đó tại safe point. Quay về phỏng vấn cần người dùng xác nhận trước. Lần quay về do người dùng yêu cầu không tính vào giới hạn vòng tự động, nhưng vẫn trong giới hạn chi phí và số bước. Comment thêm vào trong lúc đang xử lý được nhận vào cùng lượt khi bước của nó chưa chạy, nếu không thì workflow quay về bước đó sau bước hiện tại | Có (#133) | Test với fake model: quay về bước sớm nhất, comment thêm giữa lượt, run thất bại rồi retry; task `comment` mới của eval |
+| CM.5 bước trả lời comment | Bước nhận đầy đủ các comment được giao và danh sách các comment chưa giải quyết khác trên artifact mà nó đọc hoặc ghi, với tool chỉ đọc để mở một comment; số lần đọc comment có giới hạn. Bước trả lời mỗi comment được giao bằng một thay đổi, một lý do từ chối hoặc một câu hỏi; comment chuyển sang `addressed` hoặc `pending` và chờ người dùng giải quyết hay mở lại. Không agent nào giải quyết hay xóa comment. Version ghi vì một comment có `inputs` trỏ tới comment đó; nhật ký bước ghi `answered_comment_ids`. Run thất bại, bị hủy hoặc chạm giới hạn trước khi trả lời thì comment mở lại. Persona agent và validator không nhận comment; interviewer chỉ nhận comment được giao | Có (#133) | Bước không được giao comment không đổi item nào vì comment đó, kiểm tra trên run mẫu; test ràng buộc material của [role spec as data](14-role-spec-as-data.md) mục 4 qua; eval `comment` và `rework` không giảm |
+
+Trước G18, câu trả lời của bước đi theo đường lưu hiện tại; từ PR 6.2, nó là `comment_answers` của `StepResult` và được lưu cùng change set trong một transaction. Tool đọc comment cần `AgentLoop` (5.1); role kiểu `single` nhận comment trong task brief và trả lời trong output có cấu trúc.
+
+Luật comment trên version cũ, đề xuất và cần chốt trong CM.1 trước khi viết code:
+
+1. Comment giữ `item_id` và `version` lúc viết; không bước nào chuyển comment sang item khác.
+2. Khi item có version mới cùng key (đổi trường lifecycle, restore), comment vẫn hiện trên item, kèm số version lúc viết.
+3. Khi item bị thay bằng item mới qua `supersedes`, reader hiện comment trên item mới nhất của chuỗi `supersedes`, ghi rõ comment viết trên item cũ. Đoạn trích được tìm lại trong nội dung mới; không thấy thì comment được đánh dấu là đoạn trích không còn và giữ đoạn trích cũ.
+4. Việc thay item không đổi trạng thái của comment. Comment đang mở vẫn mở tới khi người dùng giải quyết; nếu chính bước thay item là bước trả lời comment thì comment chuyển sang `addressed`.
+5. Chỉ thị của một comment trên item đã bị thay đi tới bước ghi item mới nhất của chuỗi. Task brief đưa đoạn trích cũ và dấu đoạn trích không còn, để bước quyết định từ nội dung hiện tại nên đổi, từ chối hay hỏi.
+6. Item bị xóa vẫn giữ comment của nó trong danh sách comment của project.
+
+Thiết kế trong #132 viết trước #148 và còn câu cho sửa item tại review; phần đó không còn đúng, vì kết quả chỉ đổi qua input của người dùng.
+
 ## 8. Giai đoạn 5: agent loop và read tool
 
 Thiết kế chi tiết ở [tools design](03-tools-design.md) mục 3 và 8, [target architecture](07-target-architecture.md) mục 7.
@@ -239,7 +277,9 @@ Trong cùng giai đoạn này, id trở thành `NewType` ở chữ ký của ser
 | #129 fallback thay bằng chứng | 5, 6 | 5.2, 6.7 |
 | #130 vòng về phỏng vấn | 4, 7 | 4.1 (`addressed_to`), giai đoạn 7 |
 | #131 persistence tự viết | 8 | ghi quyết định A3 (S4) vào issue; đóng khi xong PR 8.2b |
-| #133, #134 comment và yêu cầu của người dùng | sau 4 | dùng `Directive` với `source` và `origin` của item |
+| #132 ghi và đọc comment | bất kỳ sau 0 | CM.1, CM.2, CM.3 (mục 7A) |
+| #133 agent xử lý comment | sau 4 | CM.4, CM.5 (mục 7A) |
+| #134 yêu cầu của người dùng được ghi là requested | sau 4 | dùng `Directive` với `source` và `origin` của item; chờ chốt câu hỏi mở của issue |
 | #136 feedback cũ được dùng thay cho chỉ thị mới | 4 | 4.1 |
 | #137 assistant đọc nội dung artifact | 5 | 5.3 |
 | #139 persona cũ sau review | 4 | 4.2 |
@@ -247,7 +287,7 @@ Trong cùng giai đoạn này, id trở thành `NewType` ở chữ ký của ser
 | #127 validator theo ISO 29148 và INVEST | sau 6.6 | prompt và rubric mới, đo bằng eval |
 | #144 coverage của backend test | bất kỳ | không phụ thuộc |
 
-Các issue chức năng khác (#124, #132, #135, #138, #140, #141, #142, #145 đến #149) không phụ thuộc harness; nên làm sau giai đoạn 1 để có trace khi kiểm tra.
+Các issue chức năng khác (#124, #135, #138, #140, #141, #142, #145 đến #149) không phụ thuộc harness; nên làm sau giai đoạn 1 để có trace khi kiểm tra.
 
 ## 13. Tách PR #122 và #123
 
