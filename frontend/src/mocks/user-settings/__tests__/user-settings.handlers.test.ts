@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { apiEndpoints } from '@/shared/api/endpoints'
 import { HttpStatus } from '@/shared/api/http'
-import { fetchApi, getApi, openPage, putApi } from '@/test/msw'
+import { fetchApi, getApi, openPage, patchApi } from '@/test/msw'
 import { itRejectsRequests } from '@/test/suites'
 
 import { userSettingsFixture } from '../user-settings.fixtures'
@@ -26,9 +26,9 @@ describe('GET /me/settings', () => {
   })
 })
 
-describe('PUT /me/settings', () => {
+describe('PATCH /me/settings', () => {
   it('saves the fields given, keeps the others, and GET then reads them', async () => {
-    const saved = await putApi(path, { theme: 'light' })
+    const saved = await patchApi(path, { theme: 'light' })
 
     expect(saved).toMatchObject({
       status: HttpStatus.Ok,

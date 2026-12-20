@@ -6,8 +6,8 @@ import { changedSettings, refusedSettings } from './settings-backend.data'
 
 type Settings = Record<string, unknown>
 
-/** The fields of the settings that a put replaces: the ones the API fills in are left out. */
-function replaceable(settings: Settings): Settings {
+/** The fields of the settings that the user can change: the ones the API fills in are left out. */
+function changeable(settings: Settings): Settings {
   return Object.fromEntries(
     Object.entries(settings).filter(
       ([field]) => !['user_id', 'created_at', 'updated_at'].includes(field),
@@ -15,28 +15,21 @@ function replaceable(settings: Settings): Settings {
   )
 }
 
-test('keeps the settings that the user put and gives them back', async ({ client }) => {
+test('keeps the settings that the user changed and gives them back', async ({ client }) => {
   const before = expectOk(await client.get<Settings>('/me/settings'))
   try {
-    expectOk(await client.put<Settings>('/me/settings', changedSettings))
+    expectOk(await client.patch<Settings>('/me/settings', changedSettings))
 
     const after = expectOk(await client.get<Settings>('/me/settings'))
     expect(after).toMatchObject(changedSettings)
   } finally {
-    expectOk(await client.put<Settings>('/me/settings', replaceable(before)))
+    expectOk(await client.patch<Settings>('/me/settings', changeable(before)))
   }
 })
 
 for (const { name, change, field } of refusedSettings) {
   test(`refuses ${name}`, async ({ client }) => {
-    const before = expectOk(await client.get<Settings>('/me/settings'))
-
-    expectProblem(
-      await client.put('/me/settings', { ...replaceable(before), ...change }),
-      422,
-      'validation_failed',
-      field,
-    )
+    expectProblem(await client.patch('/me/settings', change), 422, 'validation_failed', field)
   })
 }
 

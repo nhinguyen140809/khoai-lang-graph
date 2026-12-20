@@ -17,7 +17,7 @@ from khoailanggraph.features.me import hashing, messages, schemas
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
-from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
@@ -185,24 +185,6 @@ def settings_view(row: UserSettingsRow) -> schemas.UserSettings:
 async def load_settings(session: AsyncSession, user_id: str) -> UserSettingsRow:
     """The settings row for GET (created on first read)."""
     return await _settings_row(session, user_id)
-
-
-async def replace_settings(
-    session: AsyncSession,
-    user_id: str,
-    body: schemas.UserSettingsBody,
-) -> UserSettingsRow:
-    """PUT /me/settings: replace exactly the six client fields (§5)."""
-    row = await _settings_row(session, user_id)
-    row.theme = body.theme
-    row.ui_language = body.ui_language
-    row.default_output_language = body.default_output_language
-    row.default_run_config_json = json_bytes(body.default_run_config.model_dump(mode="json"))
-    row.notify_on_interrupt = body.notify_on_interrupt
-    row.notify_on_run_finished = body.notify_on_run_finished
-    row.updated_at = utcnow()
-    await session.flush()
-    return row
 
 
 async def patch_me(

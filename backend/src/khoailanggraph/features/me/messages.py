@@ -8,3 +8,4 @@ PASSWORD_UNCHANGED = "Use a password that differs from the current one."  # noqa
 SIGN_IN_FAILED = "The email or the password is wrong."
 EMAIL_TAKEN = "An account with this email exists."
 PASSWORD_TOO_SHORT = "Use at least {length} characters."  # noqa: S105 - the words of an error
+SETTING_IS_NULL = "Give a value, or leave the field out."

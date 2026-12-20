@@ -1,4 +1,4 @@
-/** A body of PUT /me/settings that the mock accepts. */
+/** A body of PATCH /me/settings that the mock accepts. */
 export const acceptedSettingsBodies = [
   { name: 'an empty body', body: {} },
   {
@@ -19,7 +19,7 @@ export const acceptedSettingsBodies = [
   },
 ]
 
-/** A body of PUT /me/settings that the mock refuses, and the problems of its fields. */
+/** A body of PATCH /me/settings that the mock refuses, and the problems of its fields. */
 export const refusedSettingsBodies = [
   {
     name: 'a theme out of the list',

@@ -5,12 +5,12 @@ import { HttpMethod, HttpStatus } from '@/shared/api/http'
 import { serverErrorOn } from '@/test/msw'
 import type { SentRequestCase } from '@/test/suites'
 
-import { getUserSettings, replaceUserSettings } from '../user-settings.api'
-import type { ReplaceUserSettingsBody } from '../user-settings.types'
+import { getUserSettings, updateUserSettings } from '../user-settings.api'
+import type { UpdateUserSettingsBody } from '../user-settings.types'
 
 const path = apiEndpoints.userSettings.path()
 
-export const replaceBody: ReplaceUserSettingsBody = { theme: 'light' }
+export const updateBody: UpdateUserSettingsBody = { theme: 'light' }
 
 /** A call of the settings API, and the request it sends. */
 export const sentRequestCases = [
@@ -21,8 +21,8 @@ export const sentRequestCases = [
   },
   {
     name: 'saves the settings with the body',
-    call: () => replaceUserSettings(replaceBody),
-    request: { method: 'PUT', path, body: replaceBody },
+    call: () => updateUserSettings(updateBody),
+    request: { method: 'PATCH', path, body: updateBody },
   },
 ] satisfies SentRequestCase[]
 
@@ -40,8 +40,8 @@ export const apiErrorCases = [
   },
   {
     name: 'a failed save of the settings',
-    refuse: () => serverErrorOn(HttpMethod.Put, path),
-    call: () => replaceUserSettings(replaceBody),
+    refuse: () => serverErrorOn(HttpMethod.Patch, path),
+    call: () => updateUserSettings(updateBody),
     error: {
       status: HttpStatus.InternalServerError,
       code: null,
@@ -51,7 +51,7 @@ export const apiErrorCases = [
   {
     name: 'a theme that the API refuses',
     refuse: () =>
-      http.put(apiEndpoints.userSettings.pattern, () =>
+      http.patch(apiEndpoints.userSettings.pattern, () =>
         HttpResponse.json(
           {
             status: HttpStatus.UnprocessableContent,
@@ -61,7 +61,7 @@ export const apiErrorCases = [
           { status: HttpStatus.UnprocessableContent },
         ),
       ),
-    call: () => replaceUserSettings(replaceBody),
+    call: () => updateUserSettings(updateBody),
     error: {
       status: HttpStatus.UnprocessableContent,
       code: 'validation_failed',
