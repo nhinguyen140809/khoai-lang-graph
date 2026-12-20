@@ -183,26 +183,6 @@ async def load_settings(session: AsyncSession, user_id: str) -> UserSettingsRow:
     return await _settings_row(session, user_id)
 
 
-async def replace_settings(
-    session: AsyncSession,
-    user_id: str,
-    body: schemas.UserSettingsBody,
-) -> UserSettingsRow:
-    """PUT /me/settings: replace exactly the six client fields (§5)."""
-    row = await _settings_row(session, user_id)
-    row.theme = body.theme
-    row.ui_language = body.ui_language
-    row.default_output_language = body.default_output_language
-    row.default_run_config_json = json.dumps(
-        body.default_run_config.model_dump(mode="json")
-    ).encode("utf-8")
-    row.notify_on_interrupt = body.notify_on_interrupt
-    row.notify_on_run_finished = body.notify_on_run_finished
-    row.updated_at = utcnow()
-    await session.flush()
-    return row
-
-
 async def patch_me(
     session: AsyncSession,
     user: UserRow,

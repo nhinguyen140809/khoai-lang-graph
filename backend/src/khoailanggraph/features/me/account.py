@@ -1,4 +1,4 @@
-"""The account use cases beyond the profile: password, sessions, model settings and usage."""
+"""The account use cases beyond the profile: password, sessions, settings and usage."""
 
 from __future__ import annotations
 
@@ -10,16 +10,17 @@ from sqlalchemy import delete, select, update
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.features.me import account_schemas as schemas
-from khoailanggraph.features.me import hashing
+from khoailanggraph.features.me import hashing, service
 from khoailanggraph.features.me.messages import (
     MONTH_INVALID,
     PASSWORD_TOO_SHORT,
     PASSWORD_UNCHANGED,
     PASSWORD_WRONG,
     SESSION_NOT_FOUND,
+    SETTING_IS_NULL,
 )
-from khoailanggraph.features.me.models import ModelSettingsRow, SessionRow, UserRow
-from khoailanggraph.features.projects.validation import model_problems
+from khoailanggraph.features.me.models import ModelSettingsRow, SessionRow, UserRow, UserSettingsRow
+from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
@@ -34,6 +35,8 @@ from khoailanggraph.shared.types.errors import (
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.features.me.schemas import UserSettingsPatch
 
 GROUPS = ("day", "project", "agent_role", "model")
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -108,6 +111,33 @@ async def revoke_session(session: AsyncSession, user: UserRow, session_id: UUID)
     ):
         raise not_found(SESSION_NOT_FOUND)
     row.revoked_at = utcnow()
+
+
+async def update_settings(
+    session: AsyncSession, user: UserRow, body: UserSettingsPatch
+) -> UserSettingsRow:
+    """Change the settings that the body names, after checking all of them."""
+    given = {name: getattr(body, name) for name in body.model_fields_set}
+    problems: list[FieldProblem] = [
+        {"field": name, "message": SETTING_IS_NULL}
+        for name, value in sorted(given.items())
+        if value is None
+    ]
+    if body.default_run_config is not None:
+        problems += run_defaults_problems("default_run_config", body.default_run_config)
+    if problems:
+        raise fields_invalid(problems)
+    row = await service.load_settings(session, str(user.id))
+    if not given:
+        return row
+    if body.default_run_config is not None:
+        del given["default_run_config"]
+        row.default_run_config_json = body.default_run_config.model_dump_json().encode("utf-8")
+    for name, value in given.items():
+        setattr(row, name, value)
+    row.updated_at = utcnow()
+    await session.flush()
+    return row
 
 
 async def model_settings(session: AsyncSession, user: UserRow) -> list[schemas.ModelSetting]:  # noqa: D103 - older than the rule

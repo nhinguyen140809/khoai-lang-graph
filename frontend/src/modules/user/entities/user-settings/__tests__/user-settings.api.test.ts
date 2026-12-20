@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { userSettingsFixture } from '@/mocks/user-settings/user-settings.fixtures'
 import { itSendsRequests, itThrowsApiErrors } from '@/test/suites'
 
-import { getUserSettings, replaceUserSettings } from '../user-settings.api'
-import { apiErrorCases, replaceBody, sentRequestCases } from './user-settings.api.data'
+import { getUserSettings, updateUserSettings } from '../user-settings.api'
+import { apiErrorCases, sentRequestCases, updateBody } from './user-settings.api.data'
 
 describe('user settings api', () => {
   it('reads the settings of the fixtures', async () => {
@@ -12,7 +12,7 @@ describe('user settings api', () => {
   })
 
   it('keeps the other settings when it saves one', async () => {
-    const saved = await replaceUserSettings(replaceBody)
+    const saved = await updateUserSettings(updateBody)
 
     expect(saved).toMatchObject({
       theme: 'light',

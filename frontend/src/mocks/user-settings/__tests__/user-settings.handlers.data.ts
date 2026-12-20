@@ -7,16 +7,16 @@ const path = apiEndpoints.userSettings.path()
 /** The requests about the settings that the mock refuses. */
 export const settingsRejectedCases: RejectedRequestCase[] = [
   {
-    name: 'answers 422 to PUT with a theme out of the list',
-    method: 'PUT',
+    name: 'answers 422 to PATCH with a theme out of the list',
+    method: 'PATCH',
     path,
     body: { theme: 'neon' },
     status: HttpStatus.UnprocessableContent,
     answer: { errors: [{ field: 'theme', message: 'Choose one of the values.' }] },
   },
   {
-    name: 'answers 422 to PUT with run settings of the wrong type',
-    method: 'PUT',
+    name: 'answers 422 to PATCH with run settings of the wrong type',
+    method: 'PATCH',
     path,
     body: { default_run_config: { max_steps: 'many' } },
     status: HttpStatus.UnprocessableContent,
@@ -27,8 +27,8 @@ export const settingsRejectedCases: RejectedRequestCase[] = [
     },
   },
   {
-    name: 'answers 422 to PUT with a field that is not allowed',
-    method: 'PUT',
+    name: 'answers 422 to PATCH with a field that is not allowed',
+    method: 'PATCH',
     path,
     body: { user_id: 'someone-else' },
     status: HttpStatus.UnprocessableContent,
@@ -43,11 +43,11 @@ export const settingsRejectedCases: RejectedRequestCase[] = [
     answer: { code: 'internal_error' },
   },
   {
-    name: 'answers 500 to PUT in the error scenario',
-    method: 'PUT',
+    name: 'answers 500 to PATCH in the error scenario',
+    method: 'PATCH',
     path,
     body: {},
-    page: '/?mock-replace-user-settings=error',
+    page: '/?mock-update-user-settings=error',
     status: HttpStatus.InternalServerError,
     answer: { code: 'internal_error' },
   },

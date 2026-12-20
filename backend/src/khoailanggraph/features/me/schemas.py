@@ -76,14 +76,14 @@ class UserSettings(BaseModel):  # noqa: D101 - older than the rule
     updated_at: IsoDatetime
 
 
-class UserSettingsBody(BaseModel):
-    """The six replaceable fields of PUT /me/settings (§5)."""
+class UserSettingsPatch(BaseModel):
+    """The settings to change; a field left out keeps its value, and none can be null."""
 
     model_config = ConfigDict(extra="forbid")
 
-    theme: Theme
-    ui_language: Language
-    default_output_language: Language
-    default_run_config: RunDefaultsShape
-    notify_on_interrupt: bool
-    notify_on_run_finished: bool
+    theme: Theme | None = None
+    ui_language: Language | None = None
+    default_output_language: Language | None = None
+    default_run_config: RunDefaultsShape | None = None
+    notify_on_interrupt: bool | None = None
+    notify_on_run_finished: bool | None = None

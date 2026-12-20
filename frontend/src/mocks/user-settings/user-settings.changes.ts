@@ -1,4 +1,4 @@
-import type { ReplaceUserSettingsBody } from '@/modules/user/entities'
+import type { UpdateUserSettingsBody } from '@/modules/user/entities'
 
 import { currentUser } from '../account/account.store'
 import { mockNow } from '../shared/db'
@@ -7,7 +7,7 @@ import { currentUserSettings } from './user-settings.lookup'
 import { savedUserSettings } from './user-settings.store'
 
 /** Changes the fields given and keeps the others; `updated_at` changes only when a value does. */
-export function changeUserSettings(fields: ReplaceUserSettingsBody) {
+export function changeUserSettings(fields: UpdateUserSettingsBody) {
   const before = currentUserSettings()
   const after = { ...before, ...fields }
   const isChanged = JSON.stringify(after) !== JSON.stringify(before)

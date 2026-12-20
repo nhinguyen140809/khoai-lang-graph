@@ -1,4 +1,4 @@
-/** A change of the settings of the user, put and read back. */
+/** A change of the settings of the user, saved and read back. */
 export const changedSettings = {
   theme: 'dark',
   ui_language: 'vi',

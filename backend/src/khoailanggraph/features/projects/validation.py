@@ -6,7 +6,7 @@ field in the body, so that the route can answer `422 validation_failed` at that 
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from jsonschema import Draft202012Validator
 
@@ -16,11 +16,19 @@ from khoailanggraph.llm.registry import default_registry
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.features.projects.schemas import RunDefaults
     from khoailanggraph.shared.types.errors import FieldProblem
 
 
-def run_defaults_problems(prefix: str, defaults: RunDefaults) -> list[FieldProblem]:  # noqa: C901 - older than the rule
+class RunDefaultsLike(Protocol):
+    """Run settings to check, of a project or of a user; null means not set."""
+
+    review_checkpoints: list[str] | None
+    max_steps: int | None
+    max_cost_usd: float | None
+    parameters: dict[str, object] | None
+
+
+def run_defaults_problems(prefix: str, defaults: RunDefaultsLike) -> list[FieldProblem]:  # noqa: C901 - older than the rule
     """The problems of run settings: the reviews are checkpoints of the workflow, the limits are
     in range, and each parameter is one of the workflow and fits its schema."""
     problems: list[FieldProblem] = []
