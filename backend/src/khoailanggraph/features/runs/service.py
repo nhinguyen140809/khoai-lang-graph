@@ -93,7 +93,6 @@ def runs_output(row: RunRow) -> schemas.Run:
             else None
         ),
         usage=schemas.Usage.model_validate(read_object(row.usage_json)),
-        trace_id=row.trace_id,
         step_count=row.step_count,
         last_event_id=row.last_event_id,
         started_at=row.started_at,

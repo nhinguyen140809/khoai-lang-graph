@@ -89,7 +89,6 @@ class Run(BaseModel):  # noqa: D101 - older than the rule
     retry_of_run_id: str | None
     error: RunError | None
     usage: Usage
-    trace_id: str | None
     step_count: int
     last_event_id: int
     started_at: IsoDatetime | None

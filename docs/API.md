@@ -463,7 +463,6 @@ Run body, `GET /runs/5f2d...`, while the run waits at the analysis review. It is
   "retry_of_run_id": "4c18...",
   "error": null,
   "usage": { "input_tokens": 48210, "output_tokens": 9930, "cache_read_tokens": 31500, "cache_write_tokens": 6200, "cost_usd": 0.42, "duration_ms": 214000 },
-  "trace_id": "b81c...",
   "step_count": 67,
   "last_event_id": 246,
   "started_at": "2026-10-06T08:30:01Z",

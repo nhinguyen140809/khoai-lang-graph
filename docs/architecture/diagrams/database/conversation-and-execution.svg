@@ -13,90 +13,90 @@
 <!-- threads -->
 <g id="node1" class="node">
 <title>threads</title>
-<polygon fill="#ffffff" stroke="none" points="2746.35,-714.8 2746.35,-963.2 3053.19,-963.2 3053.19,-714.8 2746.35,-714.8"/>
-<polygon fill="none" stroke="#1f3a5f" points="2746.35,-714.8 2746.35,-963.2 3053.19,-963.2 3053.19,-714.8 2746.35,-714.8"/>
-<polygon fill="#1f3a5f" stroke="none" points="2747.35,-939.8 2747.35,-962.2 3052.19,-962.2 3052.19,-939.8 2747.35,-939.8"/>
-<text xml:space="preserve" text-anchor="start" x="2874.56" y="-948.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#ffffff">threads</text>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-926" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">id</text>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-923.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<text xml:space="preserve" text-anchor="start" x="2968.98" y="-923.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">PK</text>
-<polygon fill="#f3f4f6" stroke="none" points="2747.35,-895 2747.35,-917.4 2863.36,-917.4 2863.36,-895 2747.35,-895"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-901.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">project_id</text>
-<polygon fill="#f3f4f6" stroke="none" points="2863.36,-895 2863.36,-917.4 2964.98,-917.4 2964.98,-895 2863.36,-895"/>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-901.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<polygon fill="#f3f4f6" stroke="none" points="2964.98,-895 2964.98,-917.4 3052.19,-917.4 3052.19,-895 2964.98,-895"/>
-<text xml:space="preserve" text-anchor="start" x="2968.98" y="-901.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK projects</text>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-879" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">created_by</text>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-879" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<text xml:space="preserve" text-anchor="start" x="2968.98" y="-879" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK users</text>
-<polygon fill="#f3f4f6" stroke="none" points="2747.35,-850.2 2747.35,-872.6 2863.36,-872.6 2863.36,-850.2 2747.35,-850.2"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-856.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">title</text>
-<polygon fill="#f3f4f6" stroke="none" points="2863.36,-850.2 2863.36,-872.6 2964.98,-872.6 2964.98,-850.2 2863.36,-850.2"/>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-856.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2964.98,-850.2 2964.98,-872.6 3052.19,-872.6 3052.19,-850.2 2964.98,-850.2"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-834.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">status</text>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-836.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-style="italic" font-size="12.00" fill="#6b7280">thread_status</text>
-<polygon fill="#f3f4f6" stroke="none" points="2747.35,-805.4 2747.35,-827.8 2863.36,-827.8 2863.36,-805.4 2747.35,-805.4"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-811.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">current_stage</text>
-<polygon fill="#f3f4f6" stroke="none" points="2863.36,-805.4 2863.36,-827.8 2964.98,-827.8 2964.98,-805.4 2863.36,-805.4"/>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-811.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2964.98,-805.4 2964.98,-827.8 3052.19,-827.8 3052.19,-805.4 2964.98,-805.4"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-789.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">last_message_at</text>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-789.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
-<polygon fill="#f3f4f6" stroke="none" points="2747.35,-760.6 2747.35,-783 2863.36,-783 2863.36,-760.6 2747.35,-760.6"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-767" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">created_at</text>
-<polygon fill="#f3f4f6" stroke="none" points="2863.36,-760.6 2863.36,-783 2964.98,-783 2964.98,-760.6 2863.36,-760.6"/>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-767" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
-<polygon fill="#f3f4f6" stroke="none" points="2964.98,-760.6 2964.98,-783 3052.19,-783 3052.19,-760.6 2964.98,-760.6"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-744.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">updated_at</text>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-744.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
-<polygon fill="#f3f4f6" stroke="none" points="2747.35,-715.8 2747.35,-738.2 2863.36,-738.2 2863.36,-715.8 2747.35,-715.8"/>
-<text xml:space="preserve" text-anchor="start" x="2751.35" y="-722.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">deleted_at</text>
-<polygon fill="#f3f4f6" stroke="none" points="2863.36,-715.8 2863.36,-738.2 2964.98,-738.2 2964.98,-715.8 2863.36,-715.8"/>
-<text xml:space="preserve" text-anchor="start" x="2867.36" y="-722.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2964.98,-715.8 2964.98,-738.2 3052.19,-738.2 3052.19,-715.8 2964.98,-715.8"/>
+<polygon fill="#ffffff" stroke="none" points="2746.35,-703.8 2746.35,-952.2 3053.19,-952.2 3053.19,-703.8 2746.35,-703.8"/>
+<polygon fill="none" stroke="#1f3a5f" points="2746.35,-703.8 2746.35,-952.2 3053.19,-952.2 3053.19,-703.8 2746.35,-703.8"/>
+<polygon fill="#1f3a5f" stroke="none" points="2747.35,-928.8 2747.35,-951.2 3052.19,-951.2 3052.19,-928.8 2747.35,-928.8"/>
+<text xml:space="preserve" text-anchor="start" x="2874.56" y="-937.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#ffffff">threads</text>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-915" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">id</text>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-912.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<text xml:space="preserve" text-anchor="start" x="2968.98" y="-912.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">PK</text>
+<polygon fill="#f3f4f6" stroke="none" points="2747.35,-884 2747.35,-906.4 2863.36,-906.4 2863.36,-884 2747.35,-884"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-890.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">project_id</text>
+<polygon fill="#f3f4f6" stroke="none" points="2863.36,-884 2863.36,-906.4 2964.98,-906.4 2964.98,-884 2863.36,-884"/>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-890.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<polygon fill="#f3f4f6" stroke="none" points="2964.98,-884 2964.98,-906.4 3052.19,-906.4 3052.19,-884 2964.98,-884"/>
+<text xml:space="preserve" text-anchor="start" x="2968.98" y="-890.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK projects</text>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-868" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">created_by</text>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-868" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<text xml:space="preserve" text-anchor="start" x="2968.98" y="-868" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK users</text>
+<polygon fill="#f3f4f6" stroke="none" points="2747.35,-839.2 2747.35,-861.6 2863.36,-861.6 2863.36,-839.2 2747.35,-839.2"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-845.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">title</text>
+<polygon fill="#f3f4f6" stroke="none" points="2863.36,-839.2 2863.36,-861.6 2964.98,-861.6 2964.98,-839.2 2863.36,-839.2"/>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-845.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2964.98,-839.2 2964.98,-861.6 3052.19,-861.6 3052.19,-839.2 2964.98,-839.2"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-823.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">status</text>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-825.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-style="italic" font-size="12.00" fill="#6b7280">thread_status</text>
+<polygon fill="#f3f4f6" stroke="none" points="2747.35,-794.4 2747.35,-816.8 2863.36,-816.8 2863.36,-794.4 2747.35,-794.4"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-800.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">current_stage</text>
+<polygon fill="#f3f4f6" stroke="none" points="2863.36,-794.4 2863.36,-816.8 2964.98,-816.8 2964.98,-794.4 2863.36,-794.4"/>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-800.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2964.98,-794.4 2964.98,-816.8 3052.19,-816.8 3052.19,-794.4 2964.98,-794.4"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-778.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">last_message_at</text>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-778.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
+<polygon fill="#f3f4f6" stroke="none" points="2747.35,-749.6 2747.35,-772 2863.36,-772 2863.36,-749.6 2747.35,-749.6"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-756" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">created_at</text>
+<polygon fill="#f3f4f6" stroke="none" points="2863.36,-749.6 2863.36,-772 2964.98,-772 2964.98,-749.6 2863.36,-749.6"/>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-756" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
+<polygon fill="#f3f4f6" stroke="none" points="2964.98,-749.6 2964.98,-772 3052.19,-772 3052.19,-749.6 2964.98,-749.6"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-733.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">updated_at</text>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-733.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
+<polygon fill="#f3f4f6" stroke="none" points="2747.35,-704.8 2747.35,-727.2 2863.36,-727.2 2863.36,-704.8 2747.35,-704.8"/>
+<text xml:space="preserve" text-anchor="start" x="2751.35" y="-711.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">deleted_at</text>
+<polygon fill="#f3f4f6" stroke="none" points="2863.36,-704.8 2863.36,-727.2 2964.98,-727.2 2964.98,-704.8 2863.36,-704.8"/>
+<text xml:space="preserve" text-anchor="start" x="2867.36" y="-711.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2964.98,-704.8 2964.98,-727.2 3052.19,-727.2 3052.19,-704.8 2964.98,-704.8"/>
 </g>
 <!-- projects -->
 <g id="node13" class="node">
 <title>projects</title>
-<polygon fill="#eef0f3" stroke="none" points="3166.4,-777.8 3166.4,-830.2 3238.01,-830.2 3238.01,-777.8 3166.4,-777.8"/>
-<polygon fill="none" stroke="#9ca3af" stroke-dasharray="5,2" points="3166.4,-777.8 3166.4,-830.2 3238.01,-830.2 3238.01,-777.8 3166.4,-777.8"/>
-<text xml:space="preserve" text-anchor="start" x="3173.4" y="-813.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">projects</text>
-<text xml:space="preserve" text-anchor="start" x="3175.2" y="-786.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.00" fill="#6b7280">workspace</text>
+<polygon fill="#eef0f3" stroke="none" points="3166.4,-766.8 3166.4,-819.2 3238.01,-819.2 3238.01,-766.8 3166.4,-766.8"/>
+<polygon fill="none" stroke="#9ca3af" stroke-dasharray="5,2" points="3166.4,-766.8 3166.4,-819.2 3238.01,-819.2 3238.01,-766.8 3166.4,-766.8"/>
+<text xml:space="preserve" text-anchor="start" x="3173.4" y="-802.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">projects</text>
+<text xml:space="preserve" text-anchor="start" x="3175.2" y="-775.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.00" fill="#6b7280">workspace</text>
 </g>
 <!-- threads&#45;&gt;projects -->
 <g id="edge1" class="edge">
 <title>threads:e&#45;&gt;projects</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M3070.66,-894.14C3091.94,-879.44 3128.66,-854.09 3157.74,-834.01"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3062.57,-899.72 3050.71,-901.9 3057.72,-903.07 3053.85,-905.74 3053.85,-905.74 3053.85,-905.74 3057.72,-903.07 3056.33,-910.05 3062.57,-899.72"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="3067.89" cy="-896.05" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3162.47,-824.06 3168.72,-833.11 3166.91,-834.36 3160.66,-825.31 3162.47,-824.06"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3166.5,-827.96 3161.97,-831.09"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3157.94,-827.19 3164.19,-836.24 3162.38,-837.49 3156.13,-828.44 3157.94,-827.19"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3161.97,-831.09 3157.45,-834.21"/>
-<text xml:space="preserve" text-anchor="middle" x="3146.78" y="-828.01" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
-<text xml:space="preserve" text-anchor="middle" x="3072.91" y="-899.56" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M3070.66,-883.14C3091.94,-868.44 3128.66,-843.09 3157.74,-823.01"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3062.57,-888.72 3050.71,-890.9 3057.72,-892.07 3053.85,-894.74 3053.85,-894.74 3053.85,-894.74 3057.72,-892.07 3056.33,-899.05 3062.57,-888.72"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="3067.89" cy="-885.05" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3162.47,-813.06 3168.72,-822.11 3166.91,-823.36 3160.66,-814.31 3162.47,-813.06"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3166.5,-816.96 3161.97,-820.09"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3157.94,-816.19 3164.19,-825.24 3162.38,-826.49 3156.13,-817.44 3157.94,-816.19"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3161.97,-820.09 3157.45,-823.21"/>
+<text xml:space="preserve" text-anchor="middle" x="3146.78" y="-817.01" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
+<text xml:space="preserve" text-anchor="middle" x="3072.91" y="-888.56" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- users -->
 <g id="node14" class="node">
 <title>users</title>
-<polygon fill="#eef0f3" stroke="none" points="3132.19,-599.8 3132.19,-652.2 3272.21,-652.2 3272.21,-599.8 3132.19,-599.8"/>
-<polygon fill="none" stroke="#9ca3af" stroke-dasharray="5,2" points="3132.19,-599.8 3132.19,-652.2 3272.21,-652.2 3272.21,-599.8 3132.19,-599.8"/>
-<text xml:space="preserve" text-anchor="start" x="3184.2" y="-635.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">users</text>
-<text xml:space="preserve" text-anchor="start" x="3139.19" y="-608.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.00" fill="#6b7280">identity_and_settings</text>
+<polygon fill="#eef0f3" stroke="none" points="3132.19,-588.8 3132.19,-641.2 3272.21,-641.2 3272.21,-588.8 3132.19,-588.8"/>
+<polygon fill="none" stroke="#9ca3af" stroke-dasharray="5,2" points="3132.19,-588.8 3132.19,-641.2 3272.21,-641.2 3272.21,-588.8 3132.19,-588.8"/>
+<text xml:space="preserve" text-anchor="start" x="3184.2" y="-624.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">users</text>
+<text xml:space="preserve" text-anchor="start" x="3139.19" y="-597.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="10.00" fill="#6b7280">identity_and_settings</text>
 </g>
 <!-- threads&#45;&gt;users -->
 <g id="edge2" class="edge">
 <title>threads:e&#45;&gt;users</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M3063.9,-865.14C3088.41,-822.46 3148.89,-717.11 3180.78,-661.58"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3058.87,-873.91 3049.1,-880.99 3055.93,-879.03 3053.59,-883.1 3053.59,-883.1 3053.59,-883.1 3055.93,-879.03 3057.68,-885.92 3058.87,-873.91"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="3062.09" cy="-868.31" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3180.88,-650.35 3190.42,-655.83 3189.32,-657.74 3179.78,-652.26 3180.88,-650.35"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3186.2,-652.14 3183.46,-656.91"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3178.14,-655.12 3187.68,-660.6 3186.58,-662.51 3177.04,-657.03 3178.14,-655.12"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3183.46,-656.91 3180.72,-661.68"/>
-<text xml:space="preserve" text-anchor="middle" x="3169.84" y="-660.35" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
-<text xml:space="preserve" text-anchor="middle" x="3069.55" y="-868.99" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M3063.9,-854.14C3088.41,-811.46 3148.89,-706.11 3180.78,-650.58"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3058.87,-862.91 3049.1,-869.99 3055.93,-868.03 3053.59,-872.1 3053.59,-872.1 3053.59,-872.1 3055.93,-868.03 3057.68,-874.92 3058.87,-862.91"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="3062.09" cy="-857.31" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3180.88,-639.35 3190.42,-644.83 3189.32,-646.74 3179.78,-641.26 3180.88,-639.35"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3186.2,-641.14 3183.46,-645.91"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3178.14,-644.12 3187.68,-649.6 3186.58,-651.51 3177.04,-646.03 3178.14,-644.12"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3183.46,-645.91 3180.72,-650.68"/>
+<text xml:space="preserve" text-anchor="middle" x="3169.84" y="-649.35" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
+<text xml:space="preserve" text-anchor="middle" x="3069.55" y="-857.99" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- messages -->
 <g id="node2" class="node">
@@ -150,119 +150,114 @@
 <!-- messages&#45;&gt;threads -->
 <g id="edge3" class="edge">
 <title>messages:e&#45;&gt;threads</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M1844.5,-1096.31C1954.07,-1069.57 2468.19,-944.09 2735.85,-878.76"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="1834.72,-1098.7 1822.86,-1096.5 1828.99,-1100.1 1824.42,-1101.21 1824.42,-1101.21 1824.42,-1101.21 1828.99,-1100.1 1825.21,-1106.11 1834.72,-1098.7"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="1841" cy="-1097.16" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2744.07,-871.1 2746.68,-881.78 2744.54,-882.3 2741.93,-871.62 2744.07,-871.1"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2746.44,-876.18 2741.1,-877.48"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2738.72,-872.4 2741.33,-883.09 2739.2,-883.61 2736.59,-872.92 2738.72,-872.4"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2741.1,-877.48 2735.75,-878.79"/>
-<text xml:space="preserve" text-anchor="middle" x="2726.83" y="-868.96" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
-<text xml:space="preserve" text-anchor="middle" x="1843.26" y="-1102.01" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M1844.5,-1096.1C1954.07,-1068.23 2468.19,-937.49 2735.85,-869.43"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="1834.69,-1098.59 1822.81,-1096.5 1828.97,-1100.04 1824.42,-1101.2 1824.42,-1101.2 1824.42,-1101.2 1828.97,-1100.04 1825.25,-1106.1 1834.69,-1098.59"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="1840.96" cy="-1097" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2744.02,-861.68 2746.73,-872.34 2744.6,-872.88 2741.89,-862.22 2744.02,-861.68"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2746.44,-866.74 2741.11,-868.09"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2738.69,-863.03 2741.4,-873.69 2739.27,-874.24 2736.56,-863.57 2738.69,-863.03"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2741.11,-868.09 2735.78,-869.45"/>
+<text xml:space="preserve" text-anchor="middle" x="2726.79" y="-859.71" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
+<text xml:space="preserve" text-anchor="middle" x="1843.29" y="-1101.82" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- runs -->
 <g id="node5" class="node">
 <title>runs</title>
-<polygon fill="#ffffff" stroke="none" points="2346.1,-150.6 2346.1,-757.4 2667.35,-757.4 2667.35,-150.6 2346.1,-150.6"/>
-<polygon fill="none" stroke="#1f3a5f" points="2346.1,-150.6 2346.1,-757.4 2667.35,-757.4 2667.35,-150.6 2346.1,-150.6"/>
-<polygon fill="#1f3a5f" stroke="none" points="2347.1,-734 2347.1,-756.4 2666.35,-756.4 2666.35,-734 2347.1,-734"/>
-<text xml:space="preserve" text-anchor="start" x="2492.32" y="-742.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#ffffff">runs</text>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-720.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">id</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-718" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<text xml:space="preserve" text-anchor="start" x="2583.13" y="-718" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">PK</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-689.2 2347.1,-711.6 2484.72,-711.6 2484.72,-689.2 2347.1,-689.2"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-695.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">thread_id</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-689.2 2484.72,-711.6 2579.13,-711.6 2579.13,-689.2 2484.72,-689.2"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-695.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-689.2 2579.13,-711.6 2666.35,-711.6 2666.35,-689.2 2579.13,-689.2"/>
-<text xml:space="preserve" text-anchor="start" x="2583.13" y="-695.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK threads</text>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-673.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">project_id</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-673.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<text xml:space="preserve" text-anchor="start" x="2583.13" y="-673.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK projects</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-644.4 2347.1,-666.8 2484.72,-666.8 2484.72,-644.4 2347.1,-644.4"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-650.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">number</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-644.4 2484.72,-666.8 2579.13,-666.8 2579.13,-644.4 2484.72,-644.4"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-650.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">int</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-644.4 2579.13,-666.8 2666.35,-666.8 2666.35,-644.4 2579.13,-644.4"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-628.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">started_by</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-628.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
-<text xml:space="preserve" text-anchor="start" x="2583.13" y="-628.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK users</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-599.6 2347.1,-622 2484.72,-622 2484.72,-599.6 2347.1,-599.6"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-606" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">workflow_name</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-599.6 2484.72,-622 2579.13,-622 2579.13,-599.6 2484.72,-599.6"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-606" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-599.6 2579.13,-622 2666.35,-622 2666.35,-599.6 2579.13,-599.6"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-583.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">workflow_version</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-583.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">int</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-554.8 2347.1,-577.2 2484.72,-577.2 2484.72,-554.8 2347.1,-554.8"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-561.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">status</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-554.8 2484.72,-577.2 2579.13,-577.2 2579.13,-554.8 2484.72,-554.8"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-563.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-style="italic" font-size="12.00" fill="#6b7280">run_status</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-554.8 2579.13,-577.2 2666.35,-577.2 2666.35,-554.8 2579.13,-554.8"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-538.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">current_stage</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-538.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-510 2347.1,-532.4 2484.72,-532.4 2484.72,-510 2347.1,-510"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-516.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">iteration_count</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-510 2484.72,-532.4 2579.13,-532.4 2579.13,-510 2484.72,-510"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-516.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">int</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-510 2579.13,-532.4 2666.35,-532.4 2666.35,-510 2579.13,-510"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-494" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">run_config</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-494" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">jsonb</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-465.2 2347.1,-487.6 2484.72,-487.6 2484.72,-465.2 2347.1,-465.2"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-471.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">retry_of_run_id</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-465.2 2484.72,-487.6 2579.13,-487.6 2579.13,-465.2 2484.72,-465.2"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-471.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-465.2 2579.13,-487.6 2666.35,-487.6 2666.35,-465.2 2579.13,-465.2"/>
-<text xml:space="preserve" text-anchor="start" x="2583.13" y="-471.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK runs</text>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-449.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">error_code</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-449.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-420.4 2347.1,-442.8 2484.72,-442.8 2484.72,-420.4 2347.1,-420.4"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-426.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">error_message</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-420.4 2484.72,-442.8 2579.13,-442.8 2579.13,-420.4 2484.72,-420.4"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-426.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-420.4 2579.13,-442.8 2666.35,-442.8 2666.35,-420.4 2579.13,-420.4"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-404.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">error_stage</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-404.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-375.6 2347.1,-398 2484.72,-398 2484.72,-375.6 2347.1,-375.6"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-382" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">input_tokens</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-375.6 2484.72,-398 2579.13,-398 2579.13,-375.6 2484.72,-375.6"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-382" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-375.6 2579.13,-398 2666.35,-398 2666.35,-375.6 2579.13,-375.6"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-359.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">output_tokens</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-359.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-330.8 2347.1,-353.2 2484.72,-353.2 2484.72,-330.8 2347.1,-330.8"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-337.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">cache_read_tokens</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-330.8 2484.72,-353.2 2579.13,-353.2 2579.13,-330.8 2484.72,-330.8"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-337.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-330.8 2579.13,-353.2 2666.35,-353.2 2666.35,-330.8 2579.13,-330.8"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-314.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">cache_write_tokens</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-314.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-286 2347.1,-308.4 2484.72,-308.4 2484.72,-286 2347.1,-286"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-292.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">cost_usd</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-286 2484.72,-308.4 2579.13,-308.4 2579.13,-286 2484.72,-286"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-292.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">numeric</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-286 2579.13,-308.4 2666.35,-308.4 2666.35,-286 2579.13,-286"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-270" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">duration_ms</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-270" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-241.2 2347.1,-263.6 2484.72,-263.6 2484.72,-241.2 2347.1,-241.2"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-247.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">trace_id</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-241.2 2484.72,-263.6 2579.13,-263.6 2579.13,-241.2 2484.72,-241.2"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-247.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-241.2 2579.13,-263.6 2666.35,-263.6 2666.35,-241.2 2579.13,-241.2"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-225.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">started_at</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-225.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-196.4 2347.1,-218.8 2484.72,-218.8 2484.72,-196.4 2347.1,-196.4"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-202.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">finished_at</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-196.4 2484.72,-218.8 2579.13,-218.8 2579.13,-196.4 2484.72,-196.4"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-202.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz?</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-196.4 2579.13,-218.8 2666.35,-218.8 2666.35,-196.4 2579.13,-196.4"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-180.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">created_at</text>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-180.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
-<polygon fill="#f3f4f6" stroke="none" points="2347.1,-151.6 2347.1,-174 2484.72,-174 2484.72,-151.6 2347.1,-151.6"/>
-<text xml:space="preserve" text-anchor="start" x="2351.1" y="-158" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">updated_at</text>
-<polygon fill="#f3f4f6" stroke="none" points="2484.72,-151.6 2484.72,-174 2579.13,-174 2579.13,-151.6 2484.72,-151.6"/>
-<text xml:space="preserve" text-anchor="start" x="2488.72" y="-158" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
-<polygon fill="#f3f4f6" stroke="none" points="2579.13,-151.6 2579.13,-174 2666.35,-174 2666.35,-151.6 2579.13,-151.6"/>
+<polygon fill="#ffffff" stroke="none" points="2346.1,-161.8 2346.1,-746.2 2667.35,-746.2 2667.35,-161.8 2346.1,-161.8"/>
+<polygon fill="none" stroke="#1f3a5f" points="2346.1,-161.8 2346.1,-746.2 2667.35,-746.2 2667.35,-161.8 2346.1,-161.8"/>
+<polygon fill="#1f3a5f" stroke="none" points="2347.1,-722.8 2347.1,-745.2 2666.35,-745.2 2666.35,-722.8 2347.1,-722.8"/>
+<text xml:space="preserve" text-anchor="start" x="2492.32" y="-731.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#ffffff">runs</text>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-709" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-weight="bold" font-size="12.00" fill="#1f2933">id</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-706.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<text xml:space="preserve" text-anchor="start" x="2583.13" y="-706.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">PK</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-678 2347.1,-700.4 2484.72,-700.4 2484.72,-678 2347.1,-678"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-684.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">thread_id</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-678 2484.72,-700.4 2579.13,-700.4 2579.13,-678 2484.72,-678"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-684.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-678 2579.13,-700.4 2666.35,-700.4 2666.35,-678 2579.13,-678"/>
+<text xml:space="preserve" text-anchor="start" x="2583.13" y="-684.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK threads</text>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-662" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">project_id</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-662" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<text xml:space="preserve" text-anchor="start" x="2583.13" y="-662" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK projects</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-633.2 2347.1,-655.6 2484.72,-655.6 2484.72,-633.2 2347.1,-633.2"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-639.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">number</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-633.2 2484.72,-655.6 2579.13,-655.6 2579.13,-633.2 2484.72,-633.2"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-639.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">int</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-633.2 2579.13,-655.6 2666.35,-655.6 2666.35,-633.2 2579.13,-633.2"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-617.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">started_by</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-617.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid</text>
+<text xml:space="preserve" text-anchor="start" x="2583.13" y="-617.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK users</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-588.4 2347.1,-610.8 2484.72,-610.8 2484.72,-588.4 2347.1,-588.4"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-594.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">workflow_name</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-588.4 2484.72,-610.8 2579.13,-610.8 2579.13,-588.4 2484.72,-588.4"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-594.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-588.4 2579.13,-610.8 2666.35,-610.8 2666.35,-588.4 2579.13,-588.4"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-572.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">workflow_version</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-572.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">int</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-543.6 2347.1,-566 2484.72,-566 2484.72,-543.6 2347.1,-543.6"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-550" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">status</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-543.6 2484.72,-566 2579.13,-566 2579.13,-543.6 2484.72,-543.6"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-552.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-style="italic" font-size="12.00" fill="#6b7280">run_status</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-543.6 2579.13,-566 2666.35,-566 2666.35,-543.6 2579.13,-543.6"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-527.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">current_stage</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-527.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-498.8 2347.1,-521.2 2484.72,-521.2 2484.72,-498.8 2347.1,-498.8"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-505.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">iteration_count</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-498.8 2484.72,-521.2 2579.13,-521.2 2579.13,-498.8 2484.72,-498.8"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-505.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">int</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-498.8 2579.13,-521.2 2666.35,-521.2 2666.35,-498.8 2579.13,-498.8"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-482.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">run_config</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-482.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">jsonb</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-454 2347.1,-476.4 2484.72,-476.4 2484.72,-454 2347.1,-454"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-460.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">retry_of_run_id</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-454 2484.72,-476.4 2579.13,-476.4 2579.13,-454 2484.72,-454"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-460.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">uuid?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-454 2579.13,-476.4 2666.35,-476.4 2666.35,-454 2579.13,-454"/>
+<text xml:space="preserve" text-anchor="start" x="2583.13" y="-460.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">FK runs</text>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-438" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">error_code</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-438" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-409.2 2347.1,-431.6 2484.72,-431.6 2484.72,-409.2 2347.1,-409.2"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-415.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">error_message</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-409.2 2484.72,-431.6 2579.13,-431.6 2579.13,-409.2 2484.72,-409.2"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-415.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-409.2 2579.13,-431.6 2666.35,-431.6 2666.35,-409.2 2579.13,-409.2"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-393.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">error_stage</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-393.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">text?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-364.4 2347.1,-386.8 2484.72,-386.8 2484.72,-364.4 2347.1,-364.4"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-370.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">input_tokens</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-364.4 2484.72,-386.8 2579.13,-386.8 2579.13,-364.4 2484.72,-364.4"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-370.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-364.4 2579.13,-386.8 2666.35,-386.8 2666.35,-364.4 2579.13,-364.4"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-348.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">output_tokens</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-348.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-319.6 2347.1,-342 2484.72,-342 2484.72,-319.6 2347.1,-319.6"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-326" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">cache_read_tokens</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-319.6 2484.72,-342 2579.13,-342 2579.13,-319.6 2484.72,-319.6"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-326" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-319.6 2579.13,-342 2666.35,-342 2666.35,-319.6 2579.13,-319.6"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-303.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">cache_write_tokens</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-303.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-274.8 2347.1,-297.2 2484.72,-297.2 2484.72,-274.8 2347.1,-274.8"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-281.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">cost_usd</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-274.8 2484.72,-297.2 2579.13,-297.2 2579.13,-274.8 2484.72,-274.8"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-281.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">numeric</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-274.8 2579.13,-297.2 2666.35,-297.2 2666.35,-274.8 2579.13,-274.8"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-258.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">duration_ms</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-258.8" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">bigint</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-230 2347.1,-252.4 2484.72,-252.4 2484.72,-230 2347.1,-230"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-236.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">started_at</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-230 2484.72,-252.4 2579.13,-252.4 2579.13,-230 2484.72,-230"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-236.4" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-230 2579.13,-252.4 2666.35,-252.4 2666.35,-230 2579.13,-230"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-214" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">finished_at</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-214" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz?</text>
+<polygon fill="#f3f4f6" stroke="none" points="2347.1,-185.2 2347.1,-207.6 2484.72,-207.6 2484.72,-185.2 2347.1,-185.2"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-191.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">created_at</text>
+<polygon fill="#f3f4f6" stroke="none" points="2484.72,-185.2 2484.72,-207.6 2579.13,-207.6 2579.13,-185.2 2484.72,-185.2"/>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-191.6" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
+<polygon fill="#f3f4f6" stroke="none" points="2579.13,-185.2 2579.13,-207.6 2666.35,-207.6 2666.35,-185.2 2579.13,-185.2"/>
+<text xml:space="preserve" text-anchor="start" x="2351.1" y="-169.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#1f2933">updated_at</text>
+<text xml:space="preserve" text-anchor="start" x="2488.72" y="-169.2" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="12.00" fill="#6b7280">timestamptz</text>
 </g>
 <!-- messages&#45;&gt;runs -->
 <g id="edge4" class="edge">
@@ -485,53 +480,53 @@
 <!-- runs&#45;&gt;threads -->
 <g id="edge10" class="edge">
 <title>runs:e&#45;&gt;threads</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2685.57,-711.31C2698.29,-718.93 2716.65,-729.93 2737.34,-742.32"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2677.13,-706.26 2670.23,-696.36 2672.06,-703.23 2668.03,-700.81 2668.03,-700.81 2668.03,-700.81 2672.06,-703.23 2665.15,-704.85 2677.13,-706.26"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2682.67" cy="-709.58" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2748.55,-742.62 2742.89,-752.06 2741.01,-750.93 2746.66,-741.49 2748.55,-742.62"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2746.66,-747.9 2741.95,-745.08"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2743.83,-739.79 2738.18,-749.23 2736.29,-748.1 2741.94,-738.66 2743.83,-739.79"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2741.95,-745.08 2737.23,-742.25"/>
-<text xml:space="preserve" text-anchor="middle" x="2735.46" y="-728.04" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
-<text xml:space="preserve" text-anchor="middle" x="2678.55" y="-713.66" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2685.57,-700.13C2698.29,-707.76 2716.65,-718.77 2737.34,-731.18"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2677.12,-695.06 2670.24,-685.16 2672.06,-692.03 2668.03,-689.61 2668.03,-689.61 2668.03,-689.61 2672.06,-692.03 2665.14,-693.65 2677.12,-695.06"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2682.67" cy="-698.39" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2748.55,-731.49 2742.89,-740.92 2741.01,-739.79 2746.66,-730.36 2748.55,-731.49"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2746.66,-736.77 2741.95,-733.94"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2743.83,-728.66 2738.18,-738.09 2736.29,-736.96 2741.95,-727.53 2743.83,-728.66"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2741.95,-733.94 2737.23,-731.12"/>
+<text xml:space="preserve" text-anchor="middle" x="2735.47" y="-716.9" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
+<text xml:space="preserve" text-anchor="middle" x="2678.54" y="-702.47" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- runs&#45;&gt;runs -->
 <g id="edge13" class="edge">
 <title>runs:e&#45;&gt;runs</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2679.77,-492.68C2764.2,-604.23 2756.09,-782.4 2586.53,-782.4 2556.58,-782.4 2531.66,-776.2 2511.4,-765.38"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2673.6,-485.2 2670.42,-473.56 2669.84,-480.64 2666.86,-477.02 2666.86,-477.02 2666.86,-477.02 2669.84,-480.64 2662.78,-479.86 2673.6,-485.2"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2677.71" cy="-490.18" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2496.49,-762.65 2502.26,-753.28 2504.13,-754.44 2498.36,-763.8 2496.49,-762.65"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2498.44,-757.39 2503.12,-760.27"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2507.38" cy="-762.9" rx="4.4" ry="4.4"/>
-<text xml:space="preserve" text-anchor="middle" x="2509.43" y="-770.79" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">0..1</text>
-<text xml:space="preserve" text-anchor="middle" x="2671.35" y="-492.46" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2680.03,-481.33C2764.18,-590.01 2755.91,-771.2 2586.53,-771.2 2556.01,-771.2 2530.72,-764.99 2510.26,-754.16"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2673.72,-473.89 2670.38,-462.3 2669.9,-469.39 2666.86,-465.81 2666.86,-465.81 2666.86,-465.81 2669.9,-469.39 2662.83,-468.71 2673.72,-473.89"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2677.9" cy="-478.82" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2495.25,-751.44 2500.99,-742.05 2502.86,-743.2 2497.13,-752.58 2495.25,-751.44"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="2497.18,-746.17 2501.87,-749.04"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2506.14" cy="-751.64" rx="4.4" ry="4.4"/>
+<text xml:space="preserve" text-anchor="middle" x="2508.24" y="-759.53" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">0..1</text>
+<text xml:space="preserve" text-anchor="middle" x="2671.62" y="-481.19" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- runs&#45;&gt;projects -->
 <g id="edge11" class="edge">
 <title>runs:e&#45;&gt;projects</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2688.64,-679.32C2769.53,-684.36 3053.19,-702 3053.19,-702 3053.19,-702 3113.82,-743.78 3157.47,-773.86"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2678.73,-678.71 2668.05,-673.08 2672.84,-678.34 2668.15,-678.05 2668.15,-678.05 2668.15,-678.05 2672.84,-678.34 2667.44,-682.97 2678.73,-678.71"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2685.17" cy="-679.11" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3168.72,-774.93 3162.47,-783.99 3160.66,-782.74 3166.9,-773.68 3168.72,-774.93"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3166.5,-780.09 3161.97,-776.96"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3164.19,-771.81 3157.94,-780.87 3156.13,-779.62 3162.37,-770.56 3164.19,-771.81"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3161.97,-776.96 3157.44,-773.84"/>
-<text xml:space="preserve" text-anchor="middle" x="3156.37" y="-759.54" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
-<text xml:space="preserve" text-anchor="middle" x="2684.91" y="-684.26" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2688.64,-668.14C2769.53,-673.21 3053.19,-691 3053.19,-691 3053.19,-691 3113.82,-732.78 3157.47,-762.86"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2678.72,-667.51 2668.06,-661.88 2672.83,-667.14 2668.15,-666.85 2668.15,-666.85 2668.15,-666.85 2672.83,-667.14 2667.44,-671.77 2678.72,-667.51"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2685.17" cy="-667.92" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3168.72,-763.93 3162.47,-772.99 3160.66,-771.74 3166.9,-762.68 3168.72,-763.93"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3166.5,-769.09 3161.97,-765.96"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3164.19,-760.81 3157.94,-769.87 3156.13,-768.62 3162.37,-759.56 3164.19,-760.81"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3161.97,-765.96 3157.44,-762.84"/>
+<text xml:space="preserve" text-anchor="middle" x="3156.37" y="-748.54" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
+<text xml:space="preserve" text-anchor="middle" x="2684.91" y="-673.07" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- runs&#45;&gt;users -->
 <g id="edge12" class="edge">
 <title>runs:e&#45;&gt;users</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2688.67,-632.91C2760.55,-631.94 2996.43,-628.76 3121.58,-627.07"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2678.75,-633.05 2667.68,-628.25 2672.85,-633.13 2668.15,-633.19 2668.15,-633.19 2668.15,-633.19 2672.85,-633.13 2667.81,-638.14 2678.75,-633.05"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2685.21" cy="-632.96" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3131.06,-621.45 3131.2,-632.44 3129,-632.47 3128.86,-621.48 3131.06,-621.45"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3132.23,-626.93 3126.73,-627"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3125.56,-621.52 3125.7,-632.52 3123.5,-632.55 3123.36,-621.55 3125.56,-621.52"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3126.73,-627 3121.23,-627.08"/>
-<text xml:space="preserve" text-anchor="middle" x="3113.99" y="-615.42" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
-<text xml:space="preserve" text-anchor="middle" x="2685.58" y="-638.11" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M2688.67,-621.72C2760.55,-620.78 2996.43,-617.68 3121.58,-616.04"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="2678.75,-621.85 2667.68,-617.05 2672.85,-621.93 2668.15,-621.99 2668.15,-621.99 2668.15,-621.99 2672.85,-621.93 2667.81,-626.94 2678.75,-621.85"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="2685.21" cy="-621.77" rx="4.4" ry="4.4"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3131.06,-610.42 3131.2,-621.42 3129,-621.45 3128.86,-610.45 3131.06,-610.42"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3132.23,-615.9 3126.73,-615.98"/>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3125.56,-610.49 3125.7,-621.49 3123.5,-621.52 3123.36,-610.52 3125.56,-610.49"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3126.73,-615.98 3121.23,-616.05"/>
+<text xml:space="preserve" text-anchor="middle" x="3113.99" y="-604.39" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">1</text>
+<text xml:space="preserve" text-anchor="middle" x="2685.58" y="-626.91" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- run_steps&#45;&gt;runs -->
 <g id="edge14" class="edge">
@@ -809,13 +804,13 @@
 <!-- human_decisions&#45;&gt;users -->
 <g id="edge24" class="edge">
 <title>human_decisions:e&#45;&gt;users</title>
-<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M1384.91,-101.32C1408.29,-89.48 1444.79,-71 1444.79,-71 1444.79,-71 2083.87,0 2083.87,0 2083.87,0 2083.87,0 2507.72,0 2507.72,0 2667.35,-138 2667.35,-138 2667.35,-138 3038.2,-477 3161.72,-589.91"/>
+<path fill="none" stroke="#4b5563" stroke-width="1.2" d="M1384.91,-101.32C1408.29,-89.48 1444.79,-71 1444.79,-71 1444.79,-71 2083.87,0 2083.87,0 2083.87,0 2083.87,0 2507.72,0 2507.72,0 3012.16,-447.35 3160.59,-578.98"/>
 <polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="1375.96,-105.85 1363.91,-106.4 1370.69,-108.52 1366.5,-110.64 1366.5,-110.64 1366.5,-110.64 1370.69,-108.52 1368.38,-115.23 1375.96,-105.85"/>
 <ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="1381.72" cy="-102.93" rx="4.4" ry="4.4"/>
-<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3175.78,-595.31 3168.35,-603.42 3166.73,-601.94 3174.15,-593.82 3175.78,-595.31"/>
-<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3172.88,-600.11 3168.82,-596.4"/>
-<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="3165.13" cy="-593.02" rx="4.4" ry="4.4"/>
-<text xml:space="preserve" text-anchor="middle" x="3165.2" y="-578.34" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">0..1</text>
+<polygon fill="#4b5563" stroke="#4b5563" stroke-width="1.2" points="3174.67,-584.12 3167.37,-592.35 3165.73,-590.89 3173.03,-582.66 3174.67,-584.12"/>
+<polyline fill="none" stroke="#4b5563" stroke-width="1.2" points="3171.85,-588.97 3167.73,-585.32"/>
+<ellipse fill="none" stroke="#4b5563" stroke-width="1.2" cx="3163.99" cy="-582" rx="4.4" ry="4.4"/>
+<text xml:space="preserve" text-anchor="middle" x="3163.89" y="-567.32" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">0..1</text>
 <text xml:space="preserve" text-anchor="middle" x="1385.77" y="-107.05" font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono','DejaVu Sans Mono',monospace" font-size="11.00" fill="#1f3a5f">*</text>
 </g>
 <!-- directives -->
