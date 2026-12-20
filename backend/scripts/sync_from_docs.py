@@ -14,7 +14,7 @@ What is copied:
   generator reads to pick the face of a persona;
 - every `docs/workflow/requirements_engineering.v<N>.json` to
   `agents/requirements_engineering/definition.v<N>.json`;
-- `docs/workflow/assistance.v1.json` to `agents/assistance/definition.v1.json`;
+- every `docs/workflow/assistance.v<N>.json` to `agents/assistance/definition.v<N>.json`;
 - `docs/workflow/definition.schema.json`, `docs/workflow/acts.catalog.json` and
   `docs/workflow/commands.catalog.json` to `agents/shared/`, which every workflow reads;
 - every `docs/workflow/prompts/*.md` (the template and the example prompts) to
@@ -43,6 +43,7 @@ SHARED_DST = PACKAGE / "agents" / "shared"
 ASSISTANCE_DST = PACKAGE / "agents" / "assistance"
 
 _DEFINITION_NAME = re.compile(r"^requirements_engineering\.v(\d+)\.json$")
+_ASSISTANCE_NAME = re.compile(r"^assistance\.v(\d+)\.json$")
 
 
 def plan() -> dict[Path, Path]:
@@ -56,7 +57,10 @@ def plan() -> dict[Path, Path]:
         match = _DEFINITION_NAME.match(source.name)
         if match is not None:
             pairs[WORKFLOW_DST / f"definition.v{match.group(1)}.json"] = source
-    pairs[ASSISTANCE_DST / "definition.v1.json"] = WORKFLOW_SRC / "assistance.v1.json"
+    for source in sorted(WORKFLOW_SRC.glob("assistance.v*.json")):
+        match = _ASSISTANCE_NAME.match(source.name)
+        if match is not None:
+            pairs[ASSISTANCE_DST / f"definition.v{match.group(1)}.json"] = source
     for shared in ("definition.schema.json", "acts.catalog.json", "commands.catalog.json"):
         pairs[SHARED_DST / shared] = WORKFLOW_SRC / shared
     for source in sorted((WORKFLOW_SRC / "prompts").glob("*.md")):
@@ -71,6 +75,7 @@ def stale() -> list[Path]:
         *SCHEMAS_DST.glob("*.json"),
         *FACES_DST.glob("*.json"),
         *WORKFLOW_DST.glob("definition*.json"),
+        *ASSISTANCE_DST.glob("definition*.json"),
     ]
     return sorted(path for path in found if path not in wanted)
 

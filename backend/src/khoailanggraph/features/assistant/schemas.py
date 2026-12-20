@@ -42,8 +42,14 @@ class AssistantDecision(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["workflow", "general"]
-    text: str = ""
+    kind: Literal["workflow", "general", "out_of_scope"]
+    text: str = Field(
+        default="",
+        description=(
+            "The words that the user reads. Required for `general` and `out_of_scope`; for "
+            "`out_of_scope` they give the reason of the refusal. Empty only for `workflow`."
+        ),
+    )
     commands: list[UiCommand] = Field(default_factory=list)
 
 

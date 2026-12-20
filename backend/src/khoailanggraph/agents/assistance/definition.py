@@ -28,6 +28,12 @@ def tools() -> dict[str, dict[str, Any]]:
     return {str(entry["key"]): entry for entry in DEFINITION["tools"]}
 
 
+def prompt_version(role: str) -> int:
+    """The version of the prompt that the definition names for one agent role."""
+    roles = {str(entry["key"]): entry for entry in DEFINITION["agent_roles"]}
+    return int(roles[role]["prompt_version"])
+
+
 def max_reads() -> int:
     """How many reads one message may make: the default of `max_reads` in the run parameters."""
     spec = DEFINITION["run_parameters_schema"]["properties"]["max_reads"]

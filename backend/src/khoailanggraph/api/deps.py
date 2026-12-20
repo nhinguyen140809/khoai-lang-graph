@@ -24,6 +24,11 @@ if TYPE_CHECKING:
 
 SESSION_COOKIE = "khoailanggraph_session"
 
+# How long a client keeps an answer: without end, or not without asking the server again.
+KEPT_FOREVER = "public, max-age=31536000, immutable"
+ASKED_AGAIN = "no-cache"
+LOCAL_ENVIRONMENT = "local"
+
 
 async def db_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
     """The request's DB session, committed-or-rolled-back on handler exit."""
@@ -66,6 +71,16 @@ def check_origin(
     }
     if origin_host not in allowed_hosts:
         raise ApiError(403, "forbidden", "Forbidden", "Origin check failed.")
+
+
+def published_file_cache(request: Request) -> str:
+    """How long a client keeps one version of a published file: in the local environment the file
+    is still edited in place, so the client asks for it each time."""
+    is_local = request.app.state.settings.app_env == LOCAL_ENVIRONMENT
+    return ASKED_AGAIN if is_local else KEPT_FOREVER
+
+
+PublishedFileCache = Annotated[str, Depends(published_file_cache)]
 
 
 async def require_user(request: Request) -> Any:

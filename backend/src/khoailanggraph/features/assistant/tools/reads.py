@@ -9,10 +9,12 @@ prompt of the next round.
 from __future__ import annotations
 
 import json
+from importlib import resources
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import func, select
+from yaml import safe_load
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as wf
@@ -32,7 +34,7 @@ from khoailanggraph.settings import get_settings
 from .registry import Tool, ToolContext
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Awaitable, Callable, Mapping
 
 # The caps that keep an answer short enough to read in the prompt of the next round.
 ANSWER_LIMIT = 1800
@@ -44,6 +46,8 @@ FIELD_LIMIT = 220
 ITEM_LIMIT = 6000
 ITEM_FIELD_LIMIT = 1500
 ISSUE_LIMIT = 20
+# How many links away from an item a trace follows, in both directions.
+TRACE_DEPTH = 2
 
 # How many items a search looks through, newest first.
 SEARCH_SCAN_LIMIT = 500
@@ -52,6 +56,18 @@ SEARCH_SCAN_LIMIT = 500
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
 _TITLE_FIELDS = ("title", "name", "statement", "description", "check")
 _OPEN_STATUS = {"open", "unverified"}
+
+# The words of each tool live beside its code, as the words of a prompt do; the limits they name are
+# the ones above, so the words never disagree with what a tool returns.
+_WORDS: dict[str, dict[str, str]] = safe_load(
+    (resources.files(__package__) / "reads.yaml").read_text(encoding="utf-8")
+)
+_LIMITS = {
+    "list_limit": LIST_LIMIT,
+    "search_scan_limit": SEARCH_SCAN_LIMIT,
+    "issue_limit": ISSUE_LIMIT,
+    "trace_depth": TRACE_DEPTH,
+}
 
 
 def _loads(blob: bytes | None) -> Any:
@@ -260,7 +276,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         return f"This project has no item with the key {key.strip()}."
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
-    trace = await item_trace(ctx.session, UUID(str(row.id)), direction="both", depth=2)
+    trace = await item_trace(ctx.session, UUID(str(row.id)), direction="both", depth=TRACE_DEPTH)
     if not trace.links:
         return f"{row.key} has no trace link."
     by_id = {item.id: item for item in trace.items}
@@ -413,73 +429,29 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:
     return "\n".join(lines)
 
 
-READ_TOOLS: tuple[Tool, ...] = (
-    Tool(
-        name="project_overview",
-        description="what the project is and holds, by kind of item, and where its work stands",
-        arg="nothing",
-        run=project_overview,
-    ),
-    Tool(
-        name="list_documents",
-        description="the documents of the project, each with the id that a command opens it by",
-        arg="nothing",
-        run=list_documents,
-    ),
-    Tool(
-        name="search_items",
-        description="the items of the project whose key, kind or words hold a text",
-        arg="a word or a phrase to look for, such as export or REQ-003",
-        run=search_items,
-    ),
-    Tool(
-        name="run_settings",
-        description="the limits that the runs of this project work under",
-        arg="nothing",
-        run=run_settings,
-    ),
-    Tool(
-        name="read_item",
-        description="one item of the project by its key, with the fields it holds",
-        arg="the item key, such as REQ-003",
-        run=read_item,
-    ),
-    Tool(
-        name="read_document",
-        description="one document of the project, its head and the list of its items",
-        arg="the kind of the document, such as requirement_specification",
-        run=read_document,
-    ),
-    Tool(
-        name="latest_run",
-        description="how the last run of the project ended, and why it failed",
-        arg="nothing; leave it empty",
-        run=latest_run,
-    ),
-    Tool(
-        name="open_issues",
-        description="what still blocks the work: the open findings and the last validation verdict",
-        arg="nothing; leave it empty",
-        run=open_issues,
-    ),
-    Tool(
-        name="trace_item",
-        description="where an item came from, with the quote of the link that grounds it",
-        arg="the item key, such as REQ-003",
-        run=trace_item,
-    ),
-    Tool(
-        name="stage_info",
-        description="what one step of the workflow does",
-        arg="the step name, such as analyst; empty lists every step",
-        run=stage_info,
-    ),
-    Tool(
-        name="budget_left",
-        description="what this month cost so far against the budget of the user",
-        arg="nothing; leave it empty",
-        run=budget_left,
-    ),
+def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -> Tool:
+    """One tool, with the words that the model reads for it."""
+    words = _WORDS[name]
+    return Tool(
+        name=name, description=words["description"].format(**_LIMITS), arg=words["arg"], run=run
+    )
+
+
+READ_TOOLS: tuple[Tool, ...] = tuple(
+    _tool(name, run)
+    for name, run in (
+        ("project_overview", project_overview),
+        ("list_documents", list_documents),
+        ("search_items", search_items),
+        ("run_settings", run_settings),
+        ("read_item", read_item),
+        ("read_document", read_document),
+        ("latest_run", latest_run),
+        ("open_issues", open_issues),
+        ("trace_item", trace_item),
+        ("stage_info", stage_info),
+        ("budget_left", budget_left),
+    )
 )
 
 _TOOLS = {tool.name: tool for tool in READ_TOOLS}
