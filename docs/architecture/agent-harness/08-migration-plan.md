@@ -155,7 +155,7 @@ Thiết kế chi tiết ở [target architecture](07-target-architecture.md) m�
 
 | PR | Nội dung | Đổi hành vi | Xong khi |
 |---|---|---|---|
-| 3.1 ProviderRegistry | `ProviderRegistry` thay if/elif trong `llm/factory.py` (bước 7 của target-design) | Không | Test factory qua |
+| 3.1 ProviderRegistry | `ProviderRegistry` thay if/elif trong `llm/factory.py` (bước 7 của target-design). Đã làm: mỗi provider là một class trong `llm/providers/`, bảng `PROVIDERS` tìm class theo tên | Không | Test factory qua |
 | 3.2 ChatClient | `ChatClient` với decorator Budget (từ `UsageGate.before_call`), Tracing (chuyển span `llm` từ 1.3 vào đây); `_invoke`, `_chat_turn` gọi qua `ChatClient` | Không | Test workflow qua; trace không đổi |
 | 3.3 retry lỗi tạm thời | `TransientRetryDecorator`; tắt `max_retries` của client LangChain để không chồng retry | Có: số lần gọi khi provider lỗi | Test với fake lỗi 429 |
 | 3.4 retry khi lỗi parse | Lỗi parse: lần thử sau gửi kèm thông báo lỗi validation, thay vì gửi lại cùng messages. Làm luôn phần chung của [tools design](03-tools-design.md) mục 4.7 (`Vocabulary`, `ValidationIssue`, `describe_issues`, lượt sửa nhận check từ ngoài). Đã làm trước G7 và G10, gồm `ModelClient` là cổng gọi model duy nhất; phần đo bằng eval còn lại | Có | `smoke` và `dev`: tỷ lệ retry do parse giảm, metric khác không giảm |

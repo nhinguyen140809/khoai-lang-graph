@@ -14,16 +14,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.llm.providers import OPENAI_COMPATIBLE, PROVIDERS, ModelSpec
 from khoailanggraph.llm.registry import default_registry, llm_settings, use_settings
 from khoailanggraph.llm.tracing import with_trace
-from khoailanggraph.settings import env_value
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.registry import ModelProfile
+    from khoailanggraph.llm.providers import ModelProvider
     from khoailanggraph.settings import LlmSettings
 
 # The model that a caller gets here, named so that it needs no import of LangChain.
@@ -46,74 +46,30 @@ def resolve_model_id(role: str, models: Mapping[str, str] | None = None) -> str:
     return default_registry().model_for_role(role)
 
 
-def _credentials(model_id: str, profile: ModelProfile | None) -> dict[str, Any]:
-    """The endpoint and key of a model called through the OpenAI-compatible protocol.
-
-    A model of the allowlist with its own `base_url` or `api_key_env` uses them, and never the
-    gateway of the settings, so one run can call several endpoints. Any other model uses the
-    `OPENAI_BASE_URL` and `OPENAI_API_KEY` settings, and what is left out stays with the client
-    library, which reads the process environment itself.
-    """
-    settings = llm_settings()
-    credentials: dict[str, Any] = {}
-    if profile is not None and profile.api_key_env:
-        key = env_value(profile.api_key_env)
-        if key is None:
-            msg = f"Model '{model_id}' needs the variable {profile.api_key_env}, which is not set."
-            raise ValueError(msg)
-        credentials["api_key"] = key
-    elif profile is None or not profile.base_url:
-        if settings.openai_api_key:
-            credentials["api_key"] = settings.openai_api_key
+def provider_of(model_id: str) -> ModelProvider:
+    """The provider that serves a model: the one its id names, else the OpenAI-compatible one when
+    the model has an address of its own."""
+    name = model_id.partition(":")[0]
+    if (provider := PROVIDERS.get(name)) is not None:
+        return provider
+    profile = default_registry().profile(model_id)
     if profile is not None and profile.base_url:
-        credentials["base_url"] = profile.base_url
-    elif settings.openai_base_url:
-        credentials["base_url"] = settings.openai_base_url
-    return credentials
+        return OPENAI_COMPATIBLE
+    msg = f"Unknown LLM provider '{name}' in model id '{model_id}'."
+    raise ValueError(msg)
 
 
 def build_chat_model(model_id: str, temperature: float | None = None) -> BaseChatModel:
-    """One chat model per `provider:model` id, without importing lazy providers
-    that a keyless run never uses."""
-    provider, _, name = model_id.partition(":")
-    profile = default_registry().profile(model_id)
-    if provider != "anthropic" and (provider == "openai" or (profile and profile.base_url)):  # noqa: PLR2004 - older than the rule
-        from langchain_openai import ChatOpenAI  # noqa: PLC0415 - provider is imported only when used
-
-        settings = llm_settings()
-        credentials = _credentials(model_id, profile)
-        # Transient gateway errors (5xx timeouts) retry with the openai
-        # client; a long agent conversation tolerates the added latency.
-        # Streaming keeps bytes flowing so the gateway's ~90s no-response
-        # proxy ceiling never fires: a persona call generating 2-3k tokens
-        # ran 305s streamed where every non-streamed attempt 504'd
-        # (verified 2026-10-27 against the real gateway). The token cap
-        # bounds a degenerate streamed generation (one looped to 386KB of
-        # carriage returns) so the retry of the client takes over instead of a
-        # runaway. The largest lawful output (the analyst's one-call batch:
-        # RAW+AR+latent+assumptions+conflicts) truncated at 16k on the real
-        # run of 2026-10-27 and at 32k, hidden reasoning included, on the
-        # run of 2026-11-10, so the cap is the `llm_max_output_tokens` setting.
-        return ChatOpenAI(
-            model=name,
-            temperature=temperature,
-            max_retries=default_registry().max_retries,
-            max_tokens=settings.llm_max_output_tokens,
-            streaming=True,
-            timeout=settings.llm_call_timeout.total_seconds(),
-            **credentials,
-        )
-    if provider == "anthropic":  # noqa: PLR2004 - older than the rule
-        from langchain_anthropic import ChatAnthropic  # noqa: PLC0415 - provider is imported only when used
-
-        return ChatAnthropic(
-            model=name,
-            temperature=temperature,
-            timeout=llm_settings().llm_call_timeout.total_seconds(),
-        )
-
-    msg = f"Unknown LLM provider '{provider}' in model id '{model_id}'."
-    raise ValueError(msg)
+    """The chat model of a `provider:model` id, built by its provider."""
+    registry = default_registry()
+    spec = ModelSpec(
+        name=model_id.partition(":")[2],
+        temperature=temperature,
+        max_retries=registry.max_retries,
+        profile=registry.profile(model_id),
+        settings=llm_settings(),
+    )
+    return provider_of(model_id).chat_model(spec)
 
 
 def get_chat_model(role: str, models: Mapping[str, str] | None = None) -> BaseChatModel:

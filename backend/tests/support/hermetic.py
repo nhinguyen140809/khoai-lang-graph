@@ -2,8 +2,8 @@
 
 Production has no fake branch, so every consumer that needs the offline
 storyline — the test suite and the seed script — installs the test doubles
-at the same two seams: the model factory (which answers `fake:*` ids) and
-the run executor (whose roles and search tool default to the fixtures).
+at the same two seams: the providers of the models (one more, for `fake:*`
+ids) and the run executor (whose roles and search tool default to the fixtures).
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.llm import factory as llm_factory
+from khoailanggraph.llm.providers import PROVIDERS
 from support.fake_data import make_demo_data
 from support.fake_llm import FakeChatModel
 from support.fake_search import FakeDocumentSearch
@@ -20,7 +21,19 @@ from support.fake_search import FakeDocumentSearch
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-FAKE_MODEL_ID = "fake:demo"
+    from khoailanggraph.llm.providers import ModelSpec
+
+FAKE_PROVIDER = "fake"
+FAKE_MODEL_ID = f"{FAKE_PROVIDER}:demo"
+
+
+class FakeModelProvider:
+    """Serves the scripted model; the name of the model names its dataset."""
+
+    def chat_model(self, spec: ModelSpec) -> BaseChatModel:
+        # mypy cannot see the attribute that `install_fake_provider` adds.
+        seam: Any = llm_factory
+        return FakeChatModel(demo=seam.make_demo_data(spec.name))
 
 
 def install_fake_provider() -> None:
@@ -34,15 +47,7 @@ def install_fake_provider() -> None:
     seam: Any = llm_factory
     llm_factory.reset_model_cache()
     seam.make_demo_data = make_demo_data
-
-    def build_with_fake(model_id: str, temperature: float | None = None) -> BaseChatModel:
-        provider, _, name = model_id.partition(":")
-        if provider == "fake":
-            return FakeChatModel(demo=seam.make_demo_data(name))
-        return real_build(model_id, temperature)
-
-    real_build = llm_factory.build_chat_model
-    llm_factory.build_chat_model = build_with_fake
+    PROVIDERS[FAKE_PROVIDER] = FakeModelProvider()
     # The executor seams: every role resolves to the scripted model, and the
     # run's search tool is the fixture corpus. Any-typed — mypy does not
     # re-check an attribute the patch swaps at runtime.

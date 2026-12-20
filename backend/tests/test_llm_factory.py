@@ -10,6 +10,7 @@ from pydantic import SecretStr
 
 from khoailanggraph.llm import factory
 from khoailanggraph.llm import registry as registry_module
+from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
 from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_registry
 from khoailanggraph.settings import LlmSettings, env_value, get_settings
 
@@ -96,6 +97,12 @@ def test_a_process_that_was_not_configured_says_so(monkeypatch: pytest.MonkeyPat
 
     with pytest.raises(RuntimeError, match="configure_models"):
         factory.resolve_model_id("analyst")
+
+
+def test_the_name_in_the_id_chooses_the_provider(registry: ModelRegistry) -> None:
+    assert isinstance(factory.provider_of("anthropic:claude"), AnthropicModelProvider)
+    assert isinstance(factory.provider_of("openai:unlisted"), OpenAIModelProvider)
+    assert isinstance(factory.provider_of("gemini:gemini-2.5-flash"), OpenAIModelProvider)
 
 
 def test_a_base_url_without_a_key_variable_is_refused() -> None:
