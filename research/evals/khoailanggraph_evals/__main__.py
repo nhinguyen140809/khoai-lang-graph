@@ -13,6 +13,7 @@ from khoailanggraph_evals.compare import Thresholds, compare, reasons_against
 from khoailanggraph_evals.experiment import load_experiment
 from khoailanggraph_evals.model import load_yaml
 from khoailanggraph_evals.paths import CASES, EXPERIMENTS, THRESHOLDS
+from khoailanggraph_evals.publish import publish
 from khoailanggraph_evals.report import SUMMARY_FILE, comparison_text, summary_of
 from khoailanggraph_evals.runner import code_version, pending, plan, run_jobs
 from khoailanggraph_evals.scores import SCORES_FILE, load_scores, score_experiment
@@ -87,6 +88,13 @@ def score(args: argparse.Namespace) -> int:
     return 0
 
 
+def publish_documents(args: argparse.Namespace) -> int:
+    """Write the documents and the trace of each run, to share them."""
+    written = publish(_folder(args.experiment))
+    print(f"{len(written)} pages written")
+    return 0
+
+
 def compare_experiments(args: argparse.Namespace) -> int:
     """Compare two variants, of one experiment or of two."""
     sides = []
@@ -120,6 +128,12 @@ def _parser() -> argparse.ArgumentParser:
     command = commands.add_parser("score", help="score the recorded runs again")
     command.add_argument("experiment", help="a folder of experiments/")
     command.set_defaults(do=score)
+
+    command = commands.add_parser(
+        "publish", help="write the documents and the trace of each run to share them"
+    )
+    command.add_argument("experiment", help="a folder of experiments/")
+    command.set_defaults(do=publish_documents)
 
     command = commands.add_parser("compare", help="say whether a change is worth keeping")
     command.add_argument("baseline", help="experiment, or experiment:variant")

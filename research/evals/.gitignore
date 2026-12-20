@@ -1,5 +1,7 @@
-# The raw results of the runs: traces, logs and documents. `scores.json` and `summary.md` are kept.
+# The raw results of the runs: traces, logs and databases.
 experiments/*/results/
+# The documents of the runs, which `publish` writes to share them outside the repository.
+experiments/*/runs/
 # The results of the scripted model.
 experiments/*/fake/
 # The smoke runs say whether the workflow reaches its end; nothing is compared with them.

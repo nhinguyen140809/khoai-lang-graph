@@ -27,7 +27,9 @@ research/evals/
 │   ├── config.yaml         the cases, the repeats, the limits and the variants
 │   ├── scores.json         the metrics of every run (committed)
 │   ├── summary.md          the same as tables (committed)
-│   └── results/            documents, traces and logs of the runs (not committed)
+│   ├── runs/               the documents and the trace of every run, as JSON and Markdown (not committed)
+│   ├── review.md           what a reader found in them (committed)
+│   └── results/            the raw results: traces, logs and databases (not committed)
 ├── thresholds.yaml
 ├── khoailanggraph_evals/   the code
 └── tests/
@@ -45,11 +47,14 @@ From the root of the repository:
 | `just eval run <name>` | Does the runs that are left and writes the scores. **It calls the real model and costs money** |
 | `just eval run <name> --limit 1` | Does one run, to see what one costs |
 | `just eval score <name>` | Scores the recorded runs again, after an expectation or a metric changed |
+| `just eval publish <name>` | Writes the documents and the trace of each run to `runs/` as JSON and Markdown, to read and share them |
 | `just eval compare <baseline> <candidate> --target <metric>` | Compares two variants and says whether to keep the change. A side is `<name>` or `<name>:<variant>` |
 
 A real run needs `OPENAI_API_KEY`, and `TAVILY_API_KEY` for the web search, in `backend/.env`. It stops before the first call when `backend/.env` changes a value of `backend/config/app.yaml` that the experiment does not name, because the result would then differ from one machine to another.
 
 A run that stopped goes on with the same command. A run without a result is done again. An experiment never mixes runs of different code, cases or configurations: after such a change, make a new folder, or delete the `results/` of the old one.
+
+`results/` exists only on the machine that ran the experiment. It is apart from the database of the app, so a reset of that database does not touch it, but `git clean -x` deletes it. Publish a run and copy `runs/` out of the repository before you clean.
 
 ## Add or change a case
 
@@ -113,8 +118,9 @@ Do not add the scenarios that the report uses for its numbers. Prompts are tuned
 
    If it is code, copy the `config.yaml` of the baseline to a new folder and run it on the branch of the change.
 3. Run it, then compare, for example `just eval compare 2026-12-21-baseline 2027-01-05-new-prompt --target expectations_met`.
-4. Read the documents of the runs that missed something, in `results/<variant>/<case>/r<repeat>/project.json`.
-5. When the change is merged, its experiment is the new baseline.
+4. Run `just eval publish <name>` and read the documents of the runs that missed something, in `runs/<variant>/<case>/r<repeat>.md`, and the steps that led to them in `r<repeat>-trace.md`. Write what you find in `review.md`.
+5. Commit `scores.json`, `summary.md` and `review.md`. Share `runs/` with the team outside the repository, because it is large. It holds files of text only: the database and the spans stay in `results/`. The text of the web pages is left out, because it belongs to others and may name private people; its address and the quoted passages stay.
+6. When the change is merged, its experiment is the new baseline.
 
 A variant may set `model` (every role), `models` (one role), `parameters` (of a run) and `settings` (a value of `backend/config/app.yaml`, by the name of its environment variable).
 

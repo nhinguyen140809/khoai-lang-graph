@@ -55,12 +55,13 @@ def record(of: Job | None = None, **changes: Any) -> Record:
 
 
 def item(
-    item_id: str, kind: str, *, review_status: str = "draft", **content: Any
+    item_id: str, kind: str, *, review_status: str = "draft", position: int = 0, **content: Any
 ) -> dict[str, Any]:
     return {
         "id": item_id,
         "kind": kind,
         "artifact_id": "a1",
+        "position": position,
         "review_status": review_status,
         "content": content,
     }
