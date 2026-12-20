@@ -3,7 +3,7 @@ role: persona_generator_ungrounded
 version: 1
 common: 1
 description: The persona step of the evaluation variant without grounding - personas written from the idea and the plan, with no documents and no observations.
-output: UngroundedGeneratorOutput
+output: GeneratorOutputV2
 inputs:
   - name: output_language
     part: system

@@ -1,6 +1,8 @@
 """The variant of the evaluation without grounding: no document is read, and the personas rest
 on the idea and the plan only. Everything after the personas is the default workflow."""
 
+from typing import Any, cast
+
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
 from test_workflow import fake_config, fresh_models, run_state  # noqa: F401 - a fixture
@@ -18,13 +20,13 @@ def test_the_run_without_grounding_reads_no_document_and_still_delivers() -> Non
     config["configurable"]["project_documents"] = _no_search
 
     visited: list[str] = []
-    final: dict[str, object] = {}
+    final: dict[str, Any] = {}
     graph = build_re_graph(grounded=False)
     for mode, payload in graph.stream(
         run_state(), stream_mode=["updates", "values"], config=config
     ):
         if mode == "values":
-            final = payload
+            final = cast("dict[str, Any]", payload)
         else:
             visited.extend(payload)
 
