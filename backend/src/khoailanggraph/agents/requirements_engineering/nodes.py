@@ -88,7 +88,13 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
 from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
 from khoailanggraph.agents.requirements_engineering.persona_outputs import (
     GeneratorOutputV2,
+    PersonaRevisionOutput,
+    RevisedPersona,
     generator_output_for,
+)
+from khoailanggraph.agents.requirements_engineering.persona_set import (
+    interviews_to_hold,
+    write_catalog,
 )
 from khoailanggraph.agents.requirements_engineering.personas import (
     check_groups,
@@ -110,7 +116,7 @@ from khoailanggraph.agents.requirements_engineering.review_outputs import (
     SpecificationQuestionsOutput,
 )
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
-from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
+from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef, REState
 from khoailanggraph.agents.requirements_engineering.views import (
     prompt_view,
     prompt_views,
@@ -1053,31 +1059,13 @@ def stakeholder_miner_node(
     }
 
 
-def _write_catalog(
-    sink: ArtifactSink, project_id: str, content: dict[str, Any], summary: str
-) -> ArtifactRef:
-    """The catalog of interviewees: a new one, or a new version of the one the project has.
-
-    A revised draft replaces the whole set of personas, so the personas of the version before are
-    marked superseded and the new ones are written next to them."""
-    current = sink.read_artifact(project_id, "persona_catalog")
-    if current is None:
-        return sink.create_artifact(
-            project_id, "persona_catalog", title="Interviewees", content=content, summary=summary
-        )
-    for item in live_items(sink, current):
-        if item["kind"] == "persona":  # noqa: PLR2004 - older than the rule
-            sink.mark_item_superseded(item["item_id"])
-    ref = sink.update_artifact_content(current["artifact_id"], content)
-    return sink.set_artifact_summary(str(ref["artifact_id"]), summary)
-
-
 @safe_node
 def persona_generator_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
 ) -> dict[str, Any]:
-    """The persona step (MAJ-EVAL step 2): ground every persona in evidence.
+    """The persona step (MAJ-EVAL step 2): ground every persona in evidence. When the project has
+    personas, only those that the request touches are written again or removed.
 
     The clusters of the mined observations, the personas built on them, and
     every evidence quote are checked against the observation record — a quote
@@ -1101,6 +1089,12 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     aspects = persona_aspect_list(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
+    current = [
+        item
+        for item in live_items(sink, sink.read_artifact(state["project_id"], "persona_catalog"))
+        if item["kind"] == "persona"  # noqa: PLR2004 - older than the rule
+    ]
+    current_keys: Known = {item["key"]: dict(item) for item in current}
     inputs = {
         "output_language": _language(run_config),
         "intent": state["initial_intent"],
@@ -1113,22 +1107,30 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         "aspects": aspect_lines(aspects),
         "faces": "\n".join(catalog_view_lines()),
         "target_personas_num": str(run_config.parameters.target_personas_num),
-        "decisions": _decisions_of(state, "checkpoint_personas") or "(none)",
+        "current_personas": prompt_views(current) or "(none yet)",
+        "decisions": _instruction(
+            _decisions_of(state, "checkpoint_personas"),
+            _directive_for(state, context, "checkpoint_personas"),
+        )
+        or "(none)",
     }
     asked = _ask_before_writing(state, context, PERSONAS_ASK, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "persona_generation"}
-    draft: GeneratorOutputV2 = _invoke(
+    draft: GeneratorOutputV2 | PersonaRevisionOutput = _invoke(
         "persona_generator",
         context,
-        generator_output_for(sorted(known_observations), [entry["key"] for entry in aspects]),
-        {**inputs, "task": PERSONAS_WRITE_TASK},
+        generator_output_for(
+            sorted(known_observations), [entry["key"] for entry in aspects], list(current_keys)
+        ),
+        {**inputs, "task": PERSONAS_REVISE_TASK if current else PERSONAS_WRITE_TASK},
         persona_fields(stakeholder_types),
     )
 
     check_groups(draft, known_observations)
 
-    catalog = _write_catalog(
+    removes = draft.removes if isinstance(draft, PersonaRevisionOutput) else []
+    catalog = write_catalog(
         sink,
         state["project_id"],
         {
@@ -1138,31 +1140,40 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
             ],
             "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
         },
-        f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations",
     )
-    personas: list[ItemRefDict] = []
+    personas: list[ItemRef] = []
+    gone = set(removes)
     for persona_draft in draft.personas:
         if not keep_grounded(persona_draft, known_observations):
             continue
         content = persona_content(persona_draft, aspects)
         item = sink.add_item(catalog["artifact_id"], "persona", content, ref=persona_draft.ref)
-        personas.append(dict(item))
+        personas.append(item)
         for key in persona_draft.grounded_in:
             sink.add_link(
                 source_id=item["item_id"],
                 target_id=known_observations[key]["item_id"],
                 link_type="grounded_in",
             )
+        if isinstance(persona_draft, RevisedPersona):
+            # One persona may be split into two: the second one finds the first replaced.
+            replaced = [key for key in persona_draft.supersedes if key not in gone]
+            _supersede_each(sink, current_keys, item["item_id"], replaced)
+            gone.update(replaced)
+    for key in dict.fromkeys(removes):
+        sink.mark_item_superseded(current_keys[key]["item_id"])
     _tell_user(context, draft)
-    if not personas:
+    kept = [entry for entry in current if entry["key"] not in gone]
+    if not kept and not personas:
         msg = "no persona is left: each has a type outside the plan or cites unknown observations"
         raise ValueError(msg)
+    sink.set_artifact_summary(
+        catalog["artifact_id"],
+        f"{len(kept) + len(personas)} personas, "
+        f"grounded in {len(observation_records)} observations",
+    )
     return {
-        "personas": personas,
-        "interview_transcripts": [],
-        "interview_turn": 0,
-        "active_persona_index": 0,
-        "interviewer_stop": False,
+        **interviews_to_hold(sink, state["project_id"], kept, personas),
         "current_stage": "persona_generation",
         **asked.update,
         **_review_for(state, "checkpoint_personas", draft),
@@ -1178,6 +1189,10 @@ PERSONAS_ASK_TASK = (
 PERSONAS_WRITE_TASK = (
     "Build the grounded personas for the stakeholder types of the plan, following the decisions "
     "of the user, and return them in the output format."
+)
+PERSONAS_REVISE_TASK = (
+    "Revise the current personas as the decisions of the user say. Return only the personas to add "
+    "or to write again and the keys of those to remove; every other persona stays as it is."
 )
 PERSONAS_ASK = AskFirst(
     "persona_generator", "ask_personas", PersonaQuestionsOutput, PERSONAS_ASK_TASK
@@ -2761,6 +2776,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
 # The steps that can start a walk, in the order of the work, each with what it needs to read.
 _WORK_ORDER = (
     ("planner", None),
+    ("persona_generator", "observations"),
     ("interviewer", "personas"),
     ("analyst", "interview_transcripts"),
     ("requirement_engineer", "analyzed_requirements"),
@@ -2770,16 +2786,15 @@ _WORK_ORDER = (
 
 def _reachable_target(target: str, state: REState) -> str:
     """The step the router sends the message to: the one it chose when the project holds what that
-    step reads, and otherwise the step that makes what is missing, the earliest one first. A new
+    step reads, and otherwise the nearest step before it that can make what is missing. A new
     project holds nothing, so any choice leads to the planner."""
     names = [name for name, _needs in _WORK_ORDER]
     if target not in names:
         return target
-    for index in range(1, names.index(target) + 1):
-        needs = _WORK_ORDER[index][1]
-        if needs is not None and not state.get(needs):
-            return _WORK_ORDER[index - 1][0]
-    return target
+    index = names.index(target)
+    while (needs := _WORK_ORDER[index][1]) is not None and not state.get(needs):
+        index -= 1
+    return names[index]
 
 
 def _project_overview(state: REState, sink: ArtifactSink) -> str:

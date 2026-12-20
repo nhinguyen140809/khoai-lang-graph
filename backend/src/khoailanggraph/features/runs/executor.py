@@ -42,6 +42,7 @@ from khoailanggraph.domain.statuses import (
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
+    ReviewStatus,
     RunStatus,
     StepStatus,
 )
@@ -109,7 +110,6 @@ PROJECT_NAME_LENGTH = 60
 SUPERSTEPS_PER_STEP = 2
 MIN_RECURSION_LIMIT = 50
 TOKEN_GROUP_SECONDS = 0.2
-ENTRY_NODES = {"planner", "intent_router"}
 
 
 def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
@@ -342,7 +342,7 @@ class RunWalker:
                     "version": entry["version"],
                 }
                 for entry in record["items"]
-                if entry["kind"] == item_kind
+                if entry["kind"] == item_kind and entry["review_status"] != ReviewStatus.SUPERSEDED
             ]
         transcripts = self.session.scalars(
             select(ArtifactRow).where(

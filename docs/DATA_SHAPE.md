@@ -366,7 +366,7 @@ A passage of the extracted text of a source document, with its embedding, so tha
 | Role | Node in the deck | Job |
 |---|---|---|
 | `planner` | Planner | Turns the intent into an elicitation plan |
-| `persona_generator` | Generator | Creates stakeholder personas |
+| `persona_generator` | Generator | Creates stakeholder personas, and later adds, replaces or removes only the ones that a request is about |
 | `interviewer` | interviewer | Asks interview questions |
 | `persona_agent` | persona_agent | Answers as one persona |
 | `analyst` | analyst | Extracts and analyzes requirements |
