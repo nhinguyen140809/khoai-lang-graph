@@ -34,13 +34,14 @@ os.environ["DECISION_PROVIDER"] = "off"
 os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"
 get_settings.cache_clear()
+llm_factory.configure_models(get_settings().llm)
 install_fake_provider()
 
 
 @pytest.fixture(autouse=True)
 def fresh_models() -> Iterator[None]:
     """Each test starts with fresh scripted models (fresh call counters)."""
-    llm_factory.reset_model_cache()
+    llm_factory.configure_models(get_settings().llm)
     yield
     llm_factory.reset_model_cache()
 

@@ -26,6 +26,7 @@ from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
+from khoailanggraph.llm import configure_models
 from khoailanggraph.platform.app_state import (
     has_started,
     session_factory_of,
@@ -58,9 +59,11 @@ async def readiness_check(settings: Settings) -> None:
 
 @asynccontextmanager
 async def app_resources(app: FastAPI) -> AsyncIterator[None]:
-    """Open what the requests and the runs of the app share, from its settings: the engines, the
-    session factory and the run executor; dispose the engines at the end."""
+    """Open what the requests and the runs of the app share, from its settings: the access to the
+    models, the engines, the session factory and the run executor; dispose the engines at the
+    end."""
     settings = settings_of(app)
+    configure_models(settings.llm)
     engine = make_async_engine(settings.database)
     sync_engine = make_sync_engine(settings.database)
     if settings.app.app_env in SCHEMA_ON_START:

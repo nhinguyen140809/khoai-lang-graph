@@ -15,15 +15,22 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.llm.registry import default_registry
-from khoailanggraph.settings import env_value, get_settings
+from khoailanggraph.llm.registry import default_registry, llm_settings, use_settings
+from khoailanggraph.settings import env_value
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
     from khoailanggraph.llm.registry import ModelProfile
+    from khoailanggraph.settings import LlmSettings
 
 _model_cache: dict[tuple[str, float | None], BaseChatModel] = {}
+
+
+def configure_models(settings: LlmSettings) -> None:
+    """Reach the models with these settings. Every process does this once, when it starts."""
+    use_settings(settings)
+    reset_model_cache()
 
 
 def resolve_model_id(role: str, config: Mapping[str, Any] | None = None) -> str:
@@ -43,7 +50,7 @@ def _credentials(model_id: str, profile: ModelProfile | None) -> dict[str, Any]:
     `OPENAI_BASE_URL` and `OPENAI_API_KEY` settings, and what is left out stays with the client
     library, which reads the process environment itself.
     """
-    settings = get_settings()
+    settings = llm_settings()
     credentials: dict[str, Any] = {}
     if profile is not None and profile.api_key_env:
         key = env_value(profile.api_key_env)
@@ -52,12 +59,12 @@ def _credentials(model_id: str, profile: ModelProfile | None) -> dict[str, Any]:
             raise ValueError(msg)
         credentials["api_key"] = key
     elif profile is None or not profile.base_url:
-        if settings.llm.openai_api_key:
-            credentials["api_key"] = settings.llm.openai_api_key
+        if settings.openai_api_key:
+            credentials["api_key"] = settings.openai_api_key
     if profile is not None and profile.base_url:
         credentials["base_url"] = profile.base_url
-    elif settings.llm.openai_base_url:
-        credentials["base_url"] = settings.llm.openai_base_url
+    elif settings.openai_base_url:
+        credentials["base_url"] = settings.openai_base_url
     return credentials
 
 
@@ -69,7 +76,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
     if provider != "anthropic" and (provider == "openai" or (profile and profile.base_url)):  # noqa: PLR2004 - older than the rule
         from langchain_openai import ChatOpenAI  # noqa: PLC0415 - provider is imported only when used
 
-        settings = get_settings()
+        settings = llm_settings()
         credentials = _credentials(model_id, profile)
         # Transient gateway errors (5xx timeouts) retry with the openai
         # client; a long agent conversation tolerates the added latency.
@@ -87,9 +94,9 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
             model=name,
             temperature=temperature,
             max_retries=default_registry().max_retries,
-            max_tokens=settings.llm.llm_max_output_tokens,
+            max_tokens=settings.llm_max_output_tokens,
             streaming=True,
-            timeout=settings.llm.llm_call_timeout_seconds,
+            timeout=settings.llm_call_timeout_seconds,
             **credentials,
         )
     if provider == "anthropic":  # noqa: PLR2004 - older than the rule
@@ -98,7 +105,7 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
         return ChatAnthropic(
             model=name,
             temperature=temperature,
-            timeout=get_settings().llm.llm_call_timeout_seconds,
+            timeout=llm_settings().llm_call_timeout_seconds,
         )
 
     msg = f"Unknown LLM provider '{provider}' in model id '{model_id}'."
