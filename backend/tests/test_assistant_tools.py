@@ -19,6 +19,7 @@ from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
+from khoailanggraph.settings import AssistantSettings
 from support.api_helpers import REGISTER
 from support.app import open_app
 from support.settings import make_settings
@@ -164,6 +165,10 @@ async def seeded(
         yield session, project, user
 
 
+def _context(session: AsyncSession, project: ProjectRow, user: UserRow) -> ToolContext:
+    return ToolContext(session, project, user, default_budget_usd=None, limits=AssistantSettings())
+
+
 async def _tool(
     session: AsyncSession,
     project: ProjectRow,
@@ -172,7 +177,9 @@ async def _tool(
     key: str | None = None,
 ) -> str:
     return await run_tool(
-        name, ToolContext(session=session, project=project, user=user, default_budget_usd=None), key
+        name,
+        _context(session, project, user),
+        key,
     )
 
 
@@ -329,7 +336,7 @@ async def test_the_reads_note_what_they_looked_at(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
+    context = _context(session, project, user)
 
     await run_tool("read_item", context, "REQ-003")
     await run_tool("read_item", context, "REQ-003")
@@ -349,7 +356,7 @@ async def test_list_documents_gives_the_id_that_a_command_opens_each_one_by(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
+    context = _context(session, project, user)
 
     text = await run_tool("list_documents", context, None)
 
@@ -374,7 +381,7 @@ async def test_search_items_finds_an_item_by_its_words_and_notes_it(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
+    context = _context(session, project, user)
 
     found = await run_tool("search_items", context, "review round")
     missing = await run_tool("search_items", context, "zebra")

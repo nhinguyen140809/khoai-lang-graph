@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.settings import AssistantSettings
 
 
 # How many documents and items one answer may point at: the ones read first.
@@ -68,18 +69,20 @@ class ReadLog:
 @dataclass(frozen=True)
 class ToolContext:
     """What every tool reads with: the open session, the project, who asked, the budget of a user
-    with none of their own, and what was read."""
+    with none of their own, how much one read may give, and what was read."""
 
     session: AsyncSession
     project: ProjectRow
     user: UserRow
     default_budget_usd: float | None
+    limits: AssistantSettings
     reads: ReadLog = field(default_factory=ReadLog)
 
 
 @dataclass(frozen=True)
 class Tool:
-    """One read the model may ask for. `arg` says what the model puts in `key`."""
+    """One read the model may ask for. `arg` says what the model puts in `key`; a
+    name in braces in the description stands for the setting of that name."""
 
     name: str
     description: str
@@ -90,6 +93,9 @@ class Tool:
     key_is_words: bool = False
 
 
-def catalog_of(tools: Sequence[Tool]) -> str:
+def catalog_of(tools: Sequence[Tool], limits: AssistantSettings) -> str:
     """The list of tools as the model reads it: one line each, with what it may put in `key`."""
-    return "\n".join(f"- `{tool.name}` ({tool.arg}): {tool.description}" for tool in tools)
+    values = limits.model_dump()
+    return "\n".join(
+        f"- `{tool.name}` ({tool.arg}): {tool.description.format(**values)}" for tool in tools
+    )

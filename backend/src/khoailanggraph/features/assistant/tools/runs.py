@@ -13,7 +13,7 @@ from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.llm.usage import usage_of
 
-from .text import ITEM_LIMIT, cap, loads, one_line
+from .text import cap, loads, one_line
 
 if TYPE_CHECKING:
     from .registry import ToolContext
@@ -49,7 +49,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
     if failed is not None and failed.error:
         lines.append(f"the step that failed: {failed.node} ({failed.stage}): {failed.error}")
     lines.extend(await _waiting_review(ctx, run))
-    return cap("\n".join(lines), ITEM_LIMIT)
+    return cap("\n".join(lines), ctx.limits.assistant_item_max_chars)
 
 
 async def _waiting_review(ctx: ToolContext, run: RunRow) -> list[str]:

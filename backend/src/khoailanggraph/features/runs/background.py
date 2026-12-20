@@ -72,6 +72,7 @@ async def commit_and_answer(app: FastAPI, session: AsyncSession, answer: Answer)
     await session.commit()
     context = AnswerContext(
         settings.runs,
+        settings.assistant,
         app.state.session_factory,
         partial(commit_and_start, app),
         partial(commit_and_answer, app),

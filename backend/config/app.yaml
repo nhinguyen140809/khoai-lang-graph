@@ -141,6 +141,33 @@ runs:
   # One search, or one read of a document.
   tool_timeout: 1m  # TOOL_TIMEOUT
 
+# The assistant, which answers a message about the app or the project.
+assistant:
+  # One read of the project. Its text goes into the prompt of the next step, so a higher number costs
+  # more tokens in each answer that reads.
+  reads:
+    max_chars: 1800  # ASSISTANT_READ_MAX_CHARS
+    # Of a title or a quote.
+    max_title_chars: 220  # ASSISTANT_READ_MAX_TITLE_CHARS
+    # Of a list of documents, files or items.
+    max_rows: 40  # ASSISTANT_READ_MAX_ROWS
+    max_issues: 20  # ASSISTANT_READ_MAX_ISSUES
+    # Named for each gap of the coverage; the count says how many there are.
+    max_gap_items: 15  # ASSISTANT_READ_MAX_GAP_ITEMS
+    # A search looks through the items changed last.
+    max_searched_items: 500  # ASSISTANT_READ_MAX_SEARCHED_ITEMS
+    # How many links away from an item a trace goes.
+    trace_depth: 2  # ASSISTANT_READ_TRACE_DEPTH
+    # One item that is read whole has more room: its last fields matter too.
+    item:
+      max_chars: 6000  # ASSISTANT_ITEM_MAX_CHARS
+      max_field_chars: 1500  # ASSISTANT_ITEM_MAX_FIELD_CHARS
+    document:
+      # Its own fields.
+      max_content_chars: 4000  # ASSISTANT_DOCUMENT_MAX_CONTENT_CHARS
+      # The part of the list of its items that one read gives.
+      max_outline_chars: 3000  # ASSISTANT_DOCUMENT_MAX_OUTLINE_CHARS
+
 # The worker process, read when RUN_EXECUTION is `worker`. A job is a run to walk or a message for
 # the assistant to answer.
 worker:

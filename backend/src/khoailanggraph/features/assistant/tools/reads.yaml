@@ -1,5 +1,5 @@
 # The words that the assistant reads for each of its tools, in the order they are offered.
-# `arg` says what to put in the key; a name in braces is filled in from the limit of that name.
+# `arg` says what to put in the key; a name in braces is filled in from the setting of that name.
 
 project_overview:
   arg: nothing; leave it empty
@@ -13,7 +13,7 @@ list_documents:
   description: >-
     Lists the documents that the agents wrote, each with its id, kind, title, version and review
     status, and the files that the user uploaded, each with its title, file name, format and
-    version; at most {list_limit} of each. Use it before a command that opens a document, because
+    version; at most {assistant_read_max_rows} of each. Use it before a command that opens a document, because
     that command needs the id given here, when the user names a document whose kind you do not know,
     and when the message asks about uploaded files. An uploaded file has no id here: no command
     opens it and no tool reads its text. It does not show what a document says: use `read_document`
@@ -22,7 +22,7 @@ search_items:
   arg: one word or a short phrase to look for, such as export or REQ-003
   description: >-
     Finds the items whose key, kind or text contains the given words, as written and without regard
-    to case, among the {search_scan_limit} items changed most recently. Returns at most {list_limit}
+    to case, among the {assistant_read_max_searched_items} items changed most recently. Returns at most {assistant_read_max_rows}
     items, each with its key, kind and title. Use it when the message names a topic but no item key.
     It matches the words literally, so try a shorter word or a word of the documents' language when
     nothing comes back. It does not show the fields of an item: use `read_item` on the key it gives.
@@ -49,7 +49,7 @@ read_document:
   description: >-
     Reads one document; a kind means its newest document. Returns its id, title, version and review
     status, its own fields, such as the objectives of the plan or the scope and the definitions of
-    the specification, and the outline number, key and title of up to {list_limit} items. When items
+    the specification, and the outline number, key and title of up to {assistant_read_max_rows} items. When items
     are left, the last line gives the key that reads them. Use it when the message asks what a
     document says or contains, or what a term of the project means. When the key is empty, it
     returns the kinds that this project has. It does not show the fields of the items: use
@@ -66,14 +66,14 @@ open_issues:
   arg: nothing; leave it empty
   description: >-
     Lists what still needs a decision in the documents: the verdict of the last validation report,
-    and up to {issue_limit} open validation issues, conflicts, ambiguities and unverified
+    and up to {assistant_read_max_issues} open validation issues, conflicts, ambiguities and unverified
     assumptions, each with its key, kind, severity and title. Use it when the message asks what
     blocks the work or what is left to settle. It does not explain a failed run: use `latest_run`
     for that.
 trace_item:
   arg: the item key, such as REQ-003
   description: >-
-    Follows the links of one item {trace_depth} steps in both directions, and returns each link with
+    Follows the links of one item {assistant_read_trace_depth} steps in both directions, and returns each link with
     the keys at its ends, its type and the quote that grounds it. Use it when the message asks where
     an item came from or what depends on it. It does not show the fields of the item: use
     `read_item` for that.
@@ -82,7 +82,7 @@ coverage_gaps:
   description: >-
     Lists the gaps in the links of the project: the requirements with no user story, the
     requirements that no need of an interview supports, and the items whose links are out of date.
-    Each gap has its count and the key, kind and title of up to {gap_item_limit} items. Use it when
+    Each gap has its count and the key, kind and title of up to {assistant_read_max_gap_items} items. Use it when
     the message asks what is not covered, not grounded or out of date. It does not follow the links
     of one item: use `trace_item` for that.
 stage_info:

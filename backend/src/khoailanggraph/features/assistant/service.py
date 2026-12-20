@@ -58,7 +58,7 @@ if TYPE_CHECKING:
     from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -166,6 +166,7 @@ class Asked:
     content: str
     user: UserRow
     settings: RunSettings
+    limits: AssistantSettings
 
 
 async def decide(
@@ -188,7 +189,7 @@ async def decide(
                 "output_language": _language(project),
                 "project": await _project_lines(session, project),
                 "history": await _history(session, thread, asked.settings),
-                "tools": catalog_of(READ_TOOLS),
+                "tools": catalog_of(READ_TOOLS, asked.limits),
                 "commands": command_lines(),
                 "max_reads": str(assistance.max_reads()),
                 "message": content,
@@ -202,7 +203,8 @@ async def decide(
     model_id = resolve_model_id("assistant", config)
     model = get_chat_model("assistant", config)
     handler = UsageHandler()
-    context = ToolContext(session, project, user, asked.settings.default_monthly_budget_usd)
+    budget = asked.settings.default_monthly_budget_usd
+    context = ToolContext(session, project, user, budget, asked.limits)
     reads_allowed = assistance.max_reads()
     work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals

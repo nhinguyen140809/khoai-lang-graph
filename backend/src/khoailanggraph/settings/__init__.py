@@ -1,6 +1,7 @@
 """Settings of the backend package, one class per concern."""
 
 from khoailanggraph.settings.app import SCHEMA_ON_START, AppEnv, AppSettings
+from khoailanggraph.settings.assistant import AssistantSettings
 from khoailanggraph.settings.auth import AuthSettings
 from khoailanggraph.settings.base import Settings, get_settings
 from khoailanggraph.settings.database import DatabaseSettings
@@ -20,6 +21,7 @@ __all__ = [
     "SCHEMA_ON_START",
     "AppEnv",
     "AppSettings",
+    "AssistantSettings",
     "AuthSettings",
     "DatabaseSettings",
     "DecisionFallback",

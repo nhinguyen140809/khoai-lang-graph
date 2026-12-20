@@ -26,36 +26,23 @@ from khoailanggraph.features.artifacts.service import (
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .registry import Tool, ToolContext
 from .runs import budget_left, latest_run, run_settings
-from .text import FIELD_LIMIT, ITEM_LIMIT, LIST_LIMIT, cap, fields_of, fit, loads, title_of
+from .text import cap, fields_of, fit, loads, title_of
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
-ISSUE_LIMIT = 20
-# How many items one gap of the coverage names.
-GAP_ITEM_LIMIT = 15
-# How many links away from an item a trace follows, in both directions.
-TRACE_DEPTH = 2
-
-# How many items a search looks through, newest first.
-SEARCH_SCAN_LIMIT = 500
+# How many of the items that may be open are looked at, newest first.
+ISSUE_SCAN_LIMIT = 200
 
 # The kinds of item that say something is still open, and the field that says whether it is.
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
 _OPEN_STATUS = {"open", "unverified"}
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
-# the ones above, so the words never disagree with what a tool returns.
+# filled in from the settings, so the words never disagree with what a tool returns.
 _WORDS: dict[str, dict[str, str]] = safe_load(
     (resources.files(__package__) / "reads.yaml").read_text(encoding="utf-8")
 )
-_LIMITS = {
-    "list_limit": LIST_LIMIT,
-    "search_scan_limit": SEARCH_SCAN_LIMIT,
-    "issue_limit": ISSUE_LIMIT,
-    "gap_item_limit": GAP_ITEM_LIMIT,
-    "trace_depth": TRACE_DEPTH,
-}
 
 
 async def _item_by_key(ctx: ToolContext, key: str) -> ArtifactItemRow | None:
@@ -82,7 +69,11 @@ async def read_item(ctx: ToolContext, key: str | None) -> str:
     ctx.reads.subject = item_title(row)
     content = loads(row.content_json)
     head = f"{row.key} ({row.kind}), id {row.id}, version {row.version}, {row.review_status}"
-    return fit(head, fields_of(content), ITEM_LIMIT)
+    return fit(
+        head,
+        fields_of(content, ctx.limits.assistant_item_max_field_chars),
+        ctx.limits.assistant_item_max_chars,
+    )
 
 
 def _is_open(row: ArtifactItemRow) -> bool:
@@ -111,21 +102,21 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
                 ArtifactItemRow.deleted_at.is_(None),
             )
             .order_by(ArtifactItemRow.updated_at.desc())
-            .limit(200)
+            .limit(ISSUE_SCAN_LIMIT)
         )
     ).all()
-    opened = [row for row in rows if _is_open(row)][:ISSUE_LIMIT]
+    opened = [row for row in rows if _is_open(row)][: ctx.limits.assistant_read_max_issues]
     if not opened:
         lines.append("nothing is open")
-        return cap("\n".join(lines))
+        return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
     lines.append(f"{len(opened)} open:")
     for row in opened:
         ctx.reads.note_item(row)
         content = loads(row.content_json)
         severity = content.get("severity") if isinstance(content, dict) else None
-        title = title_of(content)
+        title = title_of(content, ctx.limits.assistant_read_max_title_chars)
         lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
-    return cap("\n".join(lines))
+    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 async def trace_item(ctx: ToolContext, key: str | None) -> str:
@@ -137,10 +128,16 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         return f"This project has no item with the key {key.strip()}."
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
-    trace = await item_trace(ctx.session, UUID(str(row.id)), direction="both", depth=TRACE_DEPTH)
+    trace = await item_trace(
+        ctx.session,
+        UUID(str(row.id)),
+        direction="both",
+        depth=ctx.limits.assistant_read_trace_depth,
+    )
     if not trace.links:
         return f"{row.key} has no trace link."
     by_id = {item.id: item for item in trace.items}
+    quote_chars = ctx.limits.assistant_read_max_title_chars
     lines = [f"{len(trace.links)} links reach {len(trace.items)} items:"]
     for link in trace.links:
         source = by_id.get(link.source_item_id)
@@ -148,9 +145,9 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         left = source.key if source else "?"
         right = target.key if target else "?"
         names = f"{left} -{link.link_type}-> {right}"
-        quote = link.source_quote or link.target_quote
-        lines.append(f"- {names}" + (f' | "{quote[:FIELD_LIMIT]}"' if quote else ""))
-    return cap("\n".join(lines))
+        quote = (link.source_quote or link.target_quote or "")[:quote_chars]
+        lines.append(f"- {names}" + (f' | "{quote}"' if quote else ""))
+    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 async def stage_info(ctx: ToolContext, key: str | None) -> str:
@@ -170,7 +167,7 @@ async def stage_info(ctx: ToolContext, key: str | None) -> str:
         parts.append(f"stage: {node['stage']}")
     if node.get("agent_role"):
         parts.append(f"agent role: {node['agent_role']}")
-    return cap("\n".join(parts))
+    return cap("\n".join(parts), ctx.limits.assistant_read_max_chars)
 
 
 async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
@@ -192,12 +189,13 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
         f"documents: {len(documents)}",
     ]
     lines += [f"- {kind}: {int(count)}" for kind, count in counted] or ["nothing written yet"]
-    return cap("\n".join(lines))
+    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
     """The items that lack a link they should have, or whose link is out of date, by reason."""
     coverage = await traceability_coverage(ctx.session, UUID(str(ctx.project.id)))
+    shown = ctx.limits.assistant_read_max_gap_items
     lines: list[str] = []
     for gap in coverage.gaps:
         lines.append(f"{gap.title}: {len(gap.items)}")
@@ -205,11 +203,11 @@ async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG0
             continue
         lines.append(gap.description)
         lines.extend(
-            f"- {item.key} ({item.kind}): {item.title[:FIELD_LIMIT]}"
-            for item in gap.items[:GAP_ITEM_LIMIT]
+            f"- {item.key} ({item.kind}): {item.title[: ctx.limits.assistant_read_max_title_chars]}"
+            for item in gap.items[:shown]
         )
-        if len(gap.items) > GAP_ITEM_LIMIT:
-            lines.append(f"(not shown: {len(gap.items) - GAP_ITEM_LIMIT} more)")
+        if len(gap.items) > shown:
+            lines.append(f"(not shown: {len(gap.items) - shown} more)")
     return "\n".join(lines)
 
 
@@ -226,29 +224,30 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
                 ArtifactItemRow.deleted_at.is_(None),
             )
             .order_by(ArtifactItemRow.updated_at.desc())
-            .limit(SEARCH_SCAN_LIMIT)
+            .limit(ctx.limits.assistant_read_max_searched_items)
         )
     ).all()
     found = [
         row
         for row in rows
         if wanted in f"{row.key} {row.kind} {(row.content_json or b'').decode('utf-8')}".lower()
-    ][:LIST_LIMIT]
+    ][: ctx.limits.assistant_read_max_rows]
     if not found:
         return f"No item of this project holds '{key.strip()}'."
     for row in found:
         ctx.reads.note_item(row)
-    return cap(
-        "\n".join(f"- {row.key} ({row.kind}): {title_of(loads(row.content_json))}" for row in found)
-    )
+    title_chars = ctx.limits.assistant_read_max_title_chars
+    lines = [
+        f"- {row.key} ({row.kind}): {title_of(loads(row.content_json), title_chars)}"
+        for row in found
+    ]
+    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 def _tool(name: str, run: Callable[[ToolContext, str | None], Awaitable[str]]) -> Tool:
     """One tool, with the words that the model reads for it."""
     words = _WORDS[name]
-    return Tool(
-        name=name, description=words["description"].format(**_LIMITS), arg=words["arg"], run=run
-    )
+    return Tool(name=name, description=words["description"], arg=words["arg"], run=run)
 
 
 READ_TOOLS: tuple[Tool, ...] = tuple(

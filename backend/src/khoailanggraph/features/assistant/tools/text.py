@@ -4,16 +4,6 @@ from __future__ import annotations
 
 import json
 
-# The caps that keep an answer short enough to read in the prompt of the next round.
-ANSWER_LIMIT = 1800
-LIST_LIMIT = 40
-FIELD_LIMIT = 220
-
-# One item that a person names is read whole, so it has room that a list does not: a profile or a
-# requirement says its priorities and its background in the last fields.
-ITEM_LIMIT = 6000
-ITEM_FIELD_LIMIT = 1500
-
 TITLE_FIELDS = ("title", "name", "statement", "description", "check")
 
 
@@ -25,7 +15,7 @@ def loads(blob: bytes | None) -> object:
         return {}
 
 
-def cap(text: str, limit: int = ANSWER_LIMIT) -> str:
+def cap(text: str, limit: int) -> str:
     """The text, cut at the limit."""
     return text if len(text) <= limit else text[:limit].rstrip() + " …"
 
@@ -37,14 +27,15 @@ def one_line(value: object) -> str:
     return json.dumps(value, ensure_ascii=False)
 
 
-def fields_of(content: object) -> list[tuple[str, str]]:
-    """The fields of one item as named lines, the ones a person reads first at the top."""
+def fields_of(content: object, max_chars: int) -> list[tuple[str, str]]:
+    """The fields of one item as named lines, the ones a person reads first at the top, each
+    cut at `max_chars`."""
     if not isinstance(content, dict):
-        return [("", cap(one_line(content), ITEM_FIELD_LIMIT))]
+        return [("", cap(one_line(content), max_chars))]
     named = [name for name in TITLE_FIELDS if name in content]
     rest = [name for name in content if name not in named]
     return [
-        (name, f"- {name}: {cap(one_line(content[name]), ITEM_FIELD_LIMIT)}")
+        (name, f"- {name}: {cap(one_line(content[name]), max_chars)}")
         for name in [*named, *rest]
         if content[name] not in (None, "", [], {})
     ]
@@ -76,10 +67,10 @@ def whole_lines(lines: list[str], limit: int) -> list[str]:
     return shown
 
 
-def title_of(content: object) -> str:
+def title_of(content: object, max_chars: int) -> str:
     """What names an item: the first of its title fields that is filled in."""
     if not isinstance(content, dict):
         return ""
     return next((one_line(content[name]) for name in TITLE_FIELDS if content.get(name)), "")[
-        :FIELD_LIMIT
+        :max_chars
     ]

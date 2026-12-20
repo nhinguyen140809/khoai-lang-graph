@@ -50,7 +50,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm.usage import Usage
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -73,6 +73,7 @@ class AnswerContext:
     the rows of what they start, and may commit it."""
 
     settings: RunSettings
+    assistant: AssistantSettings
     open_session: Callable[[], AsyncSession]
     start_run: Callable[[AsyncSession, UUID], Awaitable[None]]
     start_answer: Callable[[AsyncSession, Answer], Awaitable[None]]
@@ -180,7 +181,9 @@ async def _answer_one(
         await session.commit()
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
-    asked = assistant_service.Asked(project, thread, message.content, user, context.settings)
+    asked = assistant_service.Asked(
+        project, thread, message.content, user, context.settings, context.assistant
+    )
     with walk_trace(run):
         outcome = await assistant_service.decide(session, asked, watcher)
     run = await session.run_sync(run_in_turn, answer.run_id)
