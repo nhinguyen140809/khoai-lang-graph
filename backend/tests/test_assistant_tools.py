@@ -15,6 +15,7 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.shared.catalogs import guide_page
 from khoailanggraph.domain.registry import all_kinds, schema_dict
+from khoailanggraph.domain.run_config import RunConfig, RunParameters
 from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
@@ -170,8 +171,20 @@ async def seeded(
         yield session, project, user
 
 
-def _context(session: AsyncSession, project: ProjectRow, user: UserRow) -> ToolContext:
-    return ToolContext(session, project, user, default_budget_usd=None, limits=AssistantSettings())
+def _context(
+    session: AsyncSession,
+    project: ProjectRow,
+    user: UserRow,
+    run_config: RunConfig | None = None,
+) -> ToolContext:
+    return ToolContext(
+        session,
+        project,
+        user,
+        default_budget_usd=None,
+        run_config=run_config or RunConfig(models={}, review_checkpoints=[]),
+        limits=AssistantSettings(),
+    )
 
 
 async def _tool(
@@ -403,10 +416,19 @@ async def test_run_settings_names_the_effective_limit_of_each_setting(
 ) -> None:
     session, project, user = seeded
 
-    text = await _tool(session, project, user, "run_settings")
+    chosen = RunConfig(
+        models={},
+        review_checkpoints=["ask_spec", "checkpoint_spec"],
+        max_steps=12,
+        parameters=RunParameters(max_turns=4),
+    )
 
-    assert "- max steps in one run: " in text
+    text = await run_tool("run_settings", _context(session, project, user, chosen), None)
+
+    assert "- max steps in one run: 12" in text
     assert "- cost limit in one run: none" in text
+    assert "- max turns: 4" in text
+    assert text.endswith("- reviews that stop the run: Review the specification")
 
 
 async def _specification(session: AsyncSession) -> ArtifactRow:

@@ -26,7 +26,7 @@ from khoailanggraph.features.artifacts.service import (
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .guide import page_list, read_guide
 from .registry import Tool, ToolContext
-from .runs import budget_left, latest_run, run_settings
+from .runs import budget_left, latest_run
 from .terms import look_up_term
 from .text import cap, fields_of, fit, loads, title_of
 
@@ -39,6 +39,9 @@ ISSUE_SCAN_LIMIT = 200
 # The kinds of item that say something is still open, and the field that says whether it is.
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
 _OPEN_STATUS = {"open", "unverified"}
+
+# The purpose of a checkpoint where the user reads a document and decides.
+_REVIEW = "review"
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
 # filled in from the settings, so the words never disagree with what a tool returns.
@@ -170,6 +173,27 @@ async def step_info(ctx: ToolContext, key: str | None) -> str:
     if node.get("agent_role"):
         parts.append(f"agent role: {node['agent_role']}")
     return cap("\n".join(parts), ctx.limits.assistant_read_max_chars)
+
+
+async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
+    """The settings that the next run of the project would use: its limits and its reviews."""
+    config = ctx.run_config
+    cost = config.max_cost_usd
+    reviews = [
+        str(node["title"])
+        for name, node in wf.checkpoint_nodes().items()
+        if node["purpose"] == _REVIEW and name in config.review_checkpoints
+    ]
+    lines = [
+        f"- max steps in one run: {config.max_steps}",
+        f"- cost limit in one run: {'none' if cost is None else f'{cost} US dollars'}",
+        *[
+            f"- {name.replace('_', ' ')}: {value}"
+            for name, value in config.parameters.model_dump().items()
+        ],
+        f"- reviews that stop the run: {', '.join(reviews) or 'none'}",
+    ]
+    return "\n".join(lines)
 
 
 async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule

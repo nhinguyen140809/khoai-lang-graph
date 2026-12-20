@@ -1,4 +1,4 @@
-"""The reads about the runs of the project: how the last one stands, their limits and their cost."""
+"""The reads about the runs of the project: how the last one stands, and what they cost."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.agents import workflows
-from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS, RunParameters
 from khoailanggraph.domain.statuses import InterruptStatus, StepStatus
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
@@ -97,25 +96,3 @@ async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     if budget is None:
         return f"spent {spent:.2f} US dollars this month, with no budget set"
     return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"
-
-
-async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
-    """The limits the workflow of this project runs under, the effective value of each one.
-
-    A limit the project does not set falls back to the server default, so the answer names the
-    number that a run would really use.
-    """
-    config = loads(ctx.project.run_config_json)
-    if not isinstance(config, dict):
-        config = {}
-    values = RunParameters().model_dump()
-    setted = config.get("parameters")
-    if isinstance(setted, dict):
-        values.update(setted)
-    cost = config.get("max_cost_usd")
-    lines = [
-        f"- max steps in one run: {config.get('max_steps', DEFAULT_MAX_STEPS)}",
-        f"- cost limit in one run: {'none' if cost is None else f'{cost} US dollars'}",
-        *[f"- {name.replace('_', ' ')}: {value}" for name, value in values.items()],
-    ]
-    return "\n".join(lines)

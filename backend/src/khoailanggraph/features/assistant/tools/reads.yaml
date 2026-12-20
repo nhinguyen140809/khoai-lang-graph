@@ -29,9 +29,9 @@ search_items:
 run_settings:
   arg: nothing; leave it empty
   description: >-
-    Gives the limits that the runs of this project work under, each with the value a run really
-    uses: the maximum steps, the cost limit of one run, and the parameters such as the number of
-    personas and documents. Use it for any question about limits or settings. It does not say what
+    Gives the settings that the next run of this project will use, whether the user or the app set
+    them: the maximum steps, the cost limit of one run, the parameters such as the number of
+    personas and documents, and the reviews at which the run stops. Use it for any question about limits or settings. It does not say what
     was spent: use `budget_left` for that.
 read_item:
   arg: the item key, such as REQ-003
