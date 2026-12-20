@@ -21,6 +21,7 @@ from khoailanggraph.features.documents.schemas import (
     DocumentVersionWithText,
 )
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.text import tidy_lines
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.tools.research import extract_page_text
 
@@ -36,16 +37,16 @@ TEXT_LIMIT = 20_000
 
 
 def extract_text(payload: bytes, fmt: str) -> str:
-    """The plain text of one upload: markdown and text as they come, HTML
-    reduced to its readable words, JSON kept verbatim; capped so a run's
-    mining stage never chokes on a book."""
+    """The plain text of one upload, with its lines kept, so that headings, lists and tables can
+    still be read: markdown and text as they come, JSON indented, and HTML as the words of the page.
+    It is cut at a length that a prompt can hold."""
     raw = payload.decode("utf-8", errors="replace")
     if fmt == "html":  # noqa: PLR2004 - older than the rule
         raw = extract_page_text(raw)
     elif fmt == "json":  # noqa: PLR2004 - older than the rule
         with contextlib.suppress(ValueError):
             raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=2)
-    return " ".join(raw.split())[:TEXT_LIMIT]
+    return tidy_lines(raw)[:TEXT_LIMIT]
 
 
 async def save_document(  # noqa: PLR0913 - older than the rule

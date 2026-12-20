@@ -339,7 +339,7 @@ One stored version of a document. A changed document is uploaded as a new versio
 | `document_id` | ref\<SourceDocument\> | Unique together with `version` |
 | `version` | int | Starts at 1 |
 | `size_bytes` | int | Size of the uploaded file |
-| `text` | string | The plain text extracted at upload, at most 20,000 characters; the research stage quotes it |
+| `text` | string | The plain text extracted at upload, at most 20,000 characters, with the lines of a text, markdown or JSON file kept; the research stage quotes it |
 | `storage_key` | server-only string | Location of the file bytes |
 
 ### DocumentChunk (Later)

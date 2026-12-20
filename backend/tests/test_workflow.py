@@ -401,7 +401,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
     sink = InMemoryArtifactSink()
     directives = InMemoryDirectiveSink()
     upload_text = (
-        "Parents report that 70% of mentoring questions repeat weekly. "
+        "Parents report that 70% of mentoring\nquestions repeat weekly. "
         "Staff answer the same ten questions every term."
     )
 
