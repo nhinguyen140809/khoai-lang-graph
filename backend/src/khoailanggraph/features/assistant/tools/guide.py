@@ -9,8 +9,7 @@ from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.shared import catalogs
-
-from .text import cap
+from khoailanggraph.shared.text import truncate
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -46,4 +45,4 @@ async def read_guide(ctx: ToolContext, key: str | None) -> str:
     name = (key or "").strip().lower()
     if name not in task_pages():
         return f"The guide has these pages: {page_list()}."
-    return cap(catalogs.guide_page(name).strip(), ctx.limits.assistant_read_max_chars)
+    return truncate(catalogs.guide_page(name).strip(), ctx.limits.assistant_read_max_chars)

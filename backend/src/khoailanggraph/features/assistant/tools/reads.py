@@ -22,13 +22,14 @@ from khoailanggraph.features.artifacts.service import (
     item_trace,
     traceability_coverage,
 )
+from khoailanggraph.shared.text import truncate
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
 from .guide import page_list, read_guide
 from .registry import Tool, ToolContext
 from .runs import budget_left, latest_run
 from .terms import look_up_term
-from .text import cap, fields_of, fit, loads, title_of
+from .text import fields_of, fit, loads, title_of
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
@@ -113,7 +114,7 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     opened = [row for row in rows if _is_open(row)][: ctx.limits.assistant_read_max_issues]
     if not opened:
         lines.append("nothing is open")
-        return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
+        return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
     lines.append(f"{len(opened)} open:")
     for row in opened:
         ctx.reads.note_item(row)
@@ -121,7 +122,7 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
         severity = content.get("severity") if isinstance(content, dict) else None
         title = title_of(content, ctx.limits.assistant_read_max_title_chars)
         lines.append(f"- {row.key} ({row.kind}, {severity or 'no severity'}): {title}")
-    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
+    return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 async def trace_item(ctx: ToolContext, key: str | None) -> str:
@@ -152,7 +153,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         names = f"{left} -{link.link_type}-> {right}"
         quote = (link.source_quote or link.target_quote or "")[:quote_chars]
         lines.append(f"- {names}" + (f' | "{quote}"' if quote else ""))
-    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
+    return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 async def step_info(ctx: ToolContext, key: str | None) -> str:
@@ -172,7 +173,7 @@ async def step_info(ctx: ToolContext, key: str | None) -> str:
         parts.append(f"stage: {node['stage']}")
     if node.get("agent_role"):
         parts.append(f"agent role: {node['agent_role']}")
-    return cap("\n".join(parts), ctx.limits.assistant_read_max_chars)
+    return truncate("\n".join(parts), ctx.limits.assistant_read_max_chars)
 
 
 async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
@@ -215,7 +216,7 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
         f"documents: {len(documents)}",
     ]
     lines += [f"- {kind}: {int(count)}" for kind, count in counted] or ["nothing written yet"]
-    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
+    return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
@@ -267,7 +268,7 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
         f"- {row.key} ({row.kind}): {title_of(loads(row.content_json), title_chars)}"
         for row in found
     ]
-    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
+    return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
 # The tools whose key is words of the user, which the note of a read shows as they are.

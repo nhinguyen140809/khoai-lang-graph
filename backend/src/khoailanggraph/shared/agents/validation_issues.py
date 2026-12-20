@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
 
 if TYPE_CHECKING:
@@ -48,13 +49,9 @@ def describe_issues(issues: Sequence[ValidationIssue]) -> str:
 
 def _line(issue: ValidationIssue) -> str:
     where = f"`{issue.path}`: " if issue.path else ""
-    given = "" if issue.given is None else f" You gave: {_cut(issue.given)!r}."
+    given = "" if issue.given is None else f" You gave: {truncate(issue.given, GIVEN_LENGTH)!r}."
     closest = "" if issue.closest is None else f" The closest one is {issue.closest!r}."
     return f"{where}{issue.reason.rstrip('.')}.{given}{closest}"
-
-
-def _cut(text: str) -> str:
-    return text if len(text) <= GIVEN_LENGTH else f"{text[:GIVEN_LENGTH]}..."
 
 
 def _path_of(location: tuple[int | str, ...]) -> str:

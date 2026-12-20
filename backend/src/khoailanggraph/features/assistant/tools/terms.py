@@ -8,10 +8,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 from .documents import latest_artifact
-from .text import cap, loads
+from .text import loads
 from .vocabulary import normal, singular, vocabulary
 
 if TYPE_CHECKING:
@@ -60,4 +61,4 @@ async def look_up_term(ctx: ToolContext, key: str | None) -> str:
         similar = Vocabulary(tuple(vocabulary())).closest_to(name, SIMILAR_WORDS)
         hint = f" The app has words with a similar name: {', '.join(similar)}." if similar else ""
         return f"Neither the project nor the app defines {asked}.{hint}"
-    return cap("\n".join(lines), ctx.limits.assistant_read_max_chars)
+    return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)

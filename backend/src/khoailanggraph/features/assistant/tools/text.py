@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from khoailanggraph.shared.text import collapse_whitespace, truncate
+
 TITLE_FIELDS = ("title", "name", "statement", "description", "check")
 
 
@@ -15,15 +17,10 @@ def loads(blob: bytes | None) -> object:
         return {}
 
 
-def cap(text: str, limit: int) -> str:
-    """The text, cut at the limit."""
-    return text if len(text) <= limit else text[:limit].rstrip() + " …"
-
-
 def one_line(value: object) -> str:
     """A value of a field on one line: a text as it is, anything else as JSON."""
     if isinstance(value, str):
-        return " ".join(value.split())
+        return collapse_whitespace(value)
     return json.dumps(value, ensure_ascii=False)
 
 
@@ -31,11 +28,11 @@ def fields_of(content: object, max_chars: int) -> list[tuple[str, str]]:
     """The fields of one item as named lines, the ones a person reads first at the top, each
     cut at `max_chars`."""
     if not isinstance(content, dict):
-        return [("", cap(one_line(content), max_chars))]
+        return [("", truncate(one_line(content), max_chars))]
     named = [name for name in TITLE_FIELDS if name in content]
     rest = [name for name in content if name not in named]
     return [
-        (name, f"- {name}: {cap(one_line(content[name]), max_chars)}")
+        (name, f"- {name}: {truncate(one_line(content[name]), max_chars)}")
         for name in [*named, *rest]
         if content[name] not in (None, "", [], {})
     ]
