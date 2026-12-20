@@ -85,7 +85,7 @@ class REState(TypedDict):
     response_analyst_status: str
     # The verdict of the latest validator pass: pass | fail.
     response_validator_status: str
-    # Where the intent router routed this round (§2.1's five targets).
+    # Where the intent router routed this round (one of the steps a message may go to).
     routed_target: str
 
     # — runtime channels of the executor, not part of the workflow state it shows —

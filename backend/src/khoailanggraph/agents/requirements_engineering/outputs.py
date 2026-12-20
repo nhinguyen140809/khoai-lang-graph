@@ -580,7 +580,12 @@ class ValidatorOutput(NarratedOutput):  # noqa: D101 - older than the rule
 
 
 ROUTER_TARGETS = Literal[
-    "planner", "interviewer", "analyst", "requirement_engineer", "backlog_manager"
+    "planner",
+    "persona_generator",
+    "interviewer",
+    "analyst",
+    "requirement_engineer",
+    "backlog_manager",
 ]
 
 

@@ -167,6 +167,7 @@ _REPORTS = {
     "CorpusBuilderOutput": "I gathered the documents the interviewees will be based on.",
     "MinerOutput": "I read a document and noted what its stakeholders care about.",
     "GeneratorOutputV2": "I proposed the interviewees, each based on the evidence I found.",
+    "PersonaRevisionOutput": "The interviewees stay as they are.",
     "GeneratorOutput": "I proposed the interviewees.",
     "AnalystOutput": "I turned the interviews into requirements and found a few open questions.",
     "EngineerOutput": "I wrote the specification from the analysis.",

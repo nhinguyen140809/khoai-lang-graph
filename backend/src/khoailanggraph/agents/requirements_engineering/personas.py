@@ -17,8 +17,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.agents.requirements_engineering.persona_outputs import (
-        GeneratorOutputV2,
         NewPersonaV2,
+        PersonaSetOutput,
     )
     from khoailanggraph.agents.requirements_engineering.ports import ItemRecord
 
@@ -33,7 +33,7 @@ ASPECT_GROUP_TITLES = {
 
 
 def check_groups(
-    draft: GeneratorOutputV2,
+    draft: PersonaSetOutput,
     known_observations: dict[str, ItemRecord],
 ) -> None:
     """A group keeps only observation keys that exist; unknown ones are dropped.
@@ -113,7 +113,7 @@ def persona_content(
 ) -> dict[str, object]:
     """The content of the item of a drafted persona: its face as far as the catalog holds it, and
     its scores with the titles of the aspects."""
-    content: dict[str, object] = persona.model_dump(mode="json", exclude={"ref"})
+    content: dict[str, object] = persona.model_dump(mode="json", exclude={"ref", "supersedes"})
     # A face choice that the model invented, or that does not fit the age of the persona, is
     # dropped: the seed of the item draws that part.
     face, dropped = (

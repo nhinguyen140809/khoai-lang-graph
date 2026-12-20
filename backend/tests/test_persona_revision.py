@@ -1,0 +1,191 @@
+"""A request about the interviewees changes only the ones it names, proven over HTTP: the others
+keep their words and their interviews, and no document is searched again."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
+from unittest.mock import patch
+
+import pytest
+from pydantic import ValidationError
+
+import khoailanggraph.llm.factory as llm_factory
+from khoailanggraph.agents.requirements_engineering.persona_outputs import generator_output_for
+from support.fake_data import DemoData
+from test_api_executor import API, _pending, _resume, _send, _thread, app, client
+
+if TYPE_CHECKING:
+    from collections.abc import Iterator
+
+    from httpx import AsyncClient
+
+__all__ = ["app", "client"]
+
+CURRENT = ["PER-001", "PER-002", "PER-003"]
+REQUEST = "Make the student a part-time student."
+
+
+class _Revising(DemoData):
+    """The scripted model, which sends every later message to the persona generator and returns the
+    revision that a test sets."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.replaces: list[str] = []
+        self.removes: list[str] = []
+        self.prompts: list[str] = []
+
+    def IntentDirectiveOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        routed = dict(DemoData.IntentDirectiveOutput(system, user, call_number))
+        return {**routed, "target_node": "persona_generator", "instruction": REQUEST}
+
+    def PersonaRevisionOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.prompts.append(user)
+        whole = dict(DemoData.GeneratorOutputV2(system, user, call_number))
+        student = {**whole["personas"][0], "name": "Minh, part-time student"}
+        written = [{**student, "supersedes": self.replaces}] if self.replaces else []
+        return {**whole, "personas": written, "removes": self.removes}
+
+
+@pytest.fixture
+def model() -> Iterator[_Revising]:
+    data = _Revising()
+    llm_factory.reset_model_cache()
+    with patch.object(llm_factory, "make_demo_data", lambda _name: data):
+        yield data
+    llm_factory.reset_model_cache()
+
+
+async def _personas(client: AsyncClient, thread_id: str) -> dict[str, dict[str, Any]]:
+    thread = (await client.get(f"{API}/threads/{thread_id}")).json()
+    listed = await client.get(f"{API}/projects/{thread['project_id']}/artifacts")
+    catalog = next(row for row in listed.json()["items"] if row["kind"] == "persona_catalog")
+    items = await client.get(f"{API}/artifacts/{catalog['id']}/items")
+    return {row["key"]: row for row in items.json()["items"] if row["kind"] == "persona"}
+
+
+async def _walked(client: AsyncClient, run_id: str) -> list[str]:
+    steps = await client.get(f"{API}/runs/{run_id}/steps", params={"limit": 100})
+    return [step["node"] for step in steps.json()["items"]]
+
+
+async def test_a_later_request_replaces_one_persona_and_interviews_only_the_new_one(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await _thread(client)
+    first = (await _send(client, thread_id, []))["run"]
+    before = await _personas(client, thread_id)
+    asked_before = (await _walked(client, first["id"])).count("persona_agent")
+    model.replaces = ["PER-001"]
+
+    second = (await _send(client, thread_id, [], content=REQUEST))["run"]
+
+    assert second["status"] == "succeeded", second
+    after = await _personas(client, thread_id)
+    assert after["PER-001"]["review_status"] == "superseded"
+    assert after["PER-004"]["content"]["name"] == "Minh, part-time student"
+    assert after["PER-004"]["content"]["interview_status"] == "completed"
+    for key in ("PER-002", "PER-003"):
+        assert after[key]["version"] == before[key]["version"], "nobody asked to change it"
+    walked = await _walked(client, second["id"])
+    assert walked[:4] == [
+        "intent_router",
+        "persona_generator",
+        "checkpoint_personas",
+        "interviewer",
+    ]
+    assert not {"planner", "corpus_builder", "stakeholder_miner"} & set(walked)
+    assert walked.count("persona_agent") == asked_before / len(CURRENT)
+
+
+async def test_the_persona_generator_reads_the_current_personas_and_the_request(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await _thread(client)
+    await _send(client, thread_id, [])
+    await _send(client, thread_id, [], content=REQUEST)
+
+    (prompt,) = model.prompts
+    given = prompt.split("<current_personas>")[1].split("</current_personas>")[0]
+    assert all(f'"key": "{key}"' in given for key in CURRENT)
+    assert REQUEST in prompt.split("<decisions>")[1]
+
+
+async def test_leaving_a_persona_out_goes_on_to_the_analysis_without_another_interview(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await _thread(client)
+    await _send(client, thread_id, [])
+    model.removes = ["PER-003"]
+
+    run = (await _send(client, thread_id, [], content="Leave the administrator out."))["run"]
+
+    walked = await _walked(client, run["id"])
+    assert walked[:4] == ["intent_router", "persona_generator", "checkpoint_personas", "analyst"]
+    assert (await _personas(client, thread_id))["PER-003"]["review_status"] == "superseded"
+
+
+async def test_a_persona_that_was_replaced_is_not_interviewed_in_a_later_run(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await _thread(client)
+    await _send(client, thread_id, [])
+    model.replaces = ["PER-001"]
+    await _send(client, thread_id, [], content=REQUEST)
+    model.replaces = []
+
+    await _send(client, thread_id, [], content="Nothing else about them.")
+
+    given = model.prompts[-1].split("<current_personas>")[1].split("</current_personas>")[0]
+    assert '"key": "PER-001"' not in given
+    assert '"key": "PER-004"' in given
+
+
+async def test_another_answer_at_the_review_of_the_personas_changes_only_what_it_says(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await _thread(client)
+    run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
+    review = await _pending(client, run["id"])
+    model.replaces = ["PER-001"]
+
+    answered = await _resume(client, run["id"], review, option="other", feedback=REQUEST)
+
+    assert answered.status_code == 202, answered.text
+    assert (await _pending(client, run["id"]))["node"] == "checkpoint_personas"
+    walked = await _walked(client, run["id"])
+    assert walked.count("corpus_builder") == 1, "the documents are not searched again"
+    personas = await _personas(client, thread_id)
+    live = {key for key, row in personas.items() if row["review_status"] != "superseded"}
+    assert live == {"PER-002", "PER-003", "PER-004"}
+
+
+def _revision(**changes: Any) -> dict[str, Any]:
+    frame = {
+        "notes": [{"kind": "doing", "text": "I am revising the interviewees."}],
+        "report": "A report.",
+        "selection_rationale": "why",
+        "stakeholder_groups": [],
+        "uncovered_stakeholder_types": [],
+        "personas": [],
+        "removes": [],
+    }
+    return {**frame, **changes}
+
+
+def test_a_revision_names_only_personas_that_exist_and_leaves_somebody_to_interview() -> None:
+    schema = generator_output_for(["OBS-001"], ["speed"], CURRENT)
+
+    assert schema.__name__ == "PersonaRevisionOutput"
+    schema.model_validate(_revision(removes=["PER-002"]))
+    with pytest.raises(ValidationError, match="PER-009"):
+        schema.model_validate(_revision(removes=["PER-009"]))
+    with pytest.raises(ValidationError, match="keep at least one persona"):
+        schema.model_validate(_revision(removes=CURRENT))
+
+
+def test_a_first_set_has_no_field_of_a_revision() -> None:
+    schema = str(generator_output_for(["OBS-001"], ["speed"]).model_json_schema())
+
+    assert "supersedes" not in schema
+    assert "removes" not in schema

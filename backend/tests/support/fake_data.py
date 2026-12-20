@@ -546,6 +546,11 @@ def _scores(user: str, base: dict[str, int], reasons: dict[str, str]) -> list[di
     ]
 
 
+def _unchanged_personas(system: str, user: str, call_number: int) -> dict[str, Any]:
+    """A revision that changes nobody: the frame of the set, and no persona to write or remove."""
+    return {**_personas(system, user, call_number), "personas": [], "removes": []}
+
+
 def _personas(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The three evidence-grounded personas (GeneratorOutputV2).
 
@@ -1784,6 +1789,7 @@ class DemoData:
     # The generator asks whom to focus on before it writes; the analysis settles the specification.
     PersonaQuestionsOutput = staticmethod(_persona_questions)
     GeneratorOutputV2 = staticmethod(_personas)
+    PersonaRevisionOutput = staticmethod(_unchanged_personas)
     InterviewerTurnOutput = staticmethod(_interviewer_turn)
     PersonaAnswerOutput = staticmethod(_persona_answer)
     AnalystOutput = staticmethod(_analyst)
