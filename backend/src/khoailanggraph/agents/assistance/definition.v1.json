@@ -187,7 +187,7 @@
     {
       "key": "run_settings",
       "title": "Check the run settings",
-      "description": "Reads the limits that the runs of this project work under, such as the steps and the cost.",
+      "description": "Reads the settings that the next run of this project will use, such as its limits and its reviews.",
       "uses": {
         "one": "Checked the run settings",
         "other": "Checked the run settings {count} times"

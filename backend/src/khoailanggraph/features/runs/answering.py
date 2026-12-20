@@ -20,6 +20,7 @@ import structlog
 from sqlalchemy import and_, or_, select
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import (
     UNFINISHED_RUN_STATUSES,
     MessageAuthor,
@@ -179,8 +180,17 @@ async def _answer_one(
         await session.commit()
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
+    resolved = await run_config_rules.resolve_run_config(
+        session, project, user.id, context.settings, answer.choices
+    )
     asked = assistant_service.Asked(
-        project, thread, message.content, user, context.settings, context.assistant
+        project,
+        thread,
+        message.content,
+        user,
+        context.settings,
+        context.assistant,
+        RunConfig.model_validate(resolved),
     )
     with walk_trace(run):
         outcome = await assistant_service.decide(session, asked, watcher)

@@ -718,3 +718,31 @@ async def test_the_meaning_of_a_term_comes_from_the_app_and_not_from_the_model(
     assert "A short statement of what a user needs" in SEEN[-1], (
         "the model answers from what was read"
     )
+
+
+async def test_the_settings_that_the_assistant_reads_are_those_of_the_next_run(
+    client: AsyncClient, project_and_thread: tuple[str, str]
+) -> None:
+    """A default of the user counts, and what was chosen with the message comes before it."""
+    _project_id, thread_id = project_and_thread
+    defaults = {"max_steps": 33, "max_cost_usd": 5.0, "review_checkpoints": ["checkpoint_spec"]}
+    settings = (await client.get(f"{API}/me/settings")).json()
+    body = {
+        name: value
+        for name, value in settings.items()
+        if name not in {"user_id", "created_at", "updated_at"}
+    }
+    saved = await client.put(f"{API}/me/settings", json={**body, "default_run_config": defaults})
+    assert saved.status_code == 200
+    with assistant_answers(kind="general", text="A run stops at 3 dollars."):
+        STEPS.append({"tool_calls": [{"tool": "run_settings", "key": None}]})
+        reset_model_cache()
+        response = await client.post(
+            f"{API}/threads/{thread_id}/messages",
+            json={"content": "What are the limits?", "run_config": {"max_cost_usd": 3.0}},
+        )
+
+    assert response.status_code == 201
+    assert "max steps in one run: 33" in SEEN[-1]
+    assert "cost limit in one run: 3.0 US dollars" in SEEN[-1]
+    assert "reviews that stop the run: Review the specification" in SEEN[-1]

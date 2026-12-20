@@ -55,6 +55,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
@@ -167,6 +168,8 @@ class Asked:
     user: UserRow
     settings: RunSettings
     limits: AssistantSettings
+    # The configuration of the run that the message would start.
+    run_config: RunConfig
 
 
 async def decide(  # noqa: PLR0914 - older than the rule
@@ -203,7 +206,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     model = get_chat_model("assistant", models)
     handler = UsageHandler()
     budget = asked.settings.default_monthly_budget_usd
-    context = ToolContext(session, project, user, budget, asked.limits)
+    context = ToolContext(session, project, user, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
     work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals

@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
@@ -67,12 +68,14 @@ class ReadLog:
 @dataclass(frozen=True)
 class ToolContext:
     """What every tool reads with: the open session, the project, who asked, the budget of a user
-    with none of their own, how much one read may give, and what was read."""
+    with none of their own, the configuration that a run started now would have, how much one read
+    may give, and what was read."""
 
     session: AsyncSession
     project: ProjectRow
     user: UserRow
     default_budget_usd: float | None
+    run_config: RunConfig
     limits: AssistantSettings
 
     @cached_property
