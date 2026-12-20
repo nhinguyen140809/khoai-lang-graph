@@ -1,9 +1,8 @@
 """Numbering the messages of a thread, whatever other requests write meanwhile.
 
 The sequence of a message is its place in its thread, from 1, without gaps. Two requests of one
-thread may both read the last number and both write the next one, so the database holds the rule
-(no two messages of a thread share a sequence) and a message that finds its number taken is written
-again with the one after it.
+thread may ask for the same number, so the database holds the rule that no two messages of a thread
+share a sequence. A message that finds its number taken is written again with the one after it.
 
 A transaction that numbers something in a thread, or ends a run of it, first takes the turn of the
 thread (`thread_turn`) and holds it until it ends. Without one order for all, one transaction that
@@ -16,10 +15,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 
-from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
+from khoailanggraph.platform.numbering import insert_numbered
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -28,9 +26,6 @@ if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
-
-# How many times a message is written again when another message took its sequence.
-MESSAGE_SEQUENCE_ATTEMPTS = 8
 
 
 def thread_turn(thread_id: UUID) -> Select[UUID]:
@@ -45,19 +40,7 @@ async def add_message(
 ) -> MessageRow:
     """Write a message of a thread with the next sequence. `build` makes it for a number, and is
     called again for each attempt."""
-    await session.execute(thread_turn(thread_id))
-    for _attempt in range(MESSAGE_SEQUENCE_ATTEMPTS):
-        top = await session.scalar(
-            select(func.max(MessageRow.sequence)).where(MessageRow.thread_id == thread_id)
-        )
-        row = build(int(top or 0) + 1)
-        try:
-            async with session.begin_nested():
-                session.add(row)
-        except IntegrityError:
-            continue
-        return row
-    raise NotNumberedError("message")  # noqa: EM101 - older than the rule
+    return await session.run_sync(add_message_sync, thread_id, build)
 
 
 def add_message_sync(
@@ -65,15 +48,5 @@ def add_message_sync(
 ) -> MessageRow:
     """`add_message` for the code that writes through a synchronous session, such as a run."""
     session.execute(thread_turn(thread_id))
-    for _attempt in range(MESSAGE_SEQUENCE_ATTEMPTS):
-        top = session.scalar(
-            select(func.max(MessageRow.sequence)).where(MessageRow.thread_id == thread_id)
-        )
-        row = build(int(top or 0) + 1)
-        try:
-            with session.begin_nested():
-                session.add(row)
-        except IntegrityError:
-            continue
-        return row
-    raise NotNumberedError("message")  # noqa: EM101 - older than the rule
+    last_sequence = select(func.max(MessageRow.sequence)).where(MessageRow.thread_id == thread_id)
+    return insert_numbered(session, last_sequence, build, what="message")

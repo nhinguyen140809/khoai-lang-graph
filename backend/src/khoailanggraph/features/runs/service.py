@@ -12,21 +12,22 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
 from khoailanggraph.features.runs.messages import BUDGET_SPENT, RUN_NOT_FOUND
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message, thread_turn
 from khoailanggraph.platform.json_bytes import read_list, read_object
+from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.settings import RunSettings
@@ -311,7 +312,11 @@ async def unfinished_run_of_thread(
 ) -> RunRow | None:
     """The run of a workflow in the thread that is queued, running or waiting for a review, if
     there is one: a thread has at most one for each workflow."""
-    return await session.scalar(
+    return await session.scalar(_unfinished_run(thread_id, workflow_name))
+
+
+def _unfinished_run(thread_id: UUID, workflow_name: str) -> Select[RunRow]:
+    return (
         select(RunRow)
         .where(
             RunRow.thread_id == thread_id,
@@ -332,10 +337,6 @@ class RunConflictError(Exception):
         self.existing = existing
 
 
-# How many times a run is written again with the next number when another run took its number.
-RUN_NUMBER_ATTEMPTS = 5
-
-
 async def create_run(
     session: AsyncSession, thread_id: UUID, build: Callable[[int], RunRow]
 ) -> RunRow:
@@ -346,26 +347,23 @@ async def create_run(
     carries it, so that the caller can wait for that run. When another request took the number, the
     run is written again with the next one. `build` makes the run for a number, for each attempt.
     """
-    await session.execute(thread_turn(thread_id))
-    for _attempt in range(RUN_NUMBER_ATTEMPTS):
-        row = build(await next_run_number(session, thread_id))
-        try:
-            async with session.begin_nested():
-                session.add(row)
-        except IntegrityError:
-            if row.status in UNFINISHED_RUN_STATUSES:
-                existing = await unfinished_run_of_thread(session, row.thread_id, row.workflow_name)
-                if existing is not None:
-                    raise RunConflictError(existing) from None
-            continue
-        return row
-    raise NotNumberedError("run")  # noqa: EM101 - older than the rule
+    return await session.run_sync(create_run_sync, thread_id, build)
 
 
-async def next_run_number(session: AsyncSession, thread_id: UUID) -> int:
-    """The number of the next run of a thread: from 1, without gaps."""
-    top = await session.scalar(select(func.max(RunRow.number)).where(RunRow.thread_id == thread_id))
-    return int(top or 0) + 1
+def create_run_sync(session: Session, thread_id: UUID, build: Callable[[int], RunRow]) -> RunRow:
+    """`create_run` for the code that writes through a synchronous session, such as a run."""
+
+    def refuse_second_unfinished(run: RunRow) -> None:
+        if run.status in UNFINISHED_RUN_STATUSES:
+            existing = session.scalar(_unfinished_run(thread_id, run.workflow_name))
+            if existing is not None:
+                raise RunConflictError(existing)
+
+    session.execute(thread_turn(thread_id))
+    last_number = select(func.max(RunRow.number)).where(RunRow.thread_id == thread_id)
+    return insert_numbered(
+        session, last_number, build, what="run", on_refused=refuse_second_unfinished
+    )
 
 
 async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:

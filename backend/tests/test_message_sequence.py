@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from unittest.mock import AsyncMock, patch
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.features.threads.sequence import add_message, add_message_sync
+from khoailanggraph.platform import numbering
 from khoailanggraph.platform.db import Base
 
 if TYPE_CHECKING:
@@ -64,14 +65,13 @@ async def test_a_message_that_finds_its_number_taken_is_written_with_the_next_on
     """Another request wrote number 1 after this one read that the thread had no message."""
     thread_id = uuid4()
     await add_message(session, thread_id, lambda n: _message(thread_id, n))
-    read_last = AsyncMock(side_effect=[0, 1])
     asked: list[int] = []
 
     def build(number: int) -> MessageRow:
         asked.append(number)
         return _message(thread_id, number)
 
-    with patch.object(session, "scalar", read_last):
+    with patch.object(numbering, "next_number", side_effect=[1, 2]):
         written = await add_message(session, thread_id, build)
 
     assert asked == [1, 2], "number 1 was refused, then the next one was asked for"
@@ -84,14 +84,13 @@ def test_the_same_holds_for_the_messages_that_a_run_writes() -> None:
     thread_id = uuid4()
     with Session(engine) as session:
         add_message_sync(session, thread_id, lambda n: _message(thread_id, n))
-        read_last = patch.object(session, "scalar", side_effect=[0, 1])
         asked: list[int] = []
 
         def build(number: int) -> MessageRow:
             asked.append(number)
             return _message(thread_id, number)
 
-        with read_last:
+        with patch.object(numbering, "next_number", side_effect=[1, 2]):
             written = add_message_sync(session, thread_id, build)
 
     assert asked == [1, 2]
