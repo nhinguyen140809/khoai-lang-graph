@@ -1,7 +1,7 @@
 ---
 role: persona_generator
 version: 6
-common: [app.v1, team.v1, honesty.v1, writing.v1, asking.v1]
+common: [app.v1, team.v1, honesty.v1, writing.v1, asking.v1, references.v1]
 description: Builds the simulated stakeholder personas from mined observations of real documents, each persona grounded in verbatim evidence and drawn as a face.
 output: GeneratorOutputV2
 inputs:
@@ -140,7 +140,7 @@ When the task is to ask, return `notes`, `report` and `questions`:
 When the task is to write or to revise, return the personas with the fields below. In a revision, return also `supersedes` for each persona and `removes`:
 
 - `review`: the prompt and the wording of the options of the review that follows this step. Leave it out when it has nothing to add to the usual question.
-- `report`: one to three sentences to the user about who the interviewees are, and which kinds of stakeholders no evidence covers; the server turns them into a message of the chat. Name things by what they say, never by their keys.
+- `report`: one to three sentences to the user about who the interviewees are, and which kinds of stakeholders no evidence covers; the server turns them into a message of the chat. Name things by what they say, never by their keys. When the user named something that is missing, say here what was left undone, with the key or the name as the user wrote it.
 - Every observation key you consolidate into a group appears in that group's `observations`; every persona's `grounded_in` holds observation keys, never group keys.
 - `face`: the variant of every part of the face, its palette, and the token of a color it replaces - a lip color of the palette for a face that may wear one; null for a part the person does not have. Leave it out to have the seed of the item draw the face.
 - `scores`: one entry for each aspect of `<aspects>`, with its key, a whole number from 1 to 5, and the sentence that supports it.
