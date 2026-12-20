@@ -182,8 +182,8 @@ Model trả giá trị sai ở nhiều chỗ: field của structured output, tha
 | Thành phần | Vị trí | Trách nhiệm |
 |---|---|---|
 | `Vocabulary` | `shared/types`, vì `domain` của Artifacts cũng dùng | một danh sách giá trị hợp lệ: tìm giá trị cùng nghĩa và giá trị gần nhất |
-| `AnswerProblem` | `shared/types` | một lỗi của câu trả lời: đường dẫn field, giá trị nhận được, lý do, giá trị gần nhất. Lỗi của Pydantic và `Violation` của domain đều đổi được sang kiểu này |
-| `describe_problems` | `shared/agents` | viết danh sách lỗi thành một thông báo cho model, cùng một định dạng ở mọi nơi |
+| `ValidationIssue` | `shared/types` | một lỗi của câu trả lời: đường dẫn field, giá trị nhận được, lý do, giá trị gần nhất. Lỗi của Pydantic và `Violation` của domain đều đổi được sang kiểu này |
+| `describe_issues` | `shared/agents` | viết danh sách lỗi thành một thông báo cho model, cùng một định dạng ở mọi nơi |
 | Lượt sửa của structured output | `shared/agents` | chạy schema, rồi các check được đưa vào; có lỗi thì gọi lại model với câu trả lời cũ và thông báo lỗi. Lỗi schema và lỗi của check dùng chung một giới hạn số lần |
 | `ToolRegistry.run` | `shared/agents` (mục 3) | cùng việc đó cho tham số của tool; thông báo trả về trong `ToolResult` có `is_error` |
 
@@ -201,7 +201,7 @@ class Vocabulary:
     def closest_to(self, value: str) -> str | None:
         """Giá trị gần nhất, chỉ để đưa vào thông báo lỗi, không dùng để thay `value`."""
 
-type Check[T] = Callable[[T], Sequence[AnswerProblem]]
+type Check[T] = Callable[[T], Sequence[ValidationIssue]]
 ```
 
 **Phần riêng**, do module sở hữu khai báo: danh sách giá trị lấy từ đâu, hai cách viết nào là cùng một giá trị, check nào chạy thêm, và làm gì khi hết số lần sửa.
@@ -225,7 +225,24 @@ Các chỗ sau không thuộc cơ chế này:
 
 Cách chia này giống Pydantic AI: lỗi của structured output và lỗi của tham số tool đều quay về model qua `ModelRetry` và có giới hạn số lần, còn ứng dụng chỉ thêm hàm kiểm tra của nó ([output](https://pydantic.dev/docs/ai/core-concepts/output/), [tools](https://pydantic.dev/docs/ai/tools-toolsets/tools-advanced/)). Luật "khác hình thức thì nhận" và bảng phần riêng là quyết định của thiết kế này.
 
-**Thứ tự làm.** Phần chung được làm ở việc 3.4 của [migration plan](08-migration-plan.md), nên role còn kiểu `single` cũng dùng được; mục 4.6 là trường hợp check lấy từ `ChangeSet`. Trước khi bỏ mức 3 đến 5, đếm số lần mỗi mức được dùng bằng event `repair` ([tracing](05-tracing-design.md)). Các hàm sửa output chưa bỏ được nằm cùng adapter `single` của role đó, không nằm trong file dùng chung, để xóa trọn một chỗ khi role chuyển sang loop.
+**Cổng gọi model.** Mọi lần gọi model đi qua `ModelClient` (`llm/client.py`), để không chỗ nào bỏ qua được việc kiểm câu trả lời:
+
+- `structured` bắt buộc nhận danh sách `ClosedField`: field nào lấy giá trị từ danh sách, danh sách đó là gì, và làm gì khi không có giá trị phù hợp. Chỗ gọi không có field như vậy phải ghi rõ `SCHEMA_SAYS_ALL`.
+- Package `llm` chỉ đưa ra `ModelClient`, không đưa ra chat model của LangChain. Một import contract cấm mọi module khác import `llm.factory`, nên việc gọi model ngoài cổng làm CI thất bại.
+- Mỗi lần gửi lỗi về model và mỗi lần hết lượt sửa được ghi vào log và vào span hiện tại, kèm đường dẫn field và giá trị nhận được.
+
+**Phân loại lỗi.** Chỉ lỗi do model gây ra mới được gửi về model:
+
+| Lỗi | Xử lý |
+|---|---|
+| Câu trả lời sai schema, không phải JSON, hoặc bị cắt vì quá dài | Gọi lại, kèm danh sách lỗi; model viết lại toàn bộ, vì không có câu trả lời đọc được để giữ |
+| Câu trả lời đúng schema nhưng có giá trị ngoài danh sách | Giữ câu trả lời; model chỉ chọn lại các giá trị đó qua một schema nhỏ (`Choices`), nên phần còn lại không đổi và lượt sửa ngắn |
+| Mất kết nối hoặc lỗi khác của provider | Gọi lại với cùng message, không báo lỗi cho model |
+| Hết budget | Dừng, không gọi lại |
+
+**Giới hạn.** `llm.answer_max_attempts` là tổng số lần gọi cho một câu trả lời, gồm lần viết và các lần sửa. Mỗi lần gọi đều được kiểm budget trước và ghi usage sau. Thông báo lỗi cắt mỗi giá trị ở 200 ký tự và nêu tối đa 20 lỗi, vì câu trả lời hỏng có thể rất dài.
+
+**Trạng thái.** Đã có trong code: `Vocabulary`, `ValidationIssue`, `describe_issues`, `ClosedField`, `ModelClient`, và các field lấy giá trị từ plan hoặc value list của analyst, requirement engineer, persona generator, corpus builder và validator. Mức 3 đến 5 của `match_plan_value` đã bỏ. Chưa có: key trong link và trích dẫn (chờ `ChangeSet`), và `ToolRegistry.run`. Phần này được làm trước eval baseline của [migration plan](08-migration-plan.md); test hiện chỉ xác nhận cơ chế, chưa có số liệu về ảnh hưởng tới chất lượng và chi phí.
 
 ## 5. Danh mục tool
 
