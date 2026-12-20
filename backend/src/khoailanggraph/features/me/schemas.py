@@ -8,9 +8,10 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from khoailanggraph.platform.serialization import IsoDatetime
 
-# The six fields of the settings the client sends and reads (mock parity).
+# The values of the settings that a user chooses from.
 Theme = Literal["light", "dark", "system"]
 Language = Literal["en", "vi"]
+View = Literal["user", "developer"]
 
 
 class Me(BaseModel):  # noqa: D101 - older than the rule
@@ -68,6 +69,7 @@ class UserSettings(BaseModel):  # noqa: D101 - older than the rule
     user_id: str
     theme: Theme
     ui_language: Language
+    preferred_view: View | None
     default_output_language: Language
     default_run_config: RunDefaultsShape
     notify_on_interrupt: bool
@@ -83,6 +85,7 @@ class UserSettingsPatch(BaseModel):
 
     theme: Theme | None = None
     ui_language: Language | None = None
+    preferred_view: View | None = None
     default_output_language: Language | None = None
     default_run_config: RunDefaultsShape | None = None
     notify_on_interrupt: bool | None = None

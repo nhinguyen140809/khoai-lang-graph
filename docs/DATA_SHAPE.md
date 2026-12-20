@@ -231,6 +231,7 @@ One per user. Preferences that follow the user across devices.
 | `user_id` | ref\<User\> | |
 | `theme` | enum | `light`, `dark`, `system` |
 | `ui_language` | enum | `en`, `vi` |
+| `preferred_view` | enum? | `user` (the Guided view), `developer`. Null until the user chooses one |
 | `default_output_language` | enum | `en`, `vi`. Language of generated artifacts for new projects |
 | `default_run_config` | RunDefaults | Used for every field that a project leaves empty, see [RunDefaults](#rundefaults-mvp). Empty by default |
 | `notify_on_interrupt` | bool | Notify when a run waits for review |

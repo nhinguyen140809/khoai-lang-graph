@@ -157,10 +157,12 @@ async def test_settings_get_patch(client: AsyncClient) -> None:
     assert default_settings.status_code == 200
     body = default_settings.json()
     assert body["theme"] == "system"
+    assert body["preferred_view"] is None, "nothing is chosen for the user"
     assert {
         "user_id",
         "theme",
         "ui_language",
+        "preferred_view",
         "default_output_language",
         "default_run_config",
         "notify_on_interrupt",
@@ -174,8 +176,8 @@ async def test_settings_get_patch(client: AsyncClient) -> None:
     assert replaced.json()["default_output_language"] == "vi"
     assert replaced.json()["default_run_config"]["max_steps"] == 100
 
-    changed = await client.patch("/api/v1/me/settings", json={"theme": "light"})
-    assert changed.json()["theme"] == "light"
+    changed = await client.patch("/api/v1/me/settings", json={"preferred_view": "developer"})
+    assert changed.json()["preferred_view"] == "developer"
 
     again = (await client.get("/api/v1/me/settings")).json()
     assert again == changed.json()
@@ -192,6 +194,7 @@ async def test_settings_get_patch(client: AsyncClient) -> None:
     [
         ({"theme": "neon"}, "theme"),
         ({"theme": None}, "theme"),
+        ({"preferred_view": "expert"}, "preferred_view"),
         ({"default_run_config": None}, "default_run_config"),
         ({"default_run_config": {"max_steps": 0}}, "default_run_config.max_steps"),
         (
