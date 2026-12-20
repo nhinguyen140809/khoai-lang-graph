@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.shared.html_text import page_text
+from khoailanggraph.shared.html_text import main_text, page_text
 from khoailanggraph.shared.search.engines.arxiv import ArxivSearchEngine
 from khoailanggraph.shared.search.engines.duckduckgo import (
     DuckDuckGoSearchEngine,
@@ -335,6 +335,30 @@ def test_the_text_of_a_wikipedia_page_is_its_extract() -> None:
     assert WikipediaPageReader(reader, AGENT, 100).read_page(_hit(title="Mentor"), None) == (
         "A mentor helps."
     )
+
+
+def test_the_main_text_of_a_page_leaves_out_what_is_around_it() -> None:
+    page = """
+    <html><body>
+      <nav><ul><li><a href="/">Home</a></li><li><a href="/about">About us</a></li></ul></nav>
+      <div class="cookie-banner"><p>We use cookies to make this site work.</p></div>
+      <article><h1>Parking on campus</h1>
+        <p>Commuters report circling lots for 10 to 15 minutes before their first class.</p>
+        <p>Staff who arrive early say that the lots near the library are full by eight.</p>
+      </article>
+      <footer><p>Copyright of the university. All rights reserved.</p></footer>
+    </body></html>
+    """
+
+    assert main_text(page).splitlines() == [
+        "Parking on campus",
+        "Commuters report circling lots for 10 to 15 minutes before their first class.",
+        "Staff who arrive early say that the lots near the library are full by eight.",
+    ]
+
+
+def test_a_page_without_a_main_text_gives_all_of_its_words() -> None:
+    assert main_text("<p>Commuters report circling lots.</p>") == "Commuters report circling lots."
 
 
 def test_the_text_of_a_page_drops_noise_and_collapses_spaces() -> None:

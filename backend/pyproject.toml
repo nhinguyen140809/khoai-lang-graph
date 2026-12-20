@@ -32,6 +32,7 @@ dependencies = [
     "opentelemetry-sdk>=1.30",
     "opentelemetry-exporter-otlp-proto-http>=1.30",
     "langsmith>=0.4",
+    "trafilatura>=2.0",
 ]
 
 [dependency-groups]
@@ -401,6 +402,14 @@ source_modules = ["khoailanggraph"]
 forbidden_modules = ["pwdlib"]
 allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.features.me.hashing -> pwdlib"]
+
+[[tool.importlinter.contracts]]
+name = "Only the reading of HTML imports the text extraction library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["trafilatura"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.shared.html_text -> trafilatura"]
 
 [[tool.importlinter.contracts]]
 name = "Only the shared tracing imports OpenTelemetry"

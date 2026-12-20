@@ -67,6 +67,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `pydantic_settings`, `dotenv` | `settings/` |
 | `pwdlib` | `features/me/hashing.py` |
 | `opentelemetry` | `shared/observability/tracing.py` |
+| `trafilatura` | `shared/html_text.py` |
 | `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |
 
 Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The contracts that come with it (not in place yet):
