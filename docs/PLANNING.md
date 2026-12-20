@@ -185,7 +185,7 @@ Build the core surfaces early to catch integration issues: app shell + streaming
 
 Goal: switch model **and** provider via `.env` or from the UI, without touching agent code.
 
-The core mechanism (single entry point `get_chat_model(role, config)`, `provider:model` strings, roles in `models.yaml`, resolution order, allowlist and capability checks, traceability) is documented in [README: Model Configuration](../README.md#model-configuration). This section covers only the remaining design points.
+The core mechanism (single entry point `ModelClients.of_role(agent, models)`, `provider:model` strings, roles in `models.yaml`, resolution order, allowlist and capability checks, traceability) is documented in [README: Model Configuration](../README.md#model-configuration). This section covers only the remaining design points.
 
 **Resilience**: retries and `.with_fallbacks([...])` configured per profile, so one provider outage does not break the app.
 
