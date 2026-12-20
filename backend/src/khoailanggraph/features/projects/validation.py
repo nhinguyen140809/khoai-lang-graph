@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 Problem = dict[str, str]
 
 
-def run_defaults_problems(prefix: str, defaults: RunDefaults) -> list[Problem]:
+def run_defaults_problems(prefix: str, defaults: RunDefaults) -> list[Problem]:  # noqa: C901 - older than the rule
     """The problems of run settings: the reviews are checkpoints of the workflow, the limits are
     in range, and each parameter is one of the workflow and fits its schema."""
     problems: list[Problem] = []

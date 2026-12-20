@@ -38,14 +38,14 @@ class RequirementsEngineeringWorkflow(Workflow):
     """The requirements work of a project: a graph that runs in the background."""
 
     @property
-    def name(self) -> str:
+    def name(self) -> str:  # noqa: D102 - older than the rule
         return requirements_definition.WORKFLOW_NAME
 
     @property
-    def version(self) -> int:
+    def version(self) -> int:  # noqa: D102 - older than the rule
         return requirements_definition.WORKFLOW_VERSION
 
-    def definition_bytes_for(self, version: int | None = None) -> bytes | None:
+    def definition_bytes_for(self, version: int | None = None) -> bytes | None:  # noqa: D102 - older than the rule
         if version is None or version == self.version:
             return requirements_definition.definition_bytes()
         return requirements_definition.definition_bytes_for(version)
@@ -55,14 +55,14 @@ class AssistanceWorkflow(Workflow):
     """The answer to a message about the app: one agent, finished within the request."""
 
     @property
-    def name(self) -> str:
+    def name(self) -> str:  # noqa: D102 - older than the rule
         return assistance_definition.WORKFLOW_NAME
 
     @property
-    def version(self) -> int:
+    def version(self) -> int:  # noqa: D102 - older than the rule
         return assistance_definition.WORKFLOW_VERSION
 
-    def definition_bytes_for(self, version: int | None = None) -> bytes | None:
+    def definition_bytes_for(self, version: int | None = None) -> bytes | None:  # noqa: D102 - older than the rule
         return assistance_definition.definition_bytes_for(version)
 
 

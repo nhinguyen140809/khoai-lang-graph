@@ -21,9 +21,10 @@ from khoailanggraph.features.assistant import service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.features.threads.models import MessageRow, utcnow
+from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import zero_usage
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -51,7 +52,7 @@ def _note_of(name: str, subject: str | None) -> dict[str, str] | None:
     return {"kind": "tool", "tool": name, "text": text, "created_at": utcnow().isoformat()}
 
 
-def _dumps(value: Any) -> bytes:
+def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
@@ -169,8 +170,8 @@ async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) ->
                 select(MessageRow)
                 .where(
                     MessageRow.run_id == run.id,
-                    MessageRow.author == "user",
-                    MessageRow.delivery == "pending",
+                    MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
+                    MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
                     MessageRow.id != first.id,
                 )
                 .order_by(MessageRow.sequence)

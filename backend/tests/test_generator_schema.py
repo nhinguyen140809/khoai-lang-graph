@@ -63,7 +63,7 @@ def test_the_schema_lists_the_observation_keys_as_the_only_allowed_values() -> N
 def test_a_key_that_was_not_mined_is_refused_by_the_schema() -> None:
     constrained = generator_output_for(KEYS)
 
-    assert constrained.model_validate(_answer("OBS-002"))
+    assert constrained.model_validate(_answer("OBS-002"))  # type: ignore[truthy-bool]
     with pytest.raises(ValidationError):
         constrained.model_validate(_answer("OBS-INT-1"))
 
@@ -87,7 +87,7 @@ def test_the_schema_lists_the_aspect_keys_and_asks_for_a_score_on_each() -> None
 def test_each_persona_needs_exactly_one_score_for_each_aspect() -> None:
     constrained = generator_output_for(KEYS, ASPECTS)
 
-    assert constrained.model_validate(_answer("OBS-001", ASPECTS))
+    assert constrained.model_validate(_answer("OBS-001", ASPECTS))  # type: ignore[truthy-bool]
     for wrong in [("domain_expertise",), ("domain_expertise", "domain_expertise")]:
         with pytest.raises(ValidationError):
             constrained.model_validate(_answer("OBS-001", wrong))

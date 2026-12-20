@@ -19,6 +19,12 @@ dependencies = [
     "aiosqlite>=0.20",
     "alembic>=1.13",
     "langgraph-checkpoint-sqlite>=2.0",
+    # Imported directly by the code, so declared even though other packages pull them in.
+    "anyio>=4.0",
+    "python-dotenv>=1.0",
+    # The model providers of llm/factory.py.
+    "langchain-openai>=1.0",
+    "langchain-anthropic>=1.0",
 ]
 
 [dependency-groups]
@@ -33,8 +39,8 @@ dev = [
     "types-jsonschema>=4.26.0.20261006",
     "langchain>=1.0",
     "types-pyyaml>=6.0.12.20260906",
-    "langchain-openai>=1.0",
-    "langchain-anthropic>=1.0",
+    "deptry>=0.23",
+    "vulture>=2.14",
 ]
 # The bounded decision provider of the workflow gates (DECISION_PROVIDER=jev):
 # optional, so a default install works without it (falls back to mock).
@@ -55,52 +61,169 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 # The rule sets of the repository conventions (CONTRIBUTING.md: Python backend).
-select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "ASYNC", "S", "PL", "PT", "TC"]
+select = [
+    "E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "ASYNC", "S", "PL", "PT", "TC",
+    # Structure and size: complexity, private access, boolean flags, unused arguments.
+    "C90", "SLF", "FBT", "ARG",
+    # Leftovers and noise: commented-out code, print, redundant returns and statements.
+    "ERA", "T20", "RET", "PIE",
+    # Errors: fixed messages, no blind except.
+    "TRY", "EM", "BLE",
+    # Docstrings of the public API (Google style, see pydocstyle below).
+    "D1",
+    # Time zones, pathlib, logging calls, builtin shadowing, performance, modern idioms.
+    "DTZ", "PTH", "G", "LOG", "A", "PERF", "FURB",
+    # Every noqa and type: ignore names its rule; TODOs follow one pattern.
+    "PGH", "TD", "FIX",
+    # Banned APIs (configuration only through Settings) and packages with an __init__.py.
+    "TID251", "INP",
+    # Preview rule, enabled alone through explicit-preview-rules: too many public methods.
+    "PLR0904",
+    # No `Any` in a signature.
+    "ANN401",
+]
+ignore = [
+    # A magic method documents itself; the arguments of __init__ go in the class docstring.
+    "D105", "D107",
+    # A TODO names its priority, `TODO(P0): ...`; no author and no issue link are required.
+    "TD002", "TD003", "FIX002",
+]
+preview = true
+explicit-preview-rules = true
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+max-args = 5
+max-branches = 10
+max-statements = 40
+max-returns = 5
+max-public-methods = 12
+# A string compared in code is a value of a closed set: name it with an enum or a constant.
+allow-magic-value-types = []
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"os.getenv".msg = "Read configuration through Settings."
+"os.environ".msg = "Read configuration through Settings."
+"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.platform.clock."
+"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.platform.clock, the one source of time."
+"logging.getLogger".msg = "Log through structlog.get_logger(); settings/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
 # Tests use assertions and broad fixtures by design.
-"tests/**" = ["S101", "S106", "PLR2004"]
+# Test names say what they check; fixtures are injected by name and fakes mirror
+# their protocols, so unused arguments are expected; tests set the environment.
+"tests/**" = ["S101", "S106", "PLR2004", "D1", "ARG", "TID251", "ANN401"]
+# Settings is the one place that reads the environment.
+"src/khoailanggraph/settings/**" = ["TID251"]
+# The one source of the current time.
+"src/khoailanggraph/platform/clock.py" = ["TID251"]
 # These signatures follow the documented store protocols (docs/DATA_SHAPE §8
 # and ports.py) and the workflow node shapes of definition v1; splitting them
 # would scatter the contract.
-"src/khoailanggraph/agents/requirements_engineering/ports.py" = ["PLR0913"]
-"src/khoailanggraph/agents/requirements_engineering/nodes.py" = ["PLR0915"]
-"tests/support/fake_data.py" = ["PLR0913", "PLR0917"]
-"tests/support/in_memory_sinks.py" = ["PLR0913"]
-"tests/test_workflow.py" = ["PLR0915"]
 # Migration files are Alembic-generated; their length is the schema itself.
-"migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003"]
+# Alembic loads the versions folder by path, not as a package.
+"migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003", "D1", "INP001"]
 # Pydantic models resolve their annotations at runtime; the schemas that carry
 # `datetime` fields tolerate the rule with the import being runtime-import.
-"src/khoailanggraph/features/projects/schemas.py" = ["TC001", "TC003"]
 "src/khoailanggraph/features/threads/schemas.py" = ["TC001", "TC003"]
-"src/khoailanggraph/features/me/schemas.py" = ["TC001", "TC003"]
 # `IsoDatetime` is a runtime Annotated alias Pydantic must see when the
 # schema class is built; TYPE_CHECKING would 500 every response.
-"src/khoailanggraph/features/artifacts/schemas.py" = ["TC001"]
-"src/khoailanggraph/features/runs/schemas.py" = ["TC001", "TC003"]
 # The run executor is one narrative worker; its wires are the §5 contract.
-"src/khoailanggraph/features/runs/service.py" = ["PLR0912", "PLR0913", "PLR0915", "PLR0917"]
-"src/khoailanggraph/features/runs/router.py" = ["PLC0415", "PLR0913", "PLR0917"]
-"src/khoailanggraph/features/runs/executor.py" = ["PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR0917"]
 # The documents feature follows the same §5 contract shape as its siblings.
 "src/khoailanggraph/features/documents/router.py" = ["PLR0913", "PLR0917", "TC003"]
 "src/khoailanggraph/features/documents/service.py" = ["PLR0913"]
-"src/khoailanggraph/features/documents/schemas.py" = ["TC001", "TC003"]
-"src/khoailanggraph/features/artifacts/service.py" = ["PLR0913", "PLR0917", "TC002"]
-"src/khoailanggraph/features/artifacts/router.py" = ["PLR0913", "PLR0917"]
-"src/khoailanggraph/features/artifacts/editing.py" = ["PLR0913", "PLR0917"]
 "src/khoailanggraph/features/projects/router.py" = ["PLR0913", "PLR0917"]
 "src/khoailanggraph/features/exports/router.py" = ["PLR0913", "PLR0917", "TC003"]
 "src/khoailanggraph/features/exports/schemas.py" = ["TC001"]
-"src/khoailanggraph/features/exports/service.py" = ["TC003"]
 # uv scripts may print to stdout; they are developer tools.
-"scripts/**" = ["T201", "S108"]
+"scripts/**" = ["T201", "S108", "D1"]
+
+[tool.deptry.per_rule_ignores]
+# Used without an import: uvicorn serves the app, FastAPI needs python-multipart for form
+# uploads, and SQLAlchemy loads aiosqlite from the database URL.
+DEP002 = ["uvicorn", "python-multipart", "aiosqlite"]
+# The optional decision provider of the `jev` group, imported only when it is configured.
+DEP004 = ["typesafe_sdk"]
+
+[tool.vulture]
+# Below 80% confidence the report is mostly model fields and routes that a framework reads.
+paths = ["src", "vulture_whitelist.py"]
+min_confidence = 80
 
 [tool.mypy]
 strict = true
 python_version = "3.12"
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# No `Any` written in a type of the application: a value whose shape is known gets
+# a named type. Tests keep it, since fakes and fixtures mirror loose shapes.
+module = ["khoailanggraph.*"]
+disallow_any_explicit = true
+
+[[tool.mypy.overrides]]
+# The modules that wrote `Any` when the rule was added; a test keeps the list shrinking.
+module = [
+    "khoailanggraph.agents.assistance.definition",
+    "khoailanggraph.agents.requirements_engineering.checkpoints",
+    "khoailanggraph.agents.requirements_engineering.corpus_search",
+    "khoailanggraph.agents.requirements_engineering.decisions",
+    "khoailanggraph.agents.requirements_engineering.definition",
+    "khoailanggraph.agents.requirements_engineering.graph",
+    "khoailanggraph.agents.requirements_engineering.nodes",
+    "khoailanggraph.agents.requirements_engineering.outputs",
+    "khoailanggraph.agents.requirements_engineering.personas",
+    "khoailanggraph.agents.requirements_engineering.review",
+    "khoailanggraph.agents.requirements_engineering.review_outputs",
+    "khoailanggraph.agents.requirements_engineering.state",
+    "khoailanggraph.agents.requirements_engineering.views",
+    "khoailanggraph.agents.shared.catalogs",
+    "khoailanggraph.api.deps",
+    "khoailanggraph.api.errors",
+    "khoailanggraph.api.idempotency",
+    "khoailanggraph.domain.faces.catalog",
+    "khoailanggraph.domain.links",
+    "khoailanggraph.domain.registry",
+    "khoailanggraph.domain.rules",
+    "khoailanggraph.features.artifacts.editing",
+    "khoailanggraph.features.artifacts.router",
+    "khoailanggraph.features.artifacts.schemas",
+    "khoailanggraph.features.artifacts.service",
+    "khoailanggraph.features.artifacts.traceability",
+    "khoailanggraph.features.assistant.recorder",
+    "khoailanggraph.features.assistant.service",
+    "khoailanggraph.features.assistant.tools.reads",
+    "khoailanggraph.features.assistant.tools.registry",
+    "khoailanggraph.features.documents.service",
+    "khoailanggraph.features.exports.renderers",
+    "khoailanggraph.features.exports.router",
+    "khoailanggraph.features.exports.service",
+    "khoailanggraph.features.me.account",
+    "khoailanggraph.features.projects.router",
+    "khoailanggraph.features.projects.validation",
+    "khoailanggraph.features.runs.background",
+    "khoailanggraph.features.runs.config",
+    "khoailanggraph.features.runs.executor",
+    "khoailanggraph.features.runs.resume",
+    "khoailanggraph.features.runs.router",
+    "khoailanggraph.features.runs.schemas",
+    "khoailanggraph.features.runs.service",
+    "khoailanggraph.features.runs.usage",
+    "khoailanggraph.llm.factory",
+    "khoailanggraph.llm.registry",
+    "khoailanggraph.llm.usage",
+    "khoailanggraph.main",
+    "khoailanggraph.platform.origin",
+    "khoailanggraph.tools.research",
+]
+disallow_any_explicit = false
 
 [[tool.mypy.overrides]]
 # The optional jev provider (README.md: Decision layer): absent without

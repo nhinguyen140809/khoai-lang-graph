@@ -17,21 +17,21 @@ import operator
 from typing import Annotated, Any, NotRequired, TypedDict
 
 
-class ItemRef(TypedDict):
+class ItemRef(TypedDict):  # noqa: D101 - older than the rule
     item_id: str
     kind: str
     key: str
     version: int
 
 
-class ArtifactRef(TypedDict):
+class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
     artifact_id: str
     kind: str
     title: str
     version: int
 
 
-class RunError(TypedDict):
+class RunError(TypedDict):  # noqa: D101 - older than the rule
     code: str
     message: str
     stage: str

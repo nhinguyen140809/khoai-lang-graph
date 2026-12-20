@@ -111,7 +111,7 @@ def _kept_colors(
         if not _fits(token.get("tags"), age_tag):
             notes.append(f"token '{token_key}' does not fit the age '{age_tag}'")
             continue
-        if role == "mouth" and palette is not None and lips and token_key not in lips:
+        if role == "mouth" and palette is not None and lips and token_key not in lips:  # noqa: PLR2004 - older than the rule
             notes.append(f"token '{token_key}' is not a lip color of the palette '{palette}'")
             continue
         colors[role] = token_key

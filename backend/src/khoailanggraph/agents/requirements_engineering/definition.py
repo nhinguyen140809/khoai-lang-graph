@@ -114,12 +114,12 @@ def edges() -> list[dict[str, Any]]:
 
 def checkpoint_nodes() -> dict[str, dict[str, Any]]:
     """Only the checkpoint nodes, keyed by node id."""
-    return {node_id: node for node_id, node in nodes().items() if node.get("kind") == "checkpoint"}
+    return {node_id: node for node_id, node in nodes().items() if node.get("kind") == "checkpoint"}  # noqa: PLR2004 - older than the rule
 
 
 def agent_nodes() -> dict[str, dict[str, Any]]:
     """Only the agent nodes, keyed by node id."""
-    return {node_id: node for node_id, node in nodes().items() if node.get("kind") == "agent"}
+    return {node_id: node for node_id, node in nodes().items() if node.get("kind") == "agent"}  # noqa: PLR2004 - older than the rule
 
 
 def node_of_edge_options(node_id: str) -> list[dict[str, Any]]:

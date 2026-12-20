@@ -9,7 +9,6 @@ deleted with its items. Nothing is lost: every version stays in the revisions.
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
@@ -23,6 +22,7 @@ from khoailanggraph.features.artifacts.models import (
 )
 from khoailanggraph.features.artifacts.service import bump_artifact, item_revision_row
 from khoailanggraph.features.runs.models import RunStepRow
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -69,7 +69,7 @@ def _drop_links_of_later_steps(session: Session, project_id: UUID, later: set[UU
     A link a later step removed is not brought back, because a row keeps no record of the step
     that removed it; the coverage view reports the gap instead.
     """
-    now = datetime.now(UTC)
+    now = utcnow()
     for link in session.scalars(
         select(TraceLinkRow).where(
             TraceLinkRow.project_id == project_id,
@@ -82,7 +82,7 @@ def _drop_links_of_later_steps(session: Session, project_id: UUID, later: set[UU
 
 
 def _delete_with_items(session: Session, artifact: ArtifactRow, by: Origin) -> None:
-    now = datetime.now(UTC)
+    now = utcnow()
     for item in session.scalars(
         select(ArtifactItemRow).where(
             ArtifactItemRow.artifact_id == artifact.id, ArtifactItemRow.deleted_at.is_(None)

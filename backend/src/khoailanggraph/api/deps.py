@@ -83,7 +83,7 @@ def published_file_cache(request: Request) -> str:
 PublishedFileCache = Annotated[str, Depends(published_file_cache)]
 
 
-async def require_user(request: Request) -> Any:
+async def require_user(request: Request) -> Any:  # noqa: ANN401 - older than the rule
     """Resolve the signed-in user of the session cookie on the request."""
     if getattr(request.state, "user", None) is None:
         raise unauthenticated()

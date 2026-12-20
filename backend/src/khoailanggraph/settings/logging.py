@@ -31,7 +31,7 @@ def configure_logging(settings: Settings) -> None:
         structlog.processors.format_exc_info,
     ]
     renderer: structlog.typing.Processor
-    if settings.log_format == "json":
+    if settings.log_format == "json":  # noqa: PLR2004 - older than the rule
         renderer = structlog.processors.JSONRenderer()
     else:
         renderer = structlog.dev.ConsoleRenderer(colors=sys.stdout.isatty())

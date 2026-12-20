@@ -134,7 +134,7 @@ def make_research_search(settings: Settings) -> ResearchSearch:
     the safe node turns into a failed run (an honest error, never a fabricated
     corpus).
     """
-    web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: live_research_search(  # noqa: E731
+    web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: live_research_search(  # noqa: ARG005, E731 - older than the rule
         queries
     )
     if settings.tavily_api_key:
@@ -231,7 +231,7 @@ def _strip_tags(markup: str) -> str:
 
 def _unwrap_ddg_href(href: str) -> str:
     """The real URL behind a DuckDuckGo redirect link (`uddg=` parameter)."""
-    if "uddg=" not in href:
+    if "uddg=" not in href:  # noqa: PLR2004 - older than the rule
         return ""
     encoded = href.split("uddg=", 1)[1].split("&", 1)[0]
     try:
@@ -490,10 +490,10 @@ def research_queries(
     """
     queries: list[str] = []
     for stakeholder in stakeholder_types:
-        queries.append(f"{_head_keywords(stakeholder)} needs")
+        queries.append(f"{_head_keywords(stakeholder)} needs")  # noqa: PERF401 - older than the rule
     for topic in topics:
-        queries.append(_head_keywords(topic))
-    queries = [query for query in queries if query.strip() != "needs" and query.strip()]
+        queries.append(_head_keywords(topic))  # noqa: PERF401 - older than the rule
+    queries = [query for query in queries if query.strip() != "needs" and query.strip()]  # noqa: PLR2004 - older than the rule
     return queries or [f"{_head_keywords(intent, 6)} stakeholder needs".strip()]
 
 

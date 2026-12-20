@@ -7,7 +7,7 @@ from uuid import UUID  # noqa: TC003 - pydantic reads the annotations at run tim
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
 
 
 class Origin(BaseModel):
@@ -140,7 +140,7 @@ class ItemSummary(BaseModel):
     title: str
 
 
-class MatrixColumn(BaseModel):
+class MatrixColumn(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     key: str
@@ -148,7 +148,7 @@ class MatrixColumn(BaseModel):
     kinds: list[str]
 
 
-class MatrixRow(BaseModel):
+class MatrixRow(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     cells: dict[str, list[ItemSummary]]
@@ -174,11 +174,11 @@ class ChangedTarget(BaseModel):
     current_version: int
 
 
-class CoverageItem(ItemSummary):
+class CoverageItem(ItemSummary):  # noqa: D101 - older than the rule
     changed_targets: list[ChangedTarget] | None = None
 
 
-class CoverageGap(BaseModel):
+class CoverageGap(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     key: str
@@ -210,7 +210,7 @@ class ArtifactPatch(BaseModel):
     review_status: str | None = None
 
 
-class CreateItemBody(BaseModel):
+class CreateItemBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     kind: str
@@ -218,27 +218,27 @@ class CreateItemBody(BaseModel):
     parent_item_id: UUID | None = None
 
 
-class ReorderBody(BaseModel):
+class ReorderBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     parent_item_id: UUID | None
     ids: list[UUID]
 
 
-class MoveBody(BaseModel):
+class MoveBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     parent_item_id: UUID | None
     position: int = Field(ge=1)
 
 
-class RestoreBody(BaseModel):
+class RestoreBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1)
 
 
-class CreateLinkBody(BaseModel):
+class CreateLinkBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     source_item_id: UUID

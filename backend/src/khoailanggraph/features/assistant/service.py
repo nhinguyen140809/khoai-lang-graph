@@ -45,10 +45,11 @@ from khoailanggraph.features.assistant.tools import (
 )
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow, utcnow
+from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message
 from khoailanggraph.llm import get_chat_model, resolve_model_id
 from khoailanggraph.llm.usage import Usage, UsageHandler, zero_usage
+from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -67,7 +68,7 @@ HISTORY_LINE_LENGTH = 300
 
 
 def _language(project: ProjectRow) -> str:
-    return "English" if project.output_language == "en" else "Vietnamese"
+    return "English" if project.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
 
 
 async def _documents(session: AsyncSession, project: ProjectRow) -> list[dict[str, Any]]:
@@ -117,7 +118,7 @@ async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
 
 
 def _history_line(row: MessageRow) -> str:
-    who = "user" if row.author == "user" else f"agent ({row.agent_role or 'workflow'})"
+    who = "user" if row.author == "user" else f"agent ({row.agent_role or 'workflow'})"  # noqa: PLR2004 - older than the rule
     return f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}"
 
 
@@ -190,32 +191,44 @@ async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> boo
     """Whether a run of the project waits for the user: what `open_review` brings into view."""
     found = await session.scalar(
         select(RunRow.id)
-        .where(RunRow.project_id == project.id, RunRow.status == "interrupted")
+        .where(RunRow.project_id == project.id, RunRow.status == "interrupted")  # noqa: PLR2004 - older than the rule
         .limit(1)
     )
     return found is not None
 
 
 async def _needs_nothing(
-    session: AsyncSession, project: ProjectRow, command: UiCommand, known: set[str]
+    session: AsyncSession,  # noqa: ARG001 - older than the rule
+    project: ProjectRow,  # noqa: ARG001 - older than the rule
+    command: UiCommand,  # noqa: ARG001 - older than the rule
+    known: set[str],  # noqa: ARG001 - older than the rule
 ) -> bool:
     return True
 
 
 async def _needs_document(
-    session: AsyncSession, project: ProjectRow, command: UiCommand, known: set[str]
+    session: AsyncSession,  # noqa: ARG001 - older than the rule
+    project: ProjectRow,  # noqa: ARG001 - older than the rule
+    command: UiCommand,
+    known: set[str],
 ) -> bool:
     return command.artifact_id is not None and command.artifact_id in known
 
 
 async def _needs_item(
-    session: AsyncSession, project: ProjectRow, command: UiCommand, known: set[str]
+    session: AsyncSession,
+    project: ProjectRow,
+    command: UiCommand,
+    known: set[str],  # noqa: ARG001 - older than the rule
 ) -> bool:
     return await _item_in_project(session, project, command.item_id)
 
 
 async def _needs_review(
-    session: AsyncSession, project: ProjectRow, command: UiCommand, known: set[str]
+    session: AsyncSession,
+    project: ProjectRow,
+    command: UiCommand,  # noqa: ARG001 - older than the rule
+    known: set[str],  # noqa: ARG001 - older than the rule
 ) -> bool:
     return await _has_review_waiting(session, project)
 
@@ -266,36 +279,40 @@ async def _finish(
     Only a message of kind `workflow`, or one that nothing was decided about, enters the workflow.
     The other two kinds are answered here, with the words of the app when the model gave none. The
     commands of an answer name records of this project, and a refusal opens nothing."""
-    if decision is None or decision.kind == "workflow":
+    if decision is None or decision.kind == "workflow":  # noqa: PLR2004 - older than the rule
         return _workflow()
     words = decision.text.strip() or FALLBACK_ANSWERS[decision.kind][project.output_language]
-    if decision.kind == "out_of_scope":
+    if decision.kind == "out_of_scope":  # noqa: PLR2004 - older than the rule
         return AssistantDecision(kind=decision.kind, text=words)
     commands = await _kept_commands(session, project, decision)
     return decision.model_copy(update={"text": words, "commands": commands})
 
 
 async def _with_words(
-    decision: AssistantDecision | None, model: Any, messages: list[Any], handler: UsageHandler
+    decision: AssistantDecision | None,
+    model: Any,  # noqa: ANN401 - the model of a provider or a scripted one
+    messages: list[Any],
+    handler: UsageHandler,
 ) -> AssistantDecision | None:
     """The decision with words for the user: the model is asked once more when it gave none.
 
     The kind that was decided stands whatever comes back, so a failure here never turns an answer
     into a run of the workflow."""
-    if decision is None or decision.kind == "workflow" or decision.text.strip():
+    needs_words = decision is not None and decision.kind != "workflow"  # noqa: PLR2004 - a kind of the schema
+    if decision is None or not needs_words or decision.text.strip():
         return decision
     asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
     try:
         again = AssistantDecision.model_validate(
             await _answered(AssistantDecision, model, asked, handler)
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - whatever fails here, the kind stands
         logger.warning("assistant gave no words", error=f"{type(exc).__name__}: {str(exc)[:200]}")
         return decision
     return decision.model_copy(update={"text": again.text})
 
 
-async def _answered(raw: Any, model: Any, messages: list[Any], handler: UsageHandler) -> Any:
+async def _answered(raw: Any, model: Any, messages: list[Any], handler: UsageHandler) -> Any:  # noqa: ANN401 - older than the rule
     """One structured step of the model, with the usage handler attached to the call.
 
     The call waits on the provider for seconds, so it runs off the event loop: the other requests
@@ -400,7 +417,7 @@ async def decide(
             await _answered(AssistantDecision, model, messages, handler)
         )
         final = await _with_words(last, model, messages, handler)
-    except Exception as exc:  # a provider that fails must not lose the message
+    except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
         logger.warning(
             "assistant decision failed; the message goes to the workflow",
             error=f"{type(exc).__name__}: {str(exc)[:200]}",

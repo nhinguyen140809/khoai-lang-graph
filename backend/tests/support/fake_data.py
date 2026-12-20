@@ -238,7 +238,7 @@ def _upload_grounded_personas(observations: list[dict[str, Any]], user: str) -> 
     """A single persona built on the first observation the upload produced."""
     first = observations[0] if observations else None
     if first is None:  # pragma: no cover - persona gen never runs unmined
-        raise LookupError("the upload persona fixture needs one observation")
+        raise LookupError("the upload persona fixture needs one observation")  # noqa: EM101, TRY003 - older than the rule
     key = str(first.get("key", "OBS-001"))
     source = str(first.get("source", "SRC-001"))
     quote = str(first.get("evidence", ""))
@@ -404,7 +404,7 @@ def _mined(system: str, user: str, call_number: int) -> dict[str, Any]:
     if "/wiki/E-mentoring" in user:
         return _fixture("SRC-003")
     if key not in _MINED_BY_SOURCE:
-        raise LookupError(f"the demo miner has no fixture for source '{key}'")
+        raise LookupError(f"the demo miner has no fixture for source '{key}'")  # noqa: EM102, TRY003 - older than the rule
     return {"observations": [dict(entry) for entry in _MINED_BY_SOURCE[key]]}
 
 
@@ -1086,7 +1086,7 @@ def _analyst(system: str, user: str, call_number: int) -> dict[str, Any]:
                 }
             )
 
-    def analyzed(
+    def analyzed(  # noqa: PLR0913, PLR0917 - older than the rule
         ref: str,
         statement: str,
         priority: str,
@@ -1274,7 +1274,7 @@ def _upload_flow_spec() -> dict[str, Any]:
     """The one-persona specification of an upload-driven run: three
     requirements derived from the analysis the uploaded record shaped."""
 
-    def requirement(
+    def requirement(  # noqa: PLR0913, PLR0917 - older than the rule
         ref: str,
         title: str,
         statement: str,
@@ -1349,7 +1349,7 @@ def _engineer(system: str, user: str, call_number: int) -> dict[str, Any]:
     if "uploaded record" in user:
         return _upload_flow_spec()
 
-    def requirement(
+    def requirement(  # noqa: PLR0913, PLR0917 - older than the rule
         ref: str,
         title: str,
         statement: str,
@@ -1537,7 +1537,7 @@ def _backlog(system: str, user: str, call_number: int) -> dict[str, Any]:
     if "uploaded record" in user:
         return _upload_flow_backlog()
 
-    def story(
+    def story(  # noqa: PLR0913, PLR0917 - older than the rule
         ref: str,
         title: str,
         as_a: str,

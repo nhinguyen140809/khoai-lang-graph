@@ -40,7 +40,7 @@ class ReadLog:
     # What the tool that ran last read, when it read one record: its title, for the note of it.
     subject: str | None = None
 
-    def note_artifact(self, row: ArtifactRow) -> None:
+    def note_artifact(self, row: ArtifactRow) -> None:  # noqa: D102 - older than the rule
         if len(self.artifacts) < MAX_REFS:
             self.artifacts.setdefault(
                 str(row.id),
@@ -52,7 +52,7 @@ class ReadLog:
                 },
             )
 
-    def note_item(self, row: ArtifactItemRow) -> None:
+    def note_item(self, row: ArtifactItemRow) -> None:  # noqa: D102 - older than the rule
         if len(self.items) < MAX_REFS:
             self.items.setdefault(
                 str(row.id),

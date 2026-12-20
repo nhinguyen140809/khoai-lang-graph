@@ -22,10 +22,8 @@ It applies to all team members and to both the **engineering** and **research** 
   - [Coding Conventions](#coding-conventions)
     - [General](#general)
     - [Python (backend)](#python-backend)
-    - [LangGraph / Agents](#langgraph--agents)
     - [TypeScript / React (frontend)](#typescript--react-frontend)
     - [API Contract](#api-contract)
-    - [Database \& Migrations](#database--migrations)
   - [Logging \& Errors](#logging--errors)
   - [Testing](#testing)
   - [Research Contributions](#research-contributions)
@@ -175,49 +173,7 @@ Merge strategy: **Squash and merge**, then delete the branch.
 
 ### Python (backend)
 
-| Tool | Config |
-|---|---|
-| Formatter + linter | **Ruff** (`line-length = 100`; rule sets `E, F, W, I, N, UP, B, SIM, RUF, ASYNC, S, PL, PT, TC`) |
-| Type checker | **mypy** `--strict` |
-| Dependencies | **uv** - `uv add <pkg>`, `uv add --dev <pkg>`; commit `uv.lock` |
-
-Conventions:
-- **Type hints everywhere** - public functions must be fully typed; avoid `Any`.
-- **Pydantic models** at boundaries (API schemas, config, tool inputs, LLM structured output). Plain dataclasses/TypedDicts internally are fine.
-- **Async by default** for I/O (FastAPI routes, DB, LLM calls). Never call blocking I/O in async code.
-- **Feature modules:** business features live in `features/<name>/` (`router.py`, `schemas.py`, `service.py`, `repository.py`, `models.py`). Start with fewer files and split as the feature grows. Routers contain no business logic.
-- **Dependency rules** (enforced by import-linter in `just lint` and CI):
-
-  ```text
-  features/*    -> agents, llm, tools, integrations, platform, domain, settings
-  api/          -> features/* (routers only), domain, settings
-  agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
-  tools         -> agents.ports, integrations, platform, domain, settings
-  llm           -> settings
-  domain        -> nothing                       (standard library and Pydantic only; no I/O, no settings)
-  research/     -> agents, llm, tools, domain, settings  (runs graphs without the API)
-  ```
-
-- **Features don't import each other's internals.** Use the other feature's public service (exported from its `__init__.py`). Cross-feature DB links are foreign keys referenced by id, not ORM relationships.
-- **Business rules live in `domain/`:** content schemas, the integrity rules of artifacts, items and trace links, key generation, and domain exceptions. They are pure functions and models: no database, no HTTP, no LangGraph, no settings. Features and graphs call them; they never call back.
-- **Ports only where things change:** when a graph needs something from outside (e.g. storing artifacts), define a `Protocol` in `agents/ports.py` and inject the implementation at run time (LangGraph runtime context or `config["configurable"]`). Research and tests inject fakes. Do not add interfaces for things that have one implementation and no planned replacement.
-- **Configuration** only via `khoailanggraph.settings.Settings` (pydantic-settings). No `os.getenv` scattered in code.
-- **Docstrings:** Google style for public modules, classes, and functions.
-- Naming: `snake_case` functions/variables/modules, `PascalCase` classes, `UPPER_SNAKE_CASE` constants.
-- Imports: absolute (`from khoailanggraph.agents...`), sorted by Ruff.
-
-### LangGraph / Agents
-
-- **One graph per package** under `backend/src/khoailanggraph/agents/<graph_name>/` with `state.py`, `nodes.py`, `graph.py`, `prompts.py`.
-- **State** is explicitly typed (`TypedDict` or Pydantic) with reducers annotated (e.g. `Annotated[list[AnyMessage], add_messages]`). Keep it minimal.
-- **Nodes are small, pure-ish functions**: take state, return a partial state update. Side effects go through tools or ports injected at run time (`agents/ports.py`) - this makes them unit-testable.
-- **Prompts live in files/constants, not inline** in node logic, and are versioned (changes to prompts are reviewed like code - they change behavior).
-- **Never hard-code a model or provider in a node.** Get models only via `khoailanggraph.llm.get_chat_model(role=..., config=config)`; never instantiate `ChatOpenAI` / `ChatAnthropic` directly. New roles go in `backend/config/models.yaml`. See [README: Model Configuration](README.md#model-configuration).
-- **Stay provider-neutral:** use LangChain's common interfaces (`bind_tools`, `with_structured_output`, standard message types). If a provider-specific feature is unavoidable, isolate it in `llm/` behind a capability flag.
-- **Pass `config` through** every node so per-request model overrides and tracing callbacks propagate.
-- **Tools:** typed inputs (Pydantic), clear docstrings (the LLM reads them), deterministic error messages, timeouts on external calls.
-- **Guard rails:** set `recursion_limit`, handle tool errors gracefully, and never let an exception kill a stream silently.
-- **Every graph must have:** a unit test with a fake LLM, and a Mermaid diagram exported to `docs/architecture/agents/`.
+The conventions of the backend, from its tools and layout to naming, dependency injection, agents, errors, versions and migrations, are in [backend/CONTRIBUTING.md](backend/CONTRIBUTING.md).
 
 ### TypeScript / React (frontend)
 
@@ -235,30 +191,15 @@ The conventions of the frontend, from its tools to the naming of its files and i
 - Streaming endpoints use **SSE** with the event schema defined in [API design: run event stream](docs/API.md#6-run-event-stream).
 - Errors follow a single shape (e.g. RFC 9457 Problem Details).
 
-### Database & Migrations
-
-- Every schema change ships with an **Alembic migration** in the same PR (`just db-revision "add threads table"`).
-- Migrations must be reversible (`downgrade` implemented) and reviewed carefully.
-- Never edit a migration that has been merged to `main` - add a new one.
-
 ## Logging & Errors
 
-- Backend: `structlog` only (`logger = get_logger(__name__)`). **No `print()`** (Ruff `T20` enforces this).
-- Log **events with context**, not sentences: `logger.info("tool_called", tool=name, thread_id=tid, latency_ms=ms)`.
-- Levels: `DEBUG` (dev detail) | `INFO` (business events) | `WARNING` (recoverable) | `ERROR` (failed operation) | `CRITICAL` (service down).
-- Bind `request_id` and `thread_id` in middleware so all logs for one request are correlated.
-- **Never log** API keys, tokens, passwords, or full user content in production.
-- LLM calls and agent steps are traced separately in Langfuse/LangSmith; application logs and LLM traces complement each other.
-- Raise domain exceptions (`khoailanggraph.domain.errors`); map them to HTTP responses in one place (exception handlers), not in every route.
+- Backend: [backend/CONTRIBUTING: Logging](backend/CONTRIBUTING.md#logging) and [Errors](backend/CONTRIBUTING.md#errors).
 - Frontend: [frontend/CONTRIBUTING: Logging \& Errors](frontend/CONTRIBUTING.md#logging--errors).
 
 ## Testing
 
-- **Backend:** `pytest`. Unit tests mock LLMs (LangChain fake chat models) - tests must be **deterministic and free**.
-- Mark tests calling real LLMs with `@pytest.mark.llm`; they're excluded from default CI runs.
+- **Backend:** [backend/CONTRIBUTING: Testing](backend/CONTRIBUTING.md#testing).
 - **Frontend:** Vitest + Testing Library, data-driven tests and Playwright, in [frontend/CONTRIBUTING: Testing](frontend/CONTRIBUTING.md#testing).
-- Coverage target: **>= 80%** for `features/*/service.py`, `agents/`, `tools/` (not a hard gate for UI).
-- Test file naming: `test_<module>.py`; the frontend in [frontend/CONTRIBUTING: Testing](frontend/CONTRIBUTING.md#testing).
 - A bug fix PR includes a test that fails without the fix.
 
 ## Research Contributions

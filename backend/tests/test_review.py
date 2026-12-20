@@ -213,7 +213,7 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
     }
     state = {"review_briefs": {"checkpoint_plan": brief}}
 
-    questions = checkpoints._questions_to_ask(ask, state)  # type: ignore[arg-type]
+    questions = checkpoints._questions_to_ask(ask, state)  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
 
     login = questions[0]
     assert login["type"] == "single_select"
@@ -226,7 +226,7 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
 
 
 def test_an_ask_without_a_brief_has_no_question() -> None:
-    assert checkpoints._questions_to_ask(wf.nodes()["ask_personas"], {}) == []  # type: ignore[typeddict-item]
+    assert checkpoints._questions_to_ask(wf.nodes()["ask_personas"], {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
 
 
 def _outcome(node: str, feedback: str, *, automatic: bool = False) -> dict[str, Any]:
@@ -244,7 +244,7 @@ def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_i
         ]
     }
 
-    decided = nodes._decisions_of(state, "checkpoint_spec")  # type: ignore[arg-type]
+    decided = nodes._decisions_of(state, "checkpoint_spec")  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
 
     assert decided.splitlines().count("- How long until a room is released? Fifteen minutes") == 1
     assert "- How many steps on a phone? Five steps" in decided
@@ -259,7 +259,7 @@ def test_questions_that_were_not_answered_are_not_read_as_decisions() -> None:
         ]
     }
 
-    assert nodes._decisions_of(state, "checkpoint_spec") == ""  # type: ignore[arg-type]
+    assert nodes._decisions_of(state, "checkpoint_spec") == ""  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
 
 
 def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
@@ -282,4 +282,4 @@ def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
 def test_a_draft_replaces_the_questions_that_were_asked_before_it() -> None:
     state: Any = {"review_briefs": {"checkpoint_spec": {"questions": [{"key": "limit"}]}}}
 
-    assert nodes._review_for(state, "checkpoint_spec", object()) == {"review_briefs": {}}
+    assert nodes._review_for(state, "checkpoint_spec", object()) == {"review_briefs": {}}  # noqa: SLF001 - older than the rule

@@ -53,7 +53,7 @@ def _fields(kind: str) -> list[tuple[str, str]]:
     return [(name, str(schema["properties"][name].get("title") or name)) for name in order]
 
 
-def _text(value: Any) -> str:
+def _text(value: Any) -> str:  # noqa: ANN401 - older than the rule
     """A value of a field on one line of text."""
     if value is None:
         return ""
@@ -66,7 +66,7 @@ def _text(value: Any) -> str:
     return str(value)
 
 
-def _lines(label: str, value: Any, indent: str = "") -> list[str]:
+def _lines(label: str, value: Any, indent: str = "") -> list[str]:  # noqa: ANN401 - older than the rule
     """A field as markdown: one line, or a list of lines for a list."""
     if value in (None, "", [], {}):
         return []
@@ -103,7 +103,7 @@ def _document_markdown(document: Document) -> list[str]:
         out += _lines(title, artifact["content"].get(name))
     if out[-1] != "":
         out.append("")
-    if artifact["kind"] == "interview_transcript":
+    if artifact["kind"] == "interview_transcript":  # noqa: PLR2004 - older than the rule
         return [*out, *_transcript(document)]
     for item in document.items:
         label = f"{item['outline_number']} {_item_title(item)} ({item['key']})"
@@ -145,7 +145,7 @@ def _matrix_markdown(matrix: dict[str, Any]) -> list[str]:
     keys = [column["key"] for column in matrix["columns"]]
     out = ["| " + " | ".join(titles) + " |", "|" + "---|" * len(titles)]
     for row in matrix["rows"]:
-        out.append(
+        out.append(  # noqa: PERF401 - older than the rule
             "| "
             + " | ".join(_cell(row["cells"].get(key, [])).replace("|", "/") for key in keys)
             + " |"
@@ -210,7 +210,7 @@ def items_csv(data: ExportData) -> str:
     rows = [["key", "kind", "outline_number", *names]]
     for document in data.documents:
         for item in document.items:
-            rows.append(
+            rows.append(  # noqa: PERF401 - older than the rule
                 [
                     str(item["key"]),
                     str(item["kind"]),

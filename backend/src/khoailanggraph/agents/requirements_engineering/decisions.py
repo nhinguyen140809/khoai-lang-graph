@@ -63,14 +63,14 @@ class DecisionResult(BaseModel):
     fallback_used: bool = False
     error: str | None = None
 
-    def answer(self, name: str) -> DecisionAnswer:
+    def answer(self, name: str) -> DecisionAnswer:  # noqa: D102 - older than the rule
         return self.answers[name]
 
-    def value(self, name: str) -> Any:
+    def value(self, name: str) -> Any:  # noqa: ANN401, D102 - older than the rule
         return self.answers[name].value if name in self.answers else None
 
 
-class ConfidencePolicy(BaseModel):
+class ConfidencePolicy(BaseModel):  # noqa: D101 - older than the rule
     auto: float = _DEFAULT_AUTO_CONFIDENCE
     review: float = _DEFAULT_REVIEW_CONFIDENCE
 
@@ -89,11 +89,11 @@ class AppliedDecision(BaseModel):
 
 
 @runtime_checkable
-class DecisionModel(Protocol):
+class DecisionModel(Protocol):  # noqa: D101 - older than the rule
     provider_name: str
     calibrated: bool
 
-    def decide(
+    def decide(  # noqa: D102 - older than the rule
         self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
     ) -> DecisionResult: ...
 
@@ -102,7 +102,7 @@ def _now_ms() -> float:
     return time.perf_counter() * 1000.0
 
 
-def _as_float(value: Any) -> float | None:
+def _as_float(value: Any) -> float | None:  # noqa: ANN401 - older than the rule
     if value is None:
         return None
     try:
@@ -116,17 +116,20 @@ def _as_float(value: Any) -> float | None:
 # ---------------------------------------------------------------------------
 
 
-class MockDecisionModel:
+class MockDecisionModel:  # noqa: D101 - older than the rule
     provider_name = "mock"
     calibrated = True
 
-    def decide(
-        self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+    def decide(  # noqa: D102 - older than the rule
+        self,
+        decision_id: str,
+        context: dict[str, Any],  # noqa: ARG002 - older than the rule
+        specs: list[DecisionSpec],
     ) -> DecisionResult:
         start = _now_ms()
         answers: dict[str, DecisionAnswer] = {}
         for spec in specs:
-            if spec.kind == "noul":
+            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 truthy = bool(spec.default)
                 answers[spec.name] = DecisionAnswer(
                     name=spec.name,
@@ -172,7 +175,7 @@ def _decision_model_id() -> str:
     """The model the llm provider decides with: the DECISION_MODEL env var,
     the Settings field (backend/.env), else the registry default of
     config/models.yaml."""
-    env = os.environ.get("DECISION_MODEL")
+    env = os.environ.get("DECISION_MODEL")  # noqa: TID251 - older than the rule
     if env:
         return env.strip()
     settings_model = get_settings().decision_model
@@ -192,7 +195,7 @@ class LLMDecisionModel:
     provider_name = "llm"
     calibrated = False
 
-    def decide(
+    def decide(  # noqa: D102 - older than the rule
         self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
     ) -> DecisionResult:
         start = _now_ms()
@@ -200,7 +203,7 @@ class LLMDecisionModel:
 
         fields: dict[str, Any] = {}
         for spec in specs:
-            if spec.kind == "noul":
+            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 fields[spec.name] = (bool, spec.default if spec.default is not None else False)
             else:
                 option_values = [str(option.get("value")) for option in spec.options or []]
@@ -217,7 +220,7 @@ class LLMDecisionModel:
             "one of the declared values. Do not explain. Do not invent values.",
         ]
         for spec in specs:
-            if spec.kind == "noul":
+            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 lines.append(f"- `{spec.name}`: true if — {spec.criteria or spec.name}")
             else:
                 rendered = ", ".join(
@@ -249,14 +252,14 @@ class LLMDecisionModel:
 # ---------------------------------------------------------------------------
 
 
-def _jev_answer(spec: DecisionSpec, raw: Any) -> DecisionAnswer:
+def _jev_answer(spec: DecisionSpec, raw: Any) -> DecisionAnswer:  # noqa: ANN401 - older than the rule
     """One parsed jev answer: a noul probability or a choice + confidence."""
-    if spec.kind == "noul":
+    if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
         probability = _as_float(
             getattr(raw, "noul", None) if not isinstance(raw, dict) else raw.get("noul")
         )
         if probability is None:
-            raise DecisionProviderError(f"jev noul answer missing for '{spec.name}'")
+            raise DecisionProviderError(f"jev noul answer missing for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
         return DecisionAnswer(
             name=spec.name,
             value=probability >= _DEFAULT_NOUL_SPLIT,
@@ -268,22 +271,22 @@ def _jev_answer(spec: DecisionSpec, raw: Any) -> DecisionAnswer:
         getattr(raw, "confidence", None) if not isinstance(raw, dict) else raw.get("confidence")
     )
     if choice is None:
-        raise DecisionProviderError(f"jev choice answer missing for '{spec.name}'")
+        raise DecisionProviderError(f"jev choice answer missing for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
     return DecisionAnswer(name=spec.name, value=choice, probability=None, confidence=confidence)
 
 
-class JevDecisionModel:
+class JevDecisionModel:  # noqa: D101 - older than the rule
     provider_name = "jev"
     calibrated = True
 
-    def decide(
+    def decide(  # noqa: D102 - older than the rule
         self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
     ) -> DecisionResult:
         start = _now_ms()
         try:
             from typesafe_sdk import TypeSafeClient  # noqa: PLC0415 - optional jev group
         except ImportError as exc:
-            raise DecisionProviderError(f"typesafe_sdk not installed: {exc}") from exc
+            raise DecisionProviderError(f"typesafe_sdk not installed: {exc}") from exc  # noqa: EM102, TRY003 - older than the rule
 
         # typesafe-sdk 0.7.5 question shapes: a noul describes its yes/no
         # outcomes as a criteria OBJECT; a choice maps every label to its
@@ -291,7 +294,7 @@ class JevDecisionModel:
         # SDK and the request died on normalize_questions validation).
         questions: dict[str, Any] = {}
         for spec in specs:
-            if spec.kind == "noul":
+            if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 questions[spec.name] = {
                     "type": "noul",
                     "criteria": {"true": spec.criteria or spec.name},
@@ -307,8 +310,8 @@ class JevDecisionModel:
 
         # The key reaches the SDK either way — real env var first (tests),
         # backend/.env through Settings second (the committed-free path).
-        api_key = os.environ.get("TYPESAFE_API_KEY") or get_settings().typesafe_api_key
-        base_url = os.environ.get("TYPESAFE_BASE_URL") or get_settings().typesafe_base_url
+        api_key = os.environ.get("TYPESAFE_API_KEY") or get_settings().typesafe_api_key  # noqa: TID251 - older than the rule
+        base_url = os.environ.get("TYPESAFE_BASE_URL") or get_settings().typesafe_base_url  # noqa: TID251 - older than the rule
         credentials: dict[str, Any] = {}
         if api_key:
             credentials["api_key"] = api_key
@@ -320,13 +323,13 @@ class JevDecisionModel:
                 response = client.system_one(state=context, questions=questions)
             raw_answers = getattr(response, "answers", None) or {}
         except Exception as exc:
-            raise DecisionProviderError(f"jev system_one call failed: {exc}") from exc
+            raise DecisionProviderError(f"jev system_one call failed: {exc}") from exc  # noqa: EM102, TRY003 - older than the rule
 
         answers: dict[str, DecisionAnswer] = {}
         for spec in specs:
             raw = raw_answers.get(spec.name)
             if raw is None:
-                raise DecisionProviderError(f"jev returned no answer for '{spec.name}'")
+                raise DecisionProviderError(f"jev returned no answer for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
             answers[spec.name] = _jev_answer(spec, raw)
         return DecisionResult(
             decision_id=decision_id,
@@ -346,24 +349,24 @@ def _provider_from_environment() -> str:
     # The real env var wins over the .env file so per-call toggles (tests)
     # bypass the settings cache; .env flows through Settings like every
     # other knob of the backend.
-    env = os.environ.get("DECISION_PROVIDER")
+    env = os.environ.get("DECISION_PROVIDER")  # noqa: TID251 - older than the rule
     if env is not None:
         return env.strip().lower()
     return str(get_settings().decision_provider or "off").strip().lower()
 
 
 def _fallback_from_environment() -> str:
-    env = os.environ.get("DECISION_FALLBACK")
+    env = os.environ.get("DECISION_FALLBACK")  # noqa: TID251 - older than the rule
     if env is not None:
         return env.strip().lower()
     return str(get_settings().decision_fallback or "mock").strip().lower()
 
 
-def policy_from_environment() -> ConfidencePolicy:
-    auto = _as_float(os.environ.get("DECISION_AUTO_CONFIDENCE"))
+def policy_from_environment() -> ConfidencePolicy:  # noqa: D103 - older than the rule
+    auto = _as_float(os.environ.get("DECISION_AUTO_CONFIDENCE"))  # noqa: TID251 - older than the rule
     if auto is None:
         auto = get_settings().decision_auto_confidence
-    review = _as_float(os.environ.get("DECISION_REVIEW_CONFIDENCE"))
+    review = _as_float(os.environ.get("DECISION_REVIEW_CONFIDENCE"))  # noqa: TID251 - older than the rule
     if review is None:
         review = get_settings().decision_review_confidence
     return ConfidencePolicy(
@@ -377,11 +380,11 @@ def get_decision_model() -> DecisionModel | None:
     provider = _provider_from_environment()
     if provider in {"", "off", "none"}:
         return None
-    if provider == "mock":
+    if provider == "mock":  # noqa: PLR2004 - older than the rule
         return MockDecisionModel()
-    if provider == "llm":
+    if provider == "llm":  # noqa: PLR2004 - older than the rule
         return LLMDecisionModel()
-    if provider == "jev":
+    if provider == "jev":  # noqa: PLR2004 - older than the rule
         return JevDecisionModel()
     return None
 
@@ -399,7 +402,7 @@ def run_decision(
         return model.decide(decision_id, context, specs)
     except DecisionProviderError:
         fallback_name = _fallback_from_environment()
-        if fallback_name == "mock":
+        if fallback_name == "mock":  # noqa: PLR2004 - older than the rule
             fallback_model: DecisionModel = MockDecisionModel()
         else:
             return None
@@ -411,7 +414,7 @@ def run_decision(
 def apply_confidence_policy(
     result: DecisionResult,
     spec: DecisionSpec,
-    current_value: Any,
+    current_value: Any,  # noqa: ANN401 - older than the rule
     policy: ConfidencePolicy,
 ) -> AppliedDecision:
     """The graded application of one answer: auto, keep, or human review."""
@@ -432,7 +435,7 @@ def apply_confidence_policy(
     )
 
 
-def new_decision_id(prefix: str) -> str:
+def new_decision_id(prefix: str) -> str:  # noqa: D103 - older than the rule
     return f"{prefix}-{time.time_ns()}"
 
 

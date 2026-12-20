@@ -74,7 +74,7 @@ def route_after_analyst(state: REState) -> str:
     if route_error(state):
         return route_error(state)
     review_pending = state.get("response_analyst_status", "")
-    if review_pending == "needs_interviews":
+    if review_pending == "needs_interviews":  # noqa: PLR2004 - older than the rule
         return "rework_elicitation"
     return "ask_analysis"
 
@@ -87,9 +87,9 @@ def route_after_analysis(state: REState) -> str:
     option = _latest_outcome(state, "checkpoint_analysis")
     if option == OTHER_OPTION:
         return "intent_router"
-    if option == "reject_reanalyse":
+    if option == "reject_reanalyse":  # noqa: PLR2004 - older than the rule
         return "analyst"
-    if option == "reject_reinterview":
+    if option == "reject_reinterview":  # noqa: PLR2004 - older than the rule
         return "rework_elicitation"
     return "requirement_engineer"
 
@@ -101,7 +101,7 @@ def route_after_spec(state: REState) -> str:
     option = _latest_outcome(state, "checkpoint_spec")
     if option == OTHER_OPTION:
         return "intent_router"
-    if option == "not_ok":
+    if option == "not_ok":  # noqa: PLR2004 - older than the rule
         return "requirement_engineer"
     return "backlog_manager"
 
@@ -110,10 +110,10 @@ def route_after_validator(state: REState) -> str:
     """`validator → {__end__ (pass or guard), requirement_engineer (fail)}`."""
     if route_error(state):
         return route_error(state)
-    if state.get("status") == "succeeded":
+    if state.get("status") == "succeeded":  # noqa: PLR2004 - older than the rule
         return END
     verdict = str(state.get("response_validator_status", ""))
-    if verdict == "fail":
+    if verdict == "fail":  # noqa: PLR2004 - older than the rule
         return "requirement_engineer"
     return END
 
@@ -130,7 +130,7 @@ def route_after_intent_router(state: REState) -> str:
         "requirement_engineer",
         "backlog_manager",
     }
-    if target == "ask_message":
+    if target == "ask_message":  # noqa: PLR2004 - older than the rule
         return "ask_message"
     return target if target in allowed else "analyst"
 

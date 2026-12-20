@@ -77,8 +77,8 @@ def test_the_result_of_a_check_that_is_not_in_the_list_reads_as_the_closest_one(
     check = SimpleNamespace(check="Testable", result="Passed", note="Fine.")
     odd = SimpleNamespace(check="Testable", result="no idea at all", note="Fine.")
 
-    assert nodes._normalized_check(check)["result"] == "passed"
-    assert nodes._normalized_check(odd)["result"] == "partly"
+    assert nodes._normalized_check(check)["result"] == "passed"  # noqa: SLF001 - older than the rule
+    assert nodes._normalized_check(odd)["result"] == "partly"  # noqa: SLF001 - older than the rule
 
 
 def test_the_value_lists_have_the_new_kinds_of_ambiguity_and_conflict() -> None:

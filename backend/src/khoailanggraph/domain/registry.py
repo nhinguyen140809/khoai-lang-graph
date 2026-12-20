@@ -91,7 +91,7 @@ def content_model(kind: str) -> type[BaseModel]:
     return CONTENT_MODELS[kind]
 
 
-def is_artifact(kind: str) -> bool:
+def is_artifact(kind: str) -> bool:  # noqa: D103 - older than the rule
     return kind in ARTIFACT_CONTENT_MODELS
 
 

@@ -28,7 +28,7 @@ def verify_password(password: str, stored: str) -> bool:
         algorithm, iterations, salt_hex, hash_hex = stored.split("$")
     except ValueError:
         return False
-    if algorithm != "pbkdf2_sha256":
+    if algorithm != "pbkdf2_sha256":  # noqa: PLR2004 - older than the rule
         return False
     digest = hashlib.pbkdf2_hmac(
         "sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), int(iterations)

@@ -82,7 +82,7 @@ class ArtifactDirectiveRecord(TypedDict):
     item_ids: list[str]
 
 
-@runtime_checkable
+@runtime_checkable  # noqa: PLR0904 - older than the rule
 class ArtifactSink(Protocol):
     """Everything the workflow writes into, or reads from, the artifact store.
 
@@ -111,7 +111,7 @@ class ArtifactSink(Protocol):
         artifacts and the items the node wrote."""
         ...
 
-    def create_artifact(
+    def create_artifact(  # noqa: PLR0913 - older than the rule
         self,
         project_id: str,
         kind: str,
@@ -150,7 +150,7 @@ class ArtifactSink(Protocol):
         """Replace writable content fields of an artifact (a new version)."""
         ...
 
-    def add_item(
+    def add_item(  # noqa: PLR0913 - older than the rule
         self,
         artifact_id: str,
         kind: str,
@@ -185,7 +185,7 @@ class ArtifactSink(Protocol):
         """
         ...
 
-    def add_link(
+    def add_link(  # noqa: PLR0913 - older than the rule
         self,
         *,
         source_id: str,
@@ -223,7 +223,7 @@ class DirectiveItem(TypedDict):
 class DirectiveSink(Protocol):
     """Where node-issued directives are recorded, so the UI can explain loops."""
 
-    def create_directive(
+    def create_directive(  # noqa: PLR0913 - older than the rule
         self,
         run_id: str,
         kind: str,

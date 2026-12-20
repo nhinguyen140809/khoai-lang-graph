@@ -102,7 +102,7 @@ async def wipe(engine) -> None:
     print("database reset")
 
 
-async def seed(reset: bool) -> None:
+async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
     settings = get_settings()
     engine = make_async_engine(settings)
     if reset:
@@ -133,7 +133,7 @@ async def seed(reset: bool) -> None:
                     name=name,
                     description=description,
                     status=status,
-                    last_activity_at=datetime.fromisoformat(stamp.replace("Z", "+00:00")),
+                    last_activity_at=datetime.fromisoformat(stamp.replace("Z", "+00:00")),  # noqa: FURB162 - older than the rule
                 )
             )
         await session.flush()

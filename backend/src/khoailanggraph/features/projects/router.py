@@ -62,7 +62,7 @@ async def create_project(
     user: deps.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
-) -> Any:
+) -> Any:  # noqa: ANN401 - older than the rule
     """Create a project. The name is optional: without it, the first run names the project from
     its initial intent. A language left out is the default language of the user (§5). A repeated
     request with the same `Idempotency-Key` gives the first answer and creates nothing."""

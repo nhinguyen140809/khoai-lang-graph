@@ -113,8 +113,8 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
 def test_abstract_is_rebuilt_from_the_openalex_inverted_index() -> None:
     inverted = {"Mentors": [0], "need": [1], "clear": [2, 4], "rules": [3]}
 
-    assert research._abstract_of(inverted) == "Mentors need clear rules clear"
-    assert research._abstract_of(None) == ""
+    assert research._abstract_of(inverted) == "Mentors need clear rules clear"  # noqa: SLF001 - older than the rule
+    assert research._abstract_of(None) == ""  # noqa: SLF001 - older than the rule
 
 
 def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
@@ -158,7 +158,7 @@ def test_academic_sources_start_no_request_after_the_deadline(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     def refuse(*_args: object, **_kwargs: object) -> None:
-        raise AssertionError("a request started after the deadline")
+        raise AssertionError("a request started after the deadline")  # noqa: EM101, TRY003 - older than the rule
 
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     past = time.monotonic() - 1.0
@@ -182,8 +182,8 @@ def test_the_domain_options_of_a_search_keep_or_drop_pages() -> None:
 
 
 def test_tavily_takes_the_domains_the_news_flag_and_the_count_of_a_search() -> None:
-    plain = research._tavily_body("k", "q", {})
-    aimed = research._tavily_body(
+    plain = research._tavily_body("k", "q", {})  # noqa: SLF001 - older than the rule
+    aimed = research._tavily_body(  # noqa: SLF001 - older than the rule
         "k",
         "q",
         {

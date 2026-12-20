@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 
-def sync_engine_of(app: FastAPI) -> Any:
+def sync_engine_of(app: FastAPI) -> Any:  # noqa: ANN401 - older than the rule
     """The worker engine on app.state, created on first use when missing."""
     engine = getattr(app.state, "sync_engine", None)
     if engine is None:

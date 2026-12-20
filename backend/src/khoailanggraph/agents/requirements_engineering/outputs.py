@@ -67,7 +67,7 @@ class EvidencedBy(OutputModel):
     message: str
     target_quote: str = Field(description=f"The words of the message. {_QUOTE_NOTE}")
 
-    def as_link(self) -> MessageLink:
+    def as_link(self) -> MessageLink:  # noqa: D102 - older than the rule
         return MessageLink(message=self.message, target_quote=self.target_quote)
 
 
@@ -128,9 +128,9 @@ def kind_of_source(value: object) -> object:
         return value
     words = set(value.strip().lower().replace("-", "_").replace(" ", "_").split("_"))
     for key in keys:
-        if key != "other" and words & set(key.split("_")):
+        if key != "other" and words & set(key.split("_")):  # noqa: PLR2004 - older than the rule
             return key
-    return "other" if "other" in keys else value
+    return "other" if "other" in keys else value  # noqa: PLR2004 - older than the rule
 
 
 class NewSource(OutputModel):
@@ -330,7 +330,7 @@ def generator_output_for(
             ),
         )
 
-        def _one_score_for_each_aspect(self: Any) -> Any:
+        def _one_score_for_each_aspect(self: Any) -> Any:  # noqa: ANN401 - older than the rule
             for persona in self.personas:
                 given = [entry.aspect for entry in persona.scores]
                 if sorted(given) != sorted(aspect_keys):
@@ -359,7 +359,7 @@ class PlannerOutput(ElicitationPlanContent, NarratedOutput):
     summary: Summary
 
 
-class InterviewerTurnOutput(OutputModel):
+class InterviewerTurnOutput(OutputModel):  # noqa: D101 - older than the rule
     question: str
     stop: bool = False
     summary: str | None = Field(
@@ -486,7 +486,7 @@ def interviewer_output_for(
     return schema
 
 
-class PersonaAnswerOutput(OutputModel):
+class PersonaAnswerOutput(OutputModel):  # noqa: D101 - older than the rule
     answer: str = Field(
         description=(
             "What the person says, in first person, in one to three sentences and at most 400 "
@@ -496,7 +496,7 @@ class PersonaAnswerOutput(OutputModel):
     )
 
 
-class RawRequirementDraft(OutputModel):
+class RawRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     statement: str
@@ -525,7 +525,7 @@ ConflictType = _enum(
 )
 
 
-class AnalyzedRequirementDraft(OutputModel):
+class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     statement: str
@@ -538,7 +538,7 @@ class AnalyzedRequirementDraft(OutputModel):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class LatentNeedDraft(OutputModel):
+class LatentNeedDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     description: str
@@ -550,7 +550,7 @@ class LatentNeedDraft(OutputModel):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class AssumptionDraft(OutputModel):
+class AssumptionDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     statement: str
@@ -575,7 +575,7 @@ class AssumptionDraft(OutputModel):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class AmbiguityIssueDraft(OutputModel):
+class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     description: str
@@ -596,7 +596,7 @@ class AmbiguityIssueDraft(OutputModel):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class ConflictDraft(OutputModel):
+class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     description: str
@@ -619,7 +619,7 @@ class ConflictDraft(OutputModel):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class AnalystOutput(NarratedOutput):
+class AnalystOutput(NarratedOutput):  # noqa: D101 - older than the rule
     report: Report
     review: AnalysisReview | None = Field(
         default=None,
@@ -639,12 +639,12 @@ class AnalystOutput(NarratedOutput):
     open_questions: list[str]
 
 
-class Definition(OutputModel):
+class Definition(OutputModel):  # noqa: D101 - older than the rule
     term: str
     definition: str
 
 
-class ResolutionDraft(OutputModel):
+class ResolutionDraft(OutputModel):  # noqa: D101 - older than the rule
     ambiguity: str = Field(
         description=(
             "The key of the open ambiguity or conflict of the analysis that these requirements "
@@ -659,7 +659,7 @@ class ResolutionDraft(OutputModel):
     )
 
 
-class NewSpecRequirement(OutputModel):
+class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: str
     statement: str
@@ -701,13 +701,13 @@ class EngineerOutput(NarratedOutput):
     )
 
 
-class AcceptanceCriterionDraft(OutputModel):
+class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
     given: str
     when: str
     then: str
 
 
-class NewBacklogItem(OutputModel):
+class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     item_type: Literal["epic", "user_story"]
     title: str
@@ -739,7 +739,7 @@ class BacklogOutput(NarratedOutput):
     items: list[NewBacklogItem]
 
 
-class ValidationIssueDraft(OutputModel):
+class ValidationIssueDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     category: str
@@ -749,7 +749,7 @@ class ValidationIssueDraft(OutputModel):
     flags: list[LinkRef]
 
 
-class ValidationCheckDraft(OutputModel):
+class ValidationCheckDraft(OutputModel):  # noqa: D101 - older than the rule
     check: str = Field(
         description=(
             "What you checked, in the output language, such as that every requirement can be "
@@ -762,7 +762,7 @@ class ValidationCheckDraft(OutputModel):
     note: str = Field(description="One sentence, in the output language, that says why.")
 
 
-class ValidatorOutput(NarratedOutput):
+class ValidatorOutput(NarratedOutput):  # noqa: D101 - older than the rule
     report: Report
     status: Literal["pass", "fail"]
     checks: list[ValidationCheckDraft] = Field(
@@ -779,7 +779,7 @@ ROUTER_TARGETS = Literal[
 ]
 
 
-class IntentDirectiveOutput(NarratedOutput):
+class IntentDirectiveOutput(NarratedOutput):  # noqa: D101 - older than the rule
     report: Report
     target_node: ROUTER_TARGETS
     instruction: str

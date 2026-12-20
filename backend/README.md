@@ -137,8 +137,29 @@ fallback, latency). The thresholds are tunable: `DECISION_AUTO_CONFIDENCE`,
 uv run ruff format . && uv run ruff check .   # lint (line length 100)
 uv run mypy src tests                          # strict type checking
 uv run lint-imports                           # layering (import-linter)
+uv run deptry src migrations                  # declared dependencies match the imports
+uv run vulture                                # dead code (vulture_whitelist.py keeps false hits)
 uv run pytest                                 # unit + API tests
 ```
+
+The lint rules that were added after code existed mark each old violation on its line with
+`# noqa: <rule> - older than the rule`, so new lines of the same file are still checked; Ruff
+`RUF100` reports a mark that no longer applies. `tests/architecture/` checks what the linters
+cannot (imports into another module, module length, loose dictionaries in the domain, bare `str`
+for a closed set, unchecked types) the same way: each rule keeps its old violations in a baseline
+in `tests/architecture/baseline/`. New code adds no mark and no baseline entry; both only shrink.
+
+## Traces
+
+A trace viewer (MLflow) runs on demand in the development stack:
+
+```bash
+docker compose -f infra/docker-compose.yml --profile tracing up mlflow
+```
+
+It is on http://localhost:5001 (set `MLFLOW_PORT` for another port) and keeps its data in the
+`mlflow-data` volume. It receives OpenTelemetry spans on `/v1/traces`; the backend does not send
+any yet.
 
 ## Runs, reviews and limits
 

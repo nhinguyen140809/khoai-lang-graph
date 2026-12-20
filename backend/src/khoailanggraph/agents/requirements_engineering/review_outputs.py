@@ -62,7 +62,7 @@ class ReviewOptionOutput(OutputModel):
     )
 
 
-class ReviewChoiceOutput(OutputModel):
+class ReviewChoiceOutput(OutputModel):  # noqa: D101 - older than the rule
     key: str = Field(description="A short key in lower case with underscores, such as `students`.")
     label: str = Field(
         description=f"What the user reads, at most {CHOICE_LENGTH} characters, in plain text."
@@ -76,7 +76,7 @@ class ReviewChoiceOutput(OutputModel):
     )
 
 
-class ReviewQuestionOutput(OutputModel):
+class ReviewQuestionOutput(OutputModel):  # noqa: D101 - older than the rule
     key: str = Field(description="A short key in lower case with underscores, unique here.")
     kind: Literal["single_select", "multi_select", "free_text"] = Field(
         description=(
@@ -145,7 +145,7 @@ class ReviewOutput(ReviewBriefOutput):
     )
 
 
-def _review_for(checkpoint: str, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:
+def _review_for(checkpoint: str, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:  # noqa: ANN401 - older than the rule
     """The review of one checkpoint: the key of each suggestion is one of the options that the
     checkpoint has, which the schema tells the model with what each one is."""
     options = workflow_definition.nodes()[checkpoint]["options"]

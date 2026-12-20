@@ -164,7 +164,7 @@ def kind_lines() -> str:
     return "\n".join(
         f"- {entry['key']}: {entry.get('description', '')}"
         for entry in _source_types()
-        if entry["key"] != "other"
+        if entry["key"] != "other"  # noqa: PLR2004 - older than the rule
     )
 
 
@@ -197,7 +197,7 @@ def _options_of(call: BaseModel) -> dict[str, Any]:
         options["blocked_domains"] = blocked
     if call.news:  # type: ignore[attr-defined]
         options["news"] = True
-    if call.max_results != 5:  # type: ignore[attr-defined]  # noqa: PLR2004
+    if call.max_results != 5:  # type: ignore[attr-defined]  # noqa: PLR2004 - older than the rule
         options["max_results"] = call.max_results  # type: ignore[attr-defined]
     return options
 
@@ -238,7 +238,7 @@ def run_search_loop(
     searches = 0
     for _round in range(MAX_ROUNDS):
         reply = chat(messages)
-        calls = [call for call in reply.tool_calls if call["name"] == "SearchWeb"]
+        calls = [call for call in reply.tool_calls if call["name"] == "SearchWeb"]  # noqa: PLR2004 - older than the rule
         if not calls:
             break
         messages.append(reply)
@@ -247,8 +247,8 @@ def run_search_loop(
             searches += 1 if result[1] else 0
             messages.append(ToolMessage(content=result[0], tool_call_id=call["id"]))
         for call in reply.tool_calls:
-            if call["name"] != "SearchWeb":
-                messages.append(
+            if call["name"] != "SearchWeb":  # noqa: PLR2004 - older than the rule
+                messages.append(  # noqa: PERF401 - older than the rule
                     ToolMessage(content="Unknown tool. Use SearchWeb.", tool_call_id=call["id"])
                 )
         if searches >= MAX_SEARCHES:

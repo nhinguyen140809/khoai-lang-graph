@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - older than the rule
 
 OutputLanguage = Literal["en", "vi"]
 ProjectStatus = Literal["active", "archived"]
@@ -24,7 +24,7 @@ class RunDefaults(BaseModel):
     parameters: dict[str, object] | None = None
 
 
-class UnfinishedRunCounts(BaseModel):
+class UnfinishedRunCounts(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     queued: int
@@ -54,7 +54,7 @@ class ProjectSummary(BaseModel):
     updated_at: IsoDatetime
 
 
-class ProjectBody(BaseModel):
+class ProjectBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     name: str | None = Field(default=None)

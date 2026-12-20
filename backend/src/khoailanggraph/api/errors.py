@@ -37,7 +37,7 @@ class ApiError(Exception):
         self.detail = detail
         self.errors = errors
 
-    def body(self) -> dict[str, Any]:
+    def body(self) -> dict[str, Any]:  # noqa: D102 - older than the rule
         response: dict[str, Any] = {
             "type": "about:blank",
             "title": self.title,

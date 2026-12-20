@@ -42,18 +42,18 @@ def _answer_problems(question: dict[str, Any], answer: dict[str, Any]) -> list[s
         problems += [
             f"{key} is not a choice of this question." for key in keys if key not in choices
         ]
-        if kind == "single_select" and len(keys) != 1:
+        if kind == "single_select" and len(keys) != 1:  # noqa: PLR2004 - older than the rule
             problems.append("Pick exactly one choice.")
         low, high = question.get("min_selected"), question.get("max_selected")
-        if kind == "multi_select" and low is not None and len(keys) < low:
+        if kind == "multi_select" and low is not None and len(keys) < low:  # noqa: PLR2004 - older than the rule
             problems.append(f"Pick at least {low}.")
-        if kind == "multi_select" and high is not None and len(keys) > high:
+        if kind == "multi_select" and high is not None and len(keys) > high:  # noqa: PLR2004 - older than the rule
             problems.append(f"Pick at most {high}.")
         if any(choices.get(key, {}).get("requires_text") for key in keys) and not text:
             problems.append("Explain the choice you picked.")
-    elif kind == "free_text" and not text:
+    elif kind == "free_text" and not text:  # noqa: PLR2004 - older than the rule
         problems.append("Enter a text.")
-    elif kind == "number" and number is None:
+    elif kind == "number" and number is None:  # noqa: PLR2004 - older than the rule
         problems.append("Enter a number.")
     return problems
 

@@ -45,7 +45,7 @@ def check_groups(
 
 
 def check_persona_grounding(
-    persona: Any,
+    persona: Any,  # noqa: ANN401 - older than the rule
     known_observations: dict[str, ItemRecord],
 ) -> None:
     """A persona's evidence is the mined record, word for word, and its

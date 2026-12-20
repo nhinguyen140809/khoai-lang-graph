@@ -33,7 +33,7 @@ TRACED_KINDS = ("spec_requirement", "backlog_item")
 Rows = list[sqlite3.Row]
 
 
-def parsed(value: str | bytes | None) -> Any:
+def parsed(value: str | bytes | None) -> Any:  # noqa: ANN401 - older than the rule
     return None if value in (None, "", b"") else json.loads(value)
 
 
@@ -52,7 +52,7 @@ def short(text: str | None) -> str | None:
 def undated(notes: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
     if notes is None:
         return None
-    return [{name: value for name, value in note.items() if name != "created_at"} for note in notes]
+    return [{name: value for name, value in note.items() if name != "created_at"} for note in notes]  # noqa: PLR2004 - older than the rule
 
 
 def step_records(db: sqlite3.Connection, runs: Rows) -> list[dict[str, Any]]:
@@ -89,7 +89,7 @@ def totals(steps: list[dict[str, Any]]) -> dict[str, dict[str, float]]:
             step["node"], {"steps": 0, "failed": 0, "llm_calls": 0, "seconds": 0, "cost_usd": 0}
         )
         node["steps"] += 1
-        node["failed"] += step["status"] == "failed"
+        node["failed"] += step["status"] == "failed"  # noqa: PLR2004 - older than the rule
         node["llm_calls"] += step["llm_calls"] or 0
         node["seconds"] += step["seconds"] or 0
         node["cost_usd"] += (step["usage"] or {}).get("cost_usd") or 0
@@ -216,7 +216,7 @@ def chat(db: sqlite3.Connection, runs: Rows) -> str:
 
 def fields(content: dict[str, Any] | None) -> list[str]:
     found = content or {}
-    web = found.get("origin") == "web"
+    web = found.get("origin") == "web"  # noqa: PLR2004 - older than the rule
     lines = []
     for name, value in found.items():
         if value in (None, "", [], {}) or (web and name in WEB_TEXT_FIELDS):

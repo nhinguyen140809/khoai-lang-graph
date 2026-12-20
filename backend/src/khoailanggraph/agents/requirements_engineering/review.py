@@ -85,7 +85,7 @@ def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) 
     return {"prompt": prompt, "options": options, "questions": questions}
 
 
-def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:
+def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:  # noqa: PLR0911 - older than the rule
     """A question of the agent as the interrupt carries it, or None when it breaks a rule."""
     if not isinstance(raw, dict):
         return None
@@ -94,7 +94,7 @@ def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:
     kind = raw.get("kind")
     if not _KEY.match(key) or key in taken or not prompt:
         return None
-    if kind == "free_text":
+    if kind == "free_text":  # noqa: PLR2004 - older than the rule
         return {
             "key": key,
             "type": "free_text",
@@ -113,7 +113,7 @@ def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:
         return None
     keys = [choice["key"] for choice in choices]
     wanted = [str(key) for key in raw.get("default_choice_keys") or [] if str(key) in keys]
-    default = wanted[:1] if kind == "single_select" else wanted
+    default = wanted[:1] if kind == "single_select" else wanted  # noqa: PLR2004 - older than the rule
     if not default:
         default = keys[:1]
     # The user may always say something the choices do not.
@@ -125,7 +125,7 @@ def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:
         # Leaving it alone accepts the default, so the review can be approved without a word.
         "required": False,
         "choices": choices,
-        "min_selected": 1 if kind == "multi_select" else None,
+        "min_selected": 1 if kind == "multi_select" else None,  # noqa: PLR2004 - older than the rule
         "max_selected": None,
         "default_answer": {"choice_keys": default, "text": None, "number": None},
         "source": "agent",
@@ -160,7 +160,7 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
     them."""
     lines: list[str] = []
     for question in questions:
-        if question.get("source") != "agent":
+        if question.get("source") != "agent":  # noqa: PLR2004 - older than the rule
             continue
         answer = answers.get(str(question["key"])) or question.get("default_answer") or {}
         text = _answer_words(question, answer)

@@ -93,7 +93,7 @@ async def _read_stream(client: AsyncClient, run_id: str, after: int = 0) -> list
         # A proxy in front of the API must neither compress nor hold the stream.
         assert "no-transform" in response.headers["cache-control"]
         async for chunk in response.aiter_text():
-            lines.append(chunk)
+            lines.append(chunk)  # noqa: PERF401 - older than the rule
     return lines
 
 

@@ -8,13 +8,14 @@ append (never rewritten) with the origin and reason of every change.
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.registry import schema_version
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base
 from khoailanggraph.platform.origin import (
     ChangedOriginMixin,
@@ -26,18 +27,13 @@ if TYPE_CHECKING:
     from sqlalchemy.engine.default import DefaultExecutionContext
 
 
-def utcnow() -> datetime:
-    """UTC timestamp for every row this feature writes."""
-    return datetime.now(UTC)
-
-
 def _current_schema_version(context: DefaultExecutionContext) -> int:
     """The version of the content schema of the row's kind that a new row is written with."""
     parameters = context.get_current_parameters()  # type: ignore[no-untyped-call]
     return schema_version(str(parameters["kind"]))
 
 
-class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
+class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifacts"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -59,7 +55,7 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
+class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_items"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
@@ -84,7 +80,7 @@ class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class ArtifactRevisionRow(ChangedOriginMixin, Base):
+class ArtifactRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_revisions"
 
     artifact_id: Mapped[uuid.UUID] = mapped_column(
@@ -99,7 +95,7 @@ class ArtifactRevisionRow(ChangedOriginMixin, Base):
     )
 
 
-class ItemRevisionRow(ChangedOriginMixin, Base):
+class ItemRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "item_revisions"
 
     item_id: Mapped[uuid.UUID] = mapped_column(
@@ -113,7 +109,7 @@ class ItemRevisionRow(ChangedOriginMixin, Base):
     )
 
 
-class TraceLinkRow(Base):
+class TraceLinkRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "trace_links"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
