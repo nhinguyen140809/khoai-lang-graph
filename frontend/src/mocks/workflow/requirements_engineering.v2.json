@@ -18,7 +18,7 @@
       "key": "corpus_builder",
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
-      "prompt_version": 3
+      "prompt_version": 4
     },
     {
       "key": "stakeholder_miner",
@@ -470,6 +470,13 @@
     {
       "source": "intent_router",
       "target": "planner",
+      "label": null,
+      "conditional": true,
+      "option": null
+    },
+    {
+      "source": "intent_router",
+      "target": "corpus_builder",
       "label": null,
       "conditional": true,
       "option": null

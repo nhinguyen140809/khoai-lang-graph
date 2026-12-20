@@ -1,6 +1,6 @@
 """Graph assembly of the requirements engineering workflow (version 2).
 
-The 22 nodes and 40 conditional/plain edges below are `definition.v2.json`
+The 22 nodes and 41 conditional/plain edges below are `definition.v2.json`
 mapped onto LangGraph under the §2.1 mapping: `__start__ → {planner |
 intent_router}`, the plan questions of the checkpoint that asks them, the
 research stage of the evidence-grounded persona pipeline
@@ -96,7 +96,7 @@ NODE_NAMES = (
     "__end__",
 )
 
-EDGE_COUNT = 40
+EDGE_COUNT = 41
 
 
 def _given_context(node: NodeFn) -> GraphNode:
@@ -146,6 +146,7 @@ def build_re_graph(  # noqa: PLR0915 - older than the rule
         routing.route_after_intent_router,
         [
             "planner",
+            "corpus_builder",
             "persona_generator",
             "interviewer",
             "analyst",

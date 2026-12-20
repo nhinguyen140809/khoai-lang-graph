@@ -35,6 +35,7 @@ if TYPE_CHECKING:
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering.corpus_sources import with_every_upload
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.nodes import PROMPTS_PACKAGE
@@ -347,11 +348,11 @@ def test_an_upload_the_curation_left_out_is_still_read() -> None:
     )
     upload = {"title": "Notes", "url": "upload://notes.md", "text": "Staff answer by email."}
 
-    sources = nodes._with_every_upload([web], [upload])  # noqa: SLF001 - older than the rule
+    sources = with_every_upload([web], [upload])
 
     assert [source.url for source in sources] == ["upload://notes.md", web.url]
     assert sources[0].text == "Staff answer by email."
-    assert nodes._with_every_upload(sources, [upload]) == sources  # noqa: SLF001 - older than the rule
+    assert with_every_upload(sources, [upload]) == sources
 
 
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  # noqa: PLR0914 - older than the rule
@@ -1056,6 +1057,7 @@ def test_the_router_reads_what_the_project_holds_one_line_for_each_stage_of_the_
 
     assert "interview plan: none yet" in fresh
     assert "personas: none yet" in fresh
+    assert "no document speaks for: not known yet" in fresh
 
     state = _router_state(asks_on=False)
     state["current_stage"] = "analysis_review"

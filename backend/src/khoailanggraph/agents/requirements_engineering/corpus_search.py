@@ -41,6 +41,7 @@ Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
 
 SEARCH_TASK = load_text(__package__, "_search_task", 1)
 BRIEF = load_text(__package__, "_search_brief", 1)
+FOLLOW_UP = load_text(__package__, "_follow_up", 1)
 
 
 def _source_types() -> list[dict[str, Any]]:
@@ -134,10 +135,16 @@ def kind_lines() -> str:
     )
 
 
-def task_messages(intent: str, plan: str, target: int) -> list[BaseMessage]:
-    """The first messages of the search conversation."""
+def task_messages(
+    intent: str, plan: str, target: int, *, held: str = "", request: str = ""
+) -> list[BaseMessage]:
+    """The first messages of the search conversation. `held` lists the documents that the project
+    has, when there are any, and `request` is what the user asked since they were found."""
     task = fill(SEARCH_TASK, {"kinds": kind_lines(), "target": str(target)})
     brief = fill(BRIEF, {"intent": intent, "plan": plan, "target": str(target)})
+    if held:
+        follow_up = fill(FOLLOW_UP, {"held": held, "request": request or "(nothing)"})
+        brief = f"{brief}\n\n{follow_up}"
     return [SystemMessage(content=task), HumanMessage(content=brief)]
 
 
