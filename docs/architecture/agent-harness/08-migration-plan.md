@@ -157,7 +157,7 @@ Thiết kế chi tiết ở [target architecture](07-target-architecture.md) m�
 |---|---|---|---|
 | 3.1 ProviderRegistry | `ProviderRegistry` thay if/elif trong `llm/factory.py` (bước 7 của target-design). Đã làm: mỗi provider là một class trong `llm/providers/`, bảng `PROVIDERS` tìm class theo tên | Không | Test factory qua |
 | 3.2 ChatClient | `ChatClient` với decorator Budget (từ `UsageGate.before_call`), Tracing (chuyển span `llm` từ 1.3 vào đây); `_invoke`, `_chat_turn` gọi qua `ChatClient` | Không | Test workflow qua; trace không đổi |
-| 3.3 retry lỗi tạm thời | `TransientRetryDecorator`; tắt `max_retries` của client LangChain để không chồng retry | Có: số lần gọi khi provider lỗi | Test với fake lỗi 429 |
+| 3.3 retry lỗi tạm thời | `TransientRetryDecorator`; tắt `max_retries` của client LangChain để không chồng retry. Đã làm trước phần phân loại lỗi (`llm/failures.py`, [error codes](18-error-codes.md) mục 6): lỗi chắc chắn lặp lại không được gọi lại, và mỗi loại lỗi có mã riêng | Có: số lần gọi khi provider lỗi | Test với fake lỗi 429 |
 | 3.4 retry khi lỗi parse | Lỗi parse: lần thử sau gửi kèm thông báo lỗi validation, thay vì gửi lại cùng messages. Làm luôn phần chung của [tools design](03-tools-design.md) mục 4.7 (`Vocabulary`, `ValidationIssue`, `describe_issues`, lượt sửa nhận check từ ngoài). Đã làm trước G7 và G10, gồm `ModelClient` là cổng gọi model duy nhất; phần đo bằng eval còn lại | Có | `smoke` và `dev`: tỷ lệ retry do parse giảm, metric khác không giảm |
 | 3.5 prompt cache | `CacheDecorator`: `cache_control` cho Anthropic (#126) | Có: chi phí | Test request có `cache_control`; một run với model Anthropic có `cache_read_tokens` lớn hơn 0 |
 
@@ -256,7 +256,7 @@ Theo `../target-design.md` mục 8, bước 3 đến 8:
 
 | Bước | Nội dung | Ghi chú với harness |
 |---|---|---|
-| 8.1 khung module | Khung `domain`, `application`, `infrastructure` cho từng module, từ module không import module nào | `ChangeSet` chuyển vào `modules/artifacts/domain` |
+| 8.1 khung module | Khung `domain`, `application`, `infrastructure` cho từng module, từ module không import module nào. Mã lỗi mang nghĩa nghiệp vụ chuyển từ `shared/types/errors.py` về module sở hữu nó ([error codes](18-error-codes.md) mục 3.5) | `ChangeSet` chuyển vào `modules/artifacts/domain` |
 | 8.2 tách executor | Tách `executor.py` thành Runs và Execution: `RunExecution`, `StepExecution`, `GraphWalker`, `StepGuard` | `StepExecution` đã có hình dạng từ 6.2; chỉ dời và đổi tên |
 | 8.2a commit idempotent | Commit idempotent của bước: khóa (`run_id`, `step_seq`), `run_steps` lưu `state_update`; chạy lại một node đã `succeeded` trả kết quả đã lưu (`07-target-architecture.md` mục 6.1) | Làm trước khi bật checkpointer; test dừng ở ba điểm của mục 6.1 |
 | 8.2b checkpointer | Interface `WorkflowWalker`, `CheckpointStore` và implementation LangGraph ([target architecture](07-target-architecture.md) mục 6.1); bật checkpointer (`SqliteSaver`, sau đó `PostgresSaver`) cho state điều khiển; review bằng `interrupt()` và `Command(resume=...)`; retry chép checkpoint sang thread mới; bỏ `_resumed_state`, `_retried_state`, `start_at` và cột `state_json`, thêm `checkpoint_id` | Test pause, resume, retry, hủy hiện có phải qua không đổi; `runtime.md` cập nhật phần chạy tiếp của chế độ `background` |

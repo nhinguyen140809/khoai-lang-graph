@@ -141,7 +141,7 @@ from khoailanggraph.llm import ModelClient, options_without_reasoning, resolve_m
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
-from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
 
@@ -390,7 +390,7 @@ def safe_node(fn: NodeFn) -> NodeFn:
         except Exception as exc:  # noqa: BLE001 - older than the rule
             return {
                 "error": {
-                    "code": exc.code if isinstance(exc, RunLimitError) else ErrorCode.NODE_FAILED,
+                    "code": run_code_of(exc),
                     "message": f"{fn.__name__}: {exc}",
                     "stage": str(state.get("current_stage", "")),
                 },

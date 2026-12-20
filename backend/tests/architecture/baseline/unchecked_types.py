@@ -47,7 +47,6 @@ LOOSE_TYPES: dict[str, int] = {
     "features.runs.service": 6,
     "features.runs.usage": 1,
     "features.threads.service": 1,
-    "llm.factory": 2,
     "llm.registry": 1,
     "llm.usage": 3,
     "platform.http.idempotency": 3,

@@ -4,14 +4,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.llm.providers.contract import EarlyFinish
 from khoailanggraph.settings import env_value
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from langchain_core.language_models.chat_models import BaseChatModel
 
     from khoailanggraph.llm.providers.contract import ModelSpec
     from khoailanggraph.llm.registry import ModelProfile
     from khoailanggraph.settings import LlmSettings
+
+
+# The values of `finish_reason` for an answer that is not complete.
+EARLY_FINISH_REASONS = {
+    "content_filter": EarlyFinish.REFUSAL,
+    "length": EarlyFinish.LENGTH,
+}
 
 
 class OpenAIModelProvider:
@@ -43,6 +53,24 @@ class OpenAIModelProvider:
             timeout=settings.llm_call_timeout.total_seconds(),
             **_credentials(spec.profile, settings),
         )
+
+    def early_finish_in(self, metadata: Mapping[str, object]) -> EarlyFinish | None:  # noqa: PLR6301 - the provider protocol calls it on an instance
+        """What the `finish_reason` of the answer says."""
+        return EARLY_FINISH_REASONS.get(str(metadata.get("finish_reason")))
+
+    def early_finish_of(self, error: Exception) -> EarlyFinish | None:  # noqa: PLR6301 - the provider protocol calls it on an instance
+        """The library raises an error when it cannot parse an answer that ended early."""
+        from langchain_openai.chat_models.base import (  # noqa: PLC0415 - loaded only when used
+            OpenAIRefusalError,
+        )
+        from openai import (  # noqa: PLC0415 - loaded only when used
+            ContentFilterFinishReasonError,
+            LengthFinishReasonError,
+        )
+
+        if isinstance(error, OpenAIRefusalError | ContentFilterFinishReasonError):
+            return EarlyFinish.REFUSAL
+        return EarlyFinish.LENGTH if isinstance(error, LengthFinishReasonError) else None
 
 
 def _credentials(profile: ModelProfile | None, settings: LlmSettings) -> dict[str, str]:

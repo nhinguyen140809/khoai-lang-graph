@@ -7,26 +7,31 @@ The client never guesses what the model meant. It tells the model what is wrong:
 - An answer that breaks its schema cannot be read, so the model writes it again.
 - An answer with a value outside a list is kept, and the model chooses that value again. Writing a
   long answer again for one word would cost minutes, and could change the rest of it.
+
+A call that fails for good raises an error with a code (`llm/failures.py`).
 """
 
 from __future__ import annotations
 
 import time
-from json import JSONDecodeError
 from typing import TYPE_CHECKING, Protocol
 
 import structlog
-from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import AIMessage, HumanMessage
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.llm import factory
+from khoailanggraph.llm.failures import (
+    EarlyFinishHandler,
+    ProviderCallError,
+    early_finish_failure,
+    failure_of,
+)
 from khoailanggraph.llm.usage import UsageHandler
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.validation_issues import (
     InvalidOutputError,
     describe_issues,
-    issues_of,
 )
 from khoailanggraph.shared.observability.tracing import current_span
 from khoailanggraph.shared.prompt_files import fill, load_text
@@ -38,6 +43,8 @@ if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import BaseMessage
 
+    from khoailanggraph.llm.failures import CallFailure
+    from khoailanggraph.llm.providers import ModelProvider
     from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
@@ -49,9 +56,7 @@ logger = structlog.get_logger(__name__)
 WRITE_AGAIN = load_text(__package__, "_write_again", 1)
 CHOOSE_AGAIN = load_text(__package__, "_choose_again", 1)
 
-CUT = ValidationIssue(
-    "The answer was cut because it was too long. Write it shorter and do not repeat yourself"
-)
+NOT_THE_SCHEMA = ValidationIssue("The answer does not follow the schema")
 
 
 class CallMeter(Protocol):
@@ -88,9 +93,15 @@ class ModelClient:
     """A model as its callers use it."""
 
     def __init__(
-        self, model: BaseChatModel, model_id: str, meter: CallMeter | None, max_attempts: int
+        self,
+        model: BaseChatModel,
+        model_id: str,
+        provider: ModelProvider,
+        meter: CallMeter | None,
+        max_attempts: int,
     ) -> None:
         self._model = model
+        self._provider = provider
         self._model_id = model_id
         self._meter = meter
         self._max_attempts = max_attempts
@@ -104,8 +115,9 @@ class ModelClient:
         """The answer of the model as `schema`, with an allowed value in every closed field.
 
         The attempts cover the whole answer: those to write it and those to choose a value again.
-        Raises `InvalidOutputError` when the model gives no usable answer in them, and the error of
-        the provider when the last attempt failed there."""
+        Raises `InvalidOutputError` when the model gives no usable answer in them, and
+        `ProviderCallError` when the last attempt got no answer, or when no other attempt can get
+        one."""
         answer, attempts = self._written(messages, schema)
         while (wrong := open_values(answer, closed_fields)) and attempts < self._max_attempts:
             attempts += 1
@@ -129,6 +141,8 @@ class ModelClient:
         handler, started = self._handler(), time.monotonic()
         try:
             return bound.invoke(list(messages), config={"callbacks": [handler]})
+        except Exception as exc:
+            raise failure_of(exc, self._provider) from exc
         finally:
             self._record(handler, started)
 
@@ -137,16 +151,17 @@ class ModelClient:
         asked = list(messages)
         for attempt in range(1, self._max_attempts + 1):
             result = self._attempt(asked, schema)
-            if not isinstance(result, Exception):
+            if not isinstance(result, InvalidOutputError | ProviderCallError):
                 return result, attempt
             logger.warning(
                 "model answer failed",
                 model=self._model_id,
                 schema=schema.__name__,
                 attempt=attempt,
-                error=f"{type(result).__name__}: {result}",
+                code=result.code,
+                error=str(result),
             )
-            if attempt == self._max_attempts:
+            if attempt == self._max_attempts or not _is_worth_another(result):
                 raise result
             if isinstance(result, InvalidOutputError):
                 refused = fill(WRITE_AGAIN, {"issues": describe_issues(result.issues)})
@@ -172,24 +187,27 @@ class ModelClient:
             if number in chosen:
                 value.settle(chosen[number])
 
-    def _attempt[T: BaseModel](self, messages: Sequence[Message], schema: type[T]) -> T | Exception:
+    def _attempt[T: BaseModel](
+        self, messages: Sequence[Message], schema: type[T]
+    ) -> T | CallFailure:
         """One call: the answer, or why there is none. What the meter raises goes through, since it
         stops the work and is no failure of the call."""
         if self._meter is not None:
             self._meter.before_call()
         handler, started = self._handler(), time.monotonic()
-        result: T | Exception
+        finish = EarlyFinishHandler(self._provider)
+        result: T | CallFailure
         try:
             answer = self._model.with_structured_output(schema).invoke(
-                list(messages), config={"callbacks": [handler]}
+                list(messages), config={"callbacks": [handler, finish]}
             )
-            result = (
-                answer
-                if isinstance(answer, schema)
-                else InvalidOutputError([ValidationIssue("The answer does not follow the schema")])
-            )
+            result = answer if isinstance(answer, schema) else InvalidOutputError([NOT_THE_SCHEMA])
         except Exception as exc:  # noqa: BLE001 - the caller decides between the kinds of failure
-            result = _failure_of(exc)
+            result = failure_of(exc, self._provider)
+            result.__cause__ = exc
+        if finish.found is not None:
+            # An answer that ended early is not complete, also when it can be read.
+            result = early_finish_failure(finish.found)
         self._record(handler, started)
         return result
 
@@ -224,20 +242,14 @@ class ModelClients:
         return self._client(factory.get_chat_model(agent, models), model_id, meter)
 
     def _client(self, model: BaseChatModel, model_id: str, meter: CallMeter | None) -> ModelClient:
-        return ModelClient(model, model_id, meter, self._max_attempts)
+        provider = factory.provider_of(model_id)
+        return ModelClient(model, model_id, provider, meter, self._max_attempts)
 
 
-def _failure_of(error: Exception) -> Exception:
-    """The error as an `InvalidOutputError` when the model caused it. Any other error, such as a
-    lost connection, is returned as it is: the model has nothing to correct."""
-    if isinstance(error, ValidationError):
-        return InvalidOutputError(issues_of(error))
-    if hasattr(error, "completion"):
-        # The client library of the provider raises this for an answer cut at the length limit.
-        return InvalidOutputError([CUT])
-    if isinstance(error, OutputParserException | JSONDecodeError):
-        return InvalidOutputError([ValidationIssue("The answer is not valid JSON")])
-    return error
+def _is_worth_another(failure: CallFailure) -> bool:
+    """Whether another attempt may succeed: the model can correct its answer, and a failure of the
+    provider may pass."""
+    return isinstance(failure, InvalidOutputError) or failure.may_pass
 
 
 def _tell(event: str, issue: ValidationIssue) -> None:

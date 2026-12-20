@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
 
 if TYPE_CHECKING:
@@ -18,12 +19,12 @@ ISSUES_SHOWN = 20
 MISSING = "missing"
 
 
-class InvalidOutputError(Exception):
-    """The model gave no answer that can be used. The message names the issues."""
+class InvalidOutputError(AppError):
+    """`output_invalid`: the model gave no answer that can be used. The message names the issues."""
 
     def __init__(self, issues: Sequence[ValidationIssue]) -> None:
         self.issues = tuple(issues)
-        super().__init__(describe_issues(self.issues))
+        super().__init__(ErrorCode.OUTPUT_INVALID, describe_issues(self.issues))
 
 
 def issues_of(error: ValidationError) -> list[ValidationIssue]:

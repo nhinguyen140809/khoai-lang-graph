@@ -43,6 +43,9 @@ class ErrorCode(StrEnum):
     RATE_LIMITED = "rate_limited"
     BUDGET_EXCEEDED = "budget_exceeded"
     PROVIDER_ERROR = "provider_error"
+    OUTPUT_INVALID = "output_invalid"
+    REFUSED = "refused"
+    CONTEXT_OVERFLOW = "context_overflow"
     INTERNAL_ERROR = "internal_error"
     NODE_FAILED = "node_failed"
     STEP_LIMIT_EXCEEDED = "step_limit_exceeded"
@@ -82,6 +85,9 @@ ERRORS: Mapping[ErrorCode, ErrorSpec] = MappingProxyType(
         ErrorCode.RATE_LIMITED: ErrorSpec(_HTTP, 429, "Rate limited"),
         ErrorCode.BUDGET_EXCEEDED: ErrorSpec(_HTTP | _RUN, 429, "Budget exceeded"),
         ErrorCode.PROVIDER_ERROR: ErrorSpec(_HTTP | _RUN, 502, "Provider error"),
+        ErrorCode.OUTPUT_INVALID: ErrorSpec(_RUN, None, "Output invalid"),
+        ErrorCode.REFUSED: ErrorSpec(_RUN, None, "Refused"),
+        ErrorCode.CONTEXT_OVERFLOW: ErrorSpec(_RUN, None, "Context overflow"),
         ErrorCode.INTERNAL_ERROR: ErrorSpec(_HTTP, 500, "Internal error"),
         ErrorCode.NODE_FAILED: ErrorSpec(_RUN, None, "Node failed"),
         ErrorCode.STEP_LIMIT_EXCEEDED: ErrorSpec(_RUN, None, "Step limit exceeded"),
@@ -120,6 +126,14 @@ class AppError(Exception):
     def spec(self) -> ErrorSpec:
         """What the code of this error means."""
         return ERRORS[self.code]
+
+
+def run_code_of(error: Exception) -> ErrorCode:
+    """The code a run or a step fails with because of `error`: its own when a run can fail with it,
+    else `node_failed`."""
+    if isinstance(error, AppError) and Layer.RUN in error.spec.layers:
+        return error.code
+    return ErrorCode.NODE_FAILED
 
 
 class RateLimitedError(AppError):

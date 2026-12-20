@@ -120,7 +120,10 @@ A run becomes `failed` when one of these happens. The error code is stored on th
 | Error code | Cause |
 |---|---|
 | `node_failed` | A node raised an error that is not one of the codes below |
-| `provider_error` | The LLM provider failed, after the retries and the fallback models of the role |
+| `provider_error` | The LLM provider gave no answer: it failed after the retries, or it refuses the key or the model |
+| `output_invalid` | The answer of the model could not be used, after it was asked to correct it |
+| `refused` | The model refused to answer |
+| `context_overflow` | What the model has to read is longer than it can take |
 | `step_limit_exceeded` | The run reached its maximum number of steps |
 | `cost_limit_exceeded` | The next LLM call would exceed the cost limit of the run |
 | `budget_exceeded` | The next LLM call would exceed the monthly budget of the user |

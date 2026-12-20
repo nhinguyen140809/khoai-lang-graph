@@ -127,4 +127,5 @@ def test_a_value_the_agent_never_settles_stops_the_run_and_says_which() -> None:
     final, _ = _run(_Careless({"stakeholder_type": "Student"}))
 
     assert final["status"] == "failed"
+    assert final["error"]["code"] == "output_invalid"
     assert "sources[0].source_type" in final["error"]["message"]

@@ -4,6 +4,6 @@ AMBIENT_READS: dict[str, int] = {
     "agents.requirements_engineering.decisions": 1,
     "features.artifacts.router": 1,
     "features.projects.validation": 1,
-    "llm.factory": 8,
+    "llm.factory": 6,
     "llm.usage": 1,
 }

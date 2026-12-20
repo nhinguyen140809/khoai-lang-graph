@@ -5,7 +5,7 @@ its class and name it here.
 """
 
 from khoailanggraph.llm.providers.anthropic import AnthropicModelProvider
-from khoailanggraph.llm.providers.contract import ModelProvider, ModelSpec
+from khoailanggraph.llm.providers.contract import EarlyFinish, ModelProvider, ModelSpec
 from khoailanggraph.llm.providers.openai import OpenAIModelProvider
 
 # Also speaks to every other provider that serves the same protocol at its own address.
@@ -20,6 +20,7 @@ __all__ = [
     "OPENAI_COMPATIBLE",
     "PROVIDERS",
     "AnthropicModelProvider",
+    "EarlyFinish",
     "ModelProvider",
     "ModelSpec",
     "OpenAIModelProvider",

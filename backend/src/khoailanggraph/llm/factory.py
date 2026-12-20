@@ -12,7 +12,7 @@ A node never hard-codes a model and never builds a chat model itself
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.llm.providers import OPENAI_COMPATIBLE, PROVIDERS, ModelSpec
 from khoailanggraph.llm.registry import default_registry, llm_settings, use_settings

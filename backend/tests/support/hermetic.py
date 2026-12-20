@@ -19,9 +19,11 @@ from support.fake_llm import FakeChatModel
 from support.fake_search import FakeDocumentSearch
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.providers import ModelSpec
+    from khoailanggraph.llm.providers import EarlyFinish, ModelSpec
 
 FAKE_PROVIDER = "fake"
 FAKE_MODEL_ID = f"{FAKE_PROVIDER}:demo"
@@ -34,6 +36,14 @@ class FakeModelProvider:
         # mypy cannot see the attribute that `install_fake_provider` adds.
         seam: Any = llm_factory
         return FakeChatModel(demo=seam.make_demo_data(spec.name))
+
+    def early_finish_in(self, metadata: Mapping[str, object]) -> EarlyFinish | None:
+        del metadata
+        return None
+
+    def early_finish_of(self, error: Exception) -> EarlyFinish | None:
+        del error
+        return None
 
 
 def install_fake_provider() -> None:
