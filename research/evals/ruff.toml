@@ -1,0 +1,8 @@
+extend = "../../backend/pyproject.toml"
+
+[lint.per-file-ignores]
+# The helpers of the tests are imported by name, so the folder is not a package.
+"tests/**" = ["S101", "PLR2004", "D1", "ANN", "INP001"]
+# Commands of this folder print their results.
+"khoailanggraph_evals/__main__.py" = ["T201"]
+"khoailanggraph_evals/runner.py" = ["T201"]
