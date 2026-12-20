@@ -196,6 +196,7 @@ module = [
     "khoailanggraph.agents.requirements_engineering.graph",
     "khoailanggraph.agents.requirements_engineering.nodes",
     "khoailanggraph.agents.requirements_engineering.outputs",
+    "khoailanggraph.agents.requirements_engineering.persona_outputs",
     "khoailanggraph.agents.requirements_engineering.personas",
     "khoailanggraph.agents.requirements_engineering.review",
     "khoailanggraph.agents.requirements_engineering.review_outputs",

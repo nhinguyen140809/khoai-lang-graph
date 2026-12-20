@@ -72,7 +72,6 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     BacklogOutput,
     CorpusBuilderOutput,
     EngineerOutput,
-    GeneratorOutputV2,
     IntentDirectiveOutput,
     InterviewerTurnOutput,
     ItemLink,
@@ -85,12 +84,16 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     ResolutionDraft,
     ValidationIssueDraft,
     ValidatorOutput,
-    generator_output_for,
     interviewer_output_for,
+)
+from khoailanggraph.agents.requirements_engineering.persona_outputs import (
+    GeneratorOutputV2,
+    generator_output_for,
 )
 from khoailanggraph.agents.requirements_engineering.personas import (
     check_groups,
-    check_persona_grounding,
+    keep_grounded,
+    persona_content,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
@@ -115,7 +118,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
 )
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize_face
+from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import (
     ModelClient,
@@ -1111,7 +1114,7 @@ def _write_catalog(
 
 
 @safe_node
-def persona_generator_node(  # noqa: PLR0915 - older than the rule
+def persona_generator_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1180,61 +1183,9 @@ def persona_generator_node(  # noqa: PLR0915 - older than the rule
     )
     personas: list[ItemRefDict] = []
     for persona_draft in draft.personas:
-        # The generator sometimes cites a key it invented (INTENT-001) or alters
-        # the quote when the corpus is thin. Drop what cannot be grounded; a
-        # persona left without evidence is skipped instead of failing the run.
-        kept_evidence = []
-        for entry in persona_draft.evidence:
-            if entry.observation not in known_observations:
-                # An invented key (INTENT-001) is dropped; a quote that drifts
-                # from a real observation still fails the run in the check below.
-                logger.warning(
-                    "persona evidence dropped: unknown observation",
-                    persona=str(getattr(persona_draft, "name", "?")),
-                    observation=str(entry.observation),
-                )
-                continue
-            kept_evidence.append(entry)
-        persona_draft.evidence = kept_evidence
-        persona_draft.grounded_in = [
-            key for key in persona_draft.grounded_in if key in known_observations
-        ]
-        if not kept_evidence:
-            logger.warning(
-                "persona skipped: no grounded evidence",
-                persona=str(getattr(persona_draft, "name", "?")),
-            )
+        if not keep_grounded(persona_draft, known_observations):
             continue
-        check_persona_grounding(persona_draft, known_observations)
-        # The face of the persona is checked against the catalog before it is
-        # stored: a key the model invented, or a choice that does not fit the
-        # age of the persona, is dropped (the seed of the item draws that
-        # part) instead of failing the run, as an altered quote would.
-        face, face_notes = (
-            sanitize_face(persona_draft.face, age_tag_of(persona_draft.age_range))
-            if persona_draft.face is not None
-            else (None, [])
-        )
-        for note in face_notes:
-            logger.warning(
-                "face choice dropped",
-                persona=str(getattr(persona_draft, "name", "?")),
-                note=note,
-            )
-        content = persona_draft.model_dump(mode="json", exclude={"ref"})
-        content["face"] = face.model_dump(mode="json") if face is not None else None
-        # The trait as the user reads it comes from the aspect, not from the model.
-        titles = {entry["key"]: entry["title"] for entry in aspects}
-        groups = {entry["key"]: ASPECT_GROUP_TITLES.get(entry["tier"]) for entry in aspects}
-        content["scores"] = [
-            {
-                **score,
-                "title": titles.get(score["aspect"], score["aspect"]),
-                "group": groups.get(score["aspect"]),
-            }
-            for score in content.get("scores", [])
-        ]
-        content["interview_status"] = "not_started"
+        content = persona_content(persona_draft, aspects)
         item = sink.add_item(catalog["artifact_id"], "persona", content, ref=persona_draft.ref)
         personas.append(dict(item))
         for key in persona_draft.grounded_in:
@@ -1734,14 +1685,6 @@ def plan_lines_of(plan: Mapping[str, Any]) -> str:
         lines.extend(f"  data to collect: {item}" for item in needed.get(str(topic), []))
     lines.extend(f"stop when: {condition}" for condition in plan.get("stopping_conditions", []))
     return "\n".join(lines)
-
-
-# The headings of the groups of characteristics of a persona, by the tier of the aspect: the
-# aspects that the system defines for every persona, and the ones that the plan adds.
-ASPECT_GROUP_TITLES = {
-    "system": "Standard characteristics",
-    "plan": "Characteristics for this project",
-}
 
 
 def persona_aspect_list(plan: Mapping[str, Any] | None) -> list[dict[str, str]]:

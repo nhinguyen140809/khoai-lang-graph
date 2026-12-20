@@ -9,8 +9,8 @@ from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     EngineerOutput,
-    GeneratorOutputV2,
 )
+from khoailanggraph.agents.requirements_engineering.persona_outputs import GeneratorOutputV2
 from khoailanggraph.agents.requirements_engineering.review import (
     checkpoint_review,
     describe_answers,
