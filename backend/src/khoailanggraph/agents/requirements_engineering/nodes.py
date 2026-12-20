@@ -34,7 +34,7 @@ from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents.requirements_engineering import corpus_search, orchestrator, review
+from khoailanggraph.agents.requirements_engineering import corpus_search, orchestrator
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
     DecisionResult,
@@ -67,12 +67,15 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     NewSource,
     PersonaAnswerOutput,
     PlannerOutput,
-    PlannerQuestionsOutput,
     ResolutionDraft,
     ValidationIssueDraft,
     ValidatorOutput,
     generator_output_for,
     interviewer_output_for,
+)
+from khoailanggraph.agents.requirements_engineering.personas import (
+    check_groups,
+    check_persona_grounding,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
@@ -84,6 +87,7 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     RunLimitError,
     StaleItemError,
 )
+from khoailanggraph.agents.requirements_engineering.review_outputs import PlannerQuestionsOutput
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.agents.requirements_engineering.views import (
     prompt_view,
@@ -218,7 +222,7 @@ def _tell_user(sink: ArtifactSink, output: Any) -> None:
     sink.add_report(output.report)
 
 
-def _sink(config: Mapping[str, Any] | RunnableConfig | None) -> ArtifactSink:
+def sink_of(config: Mapping[str, Any] | RunnableConfig | None) -> ArtifactSink:
     sink = _configurable(config).get("artifact_sink")
     if sink is None:
         msg = "the run config must provide an artifact_sink"
@@ -238,7 +242,7 @@ def _run_id(config: Mapping[str, Any] | RunnableConfig | None) -> str:
     return str(_configurable(config).get("run_id", ""))
 
 
-def _run_config(state: REState) -> RunConfig:
+def run_config_of(state: REState) -> RunConfig:
     return RunConfig.model_validate(state["run_config"])
 
 
@@ -706,8 +710,8 @@ def planner_node(
     the round ends there: the checkpoint asks them and the planner comes back, with the answers
     as a part of the idea, to write the plan. With none, or when that checkpoint is off, the plan
     is written at once."""
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     context = _planner_context(state, config, sink)
     if _may_ask(state, cfg):
         asked: PlannerQuestionsOutput = _invoke(
@@ -764,7 +768,7 @@ def _planner_context(
     plan is made again, and the plan that exists."""
     record = sink.read_artifact(state["project_id"], "elicitation_plan")
     return {
-        "output_language": _language(_run_config(state)),
+        "output_language": _language(run_config_of(state)),
         "intent": state["initial_intent"],
         "directive": _directive_for(state, config, "checkpoint_plan"),
         "current_plan": "(none yet)"
@@ -807,7 +811,7 @@ def _plan_terms(
     )
 
 
-def _stop_prior_failure(state: REState) -> bool:
+def stop_prior_failure(state: REState) -> bool:
     """True when a node earlier in the plain-edge chain already failed.
 
     The research stage sits on plain edges (`planner → checkpoint_plan →
@@ -828,7 +832,7 @@ def _search_for_corpus(
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, for the plan."""
     model = get_chat_model("corpus_builder", config or {}).bind_tools([corpus_search.SearchWeb])
-    sink = _sink(config or {})
+    sink = sink_of(config or {})
     return corpus_search.run_search_loop(
         lambda messages: _chat_turn("corpus_builder", config, model, messages),
         search,
@@ -875,10 +879,10 @@ def corpus_builder_node(
     model invents beyond the hits is refused by the prompt contract, and the
     honest-mode check below keeps only hits the tool actually returned.
     """
-    if _stop_prior_failure(state):
+    if stop_prior_failure(state):
         return {}
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     plan_record, topics, stakeholder_types = _plan_terms(sink, state)
 
     search = research_search_of(config or {})
@@ -1067,10 +1071,10 @@ def stakeholder_miner_node(
     a fabricated quote never enters the store. Refs are renumbered across the
     whole node response, unique per response as the sink contract demands.
     """
-    if _stop_prior_failure(state):
+    if stop_prior_failure(state):
         return {}
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     corpus = state.get("research_corpus")
     if corpus is None:
         msg = "no research corpus to mine; run the corpus builder first"
@@ -1162,62 +1166,6 @@ def stakeholder_miner_node(
     }
 
 
-def _check_groups(
-    draft: GeneratorOutputV2,
-    known_observations: dict[str, ItemRecord],
-) -> None:
-    """A group keeps only observation keys that exist; unknown ones are dropped.
-
-    The model sometimes cites a key it invented (INTENT-01) when the corpus is
-    thin; dropping the key keeps the run alive instead of failing at the
-    generator, and the warning names what was dropped."""
-    kept_groups = []
-    for group in draft.stakeholder_groups:
-        valid = [key for key in group.observations if key in known_observations]
-        dropped = [key for key in group.observations if key not in known_observations]
-        if dropped:
-            logger.warning(
-                "persona group keys dropped",
-                group=group.name,
-                dropped=dropped,
-                kept=valid,
-            )
-        group.observations = valid
-        if valid:
-            kept_groups.append(group)
-    draft.stakeholder_groups = kept_groups
-
-
-def _check_persona_grounding(
-    persona: Any,
-    known_observations: dict[str, ItemRecord],
-) -> None:
-    """A persona's evidence is the mined record, word for word, and its
-    `grounded_in` keys exist — nothing invented reaches the store."""
-    if not persona.evidence:
-        msg = f"persona '{persona.name}' carries no evidence"
-        raise ValueError(msg)
-    for entry in persona.evidence:
-        record = known_observations.get(entry.observation)
-        if record is None:
-            msg = f"persona '{persona.name}' cites unknown observation key '{entry.observation}'"
-            raise ValueError(msg)
-        content = cast("dict[str, Any]", record["content"])
-        if entry.quote != str(content["evidence"]):
-            msg = f"persona '{persona.name}' altered the evidence quote of {entry.observation}"
-            raise ValueError(msg)
-        if entry.source != str(content["source"]):
-            msg = (
-                f"persona '{persona.name}' names source '{entry.source}' but "
-                f"{entry.observation} was mined from '{content['source']}'"
-            )
-            raise ValueError(msg)
-    for key in persona.grounded_in:
-        if key not in known_observations:
-            msg = f"persona '{persona.name}' is grounded in unknown observation '{key}'"
-            raise ValueError(msg)
-
-
 def _plan_types_only(values: Sequence[str], allowed: Sequence[str]) -> list[str]:
     """The stakeholder types of `values` that the plan names, written as the plan writes them.
 
@@ -1246,10 +1194,10 @@ def persona_generator_node(
     that drifted from what was mined, or an observation key that does not
     exist, fails the run instead of entering the store.
     """
-    if _stop_prior_failure(state):
+    if stop_prior_failure(state):
         return {}
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     plan_record, _topics, _stakeholder_types = _plan_terms(sink, state)
 
     observation_records: list[ItemRecord] = [
@@ -1290,7 +1238,7 @@ def persona_generator_node(
         )
     else:
         allowed = []
-    _check_groups(draft, known_observations)
+    check_groups(draft, known_observations)
 
     catalog = sink.create_artifact(
         state["project_id"],
@@ -1334,7 +1282,7 @@ def persona_generator_node(
                 persona=str(getattr(persona_draft, "name", "?")),
             )
             continue
-        _check_persona_grounding(persona_draft, known_observations)
+        check_persona_grounding(persona_draft, known_observations)
         # The face of the persona is checked against the catalog before it is
         # stored: a key the model invented, or a choice that does not fit the
         # age of the persona, is dropped (the seed of the item draws that
@@ -1505,8 +1453,8 @@ def _ask_interviewer(
     """One turn of the interviewer: the next question, or the stop with the summary of the
     interview. With `limit_reached` the turn limit ended the interview: the interviewer writes
     the summary and asks nothing."""
-    cfg = _run_config(state)
-    sink = _sink(config)
+    cfg = run_config_of(state)
+    sink = sink_of(config)
     plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
     plan_lines = "(no plan)"
     plan = cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
@@ -1629,8 +1577,8 @@ def interviewer_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     runnable_config = config or {}
     # Cursor changes survive this invocation: they all go into one update dict.
     cursor: dict[str, Any] = {}
@@ -1940,8 +1888,8 @@ def persona_agent_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     persona = orchestrator.active_persona(state, sink)
     transcript, messages = _transcript_of(state, sink, persona)
     turn_no = int(state["interview_turn"]) + 1
@@ -2156,8 +2104,8 @@ def analyst_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     runnable_config = config or {}
     known = _known_of(sink, state)
 
@@ -2402,7 +2350,7 @@ def rework_elicitation_node(
     directive for the interviewer; every later round of the interview appends
     to the same artifacts (the state gains the directive id only).
     """
-    sink = _sink(config or {})
+    sink = sink_of(config or {})
     analysis = sink.read_artifact(state["project_id"], "requirements_analysis")
     open_issues: list[dict[str, Any]] = []
     if analysis is not None:
@@ -2589,8 +2537,8 @@ def requirement_engineer_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     runnable_config = config or {}
     known = _known_of(sink, state)
 
@@ -2814,8 +2762,8 @@ def backlog_manager_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     runnable_config = config or {}
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
     spec_items: list[ItemRecord] = []
@@ -2983,8 +2931,8 @@ def validator_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     runnable_config = config or {}
 
     spec_items = live_items(
@@ -3160,133 +3108,6 @@ def validator_node(
     return {**updates, "response_validator_status": final_status}
 
 
-# ---------------------------------------------------------------------------
-# The checkpoint factory (HITL per the v1 option keys: approval or feedback)
-
-
-def _take_default(node_id: str, stage: str, options: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    """The outcome of a checkpoint that has nothing to ask: its default option, taken at once."""
-    outcome = {
-        "node": node_id,
-        "option": _default_key(options),
-        "feedback": "",
-        "automatic": True,
-        # Nothing was asked, so there is no answer for the user to read in the record.
-        "silent": True,
-    }
-    return {"checkpoint_outcomes": [outcome], "current_stage": stage}
-
-
-def _default_key(options: Sequence[Mapping[str, Any]]) -> str:
-    """The key of the default option; empty for a checkpoint that only asks and has no option."""
-    chosen = next((opt for opt in options if opt.get("is_default")), None)
-    return "" if chosen is None else str(chosen["key"])
-
-
-def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str, Any]]:
-    """The questions of an `ask` checkpoint, which the agent chose.
-
-    They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
-    no review after it, in the brief written for the checkpoint itself."""
-    key = str(spec.get("asks_before") or spec["id"])
-    brief = state.get("review_briefs", {}).get(key)
-    questions: list[dict[str, Any]] = review.checkpoint_review(
-        {**spec, "agent_questions": True}, brief
-    )["questions"]
-    return questions
-
-
-def make_checkpoint(
-    node_id: str,
-    artifact_kind: str,
-) -> NodeFn:
-    """Build one human-review checkpoint node from the definition's node.
-
-    When the checkpoint is off (not in `run_config.review_checkpoints`, what experiment runs use)
-    the default option is taken at once: the outcome is recorded as automatic and the artifacts
-    under review turn approved when that option approves. When it is on, the node does not wait:
-    it hands the review to the executor in `interrupt_payload` and ends the walk with the status
-    `interrupted`. The executor stores the interrupt and, when the user answers, continues the
-    workflow from the node that the chosen option leads to, so the state saved at this step is all
-    a resume needs and no process has to stay alive while the user thinks.
-    """
-    spec = definition_nodes()[node_id]
-    stage = str(spec.get("stage", ""))
-    options = list(spec.get("options", []))
-
-    @safe_node
-    def node(
-        state: REState,
-        config: RunnableConfig | None = None,
-    ) -> dict[str, Any]:
-        # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
-        # planner), so a failure earlier in the chain must not become a wait for the user.
-        if _stop_prior_failure(state):
-            return {}
-        sink = _sink(config or {})
-        cfg = _run_config(state)
-        records = [
-            record
-            for kind in spec.get("review_artifact_kinds", [artifact_kind])
-            if (record := sink.read_artifact(state["project_id"], str(kind))) is not None
-        ]
-        review_artifacts = [
-            ArtifactRef(
-                artifact_id=record["artifact_id"],
-                kind=record["kind"],
-                title=record["title"],
-                version=record["version"],
-            )
-            for record in records
-        ]
-        if node_id in cfg.review_checkpoints:
-            if spec.get("purpose") == "ask":
-                questions = _questions_to_ask(spec, state)
-                if not questions:
-                    # Nothing to ask: the run goes on at once, without a pause that has no point.
-                    return _take_default(node_id, stage, options)
-                asked = {"prompt": spec["prompt"], "options": options, "questions": questions}
-            else:
-                asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
-            payload: dict[str, object] = {
-                "node": node_id,
-                "prompt": asked["prompt"],
-                "options": asked["options"],
-                "questions": asked["questions"],
-                "allow_edits": bool(spec.get("allow_edits", False)),
-                "review_artifacts": review_artifacts,
-            }
-            return {"status": "interrupted", "current_stage": stage, "interrupt_payload": payload}
-
-        chosen: dict[str, Any] = next((opt for opt in options if opt.get("is_default")), {})
-        outcome = {
-            "node": node_id,
-            "option": _default_key(options),
-            "feedback": "",
-            "automatic": True,
-            # A checkpoint with no document under review has nothing to answer yet, so the
-            # record does not show a default that nobody could have given.
-            "silent": not records,
-        }
-        if bool(chosen.get("approves")):
-            for record in records:
-                sink.approve_artifact(record["artifact_id"])
-        return {"checkpoint_outcomes": [outcome], "current_stage": stage}
-
-    node.__name__ = node_id  # safe_node logs the wrapper under the node id
-    return node
-
-
-checkpoint_plan = make_checkpoint("checkpoint_plan", "elicitation_plan")
-ask_personas = make_checkpoint("ask_personas", "persona_catalog")
-ask_analysis = make_checkpoint("ask_analysis", "requirements_analysis")
-ask_spec = make_checkpoint("ask_spec", "requirement_specification")
-ask_message = make_checkpoint("ask_message", "elicitation_plan")
-checkpoint_personas = make_checkpoint("checkpoint_personas", "persona_catalog")
-checkpoint_analysis = make_checkpoint("checkpoint_analysis", "requirements_analysis")
-checkpoint_spec = make_checkpoint("checkpoint_spec", "requirement_specification")
-
-
 # The gateway in front of the models expires single completions that take too
 # long (its proxy answers 504 at ~100s). Late interview turns resend the
 # transcript each turn, so prompts (and their generation time) grow linearly;
@@ -3355,8 +3176,8 @@ def intent_router_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = _run_config(state)
-    sink = _sink(config or {})
+    cfg = run_config_of(state)
+    sink = sink_of(config or {})
     runnable_config = config or {}
     pending = [dict(entry) for entry in _configurable(runnable_config).get("pending_messages", [])]
     # What the user answered when the router asked about a message: the message with the answers,
@@ -3436,7 +3257,7 @@ def intent_router_node(
             if entry["key"] in set(directive.about)
         ],
     )
-    _tell_user(_sink(runnable_config), directive)
+    _tell_user(sink_of(runnable_config), directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},

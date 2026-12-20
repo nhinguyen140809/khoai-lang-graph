@@ -13,9 +13,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from pydantic import (
-    BaseModel,
-    BeforeValidator,
-    ConfigDict,
     Field,
     create_model,
     field_validator,
@@ -23,239 +20,28 @@ from pydantic import (
 )
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+from khoailanggraph.agents.requirements_engineering.output_parts import (
+    ItemTitle,
+    NarratedOutput,
+    OutputModel,
+    Report,
+    keys_of,
+)
+
+# Pydantic resolves the field annotations at run time, so these stay out of a type-checking block.
+from khoailanggraph.agents.requirements_engineering.review_outputs import (  # noqa: TC001
+    AnalysisReview,
+    PersonasReview,
+    ReviewQuestionOutput,
+    SpecificationReview,
+)
 from khoailanggraph.domain.artifacts import ElicitationPlanContent
 from khoailanggraph.domain.faces import FaceSpec  # noqa: TC001 - pydantic resolves the field annotations at run time
-from khoailanggraph.llm.note_stream import fit_note
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 DEFAULT_QUALITY = None
-
-# The short name of an item, as the content schemas describe it: shown in lists and links.
-ItemTitle = Annotated[
-    str,
-    Field(
-        description=(
-            "A short name of at most 60 characters that tells the point of the item at a glance."
-        )
-    ),
-]
-
-
-class _Output(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-
-def _keys_of(list_name: str) -> str:
-    """The keys of a value list of the definition, as a phrase for a field description."""
-    values = workflow_definition.DEFINITION.get("value_lists", [])
-    keys = [
-        str(value["key"])
-        for entry in values
-        if entry["key"] == list_name
-        for value in entry["values"]
-    ]
-    return ", ".join(f"`{key}`" for key in keys)
-
-
-# The report of a node: what the user reads in the chat about what the node did.
-Report = Annotated[
-    str,
-    Field(
-        min_length=1,
-        description=(
-            "One to three sentences to the user, in the output language, about what you did: "
-            "what was done in plain words first, then only what needs their attention. "
-            "Name things by what they say, never by their key. You may use Markdown for "
-            "**bold**, *italic* and a short list; never headings, tables, links or code. "
-            "When you name three or more things side by side, write one sentence that "
-            "introduces them and then a Markdown list with one `- ` bullet per thing, each on "
-            "its own line, instead of a long sentence with commas."
-        ),
-    ),
-]
-
-
-def _shortened(value: object) -> object:
-    """A note that is too long, shortened at a word; anything else is left for the schema."""
-    return fit_note(value) if isinstance(value, str) else value
-
-
-class StepNoteOutput(BaseModel):
-    """One short note of a node to the user, written while it worked."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    kind: Literal["doing", "finding"]
-    text: Annotated[str, BeforeValidator(_shortened)] = Field(
-        description="The note in plain words: one short sentence, about 100 characters.",
-    )
-
-
-# The notes of a node: how its work went, in a few short lines. The server keeps the first five
-# and shortens each to 160 characters at a word, so a long answer is shortened instead of refused.
-Notes = Annotated[
-    list[StepNoteOutput],
-    Field(
-        min_length=1,
-        description=(
-            "One to five short notes to the user, in the order you write them, each with a "
-            "`kind` and a `text`. Begin with a `doing` note, in the present tense, that says "
-            'what you are doing now or are about to do, such as "I am comparing what the '
-            'students and the librarians say about booking." Add a `finding` for something '
-            "the user may care about, such as a conflict, a gap or a surprise; a `finding` says "
-            "one thing, so two findings are two notes. Keep every note to one short sentence "
-            "of at most 100 characters that names two or three concrete things at most; never "
-            'list everything you looked at, and do not join two points with "but" or '
-            '"and". A good `finding`: "The idea does not say how a group of eight is '
-            'recognised." When there is more to say, write another note instead of a '
-            "longer one: the notes arrive one after another, so several short ones read "
-            "better than one long one. Write in the output "
-            "language, in plain words, as you would explain it to a colleague who does not "
-            "build software. Name things by what they say, never by their keys, ids or field "
-            "names, and never mention JSON, prompts or tools. Do not repeat the report: notes "
-            "tell what you are doing and what you notice on the way, the report tells what the "
-            "work ended with. You may use Markdown for **bold** and *italic* only. Always "
-            "write the `doing` note; add a `finding` only when you have one, and never pad."
-        ),
-    ),
-]
-
-
-class _Narrated(_Output):
-    """An output that tells the user how the work went. `notes` is its first field, so that a
-    model that writes the fields in order writes them before the rest, and the server can send
-    each note while the answer is still being written."""
-
-    notes: Notes
-
-
-class ReviewOptionOutput(_Output):
-    """What a node suggests for one answer of the review after it."""
-
-    key: str = Field(description="The key of one option of the review, as it is given to you.")
-    label: str | None = Field(
-        default=None,
-        description=(
-            "What the option says in this case, at most 40 characters, in the output language, "
-            "in plain text. Leave it out to keep the usual words."
-        ),
-    )
-    description: str | None = Field(
-        default=None,
-        description=(
-            "What happens if the user picks this option, in one sentence of at most 120 "
-            "characters, in the output language, in plain text, for example which conflicts the "
-            "analysis will settle. Leave it out when the label already says it."
-        ),
-    )
-    suggested_feedback: str | None = Field(
-        default=None,
-        description=(
-            "Only for an option that asks the user for feedback: what the user would most likely "
-            "say, at most 300 characters, written as the user speaking, in the output language, "
-            "in plain text, so that one click sends it. Leave it out for an option that asks for "
-            "none."
-        ),
-    )
-
-
-class ReviewChoiceOutput(_Output):
-    key: str = Field(description="A short key in lower case with underscores, such as `students`.")
-    label: str = Field(description="What the user reads, at most 60 characters, in plain text.")
-    description: str | None = Field(
-        default=None,
-        description=(
-            "What happens if the user picks it, in one sentence of at most 120 characters, in "
-            "plain text. Leave it out when the label already says it."
-        ),
-    )
-
-
-class ReviewQuestionOutput(_Output):
-    key: str = Field(description="A short key in lower case with underscores, unique here.")
-    kind: Literal["single_select", "multi_select", "free_text"] = Field(
-        description=(
-            "Prefer `single_select` (one answer) or `multi_select` (several) with choices that "
-            "you propose, so that the user only picks. Use `free_text` only when no set of "
-            "choices could fit. The user can always answer something else."
-        )
-    )
-    prompt: str = Field(
-        description="The question in one sentence of at most 140 characters, in plain text."
-    )
-    choices: list[ReviewChoiceOutput] = Field(
-        default_factory=list,
-        description="Two to four choices for a selection; none for a `free_text`.",
-    )
-    default_choice_keys: list[str] = Field(
-        default_factory=list,
-        description=(
-            "Your own assumption: the key of the choice you would take (one for `single_select`). "
-            "Always give it, so that the user can accept the review without answering."
-        ),
-    )
-
-
-class ReviewOutput(_Output):
-    """What the user is asked at the review that follows the node: what to look at, the answers
-    it suggests, and the few decisions that only the user can make."""
-
-    prompt: str = Field(
-        description=(
-            "One to three sentences to the user, at most 300 characters, in the output language: "
-            "what to look at in this review, with what you found, for example how many conflicts "
-            "are still open and what they are about. Plain words, never keys, in plain text "
-            "without Markdown."
-        )
-    )
-    options: list[ReviewOptionOutput] = Field(
-        default_factory=list,
-        description="Suggestions for the options of the review, only for the ones that exist.",
-    )
-    questions: list[ReviewQuestionOutput] = Field(
-        default_factory=list,
-        description=(
-            "At most three questions about decisions that only the user can make and that you "
-            "cannot settle from what you read, for example which of two conflicting wishes wins. "
-            "Do not ask what you can decide yourself, and never ask the same thing twice. Make "
-            "each one a choice that you propose, with your own assumption as the default, so "
-            "that the user answers by picking and types only when the proposal is not right. "
-            "Leave the list empty when there is nothing to ask."
-        ),
-    )
-
-
-def _review_for(checkpoint: str) -> type[ReviewOutput]:
-    """The review of one checkpoint: the key of each suggestion is one of the options that the
-    checkpoint has, which the schema tells the model with what each one is."""
-    options = workflow_definition.nodes()[checkpoint]["options"]
-    keys: Any = Literal[tuple(str(option["key"]) for option in options)]
-    meaning = "; ".join(f'`{option["key"]}` is "{option["label"]}"' for option in options)
-    option_model: Any = create_model(
-        f"ReviewOptionOf_{checkpoint}",
-        __base__=ReviewOptionOutput,
-        key=(keys, Field(description=f"The option this is about: {meaning}.")),
-    )
-    return create_model(
-        f"ReviewOf_{checkpoint}",
-        __base__=ReviewOutput,
-        options=(
-            list[option_model],
-            Field(
-                default_factory=list,
-                description="Suggestions for the options of the review, only for the ones you "
-                "have something to say about.",
-            ),
-        ),
-    )
-
-
-PersonasReview = _review_for("checkpoint_personas")
-AnalysisReview = _review_for("checkpoint_analysis")
-SpecificationReview = _review_for("checkpoint_spec")
-
 
 # The summary of a document: what its content says, for the top of the artifact. It is not the
 # report, which says what the step did.
@@ -275,7 +61,7 @@ _QUOTE_NOTE = (
 )
 
 
-class EvidencedBy(_Output):
+class EvidencedBy(OutputModel):
     """One interview message a requirement was taken from, with the words it quotes."""
 
     message: str
@@ -285,7 +71,7 @@ class EvidencedBy(_Output):
         return MessageLink(message=self.message, target_quote=self.target_quote)
 
 
-class ItemLink(_Output):
+class ItemLink(OutputModel):
     """A link to an item with the words it is about, on one side or both."""
 
     item: str
@@ -297,7 +83,7 @@ class ItemLink(_Output):
     )
 
 
-class MessageLink(_Output):
+class MessageLink(OutputModel):
     """A link to an interview message with the words of the answer."""
 
     message: str
@@ -310,7 +96,7 @@ class MessageLink(_Output):
 LinkRef = str | ItemLink
 
 
-class NewPersona(_Output):
+class NewPersona(OutputModel):
     """A persona draft; the system assigns the key and the interview status."""
 
     ref: str
@@ -326,7 +112,7 @@ class NewPersona(_Output):
     behavioral_tendencies: str
 
 
-class GeneratorOutput(_Narrated):
+class GeneratorOutput(NarratedOutput):
     """The frame of the persona catalog plus its persona items."""
 
     report: Report
@@ -347,7 +133,7 @@ def kind_of_source(value: object) -> object:
     return "other" if "other" in keys else value
 
 
-class NewSource(_Output):
+class NewSource(OutputModel):
     """A curated research document draft; the system assigns the key."""
 
     ref: str
@@ -355,7 +141,7 @@ class NewSource(_Output):
     url: str
     publisher: str
     source_type: str = Field(
-        description="What kind of document this is: one of " + _keys_of("source_type") + "."
+        description="What kind of document this is: one of " + keys_of("source_type") + "."
     )
     year: str = ""
     excerpt: str
@@ -371,7 +157,7 @@ class NewSource(_Output):
         return kind_of_source(value)
 
 
-class CorpusBuilderOutput(_Narrated):
+class CorpusBuilderOutput(NarratedOutput):
     """The kept documents of the research corpus, with the reason each was kept."""
 
     report: Report
@@ -379,7 +165,7 @@ class CorpusBuilderOutput(_Narrated):
     sources: list[NewSource]
 
 
-class NewObservation(_Output):
+class NewObservation(OutputModel):
     """One mined stakeholder perspective; the system assigns the key."""
 
     ref: str
@@ -390,14 +176,14 @@ class NewObservation(_Output):
     source: str
 
 
-class MinerOutput(_Narrated):
+class MinerOutput(NarratedOutput):
     """The stakeholder observations mined from one source document."""
 
     report: Report
     observations: list[NewObservation]
 
 
-class PersonaEvidence(_Output):
+class PersonaEvidence(OutputModel):
     """One research quote a persona was built from: its observation, document, quote."""
 
     observation: str
@@ -405,7 +191,7 @@ class PersonaEvidence(_Output):
     quote: str
 
 
-class PersonaScoreOutput(_Output):
+class PersonaScoreOutput(OutputModel):
     """The score of a persona on one aspect."""
 
     aspect: str = Field(description="The key of the aspect, as it is listed for you.")
@@ -426,7 +212,7 @@ class PersonaScoreOutput(_Output):
     )
 
 
-class NewPersonaV2(_Output):
+class NewPersonaV2(OutputModel):
     """A persona draft grounded in mined observations; the system assigns the key."""
 
     ref: str
@@ -473,7 +259,7 @@ class NewPersonaV2(_Output):
     evidence: list[PersonaEvidence] = Field(min_length=1)
 
 
-class StakeholderGroup(_Output):
+class StakeholderGroup(OutputModel):
     """One consolidated group of mined observations."""
 
     ref: str
@@ -482,11 +268,11 @@ class StakeholderGroup(_Output):
     observations: list[str] = Field(min_length=1)
 
 
-class GeneratorOutputV2(_Narrated):
+class GeneratorOutputV2(NarratedOutput):
     """The frame of the evidence-grounded persona catalog plus its personas."""
 
     report: Report
-    review: PersonasReview | None = Field(  # type: ignore[valid-type]
+    review: PersonasReview | None = Field(
         default=None,
         description=(
             "The review that follows this step: what the user is asked. Leave it out when the "
@@ -566,36 +352,14 @@ def generator_output_for(
     return schema
 
 
-class PlannerOutput(ElicitationPlanContent, _Narrated):
+class PlannerOutput(ElicitationPlanContent, NarratedOutput):
     """The plan content verbatim, and the report; the planner produces no items."""
 
     report: Report
     summary: Summary
 
 
-class PlannerQuestionsOutput(_Narrated):
-    """What the planner asks the user before it writes the plan: the questions that the idea
-    leaves open, or none. The questions are not a part of the plan document."""
-
-    report: Report
-    questions: list[ReviewQuestionOutput] = Field(
-        default_factory=list,
-        description=(
-            "At most three questions whose answers would change the plan, the research and the "
-            "interviews that follow and that the idea does not settle, such as who the users "
-            "are, the scale, the region, a rule that must hold or a system to connect to. Ask "
-            "only what the idea leaves open; return an empty list when it already settles "
-            "these. Prefer `single_select` or `multi_select` with two to four choices that "
-            "you propose from what you understand of the idea, and always give your own "
-            "assumption in `default_choice_keys`, so that the user only has to pick and may "
-            "accept the proposal without typing. Use `free_text` only when no set of choices "
-            "could fit. The user can always answer something else, so do not add a choice "
-            "for it."
-        ),
-    )
-
-
-class InterviewerTurnOutput(_Output):
+class InterviewerTurnOutput(OutputModel):
     question: str
     stop: bool = False
     summary: str | None = Field(
@@ -722,7 +486,7 @@ def interviewer_output_for(
     return schema
 
 
-class PersonaAnswerOutput(_Output):
+class PersonaAnswerOutput(OutputModel):
     answer: str = Field(
         description=(
             "What the person says, in first person, in one to three sentences and at most 400 "
@@ -732,7 +496,7 @@ class PersonaAnswerOutput(_Output):
     )
 
 
-class RawRequirementDraft(_Output):
+class RawRequirementDraft(OutputModel):
     ref: str
     title: ItemTitle
     statement: str
@@ -761,7 +525,7 @@ ConflictType = _enum(
 )
 
 
-class AnalyzedRequirementDraft(_Output):
+class AnalyzedRequirementDraft(OutputModel):
     ref: str
     title: ItemTitle
     statement: str
@@ -774,7 +538,7 @@ class AnalyzedRequirementDraft(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class LatentNeedDraft(_Output):
+class LatentNeedDraft(OutputModel):
     ref: str
     title: ItemTitle
     description: str
@@ -786,7 +550,7 @@ class LatentNeedDraft(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class AssumptionDraft(_Output):
+class AssumptionDraft(OutputModel):
     ref: str
     title: ItemTitle
     statement: str
@@ -811,7 +575,7 @@ class AssumptionDraft(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class AmbiguityIssueDraft(_Output):
+class AmbiguityIssueDraft(OutputModel):
     ref: str
     title: ItemTitle
     description: str
@@ -832,7 +596,7 @@ class AmbiguityIssueDraft(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class ConflictDraft(_Output):
+class ConflictDraft(OutputModel):
     ref: str
     title: ItemTitle
     description: str
@@ -845,7 +609,7 @@ class ConflictDraft(_Output):
         default=None,
         description=(
             "When the conflict is resolved, how it was settled: one of "
-            + _keys_of("resolution_strategy")
+            + keys_of("resolution_strategy")
             + ". Null while it is open."
         ),
     )
@@ -855,9 +619,9 @@ class ConflictDraft(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class AnalystOutput(_Narrated):
+class AnalystOutput(NarratedOutput):
     report: Report
-    review: AnalysisReview | None = Field(  # type: ignore[valid-type]
+    review: AnalysisReview | None = Field(
         default=None,
         description=(
             "The review that follows this step: what the user is asked. Leave it out when the "
@@ -875,12 +639,12 @@ class AnalystOutput(_Narrated):
     open_questions: list[str]
 
 
-class Definition(_Output):
+class Definition(OutputModel):
     term: str
     definition: str
 
 
-class ResolutionDraft(_Output):
+class ResolutionDraft(OutputModel):
     ambiguity: str = Field(
         description=(
             "The key of the open ambiguity or conflict of the analysis that these requirements "
@@ -895,7 +659,7 @@ class ResolutionDraft(_Output):
     )
 
 
-class NewSpecRequirement(_Output):
+class NewSpecRequirement(OutputModel):
     ref: str
     title: str
     statement: str
@@ -911,11 +675,11 @@ class NewSpecRequirement(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class EngineerOutput(_Narrated):
+class EngineerOutput(NarratedOutput):
     """The frame of the specification plus its requirement items."""
 
     report: Report
-    review: SpecificationReview | None = Field(  # type: ignore[valid-type]
+    review: SpecificationReview | None = Field(
         default=None,
         description=(
             "The review that follows this step: what the user is asked. Leave it out when the "
@@ -937,13 +701,13 @@ class EngineerOutput(_Narrated):
     )
 
 
-class AcceptanceCriterionDraft(_Output):
+class AcceptanceCriterionDraft(OutputModel):
     given: str
     when: str
     then: str
 
 
-class NewBacklogItem(_Output):
+class NewBacklogItem(OutputModel):
     ref: str
     item_type: Literal["epic", "user_story"]
     title: str
@@ -958,7 +722,7 @@ class NewBacklogItem(_Output):
     supersedes: list[str] = Field(default_factory=list)
 
 
-class BacklogOutput(_Narrated):
+class BacklogOutput(NarratedOutput):
     """The frame of the backlog plus its items, in backlog order."""
 
     report: Report
@@ -975,7 +739,7 @@ class BacklogOutput(_Narrated):
     items: list[NewBacklogItem]
 
 
-class ValidationIssueDraft(_Output):
+class ValidationIssueDraft(OutputModel):
     ref: str
     title: ItemTitle
     category: str
@@ -985,7 +749,7 @@ class ValidationIssueDraft(_Output):
     flags: list[LinkRef]
 
 
-class ValidationCheckDraft(_Output):
+class ValidationCheckDraft(OutputModel):
     check: str = Field(
         description=(
             "What you checked, in the output language, such as that every requirement can be "
@@ -993,12 +757,12 @@ class ValidationCheckDraft(_Output):
         )
     )
     result: str = Field(
-        description="How the check came out: one of " + _keys_of("check_result") + "."
+        description="How the check came out: one of " + keys_of("check_result") + "."
     )
     note: str = Field(description="One sentence, in the output language, that says why.")
 
 
-class ValidatorOutput(_Narrated):
+class ValidatorOutput(NarratedOutput):
     report: Report
     status: Literal["pass", "fail"]
     checks: list[ValidationCheckDraft] = Field(
@@ -1015,7 +779,7 @@ ROUTER_TARGETS = Literal[
 ]
 
 
-class IntentDirectiveOutput(_Narrated):
+class IntentDirectiveOutput(NarratedOutput):
     report: Report
     target_node: ROUTER_TARGETS
     instruction: str

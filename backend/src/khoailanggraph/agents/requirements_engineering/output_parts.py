@@ -1,0 +1,109 @@
+"""The parts that every structured output of an agent is made of: the base model, the report and
+the notes to the user, and the short name of an item."""
+
+from __future__ import annotations
+
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+
+from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+from khoailanggraph.llm.note_stream import fit_note
+
+# The short name of an item, as the content schemas describe it: shown in lists and links.
+ItemTitle = Annotated[
+    str,
+    Field(
+        description=(
+            "A short name of at most 60 characters that tells the point of the item at a glance."
+        )
+    ),
+]
+
+
+class OutputModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+def keys_of(list_name: str) -> str:
+    """The keys of a value list of the definition, as a phrase for a field description."""
+    values = workflow_definition.DEFINITION.get("value_lists", [])
+    keys = [
+        str(value["key"])
+        for entry in values
+        if entry["key"] == list_name
+        for value in entry["values"]
+    ]
+    return ", ".join(f"`{key}`" for key in keys)
+
+
+# The report of a node: what the user reads in the chat about what the node did.
+Report = Annotated[
+    str,
+    Field(
+        min_length=1,
+        description=(
+            "One to three sentences to the user, in the output language, about what you did: "
+            "what was done in plain words first, then only what needs their attention. "
+            "Name things by what they say, never by their key. You may use Markdown for "
+            "**bold**, *italic* and a short list; never headings, tables, links or code. "
+            "When you name three or more things side by side, write one sentence that "
+            "introduces them and then a Markdown list with one `- ` bullet per thing, each on "
+            "its own line, instead of a long sentence with commas."
+        ),
+    ),
+]
+
+
+def _shortened(value: object) -> object:
+    """A note that is too long, shortened at a word; anything else is left for the schema."""
+    return fit_note(value) if isinstance(value, str) else value
+
+
+class StepNoteOutput(BaseModel):
+    """One short note of a node to the user, written while it worked."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["doing", "finding"]
+    text: Annotated[str, BeforeValidator(_shortened)] = Field(
+        description="The note in plain words: one short sentence, about 100 characters.",
+    )
+
+
+# The notes of a node: how its work went, in a few short lines. The server keeps the first five
+# and shortens each to 160 characters at a word, so a long answer is shortened instead of refused.
+Notes = Annotated[
+    list[StepNoteOutput],
+    Field(
+        min_length=1,
+        description=(
+            "One to five short notes to the user, in the order you write them, each with a "
+            "`kind` and a `text`. Begin with a `doing` note, in the present tense, that says "
+            'what you are doing now or are about to do, such as "I am comparing what the '
+            'students and the librarians say about booking." Add a `finding` for something '
+            "the user may care about, such as a conflict, a gap or a surprise; a `finding` says "
+            "one thing, so two findings are two notes. Keep every note to one short sentence "
+            "of at most 100 characters that names two or three concrete things at most; never "
+            'list everything you looked at, and do not join two points with "but" or '
+            '"and". A good `finding`: "The idea does not say how a group of eight is '
+            'recognised." When there is more to say, write another note instead of a '
+            "longer one: the notes arrive one after another, so several short ones read "
+            "better than one long one. Write in the output "
+            "language, in plain words, as you would explain it to a colleague who does not "
+            "build software. Name things by what they say, never by their keys, ids or field "
+            "names, and never mention JSON, prompts or tools. Do not repeat the report: notes "
+            "tell what you are doing and what you notice on the way, the report tells what the "
+            "work ended with. You may use Markdown for **bold** and *italic* only. Always "
+            "write the `doing` note; add a `finding` only when you have one, and never pad."
+        ),
+    ),
+]
+
+
+class NarratedOutput(OutputModel):
+    """An output that tells the user how the work went. `notes` is its first field, so that a
+    model that writes the fields in order writes them before the rest, and the server can send
+    each note while the answer is still being written."""
+
+    notes: Notes

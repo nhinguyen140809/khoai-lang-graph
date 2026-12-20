@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.agents.requirements_engineering import checkpoints, nodes
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     EngineerOutput,
@@ -213,7 +213,7 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
     }
     state = {"review_briefs": {"checkpoint_plan": brief}}
 
-    questions = nodes._questions_to_ask(ask, state)  # type: ignore[arg-type]
+    questions = checkpoints._questions_to_ask(ask, state)  # type: ignore[arg-type]
 
     login = questions[0]
     assert login["type"] == "single_select"
@@ -226,7 +226,7 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
 
 
 def test_an_ask_without_a_brief_has_no_question() -> None:
-    assert nodes._questions_to_ask(wf.nodes()["ask_personas"], {}) == []  # type: ignore[typeddict-item]
+    assert checkpoints._questions_to_ask(wf.nodes()["ask_personas"], {}) == []  # type: ignore[typeddict-item]
 
 
 def _outcome(node: str, feedback: str, *, automatic: bool = False) -> dict[str, Any]:

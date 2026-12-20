@@ -24,17 +24,19 @@ from typing import TYPE_CHECKING, Any
 from langgraph.graph import END, START, StateGraph
 
 from khoailanggraph.agents.requirements_engineering import routing
-from khoailanggraph.agents.requirements_engineering.nodes import (
-    analyst_node,
+from khoailanggraph.agents.requirements_engineering.checkpoints import (
     ask_analysis,
     ask_message,
     ask_personas,
     ask_spec,
-    backlog_manager_node,
     checkpoint_analysis,
     checkpoint_personas,
     checkpoint_plan,
     checkpoint_spec,
+)
+from khoailanggraph.agents.requirements_engineering.nodes import (
+    analyst_node,
+    backlog_manager_node,
     corpus_builder_node,
     intent_router_node,
     interviewer_node,

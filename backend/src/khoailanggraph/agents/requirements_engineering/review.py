@@ -5,7 +5,8 @@ room for questions of the agent. The node before the checkpoint knows what it ju
 writes a `ReviewOutput`: a prompt that fits this case, suggested answers for the options that ask
 for feedback, and a few questions with a default each. `checkpoint_review` turns it into the
 payload of the interrupt, dropping whatever does not hold the rules of a question, and
-`describe_answers` turns the answers back into words for the agents that continue the run.
+`describe_answers` turns the answers back into words for the agents that continue the run, and
+`answered_outcome` records them as the outcome of the checkpoint.
 """
 
 from __future__ import annotations
@@ -15,6 +16,8 @@ from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from khoailanggraph.agents.requirements_engineering.state import CheckpointOutcome
 
 MAX_QUESTIONS = 3
 MIN_CHOICES = 2
@@ -163,6 +166,24 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
     if not lines:
         return ""
     return "What the user decided at the review:\n" + "\n".join(lines)
+
+
+def answered_outcome(
+    node: str,
+    option: str,
+    feedback: str | None,
+    questions: Sequence[Mapping[str, Any]],
+    answers: Mapping[str, Any],
+) -> CheckpointOutcome:
+    """The outcome that a checkpoint records once the user answered it: the option, and the words
+    of the user followed by the answers as lines."""
+    decided = describe_answers(questions, answers)
+    return {
+        "node": node,
+        "option": option,
+        "feedback": "\n\n".join(part for part in (feedback or "", decided) if part),
+        "automatic": False,
+    }
 
 
 def _answer_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:

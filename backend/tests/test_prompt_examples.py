@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import outputs
+from khoailanggraph.agents.requirements_engineering import outputs, review_outputs
 
 PROMPTS = Path(outputs.__file__).parent / "prompts"
 FENCE = re.compile(r"```json\n(.*?)```", re.DOTALL)
@@ -26,9 +26,9 @@ def _examples(name: str) -> list[Any]:
 @pytest.mark.parametrize(
     ("name", "model"),
     [
-        ("persona_generator.v3.md", outputs.PersonasReview),
-        ("analyst.v2.md", outputs.AnalysisReview),
-        ("requirement_engineer.v2.md", outputs.SpecificationReview),
+        ("persona_generator.v3.md", review_outputs.PersonasReview),
+        ("analyst.v2.md", review_outputs.AnalysisReview),
+        ("requirement_engineer.v2.md", review_outputs.SpecificationReview),
     ],
 )
 def test_the_review_example_holds_the_rules_of_its_checkpoint(name: str, model: Any) -> None:
