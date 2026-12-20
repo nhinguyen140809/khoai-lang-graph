@@ -125,6 +125,7 @@ from khoailanggraph.llm import (
 )
 from khoailanggraph.llm.usage import Usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
+from khoailanggraph.shared.text import collapse_whitespace, find_words
 from khoailanggraph.shared.types.errors import ErrorCode
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
@@ -930,7 +931,7 @@ def _salvage_observations(
         sentence = next(
             (
                 part.strip()
-                for part in str(record["content"].get("text", "")).split(". ")
+                for part in collapse_whitespace(str(record["content"].get("text", ""))).split(". ")
                 if SALVAGE_SENTENCE_MIN <= len(part.strip()) <= SALVAGE_SENTENCE_MAX
             ),
             "",
@@ -986,7 +987,7 @@ def _group_name(name: str, known: list[str]) -> str:
 
 
 @safe_node
-def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
+def stakeholder_miner_node(
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1039,14 +1040,10 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
                     actual=str(record["key"]),
                 )
                 continue
-            if mined.evidence not in document:
-                # The model may quote with different casing; recover the exact
-                # words from the document so the quote stays verbatim.
-                lowered = document.lower()
-                position = lowered.find(str(mined.evidence).lower())
-                if position != -1 and str(mined.evidence):
-                    mined.evidence = document[position : position + len(str(mined.evidence))]
-            if mined.evidence not in document:
+            # The model may quote with another case or across a line break: the document says how
+            # the words are written.
+            quoted = find_words(document, str(mined.evidence))
+            if quoted is None:
                 logger.warning(
                     "miner observation skipped: evidence not verbatim",
                     dimension=str(mined.dimension),
@@ -1054,6 +1051,7 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
                     source=str(record["key"]),
                 )
                 continue
+            mined.evidence = quoted
             mined.stakeholder_name = _group_name(str(mined.stakeholder_name), known_groups)
             if mined.stakeholder_name not in known_groups:
                 known_groups.append(mined.stakeholder_name)

@@ -1,6 +1,8 @@
-"""Ways to fit a text in the space it has."""
+"""Ways to fit a text in the space it has, and to find words in it."""
 
 from __future__ import annotations
+
+import re
 
 ELLIPSIS = "..."
 
@@ -8,6 +10,21 @@ ELLIPSIS = "..."
 def collapse_whitespace(text: str) -> str:
     """The text on one line, with one space between its words."""
     return " ".join(text.split())
+
+
+def tidy_lines(text: str) -> str:
+    """The text with its lines and their indentation kept: no space at the end of a line, and no
+    more than one empty line in a row."""
+    lines = "\n".join(line.rstrip() for line in text.splitlines())
+    return re.sub(r"\n{3,}", "\n\n", lines).strip("\n")
+
+
+def find_words(text: str, words: str) -> str | None:
+    """The words as the text writes them, on one line, or None when the text does not have them one
+    after another. Upper and lower case count the same, and so do a space and a line break."""
+    pattern = r"\s+".join(re.escape(word) for word in words.split())
+    found = re.search(pattern, text, re.IGNORECASE) if pattern else None
+    return None if found is None else collapse_whitespace(found.group())
 
 
 def truncate(text: str, max_chars: int) -> str:
