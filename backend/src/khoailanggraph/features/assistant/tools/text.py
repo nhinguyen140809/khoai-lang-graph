@@ -64,6 +64,18 @@ def fit(head: str, fields: list[tuple[str, str]], limit: int) -> str:
     return "\n".join(lines)
 
 
+def whole_lines(lines: list[str], limit: int) -> list[str]:
+    """The first lines that fit in the limit, none of them cut, and always at least one."""
+    shown: list[str] = []
+    used = 0
+    for line in lines:
+        used += len(line) + 1
+        if used > limit and shown:
+            break
+        shown.append(line)
+    return shown
+
+
 def title_of(content: object) -> str:
     """What names an item: the first of its title fields that is filled in."""
     if not isinstance(content, dict):

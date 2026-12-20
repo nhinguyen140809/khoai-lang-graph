@@ -7,16 +7,20 @@ from uuid import UUID
 
 from sqlalchemy import select
 
+from khoailanggraph.features import documents as uploads
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import list_artifact_items
 
-from .text import LIST_LIMIT, cap, title_of
+from .text import LIST_LIMIT, fields_of, fit, loads, title_of, whole_lines
 
 if TYPE_CHECKING:
     from .registry import ToolContext
 
 # How many documents of a project are looked at.
 DOCUMENT_LIMIT = 100
+# How long the fields of a document and the list of its items may be, in characters.
+CONTENT_LIMIT = 4000
+OUTLINE_LIMIT = 3000
 
 
 async def latest_artifact(ctx: ToolContext, kind: str) -> ArtifactRow | None:
@@ -33,31 +37,76 @@ async def latest_artifact(ctx: ToolContext, kind: str) -> ArtifactRow | None:
     )
 
 
-async def read_document(ctx: ToolContext, kind: str | None) -> str:
-    """One document of the project: its head and the list of its items."""
-    if kind is None or not kind.strip():
+async def _artifact_by_id(ctx: ToolContext, artifact_id: UUID) -> ArtifactRow | None:
+    """A document by its id, only when it is one of this project."""
+    return await ctx.session.scalar(
+        select(ArtifactRow).where(
+            ArtifactRow.id == artifact_id,
+            ArtifactRow.project_id == ctx.project.id,
+            ArtifactRow.deleted_at.is_(None),
+        )
+    )
+
+
+def _name_and_start(key: str) -> tuple[str, int]:
+    """The document that a key names and the first item to list, such as `research_corpus 41`."""
+    name, _, start = key.strip().rpartition(" ")
+    if name and start.isdecimal():
+        return name.strip(), max(int(start), 1)
+    return key.strip(), 1
+
+
+def _as_id(name: str) -> UUID | None:
+    try:
+        return UUID(name)
+    except ValueError:
+        return None
+
+
+async def read_document(ctx: ToolContext, key: str | None) -> str:
+    """One document of the project: its own fields, then its items, a part at a time."""
+    if key is None or not key.strip():
         kinds = sorted({row.kind for row in await artifacts_of(ctx)})
         return "Name the kind of the document. This project has: " + ", ".join(kinds) + "."
-    artifact = await latest_artifact(ctx, kind.strip())
+    name, start = _name_and_start(key)
+    artifact_id = _as_id(name)
+    if artifact_id is None:
+        artifact = await latest_artifact(ctx, name)
+    else:
+        artifact = await _artifact_by_id(ctx, artifact_id)
     if artifact is None:
-        return f"This project has no {kind.strip()} document yet."
-    items, _next = await list_artifact_items(
+        return f"This project has no {name} document yet."
+    ctx.reads.note_artifact(artifact)
+    ctx.reads.subject = artifact.title
+    head = (
+        f"{artifact.title} ({artifact.kind}), id {artifact.id}, version {artifact.version}, "
+        f"{artifact.review_status}"
+    )
+    # The fields of the document come with its first items; a later part lists only items.
+    fields = fields_of(loads(artifact.content_json)) if start == 1 else []
+    return "\n".join([fit(head, fields, CONTENT_LIMIT), await _outline(ctx, artifact, name, start)])
+
+
+async def _outline(ctx: ToolContext, artifact: ArtifactRow, name: str, start: int) -> str:
+    """The items of a document from `start` on, and the key that reads the ones after them."""
+    items, following = await list_artifact_items(
         ctx.session,
         UUID(str(artifact.id)),
         kind=None,
         review_status=None,
         parent_item_id=None,
         limit=LIST_LIMIT,
-        cursor=0,
+        cursor=start - 1,
     )
-    ctx.reads.note_artifact(artifact)
-    ctx.reads.subject = artifact.title
-    head = (
-        f"{artifact.title} ({artifact.kind}), version {artifact.version}, "
-        f"{artifact.review_status}, {len(items)} items listed"
-    )
+    if not items:
+        return "no items" if start == 1 else f"no items from number {start} on"
     lines = [f"{item.outline_number} {item.key}: {title_of(item.content)}" for item in items]
-    return cap("\n".join([head, *lines]))
+    shown = whole_lines(lines, OUTLINE_LIMIT)
+    end = start + len(shown) - 1
+    text = "\n".join([f"items {start} to {end}:", *shown])
+    if following is None and len(shown) == len(lines):
+        return text
+    return f"{text}\n(more items: read `{name} {end + 1}`)"
 
 
 async def artifacts_of(ctx: ToolContext) -> list[ArtifactRow]:
@@ -72,16 +121,27 @@ async def artifacts_of(ctx: ToolContext) -> list[ArtifactRow]:
 
 
 async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
-    """The documents of the project, each with the id that a command may open it by."""
-    documents = await artifacts_of(ctx)
-    if not documents:
-        return "This project has no document yet."
-    for document in documents[:LIST_LIMIT]:
+    """The documents that the agents wrote, each with the id that a command may open it by, and
+    the files that the user uploaded."""
+    documents = (await artifacts_of(ctx))[:LIST_LIMIT]
+    for document in documents:
         ctx.reads.note_artifact(document)
-    return cap(
-        "\n".join(
-            f"- id {row.id} | {row.kind} | {row.title} | version {row.version} | "
-            f"{row.review_status}"
-            for row in documents[:LIST_LIMIT]
-        )
+    written = [
+        f"- id {row.id} | {row.kind} | {row.title} | version {row.version} | {row.review_status}"
+        for row in documents
+    ]
+    files, more_files = await uploads.list_documents(
+        ctx.session, UUID(str(ctx.project.id)), limit=LIST_LIMIT, cursor=0
+    )
+    uploaded = [
+        f"- {file.title} | {file.filename} | {file.format} | version {file.latest_version}"
+        for file in files
+    ]
+    if more_files is not None:
+        uploaded.append("(more files are not listed)")
+    return "\n".join(
+        [
+            *(["documents:", *written] if written else ["This project has no document yet."]),
+            *(["files the user uploaded:", *uploaded] if uploaded else ["no uploaded file"]),
+        ]
     )

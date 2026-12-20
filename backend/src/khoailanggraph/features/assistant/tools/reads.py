@@ -1,9 +1,9 @@
 """The reads the assistant may make, and nothing else.
 
 Each one answers one kind of question about the project in a few lines: what an item says, what a
-document holds, how the last run ended, what is still open, where an item came from, what a stage
-does, and what is left of the month's budget. The answer is capped, because it goes back into the
-prompt of the next round.
+document holds, how the last run ended, what is still open, where an item came from, which items
+lack a link, what a stage does, and what is left of the month's budget. The answer is
+capped, because it goes back into the prompt of the next round.
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.artifacts.service import (
     item_title,
     item_trace,
+    traceability_coverage,
 )
 
 from .documents import artifacts_of, latest_artifact, list_documents, read_document
@@ -31,6 +32,8 @@ if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Mapping
 
 ISSUE_LIMIT = 20
+# How many items one gap of the coverage names.
+GAP_ITEM_LIMIT = 15
 # How many links away from an item a trace follows, in both directions.
 TRACE_DEPTH = 2
 
@@ -50,6 +53,7 @@ _LIMITS = {
     "list_limit": LIST_LIMIT,
     "search_scan_limit": SEARCH_SCAN_LIMIT,
     "issue_limit": ISSUE_LIMIT,
+    "gap_item_limit": GAP_ITEM_LIMIT,
     "trace_depth": TRACE_DEPTH,
 }
 
@@ -191,6 +195,24 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
     return cap("\n".join(lines))
 
 
+async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
+    """The items that lack a link they should have, or whose link is out of date, by reason."""
+    coverage = await traceability_coverage(ctx.session, UUID(str(ctx.project.id)))
+    lines: list[str] = []
+    for gap in coverage.gaps:
+        lines.append(f"{gap.title}: {len(gap.items)}")
+        if not gap.items:
+            continue
+        lines.append(gap.description)
+        lines.extend(
+            f"- {item.key} ({item.kind}): {item.title[:FIELD_LIMIT]}"
+            for item in gap.items[:GAP_ITEM_LIMIT]
+        )
+        if len(gap.items) > GAP_ITEM_LIMIT:
+            lines.append(f"(not shown: {len(gap.items) - GAP_ITEM_LIMIT} more)")
+    return "\n".join(lines)
+
+
 async def search_items(ctx: ToolContext, key: str | None) -> str:
     """The items of the project whose key, kind or words hold the text that was asked for."""
     if key is None or not key.strip():
@@ -241,6 +263,7 @@ READ_TOOLS: tuple[Tool, ...] = tuple(
         ("latest_run", latest_run),
         ("open_issues", open_issues),
         ("trace_item", trace_item),
+        ("coverage_gaps", coverage_gaps),
         ("stage_info", stage_info),
         ("budget_left", budget_left),
     )

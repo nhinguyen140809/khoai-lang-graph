@@ -1,7 +1,7 @@
 """Shapes of the assistant: what the model answers, and the UI commands that the client receives.
 
-The model answers one structured object that says which of the two things a message is, the words
-to show when it is a question about the application, and the commands for the client to run. A
+The model answers one structured object that says which of the three things a message is, the words
+to show when it does not go to the workflow, and the commands for the client to run. A
 command is named by a key of the catalog (`commands.catalog.json`), which says what each one needs
 checked; the key is checked against that catalog when the answer is finished, so a new command is a
 line in the catalog and not a change here.
@@ -65,6 +65,7 @@ ToolName = Literal[
     "latest_run",
     "open_issues",
     "trace_item",
+    "coverage_gaps",
     "stage_info",
     "budget_left",
 ]
