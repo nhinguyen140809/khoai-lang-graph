@@ -123,7 +123,7 @@ backend/src/khoailanggraph/
 └── worker/                    # entry point của worker (nấc 2/3)
 ```
 
-Evaluation harness không nằm trong `backend/`. Khi được làm, harness là thư mục `research/` ở gốc repo, cạnh `backend/` và `frontend/`, theo cấu trúc ở [experiments](experiments.md#9-files); harness chạy workflow không cần API và dùng package `khoailanggraph` như một thư viện. Hiện thư mục này chưa có.
+Evaluation harness không nằm trong `backend/`. Harness đo mỗi thay đổi nằm ở `research/evals/`, cạnh `backend/` và `frontend/`, và chạy workflow qua API của ứng dụng trong cùng process ([README](../../research/evals/README.md)). Phần còn lại của thiết kế ở [experiments](experiments.md) chưa làm.
 
 Mỗi module có cấu trúc giống nhau:
 

@@ -1,6 +1,8 @@
 # Experiments
 
-How the research track runs the agent workflow on a dataset to measure quality, cost and latency: what runs, what it reads, how the review checkpoints are answered without a person, what it records, and how the results are computed. Nothing described here is implemented yet.
+How the research track runs the agent workflow on a dataset to measure quality, cost and latency: what runs, what it reads, how the review checkpoints are answered without a person, what it records, and how the results are computed.
+
+**Status.** The harness described here is not built. A smaller one, which measures each change of the agents, is in [`research/evals/`](../../research/evals/README.md). It differs from this design in three points: it drives the app through its API instead of the graph, its cases are YAML files instead of JSON Lines, and it checks the expectations of each case instead of comparing with a reference.
 
 The research method (research questions, dataset splits, baselines, repeated runs, statistics) is in [Planning: research methodology](../PLANNING.md#7-research-methodology), and the experiment workflow (issue, branch, folder, pull request) in [Contributing: research contributions](../../CONTRIBUTING.md#research-contributions). The run, step and usage fields reused here are defined in [Data shape](../DATA_SHAPE.md).
 

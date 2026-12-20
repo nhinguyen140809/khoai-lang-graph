@@ -139,9 +139,9 @@ Thiết kế chi tiết ở [evaluation loop](06-evaluation-loop.md) mục 6.
 
 | PR | Nội dung | Xong khi |
 |---|---|---|
-| 2.1 runner của eval | `research/` ở gốc repo, bản tối thiểu: runner chạy `RunWalker` trên SQLite tạm mỗi run, review policy `default` và `scripted`, ghi `runs.jsonl` và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật |
-| 2.2 task và grader | Task `smoke` và 6 task `dev`; grader code (mục 4.1 và 4.2 của [evaluation loop](06-evaluation-loop.md)); bảng kết quả markdown | Bảng có trung bình và độ lệch chuẩn qua 3 trial |
-| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/experiments/<ngày>-baseline/` |
+| 2.1 runner của eval | `research/evals/`: mỗi run là một process mở ứng dụng trên SQLite riêng và gọi API, trả lời review theo case, ghi kết quả và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật. Đã làm; mới chạy với `--fake-models` |
+| 2.2 task và grader | 2 case `smoke`, 6 case `dev`, 4 case `rework`; grader code (mục 6 của [evaluation loop](06-evaluation-loop.md) ghi phần chưa có); bảng kết quả markdown và lệnh `compare` | Bảng có trung bình và độ lệch chuẩn qua 3 trial. Đã làm |
+| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/evals/experiments/<ngày>-baseline/`. Chưa chạy; config đã có |
 
 ## 6. Giai đoạn 3: model gateway
 

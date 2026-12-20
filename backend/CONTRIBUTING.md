@@ -47,7 +47,7 @@ llm           -> settings
 domain        -> nothing                       (standard library and Pydantic only; no I/O, no settings)
 ```
 
-The evaluation harness is not part of `backend/`. It is `research/` at the root of the repository, next to `backend/` and `frontend/`, a separate package (`khoailanggraph_research`) that uses the backend as a library and runs graphs without the API. It imports only `agents`, `llm`, `tools`, `domain` and `settings`; the backend never imports it. It is not built yet ([experiments](../docs/architecture/experiments.md#9-files)).
+The evaluation harness is not part of `backend/`, and the backend never imports it. It is [`research/evals/`](../research/evals/README.md) at the root of the repository and runs the workflow through the API of the app, in the same process. From the package it uses only `create_app`, the definition of the workflow, the settings, the clock and the tracing. Renaming a step, a checkpoint, an agent role or a kind of item can break a case; `just eval check` tells.
 
 - **Features don't import each other's internals.** Use the other feature's public service, exported from its `__init__.py`. Cross-feature database links are foreign keys referenced by id, not ORM relationships.
 - **Business rules live in `domain/`:** content schemas, the integrity rules of artifacts, items and trace links, key generation, and domain exceptions. They are pure functions and models: no database, no HTTP, no LangGraph, no settings.
