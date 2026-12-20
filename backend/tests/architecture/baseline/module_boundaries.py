@@ -58,7 +58,7 @@ INTERNAL_IMPORTS: set[str] = {
     "features.assistant.tools.runs -> features.runs.models",
     "features.assistant.tools.runs -> features.runs.usage",
     "features.assistant.tools.vocabulary -> agents.requirements_engineering.definition",
-    "features.assistant.tools.vocabulary -> agents.shared.catalogs",
+    "features.assistant.tools.guide -> agents.shared.catalogs",
     "features.documents.router -> features.projects.service",
     "features.exports.router -> features.projects.service",
     "features.exports.service -> agents.requirements_engineering.definition",

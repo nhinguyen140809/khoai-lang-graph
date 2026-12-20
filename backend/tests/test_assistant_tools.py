@@ -14,10 +14,12 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from khoailanggraph.agents.shared.catalogs import guide_page
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
+from khoailanggraph.features.assistant.tools.guide import task_pages
 from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.me.models import UserRow
@@ -637,6 +639,28 @@ async def test_look_up_term_says_when_nobody_defines_the_word_and_names_similar_
 
     assert unknown == "Neither the project nor the app defines zebra."
     assert "similar name: traceability" in misspelled
+
+
+async def test_read_guide_gives_every_page_whole(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+
+    for name in task_pages():
+        text = await _tool(session, project, user, "read_guide", name)
+        assert text == guide_page(name).strip(), f"{name} is too long for one read"
+
+
+@pytest.mark.parametrize("name", [None, "concepts", "../secrets"])
+async def test_read_guide_lists_the_pages_when_the_key_names_none(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow], name: str | None
+) -> None:
+    session, project, user = seeded
+
+    text = await _tool(session, project, user, "read_guide", name)
+
+    assert text.startswith("The guide has these pages: ")
+    assert "export (Export the documents)" in text
 
 
 def test_every_field_and_every_status_of_the_app_has_a_meaning() -> None:

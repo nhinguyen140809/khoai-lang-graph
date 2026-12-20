@@ -40,3 +40,9 @@ def command_catalog() -> dict[str, dict[str, Any]]:
 def guide_page(name: str) -> str:
     """One page of the guide for the users of the app, in Markdown, such as `concepts`."""
     return (resources.files(_PACKAGE) / "guide" / f"{name}.md").read_text(encoding="utf-8")
+
+
+def guide_pages() -> tuple[str, ...]:
+    """The names of the pages of the guide, in alphabetical order."""
+    files = (resources.files(_PACKAGE) / "guide").iterdir()
+    return tuple(sorted(file.name.removesuffix(".md") for file in files))

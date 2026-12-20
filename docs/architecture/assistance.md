@@ -105,6 +105,10 @@ When neither has the term, the answer says that the explanation is a general one
 subject of the product comes only from what the project holds, and the answer says so when it holds
 nothing.
 
+How to use the app is also data of the app. `read_guide` reads one page of the [guide](../guide/start.md),
+which has a page for each task, and the list of pages in its description comes from the files. A page
+fits in one read. A change of a button or of a screen that a page names changes the page too.
+
 An answer of the last two kinds needs words. When the model gives none, it is asked once more for
 them, and after that the app answers with a sentence of its own; neither kind ever enters the
 workflow. A message enters it only as `workflow`, or when nothing was decided because the provider

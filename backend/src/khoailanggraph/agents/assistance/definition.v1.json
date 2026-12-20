@@ -211,6 +211,19 @@
       ]
     },
     {
+      "key": "read_guide",
+      "title": "Read the guide",
+      "description": "Reads a page of the guide, which says how to do something in the app.",
+      "uses": {
+        "one": "Read a page of the guide",
+        "other": "Read {count} pages of the guide"
+      },
+      "icon": "read",
+      "acts": [
+        "read"
+      ]
+    },
+    {
       "key": "stage_info",
       "title": "Look up a step",
       "description": "Reads what a step of the requirements workflow does, from its definition.",
