@@ -15,7 +15,6 @@ from __future__ import annotations
 import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
-from uuid import UUID
 
 import structlog
 from sqlalchemy import select
@@ -23,10 +22,8 @@ from sqlalchemy import select
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.agents.shared import catalogs
-from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features import threads
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.assistant.commands import command_lines, kept_commands
 from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.model_calls import answered, with_words
 from khoailanggraph.features.assistant.models import AssistantTurnRow
@@ -35,7 +32,6 @@ from khoailanggraph.features.assistant.schemas import (
     AssistantStep,
     DecisionKind,
     ToolCall,
-    UiCommand,
 )
 from khoailanggraph.features.assistant.tools import (
     READ_TOOLS,
@@ -55,7 +51,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -72,27 +68,6 @@ ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
 
 def _language(project: ProjectRow) -> str:
     return "English" if project.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
-
-
-async def _documents(session: AsyncSession, project: ProjectRow) -> list[dict[str, Any]]:
-    """The live documents of the project, the only ids that a command may name."""
-    rows = (
-        await session.scalars(
-            select(ArtifactRow)
-            .where(ArtifactRow.project_id == project.id, ArtifactRow.deleted_at.is_(None))
-            .order_by(ArtifactRow.created_at)
-        )
-    ).all()
-    return [
-        {
-            "id": str(row.id),
-            "kind": row.kind,
-            "title": row.title,
-            "version": row.version,
-            "status": row.review_status,
-        }
-        for row in rows
-    ]
 
 
 async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
@@ -128,115 +103,6 @@ async def _history(session: AsyncSession, thread: ThreadRow, settings: RunSettin
     return "\n".join(threads.history_line(row, limit) for row in reversed(rows)) or "(none)"
 
 
-def _command_lines() -> str:
-    """The commands the client can run, one line each, as the model reads them."""
-    return "\n".join(
-        f"- `{key}` (needs {entry['needs']}): {entry['description']}"
-        for key, entry in catalogs.command_catalog().items()
-    )
-
-
-async def _kept_commands(
-    session: AsyncSession, project: ProjectRow, decision: AssistantDecision
-) -> list[UiCommand]:
-    """The commands the client may run: a key of the catalog whose need this project meets.
-
-    What each need checks is one entry of `_CHECKS`, keyed by the `needs` of the catalog, so a
-    command that needs something already checked is a line of the catalog and nothing here.
-    """
-    catalog = catalogs.command_catalog()
-    documents = await _documents(session, project)
-    known = {entry["id"] for entry in documents}
-    kept: list[UiCommand] = []
-    for command in decision.commands:
-        entry = catalog.get(command.command)
-        check = _CHECKS.get(entry["needs"]) if entry is not None else None
-        if check is not None and await check(session, project, command, known):
-            kept.append(command)
-        else:
-            logger.warning(
-                "assistant command dropped: not in the catalog, or it names nothing of the project",
-                command=command.command,
-                artifact_id=command.artifact_id,
-                item_id=command.item_id,
-            )
-    return kept
-
-
-async def _item_in_project(session: AsyncSession, project: ProjectRow, item_id: str | None) -> bool:
-    """Whether the item exists in this project: the only ids a command may open."""
-    if item_id is None:
-        return False
-    try:
-        wanted = UUID(item_id)
-    except ValueError:
-        return False
-    found = await session.scalar(
-        select(ArtifactItemRow.id).where(
-            ArtifactItemRow.id == wanted,
-            ArtifactItemRow.project_id == project.id,
-            ArtifactItemRow.deleted_at.is_(None),
-        )
-    )
-    return found is not None
-
-
-async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> bool:
-    """Whether a run of the project waits for the user: what `open_review` brings into view."""
-    found = await session.scalar(
-        select(RunRow.id)
-        .where(RunRow.project_id == project.id, RunRow.status == RunStatus.INTERRUPTED)
-        .limit(1)
-    )
-    return found is not None
-
-
-async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
-    session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectRow,  # noqa: ARG001 - older than the rule
-    command: UiCommand,  # noqa: ARG001 - older than the rule
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
-    return True
-
-
-async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
-    session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectRow,  # noqa: ARG001 - older than the rule
-    command: UiCommand,
-    known: set[str],
-) -> bool:
-    return command.artifact_id is not None and command.artifact_id in known
-
-
-async def _needs_item(
-    session: AsyncSession,
-    project: ProjectRow,
-    command: UiCommand,
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
-    return await _item_in_project(session, project, command.item_id)
-
-
-async def _needs_review(
-    session: AsyncSession,
-    project: ProjectRow,
-    command: UiCommand,  # noqa: ARG001 - older than the rule
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
-    return await _has_review_waiting(session, project)
-
-
-# What each `needs` of the catalog checks before a command leaves. A `needs` that is not here keeps
-# its commands from leaving, and a test fails on a catalog that names one.
-_CHECKS: dict[str, Callable[..., Awaitable[bool]]] = {
-    "none": _needs_nothing,
-    "artifact": _needs_document,
-    "item": _needs_item,
-    "review": _needs_review,
-}
-
-
 def _workflow() -> AssistantDecision:
     """The safe answer: a message nothing is certain about enters the workflow and is never lost."""
     return AssistantDecision(kind=DecisionKind.WORKFLOW)
@@ -267,7 +133,7 @@ async def _finish(
     words = decision.text.strip() or FALLBACK_ANSWERS[decision.kind][project.output_language]
     if decision.kind == DecisionKind.OUT_OF_SCOPE:
         return AssistantDecision(kind=decision.kind, text=words)
-    commands = await _kept_commands(session, project, decision)
+    commands = await kept_commands(session, project, decision)
     return decision.model_copy(update={"text": words, "commands": commands})
 
 
@@ -323,7 +189,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 "project": await _project_lines(session, project),
                 "history": await _history(session, thread, asked.settings),
                 "tools": catalog_of(READ_TOOLS),
-                "commands": _command_lines(),
+                "commands": command_lines(),
                 "max_reads": str(assistance.max_reads()),
                 "message": content,
             },
