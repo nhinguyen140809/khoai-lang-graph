@@ -10,6 +10,7 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
 from khoailanggraph.llm.client import Choices, ModelClient
+from khoailanggraph.llm.factory import ServedModel
 from khoailanggraph.llm.failures import ProviderCallError
 from khoailanggraph.llm.providers import OpenAIModelProvider
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
@@ -74,9 +75,8 @@ class FakeMeter:
 
 
 def _client(model: ScriptedModel, meter: FakeMeter | None = None) -> ModelClient:
-    return ModelClient(
-        cast("BaseChatModel", model), "fake:one", OpenAIModelProvider(), meter, max_attempts=3
-    )
+    served = ServedModel("fake:one", cast("BaseChatModel", model), OpenAIModelProvider(), None)
+    return ModelClient(served, meter, max_attempts=3)
 
 
 def test_an_answer_that_breaks_the_schema_goes_back_with_the_reason() -> None:

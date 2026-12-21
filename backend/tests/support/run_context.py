@@ -19,9 +19,7 @@ if TYPE_CHECKING:
 
 # Every role answers with the scripted model of the tests.
 SCRIPTED_MODELS = dict.fromkeys(agent_roles(), "fake:demo")
-# The clients of the models with the limits of the config of the app.
-CLIENTS = ModelClients(get_settings().llm)
-# As many messages of an interview as a model reads in that config.
+# As many messages of an interview as a model reads in the config of the app.
 INTERVIEW_MESSAGES_READ = get_settings().runs.history_max_interview_messages
 # The limits of the agents in the config of the app.
 AGENT_LIMITS = get_settings().agents
@@ -41,7 +39,7 @@ def fake_run_context(
         artifact_sink=sink if sink is not None else InMemoryArtifactSink(),
         directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
         models=models,
-        clients=CLIENTS,
+        clients=ModelClients(get_settings().llm),
         research_search=demo_research_search,
         project_documents=lambda _project_id: [],
         pending_messages=[{"id": "m0", "content": DEMO_INTENT}],

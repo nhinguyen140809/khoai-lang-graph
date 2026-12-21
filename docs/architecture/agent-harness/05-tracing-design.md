@@ -228,7 +228,7 @@ Span `step` được mở bên ngoài graph của LangGraph, tại thời điể
 | run | Execution, khi bắt đầu một lần thực thi | `RunWalker.execute`, và `answer_message` của assistant |
 | step | Step execution | `_begin_step`, và nơi bước kết thúc |
 | agent | Agent loop | chưa có agent loop |
-| llm | Model access, một span cho mỗi lần gọi | `get_chat_model`, qua một callback gắn vào model |
+| llm | Model access, một span cho mỗi lần gọi | `ModelFactory`, qua một callback gắn vào model |
 | tool | `ToolRegistry.run` | nơi chạy tool của run, và `run_tool` của assistant |
 | `context` | `ContextBuilder.build` | chưa có |
 | `save` | Step execution | chưa có change set |

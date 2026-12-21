@@ -69,7 +69,7 @@ from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
-from khoailanggraph.llm import ModelClients, reset_model_cache
+from khoailanggraph.llm import ModelClients
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
@@ -232,7 +232,6 @@ class RunWalker:
     def execute(self, resume_interrupt: UUID | None = None) -> UUID | None:
         """Walk the run to its end or to the next review; returns the run that the pending
         messages of the thread started when this one succeeded, if any."""
-        reset_model_cache()
         factory = make_sync_session_factory(self.engine)
         with factory() as session:
             self.session = session

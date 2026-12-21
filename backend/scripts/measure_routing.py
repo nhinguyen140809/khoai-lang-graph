@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering.nodes import ask_router
 from khoailanggraph.agents.requirements_engineering.project_holdings import ProjectHoldings
-from khoailanggraph.llm import ModelClients, configure_models
+from khoailanggraph.llm import ModelClients
 from khoailanggraph.settings import get_settings
 
 if TYPE_CHECKING:
@@ -136,7 +136,6 @@ def main() -> None:
     parser.add_argument("--trials", type=int, default=1, help="how often each request is sent")
     trials = parser.parse_args().trials
     settings = get_settings().llm
-    configure_models(settings)
     report(measure(ModelClients(settings).of_role("intent_router"), trials))
 
 

@@ -24,6 +24,7 @@ from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
 from khoailanggraph.llm.client import ModelClient
+from khoailanggraph.llm.factory import ServedModel
 from khoailanggraph.llm.failures import ProviderCallError, failure_of
 from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
@@ -157,9 +158,8 @@ class AnsweringModel:
 
 
 def _client(model: object, provider: ModelProvider = OPENAI) -> ModelClient:
-    return ModelClient(
-        cast("BaseChatModel", model), "fake:one", provider, None, max_attempts=ATTEMPTS
-    )
+    served = ServedModel("fake:one", cast("BaseChatModel", model), provider, None)
+    return ModelClient(served, None, max_attempts=ATTEMPTS)
 
 
 @pytest.mark.parametrize("case", as_params(CASES))

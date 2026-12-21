@@ -66,10 +66,8 @@ class _Revising(DemoData):
 @pytest.fixture
 def model() -> Iterator[_Revising]:
     data = _Revising()
-    llm_factory.reset_model_cache()
     with patch.object(llm_factory, "make_demo_data", lambda _name: data):
         yield data
-    llm_factory.reset_model_cache()
 
 
 async def _personas(client: AsyncClient, thread_id: str) -> dict[str, dict[str, Any]]:

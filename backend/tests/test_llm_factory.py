@@ -8,11 +8,13 @@ import pytest
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from khoailanggraph.llm import factory
+from khoailanggraph.llm import ModelClient, ModelClients
 from khoailanggraph.llm import registry as registry_module
+from khoailanggraph.llm.factory import ModelFactory, ServedModel
 from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
 from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_registry
-from khoailanggraph.settings import LlmSettings, env_value, get_settings
+from khoailanggraph.settings import LlmSettings, env_value
+from support.fake_llm import FakeChatModel
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -24,85 +26,104 @@ def _profile(model_id: str, **fields: str) -> ModelProfile:
     return ModelProfile(id=model_id, label=model_id, context_window=1000, **fields)
 
 
-@pytest.fixture
-def registry(monkeypatch: pytest.MonkeyPatch) -> ModelRegistry:
-    """A registry with one model on its own endpoint and one on the gateway of the settings."""
-    built = ModelRegistry(
-        default_model="openai:gpt-4.1",
-        allowlist=[
-            _profile("gemini:gemini-2.5-flash", base_url=GEMINI_URL, api_key_env="TEST_GEMINI_KEY"),
-            _profile("openai:gpt-4.1"),
-        ],
-    )
-    monkeypatch.setattr(factory, "default_registry", lambda: built)
-    settings = get_settings().llm
-    monkeypatch.setattr(settings, "openai_base_url", "https://gateway.example/v1")
-    monkeypatch.setattr(settings, "openai_api_key", "gateway-key")
-    return built
+LISTED = ModelRegistry(
+    default_model="openai:gpt-4.1",
+    allowlist=[
+        _profile("gemini:gemini-2.5-flash", base_url=GEMINI_URL, api_key_env="TEST_GEMINI_KEY"),
+        _profile("openai:gpt-4.1"),
+    ],
+)
+
+
+def _served(model_id: str) -> ServedModel:
+    """A model of a registry with one model on its own endpoint and one on the gateway of the
+    settings."""
+    settings = LlmSettings(openai_base_url="https://gateway.example/v1", openai_api_key="gw-key")
+    return ModelFactory(LISTED, settings).of_model(model_id)
+
+
+def _key_of(model: ChatOpenAI) -> str:
+    assert isinstance(model.openai_api_key, SecretStr)
+    return model.openai_api_key.get_secret_value()
 
 
 def test_a_model_with_a_base_url_uses_its_own_endpoint_and_key(
-    registry: ModelRegistry, monkeypatch: pytest.MonkeyPatch
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("TEST_GEMINI_KEY", "gemini-key")
 
-    model = factory.build_chat_model("gemini:gemini-2.5-flash")
+    model = _served("gemini:gemini-2.5-flash").chat
 
     assert isinstance(model, ChatOpenAI)
     assert model.model_name == "gemini-2.5-flash"
     assert model.openai_api_base == GEMINI_URL
-    assert isinstance(model.openai_api_key, SecretStr)
-    assert model.openai_api_key.get_secret_value() == "gemini-key"
+    assert _key_of(model) == "gemini-key"
 
 
-def test_a_model_without_its_own_endpoint_uses_the_settings(registry: ModelRegistry) -> None:
-    model = factory.build_chat_model("openai:gpt-4.1")
+def test_a_model_without_its_own_endpoint_uses_the_settings() -> None:
+    model = _served("openai:gpt-4.1").chat
 
     assert isinstance(model, ChatOpenAI)
     assert model.openai_api_base == "https://gateway.example/v1"
-    assert isinstance(model.openai_api_key, SecretStr)
-    assert model.openai_api_key.get_secret_value() == "gateway-key"
+    assert _key_of(model) == "gw-key"
 
 
-def test_a_missing_key_variable_is_named_in_the_error(
-    registry: ModelRegistry, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_missing_key_variable_is_named_in_the_error(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TEST_GEMINI_KEY", raising=False)
 
     with pytest.raises(ValueError, match="TEST_GEMINI_KEY"):
-        factory.build_chat_model("gemini:gemini-2.5-flash")
+        _served("gemini:gemini-2.5-flash")
 
 
-def test_an_unlisted_provider_without_a_base_url_is_refused(registry: ModelRegistry) -> None:
+def test_an_unlisted_provider_without_a_base_url_is_refused() -> None:
     with pytest.raises(ValueError, match="Unknown LLM provider"):
-        factory.build_chat_model("mistral:large")
+        _served("mistral:large")
 
 
-def test_the_models_are_reached_with_the_settings_given_at_the_start(tmp_path: Path) -> None:
+def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_path: Path) -> None:
     file = tmp_path / "models.yaml"
     file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
+    settings = LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
+    clients = ModelClients(settings)
 
-    factory.configure_models(
-        LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
-    )
+    assert clients.of_role("analyst").model_id == "openai:from-this-file"
+    assert clients.of_role("analyst", {"analyst": "openai:chosen"}).model_id == "openai:chosen"
 
-    assert factory.resolve_model_id("analyst") == "openai:from-this-file"
-    model = factory.build_chat_model("openai:any")
+
+def test_a_model_is_built_with_the_settings_of_its_factory() -> None:
+    settings = LlmSettings(openai_api_key="key", llm_max_output_tokens=123)
+
+    model = ModelFactory(LISTED, settings).of_model("openai:any").chat
+
     assert isinstance(model, ChatOpenAI)
     assert model.max_tokens == 123
+
+
+def test_a_factory_builds_a_model_once_and_shares_it_with_no_other() -> None:
+    settings = LlmSettings(openai_api_key="key")
+    factory = ModelFactory(LISTED, settings)
+
+    first = factory.of_model("openai:any")
+
+    assert factory.of_model("openai:any") is first
+    assert ModelFactory(LISTED, settings).of_model("openai:any") is not first
 
 
 def test_a_process_that_was_not_configured_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(registry_module, "_access", registry_module.ModelAccess())
 
     with pytest.raises(RuntimeError, match="configure_models"):
-        factory.resolve_model_id("analyst")
+        registry_module.default_registry()
 
 
-def test_the_name_in_the_id_chooses_the_provider(registry: ModelRegistry) -> None:
-    assert isinstance(factory.provider_of("anthropic:claude"), AnthropicModelProvider)
-    assert isinstance(factory.provider_of("openai:unlisted"), OpenAIModelProvider)
-    assert isinstance(factory.provider_of("gemini:gemini-2.5-flash"), OpenAIModelProvider)
+def test_the_name_in_the_id_chooses_the_provider(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TEST_GEMINI_KEY", "gemini-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "key")
+    factory = ModelFactory(LISTED, LlmSettings(openai_api_key="key"))
+
+    assert isinstance(factory.of_model("anthropic:claude").provider, AnthropicModelProvider)
+    assert isinstance(factory.of_model("openai:unlisted").provider, OpenAIModelProvider)
+    assert isinstance(factory.of_model("gemini:gemini-2.5-flash").provider, OpenAIModelProvider)
 
 
 def test_a_base_url_without_a_key_variable_is_refused() -> None:
@@ -153,11 +174,26 @@ def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path)
         load_registry(_config(tmp_path, "priced_as: lab/other"))
 
 
+@pytest.mark.parametrize(
+    ("profile", "options"),
+    [
+        (
+            ModelProfile(
+                id="openai:m",
+                label="m",
+                context_window=1000,
+                without_reasoning={"reasoning_effort": "none"},
+            ),
+            {"reasoning_effort": "none"},
+        ),
+        (_profile("openai:m"), {}),
+        (None, {}),
+    ],
+    ids=["a model that says how", "a model that does not", "a model that is not listed"],
+)
 def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
-    registry: ModelRegistry,
+    profile: ModelProfile | None, options: dict[str, str]
 ) -> None:
-    registry.allowlist[1].without_reasoning = {"reasoning_effort": "none"}
+    served = ServedModel("openai:m", FakeChatModel(demo=None), OpenAIModelProvider(), profile)
 
-    assert factory.options_without_reasoning("openai:gpt-4.1") == {"reasoning_effort": "none"}
-    assert factory.options_without_reasoning("gemini:gemini-2.5-flash") == {}
-    assert factory.options_without_reasoning("openai:unlisted") == {}
+    assert ModelClient(served, None, max_attempts=1).options_without_reasoning == options

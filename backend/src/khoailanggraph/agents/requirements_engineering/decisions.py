@@ -22,7 +22,6 @@ from typing import TYPE_CHECKING, Any, Literal, Protocol, assert_never, runtime_
 from pydantic import BaseModel
 
 from khoailanggraph.agents.requirements_engineering.decision_prompt import messages_of
-from khoailanggraph.llm.registry import default_registry
 from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 
@@ -159,15 +158,6 @@ _DEFAULT_NOUL_SPLIT = 0.5
 # ---------------------------------------------------------------------------
 
 
-def _decision_model_id(settings: DecisionSettings) -> str:
-    """The model the llm provider decides with: DECISION_MODEL, else the default model of the
-    model profiles."""
-    configured = settings.decision_model
-    if configured:
-        return configured.strip()
-    return default_registry().default_model
-
-
 class LLMDecisionModel:
     """The gateway LLM answering the bounded questions (DECISION_PROVIDER=llm).
 
@@ -203,7 +193,8 @@ class LLMDecisionModel:
                 )
         prompt_schema = create_model(f"Decision_{decision_id.replace('-', '_')}", **fields)
 
-        outcome = self._clients.of_model(_decision_model_id(self._settings)).structured(
+        model_id = (self._settings.decision_model or self._clients.default_model_id).strip()
+        outcome = self._clients.of_model(model_id).structured(
             messages_of(context, specs, self._settings.decision_max_input_chars),
             prompt_schema,
             SCHEMA_SAYS_ALL,

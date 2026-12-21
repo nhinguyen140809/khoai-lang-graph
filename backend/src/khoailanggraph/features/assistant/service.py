@@ -45,7 +45,6 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message
-from khoailanggraph.llm import resolve_model_id
 from khoailanggraph.llm.usage import Usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -204,13 +203,12 @@ async def decide(  # noqa: PLR0914 - older than the rule
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
-    model_id = resolve_model_id("assistant", models)
     meter = MessageMeter()
     model = asked.clients.of_role("assistant", models, meter)
     budget = asked.settings.default_monthly_budget_usd
     context = ToolContext(session, project, user, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
-    work = _Work(model_id=model_id, meter=meter, started=time.monotonic(), reads=context.reads)
+    work = _Work(model.model_id, meter, time.monotonic(), context.reads)
     arrivals = work.arrivals
     try:
         while len(context.reads.calls) < reads_allowed:

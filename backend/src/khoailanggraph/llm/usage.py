@@ -12,13 +12,13 @@ from typing import TYPE_CHECKING, Any, TypedDict
 
 from langchain_core.callbacks import BaseCallbackHandler
 
-from khoailanggraph.llm.registry import default_registry
-
 if TYPE_CHECKING:
     from collections.abc import Callable
     from uuid import UUID
 
     from langchain_core.outputs import ChatGenerationChunk, GenerationChunk, LLMResult
+
+    from khoailanggraph.llm.registry import ModelFacts
 
 PER_MILLION = 1_000_000
 
@@ -74,30 +74,29 @@ def usage_of(blob: bytes) -> Usage:
     )
 
 
-def cost_of(model_id: str, usage: Usage) -> float:
-    """The cost in US dollars of the tokens of `usage` at the prices of the model. `input_tokens`
+def cost_of(prices: ModelFacts | None, usage: Usage) -> float:
+    """The cost in US dollars of the tokens of `usage` at `prices`, 0 without any. `input_tokens`
     is the input that was not read from or written to the cache. A price the provider does not
     publish counts as zero, and cached tokens that have no price of their own are charged as
     input."""
-    profile = next((entry for entry in default_registry().allowlist if entry.id == model_id), None)
-    if profile is None:
+    if prices is None:
         return 0.0
-    input_price = profile.input_price_per_mtok or 0.0
+    input_price = prices.input_price_per_mtok or 0.0
     read_price = (
-        profile.cache_read_price_per_mtok
-        if profile.cache_read_price_per_mtok is not None
+        prices.cache_read_price_per_mtok
+        if prices.cache_read_price_per_mtok is not None
         else input_price
     )
     write_price = (
-        profile.cache_write_price_per_mtok
-        if profile.cache_write_price_per_mtok is not None
+        prices.cache_write_price_per_mtok
+        if prices.cache_write_price_per_mtok is not None
         else input_price
     )
     total = (
         usage["input_tokens"] * input_price
         + usage["cache_read_tokens"] * read_price
         + usage["cache_write_tokens"] * write_price
-        + usage["output_tokens"] * (profile.output_price_per_mtok or 0.0)
+        + usage["output_tokens"] * (prices.output_price_per_mtok or 0.0)
     )
     return round(total / PER_MILLION, 6)
 
@@ -147,8 +146,8 @@ class UsageHandler(BaseCallbackHandler):
                 self.cache_read_tokens += int(details.get("cache_read", 0))
                 self.cache_write_tokens += int(details.get("cache_creation", 0))
 
-    def usage(self, model_id: str, duration_ms: int) -> Usage:
-        """What the attached calls used, priced for the model that served them. The provider
+    def usage(self, prices: ModelFacts | None, duration_ms: int) -> Usage:
+        """What the attached calls used, at the prices of the model that served them. The provider
         reports the whole input; the usage keeps the part that did not touch the cache."""
         counted = Usage(
             input_tokens=max(
@@ -160,5 +159,5 @@ class UsageHandler(BaseCallbackHandler):
             cost_usd=0.0,
             duration_ms=duration_ms,
         )
-        counted["cost_usd"] = cost_of(model_id, counted)
+        counted["cost_usd"] = cost_of(prices, counted)
         return counted

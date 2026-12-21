@@ -20,13 +20,14 @@ import structlog
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.llm import factory
+from khoailanggraph.llm.factory import ModelFactory
 from khoailanggraph.llm.failures import (
     EarlyFinishHandler,
     ProviderCallError,
     early_finish_failure,
     failure_of,
 )
+from khoailanggraph.llm.registry import load_registry
 from khoailanggraph.llm.usage import UsageHandler
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.validation_issues import (
@@ -40,11 +41,10 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from langchain_core.language_models.chat_models import BaseChatModel
     from langchain_core.messages import BaseMessage
 
+    from khoailanggraph.llm.factory import ServedModel
     from khoailanggraph.llm.failures import CallFailure
-    from khoailanggraph.llm.providers import ModelProvider
     from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
@@ -92,19 +92,22 @@ class Choices(BaseModel):
 class ModelClient:
     """A model as its callers use it."""
 
-    def __init__(
-        self,
-        model: BaseChatModel,
-        model_id: str,
-        provider: ModelProvider,
-        meter: CallMeter | None,
-        max_attempts: int,
-    ) -> None:
+    def __init__(self, model: ServedModel, meter: CallMeter | None, max_attempts: int) -> None:
         self._model = model
-        self._provider = provider
-        self._model_id = model_id
         self._meter = meter
         self._max_attempts = max_attempts
+
+    @property
+    def model_id(self) -> str:
+        """The `provider:model` id of the model."""
+        return self._model.model_id
+
+    @property
+    def options_without_reasoning(self) -> Mapping[str, str]:
+        """The options of `turn` that make the model answer a small task at once, without its
+        reasoning. Empty for a model that cannot do that."""
+        profile = self._model.profile
+        return {} if profile is None else profile.without_reasoning
 
     def structured[T: BaseModel](
         self,
@@ -135,14 +138,14 @@ class ModelClient:
     ) -> AIMessage:
         """The next message of a conversation in which the model may call `tools`. The caller
         answers a wrong call in the conversation, where the model reads the error."""
-        bound = self._model.bind_tools(tools, **(options or {}))
+        bound = self._model.chat.bind_tools(tools, **(options or {}))
         if self._meter is not None:
             self._meter.before_call()
         handler, started = self._handler(), time.monotonic()
         try:
             return bound.invoke(list(messages), config={"callbacks": [handler]})
         except Exception as exc:
-            raise failure_of(exc, self._provider) from exc
+            raise failure_of(exc, self._model.provider) from exc
         finally:
             self._record(handler, started)
 
@@ -155,7 +158,7 @@ class ModelClient:
                 return result, attempt
             logger.warning(
                 "model answer failed",
-                model=self._model_id,
+                model=self.model_id,
                 schema=schema.__name__,
                 attempt=attempt,
                 code=result.code,
@@ -180,7 +183,7 @@ class ModelClient:
             [*messages, AIMessage(answer.model_dump_json()), HumanMessage(request)], Choices
         )
         if not isinstance(result, Choices):
-            logger.warning("model choice failed", model=self._model_id, error=str(result))
+            logger.warning("model choice failed", model=self.model_id, error=str(result))
             return
         chosen = {choice.number: choice.value for choice in result.choices}
         for number, value in enumerate(wrong, start=1):
@@ -195,15 +198,15 @@ class ModelClient:
         if self._meter is not None:
             self._meter.before_call()
         handler, started = self._handler(), time.monotonic()
-        finish = EarlyFinishHandler(self._provider)
+        finish = EarlyFinishHandler(self._model.provider)
         result: T | CallFailure
         try:
-            answer = self._model.with_structured_output(schema).invoke(
+            answer = self._model.chat.with_structured_output(schema).invoke(
                 list(messages), config={"callbacks": [handler, finish]}
             )
             result = answer if isinstance(answer, schema) else InvalidOutputError([NOT_THE_SCHEMA])
         except Exception as exc:  # noqa: BLE001 - the caller decides between the kinds of failure
-            result = failure_of(exc, self._provider)
+            result = failure_of(exc, self._model.provider)
             result.__cause__ = exc
         if finish.found is not None:
             # An answer that ended early is not complete, also when it can be read.
@@ -217,19 +220,26 @@ class ModelClient:
     def _record(self, handler: UsageHandler, started: float) -> None:
         if self._meter is not None:
             elapsed = int((time.monotonic() - started) * 1000)
-            self._meter.record_call(self._model_id, handler.usage(self._model_id, elapsed))
+            self._meter.record_call(self.model_id, handler.usage(self._model.profile, elapsed))
 
 
 class ModelClients:
-    """Gives the client of a model to the code that calls one."""
+    """Gives the client of a model to the code that calls one. Each instance builds its own
+    models, once each."""
 
     def __init__(self, settings: LlmSettings) -> None:
+        self._factory = ModelFactory(load_registry(settings), settings)
         self._max_attempts = settings.llm_answer_max_attempts
+
+    @property
+    def default_model_id(self) -> str:
+        """The model of a caller that names none."""
+        return self._factory.default_model_id
 
     def of_model(self, model_id: str, meter: CallMeter | None = None) -> ModelClient:
         """The client of a model by its `provider:model` id, with the temperature of the
         provider."""
-        return self._client(factory.chat_model_of(model_id), model_id, meter)
+        return ModelClient(self._factory.of_model(model_id), meter, self._max_attempts)
 
     def of_role(
         self,
@@ -238,12 +248,7 @@ class ModelClients:
         meter: CallMeter | None = None,
     ) -> ModelClient:
         """The client of the model that an agent uses for a run that chose `models`."""
-        model_id = factory.resolve_model_id(agent, models)
-        return self._client(factory.get_chat_model(agent, models), model_id, meter)
-
-    def _client(self, model: BaseChatModel, model_id: str, meter: CallMeter | None) -> ModelClient:
-        provider = factory.provider_of(model_id)
-        return ModelClient(model, model_id, provider, meter, self._max_attempts)
+        return ModelClient(self._factory.of_role(agent, models), meter, self._max_attempts)
 
 
 def _is_worth_another(failure: CallFailure) -> bool:

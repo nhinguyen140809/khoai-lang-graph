@@ -55,7 +55,6 @@ def install_fake_provider() -> None:
     """
     # mypy cannot see an attribute the patch installs; the seam is Any.
     seam: Any = llm_factory
-    llm_factory.reset_model_cache()
     seam.make_demo_data = make_demo_data
     PROVIDERS[FAKE_PROVIDER] = FakeModelProvider()
     # The executor seams: every role resolves to the scripted model, and the

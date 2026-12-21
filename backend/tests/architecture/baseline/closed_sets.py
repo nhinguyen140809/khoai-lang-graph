@@ -173,8 +173,6 @@ BARE_STR_FIELDS: set[str] = {
     "features.threads.models.MessageRow.agent_role",
     "features.threads.models.ThreadRow.current_stage",
     "features.threads.schemas.ThreadSummary.current_stage",
-    "llm.factory.get_chat_model.role",
-    "llm.factory.resolve_model_id.role",
     "llm.registry.ModelRegistry.model_for_role.role",
     "platform.origin.ChangedOriginMixin.changed_agent_role",
     "platform.origin.CreatedOriginMixin.created_agent_role",

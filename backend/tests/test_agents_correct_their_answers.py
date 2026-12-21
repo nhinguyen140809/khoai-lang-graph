@@ -3,21 +3,15 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from typing import Any
 from unittest.mock import patch
-
-import pytest
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.llm import reset_model_cache
 from support.fake_data import DemoData
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
 from support.run_context import fake_run_context
 from support.scripted_run import run_state
-
-if TYPE_CHECKING:
-    from collections.abc import Iterator
 
 WRONG = {
     "raw_requirements": ("topic", "Finding people to learn from"),
@@ -64,13 +58,6 @@ def _spoiled(answer: dict[str, Any], entries: str) -> dict[str, Any]:
     field, value = WRONG[entries]
     first, *others = answer[entries]
     return {**answer, entries: [{**first, field: value}, *others]}
-
-
-@pytest.fixture(autouse=True)
-def fresh_models() -> Iterator[None]:
-    reset_model_cache()
-    yield
-    reset_model_cache()
 
 
 def _run(model: _Careless) -> tuple[dict[str, Any], InMemoryArtifactSink]:

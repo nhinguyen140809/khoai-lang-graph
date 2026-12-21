@@ -9,6 +9,7 @@ freezes the run config; this registry only reads the file.
 
 from __future__ import annotations
 
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -147,16 +148,19 @@ def _profile_of(entry: dict[str, object], prices_file: Path) -> ModelProfile:
 
 
 def load_registry(settings: LlmSettings) -> ModelRegistry:
-    """Parse the models config and the published prices it refers to. A missing file, or a config
-    that names no default model, is an error: no model is chosen in its place."""
-    path = settings.models_config_file
+    """The model profiles of the configured files, parsed once for each pair of files. A missing
+    file, or a config that names no default model, is an error: no model is chosen in its place."""
+    return _parsed(settings.models_config_file, settings.model_prices_file)
+
+
+@lru_cache
+def _parsed(path: Path, prices: Path) -> ModelRegistry:
     raw: dict[str, Any] = safe_load(path.read_text(encoding="utf-8")) or {}
     defaults = raw.get("defaults") or {}
     default_model = defaults.get("model")
     if not default_model:
         msg = f"The models config {path} names no default model (defaults.model)."
         raise ValueError(msg)
-    prices = settings.model_prices_file
     allowlist = [_profile_of(entry, prices) for entry in raw.get("allowlist", [])]
     return ModelRegistry(
         default_model=str(default_model),
@@ -168,45 +172,32 @@ def load_registry(settings: LlmSettings) -> ModelRegistry:
 
 
 class ModelAccess:
-    """The settings that the process reaches its models with, and the registry they name."""
+    """The settings of the models that the process was given."""
 
     def __init__(self) -> None:
         self._settings: LlmSettings | None = None
-        self._registry: ModelRegistry | None = None
 
     def use(self, settings: LlmSettings) -> None:
-        """Take these settings; the registry is read again when it is next needed."""
-        self._settings, self._registry = settings, None
-
-    @property
-    def settings(self) -> LlmSettings:
-        """The settings of the process; an error when it was not given any."""
-        if self._settings is None:
-            msg = "call configure_models before the first use of a model"
-            raise RuntimeError(msg)
-        return self._settings
+        """Take these settings from now on."""
+        self._settings = settings
 
     @property
     def registry(self) -> ModelRegistry:
-        """The registry of the models file of the settings, parsed once."""
-        if self._registry is None:
-            self._registry = load_registry(self.settings)
-        return self._registry
+        """The model profiles of the settings; an error when the process was not given any."""
+        if self._settings is None:
+            msg = "call configure_models before the first use of the model catalog"
+            raise RuntimeError(msg)
+        return load_registry(self._settings)
 
 
 _access = ModelAccess()
 
 
-def use_settings(settings: LlmSettings) -> None:
-    """Reach the models with these settings from now on."""
+def configure_models(settings: LlmSettings) -> None:
+    """Serve the catalog of these settings. Every process does this once, when it starts."""
     _access.use(settings)
 
 
-def llm_settings() -> LlmSettings:
-    """The settings the process was configured with."""
-    return _access.settings
-
-
 def default_registry() -> ModelRegistry:
-    """The registry of the configured models file, parsed once."""
+    """The model profiles of the process, for the catalog that a user picks from."""
     return _access.registry

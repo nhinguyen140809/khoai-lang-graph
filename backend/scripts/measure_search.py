@@ -39,9 +39,6 @@ from khoailanggraph.agents.requirements_engineering.page_grading import (
 )
 from khoailanggraph.llm import (
     ModelClients,
-    configure_models,
-    options_without_reasoning,
-    resolve_model_id,
 )
 from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of
@@ -99,10 +96,9 @@ def ask(topics: list[Topic]) -> list[Answer]:
 
 def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
     model = clients.of_role("corpus_builder")
-    quick = options_without_reasoning(resolve_model_id("corpus_builder"))
 
     def chat(messages: list[BaseMessage]) -> AIMessage:
-        return model.turn(messages, [PageLabels], quick)
+        return model.turn(messages, [PageLabels], model.options_without_reasoning)
 
     limits = get_settings().agents
 
@@ -205,7 +201,6 @@ def main() -> None:
     parser.add_argument("--grade", action="store_true", help="let the model say who speaks")
     options = parser.parse_args()
     settings = get_settings().llm
-    configure_models(settings)
     if options.load:
         answers = json.loads(options.load.read_text(encoding="utf-8"))
     else:
