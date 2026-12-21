@@ -22,7 +22,7 @@ def _set_session_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,
         samesite="lax",
-        secure=get_app_settings().session_cookie_secure,
+        secure=get_app_settings().http.session_cookie_secure,
         path="/",
     )
 

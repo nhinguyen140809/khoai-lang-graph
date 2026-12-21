@@ -71,7 +71,7 @@ from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
-from khoailanggraph.settings import get_settings
+from khoailanggraph.settings import RunExecution, get_settings
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -126,8 +126,8 @@ def _error_code(value: object) -> ErrorCode:
 class RunExecutor:
     """Where the jobs of the runs execute: on a thread of the process, or inline."""
 
-    def __init__(self, mode: str) -> None:
-        self.inline = mode == "inline"  # noqa: PLR2004 - older than the rule
+    def __init__(self, mode: RunExecution) -> None:
+        self.inline = mode == RunExecution.INLINE
         self._threads: list[threading.Thread] = []
 
     async def submit(self, job: Callable[[], None]) -> None:
@@ -203,7 +203,7 @@ class UsageGate:
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.notes = NoteStream()
         walker = self.walker
-        limit_seconds = get_settings().node_timeout_seconds
+        limit_seconds = get_settings().runs.node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = f"The step took longer than {limit_seconds:g} seconds."
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
@@ -295,9 +295,9 @@ class RunWalker:
 
     def _load_budget(self) -> None:
         user = self.session.get(UserRow, self.run.started_by)
-        settings = get_settings()
+        default_budget = get_settings().runs.default_monthly_budget_usd
         budget = user.monthly_budget_usd if user is not None else None
-        self.month_budget = budget if budget is not None else settings.default_monthly_budget_usd
+        self.month_budget = budget if budget is not None else default_budget
         start, end = run_usage_totals.month_bounds()
         others = self.session.scalars(
             run_usage_totals.runs_of_user_in(self.run.started_by, start, end).where(
@@ -714,7 +714,7 @@ class RunWalker:
                 self.commit()
             pool = ThreadPoolExecutor(max_workers=1)
             future = pool.submit(call, *args)
-            limit = get_settings().tool_timeout_seconds
+            limit = get_settings().runs.tool_timeout_seconds
             try:
                 return future.result(timeout=limit)
             except FutureTimeout:

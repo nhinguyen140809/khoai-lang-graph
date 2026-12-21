@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.engine import Dialect
 
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.settings import DatabaseSettings
 
 NAMING_CONVENTIONS = {
     "ix": "ix_%(column_0_label)s",
@@ -67,7 +67,7 @@ class Base(DeclarativeBase):
     metadata = MetaData(naming_convention=NAMING_CONVENTIONS)
 
 
-def async_database_url(settings: Settings) -> str:
+def async_database_url(settings: DatabaseSettings) -> str:
     """The URL rows travel over for the API layer (async drivers only).
 
     A plain `sqlite:///` DATABASE_URL becomes `sqlite+aiosqlite:///` here, so
@@ -96,7 +96,7 @@ async def ensure_schema(engine: AsyncEngine) -> None:
         await conn.run_sync(Base.metadata.create_all)
 
 
-def sync_database_url(settings: Settings) -> str:
+def sync_database_url(settings: DatabaseSettings) -> str:
     """The same database through the sync driver (workflow worker threads)."""
     url = settings.database_url
     if url.startswith("sqlite+aiosqlite:///"):
@@ -108,7 +108,7 @@ def sync_database_url(settings: Settings) -> str:
     return url
 
 
-def make_async_engine(settings: Settings) -> AsyncEngine:
+def make_async_engine(settings: DatabaseSettings) -> AsyncEngine:
     """The process-wide async engine; SQLite runs in WAL for mixed access. A connection is tried
     before it is lent: one whose request was cancelled in the middle of a query can be dead."""
     engine = create_async_engine(async_database_url(settings), echo=False, pool_pre_ping=True)
@@ -130,7 +130,7 @@ def make_session_factory(engine: AsyncEngine) -> async_sessionmaker[AsyncSession
     return async_sessionmaker(engine, expire_on_commit=False)
 
 
-def make_sync_engine(settings: Settings) -> Engine:
+def make_sync_engine(settings: DatabaseSettings) -> Engine:
     """A sync engine on the same database, for the runner thread."""
     engine = create_engine(sync_database_url(settings), echo=False)
     if settings.database_url.startswith("sqlite"):

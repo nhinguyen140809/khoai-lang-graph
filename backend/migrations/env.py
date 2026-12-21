@@ -27,7 +27,7 @@ def _database_url() -> str:
     """The sync database URL of this environment (SQLite in dev)."""
     from khoailanggraph.platform.db import sync_database_url
 
-    return sync_database_url(get_settings())
+    return sync_database_url(get_settings().database)
 
 
 def run_migrations_offline() -> None:

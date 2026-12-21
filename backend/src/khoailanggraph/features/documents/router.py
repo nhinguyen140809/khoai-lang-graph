@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Form, Query, Request, UploadFile
@@ -16,6 +16,9 @@ from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
+
+if TYPE_CHECKING:
+    from khoailanggraph.settings import StorageSettings
 
 router = APIRouter()
 
@@ -38,7 +41,7 @@ async def upload_document(
     `Location` header on the created document.
     """
     await get_project_row(db, project_id, UUID(str(user.id)))
-    settings = request.app.state.settings
+    settings: StorageSettings = request.app.state.settings.storage
     limit = settings.max_upload_mb * 1024 * 1024
     payload = await file.read(limit + 1)
     if len(payload) > limit:

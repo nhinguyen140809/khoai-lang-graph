@@ -18,7 +18,7 @@ def sync_engine_of(app: FastAPI) -> Any:  # noqa: ANN401 - older than the rule
     """The worker engine on app.state, created on first use when missing."""
     engine = getattr(app.state, "sync_engine", None)
     if engine is None:
-        engine = make_sync_engine(app.state.settings)
+        engine = make_sync_engine(app.state.settings.database)
         app.state.sync_engine = engine
     return engine
 
@@ -27,7 +27,7 @@ def executor_of(app: FastAPI) -> RunExecutor:
     """The executor on app.state, created on first use when missing."""
     executor = getattr(app.state, "executor", None)
     if executor is None:
-        executor = RunExecutor(app.state.settings.run_execution)
+        executor = RunExecutor(app.state.settings.runs.run_execution)
         app.state.executor = executor
     return cast("RunExecutor", executor)
 

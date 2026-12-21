@@ -13,10 +13,10 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.errors import BLANK_PROBLEM_TYPE, problem_body
 from khoailanggraph.main import create_app
-from khoailanggraph.settings import Settings
 from khoailanggraph.shared.types import errors
 from khoailanggraph.shared.types.errors import ERRORS, AppError, ErrorCode, Layer
 from support.params import as_params
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -140,8 +140,7 @@ def test_the_type_of_an_error_is_the_base_followed_by_the_code(
 
 async def test_an_error_nobody_caught_is_an_internal_error_with_no_detail() -> None:
     app = create_app(
-        Settings(
-            app_env="test",
+        make_settings(
             database_url="sqlite+aiosqlite:///:memory:",
             problem_type_base_url="https://docs.example/problems/",
         )

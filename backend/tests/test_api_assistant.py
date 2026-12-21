@@ -37,9 +37,10 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import Settings
+from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
 from support.fake_data import DemoData
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
@@ -88,17 +89,14 @@ class AssistantData(DemoData):
 @pytest.fixture
 async def app() -> AsyncIterator[FastAPI]:
     TEST_DB.unlink(missing_ok=True)
-    settings = Settings(
-        app_env="test",
+    settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{TEST_DB}",
-        log_level="WARNING",
-        log_format="json",
     )
     application = create_app(settings)
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     await ensure_schema(engine)
     application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings)
+    application.state.sync_engine = make_sync_engine(settings.database)
     try:
         yield application
     finally:
@@ -607,7 +605,7 @@ async def test_the_request_ends_while_the_assistant_works_and_the_run_follows_it
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    app.state.executor = RunExecutor("background")
+    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
     OPEN.clear()
     try:
         with _assistant(kind="general", text="You can read the interviews first."):
@@ -638,7 +636,7 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    app.state.executor = RunExecutor("background")
+    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
     OPEN.clear()
     try:
         with _assistant(kind="general", text="You can read the interviews first."):
@@ -671,7 +669,7 @@ async def test_a_call_shows_in_the_run_before_the_answer_is_there(
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
-    app.state.executor = RunExecutor("background")
+    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
     answer = {"kind": "general", "text": "REQ-003 shows the review round."}
     with _assistant(**answer):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
@@ -704,7 +702,7 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
-    app.state.executor = RunExecutor("background")
+    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
     with _assistant(kind="general", text="REQ-003 shows the review round, and so on."):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
         reset_model_cache()

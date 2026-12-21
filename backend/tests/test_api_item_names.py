@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from khoailanggraph.main import create_app
-from khoailanggraph.settings import Settings
+from support.settings import make_settings
 
 # A schema whose content holds the title of the item, through the title field of its kind.
 TITLE_SOURCES = ("title", "content")
@@ -18,7 +18,7 @@ NOT_ITEM_KEYS = {"QuestionAnswer.choice_keys"}
 
 
 def _schemas() -> dict[str, Any]:
-    app = create_app(Settings(app_env="test", database_url="sqlite+aiosqlite:///:memory:"))
+    app = create_app(make_settings(database_url="sqlite+aiosqlite:///:memory:"))
     return dict(app.openapi()["components"]["schemas"])
 
 

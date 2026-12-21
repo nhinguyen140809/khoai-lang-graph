@@ -16,8 +16,9 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import Settings, get_settings
+from khoailanggraph.settings import get_settings
 from support.hermetic import install_fake_provider
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Iterator
@@ -53,11 +54,8 @@ def fresh_models() -> Iterator[None]:
 def app() -> FastAPI:
     """An app per test with a throwaway SQLite database and console logs."""
     return create_app(
-        Settings(
-            app_env="test",
+        make_settings(
             database_url="sqlite+aiosqlite:///:memory:",
-            log_level="WARNING",
-            log_format="json",
             run_execution="inline",
             default_review_checkpoints=[],
         )
@@ -79,17 +77,14 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def file_app(tmp_path: Path) -> AsyncIterator[FastAPI]:
     """An app on a database file, so the runs of the executor (sync engine) and the requests
     (async engine) see the same rows."""
-    settings = Settings(
-        app_env="test",
+    settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'test.db'}",
-        log_level="WARNING",
-        log_format="json",
     )
     application = create_app(settings)
-    engine = make_async_engine(settings)
+    engine = make_async_engine(settings.database)
     await ensure_schema(engine)
     application.state.session_factory = make_session_factory(engine)
-    application.state.sync_engine = make_sync_engine(settings)
+    application.state.sync_engine = make_sync_engine(settings.database)
     try:
         yield application
     finally:

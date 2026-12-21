@@ -113,7 +113,7 @@ class ModelRegistry(BaseModel):
 
 def load_registry(file: Path | None = None) -> ModelRegistry:
     """Parse a models.yaml file; a missing file keeps the built-in defaults."""
-    path = file if file is not None else get_settings().models_config_file
+    path = file if file is not None else get_settings().llm.models_config_file
     if not path.exists():
         return ModelRegistry()
     raw: dict[str, Any] = safe_load(path.read_text(encoding="utf-8")) or {}

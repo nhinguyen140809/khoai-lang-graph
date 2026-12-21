@@ -26,6 +26,8 @@ from khoailanggraph.shared.types.media_types import MediaType
 if TYPE_CHECKING:
     from fastapi import Request
 
+    from khoailanggraph.settings import HttpSettings
+
 # The `type` of a problem that has no page of its own: its code tells it apart (RFC 9457).
 BLANK_PROBLEM_TYPE = "about:blank"
 
@@ -55,7 +57,8 @@ def problem_body(error: AppError, base_url: str | None = None) -> dict[str, Any]
 
 def problem_response(error: AppError, request: Request) -> JSONResponse:
     """Render an error as a Problem Details response."""
-    base_url = request.app.state.settings.problem_type_base_url
+    http: HttpSettings = request.app.state.settings.http
+    base_url = http.problem_type_base_url
     status = ERRORS[error.code].http_status
     if status is None:
         msg = f"{error.code} is not an error of the HTTP layer"
