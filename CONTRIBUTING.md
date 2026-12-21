@@ -215,6 +215,8 @@ Research work follows the same PR process, with extra rules for reproducibility.
 5. Record results in the experiment `README.md`: **Hypothesis -> Setup -> Results -> Conclusion -> Next steps**, including the git SHA and trace/experiment links.
 6. Open a PR; a teammate reviews the method and conclusions (not just the code).
 
+The harness of these steps is not built yet. To measure a change of the agents, such as a prompt, a tool or a limit, use the [evaluation](research/evals/README.md#try-a-change), which is.
+
 **Rules**
 
 - **Reuse product code.** Import graphs from `khoailanggraph.agents`; add variants via config/parameters, don't fork code into `research/`.

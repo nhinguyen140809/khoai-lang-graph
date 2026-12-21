@@ -2,12 +2,13 @@ name: Backend CI
 
 # Runs on every pull request so that the required check "Backend CI result" always reports. A pull
 # request that changes neither backend/ nor the docs it reads (docs/faces, docs/schemas,
-# docs/workflow) skips the checks, and a skipped job counts as passed.
+# docs/workflow) skips the checks, and a skipped job counts as passed. A change of research/evals/
+# runs only the job "Checks".
 on:
   pull_request:
   push:
     branches: [main]
-    paths: ['backend/**', 'docs/faces/**', 'docs/schemas/**', 'docs/workflow/**', '.github/actions/**', '.github/workflows/backend-ci.yml']
+    paths: ['backend/**', 'docs/faces/**', 'docs/schemas/**', 'docs/workflow/**', 'research/evals/**', '.github/actions/**', '.github/workflows/backend-ci.yml']
   workflow_dispatch:
 
 concurrency:
@@ -31,6 +32,7 @@ jobs:
       pull-requests: read
     outputs:
       backend: ${{ steps.diff.outputs.changed }}
+      evals: ${{ steps.evals.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,11 +41,15 @@ jobs:
         uses: ./.github/actions/changed-files
         with:
           pattern: '^(backend/|docs/faces/|docs/schemas/|docs/workflow/|\.github/actions/|\.github/workflows/backend-ci\.yml$)'
+      - id: evals
+        uses: ./.github/actions/changed-files
+        with:
+          pattern: '^research/evals/'
 
   check:
     name: Checks
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.evals == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
@@ -71,6 +77,15 @@ jobs:
       - run: uv run pytest -v -n auto -o faulthandler_timeout=120 --durations=15
         env:
           PYTHONUNBUFFERED: '1'
+      # The evaluation drives the backend, so a change of either can break it. Its tests use the
+      # scripted model.
+      - name: Evaluation
+        working-directory: research/evals
+        run: |
+          uv run --project ../../backend ruff check .
+          uv run --project ../../backend ruff format --check .
+          uv run --project ../../backend mypy --config-file ../../backend/pyproject.toml khoailanggraph_evals
+          uv run --project ../../backend python -m pytest -c ../../backend/pyproject.toml --rootdir . tests
 
   # The same tests on PostgreSQL, the database of a deployment: the migrations, and each test on a
   # database of its own that the migrations made.

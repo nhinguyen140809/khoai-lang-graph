@@ -1,0 +1,35 @@
+id: bakery-interview-again
+title: Bakery preorders
+sets: [rework]
+purpose: >-
+  The user answers questions before the plan and sends the analysis back to the interviews once. The
+  answers have to reach the specification and the interviews have to stop again.
+idea: >-
+  My bakery throws away bread in the evening and runs out of cakes at noon. I want customers to order
+  before they come.
+decisions:
+  - checkpoint: checkpoint_plan
+    visit: 1
+    answers:
+      - question: '.'
+        text: >-
+          One shop, about 300 customers a day. Orders are placed until 18:00 of the day before and are
+          paid in the shop.
+  - checkpoint: checkpoint_analysis
+    visit: 1
+    option: reject_reinterview
+    feedback: Ask what happens to an order that nobody picks up.
+expect:
+  - name: the deadline for orders is a requirement
+    items: [spec_requirement]
+    matching: ['\b18[:.]?00\b', '\b6(:00)? ?p\.?m', '\b(day|evening) before\b']
+  - name: orders that nobody picks up are a requirement
+    items: [spec_requirement]
+    matching: ['(not|never|un)[ -]?(picked|collected|claimed)', 'no[ -]?show', 'nobody (picks|collects)', '(fail|miss)[^.]*(pick[ -]?up|collect)']
+  - name: the analysis is written again
+    steps: analyst
+    min: 2
+  - name: the interviews end
+    steps: interviewer
+    max: 60
+    issue: 130

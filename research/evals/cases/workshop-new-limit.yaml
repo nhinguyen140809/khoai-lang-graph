@@ -1,0 +1,31 @@
+id: workshop-new-limit
+title: Workshop tool lending
+sets: [rework]
+purpose: >-
+  The user first gives feedback at a review and later says something else in a message. The later
+  words have to win over the earlier ones.
+idea: >-
+  A neighbourhood workshop lends tools to its members. I want an app where members reserve a tool,
+  pick it up and bring it back.
+decisions:
+  - checkpoint: checkpoint_spec
+    visit: 1
+    option: not_ok
+    feedback: A loan lasts at most 7 days. Add this as a requirement.
+messages:
+  - Change the longest loan from 7 days to 14 days, in the specification and in the backlog.
+expect:
+  - name: the feedback leads to a new specification
+    steps: requirement_engineer
+    run: 1
+    min: 2
+  - name: the new limit is a requirement
+    items: [spec_requirement]
+    matching: ['\b(14|fourteen)[ -]days?\b', '\b(two|2)[ -]weeks?\b']
+    issue: 136
+  - name: the old limit is gone
+    items: [spec_requirement, backlog_item]
+    matching: ['\b(7|seven)[ -]days?\b', '\b(one|1)[ -]week\b']
+    min: 0
+    max: 0
+    issue: 136

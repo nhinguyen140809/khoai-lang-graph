@@ -8,13 +8,13 @@ repos:
         language: system
         entry: uv run --project backend --frozen ruff format
         types: [python]
-        files: ^backend/
+        files: ^(backend|research/evals)/
       - id: ruff-fix
         name: Fix Python lint that Ruff fixes on its own
         language: system
         entry: uv run --project backend --frozen ruff check --fix --exit-non-zero-on-fix
         types: [python]
-        files: ^backend/
+        files: ^(backend|research/evals)/
       - id: prettier
         name: Format the web app (Prettier)
         language: system

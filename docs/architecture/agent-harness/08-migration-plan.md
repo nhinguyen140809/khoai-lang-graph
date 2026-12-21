@@ -145,9 +145,9 @@ Thiết kế chi tiết ở [evaluation loop](06-evaluation-loop.md) mục 6.
 
 | PR | Nội dung | Xong khi |
 |---|---|---|
-| 2.1 runner của eval | `research/` ở gốc repo, bản tối thiểu: runner chạy `RunWalker` trên SQLite tạm mỗi run, review policy `default` và `scripted`, ghi `runs.jsonl` và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật |
-| 2.2 task và grader | Task `smoke` và 6 task `dev`; grader code (mục 4.1 và 4.2 của [evaluation loop](06-evaluation-loop.md)); bảng kết quả markdown | Bảng có trung bình và độ lệch chuẩn qua 3 trial |
-| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/experiments/<ngày>-baseline/` |
+| 2.1 runner của eval | `research/evals/`: mỗi run là một process mở ứng dụng trên SQLite riêng và gọi API, trả lời review theo case, ghi kết quả và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật. Đã làm |
+| 2.2 task và grader | 2 case `smoke`, 6 case `dev`, 4 case `rework`; grader code (mục 6 của [evaluation loop](06-evaluation-loop.md) ghi phần chưa có); bảng kết quả markdown và lệnh `compare` | Bảng có trung bình và độ lệch chuẩn qua 3 trial. Đã làm |
+| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/evals/experiments/<ngày>-baseline/`. Đã chạy ngày 2026-12-21: 10 case, mỗi case 3 lần |
 
 ## 6. Giai đoạn 3: model gateway
 
@@ -280,6 +280,7 @@ Trong cùng giai đoạn này, id trở thành `NewType` ở chữ ký của ser
 | #132 ghi và đọc comment | bất kỳ sau 0 | CM.1, CM.2, CM.3 (mục 7A) |
 | #133 agent xử lý comment | sau 4 | CM.4, CM.5 (mục 7A) |
 | #134 yêu cầu của người dùng được ghi là requested | sau 4 | dùng `Directive` với `source` và `origin` của item; chờ chốt câu hỏi mở của issue |
+| Điều ghi rõ trong ý tưởng bị mất (chưa có issue) | cùng PR với #134 | Requirement được phép lấy ý tưởng làm nguồn, với trích dẫn từ ý tưởng; không cần persona xác nhận. Khi persona phản đối, hệ thống ghi một conflict. Đo bằng các kỳ vọng của case trong `research/evals/` |
 | #136 feedback cũ được dùng thay cho chỉ thị mới | 4 | 4.1 |
 | #137 assistant đọc nội dung artifact | 5 | 5.3 |
 | #139 persona cũ sau review | 4 | 4.2 |

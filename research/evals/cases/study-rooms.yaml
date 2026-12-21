@@ -1,0 +1,17 @@
+id: study-rooms
+title: Study room booking
+sets: [smoke]
+purpose: A short idea with two clear limits; the cheapest case that walks the whole workflow.
+idea: >-
+  I want a web app where students of one university library book study rooms. A booking lasts at most
+  two hours, and a room that nobody enters within 15 minutes is released for others.
+expect:
+  - name: the limit of two hours is a requirement
+    items: [spec_requirement]
+    matching: ['\b(two|2)[ -]hours?\b', '\b120[ -]minutes?\b']
+  - name: the release of an unused room is a requirement
+    items: [spec_requirement]
+    matching: ['\b(15|fifteen)[ -]minutes?\b']
+  - name: a student is interviewed
+    items: [persona]
+    matching: ['\bstudent']

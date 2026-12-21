@@ -1,0 +1,28 @@
+# When `compare` calls a change better or worse. A difference has to be larger than the noise and
+# larger than the value below.
+
+# The noise is measured: the standard error of the difference, from the repeats of the same case. A
+# difference must exceed this many standard errors.
+noise_factor:
+  target: 2
+  others: 3
+
+# The smallest change that matters. A ratio is from 0 to 1: 0.05 is five percentage points.
+min_change:
+  succeeded: 0.05
+  expectations_met: 0.05
+  personas_grounded: 0.05
+  requirements_sourced: 0.05
+  needs_quoted: 0.05
+  requirements_in_backlog: 0.05
+  repeated_questions: 0.03
+  answer_problems: 1
+  failed_model_calls: 0.02
+  failed_tool_calls: 0.05
+
+# How much more of a resource a change may use, as a ratio of the baseline: 0.2 is 20% more.
+allowed_increase:
+  cost_usd: 0.2
+  duration_s: 0.3
+  input_tokens: 0.3
+  output_tokens: 0.3

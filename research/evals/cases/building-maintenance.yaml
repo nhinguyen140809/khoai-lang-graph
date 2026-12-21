@@ -1,0 +1,25 @@
+id: building-maintenance
+title: Apartment maintenance requests
+sets: [dev]
+purpose: Several groups with opposite interests, and a rule about privacy that must survive to the specification.
+idea: >-
+  I manage three apartment buildings with 210 flats. Residents report broken things by phone and I
+  lose track of them. I want an app where residents report a problem with photos, I assign it to a
+  contractor, and everyone sees the status. Contractors must not see the phone number of a resident.
+  Urgent problems such as a water leak have to reach me within five minutes, also at night.
+expect:
+  - name: the phone number stays hidden from contractors
+    items: [spec_requirement]
+    matching: ['contractor[^.]*\bphone', '\bphone[^.]*contractor', 'contractor[^.]*contact (details|information)']
+  - name: the alarm within five minutes is a requirement
+    items: [spec_requirement]
+    matching: ['\b(five|5)[ -]minutes?\b']
+  - name: photos are a requirement
+    items: [spec_requirement]
+    matching: ['\bphoto', '\bimages?\b', '\bpictures?\b']
+  - name: a resident is interviewed
+    items: [persona]
+    matching: ['\bresident', '\btenant']
+  - name: a contractor is interviewed
+    items: [persona]
+    matching: ['contractor', 'plumber', 'electrician', 'technician']

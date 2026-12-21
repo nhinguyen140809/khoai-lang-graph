@@ -71,6 +71,7 @@ Built:
 - [x] Upload of documents and export as Markdown, CSV or JSON
 - [x] Docker Compose development stack, on PostgreSQL
 - [x] CI for the backend and the web app
+- [x] Evaluation harness that measures each change of the agents (`research/evals/`)
 
 Planned, not built yet:
 
@@ -79,7 +80,7 @@ Planned, not built yet:
 - [ ] More model providers, and model overrides through environment variables
 - [ ] Production deployment
 - [ ] Task runner, git hooks, releases and automated dependency updates
-- [ ] Evaluation harness for the research track (`research/`)
+- [ ] Comparison of methods for the research track (`research/`)
 
 ## Architecture
 
@@ -151,6 +152,8 @@ With [`just`](https://just.systems) installed (`brew install just`), from the ro
 | `just up` | Everything in containers: the database, the API, the worker and the web app |
 | `just backend` | The API alone on port 8000 |
 | `just web` | The web app alone on port 3000, which sends `/api` to port 8000 |
+
+`just eval` measures the workflow on written cases; its commands are in the [README of the evaluation](research/evals/README.md).
 
 The API starts with no variable set, on a SQLite file. A run or an answer of the assistant needs the key of the model provider in `backend/.env`.
 

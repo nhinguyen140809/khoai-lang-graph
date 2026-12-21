@@ -209,6 +209,7 @@ Bảng dưới đây nối từng issue đang mở với thành phần harness g
 | #130 | Vòng về phỏng vấn thiếu giới hạn, phỏng vấn lại mọi người | Control, context | Giới hạn trong definition (`../definition-driven-graph.md`); task brief nêu persona cần hỏi |
 | #131 | Persistence tự viết | State | Dùng checkpointer của LangGraph cho state điều khiển, và commit idempotent cho kết quả của bước (`07-target-architecture.md` mục 6) |
 | #134 | Yêu cầu của người dùng không được ghi là yêu cầu | Tool, context | Write tool có `origin`; task brief mang yêu cầu |
+| Chưa có issue, cùng nguyên nhân với #134 | Điều ghi rõ trong ý tưởng bị mất trước bản specification: analyst và requirement engineer chỉ nhận lời của persona làm nguồn, nên con số mà persona không nhắc lại bị coi là chưa xác nhận | Domain rule, context | Ý tưởng là một input của người dùng và là nguồn hợp lệ của requirement, như yêu cầu ở #134: ghi `origin`, không ghi thành lời của stakeholder ([migration plan](08-migration-plan.md) mục 12) |
 | #135 | Message không thêm được persona | Workflow routing | Ngoài phạm vi harness; cần node hoặc tool riêng |
 | #136 | Feedback cũ được dùng thay cho chỉ thị mới | Context | Task brief có thứ tự ưu tiên rõ (`04-context-design.md` mục 3) |
 | #137 | Assistant không đọc được nội dung artifact | Tool | `entries_read_artifact` dùng chung (`03-tools-design.md`) |
