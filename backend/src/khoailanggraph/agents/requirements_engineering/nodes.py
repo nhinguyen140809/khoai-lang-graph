@@ -224,7 +224,7 @@ def _ask_before_writing(
     if not _may_ask(state, asks.ask_node):
         return AskRound({}, waits=False)
     asked: Any = _invoke(asks.role, context, asks.schema, {**inputs, "task": asks.task})
-    _tell_user(context.artifact_sink, asked)
+    _tell_user(context, asked)
     if not asked.questions:
         nothing = review.unasked_outcome(asks.ask_node)
         return AskRound({"checkpoint_outcomes": [nothing]}, waits=False)
@@ -287,10 +287,10 @@ def _instruction(*parts: str) -> str:
     return "\n\n".join(dict.fromkeys(part for part in parts if part))
 
 
-def _tell_user(sink: ArtifactSink, output: Any) -> None:  # noqa: ANN401 - older than the rule
+def _tell_user(context: RunContext, output: Any) -> None:  # noqa: ANN401 - older than the rule
     """What the node tells the user: its notes while it worked, then its report as a message."""
-    sink.add_notes([note.model_dump() for note in output.notes])
-    sink.add_report(output.report)
+    context.artifact_sink.add_notes(output.first_notes(context.limits.max_notes_per_answer))
+    context.artifact_sink.add_report(output.report)
 
 
 def _directive_sink(context: RunContext) -> DirectiveSink:
@@ -794,7 +794,7 @@ def planner_node(
         content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
         summary=plan.summary,
     )
-    _tell_user(sink, plan)
+    _tell_user(context, plan)
     # Nothing waits to be asked any more: a later planning round must not ask what is settled.
     return {
         **asked.update,
@@ -1023,7 +1023,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
             ref=source.ref,
         )
         sources.append(dict(item))
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {
         "research_corpus": dict(corpus),
         "current_stage": "research",
@@ -1193,7 +1193,7 @@ def stakeholder_miner_node(
                 ),
             )
             observations.append(dict(item))
-        sink.add_notes([note.model_dump() for note in draft.notes])
+        sink.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
         readings.append((str(record["content"].get("title", "")), draft.report))
     if not observations:
         ref_number = _salvage_observations(
@@ -1398,7 +1398,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915, PLR0914 - older tha
                 target_id=known_observations[key]["item_id"],
                 link_type="grounded_in",
             )
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     if not personas:
         msg = "every persona cited unknown observations; nothing grounded to write"
         raise ValueError(msg)
@@ -2338,7 +2338,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         for issue in analysis.conflicts
         if issue.status == "open" and not issue.proposed_resolutions  # noqa: PLR2004 - older than the rule
     ]
-    _tell_user(sink, analysis)
+    _tell_user(context, analysis)
     return {
         **refs,
         "response_analyst_status": "needs_interviews" if unresolved else "ok",
@@ -2801,7 +2801,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         _link_each(sink, str(item["item_id"]), "depends_on", placeholder, spec_draft.depends_on)
 
     _close_resolved(sink, analysis_items, draft.resolutions)
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {
         "requirement_specification": written,
         "current_stage": "specification",
@@ -2915,7 +2915,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     for draft_item, item in zip(draft.items, written, strict=True):
         _link_each(sink, str(item["item_id"]), "depends_on", placeholder, draft_item.depends_on)
 
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {"product_backlog": written, "current_stage": "backlog"}
 
 
@@ -3155,7 +3155,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than 
         updates["current_stage"] = "done"
     else:
         updates["current_stage"] = "validation"
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {**updates, "response_validator_status": final_status}
 
 
@@ -3273,7 +3273,7 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
         and "ask_message" in run_config.review_checkpoints  # noqa: PLR2004 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
-        _tell_user(sink, directive)
+        _tell_user(context, directive)
         briefs = {
             **state.get("review_briefs", {}),
             "ask_message": {
@@ -3298,7 +3298,7 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
             if entry["key"] in set(directive.about)
         ],
     )
-    _tell_user(context.artifact_sink, directive)
+    _tell_user(context, directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},

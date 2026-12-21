@@ -152,11 +152,11 @@ class UsageGate:
     def __init__(self, walker: RunWalker) -> None:
         self.walker = walker
         # Reads the notes of the answer that the model writes now; each call starts a new one.
-        self.notes = NoteStream()
+        self.notes = NoteStream(walker.settings.agents.max_notes_per_answer)
 
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
-        self.notes = NoteStream()
         walker = self.walker
+        self.notes = NoteStream(walker.settings.agents.max_notes_per_answer)
         limit_seconds = walker.settings.runs.step_timeout.total_seconds()
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)

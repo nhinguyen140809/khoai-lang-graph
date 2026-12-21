@@ -12,9 +12,14 @@ from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the
 
 
 def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> DocumentUploads:
-    """The uploads into the directory and up to the size of the settings."""
+    """The uploads into the directory and up to the limits of the settings."""
     storage = settings.storage
-    return DocumentUploads(db, FileStore(storage.documents_dir), storage.max_upload_size)
+    return DocumentUploads(
+        db,
+        FileStore(storage.documents_dir),
+        max_size=storage.max_upload_size,
+        max_chars=storage.max_document_chars,
+    )
 
 
 Uploads = Annotated[DocumentUploads, Depends(document_uploads)]

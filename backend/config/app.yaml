@@ -8,6 +8,12 @@
 # The comment beside a value names the environment variable that overrides it. A key that is missing
 # or not known stops the start of the application.
 
+http:
+  idempotency:
+    # A POST sent again with the same `Idempotency-Key` within this time gets the first response
+    # and does no work.
+    key_lifetime: 24h  # IDEMPOTENCY_KEY_LIFETIME
+
 auth:
   min_password_length: 8  # MIN_PASSWORD_LENGTH
   session:
@@ -116,6 +122,8 @@ decisions:
 storage:
   # The web app checks the same limit before it sends a file (sourceMaxBytes in frontend/).
   max_upload_size: 10MB  # MAX_UPLOAD_SIZE
+  # The text kept of an uploaded document, which the agents quote from; the rest is cut.
+  max_document_chars: 20000  # MAX_DOCUMENT_CHARS
 
 runs:
   # Used when the request, the project and the user set nothing.
@@ -140,6 +148,9 @@ runs:
 
 # How far the agents of a run go on their own, and how much they read and write.
 agents:
+  # The short notes to the user that are taken from one answer: the first ones. The model is asked
+  # for one to five, whatever this number is.
+  max_notes_per_answer: 5  # MAX_NOTES_PER_ANSWER
   # The search for documents.
   corpus_search:
     # In one round the agent may ask for more than one search; the search ends at either limit.

@@ -13,6 +13,8 @@ from khoailanggraph.settings.env import EnvSettings
 class AgentSettings(EnvSettings):
     """The limits of the agents of a run."""
 
+    # The short notes to the user that are taken from one answer of a model: the first ones.
+    max_notes_per_answer: Annotated[PositiveInt, InFile("agents.max_notes_per_answer")]
     # The search for documents: how often the agent may call its tool, and what it is shown of
     # the pages that one search found. All of them are kept.
     corpus_search_max_rounds: Annotated[PositiveInt, InFile("agents.corpus_search.max_rounds")]

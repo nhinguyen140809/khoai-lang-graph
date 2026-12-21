@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from typing import Annotated
+
+from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import EnvSettings
+from khoailanggraph.shared.types.duration import Duration
 
 
 class HttpSettings(EnvSettings):
@@ -18,3 +22,5 @@ class HttpSettings(EnvSettings):
     # by its code. Unset, every error answer has the type `about:blank` and is told apart by its
     # `code` only.
     problem_type_base_url: str | None = None
+    # How long a repeated request with the same `Idempotency-Key` gets the first response back.
+    idempotency_key_lifetime: Annotated[Duration, InFile("http.idempotency.key_lifetime")]

@@ -50,7 +50,7 @@ from khoailanggraph.features.projects.models import ProjectKeyCounterRow
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync
-from khoailanggraph.llm.note_stream import MAX_NOTES_PER_ANSWER, fit_note
+from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
@@ -196,7 +196,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
 
     def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
         """The notes of the running step: kept with the step, and one `step_note` event for each
-        as it is written. At most five, each shortened to 160 characters; an empty note is left
+        as it is written. Each is shortened to the length of a note; an empty note is left
         out. A note of kind `tool` also names the tool whose use it tells of."""
         if self.run_id is None or self.step_id is None or not notes:
             return
@@ -206,7 +206,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         kept = read_list(step.notes_json)
         # A note that was sent while the model wrote it comes again with the finished answer.
         known = {(entry["kind"], entry["text"]) for entry in kept}
-        for note in notes[:MAX_NOTES_PER_ANSWER]:
+        for note in notes:
             fields = step_note_fields(note)
             if fields is None or (fields["kind"], fields["text"]) in known:
                 continue

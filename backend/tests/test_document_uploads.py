@@ -35,7 +35,7 @@ class _FakeFile:
 
 async def test_a_file_over_the_limit_is_refused_without_reading_all_of_it(tmp_path: Path) -> None:
     uploads = DocumentUploads(
-        cast("AsyncSession", None), FileStore(tmp_path), max_size=ByteSize(MEGABYTE)
+        cast("AsyncSession", None), FileStore(tmp_path), max_size=ByteSize(MEGABYTE), max_chars=100
     )
     file = _FakeFile(5 * MEGABYTE)
 

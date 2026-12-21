@@ -18,8 +18,7 @@ _NOTES_KEY = re.compile(r'"notes"\s*:\s*\[')
 _SEARCH_LIMIT = 2000
 
 
-# The notes that one answer may carry, and the longest note, after which a note is shortened.
-MAX_NOTES_PER_ANSWER = 5
+# The longest note, after which a note is shortened.
 NOTE_LENGTH = 160
 
 
@@ -31,7 +30,7 @@ def fit_note(text: str) -> str:
 class NoteStream:
     """Collects the pieces of one answer and returns its notes as they become complete."""
 
-    def __init__(self, max_notes: int = MAX_NOTES_PER_ANSWER) -> None:
+    def __init__(self, max_notes: int) -> None:
         self._max_notes = max_notes
         self._text = ""
         self._scan_from: int | None = None
