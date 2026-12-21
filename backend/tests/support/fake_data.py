@@ -104,7 +104,7 @@ def _observation_lines(user: str) -> list[dict[str, Any]]:
     return found
 
 
-def _corpus(system: str, user: str, call_number: int) -> dict[str, Any]:
+def corpus_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The curated corpus (CorpusBuilderOutput): member uploads first, then
     the web documents that carry stakeholder voices, texts verbatim."""
     relevance = (
@@ -430,7 +430,7 @@ def _persona_questions(system: str, user: str, call_number: int) -> dict[str, An
     }
 
 
-def _plain(system: str, user: str, call_number: int) -> dict[str, Any]:
+def plan_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The plan of the mentor platform (PlannerOutput)."""
     return {
         "objectives": [
@@ -487,8 +487,10 @@ def _plain(system: str, user: str, call_number: int) -> dict[str, Any]:
         "opening_questions": [
             "Walk me through the last time you looked for a mentor or career advice.",
             "Tell me about the last time a student asked you for help.",
-            "How does a new service that students use under the university's name get "
-            "approved today?",
+            (
+                "How does a new service that students use under the university's name get "
+                "approved today?"
+            ),
         ],
         "information_gaps": [
             "How students judge mentor quality before contacting them",
@@ -513,10 +515,14 @@ def _plain(system: str, user: str, call_number: int) -> dict[str, Any]:
             },
         ],
         "strategies": [
-            "Interview each stakeholder persona separately, starting from "
-            "their goals, then constraints, then risks; probe for examples.",
-            "Ask for concrete examples and numbers; follow up on vague terms "
-            "like 'simple', 'safe' or 'fast'; surface disagreements.",
+            (
+                "Interview each stakeholder persona separately, starting from "
+                "their goals, then constraints, then risks; probe for examples."
+            ),
+            (
+                "Ask for concrete examples and numbers; follow up on vague terms "
+                "like 'simple', 'safe' or 'fast'; surface disagreements."
+            ),
         ],
         "stopping_conditions": [
             "All plan topics covered for the persona",
@@ -546,7 +552,7 @@ def _scores(user: str, base: dict[str, int], reasons: dict[str, str]) -> list[di
     ]
 
 
-def _personas(system: str, user: str, call_number: int) -> dict[str, Any]:
+def personas_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
     """The three evidence-grounded personas (GeneratorOutputV2).
 
     The observations arrive in the prompt sorted by key. The standard corpus
@@ -802,54 +808,76 @@ _INTERVIEWS: dict[str, list[tuple[str, str]]] = {
     "Student": [
         (
             "Walk me through the last time you looked for a mentor or career advice.",
-            "Last month I needed help with internship applications. I scrolled LinkedIn for an "
-            "hour and messaged four engineers. Only one answered, three weeks later.",
+            (
+                "Last month I needed help with internship applications. I scrolled LinkedIn for an "
+                "hour and messaged four engineers. Only one answered, three weeks later."
+            ),
         ),
         (
-            "You said only one of the four answered, after three weeks. What did you do in "
-            "the meantime?",
-            "I asked a senior in my club, but she was busy too. In the end I copied a template "
-            "from a forum, and I did not trust it much.",
+            (
+                "You said only one of the four answered, after three weeks. What did you do in "
+                "the meantime?"
+            ),
+            (
+                "I asked a senior in my club, but she was busy too. In the end I copied a template "
+                "from a forum, and I did not trust it much."
+            ),
         ),
         (
             "What would have made you comfortable sending that first message?",
-            "Knowing the person really takes students, and that my question stays between us. I "
-            "do not want my career worries visible to everyone.",
+            (
+                "Knowing the person really takes students, and that my question stays between us. "
+                "I do not want my career worries visible to everyone."
+            ),
         ),
     ],
     "Mentor": [
         (
             "Tell me about the last time a student asked you for help.",
-            "A student emailed me at eleven at night and wanted his resume reviewed by the next "
-            "morning. No context at all. I get two or three of those a month.",
+            (
+                "A student emailed me at eleven at night and wanted his resume reviewed by the "
+                "next morning. No context at all. I get two or three of those a month."
+            ),
         ),
         (
             "You mentioned the late request with no context. What did you do with it?",
-            "I asked which role he was aiming for, and then he never wrote back. That was half "
-            "an hour of my evening for nothing.",
+            (
+                "I asked which role he was aiming for, and then he never wrote back. That was half "
+                "an hour of my evening for nothing."
+            ),
         ),
         (
             "What would a request need to contain for you to accept it?",
-            "A specific question, what he already tried, and a time window. I can give about two "
-            "hours a week, so one session a week at most.",
+            (
+                "A specific question, what he already tried, and a time window. I can give about "
+                "two hours a week, so one session a week at most."
+            ),
         ),
     ],
     "Administrator": [
         (
-            "How does a new service that students use under the university's name get approved "
-            "today?",
-            "Every outside service goes through a review of data handling, who is accountable, "
-            "and who can be reported. It usually takes about three weeks.",
+            (
+                "How does a new service that students use under the university's name get approved "
+                "today?"
+            ),
+            (
+                "Every outside service goes through a review of data handling, who is accountable, "
+                "and who can be reported. It usually takes about three weeks."
+            ),
         ),
         (
             "You said it takes about three weeks. Which part of the review takes longest?",
-            "Verifying the people. If we cannot confirm that a mentor is who they say they are, "
-            "the review stops there.",
+            (
+                "Verifying the people. If we cannot confirm that a mentor is who they say they "
+                "are, the review stops there."
+            ),
         ),
         (
             "What reports would you need once the platform is running?",
-            "Each semester: how many sessions took place, how many mentors were active, and any "
-            "complaints with how they were handled. The vice dean asks for it.",
+            (
+                "Each semester: how many sessions took place, how many mentors were active, and "
+                "any complaints with how they were handled. The vice dean asks for it."
+            ),
         ),
     ],
 }
@@ -867,7 +895,7 @@ def _role_in(user: str) -> str:
     return "Student"
 
 
-def _interviewer_turn(system: str, user: str, call_number: int) -> dict[str, Any]:
+def interviewer_turn_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
     """One interviewer question, or the stop signal after three turns.
 
     The node renders each transcript line as `<key> interviewer: <content>`
@@ -934,8 +962,10 @@ _EVIDENCE = {
             "I scrolled LinkedIn for an hour and messaged four engineers",
         ),
         (
-            "The platform shall show when a mentor is available, so that students do not wait "
-            "for weeks.",
+            (
+                "The platform shall show when a mentor is available, so that students do not wait "
+                "for weeks."
+            ),
             "session booking and scheduling",
             "she was busy too",
         ),
@@ -1246,8 +1276,10 @@ def _analyst(system: str, user: str, call_number: int) -> dict[str, Any]:
                 "severity": "medium",
                 "proposed_resolutions": [
                     "A simple student view with an administration area for configuration.",
-                    "Progressive disclosure: defaults for students, advanced "
-                    "settings for administrators.",
+                    (
+                        "Progressive disclosure: defaults for students, advanced "
+                        "settings for administrators."
+                    ),
                 ],
                 "status": "open",
                 "resolution": None,
@@ -1258,8 +1290,10 @@ def _analyst(system: str, user: str, call_number: int) -> dict[str, Any]:
             }
         ],
         "key_findings": [
-            "Nine raw requirements across three stakeholders, merged into six "
-            "analyzed requirements.",
+            (
+                "Nine raw requirements across three stakeholders, merged into six "
+                "analyzed requirements."
+            ),
             "One open conflict between student simplicity and administrator configurability.",
             "One ambiguity around the unmeasured performance wording.",
         ],
@@ -1771,15 +1805,15 @@ class DemoData:
         # What the scripted assistant was shown of the message it is answering.
         self.assistant_memory: dict[str, Any] = {}
 
-    PlannerOutput = staticmethod(_plain)
+    PlannerOutput = staticmethod(plan_answer)
     # The idea settles what matters, so the planner has nothing to ask before it plans.
     PlannerQuestionsOutput = staticmethod(_no_questions)
-    CorpusBuilderOutput = staticmethod(_corpus)
+    CorpusBuilderOutput = staticmethod(corpus_answer)
     MinerOutput = staticmethod(_mined)
     # The generator asks whom to focus on before it writes; the analysis settles the specification.
     PersonaQuestionsOutput = staticmethod(_persona_questions)
-    GeneratorOutputV2 = staticmethod(_personas)
-    InterviewerTurnOutput = staticmethod(_interviewer_turn)
+    GeneratorOutputV2 = staticmethod(personas_answer)
+    InterviewerTurnOutput = staticmethod(interviewer_turn_answer)
     PersonaAnswerOutput = staticmethod(_persona_answer)
     AnalystOutput = staticmethod(_analyst)
     SpecificationQuestionsOutput = staticmethod(_no_questions)

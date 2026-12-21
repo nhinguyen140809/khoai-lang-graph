@@ -79,8 +79,12 @@ select = [
     "PGH", "TD", "FIX",
     # Banned APIs (configuration only through Settings) and packages with an __init__.py.
     "TID251", "INP",
-    # Preview rule, enabled alone through explicit-preview-rules: too many public methods.
-    "PLR0904",
+    # Comprehensions, string concatenation that hides a missing comma, type stubs, relative imports.
+    "C4", "ISC003", "ISC004", "PYI", "TID252",
+    # Preview rules, enabled one by one through explicit-preview-rules: too many public methods,
+    # too many locals, private names imported from another module, operators written as lambdas,
+    # dummy variables that are used.
+    "PLR0904", "PLR0914", "PLC2701", "FURB118", "RUF052",
     # No `Any` in a signature.
     "ANN401",
 ]

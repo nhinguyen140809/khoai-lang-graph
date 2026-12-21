@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import re
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -226,7 +227,7 @@ async def usage_of_month(
         )
     ordered = sorted(
         groups.items(),
-        key=(lambda pair: pair[0])
+        key=(operator.itemgetter(0))
         if group_by == "day"  # noqa: PLR2004 - older than the rule
         else (lambda pair: (-pair[1]["cost_usd"], pair[0])),
     )

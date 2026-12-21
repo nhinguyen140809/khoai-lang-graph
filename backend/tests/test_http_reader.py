@@ -7,7 +7,7 @@ import urllib.error
 import urllib.request
 from datetime import timedelta
 from email.message import Message
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import pytest
 
@@ -23,7 +23,7 @@ class _Answer:
     def __init__(self, body: bytes) -> None:
         self.body = body
 
-    def __enter__(self) -> _Answer:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_args: object) -> None:

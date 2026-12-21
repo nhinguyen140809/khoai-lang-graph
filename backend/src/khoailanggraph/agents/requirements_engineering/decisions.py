@@ -208,7 +208,7 @@ class LLMDecisionModel:
         prompt_schema = create_model(f"Decision_{decision_id.replace('-', '_')}", **fields)
 
         lines = [
-            "You are a bounded decision model. Answer every question by picking "
+            "You are a bounded decision model. Answer every question by picking "  # noqa: ISC004 - older than the rule
             "one of the declared values. Do not explain. Do not invent values.",
         ]
         for spec in specs:

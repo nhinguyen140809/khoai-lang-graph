@@ -48,7 +48,7 @@ def install_fake_provider() -> None:
     # re-check an attribute the patch swaps at runtime.
     service_seam: Any = runs_service
     service_seam.role_models = lambda: {
-        **{role: FAKE_MODEL_ID for role in agent_roles()},
+        **dict.fromkeys(agent_roles(), FAKE_MODEL_ID),
         # The assistant is not a role of the workflow, but it is answered by the same scripted
         # model in a test, so that no test reaches a provider.
         "assistant": FAKE_MODEL_ID,

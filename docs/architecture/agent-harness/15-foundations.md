@@ -135,6 +135,25 @@ Bổ sung để code dễ đọc và đúng thói quen tốt:
 | `ANN401` | `Any` trong chữ ký hàm | Giá trị đã biết hình dạng phải có kiểu có tên, để mypy kiểm tra được |
 | `PLR2004` với `allow-magic-value-types = []` | So sánh với chuỗi viết tại chỗ, ví dụ `status == "draft"` | Mặc định Ruff bỏ qua chuỗi; giá trị của một tập đóng phải là member của enum hoặc hằng có tên |
 
+Bổ sung sau khi soát các luật Ruff chưa bật:
+
+| Luật | Bắt gì | Vì sao |
+|---|---|---|
+| `C4` | Comprehension thừa, ví dụ `{k: v for k, v in d.items()}` | Viết `dict(d)` ngắn và rõ hơn |
+| `ISC003`, `ISC004` | Nối chuỗi bằng `+` hoặc viết liền hai chuỗi trong list không có ngoặc | Hai chuỗi viết liền trong list có thể là do thiếu dấu phẩy; có ngoặc thì người đọc biết đó là chủ ý |
+| `PYI` | Kiểu trả về của `__enter__` không phải `Self`, `TypeVar` không dùng | |
+| `TID252` | Import tương đối | Mọi import ghi đủ đường dẫn từ `khoailanggraph` |
+| `PLR0914` (preview) | Hàm có hơn 15 biến local | Cùng nhóm với `max-branches` và `max-statements` |
+| `PLC2701` (preview) | Import tên bắt đầu bằng `_` từ module khác | Tên `_` là nội bộ của module; nơi khác cần thì tên đó phải public |
+| `FURB118`, `RUF052` (preview) | Lambda viết lại operator; biến `_x` vẫn được dùng | |
+
+Chưa bật, sẽ bật sau:
+
+| Luật | Số vi phạm khi soát | Việc cần làm trước khi bật |
+|---|---|---|
+| `RUF029` (preview): hàm `async` không `await` | 17 | Phần lớn là hàm phải `async` để khớp interface: exception handler của Starlette, handler của command và tool của assistant. Cần tách các chỗ đó khỏi các hàm thật sự nên là hàm thường |
+| `PLR6301` (preview): method không dùng `self` | 21 | Nhiều method phải có để khớp một Protocol; cần xét từng chỗ xem nên là hàm của module hay giữ là method |
+
 Ngưỡng của Pylint trong Ruff, đặt rõ thay vì mặc định:
 
 | Ngưỡng | Giá trị | Ghi chú |

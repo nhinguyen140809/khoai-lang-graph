@@ -15,7 +15,7 @@ from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.db import make_sync_session_factory
-from test_api_executor import API, _pending, _send, _thread, app, client
+from test_api_executor import API, app, client, open_thread, pending_interrupt, send_task
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -34,7 +34,7 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
     """The walk commits what a node wrote before each call to the model, so a process that dies
     inside the analyst leaves raw requirements behind; the restart fails the run and puts the
     project back to how it was before the step."""
-    thread_id = await _thread(client)
+    thread_id = await open_thread(client)
 
     def crash(sink: Any, *_args: Any, **_kwargs: Any) -> None:
         # The process dies after the walk committed the first writes and before the step ends.
@@ -44,7 +44,7 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
     crashed = False
     with patch.object(nodes, "_supersede_each", crash):
         try:
-            await _send(client, thread_id, [])
+            await send_task(client, thread_id, [])
         except BaseException as exc:  # noqa: BLE001 - the crash is the point of the test
             crashed = "_Crash" in repr(exc) or isinstance(exc, _Crash)
     assert crashed
@@ -76,8 +76,8 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
 async def test_every_link_an_agent_writes_names_its_step(client: AsyncClient, app: FastAPI) -> None:
     """A retry and a restart take away the links of the steps they undo by the step that wrote
     them, so a link of an agent without its step would outlive the items it joins."""
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, []))["run"]
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, []))["run"]
     assert run["status"] == "succeeded"
 
     with make_sync_session_factory(app.state.sync_engine)() as session:
@@ -93,8 +93,8 @@ async def test_the_same_words_written_again_are_no_new_version(
 ) -> None:
     """An agent that writes an item again with the words it already holds changes nothing: no new
     version of the item or of its document, so what a review approved stays approved."""
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, []))["run"]
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, []))["run"]
     assert run["status"] == "succeeded"
     engine = app.state.sync_engine
 
@@ -128,9 +128,9 @@ async def test_the_same_words_written_again_are_no_new_version(
 async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient) -> None:
     """A key reused with another body replayed the first response, so the second answer was
     neither applied nor refused."""
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, ["checkpoint_personas"]))["run"]
-    interrupt = await _pending(client, run["id"])
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
+    interrupt = await pending_interrupt(client, run["id"])
     headers = {"Idempotency-Key": "reused"}
     path = f"{API}/runs/{run['id']}/resume"
     approve = {"interrupt_id": interrupt["id"], "option": "approve"}

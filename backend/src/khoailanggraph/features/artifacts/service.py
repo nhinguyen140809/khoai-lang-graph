@@ -1532,7 +1532,7 @@ def _with_value_lists(
 
 def artifact_kinds_response(workflow: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
     """The artifact-kinds of the definition, the shape mocks serve (§5)."""
-    value_lists = {k: v for k, v in workflow.value_lists().items()}
+    value_lists = dict(workflow.value_lists().items())
     item_versions = {
         str(kind): int(entry.get("schema_version", 1))
         for kind, entry in workflow.item_kinds().items()

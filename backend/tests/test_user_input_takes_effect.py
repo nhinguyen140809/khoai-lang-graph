@@ -16,7 +16,15 @@ import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.features.runs.executor import RunWalker
 from support.api_helpers import TASK
 from support.fake_data import DemoData
-from test_api_executor import API, _pending, _resume, _send, _thread, app, client
+from test_api_executor import (
+    API,
+    app,
+    client,
+    open_thread,
+    pending_interrupt,
+    resume_run,
+    send_task,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -98,20 +106,20 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
 ) -> None:
     """The engineer read the feedback of an earlier review in place of the instruction for a
     message the user sent afterwards."""
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, ["checkpoint_spec"]))["run"]
-    first = await _pending(client, run["id"])
-    answered = await _resume(
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
+    first = await pending_interrupt(client, run["id"])
+    answered = await resume_run(
         client, run["id"], first, option="not_ok", feedback="Name the booking window."
     )
     assert answered.status_code == 202
-    second = await _pending(client, run["id"])
+    second = await pending_interrupt(client, run["id"])
     sent = await client.post(
         f"{API}/threads/{thread_id}/messages", json={"content": "Also work offline."}
     )
     assert sent.json()["message"]["delivery"] == "pending"
 
-    assert (await _resume(client, run["id"], second, option="ok")).status_code == 202
+    assert (await resume_run(client, run["id"], second, option="ok")).status_code == 202
 
     asked_again, after_the_message = reading.read["engineer"][-2:]
     assert "Name the booking window." in asked_again
@@ -122,15 +130,17 @@ async def test_a_new_analysis_reads_what_the_user_answered_about_it(
     client: AsyncClient, reading: _Reading
 ) -> None:
     """The analyst sent back by the review did not read the answers given before that review."""
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, ["ask_analysis", "checkpoint_analysis"]))["run"]
-    asked = await _pending(client, run["id"])
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["ask_analysis", "checkpoint_analysis"]))["run"]
+    asked = await pending_interrupt(client, run["id"])
     key = asked["questions"][0]["key"]
-    answered = await _resume(client, run["id"], asked, answers={key: {"choice_keys": ["outside"]}})
+    answered = await resume_run(
+        client, run["id"], asked, answers={key: {"choice_keys": ["outside"]}}
+    )
     assert answered.status_code == 202, answered.text
-    review = await _pending(client, run["id"])
+    review = await pending_interrupt(client, run["id"])
 
-    again = await _resume(
+    again = await resume_run(
         client, run["id"], review, option="reject_reanalyse", feedback="Look at privacy again."
     )
 
@@ -145,15 +155,15 @@ async def test_a_second_message_does_not_take_the_place_of_the_first(
 ) -> None:
     """Only the newest directive was read, so an earlier message was lost once another came."""
     reading.routes = ["Work offline too.", "Add a dark mode."]
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, ["checkpoint_spec"]))["run"]
-    first = await _pending(client, run["id"])
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
+    first = await pending_interrupt(client, run["id"])
     await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Offline."})
-    await _resume(client, run["id"], first, option="ok")
-    second = await _pending(client, run["id"])
+    await resume_run(client, run["id"], first, option="ok")
+    second = await pending_interrupt(client, run["id"])
     await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Dark mode."})
 
-    assert (await _resume(client, run["id"], second, option="ok")).status_code == 202
+    assert (await resume_run(client, run["id"], second, option="ok")).status_code == 202
 
     last = reading.read["engineer"][-1]
     assert "Work offline too." in last
@@ -170,17 +180,17 @@ async def test_messages_left_by_a_run_are_all_read_by_the_run_they_start(
     def only_when_the_run_is_over(walker: RunWalker) -> list[MessageRow]:
         return waiting(walker) if walker.run.status == "succeeded" else []
 
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, ["checkpoint_spec"]))["run"]
-    review = await _pending(client, run["id"])
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
+    review = await pending_interrupt(client, run["id"])
     for content in ("Work offline.", "Add a dark mode."):
         await client.post(f"{API}/threads/{thread_id}/messages", json={"content": content})
 
     with patch.object(RunWalker, "_pending_messages", only_when_the_run_is_over):
         # The rework after the validation is reviewed too: answer until the run is over.
         while (await client.get(f"{API}/runs/{run['id']}")).json()["status"] == "interrupted":
-            review = await _pending(client, run["id"])
-            assert (await _resume(client, run["id"], review, option="ok")).status_code == 202
+            review = await pending_interrupt(client, run["id"])
+            assert (await resume_run(client, run["id"], review, option="ok")).status_code == 202
 
     assert reading.routed[-1].splitlines() == ["1. Work offline.", "2. Add a dark mode."]
 
@@ -189,12 +199,12 @@ async def test_a_retry_of_the_step_that_reads_messages_reads_them_again(
     client: AsyncClient, reading: _Reading
 ) -> None:
     """The retry of an intent router step in the middle of a run had no message to read."""
-    thread_id = await _thread(client)
-    run = (await _send(client, thread_id, ["checkpoint_spec"]))["run"]
-    review = await _pending(client, run["id"])
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
+    review = await pending_interrupt(client, run["id"])
     await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Work offline."})
     reading.router_failures = 3  # every attempt of the step
-    await _resume(client, run["id"], review, option="ok")
+    await resume_run(client, run["id"], review, option="ok")
     steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
     failed = steps["items"][-1]
     assert (failed["node"], failed["status"]) == ("intent_router", "failed")

@@ -345,7 +345,7 @@ class Asked:
     settings: RunSettings
 
 
-async def decide(
+async def decide(  # noqa: PLR0914 - older than the rule
     session: AsyncSession, asked: Asked, watcher: Watcher | None = None
 ) -> AssistantOutcome:
     """Which kind the message is, and for a question about the application, its answer.

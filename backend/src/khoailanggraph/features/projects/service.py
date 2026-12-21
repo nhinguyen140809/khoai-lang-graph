@@ -144,12 +144,9 @@ async def project_view(
         output_language=row.output_language,
         run_config=_run_defaults(row.run_config_json),
         initial_message_id=(str(row.initial_message_id) if row.initial_message_id else None),
-        model_overrides={
-            k: v
-            for k, v in json.loads(
-                (row.model_overrides_json or b"{}").decode("utf-8") or "{}"
-            ).items()
-        },
+        model_overrides=dict(
+            json.loads((row.model_overrides_json or b"{}").decode("utf-8") or "{}").items()
+        ),
         item_counts=item_counts,
         unfinished_run_counts=schemas.UnfinishedRunCounts(
             queued=unfinished.get(RunStatus.QUEUED, 0),

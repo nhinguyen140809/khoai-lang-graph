@@ -27,7 +27,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import wraps
-from typing import TYPE_CHECKING, Any, TypeVar, cast
+from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 from langchain_core.messages import AIMessage, BaseMessage
@@ -129,7 +129,6 @@ logger = structlog.get_logger(__name__)
 # How much of a document the corpus shows of it, when the system and not the model writes it.
 SOURCE_EXCERPT_LENGTH = 400
 
-_T = TypeVar("_T", bound=BaseModel)
 NodeFn = Callable[..., dict[str, Any]]
 
 ItemRefDict = dict[str, Any]
@@ -171,7 +170,7 @@ def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:
 
     The brief replaces whatever an earlier round left for that checkpoint, the questions asked
     before the draft included, so that the review reads only what the draft under it says."""
-    briefs = {key: value for key, value in state.get("review_briefs", {}).items()}
+    briefs = dict(state.get("review_briefs", {}).items())
     briefs.pop(checkpoint, None)
     brief = getattr(output, "review", None)
     if brief is not None:
@@ -925,7 +924,7 @@ def _with_every_upload(
 
 
 @safe_node
-def corpus_builder_node(
+def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1104,7 +1103,7 @@ def _reading_report(readings: Sequence[tuple[str, str]]) -> str:
     return lines[0] if len(lines) == 1 else "\n".join(f"- {line}" for line in lines)
 
 
-def _group_name(name: str, known: list[str]) -> str:
+def group_name(name: str, known: list[str]) -> str:
     """The name of a stakeholder group as the earlier documents wrote it: a name that differs
     from a known one only in case or spacing is that one; any other, with its spacing tidied."""
 
@@ -1185,7 +1184,7 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
                     source=str(record["key"]),
                 )
                 continue
-            mined.stakeholder_name = _group_name(str(mined.stakeholder_name), known_groups)
+            mined.stakeholder_name = group_name(str(mined.stakeholder_name), known_groups)
             if mined.stakeholder_name not in known_groups:
                 known_groups.append(mined.stakeholder_name)
             ref_number += 1
@@ -1260,7 +1259,7 @@ def _write_catalog(
 
 
 @safe_node
-def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rule
+def persona_generator_node(  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -1676,7 +1675,7 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 
 
 @safe_node
-def interviewer_node(  # noqa: C901, D103, PLR0915 - older than the rule
+def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2203,7 +2202,7 @@ def _keep_valid[RefT: str | ItemLink](
 
 
 @safe_node
-def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
+def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2654,7 +2653,7 @@ SPEC_ASKS = AskFirst(
 
 
 @safe_node
-def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
+def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -2883,7 +2882,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915 - older tha
 
 
 @safe_node
-def backlog_manager_node(  # noqa: D103 - older than the rule
+def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -3052,7 +3051,7 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
 
 
 @safe_node
-def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
+def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
@@ -3167,14 +3166,14 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     }
     # validation_category is an enum (value list): a model value outside the
     # list maps to the closest stage word — the field is required (str).
-    _vc_allowed = frozenset(
+    vc_allowed = frozenset(
         str(entry["key"]) for entry in get_value_lists().get("validation_category", [])
     )
-    if _vc_allowed:
+    if vc_allowed:
         for issue in draft.issues:
-            if str(issue.category) not in _vc_allowed:
+            if str(issue.category) not in vc_allowed:
                 original = str(issue.category)
-                matched = match_plan_value(original, sorted(_vc_allowed))
+                matched = match_plan_value(original, sorted(vc_allowed))
                 issue.category = matched if matched is not None else "specification"
                 logger.warning(
                     "validator category normalized",
@@ -3206,15 +3205,15 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         # flags cite item keys: a model word that isn't a key is dropped
         # (logged) — the model sometimes writes a topic word like "backlog"
         # instead of a specific item key such as "US-001".
-        _valid_flags = [f for f in issue.flags if _key_of(f) in known]
-        _dropped_flags = [_key_of(f) for f in issue.flags if f not in _valid_flags]
-        if _dropped_flags:
+        valid_flags = [f for f in issue.flags if _key_of(f) in known]
+        dropped_flags = [_key_of(f) for f in issue.flags if f not in valid_flags]
+        if dropped_flags:
             logger.warning(
                 "validator flags normalized",
                 issue_ref=str(issue.ref),
-                dropped=_dropped_flags,
+                dropped=dropped_flags,
             )
-        _link_each(sink, str(item["item_id"]), "flags", known, _valid_flags)
+        _link_each(sink, str(item["item_id"]), "flags", known, valid_flags)
 
     updates: dict[str, Any] = {
         "validation_report": dict(report),
@@ -3289,7 +3288,7 @@ def _project_overview(state: REState, sink: ArtifactSink) -> str:
 
 
 @safe_node
-def intent_router_node(  # noqa: D103 - older than the rule
+def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:

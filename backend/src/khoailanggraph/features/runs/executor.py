@@ -403,7 +403,7 @@ class RunWalker:
             "version": record["version"],
         }
 
-    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915 - older than the rule
+    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
         interrupt = self.session.get(InterruptRow, interrupt_id)
         decision = self.session.scalar(

@@ -51,10 +51,10 @@ from khoailanggraph.llm import reset_model_cache
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
-    _corpus,
-    _interviewer_turn,
-    _personas,
-    _plain,
+    corpus_answer,
+    interviewer_turn_answer,
+    personas_answer,
+    plan_answer,
 )
 from support.fake_llm import FakeChatModel
 from support.fake_search import demo_research_search
@@ -69,7 +69,7 @@ def fake_config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> Runnab
             "run_id": "run-1",
             "artifact_sink": sink,
             "directive_sink": directives,
-            "models": {role: "fake:demo" for role in ROLES},
+            "models": dict.fromkeys(ROLES, "fake:demo"),
             "research_search": demo_research_search,
             "project_documents": lambda _project_id: [],
             "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
@@ -83,7 +83,7 @@ def run_state(max_turns: int = 6) -> REState:
         "project-1",
         DEMO_INTENT,
         {
-            "models": {role: "fake:demo" for role in ROLES},
+            "models": dict.fromkeys(ROLES, "fake:demo"),
             "review_checkpoints": [],
             "output_language": "en",
             "max_steps": 200,
@@ -107,7 +107,7 @@ def fresh_models() -> Generator[None]:
     reset_model_cache()
 
 
-def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915 - older than the rule
+def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915, PLR0914 - older than the rule
     sink = InMemoryArtifactSink()
     directives = InMemoryDirectiveSink()
     graph = build_re_graph()
@@ -335,7 +335,7 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
     class InventedUrlsData(DemoData):
         @staticmethod
         def CorpusBuilderOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
-            answer = _corpus(system, user, call_number)
+            answer = corpus_answer(system, user, call_number)
             sources = cast("list[dict[str, object]]", answer["sources"])
             fake = dict(sources[0])
             fake.update(
@@ -347,7 +347,7 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
     class AlteredEvidenceData(DemoData):
         @staticmethod
         def GeneratorOutputV2(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
-            answer = _personas(system, user, call_number)
+            answer = personas_answer(system, user, call_number)
             first = cast("list[dict[str, object]]", answer["personas"])[0]
             evidence = cast("list[dict[str, object]]", first["evidence"])[0]
             evidence["quote"] = str(evidence["quote"]) + " drifted"
@@ -393,7 +393,7 @@ def test_an_upload_the_curation_left_out_is_still_read() -> None:
     assert nodes._with_every_upload(sources, [upload]) == sources  # noqa: SLF001 - older than the rule
 
 
-def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:
+def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  # noqa: PLR0914 - older than the rule
     """The upload half of the research corpus (docs/API.md §5): member
     documents render as `upload://` hits the curator keeps first, mining
     quotes their text verbatim, and the persona agent answers on the record
@@ -511,7 +511,7 @@ def test_invoke_retries_a_degenerate_generation() -> None:
     assert FlakyModel.calls == 2
 
 
-def _finished_run(max_turns: int = 6) -> InMemoryArtifactSink:
+def finished_run(max_turns: int = 6) -> InMemoryArtifactSink:
     sink = InMemoryArtifactSink()
     final = build_re_graph().invoke(
         run_state(max_turns), config=fake_config(sink, InMemoryDirectiveSink())
@@ -525,7 +525,7 @@ def _item(sink: InMemoryArtifactSink, item_id: str) -> dict[str, object]:
 
 
 def test_the_evidence_of_a_requirement_quotes_its_message_word_for_word() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     evidence = [
         link
@@ -543,7 +543,7 @@ def test_the_evidence_of_a_requirement_quotes_its_message_word_for_word() -> Non
 
 
 def test_a_quote_that_is_not_in_the_message_makes_the_sink_refuse_the_link() -> None:
-    sink = _finished_run()
+    sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     message = next(entry for entry in sink.items if entry["kind"] == "interview_message")
 
@@ -561,7 +561,7 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
         @staticmethod
         def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
             if " interviewer:" in user:
-                return _interviewer_turn(system, user, call_number)
+                return interviewer_turn_answer(system, user, call_number)
             return {
                 "question": "",
                 "stop": True,
@@ -587,7 +587,7 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
 
 
 def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     statuses = [
         item["content"]["interview_status"] for item in sink.items if item["kind"] == "persona"
@@ -598,7 +598,7 @@ def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
 
 
 def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
-    sink = _finished_run()
+    sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     question, answer = [e for e in sink.items if e["kind"] == "interview_message"][-2:]
     known: nodes.Known = {
@@ -629,7 +629,7 @@ def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
 
 def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
     """A quote that does not hold is dropped; the link stays, because it is the trace."""
-    sink = _finished_run()
+    sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     messages = [entry for entry in sink.items if entry["kind"] == "interview_message"]
     other = next(
@@ -664,7 +664,7 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
 
 
 def test_an_item_that_names_itself_as_replaced_stays() -> None:
-    sink = _finished_run()
+    sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     before = len(sink.links)
 
@@ -674,7 +674,7 @@ def test_an_item_that_names_itself_as_replaced_stays() -> None:
 
 
 def test_a_link_to_an_unknown_key_is_left_out() -> None:
-    sink = _finished_run()
+    sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     before = len(sink.links)
 
@@ -686,7 +686,7 @@ def test_a_link_to_an_unknown_key_is_left_out() -> None:
 
 
 def test_a_link_of_an_item_to_itself_is_left_out() -> None:
-    sink = _finished_run()
+    sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
     before = len(sink.links)
 
@@ -701,7 +701,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
 
 
 def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     roles = [report["agent_role"] for report in sink.reports]
 
@@ -743,7 +743,7 @@ class _AskingPlannerData(DemoData):
     @staticmethod
     def PlannerOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
         _AskingPlannerData.seen_by_the_plan.append(user)
-        return _plain(system, user, call_number)
+        return plan_answer(system, user, call_number)
 
 
 def _state_asking_before_the_plan() -> REState:
@@ -813,7 +813,7 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
 
 
 def test_a_report_refers_to_what_its_step_wrote() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     by_role = {report["agent_role"]: report for report in sink.reports}
 
@@ -834,7 +834,7 @@ def _transcripts(sink: InMemoryArtifactSink) -> list[dict[str, object]]:
 
 
 def test_a_transcript_gets_a_sentence_about_what_the_persona_said() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     transcripts = _transcripts(sink)
 
@@ -847,7 +847,7 @@ def test_a_transcript_gets_a_sentence_about_what_the_persona_said() -> None:
 
 
 def test_an_interview_that_reaches_the_turn_limit_is_closed_and_summed_up_too() -> None:
-    sink = _finished_run(max_turns=3)
+    sink = finished_run(max_turns=3)
 
     transcripts = _transcripts(sink)
 
@@ -861,7 +861,7 @@ def test_an_interview_that_reaches_the_turn_limit_is_closed_and_summed_up_too() 
 
 
 def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_again() -> None:
-    sink = _finished_run()
+    sink = finished_run()
     analysis = sink.read_artifact("project-1", "requirements_analysis")
     assert analysis is not None
     conflicts = [
@@ -892,7 +892,7 @@ def _messages(sink: InMemoryArtifactSink, speaker_is_interviewer: bool) -> list[
 
 
 def test_the_interviewer_tells_what_kind_of_question_it_asks_and_what_it_digs_into() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     questions = _messages(sink, speaker_is_interviewer=True)
 
@@ -904,7 +904,7 @@ def test_the_interviewer_tells_what_kind_of_question_it_asks_and_what_it_digs_in
 
 
 def test_the_interviewer_judges_what_each_answer_gave_and_the_persona_never_sees_it() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     answers = _messages(sink, speaker_is_interviewer=False)
 
@@ -916,7 +916,7 @@ def test_the_interviewer_judges_what_each_answer_gave_and_the_persona_never_sees
 
 
 def test_a_closed_transcript_says_what_was_covered_and_what_stood_out() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     for transcript in _transcripts(sink):
         content = cast("dict[str, Any]", transcript["content"])
@@ -935,7 +935,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
         @staticmethod
         def InterviewerTurnOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
             seen.append(user)
-            return _interviewer_turn(system, user, call_number)
+            return interviewer_turn_answer(system, user, call_number)
 
     state = run_state()
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
@@ -1076,7 +1076,7 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
         @staticmethod
         def PlannerOutput(system: str, user: str, call_number: int) -> dict[str, object]:  # noqa: N802 - schema name
             seen.append(user)
-            return _plain(system, user, call_number)
+            return plan_answer(system, user, call_number)
 
     sink = InMemoryArtifactSink()
     directives = InMemoryDirectiveSink()
