@@ -30,6 +30,7 @@ from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
 from support.api_runs import API, app, client
 from support.scripted_assistant import (
+    ASKED,
     HOLD,
     OPEN,
     SEEN,
@@ -558,10 +559,12 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
     _project_id, thread_id = project_and_thread
     app.state.executor = RunExecutor(RunExecution.BACKGROUND)
     OPEN.clear()
+    ASKED.clear()
     try:
         with assistant_answers(kind="general", text="You can read the interviews first."):
             reset_model_cache()
             first = (await send_message(client, thread_id, "Which document first?")).json()
+            assert await asyncio.to_thread(ASKED.wait, 10), "the first question is being answered"
             second = (await send_message(client, thread_id, "And which one after that?")).json()
 
             assert second["run"]["id"] == first["run"]["id"], "it waits in the run that answers"
