@@ -18,7 +18,7 @@ from yaml import safe_load
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS, RunParameters
+from khoailanggraph.domain.run_config import ExecutionConfig, RunParameters
 from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.artifacts.service import (
@@ -405,13 +405,11 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG00
     number that a run would really use.
     """
     config = read_object(ctx.project.run_config_json)
-    values = RunParameters().model_dump()
-    setted = config.get("parameters")
-    if isinstance(setted, dict):
-        values.update(setted)
-    cost = config.get("max_cost_usd")
+    values = RunParameters.model_validate(config.get("parameters") or {}).model_dump()
+    limits = ExecutionConfig.model_validate(config)
+    cost = limits.max_cost_usd
     lines = [
-        f"- max steps in one run: {config.get('max_steps', DEFAULT_MAX_STEPS)}",
+        f"- max steps in one run: {limits.max_steps}",
         f"- cost limit in one run: {'none' if cost is None else f'{cost} US dollars'}",
         *[f"- {name.replace('_', ' ')}: {value}" for name, value in values.items()],
     ]

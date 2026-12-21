@@ -38,7 +38,7 @@ from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.domain.errors import NotNumberedError
-from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
+from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.domain.statuses import (
     InterruptStatus,
     MessageAuthor,
@@ -102,6 +102,10 @@ ARTIFACT_FIELDS = {
     "validation_report": "validation_report",
 }
 PROJECT_NAME_LENGTH = 60
+# The graph counts its own supersteps, which may be more than the steps that the run counts; the
+# limit of the graph leaves room for them, so that the run reaches its own limit first.
+SUPERSTEPS_PER_STEP = 2
+MIN_RECURSION_LIMIT = 50
 TOKEN_GROUP_SECONDS = 0.2
 ENTRY_NODES = {"planner", "intent_router"}
 
@@ -208,8 +212,8 @@ class UsageGate:
         # it and no write lock is held while the model works.
         walker.commit()
         spent = walker.run_usage["cost_usd"]
-        limit = walker.config.get("max_cost_usd")
-        if limit is not None and spent >= float(limit):
+        limit = walker.limits.max_cost_usd
+        if limit is not None and spent >= limit:
             msg = messages.RUN_COST_LIMIT.format(limit=limit)
             raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
         budget = walker.month_budget
@@ -245,6 +249,7 @@ class RunWalker:
     project: ProjectRow = field(init=False)
     sink: SqlArtifactSink = field(init=False)
     config: dict[str, Any] = field(default_factory=dict)
+    limits: ExecutionConfig = field(default_factory=ExecutionConfig)
     state: REState | None = None
     step: RunStepRow | None = None
     chunk: dict[str, Any] = field(default_factory=dict)
@@ -276,6 +281,7 @@ class RunWalker:
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
             self.project = cast("ProjectRow", session.get(ProjectRow, run.project_id))
             self.config = read_object(run.run_config_json)
+            self.limits = ExecutionConfig.model_validate(self.config)
             self.run_usage = run_usage_totals.usage_of(run.usage_json)
             self._load_budget()
             self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
@@ -615,7 +621,9 @@ class RunWalker:
     def _graph_config(self) -> dict[str, Any]:
         engine = self.engine
         return {
-            "recursion_limit": max(int(self.config.get("max_steps", DEFAULT_MAX_STEPS)) * 2, 50),
+            "recursion_limit": max(
+                self.limits.max_steps * SUPERSTEPS_PER_STEP, MIN_RECURSION_LIMIT
+            ),
             "configurable": {
                 "run_id": str(self.run.id),
                 "artifact_sink": self.sink,
@@ -623,7 +631,7 @@ class RunWalker:
                     self.session, lambda: self.step.id if self.step is not None else None
                 ),
                 "llm_gate": UsageGate(self),
-                "models": self.config.get("models", {}),
+                "models": self.limits.models,
                 "pending_messages": self.pending_for_router,
                 "message_history": self._message_history(),
                 "max_interview_messages": self.settings.runs.history_max_interview_messages,
@@ -739,10 +747,10 @@ class RunWalker:
             return "stop"
         if node != "intent_router" and self._pending_messages():  # noqa: PLR2004 - older than the rule
             return "router"
-        if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
+        if self.run.step_count >= self.limits.max_steps:
             self.failure = (
                 ErrorCode.STEP_LIMIT_EXCEEDED,
-                f"The run reached its limit of {self.config.get('max_steps')} steps.",
+                f"The run reached its limit of {self.limits.max_steps} steps.",
             )
             return "stop"
         self._begin_step(node)

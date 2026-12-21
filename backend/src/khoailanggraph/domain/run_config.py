@@ -41,6 +41,17 @@ class RunParameters(BaseModel):
         return {name: item for name, item in value.items() if name not in RETIRED_PARAMETERS}
 
 
+class ExecutionConfig(BaseModel):
+    """The part of the config of a run that its execution reads, the same for every workflow; the
+    parameters belong to the workflow, which reads them."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    models: dict[str, str] = Field(default_factory=dict)
+    max_steps: int = Field(default=DEFAULT_MAX_STEPS, ge=1)
+    max_cost_usd: float | None = None
+
+
 class RunConfig(BaseModel):
     """The frozen operating parameters of one run (docs/DATA_SHAPE §6)."""
 

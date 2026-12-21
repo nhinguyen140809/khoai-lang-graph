@@ -8,8 +8,8 @@ MODULE_LINES: dict[str, int] = {
     "features.artifacts.router": 590,
     "features.artifacts.service": 1545,
     "features.assistant.service": 495,
-    "features.assistant.tools.reads": 458,
-    "features.runs.executor": 1107,
+    "features.assistant.tools.reads": 456,
+    "features.runs.executor": 1115,
     "features.runs.router": 665,
     "tools.research": 498,
 }
