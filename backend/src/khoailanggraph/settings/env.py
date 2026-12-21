@@ -6,10 +6,14 @@ import os
 from pathlib import Path
 
 from dotenv import dotenv_values
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
+
+from khoailanggraph.settings.config_file import ConfigFileSource
 
 # src/khoailanggraph/settings/env.py -> parents[3] is the backend/ directory.
 BACKEND_DIR = Path(__file__).resolve().parents[3]
+# How the application behaves, as against the keys and addresses of the environment.
+APP_CONFIG_FILE = BACKEND_DIR / "config" / "app.yaml"
 
 
 def env_value(name: str) -> str | None:
@@ -27,7 +31,8 @@ class EnvSettings(BaseSettings):
 
     Values come from environment variables or a `.env` file next to the backend (never
     committed). The name of a variable is the name of its field, so splitting the settings by
-    concern changes no variable. Every field pins a development default that needs no setup.
+    concern changes no variable. A field marked `InFile` takes its value from `config/app.yaml`
+    unless a variable overrides it; every other field pins a development default.
     """
 
     model_config = SettingsConfigDict(
@@ -35,3 +40,16 @@ class EnvSettings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @classmethod
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
+        """The sources in the order they win: the config file comes last."""
+        config_file = ConfigFileSource(settings_cls, APP_CONFIG_FILE)
+        return init_settings, env_settings, dotenv_settings, file_secret_settings, config_file

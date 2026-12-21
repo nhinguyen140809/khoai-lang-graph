@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, cast
 from uuid import uuid4
 
 import pytest
+from pydantic import ByteSize
 
 from khoailanggraph.features.documents.uploads import DocumentUploads
 from khoailanggraph.platform.file_store import FileStore
@@ -33,7 +34,9 @@ class _File:
 
 
 async def test_a_file_over_the_limit_is_refused_without_reading_all_of_it(tmp_path: Path) -> None:
-    uploads = DocumentUploads(cast("AsyncSession", None), FileStore(tmp_path), max_megabytes=1)
+    uploads = DocumentUploads(
+        cast("AsyncSession", None), FileStore(tmp_path), max_size=ByteSize(MEGABYTE)
+    )
     file = _File(5 * MEGABYTE)
 
     with pytest.raises(AppError) as refused:

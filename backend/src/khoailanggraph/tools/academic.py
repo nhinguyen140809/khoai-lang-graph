@@ -1,0 +1,177 @@
+# ruff: noqa: S310 - every request of this module is read by HttpReader, which reads only http
+# and https URLs.
+"""The academic part of the research search: paper abstracts from OpenAlex and arXiv.
+
+Both sources need no sign-up (an OpenAlex key only gives its own daily budget). A failing
+source contributes nothing, and no request starts after the deadline of the search.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping, Sequence
+
+    from khoailanggraph.tools.sources import AcademicSources, ApiSource
+
+_OPENALEX_URL = "https://api.openalex.org/works"
+_OPENALEX_FIELDS = "title,publication_year,abstract_inverted_index,doi,id,primary_location"
+_ARXIV_URL = "https://export.arxiv.org/api/query"
+_ATOM = "{http://www.w3.org/2005/Atom}"
+_ACADEMIC_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
+
+
+def _abstract_of(inverted: Mapping[str, Sequence[int]] | None) -> str:
+    """The abstract text of an OpenAlex work, rebuilt from its inverted index."""
+    if not inverted:
+        return ""
+    words = {pos: word for word, positions in inverted.items() for pos in positions}
+    return " ".join(words[pos] for pos in sorted(words))
+
+
+def _has_passed(deadline: float | None) -> bool:
+    return deadline is not None and time.monotonic() >= deadline
+
+
+def search_openalex(
+    queries: Sequence[str],
+    *,
+    source: ApiSource,
+    api_key: str | None = None,
+    deadline: float | None = None,
+) -> list[dict[str, Any]]:
+    """Paper abstracts from OpenAlex, a few per query, works without abstract skipped.
+
+    Works without a key on a small daily budget shared by the network; the free
+    `OPENALEX_API_KEY` gives its own budget. Any network failure yields no hits, and
+    no new request starts after the `deadline` (a time.monotonic() value).
+    """
+    hits: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    for query in queries:
+        if _has_passed(deadline):
+            break
+        params = {
+            "search": str(query),
+            "filter": "has_abstract:true",
+            "per-page": source.results_per_query,
+            "select": _OPENALEX_FIELDS,
+        }
+        if api_key:
+            params["api_key"] = api_key
+        request = urllib.request.Request(
+            f"{_OPENALEX_URL}?{urllib.parse.urlencode(params)}",
+            headers={"User-Agent": _ACADEMIC_AGENT},
+        )
+        try:
+            payload = json.loads(source.reader.read(request, deadline=deadline).decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError, ValueError):
+            continue
+        for work in payload.get("results", []):
+            url = str(work.get("doi") or work.get("id") or "")
+            text = _abstract_of(work.get("abstract_inverted_index"))[: source.max_text_chars]
+            if not url or not text or url in seen_urls:
+                continue
+            seen_urls.add(url)
+            venue = (work.get("primary_location") or {}).get("source") or {}
+            hits.append(
+                {
+                    "title": str(work.get("title") or ""),
+                    "url": url,
+                    "publisher": str(venue.get("display_name") or "OpenAlex"),
+                    "year": str(work.get("publication_year") or ""),
+                    "text": text,
+                }
+            )
+    return hits
+
+
+def parse_arxiv_atom(feed: str, max_chars: int | None = None) -> list[dict[str, Any]]:
+    """The hits of one arXiv Atom feed: title, abstract page, year, abstract."""
+    try:
+        root = ET.fromstring(feed)  # noqa: S314 - the feed comes from the fixed arXiv endpoint
+    except ET.ParseError:
+        return []
+    hits: list[dict[str, Any]] = []
+    for entry in root.findall(f"{_ATOM}entry"):
+        url = (entry.findtext(f"{_ATOM}id") or "").strip()
+        text = " ".join((entry.findtext(f"{_ATOM}summary") or "").split())[:max_chars]
+        if not url or not text:
+            continue
+        hits.append(
+            {
+                "title": " ".join((entry.findtext(f"{_ATOM}title") or "").split()),
+                "url": url,
+                "publisher": "arxiv.org",
+                "year": (entry.findtext(f"{_ATOM}published") or "")[:4],
+                "text": text,
+            }
+        )
+    return hits
+
+
+def search_arxiv(
+    queries: Sequence[str], *, source: ApiSource, deadline: float | None = None
+) -> list[dict[str, Any]]:
+    """Paper abstracts from arXiv, a few per query, every keyword required."""
+    hits: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    for index, query in enumerate(queries):
+        words = str(query).split()
+        if not words:
+            continue
+        if index:
+            time.sleep(source.query_delay.total_seconds())
+        if _has_passed(deadline):
+            break
+        params = urllib.parse.urlencode(
+            {
+                "search_query": " AND ".join(f"all:{word}" for word in words),
+                "max_results": source.results_per_query,
+            }
+        )
+        request = urllib.request.Request(
+            f"{_ARXIV_URL}?{params}", headers={"User-Agent": _ACADEMIC_AGENT}
+        )
+        try:
+            feed = source.reader.read(request, deadline=deadline).decode("utf-8", errors="replace")
+        except (urllib.error.URLError, TimeoutError):
+            continue
+        for hit in parse_arxiv_atom(feed, source.max_text_chars):
+            if hit["url"] not in seen_urls:
+                seen_urls.add(hit["url"])
+                hits.append(hit)
+    return hits
+
+
+def search_academic(
+    queries: Sequence[str],
+    *,
+    sources: AcademicSources,
+    openalex_api_key: str | None = None,
+    deadline: float | None = None,
+) -> list[dict[str, Any]]:
+    """The paper abstracts of every academic source for one set of queries.
+
+    The sources run side by side (arXiv spaces its own requests), so the slow
+    one does not hold the other back.
+    """
+    pool = ThreadPoolExecutor(max_workers=2)
+    openalex = pool.submit(
+        search_openalex,
+        queries,
+        source=sources.openalex,
+        api_key=openalex_api_key,
+        deadline=deadline,
+    )
+    arxiv = pool.submit(search_arxiv, queries, source=sources.arxiv, deadline=deadline)
+    pool.shutdown(wait=True)
+    return [*openalex.result(), *arxiv.result()]

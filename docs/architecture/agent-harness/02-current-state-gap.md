@@ -98,7 +98,7 @@ Workflow chính gần như không có tool, còn assistant đã có một bộ t
 
 Ba điểm của các tool hiện có nên được dùng tiếp trong thiết kế mới:
 
-- Tool của run được bọc trong một lớp chung. Lớp này ghi event `tool_call` và đặt timeout cho tool (`features/runs/executor.py:672`, `tool_timeout_seconds`).
+- Tool của run được bọc trong một lớp chung. Lớp này ghi event `tool_call` và đặt timeout cho tool (`features/runs/executor.py:672`, `runs.tool_timeout`).
 - File mô tả `search_web.md` nêu khi nào nên dùng tool, cách viết truy vấn và ví dụ. Cách viết này đúng với khuyến nghị của nguồn [T1] ([agent harness concepts](../../learning/agent-harness-concepts.md) mục 11).
 - Read tool của assistant trả về key và tiêu đề của item, và cắt ngắn kết quả bằng `_cap` và `_fit`. Mỗi tool cũng có thông tin hiển thị trên trang.
 
@@ -119,7 +119,7 @@ Context là toàn bộ nội dung được gửi cho model trong một lần g�
 | Thứ tự ổn định cho cache | Item sắp theo key, field theo thứ tự schema | `views.py` | Không có khoảng cách; nên dùng tiếp |
 | Cache với Anthropic | Không gửi `cache_control` | `llm/factory.py:98`, issue #126 | Không có cache với model Anthropic |
 | Chọn dữ liệu | Đưa hết trước: analyst nhận mọi message của mọi transcript và toàn bộ analysis; engineer nhận toàn bộ analysis và specification | `nodes.py:2164-2190`, `2610-2640` | Số token tăng tuyến tính theo kích thước project; không có ngân sách token |
-| Cắt có giới hạn | Interviewer và persona agent nhận 8 message cuối (`TRANSCRIPT_TAIL = 8`); router nhận 8 message gần nhất, mỗi dòng 300 ký tự | `nodes.py:3295`, `1529`, `1970`; `executor.py:96-97` | Cắt cứng, không tóm tắt phần bị bỏ |
+| Cắt có giới hạn | Interviewer và persona agent nhận 8 message cuối (`runs.message_history.max_interview_messages = 8`); router nhận 8 message gần nhất, mỗi dòng 300 ký tự | `nodes.py:3295`, `1529`, `1970`; `executor.py:96-97` | Cắt cứng, không tóm tắt phần bị bỏ |
 | Chỉ thị của bước | `_directive_for` lấy feedback review mới nhất, chỉ xem rework directive khi không có feedback | `nodes.py:675`, issue #136 | Thứ tự ưu tiên chỉ thị sai và nằm rải trong node |
 | Độ mới của dữ liệu | Danh sách persona đọc từ state đã lưu khi tiếp tục sau review | `executor.py` `_resumed_state`, issue #139 | Context dựa trên bản sao cũ trong state |
 | Ghi lại context | Không lưu messages đã gửi | `RunStepRow` không có cột input | Không trả lời được "model đã thấy gì" |

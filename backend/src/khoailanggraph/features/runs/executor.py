@@ -204,7 +204,7 @@ class UsageGate:
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.notes = NoteStream()
         walker = self.walker
-        limit_seconds = walker.settings.runs.node_timeout_seconds
+        limit_seconds = walker.settings.runs.step_timeout.total_seconds()
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
@@ -287,7 +287,7 @@ class RunWalker:
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
             try:
-                state = self._entry(resume_interrupt)
+                state = self._initial_state(resume_interrupt)
                 self.commit()
                 self._walk(state)
             except Exception as exc:  # noqa: BLE001 - older than the rule
@@ -309,7 +309,7 @@ class RunWalker:
         self.month_before = run_usage_totals.total_usage(list(others))["cost_usd"]
 
     # — the state a walk begins with —
-    def _entry(self, resume_interrupt: UUID | None) -> REState:
+    def _initial_state(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
         retry = _loads(self.run.input_json) or {}
         if resume_interrupt is not None:
@@ -328,7 +328,7 @@ class RunWalker:
             ).all()
         )
 
-    def _for_router(self, messages: list[MessageRow]) -> None:
+    def _give_to_router(self, messages: list[MessageRow]) -> None:
         """The intent router of this walk reads `messages`, each of them. The list is changed in
         place: the config of the graph holds it."""
         self.pending_for_router[:] = [
@@ -348,7 +348,7 @@ class RunWalker:
         state = make_initial_state(str(self.project.id), intent, self.config, first_run=first_run)
         # Every run begins at the intent router, which reads the messages the run starts with: the
         # first message is the idea itself, and later ones say what to do next.
-        self._for_router(sent)
+        self._give_to_router(sent)
         if not first_run:
             cast("dict[str, Any]", state).update(self._project_refs())
             state["current_stage"] = self.run.current_stage
@@ -561,7 +561,7 @@ class RunWalker:
                 first_run=starting is not None and self.project.initial_message_id == starting.id,
             )
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
-                self._for_router(sent)
+                self._give_to_router(sent)
         else:
             state = cast("REState", _loads(previous.state_json))
             state["status"] = "running"
@@ -570,7 +570,7 @@ class RunWalker:
             state["run_config"] = self.config
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
                 # The step read the messages that were handed to it; its retry reads them again.
-                self._for_router(
+                self._give_to_router(
                     self._user_messages(MessageRow.delivered_in_step_id == original.id)
                 )
         state["start_at"] = original.node
@@ -630,6 +630,7 @@ class RunWalker:
                 "models": self.config.get("models", {}),
                 "pending_messages": self.pending_for_router,
                 "message_history": self._message_history(),
+                "max_interview_messages": self.settings.runs.history_max_interview_messages,
                 "research_search": self.tool(
                     "research_search",
                     service.make_research_search(self.settings),
@@ -647,17 +648,15 @@ class RunWalker:
         }
 
     def _message_history(self) -> list[str]:
-        """The last messages of the thread before the ones the router reads now, oldest first, one
-        line each, so that the router knows what was said and done until now."""
+        """The last messages of the thread before the ones the router reads now, oldest first."""
+        runs = self.settings.runs
         waiting = {entry["id"] for entry in self.pending_for_router}
-        rows = self.session.scalars(
-            select(MessageRow)
-            .where(MessageRow.thread_id == self.thread.id)
-            .order_by(MessageRow.sequence.desc())
-            .limit(threads.HISTORY_MESSAGES + len(waiting))
-        ).all()
-        lines = [threads.history_line(row) for row in reversed(rows) if str(row.id) not in waiting]
-        return lines[-threads.HISTORY_MESSAGES :]
+        latest = threads.latest_messages(self.thread.id, runs.history_max_messages + len(waiting))
+        rows = [row for row in self.session.scalars(latest) if str(row.id) not in waiting]
+        return [
+            threads.history_line(row, runs.history_max_message_chars)
+            for row in reversed(rows[: runs.history_max_messages])
+        ]
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""
@@ -707,7 +706,7 @@ class RunWalker:
                 self.commit()
             pool = ThreadPoolExecutor(max_workers=1)
             future = pool.submit(call, *args)
-            limit = self.settings.runs.tool_timeout_seconds
+            limit = self.settings.runs.tool_timeout.total_seconds()
             try:
                 return future.result(timeout=limit)
             except FutureTimeout:
@@ -827,7 +826,7 @@ class RunWalker:
                 step_id=step.id,
             )
         if waiting:
-            self._for_router(waiting)
+            self._give_to_router(waiting)
 
     def _on_step_done(self) -> bool:
         """A step ended: record it. Returns True when the walk must stop here."""

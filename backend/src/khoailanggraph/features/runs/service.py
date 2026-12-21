@@ -53,10 +53,6 @@ def _loads(blob: bytes) -> Any:  # noqa: ANN401 - older than the rule
     return json.loads((blob or b"null").decode("utf-8"))
 
 
-def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
-    return json.dumps(value, ensure_ascii=False).encode("utf-8")
-
-
 ZERO_USAGE: dict[str, Any] = {
     "input_tokens": 0,
     "output_tokens": 0,

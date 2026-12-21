@@ -26,6 +26,7 @@ from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -52,10 +53,6 @@ def _note_of(name: str, subject: str | None) -> dict[str, str] | None:
         return None
     text = fit_note(f"{tool['title']}: {subject}" if subject else str(tool["title"]))
     return {"kind": "tool", "tool": name, "text": text, "created_at": utcnow().isoformat()}
-
-
-def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
-    return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
 def _run_config(language: str) -> dict[str, Any]:
@@ -95,8 +92,8 @@ async def start_answer(
             workflow_version=workflows.ASSISTANCE.version,
             status=RunStatus.RUNNING,
             current_stage=stage,
-            run_config_json=_dumps(_run_config(language)),
-            usage_json=_dumps(dict(zero_usage())),
+            run_config_json=json_bytes(_run_config(language)),
+            usage_json=json_bytes(dict(zero_usage())),
             step_count=1,
             started_at=now,
         ),
@@ -110,8 +107,8 @@ async def start_answer(
         agent_role=NODE,
         stage=stage,
         status=StepStatus.RUNNING,
-        usage_json=_dumps(dict(zero_usage())),
-        notes_json=_dumps([]),
+        usage_json=json_bytes(dict(zero_usage())),
+        notes_json=json_bytes([]),
         started_at=now,
     )
     session.add(step)
@@ -121,7 +118,7 @@ async def start_answer(
             sequence=1,
             step_id=step.id,
             type="node_start",
-            data_json=_dumps(
+            data_json=json_bytes(
                 {"node": NODE, "step_id": str(step.id), "agent_role": NODE, "stage": stage}
             ),
         )
@@ -147,7 +144,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
         return
     notes = json.loads((step.notes_json or b"[]").decode("utf-8"))
     notes.append(note)
-    step.notes_json = _dumps(notes)
+    step.notes_json = json_bytes(notes)
     step.llm_calls = len(notes)
     run.last_event_id += 1
     session.add(
@@ -156,7 +153,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
             sequence=run.last_event_id,
             step_id=step.id,
             type="step_note",
-            data_json=_dumps({"step_id": str(step.id), **note}),
+            data_json=json_bytes({"step_id": str(step.id), **note}),
         )
     )
     await session.flush()
@@ -200,7 +197,7 @@ async def finish_answer(
         step.status = StepStatus.SUCCEEDED
         step.model_id = outcome.model_id or None
         step.llm_calls = len(outcome.reads.calls) + 1
-        step.usage_json = _dumps(usage)
+        step.usage_json = json_bytes(usage)
         step.finished_at = now
     step_id = str(step.id) if step is not None else None
     events: list[tuple[str, dict[str, Any], bool]] = [
@@ -216,12 +213,12 @@ async def finish_answer(
                 sequence=sequence,
                 step_id=step.id if has_step and step is not None else None,
                 type=kind,
-                data_json=_dumps(data),
+                data_json=json_bytes(data),
             )
         )
     run.last_event_id = sequence
     run.status = RunStatus.SUCCEEDED
-    run.usage_json = _dumps(usage)
+    run.usage_json = json_bytes(usage)
     run.finished_at = now
     reply = await service.record_reply(
         session, thread, outcome.decision, outcome.reads, run_id=run.id
@@ -253,7 +250,7 @@ async def fail_answer(session: AsyncSession, run: RunRow, reason: str) -> None:
             sequence=run.last_event_id,
             step_id=None,
             type="done",
-            data_json=_dumps({"status": RunStatus.FAILED}),
+            data_json=json_bytes({"status": RunStatus.FAILED}),
         )
     )
     await session.flush()

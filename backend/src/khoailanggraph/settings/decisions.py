@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 from enum import StrEnum
+from typing import Annotated
 
+from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import EnvSettings
 
 # Values that also mean the layer is off.
@@ -41,12 +43,14 @@ class DecisionSettings(EnvSettings):
 
     # "off" keeps every gate on the value of the model, "mock" confirms the defaults, "llm" asks
     # a model of the gateway, "jev" answers through typesafe_sdk (the `jev` dependency group).
-    decision_provider: DecisionProvider = DecisionProvider.OFF
-    decision_fallback: DecisionFallback = DecisionFallback.MOCK
+    decision_provider: Annotated[DecisionProvider, InFile("decisions.provider")]
+    decision_fallback: Annotated[DecisionFallback, InFile("decisions.fallback_provider")]
     # The model the llm provider asks; None keeps the default of the model profiles.
-    decision_model: str | None = None
-    decision_auto_confidence: float | None = None
-    decision_review_confidence: float | None = None
+    decision_model: Annotated[str | None, InFile("decisions.llm_model")]
+    decision_apply_confidence: Annotated[float, InFile("decisions.min_confidence.apply_answer")]
+    decision_skip_review_confidence: Annotated[
+        float, InFile("decisions.min_confidence.skip_review")
+    ]
     # The credentials of the jev provider; the SDK also reads the variables of the same names.
     typesafe_api_key: str | None = None
     typesafe_base_url: str | None = None

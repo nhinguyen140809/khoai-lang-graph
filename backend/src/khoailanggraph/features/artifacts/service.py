@@ -61,6 +61,7 @@ from khoailanggraph.llm.note_stream import MAX_NOTES_PER_ANSWER, fit_note
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.shared.types.errors import FieldProblem, not_found, validation_failed
 
@@ -83,7 +84,7 @@ def item_revision_row(entry: ArtifactItemRow, reason: str, by: Origin) -> ItemRe
     return ItemRevisionRow(
         item_id=entry.id,
         version=entry.version,
-        snapshot_json=_dumps(
+        snapshot_json=json_bytes(
             {
                 "content": _loads(entry.content_json),
                 "position": entry.position,
@@ -125,10 +126,6 @@ def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
     return {"kind": kind, "tool": tool, "text": text} if tool in wf.tools() else None
 
 
-def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
-    return json.dumps(value, ensure_ascii=False).encode("utf-8")
-
-
 def write_artifact_revision(
     session: Session, row: ArtifactRow, reason: str, by: Origin
 ) -> ArtifactRevisionRow:
@@ -146,7 +143,7 @@ def write_artifact_revision(
     revision = ArtifactRevisionRow(
         artifact_id=row.id,
         version=row.version,
-        snapshot_json=_dumps(
+        snapshot_json=json_bytes(
             {
                 "title": row.title,
                 "summary": row.summary,
@@ -154,7 +151,7 @@ def write_artifact_revision(
                 "review_status": row.review_status,
             }
         ),
-        item_versions_json=_dumps(item_versions),
+        item_versions_json=json_bytes(item_versions),
         change_reason=reason,
         **_changed(by),
     )
@@ -226,7 +223,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             known.add((fields["kind"], fields["text"]))
             kept.append({**fields, "created_at": utcnow().isoformat()})
             self.emit("step_note", {"step_id": str(self.step_id), **fields}, step_id=self.step_id)
-        step.notes_json = _dumps(kept)
+        step.notes_json = json_bytes(kept)
         self.session.flush()
 
     def add_report(self, content: str) -> None:
@@ -254,8 +251,8 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                 author="agent",
                 agent_role=self.agent_role,
                 content=content,
-                artifact_refs_json=_dumps(artifacts),
-                item_refs_json=_dumps(
+                artifact_refs_json=json_bytes(artifacts),
+                item_refs_json=json_bytes(
                     [
                         ItemRef(
                             item_id=str(row.id), kind=row.kind, key=row.key, version=row.version
@@ -299,7 +296,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                 sequence=sequence_hint,
                 step_id=self.step_id,
                 type=event_type,
-                data_json=_dumps(data),
+                data_json=json_bytes(data),
             )
         )
         self.session.flush()
@@ -316,7 +313,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                 sequence=sequence,
                 step_id=step_id,
                 type=event_type,
-                data_json=_dumps(data),
+                data_json=json_bytes(data),
             )
         )
         self.session.flush()
@@ -392,7 +389,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             kind=kind,
             title=title,
             summary=summary,
-            content_json=_dumps(content),
+            content_json=json_bytes(content),
             subject_item_id=UUID(subject_id) if subject_id else None,
         )
         origins.write(row, "created", self._origin())
@@ -463,7 +460,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         self._raise(
             domain_rules.validate_content(str(row.kind), merged, value_lists=wf.value_lists())
         )
-        row.content_json = _dumps(merged)
+        row.content_json = json_bytes(merged)
         bump_artifact(self.session, row, "generated", self._origin())
         self._touched_artifacts[row.id] = None
         seq = self.next_sequence()
@@ -655,7 +652,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             key=self._item_key(row, kind, content, int(count)),
             parent_item_id=UUID(parent_id) if parent_id else None,
             position=self._next_position(row.id, parent_id),
-            content_json=_dumps(content),
+            content_json=json_bytes(content),
         )
         origins.write(entry, "created", self._origin())
         origins.write(entry, "updated", self._origin())
@@ -720,7 +717,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             domain_rules.validate_content(str(entry.kind), merged, value_lists=wf.value_lists())
         )
         by = self._origin(by_user=by_user)
-        entry.content_json = _dumps(merged)
+        entry.content_json = json_bytes(merged)
         entry.version += 1
         origins.write(entry, "updated", by)
         entry.updated_at = utcnow()
@@ -1395,7 +1392,7 @@ def _item_at(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow
     parent = snapshot.get("parent_item_id")
     return _copy_row(
         row,
-        content_json=_dumps(snapshot.get("content", {})),
+        content_json=json_bytes(snapshot.get("content", {})),
         position=snapshot.get("position", row.position),
         parent_item_id=UUID(parent) if parent else None,
         review_status=snapshot.get("review_status", row.review_status),
@@ -1505,7 +1502,7 @@ async def get_artifact(
         row,
         title=snapshot.get("title", row.title),
         summary=snapshot.get("summary"),
-        content_json=_dumps(snapshot.get("content", {})),
+        content_json=json_bytes(snapshot.get("content", {})),
         review_status=snapshot.get("review_status", row.review_status),
         version=revision.version,
         updated_at=revision.created_at,

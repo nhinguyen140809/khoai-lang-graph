@@ -10,7 +10,7 @@ describe('splitSourceFiles', () => {
   it('keeps the files that a source can be and names what is wrong with the others', () => {
     const notes = file('notes.md')
     const scan = file('scan.pdf')
-    const big = file('dump.json', 10 * 1024 * 1024 + 1)
+    const big = file('dump.json', 10 * 1000 * 1000 + 1)
 
     const { accepted, refused } = splitSourceFiles([notes, scan, big])
 

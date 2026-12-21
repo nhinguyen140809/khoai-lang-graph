@@ -1,5 +1,5 @@
-/** The largest file that an upload accepts, in bytes. */
-export const sourceMaxBytes = 10 * 1024 * 1024
+/** The largest file that an upload accepts, in bytes: 10 MB, counted in thousands as the API counts it. */
+export const sourceMaxBytes = 10 * 1000 * 1000
 
 export const sourcesPageSize = 50
 

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import time
 import urllib.request
+from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from khoailanggraph.tools import research
+from khoailanggraph.tools import academic, research
+from khoailanggraph.tools.http import HttpReader
+from khoailanggraph.tools.sources import AcademicSources, ApiSource, sources_of
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -59,19 +62,19 @@ def test_live_mode_prefers_tavily_then_the_keyless_chain(monkeypatch: pytest.Mon
     web_calls: list[str] = []
 
     def fake_tavily(
-        queries: list[str], *, api_key: str, options: object = None
+        queries: list[str], *, api_key: str, source: ApiSource, options: object = None
     ) -> list[dict[str, str]]:
         web_calls.append(api_key)
         return []
 
-    monkeypatch.setattr(research, "tavily_research_search", fake_tavily)
-    monkeypatch.setattr(research, "live_research_search", lambda queries: [])
-    monkeypatch.setattr(research, "academic_research_search", lambda queries, **_: [])
+    monkeypatch.setattr(research, "search_tavily", fake_tavily)
+    monkeypatch.setattr(research, "search_keyless", lambda queries, **_: [])
+    monkeypatch.setattr(research, "search_academic", lambda queries, **_: [])
 
     research.make_research_search(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
     assert web_calls == ["test-key"]
 
-    web_only = make_settings(app_env="test", tavily_api_key=None, research_academic=False)
+    web_only = make_settings(app_env="test", tavily_api_key=None, academic_search_enabled=False)
     assert research.make_research_search(web_only)(["q"]) == []
 
 
@@ -93,15 +96,19 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
         "year": "2020",
         "text": "p",
     }
-    monkeypatch.setattr(research, "live_research_search", lambda queries: [dict(web)])
+    monkeypatch.setattr(research, "search_keyless", lambda queries, **_: [dict(web)])
 
     def fake_academic(
-        queries: list[str], *, openalex_api_key: str | None = None, deadline: float | None = None
+        queries: list[str],
+        *,
+        sources: AcademicSources,
+        openalex_api_key: str | None = None,
+        deadline: float | None = None,
     ) -> list[dict[str, str]]:
         seen_keys.append(openalex_api_key)
         return [dict(web), dict(paper)]
 
-    monkeypatch.setattr(research, "academic_research_search", fake_academic)
+    monkeypatch.setattr(research, "search_academic", fake_academic)
 
     settings = make_settings(app_env="test", tavily_api_key=None, openalex_api_key="oa-key")
     hits = research.make_research_search(settings)(["q"])
@@ -113,8 +120,8 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
 def test_abstract_is_rebuilt_from_the_openalex_inverted_index() -> None:
     inverted = {"Mentors": [0], "need": [1], "clear": [2, 4], "rules": [3]}
 
-    assert research._abstract_of(inverted) == "Mentors need clear rules clear"  # noqa: SLF001 - older than the rule
-    assert research._abstract_of(None) == ""  # noqa: SLF001 - older than the rule
+    assert academic._abstract_of(inverted) == "Mentors need clear rules clear"  # noqa: SLF001 - older than the rule
+    assert academic._abstract_of(None) == ""  # noqa: SLF001 - older than the rule
 
 
 def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
@@ -126,7 +133,7 @@ def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
         <summary> </summary></entry>
     </feed>"""
 
-    assert research.parse_arxiv_atom(feed) == [
+    assert academic.parse_arxiv_atom(feed) == [
         {
             "title": "Eliciting needs",
             "url": "http://arxiv.org/abs/1234.5678v1",
@@ -135,7 +142,7 @@ def test_parse_arxiv_atom_keeps_entries_with_an_abstract() -> None:
             "text": "Interviews with users.",
         }
     ]
-    assert research.parse_arxiv_atom("not xml") == []
+    assert academic.parse_arxiv_atom("not xml") == []
 
 
 def test_extract_page_text_drops_noise_and_collapses() -> None:
@@ -163,7 +170,17 @@ def test_academic_sources_start_no_request_after_the_deadline(
     monkeypatch.setattr(urllib.request, "urlopen", refuse)
     past = time.monotonic() - 1.0
 
-    assert research.academic_research_search(["q", "r"], deadline=past) == []
+    reader = HttpReader(
+        timeout=timedelta(seconds=1.0),
+        max_attempts=2,
+        retry_delay=timedelta(seconds=0.5),
+        max_retry_delay=timedelta(seconds=4.0),
+        max_retry_after=timedelta(seconds=30.0),
+        min_timeout=timedelta(milliseconds=100),
+    )
+    source = ApiSource(reader=reader, results_per_query=3)
+    sources = AcademicSources(openalex=source, arxiv=source)
+    assert academic.search_academic(["q", "r"], sources=sources, deadline=past) == []
 
 
 def test_the_domain_options_of_a_search_keep_or_drop_pages() -> None:
@@ -182,7 +199,7 @@ def test_the_domain_options_of_a_search_keep_or_drop_pages() -> None:
 
 
 def test_tavily_takes_the_domains_the_news_flag_and_the_count_of_a_search() -> None:
-    plain = research._tavily_body("k", "q", {})  # noqa: SLF001 - older than the rule
+    plain = research._tavily_body("k", "q", {}, 8)  # noqa: SLF001 - older than the rule
     aimed = research._tavily_body(  # noqa: SLF001 - older than the rule
         "k",
         "q",
@@ -192,6 +209,7 @@ def test_tavily_takes_the_domains_the_news_flag_and_the_count_of_a_search() -> N
             "news": True,
             "max_results": 3,
         },
+        8,
     )
 
     assert "include_domains" not in plain
@@ -200,3 +218,22 @@ def test_tavily_takes_the_domains_the_news_flag_and_the_count_of_a_search() -> N
     assert aimed["exclude_domains"] == ["a.test"]
     assert aimed["topic"] == "news"
     assert aimed["max_results"] == 3
+
+
+def test_duckduckgo_reads_the_page_of_a_short_snippet_only_and_pauses_between_queries(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rows = [("Short", "https://a.test", "x"), ("Long", "https://b.test", "y" * 10)]
+    monkeypatch.setattr(research, "parse_duckduckgo_html", lambda _page: rows)
+    monkeypatch.setattr(HttpReader, "read", lambda *_args, **_kwargs: b"the whole page")
+    pauses: list[float] = []
+    monkeypatch.setattr(time, "sleep", pauses.append)
+    settings = make_settings(
+        duckduckgo_query_delay="20ms", duckduckgo_max_pages=2, duckduckgo_min_snippet_chars=5
+    )
+    source = sources_of(settings.research).keyless.duckduckgo
+
+    hits = research.search_duckduckgo(["q", "r"], source=source)
+
+    assert [hit["text"] for hit in hits] == ["the whole page", "y" * 10]
+    assert pauses == [0.02]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json as jsonlib
 import time
+from datetime import timedelta
 from pathlib import Path
 from tempfile import gettempdir
 from typing import TYPE_CHECKING, Any
@@ -426,7 +427,7 @@ async def test_the_text_a_node_generates_and_the_tools_it_calls_are_events(
     assert len(sequences) == len(set(sequences))
 
 
-def _set_runs(app: FastAPI, **values: float) -> None:
+def _set_runs(app: FastAPI, **values: timedelta) -> None:
     runs = app.state.settings.runs.model_copy(update=values)
     app.state.settings = app.state.settings.model_copy(update={"runs": runs})
 
@@ -434,7 +435,7 @@ def _set_runs(app: FastAPI, **values: float) -> None:
 async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    _set_runs(app, node_timeout_seconds=0.0)
+    _set_runs(app, step_timeout=timedelta(0))
 
     run = (await _send(client, await _thread(client), []))["run"]
 
@@ -445,7 +446,7 @@ async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
 async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    _set_runs(app, tool_timeout_seconds=0.05)
+    _set_runs(app, tool_timeout=timedelta(milliseconds=50))
 
     def slow(_queries: object) -> list[dict[str, object]]:
         time.sleep(0.5)

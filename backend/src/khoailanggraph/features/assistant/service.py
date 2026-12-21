@@ -60,6 +60,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.settings import RunSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -117,16 +118,12 @@ async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
     )
 
 
-async def _history(session: AsyncSession, thread: ThreadRow) -> str:
+async def _history(session: AsyncSession, thread: ThreadRow, settings: RunSettings) -> str:
     rows = (
-        await session.scalars(
-            select(MessageRow)
-            .where(MessageRow.thread_id == thread.id)
-            .order_by(MessageRow.sequence.desc())
-            .limit(threads.HISTORY_MESSAGES)
-        )
+        await session.scalars(threads.latest_messages(thread.id, settings.history_max_messages))
     ).all()
-    return "\n".join(threads.history_line(row) for row in reversed(rows)) or "(none)"
+    limit = settings.history_max_message_chars
+    return "\n".join(threads.history_line(row, limit) for row in reversed(rows)) or "(none)"
 
 
 def _command_lines() -> str:
@@ -345,7 +342,7 @@ class Asked:
     thread: ThreadRow
     content: str
     user: UserRow
-    default_budget_usd: float | None
+    settings: RunSettings
 
 
 async def decide(
@@ -367,7 +364,7 @@ async def decide(
             {
                 "output_language": _language(project),
                 "project": await _project_lines(session, project),
-                "history": await _history(session, thread),
+                "history": await _history(session, thread, asked.settings),
                 "tools": catalog_of(READ_TOOLS),
                 "commands": _command_lines(),
                 "max_reads": str(assistance.max_reads()),
@@ -382,7 +379,7 @@ async def decide(
     model_id = resolve_model_id("assistant", config)
     model = get_chat_model("assistant", config)
     handler = UsageHandler()
-    context = ToolContext(session, project, user, asked.default_budget_usd)
+    context = ToolContext(session, project, user, asked.settings.default_monthly_budget_usd)
     reads_allowed = assistance.max_reads()
     work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals

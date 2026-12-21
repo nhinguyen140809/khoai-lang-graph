@@ -25,6 +25,7 @@ dependencies = [
     # The model providers of llm/factory.py.
     "langchain-openai>=1.0",
     "langchain-anthropic>=1.0",
+    "tenacity>=9.1",
 ]
 
 [dependency-groups]
@@ -223,6 +224,7 @@ module = [
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
     "khoailanggraph.platform.origin",
+    "khoailanggraph.tools.academic",
     "khoailanggraph.tools.research",
 ]
 disallow_any_explicit = false

@@ -1,7 +1,7 @@
 # KhoaiLangGraph backend
 
 FastAPI + LangGraph backend of `khoai-lang-graph`: the multi-agent requirements
-engineering workflow (elicitation → analysis → specification → backlog →
+engineering workflow (elicitation -> analysis -> specification -> backlog ->
 validation, with human review checkpoints) behind the `/api/v1` contract of
 [docs/API.md](../docs/API.md).
 
@@ -15,6 +15,7 @@ frontend's current client calls (`frontend/src/mocks/**`, `frontend/src/features
 
 ```
 backend/
+├── config/app.yaml             # limits, timeouts, retries and budgets, grouped by topic
 ├── config/models.yaml          # model profiles + role mapping + allowlist
 ├── scripts/                    # developer scripts (schema export, codegen)
 ├── src/khoailanggraph/
@@ -26,7 +27,7 @@ backend/
 │   ├── tools/ integrations/    # agent tools and external clients
 │   ├── platform/               # db engine, storage, run executor
 │   ├── domain/                # content models + integrity rules; imports nothing
-│   └── settings/               # pydantic-settings + structlog
+│   └── settings/               # one class per concern: environment + config/app.yaml
 ├── migrations/                 # Alembic (created with the first schema)
 └── tests/                      # pytest: unit + API parity (httpx/ASGI)
 ```
@@ -40,35 +41,53 @@ cp .env.example .env         # optional; every default runs without keys
 uv run uvicorn khoailanggraph.main:app --reload --port 8000
 ```
 
-- Health: http://localhost:8000/health — readiness: http://localhost:8000/ready
+- Health: http://localhost:8000/health - readiness: http://localhost:8000/ready
 - API docs (OpenAPI): http://localhost:8000/docs
 - The dev database is SQLite at `backend/data/khoailanggraph.db` (created on
   first use, git-ignored). Production sets `DATABASE_URL` to PostgreSQL;
   migrations are shared (`alembic upgrade head`).
 
+## Configuration
+
+| Where | What it holds |
+|---|---|
+| `.env` (copied from [`.env.example`](.env.example), never committed) | Keys, addresses and what differs between deployments |
+| [`config/app.yaml`](config/app.yaml) | How the application behaves: limits, timeouts, retries, budgets |
+| [`config/models.yaml`](config/models.yaml) | The models, the model of each role and the ones a user may pick |
+
+A duration or a size in `config/app.yaml` is written with its unit: `500ms`, `30s`, `30d`, `10MB`.
+
+`config/app.yaml` is the only place of the values it holds. To change one for everybody, edit the file;
+to change it on one machine, set the variable named beside it, in `.env` or in the process
+environment. The process environment wins over `.env`, and `.env` over the file. The application does
+not start when the file misses a key or has one that no setting reads.
+
+To add such a value, add a field marked `InFile("<section>.<key>")` to the class of its concern in
+`settings/`, and the key with its variable to the file. Whether a value belongs there at all, and how
+it is named, is in [CONTRIBUTING.md](CONTRIBUTING.md#where-a-value-lives).
+
 ## Demo with the frontend
 
 ```bash
-# terminal 1 — the backend on :8001 with the demo database
+# terminal 1 - the backend on :8001 with the demo database
 uv run python scripts/seed_demo.py --reset
 DATABASE_URL="sqlite:///$(pwd)/data/dev.db" uv run uvicorn khoailanggraph.main:app --port 8001
 
-# terminal 2 — the frontend (Next.js proxies /api to the backend)
+# terminal 2 - the frontend (Next.js proxies /api to the backend)
 cd ../frontend
 API_PROXY_TARGET=http://localhost:8001 pnpm dev     # NOT dev:mock
 ```
 
 Sign in as `linh.pham@example.com` / `secret`; the seed creates the
-fixture projects plus one finished run for «Mentor platform». The CSRF
+fixture projects plus one finished run for "Mentor platform". The CSRF
 rule accepts the application origins of `settings.csrf_allowed_origins`
 (the Next server on `:3000` by default).
 
-Every role answers through a real model — `config/models.yaml` defaults to
-`openai:glm-5.2` through the BioTuring gateway (the vn endpoint for low
-latency), so `backend/.env` needs `OPENAI_BASE_URL` + `OPENAI_API_KEY`, and
-a full real run takes 15–45 minutes and reports each step as it ends. The research
+Every role answers through a real model: `config/models.yaml` names the default, called through the
+OpenAI-compatible endpoint of the environment, so `backend/.env` needs `OPENAI_BASE_URL` and
+`OPENAI_API_KEY`. A full real run takes 15-45 minutes and reports each step as it ends. The research
 corpus is real too: DuckDuckGo's HTML endpoint with a Wikipedia fallback,
-keyless — Tavily when `TAVILY_API_KEY` is set.
+keyless - Tavily when `TAVILY_API_KEY` is set.
 
 A model of the `allowlist` in `config/models.yaml` may set `base_url` and
 `api_key_env` (the name of a variable in `backend/.env`, never the key). It is then
@@ -89,8 +108,8 @@ place of `uvicorn`:
 DATABASE_URL="sqlite:///$(pwd)/data/dev.db" uv run python scripts/serve_demo.py --port 8001
 ```
 
-Reviews follow `DEFAULT_REVIEW_CHECKPOINTS` (every checkpoint when it is unset), or the
-`run_config` of the message that starts the run.
+Reviews follow `runs.defaults.review_checkpoints` of `config/app.yaml`, or the `run_config` of the
+message that starts the run.
 
 To keep a run in the repository as text, or to compare two runs with `git diff`:
 
@@ -100,36 +119,33 @@ uv run python scripts/export_run.py data/demo.db ../docs/demo/run
 
 ## Decision layer (Jev)
 
-The three workflow gate points — should an interview stop
-(`interview_turn_policy`), does a spec have the right type/priority
-(`spec_type_priority_review`), did validation pass
-(`validation_status_review`) — consult a bounded, calibrated decision model
-(`agents/requirements_engineering/decisions.py`) before applying the LLM's
-own value. It is **off by default**; opt in through `backend/.env` (or the
-real environment — env vars outrank the file):
+At three gates of the workflow, a bounded decision model
+(`agents/requirements_engineering/decisions.py`) can check the value that the LLM gave: whether an
+interview stops (`interview_turn_policy`), whether a spec has the right type and priority
+(`spec_type_priority_review`), and whether the validation passed (`validation_status_review`).
 
-```bash
-DECISION_PROVIDER=mock   # luôn đồng ý default của LLM — smoke-test, không cần gì thêm
-DECISION_PROVIDER=llm    # dùng CHÍNH gateway BioTuring (key OPENAI_* sẵn có)
-DECISION_PROVIDER=jev    # qua typesafe.ai — cần group dưới + TYPESAFE_API_KEY
-```
+It is set in the `decisions` section of `config/app.yaml`, where `provider` is one of:
 
-`llm` hỏi gateway bằng câu hỏi bounded (chỉ chọn giá trị khai báo sẵn,
-không tự do diễn giải), mỗi câu trả lời không kèm confidence nên được áp
-dụng nguyên trạng (`applied_unrated`). Nhanh hơn hẳn khi ghép
-`DECISION_MODEL=openai:glm-5.2-No-Think` (mặc định dùng model default của
-`config/models.yaml`).
+| Provider | Who answers | Needs |
+|---|---|---|
+| `off` | Nobody; the value of the LLM stands | - |
+| `mock` | A mock that agrees with the LLM, for smoke tests | - |
+| `llm` | A model of the gateway, which picks one of the declared values | `OPENAI_API_KEY`, `OPENAI_BASE_URL` |
+| `jev` | The service of typesafe.ai | `uv sync --group jev`, `TYPESAFE_API_KEY` |
 
-`jev` cần SDK: `uv sync --group jev`, và client đọc `TYPESAFE_API_KEY` /
-`TYPESAFE_BASE_URL` từ môi trường. Thiếu SDK hoặc lỗi call → tự fallback
-theo `DECISION_FALLBACK` (default `mock`) với `fallback_used=True` trong
-log — không bao giờ crash run.
+To try one on your machine only, set `DECISION_PROVIDER` in `.env`.
 
-High-confidence answers replace the LLM's (`auto`), mid-confidence keep
-them, very low confidence flag the decision for human review. Every
-decision logs one structured `decision` line (provider, per-spec action,
-fallback, latency). The thresholds are tunable: `DECISION_AUTO_CONFIDENCE`,
-`DECISION_REVIEW_CONFIDENCE`.
+- The `llm` provider asks `llm_model`, or the default model of `config/models.yaml`. Its answers have
+  no confidence, so they are applied as they are (`applied_unrated`). A small model such as
+  `openai:glm-5.2-No-Think` is much faster here.
+- When the provider fails, or its SDK is not installed, `fallback_provider` answers and the log has
+  `fallback_used=True`; the run goes on.
+- `min_confidence` says what an answer with a confidence does. From `apply_answer` up, it
+  replaces the value of the LLM. Between the two thresholds, the value of the LLM stays. Under
+  `skip_review`, it stays and the decision is marked for a review by a person.
+
+Each decision logs one structured `decision` line: the provider, the action per spec, the fallback and
+the latency.
 
 ## Checks
 
@@ -171,15 +187,21 @@ state after every step is stored, so a run that reaches a review the user asked 
 way. After a restart the API fails the runs that were in a step (`server_restarted`) and starts the
 queued ones.
 
-Settings (environment variables, all optional):
+`RUN_EXECUTION` in the environment says where a run is walked:
 
-| Variable | Default | Meaning |
-|---|---|---|
-| `RUN_EXECUTION` | `background` | `inline` walks the run inside the request (tests, scripts) |
-| `DEFAULT_REVIEW_CHECKPOINTS` | every checkpoint | JSON list of the reviews a run pauses at when no level names any; `[]` pauses at none |
-| `DEFAULT_MONTHLY_BUDGET_USD` | `20.0` | Budget of a user without one of their own; `429 budget_exceeded` when spent |
-| `NODE_TIMEOUT_SECONDS` | `900` | A step older than this gets no further call to a model (`timeout`) |
-| `TOOL_TIMEOUT_SECONDS` | `60` | One call of a tool (search, documents); over it the run fails with `timeout` |
-| `LLM_CALL_TIMEOUT_SECONDS` | `300` | One call to a model, set on the client |
-| `REQUESTS_PER_MINUTE` | `1200` | Per user; `429 rate_limited` with `Retry-After`. Opening the activity of a finished run reads about 60 items |
-| `AUTH_ATTEMPTS_PER_MINUTE` | `20` | Per IP address, on login and register |
+| Value | Where |
+|---|---|
+| `background` (default) | On a thread of the API process |
+| `inline` | Inside the request (tests, scripts) |
+
+What happens at each limit; the values are in [`config/app.yaml`](config/app.yaml):
+
+| Key | What happens |
+|---|---|
+| `runs.defaults.review_checkpoints` | A run pauses at these reviews when the request, the project and the user name none |
+| `runs.defaults.monthly_budget_usd` | Over the budget, `429 budget_exceeded`; a user may have a budget of their own |
+| `runs.step_timeout` | A step that has worked for longer gets no further call to a model (`timeout`) |
+| `runs.tool_timeout` | The run fails with `timeout` |
+| `llm.call_timeout` | The client gives up the call to the model |
+| `rate_limits.requests_per_minute` | `429 rate_limited` with `Retry-After`. Opening the activity of a finished run reads about 60 items |
+| `rate_limits.auth_attempts_per_minute` | The same, on login and registration |

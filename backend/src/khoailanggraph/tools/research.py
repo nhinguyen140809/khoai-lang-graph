@@ -1,5 +1,5 @@
-# ruff: noqa: S310 - every urlopen in this module targets one of the fixed
-# https endpoints above; the audited risk (file:/custom schemes) cannot occur.
+# ruff: noqa: S310 - every request of this module is read by HttpReader, which reads only http
+# and https URLs.
 """Research document search for the corpus builder node (MAJ-EVAL corpus step).
 
 One callable per run, injected through the run's LangGraph configurable as
@@ -25,30 +25,39 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-import xml.etree.ElementTree as ET
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.tools.academic import search_academic
+from khoailanggraph.tools.sources import search_time, sources_of
+
 if TYPE_CHECKING:
     from khoailanggraph.settings import Settings
+    from khoailanggraph.tools.sources import (
+        ApiSource,
+        DuckDuckGoSource,
+        KeylessSources,
+        WikipediaSource,
+    )
 
 # A search takes the queries and, optionally, the options of the search tool: `allowed_domains`,
 # `blocked_domains`, `news` and `max_results`.
 ResearchSearch = Callable[..., list[dict[str, Any]]]
 
-_HITS_PER_QUERY = 8
 _TAVILY_URL = "https://api.tavily.com/search"
 
 
-def _tavily_body(api_key: str, query: str, options: Mapping[str, Any]) -> dict[str, Any]:
+def _tavily_body(
+    api_key: str, query: str, options: Mapping[str, Any], max_results: int
+) -> dict[str, Any]:
     """The request of one Tavily search, with the options of the search tool that Tavily knows."""
     body: dict[str, Any] = {
         "api_key": api_key,
         "query": query,
         "search_depth": "basic",
-        "max_results": int(options.get("max_results") or _HITS_PER_QUERY),
+        "max_results": int(options.get("max_results") or max_results),
     }
     if options.get("allowed_domains"):
         body["include_domains"] = list(options["allowed_domains"])
@@ -84,10 +93,11 @@ def filter_by_domain(
     ]
 
 
-def tavily_research_search(
+def search_tavily(
     queries: Sequence[str],
     *,
     api_key: str,
+    source: ApiSource,
     options: Mapping[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """The live answer: Tavily search, one call per query, URLs deduplicated.
@@ -101,12 +111,13 @@ def tavily_research_search(
     for query in queries:
         request = urllib.request.Request(
             _TAVILY_URL,
-            data=json.dumps(_tavily_body(api_key, str(query), options or {})).encode("utf-8"),
+            data=json.dumps(
+                _tavily_body(api_key, str(query), options or {}, source.results_per_query)
+            ).encode("utf-8"),
             headers={"Content-Type": "application/json"},
             method="POST",
         )
-        with urllib.request.urlopen(request, timeout=30) as response:
-            payload = json.loads(response.read().decode("utf-8"))
+        payload = json.loads(source.reader.read(request).decode("utf-8"))
         for result in payload.get("results", []):
             url = str(result.get("url", ""))
             if not url or url in seen_urls:
@@ -129,26 +140,26 @@ def make_research_search(settings: Settings) -> ResearchSearch:
 
     The web part is Tavily with a key (`TAVILY_API_KEY` of .env), else the
     keyless DuckDuckGo HTML endpoint with Wikipedia behind it. Unless
-    `research_academic` is off, paper abstracts from OpenAlex and arXiv are
+    `academic_search_enabled` is off, paper abstracts from OpenAlex and arXiv are
     added to its hits. Never None - a Tavily failure surfaces as an exception
     the safe node turns into a failed run (an honest error, never a fabricated
     corpus).
     """
-    web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: live_research_search(  # noqa: ARG005, E731 - older than the rule
-        queries
+    sources = sources_of(settings.research)
+    web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: search_keyless(  # noqa: ARG005, E731 - older than the rule
+        queries, sources=sources.keyless
     )
     if settings.research.tavily_api_key:
         tavily_key = settings.research.tavily_api_key
-        web = lambda queries, options=None: tavily_research_search(  # noqa: E731
-            queries, api_key=tavily_key, options=options
+        web = lambda queries, options=None: search_tavily(  # noqa: E731
+            queries, api_key=tavily_key, source=sources.tavily, options=options
         )
-    if not settings.research.research_academic:
+    if not settings.research.academic_search_enabled:
         return _filtered(web)
     openalex_key = settings.research.openalex_api_key
     # The run refuses a tool call that outlasts its limit, so the sources work side by side and
     # the academic ones stop asking once their share of that limit is spent.
-    limit = settings.runs.tool_timeout_seconds
-    academic_share = max(limit * 0.55, 5.0)
+    limits = search_time(settings.runs.tool_timeout, settings.research)
 
     def search(
         queries: Sequence[str], options: Mapping[str, Any] | None = None
@@ -157,15 +168,16 @@ def make_research_search(settings: Settings) -> ResearchSearch:
         pool = ThreadPoolExecutor(max_workers=2)
         web_future = pool.submit(web, queries, options)
         academic_future = pool.submit(
-            academic_research_search,
+            search_academic,
             queries,
+            sources=sources.academic,
             openalex_api_key=openalex_key,
-            deadline=started + academic_share,
+            deadline=started + limits.academic.total_seconds(),
         )
         pool.shutdown(wait=False)
-        hits = web_future.result(timeout=max(limit - 5.0, 1.0))
+        hits = web_future.result(timeout=limits.web.total_seconds())
         seen = {str(hit["url"]) for hit in hits}
-        wait = max(started + academic_share + _ACADEMIC_REQUEST_S + 2.0 - time.monotonic(), 0.0)
+        wait = max(started + limits.academic_end.total_seconds() - time.monotonic(), 0.0)
         try:
             papers = academic_future.result(timeout=wait)
         except FutureTimeout:
@@ -204,13 +216,10 @@ def _filtered(
 
 
 _DDG_URL = "https://html.duckduckgo.com/html/"
-_DDG_DELAY_S = 0.8
 _DDG_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
 )
-_PAGE_TEXT_LIMIT = 8000
-_MIN_SNIPPET = 220
 
 _RESULT_ANCHOR = re.compile(
     r'<a[^>]*class="[^"]*\bresult__a\b[^"]*"[^>]*href="([^"]+)"[^>]*>(.*?)</a>',
@@ -263,26 +272,27 @@ def parse_duckduckgo_html(page: str) -> list[tuple[str, str, str]]:
     return rows
 
 
-def extract_page_text(page: str) -> str:
+def extract_page_text(page: str, max_chars: int | None = None) -> str:
     """Readable text of one fetched page: script/style bodies dropped, tags
     stripped, whitespace collapsed — the first `text` the miner can quote
     word for word."""
     without_noise = re.sub(r"(?is)<(script|style|noscript)[^>]*>.*?</\1>", " ", page)
-    return " ".join(_strip_tags(without_noise).split())[:_PAGE_TEXT_LIMIT]
+    return " ".join(_strip_tags(without_noise).split())[:max_chars]
 
 
-def _fetch_page_text(url: str) -> str:
+def _fetch_page_text(url: str, source: DuckDuckGoSource) -> str:
     """The body text of one already-known https URL, '' when unreachable."""
     request = urllib.request.Request(url, headers={"User-Agent": _DDG_AGENT}, method="GET")
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
-            page = response.read(200_000).decode("utf-8", errors="replace")
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        page = source.reader.read(request, limit=source.max_page_size).decode(
+            "utf-8", errors="replace"
+        )
+    except (urllib.error.URLError, TimeoutError, ValueError):
         return ""
-    return extract_page_text(page)
+    return extract_page_text(page, source.max_text_chars)
 
 
-def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def search_duckduckgo(queries: Sequence[str], *, source: DuckDuckGoSource) -> list[dict[str, Any]]:
     """The keyless live answer: DuckDuckGo's HTML endpoint, one page per query.
 
     A browser User-Agent and a short pause between queries keep the endpoint
@@ -294,19 +304,15 @@ def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
     seen_urls: set[str] = set()
     for index, query in enumerate(queries):
         if index:
-            time.sleep(_DDG_DELAY_S)
+            time.sleep(source.query_delay.total_seconds())
         request = urllib.request.Request(
             f"{_DDG_URL}?{urllib.parse.urlencode({'q': str(query)})}",
             headers={"User-Agent": _DDG_AGENT},
             method="GET",
         )
         try:
-            with urllib.request.urlopen(
-                request,
-                timeout=15,
-            ) as response:
-                page = response.read().decode("utf-8", errors="replace")
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+            page = source.reader.read(request).decode("utf-8", errors="replace")
+        except (urllib.error.URLError, TimeoutError):
             continue
         for title, url, snippet in parse_duckduckgo_html(page):
             if url in seen_urls:
@@ -324,19 +330,17 @@ def duckduckgo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
 
     # Thinner snippets are replaced by the page's own text, capped so a run
     # never spends its whole budget on fetching.
-    for hit in hits[:10]:
-        if len(str(hit["text"])) < _MIN_SNIPPET:
-            hit["text"] = _fetch_page_text(str(hit["url"])) or hit["text"]
+    for hit in hits[: source.max_pages]:
+        if len(str(hit["text"])) < source.min_snippet_chars:
+            hit["text"] = _fetch_page_text(str(hit["url"]), source) or hit["text"]
     return hits
 
 
 _WIKI_API = "https://en.wikipedia.org/w/api.php"
-_WIKI_DELAY_S = 0.3
-_WIKI_TEXT_HITS = 8
 _WIKI_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
 
 
-def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def search_wikipedia(queries: Sequence[str], *, source: WikipediaSource) -> list[dict[str, Any]]:
     """The keyless encyclopedia answer: the MediaWiki search API.
 
     DuckDuckGo rate-limits aggressive callers to an anomaly page; the
@@ -348,25 +352,22 @@ def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
     seen_urls: set[str] = set()
     for index, query in enumerate(queries):
         if index:
-            time.sleep(_WIKI_DELAY_S)
+            time.sleep(source.query_delay.total_seconds())
         params = urllib.parse.urlencode(
             {
                 "action": "query",
                 "list": "search",
                 "srsearch": str(query),
-                "srlimit": 6,
+                "srlimit": source.results_per_query,
                 "format": "json",
             }
         )
+        request = urllib.request.Request(
+            f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT}
+        )
         try:
-            with urllib.request.urlopen(
-                urllib.request.Request(
-                    f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT}
-                ),
-                timeout=15,
-            ) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+            payload = json.loads(source.reader.read(request).decode("utf-8"))
+        except (urllib.error.URLError, TimeoutError):
             continue
         for result in payload.get("query", {}).get("search", []):
             title = str(result.get("title", ""))
@@ -384,12 +385,12 @@ def wikipedia_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
                 }
             )
 
-    for hit in hits[:_WIKI_TEXT_HITS]:
-        hit["text"] = _wiki_page_text(str(hit["title"])) or str(hit["text"])
+    for hit in hits[: source.max_pages]:
+        hit["text"] = _wiki_page_text(str(hit["title"]), source) or str(hit["text"])
     return hits
 
 
-def _wiki_page_text(title: str) -> str:
+def _wiki_page_text(title: str, source: WikipediaSource) -> str:
     """The plain-text extract of one Wikipedia page, '' when unreachable."""
     params = urllib.parse.urlencode(
         {
@@ -401,31 +402,28 @@ def _wiki_page_text(title: str) -> str:
             "format": "json",
         }
     )
+    request = urllib.request.Request(f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT})
     try:
-        with urllib.request.urlopen(
-            urllib.request.Request(f"{_WIKI_API}?{params}", headers={"User-Agent": _WIKI_AGENT}),
-            timeout=15,
-        ) as response:
-            payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
+        payload = json.loads(source.reader.read(request).decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError):
         return ""
     pages = payload.get("query", {}).get("pages", {})
     for page in pages.values():
         extract = str(page.get("extract", ""))
         if extract:
-            return " ".join(extract.split())[:_PAGE_TEXT_LIMIT]
+            return " ".join(extract.split())[: source.max_text_chars]
     return ""
 
 
-def live_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def search_keyless(queries: Sequence[str], *, sources: KeylessSources) -> list[dict[str, Any]]:
     """The keyless live chain: DuckDuckGo's web results, Wikipedia when the
     open web answers with nothing (its anomaly page, a captive portal, ...)."""
     # Wikipedia first: its API is fast and stable, while the DuckDuckGo HTML
     # endpoint throttles and can stall a run for minutes.
-    hits = wikipedia_research_search(queries)
+    hits = search_wikipedia(queries, source=sources.wikipedia)
     if hits:
         return hits
-    return duckduckgo_research_search(queries)
+    return search_duckduckgo(queries, source=sources.duckduckgo)
 
 
 def research_search_of(config: Mapping[str, Any]) -> ResearchSearch:
@@ -495,155 +493,3 @@ def research_queries(
         queries.append(_head_keywords(topic))  # noqa: PERF401 - older than the rule
     queries = [query for query in queries if query.strip() != "needs" and query.strip()]  # noqa: PLR2004 - older than the rule
     return queries or [f"{_head_keywords(intent, 6)} stakeholder needs".strip()]
-
-
-_OPENALEX_URL = "https://api.openalex.org/works"
-_OPENALEX_FIELDS = "title,publication_year,abstract_inverted_index,doi,id,primary_location"
-_ARXIV_URL = "https://export.arxiv.org/api/query"
-_ARXIV_DELAY_S = 3.0  # arXiv asks for at most one request every three seconds
-_ATOM = "{http://www.w3.org/2005/Atom}"
-_ACADEMIC_HITS_PER_QUERY = 3
-_ACADEMIC_REQUEST_S = 10.0
-_ABSTRACT_LIMIT = 3000
-_ACADEMIC_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
-
-
-def _abstract_of(inverted: Mapping[str, Sequence[int]] | None) -> str:
-    """The abstract text of an OpenAlex work, rebuilt from its inverted index."""
-    if not inverted:
-        return ""
-    words = {pos: word for word, positions in inverted.items() for pos in positions}
-    return " ".join(words[pos] for pos in sorted(words))[:_ABSTRACT_LIMIT]
-
-
-def _spent(deadline: float | None) -> bool:
-    return deadline is not None and time.monotonic() >= deadline
-
-
-def openalex_research_search(
-    queries: Sequence[str], *, api_key: str | None = None, deadline: float | None = None
-) -> list[dict[str, Any]]:
-    """Paper abstracts from OpenAlex, a few per query, works without abstract skipped.
-
-    Works without a key on a small daily budget shared by the network; the free
-    `OPENALEX_API_KEY` gives its own budget. Any network failure yields no hits, and
-    no new request starts after the `deadline` (a time.monotonic() value).
-    """
-    hits: list[dict[str, Any]] = []
-    seen_urls: set[str] = set()
-    for query in queries:
-        if _spent(deadline):
-            break
-        params = {
-            "search": str(query),
-            "filter": "has_abstract:true",
-            "per-page": _ACADEMIC_HITS_PER_QUERY,
-            "select": _OPENALEX_FIELDS,
-        }
-        if api_key:
-            params["api_key"] = api_key
-        request = urllib.request.Request(
-            f"{_OPENALEX_URL}?{urllib.parse.urlencode(params)}",
-            headers={"User-Agent": _ACADEMIC_AGENT},
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=_ACADEMIC_REQUEST_S) as response:
-                payload = json.loads(response.read().decode("utf-8"))
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, ValueError):
-            continue
-        for work in payload.get("results", []):
-            url = str(work.get("doi") or work.get("id") or "")
-            text = _abstract_of(work.get("abstract_inverted_index"))
-            if not url or not text or url in seen_urls:
-                continue
-            seen_urls.add(url)
-            source = (work.get("primary_location") or {}).get("source") or {}
-            hits.append(
-                {
-                    "title": str(work.get("title") or ""),
-                    "url": url,
-                    "publisher": str(source.get("display_name") or "OpenAlex"),
-                    "year": str(work.get("publication_year") or ""),
-                    "text": text,
-                }
-            )
-    return hits
-
-
-def parse_arxiv_atom(feed: str) -> list[dict[str, Any]]:
-    """The hits of one arXiv Atom feed: title, abstract page, year, abstract."""
-    try:
-        root = ET.fromstring(feed)  # noqa: S314 - the feed comes from the fixed arXiv endpoint
-    except ET.ParseError:
-        return []
-    hits: list[dict[str, Any]] = []
-    for entry in root.findall(f"{_ATOM}entry"):
-        url = (entry.findtext(f"{_ATOM}id") or "").strip()
-        text = " ".join((entry.findtext(f"{_ATOM}summary") or "").split())[:_ABSTRACT_LIMIT]
-        if not url or not text:
-            continue
-        hits.append(
-            {
-                "title": " ".join((entry.findtext(f"{_ATOM}title") or "").split()),
-                "url": url,
-                "publisher": "arxiv.org",
-                "year": (entry.findtext(f"{_ATOM}published") or "")[:4],
-                "text": text,
-            }
-        )
-    return hits
-
-
-def arxiv_research_search(
-    queries: Sequence[str], *, deadline: float | None = None
-) -> list[dict[str, Any]]:
-    """Paper abstracts from arXiv, a few per query, every keyword required."""
-    hits: list[dict[str, Any]] = []
-    seen_urls: set[str] = set()
-    for index, query in enumerate(queries):
-        words = str(query).split()
-        if not words:
-            continue
-        if index:
-            time.sleep(_ARXIV_DELAY_S)
-        if _spent(deadline):
-            break
-        params = urllib.parse.urlencode(
-            {
-                "search_query": " AND ".join(f"all:{word}" for word in words),
-                "max_results": _ACADEMIC_HITS_PER_QUERY,
-            }
-        )
-        request = urllib.request.Request(
-            f"{_ARXIV_URL}?{params}", headers={"User-Agent": _ACADEMIC_AGENT}
-        )
-        try:
-            with urllib.request.urlopen(request, timeout=_ACADEMIC_REQUEST_S) as response:
-                feed = response.read().decode("utf-8", errors="replace")
-        except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError):
-            continue
-        for hit in parse_arxiv_atom(feed):
-            if hit["url"] not in seen_urls:
-                seen_urls.add(hit["url"])
-                hits.append(hit)
-    return hits
-
-
-def academic_research_search(
-    queries: Sequence[str],
-    *,
-    openalex_api_key: str | None = None,
-    deadline: float | None = None,
-) -> list[dict[str, Any]]:
-    """The paper abstracts of every academic source for one set of queries.
-
-    The sources run side by side (arXiv spaces its own requests), so the slow
-    one does not hold the other back.
-    """
-    pool = ThreadPoolExecutor(max_workers=2)
-    openalex = pool.submit(
-        openalex_research_search, queries, api_key=openalex_api_key, deadline=deadline
-    )
-    arxiv = pool.submit(arxiv_research_search, queries, deadline=deadline)
-    pool.shutdown(wait=True)
-    return [*openalex.result(), *arxiv.result()]

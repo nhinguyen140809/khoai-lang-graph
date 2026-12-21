@@ -939,7 +939,7 @@ def corpus_builder_node(
     """
     if stop_prior_failure(state):
         return {}
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     plan_record, topics, stakeholder_types = _plan_terms(sink, state)
 
@@ -952,7 +952,7 @@ def corpus_builder_node(
         else "(no plan; cover the intent's obvious stakeholder types)"
     )
     found = _search_for_corpus(
-        state, config, search, plan_json, int(cfg.parameters.target_sources_num)
+        state, config, search, plan_json, int(run_config.parameters.target_sources_num)
     )
     if not found:
         # The agent searched for nothing (a model that never calls the tool): fall back to the
@@ -967,10 +967,10 @@ def corpus_builder_node(
         config or {},
         CorpusBuilderOutput,
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "intent": state["initial_intent"],
             "plan": plan_json,
-            "target_sources_num": str(cfg.parameters.target_sources_num),
+            "target_sources_num": str(run_config.parameters.target_sources_num),
             "search_results": hits_lines,
         },
     )
@@ -983,7 +983,7 @@ def corpus_builder_node(
         # The model kept nothing although the search answered (seen on thin
         # results). Keep the top hits instead of failing: they are real search
         # results, and the transcript/corpus still trace to real URLs.
-        wanted = max(1, int(cfg.parameters.target_sources_num))
+        wanted = max(1, int(run_config.parameters.target_sources_num))
         fallback = []
         for index, hit in enumerate(hits[:wanted], 1):
             text = str(hit.get("text", "") or "")
@@ -1131,7 +1131,7 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
     """
     if stop_prior_failure(state):
         return {}
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     corpus = state.get("research_corpus")
     if corpus is None:
@@ -1154,7 +1154,7 @@ def stakeholder_miner_node(  # noqa: C901, PLR0912 - older than the rule
             config or {},
             MinerOutput,
             {
-                "output_language": _language(cfg),
+                "output_language": _language(run_config),
                 "intent": state["initial_intent"],
                 "known_groups": json.dumps(known_groups, ensure_ascii=False),
                 "source": json.dumps(prompt_view(record), ensure_ascii=False),
@@ -1273,7 +1273,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
     """
     if stop_prior_failure(state):
         return {}
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     plan_record, _topics, _stakeholder_types = _plan_terms(sink, state)
 
@@ -1289,7 +1289,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
     inputs = {
-        "output_language": _language(cfg),
+        "output_language": _language(run_config),
         "intent": state["initial_intent"],
         "plan": (
             json.dumps(plan_record["content"], ensure_ascii=False)
@@ -1299,7 +1299,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915 - older than the rul
         "observations": observations_lines,
         "aspects": aspect_lines(aspects),
         "faces": "\n".join(catalog_view_lines()),
-        "target_personas_num": str(cfg.parameters.target_personas_num),
+        "target_personas_num": str(run_config.parameters.target_personas_num),
         "decisions": _decisions_of(state, "checkpoint_personas") or "(none)",
     }
     asked = _ask_before_writing(state, config or {}, PERSONAS_ASK, inputs)
@@ -1537,6 +1537,13 @@ def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
     return [str(topic) for topic in topics]
 
 
+def _recent_messages(
+    config: RunnableConfig | Mapping[str, object], messages: list[ItemRecord]
+) -> list[ItemRecord]:
+    """The last messages of an interview, which is what a model reads of it."""
+    return messages[-int(_configurable(config)["max_interview_messages"]) :]
+
+
 def _ask_interviewer(
     state: REState,
     config: RunnableConfig | Mapping[str, Any],
@@ -1548,7 +1555,7 @@ def _ask_interviewer(
     """One turn of the interviewer: the next question, or the stop with the summary of the
     interview. With `limit_reached` the turn limit ended the interview: the interviewer writes
     the summary and asks nothing."""
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config)
     plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
     plan_lines = "(no plan)"
@@ -1556,23 +1563,24 @@ def _ask_interviewer(
     if plan is not None:
         plan_lines = plan_lines_of(plan)
     data_items = plan_data_items(plan)
+    recent = _recent_messages(config, messages)
     turn: InterviewerTurnOutput = _invoke(
         "interviewer",
         config,
         interviewer_output_for(
             data_items,
             [str(topic) for topic in (plan or {}).get("topics", [])],
-            [str(message["key"]) for message in messages[-TRANSCRIPT_TAIL:]],
+            [str(message["key"]) for message in recent],
         ),
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "plan": plan_lines,
             "coverage": coverage_lines(data_items, messages),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "transcript": "\n".join(transcript_lines(persona["key"], messages[-TRANSCRIPT_TAIL:]))
+            "transcript": "\n".join(transcript_lines(persona["key"], recent))
             or "(none yet; this is the opening turn)",
             "turn": str(int(state["interview_turn"]) + 1),
-            "max_turns": str(cfg.parameters.max_turns),
+            "max_turns": str(run_config.parameters.max_turns),
             # Said either way: an empty tag was read as a reached limit, and the interviewer
             # ended interviews before their first question (5 of 6 replays of a real turn).
             "limit_reached": "yes" if limit_reached else "no",
@@ -1672,7 +1680,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    max_turns = run_config_of(state).parameters.max_turns
     sink = sink_of(config or {})
     runnable_config = config or {}
     # Cursor changes survive this invocation: they all go into one update dict.
@@ -1682,7 +1690,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915 - older than the rule
         state = _merged(state, cursor)
 
     while True:
-        if orchestrator.exceeded_max_turns(state, turns_per_persona=cfg.parameters.max_turns):
+        if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
             persona = orchestrator.active_persona(state, sink)
             transcript, messages = _transcript_of(state, sink, persona)
             last = _ask_interviewer(state, runnable_config, persona, messages, limit_reached=True)
@@ -1736,11 +1744,11 @@ def interviewer_node(  # noqa: C901, D103, PLR0915 - older than the rule
                         "role": _role_of(transcript, entry),
                         "content": entry["content"]["content"],
                     }
-                    for entry in messages[-TRANSCRIPT_TAIL:]
+                    for entry in _recent_messages(runnable_config, messages)
                 ],
                 "plan_topics": _plan_topics(sink, state),
                 "turn": turn_no,
-                "max_turns": cfg.parameters.max_turns,
+                "max_turns": max_turns,
                 "llm_stop": turn.stop,
                 "llm_question": turn.question,
             },
@@ -1983,7 +1991,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     persona = orchestrator.active_persona(state, sink)
     transcript, messages = _transcript_of(state, sink, persona)
@@ -2001,17 +2009,17 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         msg = f"no interviewer question to answer for persona {persona['key']}"
         raise ValueError(msg)
 
+    recent = _recent_messages(config or {}, messages)
     answer: PersonaAnswerOutput = _invoke(
         "persona_agent",
         config or {},
         PersonaAnswerOutput,
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
             "knowledge": _persona_knowledge(state, sink, persona),
             "question": question,
-            "conversation": "\n".join(transcript_lines(persona["key"], messages[-TRANSCRIPT_TAIL:]))
-            or "(none)",
+            "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
     )
 
@@ -2199,7 +2207,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     runnable_config = config or {}
     known = _known_of(sink, state)
@@ -2238,7 +2246,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         runnable_config,
         AnalystOutput,
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "topics": topics,
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),
@@ -2650,7 +2658,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915 - older tha
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     runnable_config = config or {}
     known = _known_of(sink, state)
@@ -2678,7 +2686,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915 - older tha
     verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
 
     inputs = {
-        "output_language": _language(cfg),
+        "output_language": _language(run_config),
         "analyzed_requirements": verified_lines,
         "latent_needs": prompt_views(
             [
@@ -2879,7 +2887,7 @@ def backlog_manager_node(  # noqa: D103 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     runnable_config = config or {}
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
@@ -2900,7 +2908,7 @@ def backlog_manager_node(  # noqa: D103 - older than the rule
         runnable_config,
         BacklogOutput,
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "specification": spec_lines,
             "current_backlog": current_lines,
             "directive": _instruction(
@@ -3048,7 +3056,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     runnable_config = config or {}
 
@@ -3073,7 +3081,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         runnable_config,
         ValidatorOutput,
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "specification": prompt_views(spec_items) if spec_items else "(none)",
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
@@ -3215,7 +3223,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
     if final_status == "pass":  # noqa: PLR2004 - older than the rule
         updates["status"] = "succeeded"
         updates["current_stage"] = "done"
-    elif iteration >= cfg.parameters.max_iterations:
+    elif iteration >= run_config.parameters.max_iterations:
         # §2.1: the guard ends a still-failing run quietly, without failing it.
         updates["status"] = "succeeded"
         updates["current_stage"] = "done"
@@ -3223,14 +3231,6 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
         updates["current_stage"] = "validation"
     _tell_user(sink, draft)
     return {**updates, "response_validator_status": final_status}
-
-
-# The gateway in front of the models expires single completions that take too
-# long (its proxy answers 504 at ~100s). Late interview turns resend the
-# transcript each turn, so prompts (and their generation time) grow linearly;
-# keeping only this tail bounds them: the conversational nodes answer coherently
-# from the recent lines, and no late turn can outgrow the ceiling.
-TRANSCRIPT_TAIL = 8
 
 
 # ---------------------------------------------------------------------------
@@ -3293,7 +3293,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     config: RunnableConfig | None = None,
 ) -> dict[str, Any]:
-    cfg = run_config_of(state)
+    run_config = run_config_of(state)
     sink = sink_of(config or {})
     runnable_config = config or {}
     pending = [dict(entry) for entry in _configurable(runnable_config).get("pending_messages", [])]
@@ -3329,7 +3329,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         runnable_config,
         IntentDirectiveOutput,
         {
-            "output_language": _language(cfg),
+            "output_language": _language(run_config),
             "messages": messages,
             "history": "\n".join(_configurable(runnable_config).get("message_history", []))
             or "(none)",
@@ -3346,7 +3346,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         directive.questions
         and not clarified
         and target != "planner"  # noqa: PLR2004 - older than the rule
-        and "ask_message" in cfg.review_checkpoints  # noqa: PLR2004 - older than the rule
+        and "ask_message" in run_config.review_checkpoints  # noqa: PLR2004 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
         _tell_user(sink, directive)
