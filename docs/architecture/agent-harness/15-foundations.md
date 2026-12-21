@@ -46,7 +46,7 @@ Thứ tự dựa trên hai điều kiện. Trước khi đổi cấu trúc, nhó
 
 Hệ thống cần dependency injection theo nghĩa sau: class nhận dependency qua constructor dưới dạng interface, không tự tạo và không đọc global. Target design đã có nhiều interface (`ModelClient`, `WorkflowWalker`, `CheckpointStore`, `ToolRegistry`, các port của Artifacts), và mỗi interface có ít nhất hai implementation (thật, in-memory cho test hoặc eval). Nếu không inject, code không thay được implementation thật bằng implementation khác.
 
-Hiện tại dependency đi qua `config["configurable"]` của LangGraph (`executor.py` `_graph_config`): một dict không có kiểu, mỗi node tự lấy. Trong target design, role nhận interface qua constructor ([target architecture](07-target-architecture.md) mục 12.1) và chỉ `GraphWalker` biết `configurable`.
+Hiện tại executor tạo một `RunContext` có kiểu cho mỗi run và truyền vào graph qua runtime context của LangGraph (`context_schema`); node nhận `RunContext` làm tham số, không đọc `config["configurable"]`. Trong target design, role nhận interface qua constructor ([target architecture](07-target-architecture.md) mục 12.1) và chỉ `GraphWalker` biết runtime context của LangGraph.
 
 ### 3.2 Phương án
 
@@ -85,7 +85,7 @@ Bốn luật đi kèm:
 - Không đọc `get_settings()` ngoài container; class nhận phần setting nó cần.
 - Không gọi constructor của implementation hạ tầng ngoài container và test.
 - Registry là `Singleton` của `AppContainer`, không singleton của module ([target architecture](07-target-architecture.md) mục 15A).
-- `config["configurable"]` chỉ được `GraphWalker` đọc.
+- Runtime context của LangGraph chỉ được `GraphWalker` tạo; không code nào đọc `config["configurable"]`.
 
 ### 3.4 Trước khi có container
 
@@ -96,7 +96,9 @@ Phần API không cần đợi container để theo luật trên. Phần này đ
 | Đọc `app.state` | Chỉ `platform/app_state.py` đọc và trả về giá trị có kiểu | Đọc `AppContainer` |
 | Tạo service cho route | File `dependencies.py` của từng feature tạo service với phần setting nó cần; route chỉ khai báo service | Hàm trong `dependencies.py` lấy service từ container |
 | Setting của model | Process gọi `configure_models` một lần khi khởi động; `llm/` không đọc `get_settings()` | Registry và model client là `Singleton` của `AppContainer` |
-| Kiểm tra luật | Test `settings_access` trong `tests/architecture/`; danh sách vi phạm cũ chỉ được giảm | Giữ nguyên |
+| Dependency của node | Executor tạo `RunContext` có kiểu (sink, gate, model của run, setting của decision layer) và truyền qua runtime context của LangGraph | `RunContainer` tạo `RunContext` |
+| State của request | Chỉ `platform/http/request_state.py` ghi và đọc `request.state` | Giữ nguyên |
+| Kiểm tra luật | Test `settings_access` trong `tests/architecture/` đếm lần gọi `get_settings()`, lần tạo class setting tại chỗ, lần đọc `request.state` và chuỗi `configurable` ngoài chỗ được phép; danh sách vi phạm cũ chỉ được giảm và hiện còn `runs/answering.py`, `runs/background.py` | Giữ nguyên |
 
 Run executor vẫn nhận cả `Settings` cho tới khi được tách thành `RunExecution` và `StepExecution`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
 
