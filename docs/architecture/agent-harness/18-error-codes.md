@@ -100,7 +100,7 @@ def idempotency_conflict(detail: str) -> AppError: ...   # kèm field problem �
 
 Mã chỉ được tạo ở một chỗ dùng thẳng `AppError(ErrorCode.X, detail)`; khi có chỗ thứ hai thì thêm helper. Helper nằm cạnh registry, trong `shared/types/errors.py`.
 
-`detail` và message của field problem là chữ cho người dùng, nên không viết tại chỗ raise: mỗi feature có `messages.py` chứa các câu đó dưới dạng hằng (`ITEM_NOT_FOUND = "The item does not exist."`), tầng `api` có `api/messages.py`. Câu có giá trị lúc chạy gán vào biến `msg` trước khi raise. Cách này cũng đáp ứng luật `EM101`, `TRY003` của Ruff mà không cần ngoại lệ. Bảng message có `message_key` và bản dịch (mục 2) thay các hằng này khi làm.
+`detail` và message của field problem là chữ cho người dùng, nên không viết tại chỗ raise: mỗi feature có `messages.py` chứa các câu đó dưới dạng hằng (`ITEM_NOT_FOUND = "The item does not exist."`), tầng `api` có `api/messages.py`. Câu có giá trị lúc chạy gán vào biến `msg` trước khi raise. Nơi dùng import cả module và viết `messages.ITEM_NOT_FOUND` thay vì import từng hằng, để danh sách import không dài theo số message được dùng. Cách này cũng đáp ứng luật `EM101`, `TRY003` của Ruff mà không cần ngoại lệ. Bảng message có `message_key` và bản dịch (mục 2) thay các hằng này khi làm.
 
 ### 3.2 URI theo mã
 

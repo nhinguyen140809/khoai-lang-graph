@@ -10,7 +10,7 @@ from typing import Annotated, TypeVar
 from fastapi import Query
 from pydantic import BaseModel, BeforeValidator, field_validator
 
-from khoailanggraph.api.messages import CURSOR_INVALID
+from khoailanggraph.api import messages
 
 ItemT = TypeVar("ItemT")
 
@@ -33,10 +33,10 @@ def decode_cursor(value: object) -> int:
         decoded = json.loads(base64.urlsafe_b64decode(f"{value}==="))
         offset = decoded["s"]
     except (ValueError, KeyError, TypeError, binascii.Error) as exc:
-        msg = CURSOR_INVALID
+        msg = messages.CURSOR_INVALID
         raise ValueError(msg) from exc
     if not isinstance(offset, int) or offset < 0:
-        msg = CURSOR_INVALID
+        msg = messages.CURSOR_INVALID
         raise ValueError(msg)
     return offset
 

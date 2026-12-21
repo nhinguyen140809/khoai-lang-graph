@@ -10,11 +10,10 @@ from fastapi.responses import JSONResponse, Response
 
 from khoailanggraph.api import deps
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
-from khoailanggraph.features.documents import schemas, service
+from khoailanggraph.features.documents import messages, schemas, service
 from khoailanggraph.features.documents.dependencies import (
     Uploads,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.shared.types.errors import not_found
@@ -74,7 +73,7 @@ async def get_document(
     """One document with its versions; `?version=` reads any stored text."""
     document = await db.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     await get_project_row(db, document.project_id, UUID(str(user.id)))
     return await service.document_detail(db, document_id, version_requested=version)
 
@@ -89,7 +88,7 @@ async def delete_document(
     """Soft delete (§5): the lists leave it, the versions stay readable."""
     document = await db.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     await get_project_row(db, document.project_id, UUID(str(user.id)))
     await service.delete_document(db, document_id)
     return Response(status_code=204)

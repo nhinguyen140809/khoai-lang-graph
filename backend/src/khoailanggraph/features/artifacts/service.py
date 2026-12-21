@@ -37,15 +37,8 @@ from khoailanggraph.domain.keys import (
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
 from khoailanggraph.domain.rules import LinkCandidate
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.artifacts import schemas, traceability
+from khoailanggraph.features.artifacts import messages, schemas, traceability
 from khoailanggraph.features.artifacts.loops import closes_loop
-from khoailanggraph.features.artifacts.messages import (
-    ARTIFACT_NOT_FOUND,
-    DIRECTION_INVALID,
-    ITEM_NOT_FOUND,
-    SCHEMA_NOT_FOUND,
-    VERSION_NOT_FOUND,
-)
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -1251,7 +1244,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
     """The versions of one item, newest first; they stay readable after the item is deleted."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None:
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     history = list(
         (
             await session.scalars(
@@ -1275,7 +1268,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
 
 def _parse_direction(direction: str) -> traceability.Direction:
     if direction not in {"backward", "forward", "both"}:
-        raise validation_failed(DIRECTION_INVALID)
+        raise validation_failed(messages.DIRECTION_INVALID)
     return cast("traceability.Direction", direction)
 
 
@@ -1317,7 +1310,7 @@ async def artifact_revisions(
     """The versions of one artifact, newest first, each with the content it had."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     history = (
         await session.scalars(
             select(ArtifactRevisionRow)
@@ -1343,7 +1336,7 @@ async def item_trace(
     """The chain of one item, walked `depth` links backward, forward or both."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     return await _trace_of(session, UUID(str(row.project_id)), [str(item_id)], direction, depth)
 
 
@@ -1353,7 +1346,7 @@ async def artifact_trace(
     """The chains of all the items of one artifact in one answer."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     items = (
         await session.scalars(
             select(ArtifactItemRow.id).where(
@@ -1405,7 +1398,7 @@ def _item_at(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow
 async def _item_revision(session: AsyncSession, item_id: UUID, version: int) -> ItemRevisionRow:
     revision = await session.get(ItemRevisionRow, (item_id, version))
     if revision is None:
-        raise not_found(VERSION_NOT_FOUND)
+        raise not_found(messages.VERSION_NOT_FOUND)
     return revision
 
 
@@ -1414,7 +1407,7 @@ async def _artifact_revision(
 ) -> ArtifactRevisionRow:
     revision = await session.get(ArtifactRevisionRow, (artifact_id, version))
     if revision is None:
-        raise not_found(VERSION_NOT_FOUND)
+        raise not_found(messages.VERSION_NOT_FOUND)
     return revision
 
 
@@ -1474,7 +1467,7 @@ async def get_item(
     answers 404."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or (version is None and row.deleted_at is not None):
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     numbering = await _numbering_of(session, {row.artifact_id})
     if version is not None:
         row = _item_at(row, await _item_revision(session, item_id, version))
@@ -1488,7 +1481,7 @@ async def get_artifact(
     was deleted answers 404."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or (version is None and row.deleted_at is not None):
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     if version is None:
         count = await session.scalar(
             select(func.count()).where(
@@ -1573,5 +1566,5 @@ def content_schema_at(workflow: Any, kind: str, version: int) -> dict[str, Any]:
     """The content schema of an artifact kind or an item kind at one version, as the client
     shows what was stored with it; 404 when the kind or the version does not exist."""
     if schema_dict_at(kind, version) is None:
-        raise not_found(SCHEMA_NOT_FOUND)
+        raise not_found(messages.SCHEMA_NOT_FOUND)
     return _with_value_lists(kind, workflow.value_lists(), version)

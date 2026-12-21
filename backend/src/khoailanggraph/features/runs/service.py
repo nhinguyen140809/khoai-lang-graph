@@ -17,7 +17,7 @@ from sqlalchemy.exc import IntegrityError
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
-from khoailanggraph.features.runs.messages import BUDGET_SPENT, RUN_NOT_FOUND
+from khoailanggraph.features.runs import messages
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message, thread_turn
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
@@ -269,9 +269,9 @@ async def get_run_row(session: AsyncSession, run_id: UUID, owner_id: UUID) -> Ru
     row = await session.get(RunRow, run_id)
     project = None if row is None else await session.get(ProjectRow, row.project_id)
     if row is None or project is None or project.deleted_at is not None:
-        raise not_found(RUN_NOT_FOUND)
+        raise not_found(messages.RUN_NOT_FOUND)
     if project.owner_id != owner_id:
-        raise not_found(RUN_NOT_FOUND)
+        raise not_found(messages.RUN_NOT_FOUND)
     return row
 
 
@@ -408,4 +408,4 @@ async def ensure_budget(session: AsyncSession, user: UserRow, settings: RunSetti
         session, UUID(str(user.id)), start, end
     )
     if spent >= budget:
-        raise AppError(ErrorCode.BUDGET_EXCEEDED, BUDGET_SPENT)
+        raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)

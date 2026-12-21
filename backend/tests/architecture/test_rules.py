@@ -7,6 +7,7 @@ import pytest
 from architecture import (
     any_overrides,
     closed_sets,
+    message_imports,
     module_boundaries,
     module_size,
     settings_access,
@@ -23,6 +24,7 @@ RULES = [
     unchecked_types.RULE,
     any_overrides.RULE,
     settings_access.RULE,
+    message_imports.RULE,
 ]
 
 

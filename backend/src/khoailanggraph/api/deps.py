@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
+from khoailanggraph.api import messages
 from khoailanggraph.platform.app_state import session_factory_of, settings_of
 from khoailanggraph.settings import AppEnv
 from khoailanggraph.shared.types.errors import forbidden, unauthenticated
@@ -70,7 +70,7 @@ def check_origin(
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     if origin is None:
-        raise forbidden(ORIGIN_CHECK_FAILED)
+        raise forbidden(messages.ORIGIN_CHECK_FAILED)
     http = settings_of(request.app).http
     request_host = request.url.netloc
     origin_host = origin.removeprefix("https://").removeprefix("http://")
@@ -79,7 +79,7 @@ def check_origin(
         for allowed in http.csrf_allowed_origins
     }
     if origin_host not in allowed_hosts:
-        raise forbidden(ORIGIN_CHECK_FAILED)
+        raise forbidden(messages.ORIGIN_CHECK_FAILED)
 
 
 def app_settings(request: Request) -> Settings:

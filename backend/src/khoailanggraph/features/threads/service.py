@@ -16,8 +16,7 @@ from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ThreadStatus
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.service import get_project_row, has_unfinished_thread_run
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.threads import schemas
-from khoailanggraph.features.threads.messages import THREAD_NOT_FOUND, THREAD_RUN_UNFINISHED
+from khoailanggraph.features.threads import messages, schemas
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.shared.types.errors import (
@@ -79,10 +78,10 @@ async def get_thread_row(session: AsyncSession, thread_id: UUID, owner_id: UUID)
     """The thread row of this owner; a thread of another user answers like a missing one."""
     row = await session.get(ThreadRow, thread_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(THREAD_NOT_FOUND)
+        raise not_found(messages.THREAD_NOT_FOUND)
     project = await session.get(ProjectRow, row.project_id)
     if project is None or project.deleted_at is not None or project.owner_id != owner_id:
-        raise not_found(THREAD_NOT_FOUND)
+        raise not_found(messages.THREAD_NOT_FOUND)
     return row
 
 
@@ -190,6 +189,6 @@ async def update_thread(
 async def delete_thread(session: AsyncSession, row: ThreadRow) -> None:
     """Soft delete a thread; one with an unfinished run is refused: the run is stopped first."""
     if await has_unfinished_thread_run(session, row.id):
-        raise invalid_state(THREAD_RUN_UNFINISHED)
+        raise invalid_state(messages.THREAD_RUN_UNFINISHED)
     row.deleted_at = utcnow()
     await session.flush()

@@ -24,8 +24,7 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
-from khoailanggraph.features.projects import schemas
-from khoailanggraph.features.projects.messages import PROJECT_NOT_FOUND, PROJECT_RUN_UNFINISHED
+from khoailanggraph.features.projects import messages, schemas
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
@@ -57,7 +56,7 @@ async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUI
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != owner_id:
-        raise not_found(PROJECT_NOT_FOUND)
+        raise not_found(messages.PROJECT_NOT_FOUND)
     return row
 
 
@@ -69,7 +68,7 @@ async def own_project_row(session: AsyncSession, project_id: UUID, user: UserRow
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != user.id:
-        raise not_found(PROJECT_NOT_FOUND)
+        raise not_found(messages.PROJECT_NOT_FOUND)
     return row
 
 
@@ -308,7 +307,7 @@ async def delete_project(session: AsyncSession, row: ProjectRow) -> None:
     """Soft delete: the project is left out of lists and its endpoints answer 404. A project
     with an unfinished run is refused: the run is stopped first."""
     if await has_unfinished_run(session, row.id):
-        raise invalid_state(PROJECT_RUN_UNFINISHED)
+        raise invalid_state(messages.PROJECT_RUN_UNFINISHED)
     row.deleted_at = utcnow()
     await session.flush()
 

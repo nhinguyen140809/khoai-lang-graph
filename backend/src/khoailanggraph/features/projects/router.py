@@ -11,8 +11,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from khoailanggraph.api import deps, idempotency
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import ProjectStatus
-from khoailanggraph.features.projects import schemas, service
-from khoailanggraph.features.projects.messages import NAME_EMPTY
+from khoailanggraph.features.projects import messages, schemas, service
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.threads import schemas as thread_schemas
 from khoailanggraph.features.threads import service as thread_service
@@ -69,7 +68,7 @@ async def create_project(
         return replayed
     name = None if body.name is None else body.name.strip()
     if name == "":
-        raise field_invalid(field="name", message=NAME_EMPTY)
+        raise field_invalid(field="name", message=messages.NAME_EMPTY)
     row = await service.create_project(
         db,
         user,

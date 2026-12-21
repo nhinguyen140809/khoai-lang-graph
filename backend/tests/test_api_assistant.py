@@ -21,7 +21,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.assistant.messages import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )

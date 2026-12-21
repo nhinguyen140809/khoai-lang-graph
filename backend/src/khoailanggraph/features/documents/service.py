@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, VERSION_NOT_FOUND
+from khoailanggraph.features.documents import messages
 from khoailanggraph.features.documents.models import (
     DocumentVersionRow,
     SourceDocumentRow,
@@ -86,7 +86,7 @@ async def save_document(  # noqa: PLR0913 - older than the rule
     else:
         found = await session.get(SourceDocumentRow, first_version_id)
         if found is None or found.deleted_at is not None or found.project_id != project_id:
-            raise not_found(DOCUMENT_NOT_FOUND)
+            raise not_found(messages.DOCUMENT_NOT_FOUND)
         document = found
         version_number = document.latest_version + 1
         document.latest_version = version_number
@@ -117,7 +117,7 @@ async def document_detail(
     """One live document with its versions and the text of the read version."""
     document = await session.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     versions = list(
         (
             await session.scalars(
@@ -128,11 +128,11 @@ async def document_detail(
         ).all()
     )
     if not versions:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     wanted = version_requested or versions[-1].version
     chosen = next((row for row in versions if row.version == wanted), None)
     if chosen is None:
-        msg = VERSION_NOT_FOUND.format(version=wanted)
+        msg = messages.VERSION_NOT_FOUND.format(version=wanted)
         raise not_found(msg)
     return DocumentDetail(
         id=document.id,
@@ -209,7 +209,7 @@ async def delete_document(session: AsyncSession, document_id: UUID) -> None:
     """Soft delete: lists leave it out, its versions stay readable."""
     document = await session.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     document.deleted_at = utcnow()
 
 

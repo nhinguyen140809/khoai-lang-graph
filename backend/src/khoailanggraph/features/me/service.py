@@ -14,8 +14,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select, update
 
 from khoailanggraph.domain.statuses import UserStatus
-from khoailanggraph.features.me import hashing, schemas
-from khoailanggraph.features.me.messages import EMAIL_TAKEN
+from khoailanggraph.features.me import hashing, messages, schemas
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
@@ -45,7 +44,7 @@ async def register(
     """Create an account (no session); the email must be new."""
     statement = select(UserRow).where(UserRow.email == body.email.lower())
     if await session.scalar(statement) is not None:
-        raise field_invalid(field="email", message=EMAIL_TAKEN)
+        raise field_invalid(field="email", message=messages.EMAIL_TAKEN)
     user = UserRow(
         id=new_id(),
         email=body.email.lower(),

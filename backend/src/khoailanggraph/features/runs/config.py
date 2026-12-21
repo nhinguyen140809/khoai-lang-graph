@@ -19,8 +19,7 @@ from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
-from khoailanggraph.features.runs import service
-from khoailanggraph.features.runs.messages import CONTENT_EMPTY
+from khoailanggraph.features.runs import messages, service
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 
 if TYPE_CHECKING:
@@ -155,7 +154,7 @@ class RunPolicy:
     async def check_message(self, content: str, choices: RunChoices) -> None:
         """Refuse a message that is empty, chooses what does not exist or has no budget left."""
         if not content.strip():
-            raise field_invalid(field="content", message=CONTENT_EMPTY)
+            raise field_invalid(field="content", message=messages.CONTENT_EMPTY)
         request_problems(choices.run_config, choices.models)
         await self.ensure_budget()
 

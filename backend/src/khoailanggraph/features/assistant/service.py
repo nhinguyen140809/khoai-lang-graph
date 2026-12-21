@@ -29,7 +29,7 @@ from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS, FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_answers import ASK_FOR_WORDS, FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
