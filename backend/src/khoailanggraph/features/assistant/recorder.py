@@ -21,6 +21,7 @@ from khoailanggraph.features.assistant import service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
+from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import zero_usage
@@ -190,6 +191,7 @@ async def finish_answer(
     """End the run of an answer: its usage and cost, and the answer as a message of the run, with
     the commands that the client runs once. The notes of its calls were written as they were
     made."""
+    await session.execute(thread_turn(thread.id))
     step = await _step_of(session, run)
     now = utcnow()
     usage = dict(outcome.usage)
@@ -230,6 +232,7 @@ async def finish_answer(
 async def discard_answer(session: AsyncSession, run: RunRow) -> None:
     """Remove the run made for a message that turned out to belong to the work of the project: it
     has no answer to show."""
+    await session.execute(thread_turn(run.thread_id))
     await session.execute(delete(RunEventRow).where(RunEventRow.run_id == run.id))
     await session.execute(delete(RunStepRow).where(RunStepRow.run_id == run.id))
     await session.delete(run)

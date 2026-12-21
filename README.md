@@ -69,12 +69,11 @@ Built:
 - [x] Agent workflow from a product idea to requirements and a backlog, with review points
 - [x] Web app connected to the API, with live progress, reviews, documents and traceability
 - [x] Upload of documents and export as Markdown, CSV or JSON
-- [x] Docker Compose development stack
+- [x] Docker Compose development stack, on PostgreSQL
 - [x] CI for the backend and the web app
 
 Planned, not built yet:
 
-- [ ] PostgreSQL in place of SQLite
 - [ ] Object storage for files and a vector store for search
 - [ ] Tracing of model calls (Langfuse or LangSmith)
 - [ ] More model providers, and model overrides through environment variables
@@ -92,7 +91,7 @@ flowchart LR
     G --> M[Model layer<br/>llm/]
     M --> LLM[(OpenAI-compatible<br/>or Anthropic)]
     G --> S[Web and paper search]
-    API --> DB[(SQLite in development<br/>app data and run state)]
+    API --> DB[(SQLite or PostgreSQL<br/>app data and run state)]
 ```
 
 - **Web app:** talks to the API through typed clients that check each response against a schema.
@@ -149,7 +148,7 @@ With [`just`](https://just.systems) installed (`brew install just`), from the ro
 
 | Command | Starts |
 |---|---|
-| `just up` | Everything in containers: the API and the web app |
+| `just up` | Everything in containers: the database, the API and the web app |
 | `just backend` | The API alone on port 8000 |
 | `just web` | The web app alone on port 3000, which sends `/api` to port 8000 |
 
@@ -193,6 +192,8 @@ Start the web app as above. A real run takes minutes and costs money. The API do
 cp backend/.env.example backend/.env     # then set the keys
 docker compose -f infra/docker-compose.yml up --build
 ```
+
+The data is in PostgreSQL, on port 5432 of this machine (`POSTGRES_PORT` for another), and each start applies the missing migrations. Load the demo data with `docker compose -f infra/docker-compose.yml --profile tools run --rm seed`, which empties the database first.
 
 The models are those of `backend/config/models.yaml`. To use another file of `backend/config/`, for example a copy of `models.gateway.example.yaml` named `models.gateway.yaml`, set `MODELS_CONFIG_FILE=/app/config/models.gateway.yaml`.
 

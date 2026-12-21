@@ -19,7 +19,7 @@ from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
 from khoailanggraph.features.runs.messages import BUDGET_SPENT, RUN_NOT_FOUND
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message
+from khoailanggraph.features.threads.sequence import add_message, thread_turn
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
 if TYPE_CHECKING:
@@ -355,12 +355,12 @@ async def create_run(
 ) -> RunRow:
     """Write a new run of a thread, with the next number, whatever other requests do meanwhile.
 
-    The database holds two rules, and a run that breaks one is refused: a thread has at most one
-    unfinished run of each workflow, and no two runs of a thread share a number. When another
-    request wrote an unfinished run of the same workflow first, `RunConflictError` carries it, so
-    that the caller can wait for that run. When another request took the number, the run is written
-    again with the next one. `build` makes the run for a number, and is called for each attempt.
+    The database refuses a second unfinished run of a workflow in a thread, and a number used twice.
+    When another request wrote an unfinished run of the same workflow first, `RunConflictError`
+    carries it, so that the caller can wait for that run. When another request took the number, the
+    run is written again with the next one. `build` makes the run for a number, for each attempt.
     """
+    await session.execute(thread_turn(thread_id))
     for _attempt in range(RUN_NUMBER_ATTEMPTS):
         row = build(await next_run_number(session, thread_id))
         try:

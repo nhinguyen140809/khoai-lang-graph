@@ -17,6 +17,7 @@ dependencies = [
     "python-multipart>=0.0.9",
     "sqlalchemy[asyncio]>=2.0",
     "aiosqlite>=0.20",
+    "psycopg[binary]>=3.2",
     "alembic>=1.13",
     "langgraph-checkpoint-sqlite>=2.0",
     # Imported directly by the code, so declared even though other packages pull them in.
@@ -155,8 +156,8 @@ convention = "google"
 
 [tool.deptry.per_rule_ignores]
 # Used without an import: uvicorn serves the app, FastAPI needs python-multipart for form
-# uploads, and SQLAlchemy loads aiosqlite from the database URL.
-DEP002 = ["uvicorn", "python-multipart", "aiosqlite"]
+# uploads, and SQLAlchemy loads aiosqlite and psycopg from the database URL.
+DEP002 = ["uvicorn", "python-multipart", "aiosqlite", "psycopg"]
 # The optional decision provider of the `jev` group, imported only when it is configured.
 DEP004 = ["typesafe_sdk"]
 
