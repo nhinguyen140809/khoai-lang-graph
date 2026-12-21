@@ -15,13 +15,13 @@ the iteration guard on the validator (a still-failing run closes at
 
 Checkpoint prompts and their options are read from the definition — not
 re-declared in Python — and the graph runs without the API: agents get their
-chat model from `llm` by role, the sinks arrive through the LangGraph
-configurable, which is what `research/` and the artifact feature both wire.
+chat model from `llm` by role, and the sinks and the tools of the run arrive as the
+typed context of the run, which the walk of a run builds.
 """
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Protocol
 
 from langgraph.graph import END, START, StateGraph
 
@@ -50,11 +50,26 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
     stakeholder_miner_node,
     validator_node,
 )
+from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 from khoailanggraph.agents.requirements_engineering.state import REState
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from langgraph.checkpoint.base import BaseCheckpointSaver
     from langgraph.graph.state import CompiledStateGraph
+    from langgraph.runtime import Runtime
+
+    from khoailanggraph.agents.requirements_engineering.nodes import NodeFn
+
+
+class GraphNode(Protocol):
+    """A node as the graph calls it, with the runtime of the run."""
+
+    def __call__(self, state: REState, *, runtime: Runtime[RunContext]) -> Mapping[str, object]:
+        """The update of the state that the node returns."""
+        ...
+
 
 NODE_NAMES = (
     "__start__",
@@ -84,32 +99,42 @@ NODE_NAMES = (
 EDGE_COUNT = 38
 
 
+def _given_context(node: NodeFn) -> GraphNode:
+    """The node as the graph calls it: the context of the run comes from the runtime, so that no
+    node needs to know LangGraph."""
+
+    def run(state: REState, *, runtime: Runtime[RunContext]) -> Mapping[str, object]:
+        return node(state, runtime.context)
+
+    return run
+
+
 def build_re_graph(  # noqa: PLR0915 - older than the rule
     checkpointer: BaseCheckpointSaver[Any] | None = None,
-) -> CompiledStateGraph[REState]:
+) -> CompiledStateGraph[REState, RunContext]:
     """Assemble and compile the workflow graph, with an optional checkpointer."""
-    builder = StateGraph(REState)
+    builder = StateGraph(REState, context_schema=RunContext)
 
-    builder.add_node("planner", planner_node)
-    builder.add_node("corpus_builder", corpus_builder_node)
-    builder.add_node("stakeholder_miner", stakeholder_miner_node)
-    builder.add_node("persona_generator", persona_generator_node)
-    builder.add_node("checkpoint_plan", checkpoint_plan)
-    builder.add_node("ask_personas", ask_personas)
-    builder.add_node("checkpoint_personas", checkpoint_personas)
-    builder.add_node("interviewer", interviewer_node)
-    builder.add_node("persona_agent", persona_agent_node)
-    builder.add_node("analyst", analyst_node)
-    builder.add_node("rework_elicitation", rework_elicitation_node)
-    builder.add_node("ask_analysis", ask_analysis)
-    builder.add_node("checkpoint_analysis", checkpoint_analysis)
-    builder.add_node("requirement_engineer", requirement_engineer_node)
-    builder.add_node("ask_spec", ask_spec)
-    builder.add_node("checkpoint_spec", checkpoint_spec)
-    builder.add_node("backlog_manager", backlog_manager_node)
-    builder.add_node("validator", validator_node)
-    builder.add_node("intent_router", intent_router_node)
-    builder.add_node("ask_message", ask_message)
+    builder.add_node("planner", _given_context(planner_node))
+    builder.add_node("corpus_builder", _given_context(corpus_builder_node))
+    builder.add_node("stakeholder_miner", _given_context(stakeholder_miner_node))
+    builder.add_node("persona_generator", _given_context(persona_generator_node))
+    builder.add_node("checkpoint_plan", _given_context(checkpoint_plan))
+    builder.add_node("ask_personas", _given_context(ask_personas))
+    builder.add_node("checkpoint_personas", _given_context(checkpoint_personas))
+    builder.add_node("interviewer", _given_context(interviewer_node))
+    builder.add_node("persona_agent", _given_context(persona_agent_node))
+    builder.add_node("analyst", _given_context(analyst_node))
+    builder.add_node("rework_elicitation", _given_context(rework_elicitation_node))
+    builder.add_node("ask_analysis", _given_context(ask_analysis))
+    builder.add_node("checkpoint_analysis", _given_context(checkpoint_analysis))
+    builder.add_node("requirement_engineer", _given_context(requirement_engineer_node))
+    builder.add_node("ask_spec", _given_context(ask_spec))
+    builder.add_node("checkpoint_spec", _given_context(checkpoint_spec))
+    builder.add_node("backlog_manager", _given_context(backlog_manager_node))
+    builder.add_node("validator", _given_context(validator_node))
+    builder.add_node("intent_router", _given_context(intent_router_node))
+    builder.add_node("ask_message", _given_context(ask_message))
 
     builder.add_conditional_edges(
         START,

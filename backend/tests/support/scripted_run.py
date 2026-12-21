@@ -4,36 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
+from khoailanggraph.agents.requirements_engineering.state import make_initial_state
 from support.fake_data import DEMO_INTENT
-from support.fake_search import demo_research_search
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+from support.run_context import SCRIPTED_MODELS, fake_run_context
 
 if TYPE_CHECKING:
-    from langchain_core.runnables import RunnableConfig
-
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink
-
-# Every role answers with the scripted model.
-ROLES = sorted(agent_roles())
-
-
-def fake_config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> RunnableConfig:
-    """The config of a run that answers the demo idea, writing to `sink` and `directives`."""
-    return {
-        "configurable": {
-            "run_id": "run-1",
-            "artifact_sink": sink,
-            "directive_sink": directives,
-            "models": dict.fromkeys(ROLES, "fake:demo"),
-            "research_search": demo_research_search,
-            "project_documents": lambda _project_id: [],
-            "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
-            "max_interview_messages": 8,
-        }
-    }
+    from khoailanggraph.agents.requirements_engineering.state import REState
 
 
 def run_state(max_turns: int = 6) -> REState:
@@ -42,7 +20,7 @@ def run_state(max_turns: int = 6) -> REState:
         "project-1",
         DEMO_INTENT,
         {
-            "models": dict.fromkeys(ROLES, "fake:demo"),
+            "models": SCRIPTED_MODELS,
             "review_checkpoints": [],
             "output_language": "en",
             "max_steps": 200,
@@ -63,7 +41,7 @@ def finished_run(max_turns: int = 6) -> InMemoryArtifactSink:
     """What a whole run of the demo idea wrote; the run must succeed."""
     sink = InMemoryArtifactSink()
     final = build_re_graph().invoke(
-        run_state(max_turns), config=fake_config(sink, InMemoryDirectiveSink())
+        run_state(max_turns), context=fake_run_context(sink, InMemoryDirectiveSink())
     )
     assert final["status"] == "succeeded", final.get("error")
     return sink

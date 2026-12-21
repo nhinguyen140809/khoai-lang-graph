@@ -2,8 +2,8 @@
 # and https URLs.
 """Research document search for the corpus builder node (MAJ-EVAL corpus step).
 
-One callable per run, injected through the run's LangGraph configurable as
-`research_search` — the same pattern as `artifact_sink`. It takes the search
+One callable per run, handed to the nodes in the context of the run as
+`research_search`, like `artifact_sink`. It takes the search
 queries the node built from the plan and returns raw search hits:
 
     [{"title": ..., "url": ..., "publisher": ..., "year": ..., "text": ...}]
@@ -427,15 +427,6 @@ def search_keyless(queries: Sequence[str], *, sources: KeylessSources) -> list[d
     if hits:
         return hits
     return search_duckduckgo(queries, source=sources.duckduckgo)
-
-
-def research_search_of(config: Mapping[str, Any]) -> ResearchSearch:
-    """The tool the run injected through its configurable — fail loudly if absent."""
-    tool = (dict(config).get("configurable") or {}).get("research_search")
-    if tool is None:
-        msg = "no research_search tool in the run's configurable"
-        raise RuntimeError(msg)
-    return tool  # type: ignore[no-any-return]
 
 
 def _head_keywords(sentence: str, limit: int = 4) -> str:

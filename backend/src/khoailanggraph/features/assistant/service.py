@@ -375,9 +375,8 @@ async def decide(  # noqa: PLR0914 - older than the rule
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
-    config = {"configurable": {"models": models}} if models else None
-    model_id = resolve_model_id("assistant", config)
-    model = get_chat_model("assistant", config)
+    model_id = resolve_model_id("assistant", models)
+    model = get_chat_model("assistant", models)
     handler = UsageHandler()
     context = ToolContext(session, project, user, asked.settings.default_monthly_budget_usd)
     reads_allowed = assistance.max_reads()

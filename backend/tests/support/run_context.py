@@ -1,0 +1,40 @@
+"""The context of a run for a test that walks the graph or calls a node without the executor."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering.run_context import RunContext
+from khoailanggraph.settings import get_settings
+from support.fake_data import DEMO_INTENT
+from support.fake_search import demo_research_search
+from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, DirectiveSink
+
+# Every role answers with the scripted model of the tests.
+SCRIPTED_MODELS = dict.fromkeys(agent_roles(), "fake:demo")
+# As many messages of an interview as a model reads in the config of the app.
+INTERVIEW_MESSAGES_READ = get_settings().runs.history_max_interview_messages
+
+
+def fake_run_context(
+    sink: ArtifactSink | None = None,
+    directives: DirectiveSink | None = None,
+    models: Mapping[str, str] = SCRIPTED_MODELS,
+) -> RunContext:
+    """A run that answers the demo idea with scripted models, writing to memory."""
+    return RunContext(
+        run_id="run-1",
+        artifact_sink=sink if sink is not None else InMemoryArtifactSink(),
+        directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
+        models=models,
+        research_search=demo_research_search,
+        project_documents=lambda _project_id: [],
+        pending_messages=[{"id": "m0", "content": DEMO_INTENT}],
+        max_interview_messages=INTERVIEW_MESSAGES_READ,
+    )

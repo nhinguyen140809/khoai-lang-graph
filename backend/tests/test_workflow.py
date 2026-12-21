@@ -12,6 +12,7 @@ definition.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, ClassVar, cast
 from unittest.mock import patch
 
@@ -29,9 +30,8 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from langchain_core.runnables import RunnableConfig
-
     from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.run_context import RunContext
     from khoailanggraph.agents.requirements_engineering.state import REState
 
 from khoailanggraph.agents import prompts as prompt_loader
@@ -58,7 +58,8 @@ from support.fake_data import (
 )
 from support.fake_llm import FakeChatModel
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
-from support.scripted_run import fake_config, finished_run, run_state
+from support.run_context import fake_run_context
+from support.scripted_run import finished_run, run_state
 
 
 @pytest.fixture(autouse=True)
@@ -73,7 +74,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     directives = InMemoryDirectiveSink()
     graph = build_re_graph()
 
-    final = graph.invoke(run_state(), config=fake_config(sink, directives))
+    final = graph.invoke(run_state(), context=fake_run_context(sink, directives))
 
     # The run closed itself cleanly after two validation passes.
     assert final["status"] == "succeeded", final.get("error")
@@ -326,7 +327,7 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
             graph = build_re_graph()
             final = graph.invoke(
                 run_state(),
-                config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink()),
+                context=fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()),
             )
         reset_model_cache()
         assert final["status"] == "failed", (dataset_class.__name__, final)
@@ -366,7 +367,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
         "Staff answer the same ten questions every term."
     )
 
-    def project_documents(project_id: str) -> list[dict[str, object]]:
+    def project_documents(project_id: str) -> list[dict[str, str]]:
         return [
             {
                 "title": "Mentoring inbox notes",
@@ -377,17 +378,9 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
             }
         ]
 
-    base = fake_config(sink, directives)
-    config: RunnableConfig = {
-        "configurable": {
-            **base["configurable"],
-            "project_documents": project_documents,
-            "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
-            "max_interview_messages": 8,
-        }
-    }
+    context = replace(fake_run_context(sink, directives), project_documents=project_documents)
     graph = build_re_graph()
-    final = graph.invoke(run_state(), config=config)
+    final = graph.invoke(run_state(), context=context)
 
     sources = [entry for entry in sink.items if entry["kind"] == "source_document"]
     by_url = {entry["content"]["url"]: entry for entry in sources}
@@ -458,7 +451,7 @@ def test_invoke_retries_a_degenerate_generation() -> None:
     with patch.object(nodes, "get_chat_model", lambda _role, _cfg: FlakyModel()):
         result = nodes._invoke(  # noqa: SLF001 - older than the rule
             "planner",
-            {"configurable": {}},
+            fake_run_context(),
             Probe,
             {
                 "output_language": "English",
@@ -527,7 +520,7 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
     with patch.object(llm_factory, "make_demo_data", lambda _name: SilentOpeningData()):
         reset_model_cache()
         final = build_re_graph().invoke(
-            run_state(), config=fake_config(sink, InMemoryDirectiveSink())
+            run_state(), context=fake_run_context(sink, InMemoryDirectiveSink())
         )
     reset_model_cache()
 
@@ -712,7 +705,7 @@ def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_pla
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
         reset_model_cache()
         update = nodes.planner_node(
-            _state_asking_before_the_plan(), fake_config(sink, InMemoryDirectiveSink())
+            _state_asking_before_the_plan(), fake_run_context(sink, InMemoryDirectiveSink())
         )
     reset_model_cache()
 
@@ -737,7 +730,7 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
         reset_model_cache()
-        update = nodes.planner_node(state, fake_config(sink, InMemoryDirectiveSink()))
+        update = nodes.planner_node(state, fake_run_context(sink, InMemoryDirectiveSink()))
     reset_model_cache()
 
     assert "elicitation_plan" in update
@@ -759,7 +752,9 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
         }
     }
 
-    update = nodes.planner_node(state, fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink()))
+    update = nodes.planner_node(
+        state, fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
+    )
 
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
 
@@ -893,7 +888,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
         reset_model_cache()
         build_re_graph().invoke(
-            state, config=fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
+            state, context=fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
         )
     reset_model_cache()
 
@@ -938,10 +933,11 @@ class _UnclearMessageData(DemoData):
     )
 
 
-def _router_config(message: str) -> RunnableConfig:
-    config = fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
-    config["configurable"]["pending_messages"] = [{"id": "m1", "content": message}]
-    return config
+def _router_context(message: str) -> RunContext:
+    return replace(
+        fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()),
+        pending_messages=[{"id": "m1", "content": message}],
+    )
 
 
 def _router_state(*, asks_on: bool) -> REState:
@@ -964,7 +960,7 @@ def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
         reset_model_cache()
         update = nodes.intent_router_node(
-            _router_state(asks_on=True), _router_config("Change the limit")
+            _router_state(asks_on=True), _router_context("Change the limit")
         )
     reset_model_cache()
 
@@ -991,8 +987,8 @@ def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() 
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
         reset_model_cache()
-        config = fake_config(InMemoryArtifactSink(), InMemoryDirectiveSink())
-        update = nodes.intent_router_node(state, config)
+        context = fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
+        update = nodes.intent_router_node(state, context)
     reset_model_cache()
 
     assert update["routed_target"] == "requirement_engineer"
@@ -1004,7 +1000,7 @@ def test_the_directive_of_the_first_message_is_not_a_rework_instruction() -> Non
     state = run_state()
     state["first_run"] = True
 
-    update = nodes.intent_router_node(state, _router_config(DEMO_INTENT))
+    update = nodes.intent_router_node(state, _router_context(DEMO_INTENT))
 
     assert update["routed_target"] == "planner"
     assert "rework_directives" not in update, "the steps after the plan would read it as rework"
@@ -1013,7 +1009,9 @@ def test_the_directive_of_the_first_message_is_not_a_rework_instruction() -> Non
 def test_a_router_whose_ask_is_off_acts_on_its_best_guess() -> None:
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
         reset_model_cache()
-        update = nodes.intent_router_node(_router_state(asks_on=False), _router_config("Change it"))
+        update = nodes.intent_router_node(
+            _router_state(asks_on=False), _router_context("Change it")
+        )
     reset_model_cache()
 
     assert update["routed_target"] == "requirement_engineer"
@@ -1032,11 +1030,11 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
 
     sink = InMemoryArtifactSink()
     directives = InMemoryDirectiveSink()
-    config = fake_config(sink, directives)
+    context = fake_run_context(sink, directives)
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingPlannerData()):
         reset_model_cache()
-        nodes.planner_node(run_state(), config)
+        nodes.planner_node(run_state(), context)
         later = run_state()
         later["first_run"] = False
         later["rework_directives"] = [
@@ -1049,7 +1047,7 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
                 items=[],
             )
         ]
-        nodes.planner_node(later, config)
+        nodes.planner_node(later, context)
     reset_model_cache()
 
     assert "(none yet)" in seen[0]
@@ -1068,10 +1066,10 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     ) -> tuple[dict[str, Any], InMemoryDirectiveSink]:
         state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
         directives = InMemoryDirectiveSink()
-        config = fake_config(InMemoryArtifactSink(), directives)
+        context = fake_run_context(InMemoryArtifactSink(), directives)
         with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
             reset_model_cache()
-            update = nodes.intent_router_node(state, config)
+            update = nodes.intent_router_node(state, context)
         reset_model_cache()
         return update, directives
 
@@ -1480,8 +1478,10 @@ def test_a_pass_without_a_validation_report_is_told_nothing() -> None:
 
 def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:
     messages = [cast("ItemRecord", {"key": f"MSG-{number}"}) for number in range(5)]
-    config = {"configurable": {"max_interview_messages": 2}}
+    context = replace(
+        fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()), max_interview_messages=2
+    )
 
-    recent = nodes._recent_messages(config, messages)  # noqa: SLF001 - the limit has no public entry
+    recent = nodes._recent_messages(context, messages)  # noqa: SLF001 - the limit has no public entry
 
     assert [message["key"] for message in recent] == ["MSG-3", "MSG-4"]

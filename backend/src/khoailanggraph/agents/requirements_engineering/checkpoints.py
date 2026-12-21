@@ -5,12 +5,9 @@ feedback). It never waits in a process: it hands the review to the executor, whi
 continues the run from the node that the answer leads to.
 """
 
-# No postponed annotations here: LangGraph hands a node its config only when the annotation of
-# `config` is the class itself, not its name as a string.
-from collections.abc import Mapping
-from typing import Any
+from __future__ import annotations
 
-from langchain_core.runnables import RunnableConfig
+from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.agents.requirements_engineering import review
 from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
@@ -19,10 +16,14 @@ from khoailanggraph.agents.requirements_engineering.nodes import (
     NodeFn,
     run_config_of,
     safe_node,
-    sink_of,
     stop_prior_failure,
 )
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 
 
 def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str, Any]]:
@@ -58,13 +59,13 @@ def make_checkpoint(
     @safe_node
     def node(
         state: REState,
-        config: RunnableConfig | None = None,
+        context: RunContext,
     ) -> dict[str, Any]:
         # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
         # planner), so a failure earlier in the chain must not become a wait for the user.
         if stop_prior_failure(state):
             return {}
-        sink = sink_of(config or {})
+        sink = context.artifact_sink
         run_config = run_config_of(state)
         records = [
             record

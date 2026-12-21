@@ -13,8 +13,8 @@ options walk the conditional edges named after them; the analyst verdict
 decides whether the stakeholders are interviewed again; the validator ends a
 still-failing run at the iteration limit instead of failing the run.
 
-Every agent node calls `llm.get_chat_model(role, config)` — never a
-hard-coded model — and returns a structured output model, never prose. Every
+Every agent node calls `llm.get_chat_model(role, context.models)`, never a
+hard-coded model, and returns a structured output model, never prose. Every
 artifact and link goes through the `ArtifactSink` of the run, which enforces
 the domain rules; the state keeps references only. A node failure becomes an
 error update that drains the run to the graph exit (the safe_node pattern of
@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 from langchain_core.messages import AIMessage, BaseMessage
-from langchain_core.runnables import RunnableConfig
 from pydantic import BaseModel
 
 from khoailanggraph.agents import prompts as prompt_loader
@@ -92,7 +91,6 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     DirectiveItem,
     DirectiveSink,
     ItemRecord,
-    LlmGate,
     RunLimitError,
     StaleItemError,
 )
@@ -101,6 +99,7 @@ from khoailanggraph.agents.requirements_engineering.review_outputs import (
     PlannerQuestionsOutput,
     SpecificationQuestionsOutput,
 )
+from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.agents.requirements_engineering.views import (
     prompt_view,
@@ -115,7 +114,7 @@ from khoailanggraph.llm import get_chat_model, resolve_model_id
 from khoailanggraph.llm.usage import UsageHandler
 from khoailanggraph.shared.text import collapse_whitespace, find_words
 from khoailanggraph.shared.types.errors import ErrorCode
-from khoailanggraph.tools.research import research_queries, research_search_of
+from khoailanggraph.tools.research import research_queries
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -159,11 +158,6 @@ def _log_decision(
 
 # ---------------------------------------------------------------------------
 # Config access and the one LLM call helper
-
-
-def _configurable(config: Mapping[str, Any] | RunnableConfig | None) -> Mapping[str, Any]:
-    value = dict(config or {}).get("configurable", {})
-    return value if isinstance(value, dict) else {}
 
 
 def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
@@ -217,7 +211,7 @@ class AskRound:
 
 
 def _ask_before_writing(
-    state: REState, config: RunnableConfig, asks: AskFirst, inputs: Mapping[str, str]
+    state: REState, context: RunContext, asks: AskFirst, inputs: Mapping[str, str]
 ) -> AskRound:
     """Let the agent ask before it writes its draft. With questions, the update sends them to the
     checkpoint of the agent; with none, it records that there was nothing to ask, and the agent
@@ -227,8 +221,8 @@ def _ask_before_writing(
     draft is written twice. The call is small: it returns questions, not the document."""
     if not _may_ask(state, asks.ask_node):
         return AskRound({}, waits=False)
-    asked: Any = _invoke(asks.role, config, asks.schema, {**inputs, "task": asks.task})
-    _tell_user(sink_of(config), asked)
+    asked: Any = _invoke(asks.role, context, asks.schema, {**inputs, "task": asks.task})
+    _tell_user(context.artifact_sink, asked)
     if not asked.questions:
         nothing = review.unasked_outcome(asks.ask_node)
         return AskRound({"checkpoint_outcomes": [nothing]}, waits=False)
@@ -297,24 +291,11 @@ def _tell_user(sink: ArtifactSink, output: Any) -> None:  # noqa: ANN401 - older
     sink.add_report(output.report)
 
 
-def sink_of(config: Mapping[str, Any] | RunnableConfig | None) -> ArtifactSink:  # noqa: D103 - older than the rule
-    sink = _configurable(config).get("artifact_sink")
-    if sink is None:
-        msg = "the run config must provide an artifact_sink"
+def _directive_sink(context: RunContext) -> DirectiveSink:
+    if context.directive_sink is None:
+        msg = "the run has no directive sink"
         raise RuntimeError(msg)
-    return sink  # type: ignore[no-any-return]
-
-
-def _directive_sink(config: Mapping[str, Any] | RunnableConfig | None) -> DirectiveSink:
-    sink = _configurable(config).get("directive_sink")
-    if sink is None:
-        msg = "the run config must provide a directive_sink"
-        raise RuntimeError(msg)
-    return sink  # type: ignore[no-any-return]
-
-
-def _run_id(config: Mapping[str, Any] | RunnableConfig | None) -> str:
-    return str(_configurable(config).get("run_id", ""))
+    return context.directive_sink
 
 
 def run_config_of(state: REState) -> RunConfig:  # noqa: D103 - older than the rule
@@ -338,7 +319,7 @@ def _reply_tail(exc: Exception) -> str:
 
 def _invoke[T: BaseModel](
     role: str,
-    config: Mapping[str, Any] | RunnableConfig | None,
+    context: RunContext,
     schema: type[T],
     prompt_values: Mapping[str, str],
 ) -> T:
@@ -358,9 +339,9 @@ def _invoke[T: BaseModel](
     # and the check of the questions say the same numbers.
     values = {**{key: str(value) for key, value in question_rules().items()}, **prompt_values}
     messages = prompt_loader.assemble_prompt(prompt, values)
-    model: BaseChatModel = get_chat_model(role, config)
-    gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
-    model_id = resolve_model_id(role, cast("Mapping[str, Any]", config))
+    model: BaseChatModel = get_chat_model(role, context.models)
+    gate = context.llm_gate
+    model_id = resolve_model_id(role, context.models)
     # A streamed generation can degenerate (a repetition loop that ends in a
     # truncated, unparseable tool call — seen as 386KB of junk on the real
     # gateway 2026-10-27). One fresh attempt is almost always clean, so a bad
@@ -404,13 +385,13 @@ def _invoke[T: BaseModel](
 
 def _chat_turn(
     role: str,
-    config: Mapping[str, Any] | RunnableConfig | None,
+    context: RunContext,
     model: Any,  # noqa: ANN401 - older than the rule
     messages: list[BaseMessage],
 ) -> AIMessage:
     """One turn of a conversation with a model that has tools, counted like any other call."""
-    gate = cast("LlmGate | None", _configurable(config).get("llm_gate"))
-    model_id = resolve_model_id(role, cast("Mapping[str, Any]", config))
+    gate = context.llm_gate
+    model_id = resolve_model_id(role, context.models)
     if gate is not None:
         gate.before_call(role)
     handler = UsageHandler(
@@ -445,12 +426,10 @@ def safe_node(fn: NodeFn) -> NodeFn:
     """
 
     @wraps(fn)
-    def wrapper(state: REState, config: RunnableConfig | None = None) -> dict[str, Any]:
-        sink = _configurable(config).get("artifact_sink")
-        if sink is not None:
-            sink.begin_node(_agent_role_of_node(fn.__name__))
+    def wrapper(state: REState, context: RunContext) -> dict[str, Any]:
+        context.artifact_sink.begin_node(_agent_role_of_node(fn.__name__))
         try:
-            return fn(state, config or {})
+            return fn(state, context)
         except Exception as exc:  # noqa: BLE001 - older than the rule
             return {
                 "error": {
@@ -756,7 +735,7 @@ def _supersede_each(
 
 def _directive_for(
     state: REState,
-    config: Mapping[str, Any] | None,
+    context: RunContext,
     checkpoint: str,
 ) -> str:
     """The rework instruction of a re-entering stage, empty on a first pass: every directive of
@@ -765,7 +744,7 @@ def _directive_for(
     the feedback of an old review does not hide a directive that came after it."""
     lines: list[str] = []
     if state["rework_directives"]:
-        sink = _directive_sink(config)
+        sink = _directive_sink(context)
         for directive_id in state["rework_directives"]:
             directive = sink.read_directive(directive_id)
             instruction = str(directive["instruction"]) if directive is not None else ""
@@ -786,7 +765,7 @@ def _directive_for(
 @safe_node
 def planner_node(
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     """Plan the elicitation, in one or two rounds.
 
@@ -795,16 +774,16 @@ def planner_node(
     the round ends there: the checkpoint asks them and the planner comes back, with the answers
     as a part of the idea, to write the plan. With none, or when that checkpoint is off, the plan
     is written at once."""
-    sink = sink_of(config or {})
-    context = _planner_context(state, config, sink)
-    asked = _ask_before_writing(state, config or {}, PLANNER_ASKS, context)
+    sink = context.artifact_sink
+    known = _planner_context(state, context, sink)
+    asked = _ask_before_writing(state, context, PLANNER_ASKS, known)
     if asked.waits:
         return {**asked.update, "current_stage": "planning"}
     plan: PlannerOutput = _invoke(
         "planner",
-        config or {},
+        context,
         PlannerOutput,
-        {**context, "task": PLANNER_PLAN_TASK},
+        {**known, "task": PLANNER_PLAN_TASK},
     )
     created = sink.create_artifact(
         state["project_id"],
@@ -837,16 +816,14 @@ PLANNER_PLAN_TASK = (
 PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
 
 
-def _planner_context(
-    state: REState, config: RunnableConfig | None, sink: ArtifactSink
-) -> dict[str, str]:
+def _planner_context(state: REState, context: RunContext, sink: ArtifactSink) -> dict[str, str]:
     """What the planner reads in every round: the idea, what the user asked to change when the
     plan is made again, and the plan that exists."""
     record = sink.read_artifact(state["project_id"], "elicitation_plan")
     return {
         "output_language": _language(run_config_of(state)),
         "intent": state["initial_intent"],
-        "directive": _directive_for(state, config, "checkpoint_plan"),
+        "directive": _directive_for(state, context, "checkpoint_plan"),
         "current_plan": "(none yet)"
         if record is None
         else json.dumps(record["content"], ensure_ascii=False),
@@ -883,16 +860,16 @@ def stop_prior_failure(state: REState) -> bool:
 
 def _search_for_corpus(
     state: REState,
-    config: RunnableConfig | None,
+    context: RunContext,
     search: Callable[..., list[dict[str, Any]]],
     plan_json: str,
     target: int,
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, for the plan."""
-    model = get_chat_model("corpus_builder", config or {}).bind_tools([corpus_search.SearchWeb])
-    sink = sink_of(config or {})
+    model = get_chat_model("corpus_builder", context.models).bind_tools([corpus_search.SearchWeb])
+    sink = context.artifact_sink
     return corpus_search.run_search_loop(
-        lambda messages: _chat_turn("corpus_builder", config, model, messages),
+        lambda messages: _chat_turn("corpus_builder", context, model, messages),
         search,
         corpus_search.task_messages(str(state["initial_intent"]), plan_json, target),
         on_search=lambda note: sink.add_notes([note]),
@@ -927,7 +904,7 @@ def _with_every_upload(
 @safe_node
 def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
@@ -940,11 +917,11 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
+    sink = context.artifact_sink
     plan_record, topics, stakeholder_types = _plan_terms(sink, state)
 
-    search = research_search_of(config or {})
-    documents_tool = _configurable(config).get("project_documents")
+    search = context.research_search
+    documents_tool = context.project_documents
     uploaded = documents_tool(str(state["project_id"])) if documents_tool is not None else []
     plan_json = (
         json.dumps(plan_record["content"], ensure_ascii=False)
@@ -952,7 +929,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         else "(no plan; cover the intent's obvious stakeholder types)"
     )
     found = _search_for_corpus(
-        state, config, search, plan_json, int(run_config.parameters.target_sources_num)
+        state, context, search, plan_json, int(run_config.parameters.target_sources_num)
     )
     if not found:
         # The agent searched for nothing (a model that never calls the tool): fall back to the
@@ -964,7 +941,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
 
     draft: CorpusBuilderOutput = _invoke(
         "corpus_builder",
-        config or {},
+        context,
         CorpusBuilderOutput,
         {
             "output_language": _language(run_config),
@@ -1120,7 +1097,7 @@ def group_name(name: str, known: list[str]) -> str:
 @safe_node
 def stakeholder_miner_node(
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     """The mining step (MAJ-EVAL): stakeholder tuples with verbatim evidence.
 
@@ -1132,7 +1109,7 @@ def stakeholder_miner_node(
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
+    sink = context.artifact_sink
     corpus = state.get("research_corpus")
     if corpus is None:
         msg = "no research corpus to mine; run the corpus builder first"
@@ -1151,7 +1128,7 @@ def stakeholder_miner_node(
         document = str(record["content"].get("text", ""))
         draft: MinerOutput = _invoke(
             "stakeholder_miner",
-            config or {},
+            context,
             MinerOutput,
             {
                 "output_language": _language(run_config),
@@ -1259,7 +1236,7 @@ def _write_catalog(
 @safe_node
 def persona_generator_node(  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     """The persona step (MAJ-EVAL step 2): ground every persona in evidence.
 
@@ -1271,7 +1248,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915, PLR0914 - older tha
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
+    sink = context.artifact_sink
     plan_record, _topics, _stakeholder_types = _plan_terms(sink, state)
 
     observation_records: list[ItemRecord] = [
@@ -1299,12 +1276,12 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915, PLR0914 - older tha
         "target_personas_num": str(run_config.parameters.target_personas_num),
         "decisions": _decisions_of(state, "checkpoint_personas") or "(none)",
     }
-    asked = _ask_before_writing(state, config or {}, PERSONAS_ASK, inputs)
+    asked = _ask_before_writing(state, context, PERSONAS_ASK, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "persona_generation"}
     draft: GeneratorOutputV2 = _invoke(
         "persona_generator",
-        config or {},
+        context,
         generator_output_for(sorted(known_observations), [entry["key"] for entry in aspects]),
         {**inputs, "task": PERSONAS_WRITE_TASK},
     )
@@ -1534,16 +1511,14 @@ def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
     return [str(topic) for topic in topics]
 
 
-def _recent_messages(
-    config: RunnableConfig | Mapping[str, object], messages: list[ItemRecord]
-) -> list[ItemRecord]:
+def _recent_messages(context: RunContext, messages: list[ItemRecord]) -> list[ItemRecord]:
     """The last messages of an interview, which is what a model reads of it."""
-    return messages[-int(_configurable(config)["max_interview_messages"]) :]
+    return messages[-context.max_interview_messages :]
 
 
 def _ask_interviewer(
     state: REState,
-    config: RunnableConfig | Mapping[str, Any],
+    context: RunContext,
     persona: ItemRecord,
     messages: list[ItemRecord],
     *,
@@ -1553,17 +1528,17 @@ def _ask_interviewer(
     interview. With `limit_reached` the turn limit ended the interview: the interviewer writes
     the summary and asks nothing."""
     run_config = run_config_of(state)
-    sink = sink_of(config)
+    sink = context.artifact_sink
     plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
     plan_lines = "(no plan)"
     plan = cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     if plan is not None:
         plan_lines = plan_lines_of(plan)
     data_items = plan_data_items(plan)
-    recent = _recent_messages(config, messages)
+    recent = _recent_messages(context, messages)
     turn: InterviewerTurnOutput = _invoke(
         "interviewer",
-        config,
+        context,
         interviewer_output_for(
             data_items,
             [str(topic) for topic in (plan or {}).get("topics", [])],
@@ -1583,7 +1558,7 @@ def _ask_interviewer(
             "limit_reached": "yes" if limit_reached else "no",
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_personas"),
-                _directive_for(state, config, "checkpoint_analysis"),
+                _directive_for(state, context, "checkpoint_analysis"),
             ),
             "open_assumptions": open_assumptions_lines(sink, state),
         },
@@ -1675,11 +1650,10 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 @safe_node
 def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     max_turns = run_config_of(state).parameters.max_turns
-    sink = sink_of(config or {})
-    runnable_config = config or {}
+    sink = context.artifact_sink
     # Cursor changes survive this invocation: they all go into one update dict.
     cursor: dict[str, Any] = {}
     if orchestrator.interviews_complete(state):
@@ -1690,7 +1664,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
         if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
             persona = orchestrator.active_persona(state, sink)
             transcript, messages = _transcript_of(state, sink, persona)
-            last = _ask_interviewer(state, runnable_config, persona, messages, limit_reached=True)
+            last = _ask_interviewer(state, context, persona, messages, limit_reached=True)
             _record_what_the_last_answer_gave(sink, messages, last)
             closed = _close_interview(
                 sink,
@@ -1713,7 +1687,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
         persona = orchestrator.active_persona(state, sink)
         transcript, messages = _transcript_of(state, sink, persona)
         turn_no = int(state["interview_turn"]) + 1
-        turn = _ask_interviewer(state, runnable_config, persona, messages, limit_reached=False)
+        turn = _ask_interviewer(state, context, persona, messages, limit_reached=False)
 
         # Gate point 1/3 — interview_turn_policy: the bounded decision layer
         # (Jev/mock via DECISION_PROVIDER, off by default) may stop an
@@ -1741,7 +1715,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
                         "role": _role_of(transcript, entry),
                         "content": entry["content"]["content"],
                     }
-                    for entry in _recent_messages(runnable_config, messages)
+                    for entry in _recent_messages(context, messages)
                 ],
                 "plan_topics": _plan_topics(sink, state),
                 "turn": turn_no,
@@ -1986,10 +1960,10 @@ def _persona_knowledge(state: REState, sink: ArtifactSink, persona: ItemRecord) 
 @safe_node
 def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
+    sink = context.artifact_sink
     persona = orchestrator.active_persona(state, sink)
     transcript, messages = _transcript_of(state, sink, persona)
     turn_no = int(state["interview_turn"]) + 1
@@ -2006,10 +1980,10 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         msg = f"no interviewer question to answer for persona {persona['key']}"
         raise ValueError(msg)
 
-    recent = _recent_messages(config or {}, messages)
+    recent = _recent_messages(context, messages)
     answer: PersonaAnswerOutput = _invoke(
         "persona_agent",
-        config or {},
+        context,
         PersonaAnswerOutput,
         {
             "output_language": _language(run_config),
@@ -2202,11 +2176,10 @@ def _keep_valid[RefT: str | ItemLink](
 @safe_node
 def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
-    runnable_config = config or {}
+    sink = context.artifact_sink
     known = _known_of(sink, state)
 
     personas = [sink.read_item(entry["item_id"]) for entry in state["personas"]]
@@ -2240,7 +2213,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
 
     analysis: AnalystOutput = _invoke(
         "analyst",
-        runnable_config,
+        context,
         AnalystOutput,
         {
             "output_language": _language(run_config),
@@ -2250,7 +2223,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             "current_analysis": current_lines,
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_analysis"),
-                _directive_for(state, runnable_config, "checkpoint_analysis"),
+                _directive_for(state, context, "checkpoint_analysis"),
             ),
         },
     )
@@ -2445,7 +2418,7 @@ def _rework_items(
 @safe_node
 def rework_elicitation_node(
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     """The control node behind `analyst --not OK-->` (mapping §2.1).
 
@@ -2453,7 +2426,7 @@ def rework_elicitation_node(
     directive for the interviewer; every later round of the interview appends
     to the same artifacts (the state gains the directive id only).
     """
-    sink = sink_of(config or {})
+    sink = context.artifact_sink
     analysis = sink.read_artifact(state["project_id"], "requirements_analysis")
     open_issues: list[dict[str, Any]] = []
     if analysis is not None:
@@ -2470,8 +2443,8 @@ def rework_elicitation_node(
         instruction = f"Interview the stakeholders again to settle the open issues: {listing}."
     else:
         instruction = "Interview the stakeholders again to gather more evidence."
-    directive_id = _directive_sink(config or {}).create_directive(
-        _run_id(config or {}),
+    directive_id = _directive_sink(context).create_directive(
+        context.run_id,
         "rework",
         target_node="interviewer",
         iteration=int(state["iteration_count"]),
@@ -2653,11 +2626,10 @@ SPEC_ASKS = AskFirst(
 @safe_node
 def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
-    runnable_config = config or {}
+    sink = context.artifact_sink
     known = _known_of(sink, state)
 
     analysis_items: list[ItemRecord] = []
@@ -2718,16 +2690,16 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         "directive": _instruction(
             _decisions_of(state, "checkpoint_analysis"),
             _decisions_of(state, "checkpoint_spec"),
-            _directive_for(state, runnable_config, "checkpoint_spec"),
+            _directive_for(state, context, "checkpoint_spec"),
             validation_directive(sink, state),
         ),
     }
-    asked = _ask_before_writing(state, runnable_config, SPEC_ASKS, inputs)
+    asked = _ask_before_writing(state, context, SPEC_ASKS, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "specification"}
     draft: EngineerOutput = _invoke(
         "requirement_engineer",
-        runnable_config,
+        context,
         EngineerOutput,
         {**inputs, "task": SPEC_WRITE_TASK},
     )
@@ -2882,11 +2854,10 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
 @safe_node
 def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
-    runnable_config = config or {}
+    sink = context.artifact_sink
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
     spec_items: list[ItemRecord] = []
     if spec_record is not None:
@@ -2902,7 +2873,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
 
     draft: BacklogOutput = _invoke(
         "backlog_manager",
-        runnable_config,
+        context,
         BacklogOutput,
         {
             "output_language": _language(run_config),
@@ -2910,7 +2881,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             "current_backlog": current_lines,
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_spec"),
-                _directive_for(state, runnable_config, "checkpoint_spec"),
+                _directive_for(state, context, "checkpoint_spec"),
                 validation_directive(sink, state),
             ),
         },
@@ -3051,11 +3022,10 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
 @safe_node
 def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
-    runnable_config = config or {}
+    sink = context.artifact_sink
 
     spec_items = live_items(
         sink, sink.read_artifact(state["project_id"], "requirement_specification")
@@ -3075,7 +3045,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than 
     iteration = int(state["iteration_count"]) + 1
     draft: ValidatorOutput = _invoke(
         "validator",
-        runnable_config,
+        context,
         ValidatorOutput,
         {
             "output_language": _language(run_config),
@@ -3288,12 +3258,11 @@ def _project_overview(state: REState, sink: ArtifactSink) -> str:
 @safe_node
 def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
     state: REState,
-    config: RunnableConfig | None = None,
+    context: RunContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = sink_of(config or {})
-    runnable_config = config or {}
-    pending = [dict(entry) for entry in _configurable(runnable_config).get("pending_messages", [])]
+    sink = context.artifact_sink
+    pending = [dict(entry) for entry in context.pending_messages]
     # What the user answered when the router asked about a message: the message with the answers,
     # which stands in for the pending ones this once.
     clarified = str(
@@ -3323,13 +3292,12 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
 
     directive: IntentDirectiveOutput = _invoke(
         "intent_router",
-        runnable_config,
+        context,
         IntentDirectiveOutput,
         {
             "output_language": _language(run_config),
             "messages": messages,
-            "history": "\n".join(_configurable(runnable_config).get("message_history", []))
-            or "(none)",
+            "history": "\n".join(context.message_history) or "(none)",
             "project": _project_overview(state, sink),
             "specification": listed_lines_spec,
             "backlog": listed_lines_backlog,
@@ -3359,8 +3327,8 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
             "current_stage": "intent_routing",
             "routed_target": "ask_message",
         }
-    directive_id = _directive_sink(runnable_config).create_directive(
-        _run_id(runnable_config),
+    directive_id = _directive_sink(context).create_directive(
+        context.run_id,
         "intent",
         target_node=target,
         iteration=int(state["iteration_count"]),
@@ -3371,7 +3339,7 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
             if entry["key"] in set(directive.about)
         ],
     )
-    _tell_user(sink_of(runnable_config), directive)
+    _tell_user(context.artifact_sink, directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},
