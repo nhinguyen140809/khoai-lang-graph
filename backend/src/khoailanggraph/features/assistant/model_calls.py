@@ -11,6 +11,7 @@ from khoailanggraph.features.assistant.fallback_answers import ASK_FOR_WORDS
 from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
 from khoailanggraph.llm.usage import add_usage, zero_usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.prompt_files import fill
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -62,7 +63,7 @@ async def with_words(
     needs_words = decision is not None and decision.kind != DecisionKind.WORKFLOW
     if decision is None or not needs_words or decision.text.strip():
         return decision
-    asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
+    asked = [*messages, ("human", fill(ASK_FOR_WORDS, {"kind": decision.kind}))]
     try:
         again = await answered(AssistantDecision, model, asked)
     except Exception as exc:  # noqa: BLE001 - whatever fails here, the kind stands

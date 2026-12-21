@@ -121,6 +121,8 @@ decisions:
   fallback_provider: mock  # DECISION_FALLBACK
   # Used by the llm provider; null is the default model of models.yaml.
   llm_model: null  # DECISION_MODEL
+  # How much of what it decides about that provider reads.
+  max_input_chars: 4000  # DECISION_MAX_INPUT_CHARS
   # From 0 to 1: how sure an answer must be to replace the value of the workflow, and to need no
   # review by a person.
   min_confidence:

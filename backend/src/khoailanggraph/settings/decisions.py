@@ -5,6 +5,8 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated
 
+from pydantic import PositiveInt
+
 from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import EnvSettings
 
@@ -47,6 +49,8 @@ class DecisionSettings(EnvSettings):
     decision_fallback: Annotated[DecisionFallback, InFile("decisions.fallback_provider")]
     # The model the llm provider asks; None keeps the default of the model profiles.
     decision_model: Annotated[str | None, InFile("decisions.llm_model")]
+    # How much of what the questions are about the llm provider reads.
+    decision_max_input_chars: Annotated[PositiveInt, InFile("decisions.max_input_chars")]
     decision_apply_confidence: Annotated[float, InFile("decisions.min_confidence.apply_answer")]
     decision_skip_review_confidence: Annotated[
         float, InFile("decisions.min_confidence.skip_review")

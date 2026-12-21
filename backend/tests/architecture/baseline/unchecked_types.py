@@ -5,7 +5,7 @@ LOOSE_TYPES: dict[str, int] = {
     "agents.prompts": 1,
     "agents.requirements_engineering.checkpoints": 5,
     "agents.requirements_engineering.corpus_search": 11,
-    "agents.requirements_engineering.decisions": 17,
+    "agents.requirements_engineering.decisions": 16,
     "agents.requirements_engineering.definition": 16,
     "agents.requirements_engineering.graph": 1,
     "agents.requirements_engineering.nodes": 73,
