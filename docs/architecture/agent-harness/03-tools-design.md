@@ -9,7 +9,7 @@
 
 - [1. Mục tiêu và ngoài phạm vi](#1-mục-tiêu-và-ngoài-phạm-vi)
 - [2. Nguyên tắc áp dụng cho repo này](#2-nguyên-tắc-áp-dụng-cho-repo-này)
-- [3. Phần trừu tượng: Tool, ToolResult, ToolRegistry](#3-phần-trừu-tượng-tool-toolresult-toolregistry)
+- [3. Phần trừu tượng: Tool và AgentLoop](#3-phần-trừu-tượng-tool-và-agentloop)
 - [4. Change set: ghi từng phần thay cho viết lại toàn bộ](#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ)
 - [5. Danh mục tool](#5-danh-mục-tool)
 - [6. Tool của từng role](#6-tool-của-từng-role)
@@ -49,45 +49,53 @@ Ràng buộc riêng của hệ thống:
 - **Một luật, một nơi.** Change set được kiểm tra bằng chính domain rule của Artifacts, tức là cùng luật áp dụng cho request của người dùng.
 - **Workflow không import module khác ngoài domain của Artifacts.** Tool của workflow đọc dữ liệu qua các required interface (`Entry reader`, `Upload reader`, `Message reader`, `Comment reader`, `Document search`) mà Execution cài đặt.
 
-## 3. Phần trừu tượng: Tool, ToolResult, ToolRegistry
+## 3. Phần trừu tượng: Tool và AgentLoop
 
 Phần này không biết domain, nên thuộc shared code (`shared/agents/`, xem `07-target-architecture.md` mục 3). Nó không import module nào.
 
 ```python
-class ToolKind(StrEnum):
-    READ = "read"          # không đổi gì
-    VERIFY = "verify"      # không đổi gì, trả danh sách lỗi
-    WRITE = "write"        # ghi vào change set của bước
-    FINISH = "finish"      # kết thúc loop
-    EXTERNAL = "external"  # gọi dịch vụ ngoài (tìm web)
+# shared/agents/loop.py
+@dataclass(frozen=True)
+class Tool[ArgsT: BaseModel]:
+    args: type[ArgsT]              # pydantic model; its name is the name of the tool
+    run: Callable[[ArgsT], str]    # returns what the model reads
+    ends_loop: bool = False        # how the model hands in its work
+
+class ToolErrorCode(StrEnum):      # invalid_argument, not_found, not_allowed, conflict,
+                                   # rule_violation, limit_reached, unavailable
+
+class ToolError(Exception):        # raised by a tool; goes back to the model with its code
+    def __init__(self, code: ToolErrorCode, message: str, hint: str | None = None) -> None: ...
 
 @dataclass(frozen=True)
-class ToolResult:
-    content: str                 # nội dung model đọc
-    is_error: bool = False
-    data: Mapping[str, Any] = field(default_factory=dict)  # dữ liệu trace ghi lại, model không đọc
+class LoopLimits:
+    max_turns: int
+    max_tool_calls: int
 
 @dataclass(frozen=True)
-class Tool[ArgsT: BaseModel, CtxT]:
-    name: str
-    kind: ToolKind
-    description: str             # nạp từ file .md có version
-    args: type[ArgsT]            # pydantic model -> JSON schema gửi cho provider
-    handler: Callable[[CtxT, ArgsT], ToolResult]
-    max_calls: int | None = None # giới hạn trong một bước
+class LoopWords:                   # every word that the model reads from the loop
+    refused: Callable[[Sequence[ValidationIssue]], str]
+    unknown_tool: Callable[[Sequence[str]], str]
+    no_calls_left: str
+    last_turn: str | None = None
+    hand_in: HandInWords | None = None   # required when a tool ends the loop
 
-class ToolRegistry[CtxT]:
-    def register(self, tool: Tool[Any, CtxT]) -> None: ...
-    def select(self, names: Sequence[str]) -> Sequence[Tool[Any, CtxT]]: ...
-    def run(self, ctx: CtxT, name: str, raw_args: Mapping[str, Any]) -> ToolResult:
-        """Validate args bằng pydantic; lỗi validation thành ToolResult(is_error=True)
-        có thông báo theo trường; exception của handler cũng thành ToolResult lỗi;
-        đếm max_calls; mọi trường hợp đều được ghi span execute_tool (05-tracing-design)."""
+class AgentLoop:
+    def __init__(self, chat: Chat, tools: Sequence[LoopTool],
+                 limits: LoopLimits, words: LoopWords) -> None: ...
+    def run(self, messages: list[BaseMessage]) -> LoopOutcome: ...
 ```
 
-`CtxT` là context của bước do business code định nghĩa (mục 6 của `07-target-architecture.md`: `StepContext` chứa các required interface và change set). Phần trừu tượng chỉ truyền nó qua.
+Phần này đã có code; vòng tìm của corpus builder là nơi đầu tiên dùng. Bốn điểm khác với bản thiết kế trước:
 
-Lỗi trong tool không làm bước thất bại: harness trả lỗi về model dưới dạng tool result có `is_error`. Bước chỉ dừng trong hai trường hợp: loop chạm giới hạn, hoặc có lỗi hạ tầng không do model gây ra (ví dụ DB mất kết nối). Lỗi hạ tầng được ném lên như hiện tại để `safe_node` xử lý.
+- Không có `CtxT` và `ToolRegistry`. Tool nhận dữ liệu của bước khi được tạo (closure hoặc `partial`), nên loop không cần biết kiểu của context; danh sách tool của role được truyền thẳng vào `AgentLoop`.
+- Chưa có loại của tool (`read`, `write`, `external`). Các call của một lượt chạy tuần tự theo thứ tự model viết, và tool có `ends_loop` chạy sau cùng. Loại của tool được thêm khi tool đọc cần chạy đồng thời hoặc cần bọc bằng `@task` ([agent loop](20-agent-loop.md) mục 4.2).
+- Chưa có giới hạn riêng cho từng tool; `LoopLimits.max_tool_calls` là giới hạn chung.
+- Câu chữ của loop do bên gọi truyền vào, vì phần dùng chung không chứa câu chữ mà model đọc.
+
+Tool kết thúc loop chỉ được nhận một lần trong một response, và chỉ khi mọi call khác của response đó không có lỗi mà model sửa được (tham số sai, tên tool không có, `ToolError`). Khi có lỗi như vậy, bài nộp bị từ chối, nên model đọc lỗi rồi nộp lại ở lượt sau. Call bị từ chối chỉ vì hết `max_tool_calls` không chặn việc nộp. Mỗi call được ghi một span `execute_tool` có tham số và nội dung model đọc; lý do dừng của loop được ghi vào log. Khi model trả lời mà không gọi tool, `LoopOutcome.answer` giữ câu trả lời đó.
+
+Lỗi do model gây ra không làm bước thất bại: tham số sai schema, tham số không phải JSON, tên tool không có, và `ToolError` mà tool ném đều được trả về model dưới dạng tool result có `status="error"`, với nội dung `{"error": {"code", "message", "hint"}}` theo [error codes](18-error-codes.md) mục 5. Mã lỗi cũng được ghi vào attribute `error.type` của span `execute_tool`. Bước chỉ dừng trong hai trường hợp: loop chạm giới hạn, hoặc có lỗi không do model gây ra (ví dụ DB mất kết nối). Lỗi hạ tầng được ném lên như hiện tại để `safe_node` xử lý.
 
 ## 4. Change set: ghi từng phần thay cho viết lại toàn bộ
 
@@ -185,7 +193,7 @@ Model trả giá trị sai ở nhiều chỗ: field của structured output, tha
 | `ValidationIssue` | `shared/types` | một lỗi của câu trả lời: đường dẫn field, giá trị nhận được, lý do, giá trị gần nhất. Lỗi của Pydantic và `Violation` của domain đều đổi được sang kiểu này |
 | `describe_issues` | `shared/agents` | viết danh sách lỗi thành một thông báo cho model, cùng một định dạng ở mọi nơi |
 | Lượt sửa của structured output | `shared/agents` | chạy schema, rồi các check được đưa vào; có lỗi thì gọi lại model với câu trả lời cũ và thông báo lỗi. Lỗi schema và lỗi của check dùng chung một giới hạn số lần |
-| `ToolRegistry.run` | `shared/agents` (mục 3) | cùng việc đó cho tham số của tool; thông báo trả về trong `ToolResult` có `is_error` |
+| `AgentLoop` | `shared/agents` (mục 3) | cùng việc đó cho tham số của tool; thông báo trả về trong tool result có `status="error"` |
 
 ```python
 @dataclass(frozen=True)
@@ -242,7 +250,7 @@ Cách chia này giống Pydantic AI: lỗi của structured output và lỗi c�
 
 **Giới hạn.** `llm.answer_max_attempts` là tổng số lần gọi cho một câu trả lời, gồm lần viết và các lần sửa. Mỗi lần gọi đều được kiểm budget trước và ghi usage sau. Thông báo lỗi cắt mỗi giá trị ở 200 ký tự và nêu tối đa 20 lỗi, vì câu trả lời hỏng có thể rất dài.
 
-**Trạng thái.** Đã có trong code: `Vocabulary`, `ValidationIssue`, `describe_issues`, `ClosedField`, `ModelClient`, và các field lấy giá trị từ plan hoặc value list của analyst, requirement engineer, persona generator, corpus builder và validator. Mức 3 đến 5 của `match_plan_value` đã bỏ. Chưa có: key trong link và trích dẫn (chờ `ChangeSet`), và `ToolRegistry.run`. Phần này được làm trước eval baseline của [migration plan](08-migration-plan.md); test hiện chỉ xác nhận cơ chế, chưa có số liệu về ảnh hưởng tới chất lượng và chi phí.
+**Trạng thái.** Đã có trong code: `Vocabulary`, `ValidationIssue`, `describe_issues`, `ClosedField`, `ModelClient`, và các field lấy giá trị từ plan hoặc value list của analyst, requirement engineer, persona generator, corpus builder và validator. Mức 3 đến 5 của `match_plan_value` đã bỏ. Chưa có: key trong link và trích dẫn (chờ `ChangeSet`). `AgentLoop` đã trả lỗi của tham số tool về model (mục 3). Phần này được làm trước eval baseline của [migration plan](08-migration-plan.md); test hiện chỉ xác nhận cơ chế, chưa có số liệu về ảnh hưởng tới chất lượng và chi phí.
 
 ## 5. Danh mục tool
 

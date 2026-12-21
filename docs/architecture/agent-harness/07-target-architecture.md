@@ -80,7 +80,7 @@ Modules:  Accounts Projects Conversations Documents Artifacts Comments Exports
                         |
           Model access (model gateway)
                         |
-Shared:   agents/ (AgentLoop, ToolRegistry, ContextBuilder)
+Shared:   agents/ (AgentLoop, Tool, ContextBuilder)
           observability/ (OTel)   database/   security/   search/   settings/   types/
 ```
 
@@ -292,7 +292,7 @@ Report nằm ở repo `capstone-project-report`. Bảng dưới đây liệt kê
 
 | Phần | Vị trí | Lý do |
 |---|---|---|
-| `AgentLoop`, `Tool`, `ToolRegistry`, `ContextBuilder`, `Section`, các hàm tracing | `shared/agents/`, `shared/observability/` | Không biết domain; Workflow, Assistant và Execution cùng dùng |
+| `AgentLoop`, `Tool`, `ContextBuilder`, `Section`, các hàm tracing | `shared/agents/`, `shared/observability/` | Không biết domain; Workflow, Assistant và Execution cùng dùng |
 | `ChangeSet`, `Violation` và các luật | `modules/artifacts/domain/` | Đây là luật của Artifacts; Workflow và các request sửa entry cùng dùng |
 | Khai báo role, prompt, mô tả tool, tool gắn với domain, công thức context | `modules/workflow/` | Đây là nghiệp vụ của workflow |
 | Implementation của các interface mà workflow cần, `StepExecution` | `modules/execution/` | Theo target design |
@@ -320,9 +320,9 @@ Mục này bổ sung cho bảng class ở [target design](../target-design.md) m
 
 | Thành phần | Trách nhiệm |
 |---|---|
-| `AgentLoop` | Chạy vòng gọi model và gọi tool cho tới khi model gọi tool kết thúc hoặc loop chạm giới hạn; trả lỗi của tool và lỗi parse cho model; mở span `agent` |
-| `LoopLimits` | Chứa `max_turns` và `max_tool_calls`; kiểm tra yêu cầu hủy qua callback do bên gọi truyền vào |
-| `Tool`, `ToolResult`, `ToolRegistry` | Khai báo tool, kiểm tra tham số, chạy handler, đổi exception thành tool result có lỗi, đếm `max_calls`, mở span `tool` |
+| `AgentLoop` | Chạy vòng gọi model và gọi tool cho tới khi model gọi tool kết thúc hoặc loop chạm giới hạn; trả lỗi của tool và lỗi parse cho model. Đã có code; span `agent` chưa có |
+| `LoopLimits` | Chứa `max_turns` và `max_tool_calls`. Yêu cầu hủy được kiểm tra trong hàm gọi model mà bên gọi truyền vào (`CallMeter.before_call`), và lỗi hủy đi ra khỏi loop |
+| `Tool`, `ToolError`, `LoopWords` | Khai báo tool và kiểm tra tham số; lỗi mà model sửa được; câu chữ mà loop nói với model ([tools design](03-tools-design.md) mục 3). Mỗi call có span `execute_tool` |
 | `ContextBuilder`, `Section`, `SectionRecord` | Dựng messages theo độ ổn định, ngân sách và cách xử lý khi vượt ngân sách; đánh dấu vị trí cache |
 | `ModelClient` | Interface để gọi model mà loop cần; Model access implement |
 | `configure_tracing` | Cấu hình SDK của OTel một lần khi process khởi động |
@@ -409,16 +409,16 @@ class ModelClient(Protocol):
 
 @dataclass(frozen=True)
 class LoopOutcome:
-    stop_reason: Literal["finish", "max_turns", "max_tool_calls", "cancelled"]
-    finish_args: BaseModel | None
+    reason: StopReason            # ANSWERED | FINISHED | MAX_TURNS | MAX_TOOL_CALLS
     turns: int
     tool_calls: int
+    handed_in: BaseModel | None   # the arguments of the tool that ended the loop
+    answer: str | None            # the last text, when the model answered without a call
 
-class AgentLoop[CtxT]:
-    def __init__(self, model: ModelClient, tools: ToolRegistry[CtxT],
-                 limits: LoopLimits) -> None: ...
-    def run(self, ctx: CtxT, messages: Messages, tool_names: Sequence[str],
-            finish_tool: str) -> LoopOutcome: ...
+class AgentLoop:
+    def __init__(self, chat: Chat, tools: Sequence[LoopTool],
+                 limits: LoopLimits, words: LoopWords) -> None: ...
+    def run(self, messages: list[BaseMessage]) -> LoopOutcome: ...
 
 # modules/workflow
 @dataclass(frozen=True)
@@ -462,7 +462,7 @@ Các interface để đọc dữ liệu, như `EntryReader`, `UploadReader` hay 
 | `StepContext` có `state` và `settings` | `settings` được thay bằng `run_config`; thêm `snapshot`, `changes` và `brief` |
 | `RunState` có `step` và `returns` | `RunState` là state điều khiển trong checkpoint; thêm `step_seq` |
 | `StepExecution` lưu kết quả bằng `commit_step` | Transaction này lưu thêm khóa của bước và `state_update`; `StepExecution` mở span `step` |
-| Không có | Thêm `shared/observability/tracing`, `ToolRegistry`, `ContextBuilder` và `AgentLoop` |
+| Không có | Thêm `shared/observability/tracing`, `Tool`, `ContextBuilder` và `AgentLoop` |
 
 ## 13. Cây thư mục
 
@@ -471,7 +471,7 @@ Cây dưới đây chỉ ghi phần thêm vào cây thư mục của [target des
 ```
 backend/src/khoailanggraph/
 ├── shared/
-│   ├── agents/                # AgentLoop, Tool, ToolRegistry, ContextBuilder, ModelClient
+│   ├── agents/                # AgentLoop, Tool, ContextBuilder, ModelClient
 │   └── observability/         # logging, tracing (nơi duy nhất import OTel)
 ├── modules/
 │   ├── artifacts/domain/      # + change_set.py
@@ -528,7 +528,7 @@ Bảng này bổ sung cho bảng pattern ở [target design](../target-design.md
 | Strategy | Xử lý khi một section vượt ngân sách | Dựng context | `Overflow`: `RefuseOverflow`, `LatestOverflow`, `IndexOverflow` | `04-context-design.md` mục 2 |
 | Strategy | Phạm vi đọc ký ức theo role | Dựng ký ức | `MemoryScope`: `OwnScope`, `InputsScope`, `RunScope` | `13-agent-memory.md` mục 5 |
 | Builder | Context có nhiều phần, thứ tự và ngân sách khác nhau, ghép từng bước rồi mới ra messages | Dựng request | `ContextBuilder`, `TaskBriefBuilder` | `04-context-design.md` mục 2, 3 |
-| Registry | Definition gọi tên nguồn, tool, overflow, phạm vi; code phải tìm ra cài đặt theo tên và báo lỗi khi tên lạ | Catalog của role spec | `ToolRegistry`, `SourceRegistry`, `OverflowRegistry`, `MemoryScopeRegistry` | `14-role-spec-as-data.md` mục 5 |
+| Registry | Definition gọi tên nguồn, tool, overflow, phạm vi; code phải tìm ra cài đặt theo tên và báo lỗi khi tên lạ | Catalog của role spec | danh mục tool của workflow, `SourceRegistry`, `OverflowRegistry`, `MemoryScopeRegistry` | `14-role-spec-as-data.md` mục 5 |
 | Command và Unit of Work | Role đề xuất thay đổi; thay đổi được kiểm tra, trả lỗi về model, rồi áp một lần trong một transaction | Ghi kết quả | `ChangeSet` gồm lệnh `AddEntry`, `Supersede`, `SetLifecycle`, `AddLink`; áp trong commit của bước | `03-tools-design.md` mục 4 |
 | Specification | Check của validator do code làm có danh sách cố định, mỗi check một id (R6 của [open points review](11-open-points-review.md)); luật cặp link và vòng link dùng lại ở nhiều chỗ | Check của code | `CheckSpec` theo id (`RequirementHasStory`, `EpicNotEmpty`, `LinkPairAllowed`, `NoCycle`), đăng ký trong registry | `11-open-points-review.md` mục 5 |
 | Decorator | Thêm budget, retry, trace, cache quanh lời gọi model mà không sửa provider | Model gateway | `BudgetDecorator`, `TransientRetryDecorator`, `TracingDecorator`, `CacheDecorator` | Mục 10.2 |

@@ -3,8 +3,7 @@
 The agent thinks of its own queries and passes them to the tool, reads what comes back and searches
 again until the plan is covered by documents of different kinds. The guidance for searching well
 is the description of the tool, which the model reads with the schema, the way it reads a tool
-description of any other kind. The loop is plain code around the model: it runs the calls, hands
-back a compact list of what was found and stops after a few rounds.
+description of any other kind. The tool hands back a compact list of what was found.
 """
 
 from __future__ import annotations
@@ -12,20 +11,22 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from importlib import resources
 from typing import TYPE_CHECKING, Any, Literal
 
-from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
-from pydantic import BaseModel, Field, ValidationError, create_model
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
+from pydantic import BaseModel, Field, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.page_grading import (
-    Chat,
     Voice,
     best_first,
 )
 from khoailanggraph.agents.requirements_engineering.search_report import report_of
 from khoailanggraph.llm.note_stream import fit_note
+from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, Tool
+from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.prompt_files import fill, load_text
 from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
@@ -33,6 +34,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.settings import AgentSettings
+    from khoailanggraph.shared.agents.loop import Chat
 
 # Searches for some queries, with the options of `SearchWeb` when there are any.
 Search = Callable[..., SearchResult]
@@ -42,6 +44,14 @@ Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
 SEARCH_TASK = load_text(__package__, "_search_task", 1)
 BRIEF = load_text(__package__, "_search_brief", 1)
 FOLLOW_UP = load_text(__package__, "_follow_up", 1)
+REFUSED_CALL = load_text(__package__, "_refused_call", 1)
+UNKNOWN_TOOL = load_text(__package__, "_unknown_tool", 1)
+
+LOOP_WORDS = LoopWords(
+    refused=lambda issues: fill(REFUSED_CALL, {"issues": describe_issues(issues)}),
+    unknown_tool=lambda names: fill(UNKNOWN_TOOL, {"tools": ", ".join(names)}),
+    no_calls_left=load_text(__package__, "_no_searches", 1),
+)
 
 
 def _source_types() -> list[dict[str, Any]]:
@@ -202,49 +212,24 @@ def run_search_loop(
     """Let the agent search until it stops, and return every distinct page it found, those in which
     the people of the study speak first.
 
-    `chat` asks the model (bound to `SearchWeb`) for its next message. A call that breaks the
-    schema is answered with the error so that the agent can correct it. The loop ends when the
-    agent calls no tool, or after the most rounds or searches that the limits allow.
+    `chat` asks the model (bound to `SearchWeb`) for its next message. The calls and their results
+    are added to `messages`.
     """
     found = _Found()
-    searches = 0
-    for _round in range(setup.limits.corpus_search_max_rounds):
-        reply = chat(messages)
-        calls = [call for call in reply.tool_calls if call["name"] == "SearchWeb"]  # noqa: PLR2004 - older than the rule
-        if not calls:
-            break
-        messages.append(reply)
-        for call in calls:
-            if searches >= setup.limits.corpus_search_max_searches:
-                text = "No more searches: collect what you have and answer."
-            else:
-                text, searched = _answer_call(call, setup, found)
-                searches += searched
-            messages.append(ToolMessage(content=text, tool_call_id=call["id"]))
-        for call in reply.tool_calls:
-            if call["name"] != "SearchWeb":  # noqa: PLR2004 - older than the rule
-                messages.append(  # noqa: PERF401 - older than the rule
-                    ToolMessage(content="Unknown tool. Use SearchWeb.", tool_call_id=call["id"])
-                )
-        if searches >= setup.limits.corpus_search_max_searches:
-            break
+    tool = Tool(SearchWeb, partial(_run_search, setup, found))
+    limits = LoopLimits(
+        setup.limits.corpus_search_max_rounds, setup.limits.corpus_search_max_searches
+    )
+    AgentLoop(chat, [tool], limits, LOOP_WORDS).run(messages)
     return found.best_first()
 
 
-def _answer_call(
-    call: Mapping[str, Any],
-    setup: SearchSetup,
-    found: _Found,
-) -> tuple[str, bool]:
-    """Run one call of the tool; the text for the agent, and whether a search was made."""
-    try:
-        parsed = SearchWeb.model_validate(call["args"])
-    except ValidationError as exc:
-        return f"The call was refused: {exc.errors()[0]['msg']}. Correct it and call again.", False
-    query = str(parsed.query)  # type: ignore[attr-defined]
+def _run_search(setup: SearchSetup, found: _Found, call: BaseModel) -> str:
+    """Run one call of the tool; the text for the agent."""
+    query = str(call.query)  # type: ignore[attr-defined]
     if setup.on_search is not None:
-        setup.on_search(note_of(parsed.note, query))  # type: ignore[attr-defined]
-    options = _options_of(parsed)
+        setup.on_search(note_of(call.note, query))  # type: ignore[attr-defined]
+    options = _options_of(call)
     result = setup.search([query], options) if options else setup.search([query])
     fresh: list[dict[str, Any]] = []
     for hit in result.hits:
@@ -255,11 +240,11 @@ def _answer_call(
             found.pages[hit["url"]] = marked
             fresh.append(marked)
     if setup.grade is None:
-        return report_of(result, fresh, setup.limits), True
+        return report_of(result, fresh, setup.limits)
     graded = best_first(fresh, setup.grade(query, fresh))
     found.voices.update({page["url"]: voice for page, voice in graded})
     pages, voices = [page for page, _ in graded], [voice for _, voice in graded]
-    return report_of(result, pages, setup.limits, voices), True
+    return report_of(result, pages, setup.limits, voices)
 
 
 def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:

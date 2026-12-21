@@ -61,7 +61,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 |---|---|
 | `langgraph` | The graph walker; today `agents/requirements_engineering/graph.py` and `routing.py` |
 | `langchain_openai`, `openai`, `langchain_anthropic`, `anthropic`, `typesafe_sdk` | The adapter of the provider in `llm/providers/`; `typesafe_sdk` by the decision layer |
-| `langchain_core` | `agents/` and `llm/` |
+| `langchain_core` | `agents/`, `llm/` and the loop of the agents in `shared/agents/loop.py` |
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
 | `pydantic_settings`, `dotenv` | `settings/` |

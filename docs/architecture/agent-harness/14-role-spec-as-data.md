@@ -133,7 +133,7 @@ Definition chỉ chọn từ những thành phần code đã có; code giữ cá
 | Catalog | Ở đâu | Phần tử |
 |---|---|---|
 | Source của material | `shared/agents/context.py` (phần trừu tượng: `Section`, `Overflow`) và `modules/workflow/` (phần business: đọc plan, đọc transcript qua public interface của module sở hữu dữ liệu, rồi dựng text cho model) | `plan_topics`, `personas_index`, `transcripts_index`, `analysis_index`, `spec_index`, `backlog_index`, `open_issues`, `task_brief`, `journal`, `conversation`, `comments_assigned`, `comments_list` |
-| Tool | `ToolRegistry` | Theo `03-tools-design.md` |
+| Tool | Danh mục tool của workflow | Theo `03-tools-design.md` |
 | Overflow | `shared/agents/context.py` | `refuse`, `latest`, `index` (`RefuseOverflow`, `LatestOverflow`, `IndexOverflow`) |
 | Phạm vi ký ức | `shared/agents/memory.py` | `own`, `inputs`, `run` |
 | Mục bị chặn | module dựng material | `user_messages`, `comments`, `other_interviews`, `journals_of_other_roles` |
