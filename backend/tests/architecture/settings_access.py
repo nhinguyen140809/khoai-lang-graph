@@ -2,7 +2,8 @@
 
 The rest of the code receives what it needs: a class through its constructor, a function as an
 argument, a route through its dependencies, a node through the context of its run. The state of a
-request has one owner too, and the config of a graph is read only by what walks the graph.
+request has one owner too, and the config of a graph is read only by what walks the graph. A call
+to the registry of the models that the process keeps counts too, until a container hands it in.
 """
 
 from __future__ import annotations
@@ -25,6 +26,10 @@ SETTINGS_PACKAGE = "settings"
 ASSEMBLY = ("main", "worker", "api.", "platform.app_state", "platform.http.", "settings")
 ASSEMBLY_MODULE = ".dependencies"
 SETTINGS_READERS = frozenset({"get_settings", "settings_of", "app_settings", "CurrentSettings"})
+# The registry of the models and the settings of the models, kept for the whole process by the one
+# module that owns them until a container holds them.
+MODEL_ACCESS_OWNER = "llm.registry"
+MODEL_ACCESS_READERS = frozenset({"default_registry", "llm_settings"})
 
 
 def _is_state_of_app(node: ast.AST) -> bool:
@@ -81,6 +86,14 @@ def _names_reader(node: ast.AST) -> bool:
     return isinstance(node, ast.Attribute) and node.attr in SETTINGS_READERS
 
 
+def _calls_model_access(node: ast.AST) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    name = func.id if isinstance(func, ast.Name) else getattr(func, "attr", "")
+    return name in MODEL_ACCESS_READERS
+
+
 def _assembles(module: str) -> bool:
     return module.endswith(ASSEMBLY_MODULE) or module.startswith(ASSEMBLY)
 
@@ -99,6 +112,8 @@ def ambient_reads() -> dict[str, int]:
             reads += sum(_imports_reader(node) or _names_reader(node) for node in nodes)
         if not source.name.startswith(SETTINGS_PACKAGE):
             reads += sum(_builds(node, classes) for node in nodes)
+        if source.name != MODEL_ACCESS_OWNER:
+            reads += sum(map(_calls_model_access, nodes))
         if reads:
             found[source.name] = reads
     return found

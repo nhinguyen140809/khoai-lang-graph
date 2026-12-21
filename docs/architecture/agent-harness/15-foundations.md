@@ -179,6 +179,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
+| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` hay `llm_settings()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 7 module, chỉ được giảm |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
 | Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
 | Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |
@@ -233,7 +234,6 @@ Test trong `tests/architecture/`:
 
 | Luật | Cách kiểm tra | Việc phải xong trước khi bật |
 |---|---|---|
-| Đọc setting và state qua chỗ được cấp | `settings_access` đếm thêm settings dựng tại chỗ, chỗ đọc state của request, chỗ đọc config của graph và lời gọi registry model của process | Làm cùng bước chuẩn bị container DI (0.6): node và request nhận những gì chúng cần qua tham số, rồi đếm phần còn lại |
 | Snapshot request gửi model | Mỗi loại request gửi model có một file snapshot; đổi prompt hay context thì snapshot đổi trong cùng PR | Cần một chỗ duy nhất gọi model để chụp request (bước 0.5 của [migration plan](08-migration-plan.md)) |
 | Catalog `ItemKind` | Không gọi thẳng `ItemKind(...)` ngoài catalog | Giai đoạn 7, xem mục 4.4 |
 
