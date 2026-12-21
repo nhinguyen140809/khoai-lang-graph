@@ -26,7 +26,7 @@ LOOSE_TYPES: dict[str, int] = {
     "features.artifacts.models": 1,
     "features.artifacts.router": 8,
     "features.artifacts.schemas": 6,
-    "features.artifacts.service": 15,
+    "features.artifacts.service": 14,
     "features.artifacts.traceability": 8,
     "features.assistant.recorder": 2,
     "features.assistant.service": 2,

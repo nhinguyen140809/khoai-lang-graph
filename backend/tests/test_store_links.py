@@ -14,8 +14,9 @@ from sqlalchemy.orm import Session
 
 from khoailanggraph.domain.entries import LinkEntry, LinkType
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.features.artifacts import RunJournal, change_set_of, save_changes
+from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
+from khoailanggraph.features.runs.journal import RunJournal
 from support.api_helpers import seeded_run
 from support.params import as_params
 
@@ -65,7 +66,7 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
         )
         changes = change_set_of(session)
         changes.add_link(LinkEntry(LinkType(case.link_type), str(first), str(second)))
-        save_changes(changes, RunJournal(session))
+        save_changes(session, changes, RunJournal(session))
 
         with pytest.raises(IntegrityError):
             changes.add_link(LinkEntry(LinkType(case.link_type), str(second), str(first)))

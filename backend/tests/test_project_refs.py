@@ -9,10 +9,11 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import StepArtifactSink
 from khoailanggraph.domain.entries import ArtifactKind
-from khoailanggraph.features.artifacts import RunJournal, change_set_of
+from khoailanggraph.features.artifacts import change_set_of
 from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.projects.models import ProjectRow
+from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.project_refs import ITEM_FIELDS, project_refs
 from khoailanggraph.platform.db import make_sync_session_factory
 from support.api_runs import app, client, open_thread, send_task
