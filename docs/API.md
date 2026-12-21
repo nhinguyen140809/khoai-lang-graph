@@ -1114,6 +1114,7 @@ The type names are the ones defined in [Planning: agent run lifecycle](PLANNING.
 
 Rules:
 
+- **Artifact events come when the step ends.** A step saves everything it wrote at once, when it succeeds. Its `artifact_created` and `artifact_delta` events come right before its `node_end`. A step that fails sends none. The notes and the text of the step still come while it works.
 - **Events carry references, not content.** An artifact event gives the ids and versions; the client fetches the artifact or the item when it needs the content. A reconnecting client therefore never applies a stale copy. `name` in `artifact_created` is the title of the artifact.
 - **A name is a record of the step.** `project_named` gives the name that the run chose. The client reads the current name from the project, which the user may have changed since, so a replayed event never brings back an old name.
 - **Token text is grouped.** The server stores and sends token text in chunks of at most 200 ms of output, not one event per token, so the event log stays small and a replay is fast.

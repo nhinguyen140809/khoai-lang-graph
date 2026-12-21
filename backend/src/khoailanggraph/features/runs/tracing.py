@@ -6,12 +6,14 @@ from __future__ import annotations
 from contextlib import contextmanager
 from typing import TYPE_CHECKING
 
+from khoailanggraph.domain.change_set import ItemAdded, ItemSuperseded, LinkAdded
 from khoailanggraph.shared.observability.genai import workflow_attributes
 from khoailanggraph.shared.observability.tracing import OpenSpan, open_span, span
 
 if TYPE_CHECKING:
-    from collections.abc import Iterator
+    from collections.abc import Iterator, Sequence
 
+    from khoailanggraph.domain.change_set import Change
     from khoailanggraph.features.runs.models import RunRow, RunStepRow
 
 
@@ -32,6 +34,17 @@ class WalkTrace:
             "khoai.iteration": step.iteration,
         }
         self._step = open_span(f"step {step.node}", attributes, span_type=OpenSpan)
+
+    def save(self, changes: Sequence[Change]) -> None:
+        """The step succeeded, and its changes are about to be saved."""
+        if self._step is None:
+            return
+        counts = {
+            "items_created": sum(isinstance(change, ItemAdded) for change in changes),
+            "items_superseded": sum(isinstance(change, ItemSuperseded) for change in changes),
+            "links_created": sum(isinstance(change, LinkAdded) for change in changes),
+        }
+        self._step.add_event("save", counts, {})
 
     def end_step(self, error: str | None = None) -> None:
         """The step ended, with the error it failed with if any."""

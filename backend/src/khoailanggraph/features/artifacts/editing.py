@@ -11,16 +11,18 @@ version of the item, its revision, a new version of the artifact and its revisio
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain import rules as domain_rules
+from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts import messages
+from khoailanggraph.features.artifacts.change_store import change_set_of, save_changes
 from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
@@ -30,7 +32,7 @@ from khoailanggraph.features.artifacts.models import (
     TraceLinkRow,
 )
 from khoailanggraph.features.artifacts.service import (
-    SqlArtifactSink,
+    RunJournal,
     bump_artifact,
     item_revision_row,
 )
@@ -47,7 +49,6 @@ from khoailanggraph.shared.types.errors import (
 )
 
 if TYPE_CHECKING:
-    from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
@@ -237,28 +238,15 @@ def create_item(  # noqa: PLR0913 - older than the rule
 ) -> ArtifactItemRow:
     """Create an item or a section by hand: the server gives it its key and puts it last under
     its parent."""
-    artifact = _live_artifact(session, artifact_id)
+    _live_artifact(session, artifact_id)
     items = _live_items(session, artifact_id)
-    parent = next((row for row in items if row.id == parent_item_id), None)
-    if parent_item_id is not None and parent is None:
+    if parent_item_id is not None and all(row.id != parent_item_id for row in items):
         raise _refuse(RuleName.PARENT_ITEM, messages.PARENT_NOT_IN_ARTIFACT, "parent_item_id")
-    problems = [
-        *domain_rules.check_parent(
-            None if parent is None else str(parent.kind), kind, str(artifact.kind)
-        ),
-        *domain_rules.check_section_placement(str(artifact.kind), kind),
-    ]
-    if problems:
-        raise IntegrityError(problems)
-    sink = SqlArtifactSink(cast("Engine", session.get_bind()), user_id=by.user_id, as_user=True)
-    sink.bind(session)
-    ref = sink.add_item(
-        str(artifact_id),
-        kind,
-        content,
-        parent_id=None if parent_item_id is None else str(parent_item_id),
-    )
-    return _item(session, UUID(ref["item_id"]))
+    changes = change_set_of(session)
+    parent_id = None if parent_item_id is None else str(parent_item_id)
+    added = changes.add_item(str(artifact_id), ItemKind(kind), content, parent_id)
+    save_changes(changes, RunJournal(session, user_id=by.user_id, as_user=True))
+    return _item(session, UUID(added.id))
 
 
 def reorder_items(

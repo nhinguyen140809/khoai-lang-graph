@@ -12,6 +12,7 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     RunLimitError,
 )
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
+from khoailanggraph.agents.requirements_engineering.step_artifact_sink import StepArtifactSink
 
 __all__ = [
     "DEFINITION",
@@ -21,5 +22,6 @@ __all__ = [
     "DirectiveItem",
     "RunContext",
     "RunLimitError",
+    "StepArtifactSink",
     "definition_rules",
 ]

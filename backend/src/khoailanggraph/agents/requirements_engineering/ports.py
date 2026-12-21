@@ -197,11 +197,6 @@ class ArtifactSink(Protocol):
         """Set an artifact and its draft items to approved (approve option)."""
         ...
 
-    def plan_values(self, project_id: str, reference: str) -> list[str]:
-        """The values of the field an `x-value-from` reference names (top of the
-        referenced artifact), for the plan-values integrity rule."""
-        ...
-
 
 class DirectiveItem(TypedDict):
     """An item a directive refers to, and what it is to the directive."""

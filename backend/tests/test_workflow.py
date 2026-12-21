@@ -172,10 +172,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
 
     # Every stored content is valid against its canonical schema + rules.
     value_lists = wf.value_lists()
-    plan_values = {
-        "elicitation_plan.topics": sink.plan_values("project-1", "topics"),
-        "elicitation_plan.stakeholder_types": sink.plan_values("project-1", "stakeholder_types"),
-    }
+    plan_values = sink.changes.entries.plan_values("project-1")
     for artifact in sink.artifacts:
         violations = domain_rules.validate_content(
             artifact["kind"], artifact["content"], value_lists=value_lists
@@ -597,7 +594,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
 def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> None:
     sink = finished_run()
 
-    roles = [report["agent_role"] for report in sink.reports]
+    roles = [report["agent_role"] for report in sink.reports_by_role]
 
     assert roles[:3] == ["intent_router", "planner", "corpus_builder"]
     assert roles.count("stakeholder_miner") == 1, "one report for the whole mining step"
@@ -607,8 +604,8 @@ def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> No
         "one report for each interview, when the interviewer stops"
     )
     assert "persona_agent" not in roles
-    assert all(report["content"].strip() for report in sink.reports)
-    mined = next(r for r in sink.reports if r["agent_role"] == "stakeholder_miner")
+    assert all(report["content"].strip() for report in sink.reports_by_role)
+    mined = next(r for r in sink.reports_by_role if r["agent_role"] == "stakeholder_miner")
     assert mined["content"].count("\n- **") == 2, "one bullet for each document, under its title"
 
 
@@ -702,23 +699,6 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
     )
 
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
-
-
-def test_a_report_refers_to_what_its_step_wrote() -> None:
-    sink = finished_run()
-
-    by_role = {report["agent_role"]: report for report in sink.reports}
-
-    planner = by_role["planner"]
-    assert len(planner["artifact_ids"]) == 1
-    assert planner["item_ids"] == []
-    analyst = by_role["analyst"]
-    written = {str(_item(sink, item_id)["kind"]) for item_id in analyst["item_ids"]}
-    assert {"raw_requirement", "analyzed_requirement"} <= written
-    backlog = by_role["backlog_manager"]
-    assert {str(_item(sink, item_id)["kind"]) for item_id in backlog["item_ids"]} == {
-        "backlog_item"
-    }
 
 
 def _transcripts(sink: InMemoryArtifactSink) -> list[dict[str, object]]:

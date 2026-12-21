@@ -8,7 +8,7 @@ JSON_COLUMN_CODECS: dict[str, int] = {
 }
 
 HAND_NUMBERING: dict[str, int] = {
-    "features.artifacts.service": 2,
+    "features.artifacts.service": 1,
 }
 
 HAND_PAGING: dict[str, int] = {}

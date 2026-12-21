@@ -31,7 +31,12 @@ import structlog
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
-from khoailanggraph.agents.requirements_engineering import RunContext, review, routing
+from khoailanggraph.agents.requirements_engineering import (
+    RunContext,
+    StepArtifactSink,
+    review,
+    routing,
+)
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
@@ -42,13 +47,11 @@ from khoailanggraph.domain.statuses import (
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
-    ReviewStatus,
     RunStatus,
     StepStatus,
 )
 from khoailanggraph.features import threads
-from khoailanggraph.features.artifacts.models import ArtifactRow
-from khoailanggraph.features.artifacts.service import SqlArtifactSink
+from khoailanggraph.features.artifacts import RunJournal, change_set_of, save_changes
 from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
@@ -63,6 +66,7 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.features.runs.project_refs import project_refs
 from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
@@ -86,24 +90,6 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
 
-# The state fields that hold the items of a kind, and the state fields that hold an artifact.
-ITEM_FIELDS = {
-    "observations": ("research_corpus", "stakeholder_observation"),
-    "personas": ("persona_catalog", "persona"),
-    "raw_requirements": ("interview_transcript", "raw_requirement"),
-    "analyzed_requirements": ("requirements_analysis", "analyzed_requirement"),
-    "latent_needs": ("requirements_analysis", "latent_need"),
-    "assumptions": ("requirements_analysis", "assumption"),
-    "ambiguities": ("requirements_analysis", "ambiguity_issue"),
-    "conflicts": ("requirements_analysis", "conflict"),
-    "requirement_specification": ("requirement_specification", "spec_requirement"),
-    "product_backlog": ("product_backlog", "backlog_item"),
-}
-ARTIFACT_FIELDS = {
-    "elicitation_plan": "elicitation_plan",
-    "research_corpus": "research_corpus",
-    "validation_report": "validation_report",
-}
 PROJECT_NAME_LENGTH = 60
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
 # limit of the graph leaves room for them, so that the run reaches its own limit first.
@@ -162,8 +148,8 @@ class UsageGate:
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
-        # What the node wrote so far is saved before the wait for the model, so the stream shows
-        # it and no write lock is held while the model works.
+        # The notes and the key numbers of the step so far are committed before the wait for the
+        # model, so that no write lock is held while it works.
         walker.commit()
         spent = walker.run_usage["cost_usd"]
         limit = walker.limits.max_cost_usd
@@ -203,7 +189,8 @@ class RunWalker:
     run: RunRow = field(init=False)
     thread: ThreadRow = field(init=False)
     project: ProjectRow = field(init=False)
-    sink: SqlArtifactSink = field(init=False)
+    journal: RunJournal = field(init=False)
+    artifacts: StepArtifactSink = field(init=False)
     trace: WalkTrace = field(init=False)
     config: dict[str, Any] = field(default_factory=dict)
     limits: ExecutionConfig = field(default_factory=ExecutionConfig)
@@ -247,8 +234,8 @@ class RunWalker:
             self.limits = ExecutionConfig.model_validate(self.config)
             self.run_usage = usage_of(run.usage_json)
             self._load_budget()
-            self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
-            self.sink.bind(session)
+            self.journal = RunJournal(session, run_id=run.id, thread_id=self.thread.id)
+            self.artifacts = StepArtifactSink(change_set_of(session), self.journal)
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
             with walk_trace(run, is_resumed=resume_interrupt is not None) as self.trace:
@@ -316,58 +303,12 @@ class RunWalker:
         # first message is the idea itself, and later ones say what to do next.
         self._give_to_router(sent)
         if not first_run:
-            cast("dict[str, Any]", state).update(self._project_refs())
+            cast("dict[str, Any]", state).update(
+                project_refs(self.session, self.artifacts, self.project.id)
+            )
             state["current_stage"] = self.run.current_stage
             state["start_at"] = "intent_router"
         return state
-
-    def _project_refs(self) -> dict[str, Any]:
-        """The references to the documents the project holds now, for a run that continues work."""
-        refs: dict[str, Any] = {}
-        project = str(self.project.id)
-        for name, kind in ARTIFACT_FIELDS.items():
-            record = self.sink.read_artifact(project, kind)
-            if record is not None:
-                refs[name] = self._artifact_ref(record)
-        for name, (artifact_kind, item_kind) in ITEM_FIELDS.items():
-            record = self.sink.read_artifact(project, artifact_kind)
-            if record is None:
-                continue
-            refs[name] = [
-                {
-                    "item_id": entry["item_id"],
-                    "kind": entry["kind"],
-                    "key": entry["key"],
-                    "version": entry["version"],
-                }
-                for entry in record["items"]
-                if entry["kind"] == item_kind and entry["review_status"] != ReviewStatus.SUPERSEDED
-            ]
-        transcripts = self.session.scalars(
-            select(ArtifactRow).where(
-                ArtifactRow.project_id == self.project.id,
-                ArtifactRow.kind == "interview_transcript",  # noqa: PLR2004 - older than the rule
-            )
-        ).all()
-        refs["interview_transcripts"] = [
-            {
-                "artifact_id": str(row.id),
-                "kind": row.kind,
-                "title": row.title,
-                "version": row.version,
-            }
-            for row in transcripts
-        ]
-        return refs
-
-    @staticmethod
-    def _artifact_ref(record: Mapping[str, Any]) -> dict[str, Any]:
-        return {
-            "artifact_id": record["artifact_id"],
-            "kind": record["kind"],
-            "title": record["title"],
-            "version": record["version"],
-        }
 
     def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
@@ -409,10 +350,11 @@ class RunWalker:
         chosen: dict[str, Any] = next(
             (entry for entry in read_list(interrupt.options_json) if entry["key"] == option), {}
         )
-        self.sink.user_id = decision.decided_by
+        self.journal.user_id = decision.decided_by
         if chosen.get("approves"):
             for ref in read_list(interrupt.artifacts_json):
-                self.sink.approve_artifact(str(ref["artifact_id"]))
+                self.artifacts.approve_artifact(str(ref["artifact_id"]))
+            save_changes(self.artifacts.changes, self.journal)
         target = routing.next_after_checkpoint(interrupt.node, state)
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
         if option == routing.OTHER_OPTION:
@@ -603,7 +545,7 @@ class RunWalker:
         settings = self.settings
         return RunContext(
             run_id=str(self.run.id),
-            artifact_sink=self.sink,
+            artifact_sink=self.artifacts,
             directive_sink=DirectiveSink(
                 self.session, lambda: self.step.id if self.step is not None else None
             ),
@@ -651,7 +593,7 @@ class RunWalker:
         """A note that the model has just written: kept with the step and sent at once."""
         if self.step is None:
             return
-        self.sink.add_notes([note])
+        self.journal.add_notes([note])
         self.commit()
 
     def flush_text(self) -> None:
@@ -662,7 +604,7 @@ class RunWalker:
             return
         text = "".join(self.text_buffer)
         self.text_buffer = []
-        self.sink.emit(
+        self.journal.emit(
             "token",
             {"node": self.step.node, "step_id": str(self.step.id), "text": text},
             step_id=self.step.id,
@@ -677,7 +619,7 @@ class RunWalker:
         def run(*args: Any) -> Any:  # noqa: ANN401 - older than the rule
             described = describe(*args)
             if self.step is not None:
-                self.sink.emit(
+                self.journal.emit(
                     "tool_call",
                     {
                         "node": self.step.node,
@@ -757,8 +699,8 @@ class RunWalker:
         self.step_usage = zero_usage()
         self.step_calls = 0
         self.step_model = None
-        self.sink.step_id = step.id
-        self.sink.emit(
+        self.journal.step_id = step.id
+        self.journal.emit(
             "node_start",
             {
                 "node": node,
@@ -784,7 +726,7 @@ class RunWalker:
         if not name:
             return
         self.project.name = name
-        self.sink.emit(
+        self.journal.emit(
             "project_named",
             {"step_id": str(step.id), "project_id": str(self.project.id), "name": name},
             step_id=step.id,
@@ -796,7 +738,7 @@ class RunWalker:
         for message in waiting:
             message.delivery = MessageDelivery.DELIVERED
             message.delivered_in_step_id = step.id
-            self.sink.emit(
+            self.journal.emit(
                 "message_delivered",
                 {"message_id": str(message.id), "step_id": str(step.id), "node": "intent_router"},
                 step_id=step.id,
@@ -814,7 +756,8 @@ class RunWalker:
         step.status = StepStatus.FAILED if failed else StepStatus.SUCCEEDED
         step.finished_at = utcnow()
         self.store_usage()
-        step.produced_json = _dumps(self.sink.produced())
+        self._keep_or_discard(is_kept=not failed)
+        step.produced_json = _dumps(self.journal.produced())
         step.state_json = _dumps(state)
         if failed:
             error = dict(self.chunk.get("error") or {})
@@ -822,7 +765,7 @@ class RunWalker:
             self.failure = (_error_code(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
-        self.sink.emit(
+        self.journal.emit(
             "node_end",
             {
                 "node": step.node,
@@ -835,9 +778,18 @@ class RunWalker:
         self._record_checkpoint(step)
         self.trace.end_step(step.error if failed else None)
         self.step = None
-        self.sink.step_id = None
+        self.journal.step_id = None
         self.commit()
         return self.paused or failed or self._cancelled()
+
+    def _keep_or_discard(self, *, is_kept: bool) -> None:
+        """Save what the step wrote, with its report, or leave the project as it was before."""
+        if is_kept:
+            self.trace.save(self.artifacts.changes.changes)
+            save_changes(self.artifacts.changes, self.journal)
+            for report in self.artifacts.reports:
+                self.journal.add_report(report)
+        self.artifacts.discard()
 
     def _record_checkpoint(self, step: RunStepRow) -> None:
         """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""
@@ -848,7 +800,7 @@ class RunWalker:
             self.session.add(row)
             self.session.flush()
             self.paused = True
-            self.sink.emit(
+            self.journal.emit(
                 "interrupt",
                 {
                     "node": step.node,
@@ -966,16 +918,16 @@ class RunWalker:
         run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
         run.finished_at = utcnow()
         run.usage_json = _dumps(self.run_usage)
-        sink = self.sink
-        sink.step_id = None
+        journal = self.journal
+        journal.step_id = None
         if failed and self.failure is not None:
             run.error_code, run.error_message = self.failure
             run.error_stage = run.current_stage
-            sink.emit(
+            journal.emit(
                 "error",
                 {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},
             )
-        sink.emit("done", {"status": run.status})
+        journal.emit("done", {"status": run.status})
         self._end_thread()
         follow_up = self._start_follow_up() if run.status == RunStatus.SUCCEEDED else None
         if follow_up is not None and self.start_next is not None:
