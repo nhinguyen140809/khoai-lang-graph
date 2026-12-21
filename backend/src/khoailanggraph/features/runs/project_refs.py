@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 ITEM_FIELDS = {
     "observations": ("research_corpus", "stakeholder_observation"),
     "personas": ("persona_catalog", "persona"),
-    "raw_requirements": ("interview_transcript", "raw_requirement"),
+    "raw_requirements": ("requirements_analysis", "raw_requirement"),
     "analyzed_requirements": ("requirements_analysis", "analyzed_requirement"),
     "latent_needs": ("requirements_analysis", "latent_need"),
     "assumptions": ("requirements_analysis", "assumption"),
