@@ -26,6 +26,6 @@ export function splitSourceFiles(files: readonly File[]): {
 /** What to tell the user of a file that cannot be a source, in words. */
 export function refusalMessageOf(file: Pick<File, 'name'>, problem: FileProblem): string {
   return problem === 'too_large'
-    ? uploadSourceMessages.tooLarge(file.name, `${String(sourceMaxBytes / 1024 / 1024)} MB`)
+    ? uploadSourceMessages.tooLarge(file.name, `${String(sourceMaxBytes / 1000 / 1000)} MB`)
     : uploadSourceMessages.unsupportedFormat(file.name, sourceFormats.join(', '))
 }
