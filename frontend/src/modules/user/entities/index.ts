@@ -7,12 +7,12 @@ export { changePassword, getMe, updateMe } from './user/user.api'
 export { userKeys } from './user/user.keys'
 export type { ChangePasswordBody, Me, UpdateMeBody } from './user/user.types'
 export { useUserSettings } from './user-settings/hooks/useUserSettingsQueries'
-export { getUserSettings, replaceUserSettings } from './user-settings/user-settings.api'
+export { getUserSettings, updateUserSettings } from './user-settings/user-settings.api'
 export { userSettingsKeys } from './user-settings/user-settings.keys'
 export type {
-  ReplaceUserSettingsBody,
   Theme,
   UiLanguage,
+  UpdateUserSettingsBody,
   UserSettings,
 } from './user-settings/user-settings.types'
 export { themes, uiLanguages } from './user-settings/user-settings.types'

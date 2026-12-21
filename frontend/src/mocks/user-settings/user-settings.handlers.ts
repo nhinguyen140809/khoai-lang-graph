@@ -19,9 +19,9 @@ export const userSettingHandlers = [
     return HttpResponse.json(currentUserSettings())
   }),
 
-  // A PUT gives the same result when it repeats, so it needs no idempotency key.
-  http.put(apiEndpoints.userSettings.pattern, async ({ request }) => {
-    await answerScenario('replace-user-settings')
+  // The same change gives the same result when it repeats, so it needs no idempotency key.
+  http.patch(apiEndpoints.userSettings.pattern, async ({ request }) => {
+    await answerScenario('update-user-settings')
     const checked = validateUserSettingsBody(await readBodyFields(request))
     if ('problems' in checked) return validationFailed(checked.problems)
     changeUserSettings(checked.fields)

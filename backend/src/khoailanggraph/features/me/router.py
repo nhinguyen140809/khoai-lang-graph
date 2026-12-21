@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Request, Response
 
-from khoailanggraph.features.me import schemas, service
+from khoailanggraph.features.me import account, schemas, service
 from khoailanggraph.features.me.current_user import SESSION_COOKIE, CurrentUser
 from khoailanggraph.features.me.dependencies import (
     Cookie,  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -86,13 +86,13 @@ async def get_settings(
     return service.settings_view(row)
 
 
-@router.put("/me/settings")
-async def put_settings(
-    body: schemas.UserSettingsBody,
+@router.patch("/me/settings")
+async def patch_settings(
+    body: schemas.UserSettingsPatch,
     user: CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.UserSettings:
-    """Replace the six client fields of the settings (§5)."""
-    row = await service.replace_settings(db, str(user.id), body)
+    """Change the settings that the body names; the others keep their values."""
+    row = await account.update_settings(db, user, body)
     return service.settings_view(row)

@@ -207,17 +207,7 @@ async def test_a_project_may_be_created_without_a_name(signed_in: AsyncClient) -
 async def test_a_language_left_out_is_the_default_language_of_the_user(
     signed_in: AsyncClient,
 ) -> None:
-    saved = await signed_in.put(
-        "/api/v1/me/settings",
-        json={
-            "theme": "system",
-            "ui_language": "vi",
-            "default_output_language": "vi",
-            "default_run_config": {},
-            "notify_on_interrupt": True,
-            "notify_on_run_finished": True,
-        },
-    )
+    saved = await signed_in.patch("/api/v1/me/settings", json={"default_output_language": "vi"})
     assert saved.status_code == 200
 
     response = await signed_in.post("/api/v1/projects", json={"name": "Dự án"})

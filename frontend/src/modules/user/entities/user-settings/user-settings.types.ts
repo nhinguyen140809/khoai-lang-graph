@@ -36,7 +36,7 @@ export const userSettingsSchema = z.object({
 export type UserSettings = z.infer<typeof userSettingsSchema>
 
 /** The settings to change; a field left out keeps its value. */
-export type ReplaceUserSettingsBody = Partial<
+export type UpdateUserSettingsBody = Partial<
   Pick<
     UserSettings,
     | 'theme'

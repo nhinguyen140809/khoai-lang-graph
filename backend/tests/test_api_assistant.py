@@ -729,13 +729,7 @@ async def test_the_settings_that_the_assistant_reads_are_those_of_the_next_run(
     """A default of the user counts, and what was chosen with the message comes before it."""
     _project_id, thread_id = project_and_thread
     defaults = {"max_steps": 33, "max_cost_usd": 5.0, "review_checkpoints": ["checkpoint_spec"]}
-    settings = (await client.get(f"{API}/me/settings")).json()
-    body = {
-        name: value
-        for name, value in settings.items()
-        if name not in {"user_id", "created_at", "updated_at"}
-    }
-    saved = await client.put(f"{API}/me/settings", json={**body, "default_run_config": defaults})
+    saved = await client.patch(f"{API}/me/settings", json={"default_run_config": defaults})
     assert saved.status_code == 200
     with assistant_answers(kind="general", text="A run stops at 3 dollars."):
         STEPS.append({"tool_calls": [{"tool": "run_settings", "key": None}]})

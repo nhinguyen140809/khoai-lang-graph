@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { replaceUserSettings, userSettingsKeys } from '@/modules/user/entities'
+import { updateUserSettings, userSettingsKeys } from '@/modules/user/entities'
 import { reloadTo } from '@/shared/lib/url'
 import type { View } from '@/shared/lib/view'
 
@@ -16,7 +16,7 @@ export function useChooseView() {
 
   return useMutation({
     mutationFn: ({ view }: { view: View; href: string }) =>
-      replaceUserSettings({ preferred_view: view }),
+      updateUserSettings({ preferred_view: view }),
     onSuccess: async (_settings, { href }) => {
       await queryClient.invalidateQueries({ queryKey: userSettingsKeys.all() })
       reloadTo(href)

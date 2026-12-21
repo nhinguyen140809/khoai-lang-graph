@@ -61,6 +61,8 @@ PROJECT_IDS = {
 MENTOR_THREAD_ID = UUID("7f3a0000-0000-4000-8000-000000000001")
 MENTOR_RUN_ID = UUID("5f2d0000-0000-4000-8000-000000000001")
 DEMO_INTENT = "I want to build an online platform for university students to find mentors."
+# The view that the demo user has chosen, so that the app does not ask for it first.
+DEMO_VIEW = "user"
 DEMO_PASSWORD = "secret"  # noqa: S105 - demo credentials are public
 
 PROJECTS = [
@@ -125,7 +127,7 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
             display_name="Linh Pham",
         )
         session.add(user)
-        session.add(me_models.UserSettingsRow(user_id=DEMO_USER_ID))
+        session.add(me_models.UserSettingsRow(user_id=DEMO_USER_ID, preferred_view=DEMO_VIEW))
         for key, name, description, stamp, status in PROJECTS:
             session.add(
                 project_models.ProjectRow(

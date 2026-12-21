@@ -3,7 +3,7 @@ import { HttpMethod } from '@/shared/api/http'
 import { apiRequest } from '@/shared/api/request'
 
 import {
-  type ReplaceUserSettingsBody,
+  type UpdateUserSettingsBody,
   type UserSettings,
   userSettingsSchema,
 } from './user-settings.types'
@@ -18,10 +18,10 @@ export function getUserSettings(): Promise<UserSettings> {
 }
 
 /** Saves the settings given, keeps the others, and gives the settings as saved. */
-export function replaceUserSettings(body: ReplaceUserSettingsBody): Promise<UserSettings> {
+export function updateUserSettings(body: UpdateUserSettingsBody): Promise<UserSettings> {
   return apiRequest(apiEndpoints.userSettings.path(), userSettingsSchema, {
     action: 'save your settings',
-    method: HttpMethod.Put,
+    method: HttpMethod.Patch,
     body,
   })
 }

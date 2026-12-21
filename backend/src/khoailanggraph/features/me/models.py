@@ -56,6 +56,8 @@ class UserSettingsRow(Base):  # noqa: D101 - older than the rule
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
     theme: Mapped[str] = mapped_column(String, default="system", nullable=False)
     ui_language: Mapped[str] = mapped_column(String, default="en", nullable=False)
+    # Null until the user chooses one.
+    preferred_view: Mapped[str | None] = mapped_column(String, nullable=True)
     default_output_language: Mapped[str] = mapped_column(String, default="en", nullable=False)
     default_run_config_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     notify_on_interrupt: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

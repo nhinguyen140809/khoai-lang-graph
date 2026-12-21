@@ -2,7 +2,7 @@
 
 Parity with the frontend fixtures: register answers 201 with the user, login
 answers 204 and sets the cookie, everything else answers 401 with the
-`unauthenticated` code until signed in, and PUT /me/settings replaces the
+`unauthenticated` code until signed in, and PATCH /me/settings changes the
 six server-managed fields with 422 field problems when the body misses them.
 """
 
@@ -149,7 +149,7 @@ async def test_login_wrong_password_401(client: AsyncClient) -> None:
     assert response.json()["detail"] == "The email or the password is wrong."
 
 
-async def test_settings_get_put(client: AsyncClient) -> None:
+async def test_settings_get_patch(client: AsyncClient) -> None:
     await client.post("/api/v1/auth/register", json=REGISTER)
     await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
 
@@ -157,10 +157,12 @@ async def test_settings_get_put(client: AsyncClient) -> None:
     assert default_settings.status_code == 200
     body = default_settings.json()
     assert body["theme"] == "system"
+    assert body["preferred_view"] is None, "nothing is chosen for the user"
     assert {
         "user_id",
         "theme",
         "ui_language",
+        "preferred_view",
         "default_output_language",
         "default_run_config",
         "notify_on_interrupt",
@@ -169,29 +171,49 @@ async def test_settings_get_put(client: AsyncClient) -> None:
         "updated_at",
     } == set(body)
 
-    replaced = await client.put("/api/v1/me/settings", json=SETTINGS_BODY)
+    replaced = await client.patch("/api/v1/me/settings", json=SETTINGS_BODY)
     assert replaced.status_code == 200
     assert replaced.json()["default_output_language"] == "vi"
     assert replaced.json()["default_run_config"]["max_steps"] == 100
 
-    again = await client.get("/api/v1/me/settings")
-    assert again.json()["default_output_language"] == "vi"
+    changed = await client.patch("/api/v1/me/settings", json={"preferred_view": "developer"})
+    assert changed.json()["preferred_view"] == "developer"
+
+    again = (await client.get("/api/v1/me/settings")).json()
+    assert again == changed.json()
+    assert again["default_output_language"] == "vi", "a field left out keeps its value"
+    assert again["default_run_config"]["max_steps"] == 100
+
+    empty = await client.patch("/api/v1/me/settings", json={})
+    assert empty.status_code == 200
+    assert empty.json() == again
 
 
-async def test_settings_put_body_422_field_problems(client: AsyncClient) -> None:
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({"theme": "neon"}, "theme"),
+        ({"theme": None}, "theme"),
+        ({"preferred_view": "expert"}, "preferred_view"),
+        ({"default_run_config": None}, "default_run_config"),
+        ({"default_run_config": {"max_steps": 0}}, "default_run_config.max_steps"),
+        (
+            {"default_run_config": {"review_checkpoints": ["nowhere"]}},
+            "default_run_config.review_checkpoints.0",
+        ),
+        ({"user_id": "someone-else"}, "user_id"),
+    ],
+)
+async def test_settings_patch_refuses_a_wrong_value_and_changes_nothing(
+    client: AsyncClient, body: dict[str, object], field: str
+) -> None:
     await client.post("/api/v1/auth/register", json=REGISTER)
     await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    before = (await client.get("/api/v1/me/settings")).json()
 
-    response = await client.put("/api/v1/me/settings", json={})
+    response = await client.patch("/api/v1/me/settings", json={"ui_language": "vi", **body})
+
     assert response.status_code == 422
-    body = response.json()
-    assert body["code"] == "validation_failed"
-    field_names = {item["field"] for item in body["errors"]}
-    assert {
-        "theme",
-        "ui_language",
-        "default_output_language",
-        "default_run_config",
-        "notify_on_interrupt",
-        "notify_on_run_finished",
-    } <= field_names
+    assert response.json()["code"] == "validation_failed"
+    assert [problem["field"] for problem in response.json()["errors"]] == [field]
+    assert (await client.get("/api/v1/me/settings")).json() == before
