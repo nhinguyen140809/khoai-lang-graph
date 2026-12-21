@@ -241,6 +241,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - A behavior that is planned but not built yet is a test marked `xfail(strict=True)` with the reason, written before the code ([test strategy](../docs/architecture/agent-harness/09-test-strategy.md)).
 - `tests/model_requests/` holds the first request of each kind that the requirements workflow and the assistant send to the model: prompt, context and the schema of the answer. A refactor keeps these files unchanged. A change of agent behavior updates them in the same commit with `uv run pytest tests/test_model_requests.py --update-snapshots`, together with the tests of the new behavior and the eval comparison.
 - Coverage target: at least 80% for `features/*/service.py`, `agents/` and `tools/`.
+- The CI measures the coverage and comments it on the pull request, with the changed lines that no test runs. No minimum is checked. To see it on your machine: `uv run pytest -n auto --cov --cov-report=json`, then `uv run python scripts/coverage_report.py coverage.json`.
 - A bug fix includes a test that fails without the fix.
 
 ## Checks before a pull request

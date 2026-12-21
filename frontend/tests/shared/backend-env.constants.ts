@@ -20,6 +20,9 @@ export const storageStatePath = path.join(import.meta.dirname, '../.auth/linh.js
 /** The database of the backend of these tests: made again at each start, from the demo seed. */
 export const databaseFile = path.join(import.meta.dirname, '../../../backend/data/e2e.db')
 
+/** What the backend of these tests logs: made again at each start. */
+export const backendLogFile = path.join(import.meta.dirname, '../../../backend/data/e2e.log')
+
 /** The account that the demo seed creates. */
 export const seededAccount = { email: 'linh.pham@example.com', password: 'secret' }
 

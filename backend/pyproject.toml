@@ -258,6 +258,9 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["src/khoailanggraph"]
+branch = true
+# SQLAlchemy runs its async sessions in greenlets; without them those lines count as not run.
+concurrency = ["thread", "greenlet"]
 omit = ["src/khoailanggraph/shared/observability/logging.py"]
 
 [tool.importlinter]

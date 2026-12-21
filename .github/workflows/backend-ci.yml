@@ -33,6 +33,7 @@ jobs:
     outputs:
       backend: ${{ steps.diff.outputs.changed }}
       evals: ${{ steps.evals.outputs.changed }}
+      code: ${{ steps.code.outputs.changed }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,6 +46,11 @@ jobs:
         uses: ./.github/actions/changed-files
         with:
           pattern: '^research/evals/'
+      # The coverage comment is for a pull request that changes the code or its tests.
+      - id: code
+        uses: ./.github/actions/changed-files
+        with:
+          pattern: '^backend/(src|tests)/'
 
   check:
     name: Checks
@@ -74,9 +80,15 @@ jobs:
       - run: scripts/audit_dependencies.sh
       # One worker for each core. After 120 s without an end, faulthandler prints the stack of every
       # thread, which shows the test that hangs. Output is not buffered.
-      - run: uv run pytest -v -n auto -o faulthandler_timeout=120 --durations=15
+      - run: uv run pytest -v -n auto -o faulthandler_timeout=120 --durations=15 --cov --cov-report=json
         env:
           PYTHONUNBUFFERED: '1'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: backend-coverage
+          path: backend/coverage.json
+          if-no-files-found: error
+          retention-days: 7
       # The evaluation drives the backend, so a change of either can break it. Its tests use the
       # scripted model.
       - name: Evaluation
@@ -86,6 +98,51 @@ jobs:
           uv run --project ../../backend ruff format --check .
           uv run --project ../../backend mypy --config-file ../../backend/pyproject.toml khoailanggraph_evals
           uv run --project ../../backend python -m pytest -c ../../backend/pyproject.toml --rootdir . tests
+
+  # Reports what the job "Checks" measured. It is a job of its own, so that the tests do not run with
+  # the permission to write on the pull request. The report informs and checks no minimum.
+  coverage:
+    name: Coverage
+    needs: [changes, check]
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      # To comment the coverage on the pull request.
+      pull-requests: write
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      # The commit of a pull request merges it into its base, which is the first parent.
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/download-artifact@v8
+        with:
+          name: backend-coverage
+          path: backend
+      - name: Report the coverage
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          options=()
+          if [ "$EVENT" = pull_request ]; then
+            git diff --unified=0 --relative HEAD^1 HEAD -- src > "$RUNNER_TEMP/changes.diff"
+            options=(--diff "$RUNNER_TEMP/changes.diff")
+          fi
+          python3 scripts/coverage_report.py coverage.json "${options[@]}" > "$RUNNER_TEMP/coverage.md"
+          cat "$RUNNER_TEMP/coverage.md" >> "$GITHUB_STEP_SUMMARY"
+      # A pull request from a fork has a read-only token and cannot comment.
+      - name: Comment the coverage on the pull request
+        if: >-
+          github.event_name == 'pull_request' && needs.changes.outputs.code == 'true' &&
+          github.event.pull_request.head.repo.full_name == github.repository
+        uses: ./.github/actions/pull-request-comment
+        with:
+          file: ${{ runner.temp }}/coverage.md
 
   # The same tests on PostgreSQL, the database of a deployment: the migrations, and each test on a
   # database of its own that the migrations made.
@@ -129,7 +186,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -145,12 +202,16 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # Starts the backend on a database made from the demo seed, and the app proxied to it.
       - run: pnpm e2e:backend
-      # The CI reporter writes no HTML report; the traces of retried tests are in test-results.
-      - if: failure()
+      # The CI reporter writes no HTML report; the traces of retried tests are in test-results. The
+      # log of the backend also holds the stack of every thread, written every few seconds. A job
+      # that reaches its time limit counts as cancelled.
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-backend-test-results
-          path: frontend/test-results
+          path: |
+            frontend/test-results
+            backend/data/e2e.log
           retention-days: 7
 
   # The only required check of the backend: it fails when a job above failed or was cancelled, and
@@ -158,7 +219,7 @@ jobs:
   # run of the same pull request replaces it, skips this job, so only the newer run reports.
   result:
     name: Backend CI result
-    needs: [changes, check, postgres, e2e]
+    needs: [changes, check, coverage, postgres, e2e]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

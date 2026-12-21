@@ -97,6 +97,10 @@ The specs share one account and one database, run one at a time, and each makes 
 `tests/shared/global-setup.utils.ts` signs in once and keeps the cookies in `tests/.auth/`, which every test
 starts with (the login is limited per address).
 
+The backend writes its log to `backend/data/e2e.log`, made again at each start. Every 10 seconds the log also
+gets the stack of each thread, which shows what a slow run waited for. On CI the tests stop after 5 failures,
+and the log is in the artifact `e2e-backend-test-results` of the failed job.
+
 The helpers come first, so that a spec reads as the steps of a user:
 
 | Helper                               | Where                                     | What it does                                                                                                                                  |

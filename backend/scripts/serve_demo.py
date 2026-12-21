@@ -12,7 +12,10 @@ model, so a run finishes in seconds and costs nothing. The review checkpoints fo
 from __future__ import annotations
 
 import argparse
+import faulthandler
 import sys
+import threading
+import time
 from pathlib import Path
 
 import uvicorn
@@ -31,11 +34,22 @@ class ModelDelay(BaseModel):
     seconds: float
 
 
+def write_stacks(every_seconds: float) -> None:
+    """Write now and then what each thread is doing, to see later what a slow run waited for."""
+    while True:
+        time.sleep(every_seconds)
+        print(f"stacks at {time.strftime('%H:%M:%S', time.gmtime())} UTC", flush=True)
+        faulthandler.dump_traceback(file=sys.stdout)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8001)
     parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--stacks-every", type=float, metavar="SECONDS")
     args = parser.parse_args()
+    if args.stacks_every:
+        threading.Thread(target=write_stacks, args=(args.stacks_every,), daemon=True).start()
     install_fake_provider()
 
     @app.post("/test-support/model-delay", status_code=204)

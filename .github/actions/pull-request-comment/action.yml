@@ -1,0 +1,25 @@
+name: Pull request comment
+description: Writes a Markdown file as a comment on the pull request, and updates that comment on the next runs instead of adding one for each push. The job needs the permission `pull-requests` with the value `write`.
+inputs:
+  file:
+    description: The path of the Markdown file. Its first line is a hidden HTML comment that no other comment starts with, by which the comment is found again.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        FILE: ${{ inputs.file }}
+      run: |
+        MARKER=$(head -n 1 "$FILE")
+        export MARKER
+        comments="repos/$GITHUB_REPOSITORY/issues"
+        id=$(gh api --paginate "$comments/$PR_NUMBER/comments" \
+          --jq '.[] | select(.body | startswith(env.MARKER)) | .id' | head -n 1)
+        if [ -n "$id" ]; then
+          gh api --method PATCH "$comments/comments/$id" -F body=@"$FILE" > /dev/null
+        else
+          gh api --method POST "$comments/$PR_NUMBER/comments" -F body=@"$FILE" > /dev/null
+        fi
