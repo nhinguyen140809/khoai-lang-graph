@@ -24,5 +24,7 @@ Size = Annotated[ByteSize, BeforeValidator(_with_unit), Field(gt=0)]
 
 
 def size_text(size: ByteSize) -> str:
-    """The size as a person reads it, such as `10 MB`."""
-    return size.human_readable(decimal=True, separator=" ").replace(".0 ", " ")
+    """The size as a person reads it, in the units it was most likely written in: `10 MiB` for a
+    multiple of 1024, else `10 MB`."""
+    binary = size > 0 and size % 1024 == 0
+    return size.human_readable(decimal=not binary, separator=" ").replace(".0 ", " ")

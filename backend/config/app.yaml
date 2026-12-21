@@ -3,7 +3,7 @@
 # they come from the environment (.env.example), and the models from models.yaml.
 #
 # A duration has its unit in the value: ms, s, m, h or d, also together as in 1m30s. So has a size:
-# B, KB or MB, counted in thousands.
+# B, KB or MB count in thousands, KiB or MiB in 1024.
 #
 # The comment beside a value names the environment variable that overrides it. A key that is missing
 # or not known stops the start of the application.
@@ -102,7 +102,8 @@ decisions:
     skip_review: 0.4  # DECISION_SKIP_REVIEW_CONFIDENCE
 
 storage:
-  max_upload_size: 10MB  # MAX_UPLOAD_SIZE
+  # The web app checks the same limit before it sends a file (sourceMaxBytes, 10 MiB).
+  max_upload_size: 10MiB  # MAX_UPLOAD_SIZE
 
 runs:
   # Used when the request, the project and the user set nothing.
