@@ -8,15 +8,17 @@ from uuid import UUID, uuid4
 
 import pytest
 import structlog
+from httpx import ASGITransport, AsyncClient
 from structlog.contextvars import merge_contextvars
 
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.features.runs import executor
+from khoailanggraph.main import create_app
 from support.params import as_params
+from support.settings import make_settings
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-    from httpx import AsyncClient
     from sqlalchemy import Engine
 
 
@@ -60,6 +62,22 @@ async def test_a_line_logged_while_serving_carries_the_id(
 
     assert response.status_code == 200
     assert [line.get("request_id") for line in lines if line["event"] == "served"] == ["req-1"]
+
+
+async def test_an_answer_to_an_error_nobody_caught_carries_the_id_too() -> None:
+    app = create_app(make_settings(database_url="sqlite+aiosqlite:///:memory:"))
+
+    @app.get("/boom")
+    async def boom() -> None:
+        msg = "a bug"
+        raise RuntimeError(msg)
+
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as http:
+        response = await http.get("/boom", headers={REQUEST_ID_HEADER: "req-500"})
+
+    assert response.status_code == 500
+    assert response.headers[REQUEST_ID_HEADER] == "req-500"
 
 
 def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(

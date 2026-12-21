@@ -14,7 +14,7 @@ import structlog
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.api.request_context import request_id_of
+from khoailanggraph.api.request_context import REQUEST_ID_HEADER, request_id_of
 from khoailanggraph.shared.types.errors import (
     ERRORS,
     AppError,
@@ -93,11 +93,16 @@ async def request_validation_handler(request: Request, exc: Exception) -> JSONRe
 
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Anything else: `500 internal_error`, with no detail; the error goes to the log."""
-    # This handler runs outside the middleware that binds the id of the request to the log.
+    # This handler runs outside the middleware that binds the id of the request to the log and
+    # writes it to the answer, so it does both itself.
+    request_id = request_id_of(request)
     logger.error(
         "unhandled error",
         path=request.url.path,
-        request_id=request_id_of(request),
+        request_id=request_id,
         exc_info=exc,
     )
-    return problem_response(AppError(ErrorCode.INTERNAL_ERROR), request)
+    response = problem_response(AppError(ErrorCode.INTERNAL_ERROR), request)
+    if request_id is not None:
+        response.headers[REQUEST_ID_HEADER] = request_id
+    return response
