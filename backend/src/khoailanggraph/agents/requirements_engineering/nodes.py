@@ -137,6 +137,7 @@ from khoailanggraph.llm import (
     resolve_model_id,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
+from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.errors import ErrorCode
 
@@ -656,17 +657,8 @@ def planner_node(
     }
 
 
-PLANNER_CLARIFY_TASK = (
-    "Do not write the plan yet. Read the idea and decide whether it leaves open something that "
-    "would change the plan, the research or the interviews. Return the questions for the user, "
-    "or none, in the output format."
-)
-PLANNER_PLAN_TASK = (
-    "Plan the elicitation for the product above. If the idea includes clarifications from the "
-    "user, they are settled: write the plan from the idea and from them. If there is a directive "
-    "and a current plan, make the plan again as the directive says. Return the elicitation plan "
-    "in the output format."
-)
+PLANNER_CLARIFY_TASK = load_text(PROMPTS_PACKAGE, "_planner_questions", 1)
+PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
 PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
 
 
@@ -1149,20 +1141,9 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     }
 
 
-PERSONAS_ASK_TASK = (
-    "Do not write the personas yet. Read the plan and the observations and decide whether they "
-    "leave open something that only the user can decide and that would change who is "
-    "interviewed, such as a stakeholder group that the plan names but no document speaks for. "
-    "Return the questions for the user, or none, in the output format."
-)
-PERSONAS_WRITE_TASK = (
-    "Build the grounded personas for the stakeholder types of the plan, following the decisions "
-    "of the user, and return them in the output format."
-)
-PERSONAS_REVISE_TASK = (
-    "Revise the current personas as the decisions of the user say. Return only the personas to add "
-    "or to write again and the keys of those to remove; every other persona stays as it is."
-)
+PERSONAS_ASK_TASK = load_text(PROMPTS_PACKAGE, "_personas_questions", 1)
+PERSONAS_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_personas_write", 1)
+PERSONAS_REVISE_TASK = load_text(PROMPTS_PACKAGE, "_personas_revise", 1)
 PERSONAS_ASK = AskFirst(
     "persona_generator", "ask_personas", PersonaQuestionsOutput, PERSONAS_ASK_TASK
 )
@@ -2177,16 +2158,8 @@ def _close_resolved(
             )
 
 
-SPEC_ASK_TASK = (
-    "Do not write the specification yet. Read the analysis and decide whether it leaves open "
-    "something that only the user can decide and that would change the requirements, such as a "
-    "limit that no interviewee gave or a conflict that the analysis did not settle. Return the "
-    "questions for the user, or none, in the output format."
-)
-SPEC_WRITE_TASK = (
-    "Write the requirement specification pass above and return the requirements in the output "
-    "format. If the directive is not empty, address it first."
-)
+SPEC_ASK_TASK = load_text(PROMPTS_PACKAGE, "_specification_questions", 1)
+SPEC_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_specification_write", 1)
 SPEC_ASKS = AskFirst(
     "requirement_engineer", "ask_spec", SpecificationQuestionsOutput, SPEC_ASK_TASK
 )
