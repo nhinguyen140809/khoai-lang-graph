@@ -83,7 +83,8 @@
         }
       },
       "description": "Whether the assumption was checked.",
-      "x-ui-widget": "badge"
+      "x-ui-widget": "badge",
+      "x-lifecycle": true
     },
     "validation_plan": {
       "title": "Method of confirmation",

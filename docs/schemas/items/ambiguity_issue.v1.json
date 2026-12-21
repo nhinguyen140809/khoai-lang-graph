@@ -93,7 +93,8 @@
         }
       },
       "description": "State of the issue.",
-      "x-ui-widget": "badge"
+      "x-ui-widget": "badge",
+      "x-lifecycle": true
     },
     "resolution": {
       "title": "Resolution",
@@ -102,7 +103,8 @@
         "null"
       ],
       "description": "How it was resolved. Null while open.",
-      "x-ui-widget": "textarea"
+      "x-ui-widget": "textarea",
+      "x-lifecycle": true
     }
   },
   "required": [

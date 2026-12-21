@@ -58,11 +58,9 @@ export function changeProblems(content: unknown, reviewStatus: unknown): FieldPr
 
 /** The key prefix of a new item of a kind, or null when the user cannot add one of that kind. */
 export function newKeyPrefix(schema: ContentSchema, content: ContentValues) {
-  const prefix = schema['x-key-prefix']
-  if (prefix === undefined) return null
-  if (/^[A-Z]+$/.test(prefix)) return prefix
-  // A kind that names two prefixes in words: a backlog item is an epic or a user story.
-  return content.item_type === 'epic' ? 'EP' : 'US'
+  const prefixBy = schema['x-key-prefix-by']
+  if (prefixBy === undefined) return schema['x-key-prefix'] ?? null
+  return prefixBy.prefixes[String(content[prefixBy.field])] ?? null
 }
 
 // The problems of the fields of a new item that are known before its content is read: the kind,
@@ -113,7 +111,7 @@ export function validateNewItem(
     problems.push(...contentProblems(itemKind.schema, fields, artifact.project_id))
   }
   const keyPrefix = newItemKeyPrefix(itemKind, fields)
-  if (itemKind !== undefined && keyPrefix === null) {
+  if (problems.length === 0 && keyPrefix === null) {
     problems.push({ field: 'kind', message: 'The interview writes this kind, not the user.' })
   }
   if (problems.length > 0 || itemKind === undefined || fields === undefined || keyPrefix === null) {

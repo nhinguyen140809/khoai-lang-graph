@@ -93,7 +93,8 @@
         }
       },
       "description": "What happened to the need. promoted means a requirement was created from it.",
-      "x-ui-widget": "select"
+      "x-ui-widget": "select",
+      "x-lifecycle": true
     }
   },
   "required": [

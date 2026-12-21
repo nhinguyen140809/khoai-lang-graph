@@ -38,6 +38,51 @@
       "minLength": 1,
       "description": "Item kinds only. The prefix of the key of an item, such as REQ, or a short text that names one prefix for each case, as backlog_item does. A kind whose key is built another way has none."
     },
+    "x-key-prefix-by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "prefixes", "counter"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The property whose value chooses the prefix."
+        },
+        "prefixes": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "string", "pattern": "^[A-Z]+$" },
+          "description": "The prefix for each value of the property."
+        },
+        "counter": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The name of the count that the prefixes share, so that two items of the kind never have the same number."
+        }
+      },
+      "description": "Item kinds only, together with an x-key-prefix that says the same in words. The prefix of the key depends on the value of a property, as for backlog_item."
+    },
+    "x-key-within": {
+      "enum": ["subject"],
+      "description": "Item kinds only, in place of x-key-prefix. The key of an item is the key of the item that its artifact is about, a # and its number in the artifact, such as PER-001#12."
+    },
+    "x-parent-by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["field", "parents"],
+      "properties": {
+        "field": {
+          "type": "string",
+          "description": "The property that tells the items of the kind apart."
+        },
+        "parents": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": { "type": "string" },
+          "description": "For a value of the property on an item, the value that its parent has."
+        }
+      },
+      "description": "Item kinds only. An item of the kind may be inside another item of the same kind, as a user story is inside an epic. Without the keyword, only a section holds items of the kind."
+    },
     "x-ui-display": {
       "enum": ["document", "heading", "table", "cards", "transcript", "profile"]
     },
@@ -166,6 +211,9 @@
         "properties": {
           "x-ui-display": { "enum": ["document", "transcript"] },
           "x-key-prefix": false,
+          "x-key-prefix-by": false,
+          "x-key-within": false,
+          "x-parent-by": false,
           "x-ui-navigable": false,
           "x-ui-title-field": false,
           "x-ui-role-field": false,
@@ -229,6 +277,10 @@
         },
         "readOnly": {
           "const": true
+        },
+        "x-lifecycle": {
+          "const": true,
+          "description": "Item kinds only. The field says what happened to the item and not what the item says, so an agent gives it a new value on the same item. A new value for any other field is a new item, which supersedes the old one."
         },
         "x-ui-hidden": {
           "const": true,
