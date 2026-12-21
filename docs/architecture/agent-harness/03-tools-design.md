@@ -103,9 +103,13 @@ Lỗi do model gây ra không làm bước thất bại: tham số sai schema, t
 
 Ví dụ analyst: model trả `AnalystOutput` chứa mọi item mới và mọi item đổi; node gọi `ArtifactSink.add_item`, `supersede`, `add_link` cho từng phần; trước đó 5 hàm `_normalize_*` sửa enum, topic và link. Trên run demo, mỗi lần gọi analyst sinh khoảng 8.450 token output.
 
+**Đã làm.** `ChangeSet` nằm trong `domain/change_set.py`. Node vẫn gọi `ArtifactSink`, nhưng `StepArtifactSink` chỉ ghi vào change set, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Node chưa trả `StepResult`, và `ArtifactSink` vẫn còn các thao tác ghi. Các tool ghi ở mục 4.3 và `check_complete` chưa có.
+
 ### 4.2 Thiết kế
 
 `ChangeSet` là đối tượng của bước, nằm trong `domain` của Artifacts (thuần, không I/O) để cả workflow và request dùng chung luật:
+
+Đoạn code dưới đây là thiết kế cho role dạng loop. Code hiện có khác ở ba điểm: method nhận id thay cho key hoặc `ref`; thay đổi vi phạm luật ném `IntegrityError` thay vì trả danh sách `Violation`; và chưa có `remove`, `summary`, `check_complete`.
 
 ```python
 class ChangeSet:
@@ -124,8 +128,10 @@ class ChangeSet:
 
 - `Violation` là kiểu lỗi đã có trong `domain/rules.py`. Mỗi method chạy luật cục bộ ngay bằng các hàm đã có (`validate_content`, `check_link`, `check_quote`, `link_pair_allowed`, `has_cycle`): schema của kind, giá trị trong value list, link type hợp lệ giữa hai kind, key đích tồn tại (trong project hoặc trong change set), trích dẫn khớp nguyên văn với nội dung đích.
 - `check_complete` chạy luật toàn cục khi model gọi `step_submit`: ví dụ mọi raw requirement có ít nhất một bằng chứng, không vòng `derived_from`, mọi item bị supersede có item thay.
-- Để kiểm tra key đích và trích dẫn, `ChangeSet` nhận một `EntryLookup` (interface đọc, cài đặt bằng snapshot đọc lúc bắt đầu bước cộng các item trong change set).
-- Step execution lưu change set trong một transaction khi bước kết thúc. Nếu lúc lưu một item đích đã đổi version (người dùng sửa trong lúc chạy), domain rule stale-change báo lỗi như hiện tại.
+- Để kiểm tra key đích và trích dẫn, `ChangeSet` nhận một `EntryLookup` (interface đọc). Hiện tại, `SqlEntryLookup` đọc thẳng từ database mỗi khi được hỏi, và `StagedEntryLookup` đặt các thay đổi của bước lên trên. Cách này giữ khoảng thời gian mà dữ liệu có thể cũ ngắn như trước. Khi bước dừng giữa loop và chạy lại ([20](20-agent-loop.md) mục 5.2), lookup cần đổi sang snapshot đọc lúc bắt đầu bước để áp lại cùng các call cho cùng kết quả.
+- Step execution lưu change set trong một transaction khi bước kết thúc. Nếu lúc lưu một item đích đã đổi version (người dùng sửa trong lúc chạy), `StaleItemError` được ném, không thay đổi nào của bước được lưu và run kết thúc với mã `item_conflict`.
+- Số của key được lấy từ bộ đếm của project ngay khi item được thêm vào change set. Bước thất bại vì vậy để lại khoảng trống trong dãy số; số đã cấp không được dùng lại.
+- Report của bước được giữ lại và chỉ được gửi sau khi change set đã lưu. Note vẫn được gửi ngay trong lúc bước chạy. Event `artifact_created` và `artifact_delta` được gửi khi bước kết thúc.
 
 ### 4.3 Tool ghi tương ứng
 
