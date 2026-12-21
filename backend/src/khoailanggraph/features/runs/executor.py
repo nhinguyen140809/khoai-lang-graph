@@ -51,13 +51,14 @@ from khoailanggraph.domain.statuses import (
     StepStatus,
 )
 from khoailanggraph.features import threads
-from khoailanggraph.features.artifacts import RunJournal, change_set_of, save_changes
+from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
+from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
     HumanDecisionRow,
@@ -354,7 +355,7 @@ class RunWalker:
         if chosen.get("approves"):
             for ref in read_list(interrupt.artifacts_json):
                 self.artifacts.approve_artifact(str(ref["artifact_id"]))
-            save_changes(self.artifacts.changes, self.journal)
+            save_changes(self.session, self.artifacts.changes, self.journal)
         target = routing.next_after_checkpoint(interrupt.node, state)
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
         if option == routing.OTHER_OPTION:
@@ -604,10 +605,9 @@ class RunWalker:
             return
         text = "".join(self.text_buffer)
         self.text_buffer = []
-        self.journal.emit(
+        self.journal.tell(
             "token",
             {"node": self.step.node, "step_id": str(self.step.id), "text": text},
-            step_id=self.step.id,
         )
         self.commit()
 
@@ -619,7 +619,7 @@ class RunWalker:
         def run(*args: Any) -> Any:  # noqa: ANN401 - older than the rule
             described = describe(*args)
             if self.step is not None:
-                self.journal.emit(
+                self.journal.tell(
                     "tool_call",
                     {
                         "node": self.step.node,
@@ -627,7 +627,6 @@ class RunWalker:
                         "tool": name,
                         "args": described,
                     },
-                    step_id=self.step.id,
                 )
                 self.commit()
             return call_tool(name, described, self.settings.runs.tool_timeout, partial(call, *args))
@@ -700,7 +699,7 @@ class RunWalker:
         self.step_calls = 0
         self.step_model = None
         self.journal.step_id = step.id
-        self.journal.emit(
+        self.journal.tell(
             "node_start",
             {
                 "node": node,
@@ -710,7 +709,6 @@ class RunWalker:
                 "iteration": step.iteration,
                 "persona_key": subject["key"] if subject else None,
             },
-            step_id=step.id,
         )
         self._name_project(step)
         if node == "intent_router":  # noqa: PLR2004 - older than the rule
@@ -726,10 +724,9 @@ class RunWalker:
         if not name:
             return
         self.project.name = name
-        self.journal.emit(
+        self.journal.tell(
             "project_named",
             {"step_id": str(step.id), "project_id": str(self.project.id), "name": name},
-            step_id=step.id,
         )
 
     def _hand_messages_to_router(self, step: RunStepRow) -> None:
@@ -738,10 +735,9 @@ class RunWalker:
         for message in waiting:
             message.delivery = MessageDelivery.DELIVERED
             message.delivered_in_step_id = step.id
-            self.journal.emit(
+            self.journal.tell(
                 "message_delivered",
                 {"message_id": str(message.id), "step_id": str(step.id), "node": "intent_router"},
-                step_id=step.id,
             )
         if waiting:
             self._give_to_router(waiting)
@@ -765,7 +761,7 @@ class RunWalker:
             self.failure = (_error_code(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
-        self.journal.emit(
+        self.journal.tell(
             "node_end",
             {
                 "node": step.node,
@@ -773,7 +769,6 @@ class RunWalker:
                 "status": step.status,
                 "usage": self.step_usage,
             },
-            step_id=step.id,
         )
         self._record_checkpoint(step)
         self.trace.end_step(step.error if failed else None)
@@ -786,7 +781,7 @@ class RunWalker:
         """Save what the step wrote, with its report, or leave the project as it was before."""
         if is_kept:
             self.trace.save(self.artifacts.changes.changes)
-            save_changes(self.artifacts.changes, self.journal)
+            save_changes(self.session, self.artifacts.changes, self.journal)
             for report in self.artifacts.reports:
                 self.journal.add_report(report)
         self.artifacts.discard()
@@ -800,7 +795,7 @@ class RunWalker:
             self.session.add(row)
             self.session.flush()
             self.paused = True
-            self.journal.emit(
+            self.journal.tell(
                 "interrupt",
                 {
                     "node": step.node,
@@ -817,7 +812,6 @@ class RunWalker:
                         "review_artifacts": payload["review_artifacts"],
                     },
                 },
-                step_id=step.id,
             )
             return
         for outcome in self.chunk.get("checkpoint_outcomes", []):

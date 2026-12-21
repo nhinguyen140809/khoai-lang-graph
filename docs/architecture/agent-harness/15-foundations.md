@@ -191,7 +191,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | File test không import file test khác | Helper, fixture và fake dùng chung nằm ở `tests/support/` | `TEST_IMPORTS` rỗng, không cho thêm |
 | Cắt text qua hàm dùng chung | Không cắt text bằng slice rồi nối `...` ngoài `shared/text.py` | `TEXT_CUTS`: 1 chỗ (cắt ở từ cuối trong `nodes.py`) |
 | Cột JSON đọc và ghi qua hàm dùng chung | Không gán `json.dumps(...)` vào cột `*_json`, không `json.loads` một cột `*_json`, ngoài `platform/json_bytes.py` | `JSON_COLUMN_CODECS`: 1 chỗ (response lưu lại của idempotency, có thể là object hoặc list) |
-| Đánh số qua hàm dùng chung | Hàm lấy `func.max` của một cột rồi cộng 1 thì phải đưa query đó cho `next_number` hoặc `insert_numbered` của `platform/numbering.py` | `HAND_NUMBERING`: 3 chỗ, đều là số thứ tự (event của run trong `features/runs/router.py` và `features/artifacts/service.py`, vị trí của item). Code ghi event thay đổi khi run chạy trong worker, nên các chỗ này chuyển sang hàm dùng chung sau phần đó |
+| Đánh số qua hàm dùng chung | Hàm lấy `func.max` của một cột rồi cộng 1 thì phải đưa query đó cho `next_number` hoặc `insert_numbered` của `platform/numbering.py` | `HAND_NUMBERING`: không còn chỗ nào |
 | Phân trang qua hàm dùng chung | Không gọi `.offset(...)` cho query và không cắt list từ `cursor` ngoài `platform/paging.py`; query dùng `fetch_page`, list đã có trong bộ nhớ dùng `page_of` | `HAND_PAGING` rỗng |
 | Giới hạn của run đọc qua config có kiểu | Không đọc `max_steps`, `max_cost_usd` từ dict bằng `.get` hay subscript ngoài `domain/run_config.py`; đọc qua `ExecutionConfig` | `RUN_LIMIT_READS` rỗng |
 

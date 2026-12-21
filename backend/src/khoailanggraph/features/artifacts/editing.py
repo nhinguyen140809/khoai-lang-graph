@@ -22,7 +22,7 @@ from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts import messages
-from khoailanggraph.features.artifacts.change_store import change_set_of, save_changes
+from khoailanggraph.features.artifacts.change_store import EditJournal, change_set_of, save_changes
 from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
@@ -32,7 +32,6 @@ from khoailanggraph.features.artifacts.models import (
     TraceLinkRow,
 )
 from khoailanggraph.features.artifacts.service import (
-    RunJournal,
     bump_artifact,
     item_revision_row,
 )
@@ -242,7 +241,7 @@ def create_item(  # noqa: PLR0913 - older than the rule
     changes = change_set_of(session)
     parent_id = None if parent_item_id is None else str(parent_item_id)
     added = changes.add_item(str(artifact_id), ItemKind(kind), content, parent_id)
-    save_changes(changes, RunJournal(session, user_id=by.user_id, as_user=True))
+    save_changes(session, changes, EditJournal(by))
     return _item(session, UUID(added.id))
 
 
@@ -284,7 +283,7 @@ def move_item(
     changes = change_set_of(session)
     parent_id = None if parent_item_id is None else str(parent_item_id)
     changes.move_item(str(item_id), parent_id, position, reason="user_edit")
-    save_changes(changes, RunJournal(session, user_id=by.user_id, as_user=True))
+    save_changes(session, changes, EditJournal(by))
     return _item(session, item_id)
 
 

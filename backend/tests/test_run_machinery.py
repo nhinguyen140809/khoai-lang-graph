@@ -15,8 +15,9 @@ from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.artifacts import RunJournal, change_set_of, save_changes
+from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
+from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.recovery import recover_runs
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -120,7 +121,7 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
         item.version += 1
 
         with pytest.raises(StaleItemError):
-            save_changes(changes, RunJournal(session))
+            save_changes(session, changes, RunJournal(session))
 
         assert item.content_json == words
 
@@ -142,7 +143,7 @@ async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_versio
         content = {**json.loads(item.content_json or b"{}"), "title": "Other words"}
         changes.rewrite_item(str(item.id), content, reason="rework", expected_version=read)
 
-        save_changes(changes, RunJournal(session))
+        save_changes(session, changes, RunJournal(session))
 
         session.refresh(item)
         assert item.review_status == ReviewStatus.SUPERSEDED
@@ -183,7 +184,7 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
             [set(changes.entries.links_from(item_id)) for item_id in written],
         )
 
-        save_changes(changes, RunJournal(session))
+        save_changes(session, changes, RunJournal(session))
 
         saved = change_set_of(session).entries
         assert staged == (
@@ -216,7 +217,7 @@ async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(
         changes.change_item(str(target.id), {"validation_status": "confirmed"}, reason="rework")
         changes.move_item(str(target.id), None, 1, reason="rework")
 
-        save_changes(changes, RunJournal(session))
+        save_changes(session, changes, RunJournal(session))
 
         session.refresh(link)
         assert target.version == before + 2

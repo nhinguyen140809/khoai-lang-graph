@@ -7,9 +7,7 @@ JSON_COLUMN_CODECS: dict[str, int] = {
     "platform.http.idempotency": 1,
 }
 
-HAND_NUMBERING: dict[str, int] = {
-    "features.artifacts.service": 1,
-}
+HAND_NUMBERING: dict[str, int] = {}
 
 HAND_PAGING: dict[str, int] = {}
 

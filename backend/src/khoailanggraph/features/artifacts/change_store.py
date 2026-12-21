@@ -6,7 +6,7 @@ each change was made; only what somebody else may have changed since then is che
 from __future__ import annotations
 
 from functools import singledispatchmethod
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal, Protocol
 
 from sqlalchemy import select, update
 
@@ -45,12 +45,49 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.domain.changes import Change
-    from khoailanggraph.features.artifacts.service import RunJournal
     from khoailanggraph.platform.origin import Origin
 
 # The reasons that the revisions of these changes carry.
 GENERATED = "generated"
 REVIEWED = "reviewed"
+
+type ChangeEvent = Literal["artifact_created", "artifact_delta"]
+
+
+class ChangeJournal(Protocol):
+    """Who makes the changes, and who is told of them when they are saved."""
+
+    def origin(self, *, by_user: bool = False) -> Origin:
+        """Who a change is credited to; `by_user` when it follows a decision of the user."""
+
+    def tell(self, event: ChangeEvent, data: dict[str, object]) -> None:
+        """Tell the client of one change."""
+
+    def wrote_artifact(self, artifact_id: str) -> None:
+        """An artifact was created or changed."""
+
+    def wrote_item(self, item_id: str) -> None:
+        """An item was added."""
+
+
+class EditJournal:
+    """The changes that a user makes in a document: credited to the user, told to nobody."""
+
+    def __init__(self, by: Origin) -> None:
+        self._by = by
+
+    def origin(self, *, by_user: bool = False) -> Origin:  # noqa: ARG002 - always the user
+        """The user."""
+        return self._by
+
+    def tell(self, event: ChangeEvent, data: dict[str, object]) -> None:
+        """The user sees the change in the answer of the request."""
+
+    def wrote_artifact(self, artifact_id: str) -> None:
+        """No report refers to it."""
+
+    def wrote_item(self, item_id: str) -> None:
+        """No report refers to it."""
 
 
 def change_set_of(session: Session) -> ChangeSet:
@@ -65,9 +102,9 @@ def offered_values(session: Session, item: ArtifactItemRow) -> dict[str, list[st
     return change_set_of(session).entries.offered_values(str(item.project_id), references)
 
 
-def save_changes(changes: ChangeSet, journal: RunJournal) -> None:
+def save_changes(session: Session, changes: ChangeSet, journal: ChangeJournal) -> None:
     """Write the changes in their order, and empty the change set."""
-    saver = _Saver(journal)
+    saver = _Saver(session, journal)
     saver.check_versions(changes.changes)
     for change in changes.changes:
         saver.save(change)
@@ -75,11 +112,11 @@ def save_changes(changes: ChangeSet, journal: RunJournal) -> None:
 
 
 class _Saver:
-    """Writes one change at a time through the session of the journal."""
+    """Writes one change at a time."""
 
-    def __init__(self, journal: RunJournal) -> None:
+    def __init__(self, session: Session, journal: ChangeJournal) -> None:
+        self._session = session
         self._journal = journal
-        self._session: Session = journal.session
 
     def check_versions(self, changes: Sequence[Change]) -> None:
         """Hold every item that a change expects at a version, and check that it is still there,
@@ -120,8 +157,8 @@ class _Saver:
         self._session.add(row)
         self._session.flush()
         write_artifact_revision(self._session, row, GENERATED, by)
-        self._journal.wrote_artifact(row.id)
-        self._journal.emit(
+        self._journal.wrote_artifact(str(row.id))
+        self._journal.tell(
             "artifact_created",
             {
                 "artifact_id": str(row.id),
@@ -129,7 +166,6 @@ class _Saver:
                 "version": row.version,
                 "kind": row.kind,
             },
-            step_id=self._journal.step_id,
         )
 
     @save.register
@@ -143,7 +179,7 @@ class _Saver:
             row.summary = change.summary
             changed["summary"] = change.summary
         bump_artifact(self._session, row, GENERATED, self._journal.origin())
-        self._journal.wrote_artifact(row.id)
+        self._journal.wrote_artifact(str(row.id))
         self._tell(row, "artifact_updated", delta=changed)
 
     @save.register
@@ -161,7 +197,7 @@ class _Saver:
         if row.review_status == ReviewStatus.DRAFT:
             row.review_status = ReviewStatus.APPROVED
         bump_artifact(self._session, row, REVIEWED, by)
-        self._journal.wrote_artifact(row.id)
+        self._journal.wrote_artifact(str(row.id))
 
     @save.register
     def _(self, change: ItemAdded) -> None:
@@ -183,8 +219,8 @@ class _Saver:
         self._session.flush()
         self._session.add(item_revision_row(row, GENERATED, by))
         bump_artifact(self._session, artifact, GENERATED, by)
-        self._journal.wrote_artifact(artifact.id)
-        self._journal.wrote_item(row.id)
+        self._journal.wrote_artifact(str(artifact.id))
+        self._journal.wrote_item(str(row.id))
         self._tell(artifact, "item_created", item=row)
 
     @save.register
@@ -206,7 +242,7 @@ class _Saver:
             self._write_item(row, change.reason, by)
             self._links_follow(row)
         bump_artifact(self._session, artifact, change.reason, by)
-        self._journal.wrote_artifact(artifact.id)
+        self._journal.wrote_artifact(str(artifact.id))
         for row in rows:
             self._tell(artifact, "item_updated", item=row)
 
@@ -219,6 +255,7 @@ class _Saver:
     @save.register
     def _(self, change: LinkAdded) -> None:
         link, target = change.link, self._item(change.link.target_id)
+        by = self._journal.origin()
         same = (
             TraceLinkRow.source_item_id == UUID(link.source_id),
             TraceLinkRow.target_item_id == target.id,
@@ -242,8 +279,8 @@ class _Saver:
                 source_quote=link.source_quote,
                 target_quote=link.target_quote,
                 note=link.note,
-                created_by_run_id=self._journal.run_id,
-                created_by_step_id=self._journal.step_id,
+                created_by_run_id=by.run_id,
+                created_by_step_id=by.step_id,
             )
         )
         self._session.flush()
@@ -297,7 +334,7 @@ class _Saver:
         delta: dict[str, object] | None = None,
     ) -> None:
         """The event of a change of an artifact or of one of its items."""
-        self._journal.emit(
+        self._journal.tell(
             "artifact_delta",
             {
                 "artifact_id": str(artifact.id),
@@ -307,8 +344,14 @@ class _Saver:
                 "item_key": None if item is None else item.key,
                 "change": change,
             },
-            step_id=self._journal.step_id,
         )
 
 
-__all__ = ["change_set_of", "offered_values", "save_changes"]
+__all__ = [
+    "ChangeEvent",
+    "ChangeJournal",
+    "EditJournal",
+    "change_set_of",
+    "offered_values",
+    "save_changes",
+]
