@@ -25,9 +25,9 @@ if TYPE_CHECKING:
 # Hermetic suite: no gateway reads whatever the developer's backend/.env
 # contains (real env vars outrank the dotenv file), and the scripted
 # provider answers every run before any test starts. DECISION_PROVIDER is
-# SET (not popped) — an explicit env var beats the .env file in
-# decisions.py, so a developer's live DECISION_PROVIDER=llm cannot leak
-# real gateway calls into the suite.
+# SET (not popped): an explicit env var beats the .env file in the settings
+# that a run hands its nodes, so a developer's live DECISION_PROVIDER=llm
+# cannot leak real gateway calls into the suite.
 os.environ.pop("OPENAI_API_KEY", None)
 os.environ.pop("OPENAI_BASE_URL", None)
 os.environ["DECISION_PROVIDER"] = "off"

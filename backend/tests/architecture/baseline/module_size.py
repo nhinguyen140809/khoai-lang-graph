@@ -1,7 +1,7 @@
 """Modules longer than the limit, with their length: a module may shrink, never grow."""
 
 MODULE_LINES: dict[str, int] = {
-    "agents.requirements_engineering.decisions": 433,
+    "agents.requirements_engineering.decisions": 432,
     "agents.requirements_engineering.nodes": 3356,
     "agents.requirements_engineering.outputs": 799,
     "features.artifacts.editing": 475,

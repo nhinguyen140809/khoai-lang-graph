@@ -44,7 +44,7 @@ from khoailanggraph.agents.requirements_engineering.decisions import (
     DecisionResult,
     DecisionSpec,
     apply_confidence_policy,
-    policy_from_environment,
+    confidence_policy,
     run_decision,
 )
 from khoailanggraph.agents.requirements_engineering.definition import (
@@ -1689,9 +1689,8 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
         turn_no = int(state["interview_turn"]) + 1
         turn = _ask_interviewer(state, context, persona, messages, limit_reached=False)
 
-        # Gate point 1/3 — interview_turn_policy: the bounded decision layer
-        # (Jev/mock via DECISION_PROVIDER, off by default) may stop an
-        # interview earlier than the interviewer's own `stop`, never later.
+        # Gate point 1/3 (interview_turn_policy): the decision layer of the run, when on, may
+        # stop an interview earlier than the interviewer's own `stop`, never later.
         done_spec = DecisionSpec(
             name="persona_complete",
             kind="noul",
@@ -1703,6 +1702,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
             default=turn.stop,
         )
         decision_result = run_decision(
+            context.decisions,
             "interview_turn_policy",
             {
                 "persona": {
@@ -1728,7 +1728,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
         stop = bool(turn.stop)
         if decision_result is not None:
             applied = apply_confidence_policy(
-                decision_result, done_spec, turn.stop, policy_from_environment()
+                decision_result, done_spec, turn.stop, confidence_policy(context.decisions)
             )
             verdict = decision_result.value("persona_complete")
             if verdict is not None and applied.action in {"auto", "applied_unrated"}:
@@ -2706,9 +2706,8 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
 
     _normalize_engineer_quality(draft)
 
-    # Gate point 2/3 — spec_type_priority_review: the bounded decision layer
-    # (Jev/mock via DECISION_PROVIDER, off by default) reviews every
-    # requirement's type and priority; high-confidence answers replace the
+    # Gate point 2/3 (spec_type_priority_review): the decision layer of the run, when on,
+    # reviews every requirement's type and priority; high-confidence answers replace the
     # engineer's, low-confidence ones keep them, very low ones flag review.
     decision_specs: list[DecisionSpec] = []
     for index, spec_draft in enumerate(draft.requirements):
@@ -2740,6 +2739,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     decision_applied: dict[str, AppliedDecision] = {}
     decision_result = (
         run_decision(
+            context.decisions,
             "spec_type_priority_review",
             {
                 "requirements": [
@@ -2762,7 +2762,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         else None
     )
     if decision_result is not None:
-        policy = policy_from_environment()
+        policy = confidence_policy(context.decisions)
         for spec in decision_specs:
             decision_applied[spec.name] = apply_confidence_policy(
                 decision_result, spec, spec.default, policy
@@ -3060,9 +3060,8 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than 
     # pass it: the issues join the report and the run takes the rework path it already has.
     _fail_on_untestable(draft, spec_items)
 
-    # Gate point 3/3 — validation_status_review: the bounded decision layer
-    # (Jev/mock via DECISION_PROVIDER, off by default) reviews the validator's
-    # verdict; a high-confidence override can pass or fail the run, a
+    # Gate point 3/3 (validation_status_review): the decision layer of the run, when on,
+    # reviews the validator's verdict; a high-confidence override can pass or fail the run, a
     # low-confidence one keeps the LLM's, a very low one flags human review.
     status_spec = DecisionSpec(
         name="validation_passes",
@@ -3084,6 +3083,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than 
         default=False,
     )
     decision_result = run_decision(
+        context.decisions,
         "validation_status_review",
         {
             "llm_verdict": draft.status,
@@ -3105,7 +3105,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than 
     status_applied: AppliedDecision | None = None
     human_applied: AppliedDecision | None = None
     if decision_result is not None:
-        policy = policy_from_environment()
+        policy = confidence_policy(context.decisions)
         status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
         human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)  # noqa: FBT003 - older than the rule
         verdict = decision_result.value("validation_passes")

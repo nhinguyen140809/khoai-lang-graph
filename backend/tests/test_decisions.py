@@ -1,8 +1,6 @@
-"""Bounded AI decisions: spec, mock, policy, and environment config."""
+"""Bounded AI decisions: spec, mock, policy, and the provider that the settings name."""
 
 from __future__ import annotations
-
-from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering.decisions import (
     ConfidencePolicy,
@@ -14,9 +12,7 @@ from khoailanggraph.agents.requirements_engineering.decisions import (
     get_decision_model,
     run_decision,
 )
-
-if TYPE_CHECKING:
-    import pytest
+from khoailanggraph.settings import DecisionProvider, DecisionSettings
 
 
 def test_spec_model_round_trips() -> None:
@@ -83,15 +79,15 @@ def test_confidence_policy_kept_low() -> None:
     assert applied.needs_human is False
 
 
-def test_env_off_stops_decisions(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DECISION_PROVIDER", "off")
-    assert get_decision_model() is None
-    assert run_decision("t", {}, []) is None
+def test_a_provider_that_is_off_makes_no_decision() -> None:
+    off = DecisionSettings(decision_provider=DecisionProvider.OFF)
+    assert get_decision_model(off) is None
+    assert run_decision(off, "t", {}, []) is None
 
 
-def test_env_mock_runs(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("DECISION_PROVIDER", "mock")
+def test_the_mock_provider_answers() -> None:
     result = run_decision(
+        DecisionSettings(decision_provider=DecisionProvider.MOCK),
         "t",
         {},
         [

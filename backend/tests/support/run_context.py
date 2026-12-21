@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
-from khoailanggraph.settings import get_settings
+from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
 from support.fake_data import DEMO_INTENT
 from support.fake_search import demo_research_search
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
@@ -20,12 +20,15 @@ if TYPE_CHECKING:
 SCRIPTED_MODELS = dict.fromkeys(agent_roles(), "fake:demo")
 # As many messages of an interview as a model reads in the config of the app.
 INTERVIEW_MESSAGES_READ = get_settings().runs.history_max_interview_messages
+# No decision model reviews the agents unless a test asks for one.
+NO_DECISIONS = DecisionSettings(decision_provider=DecisionProvider.OFF)
 
 
 def fake_run_context(
     sink: ArtifactSink | None = None,
     directives: DirectiveSink | None = None,
     models: Mapping[str, str] = SCRIPTED_MODELS,
+    decisions: DecisionSettings = NO_DECISIONS,
 ) -> RunContext:
     """A run that answers the demo idea with scripted models, writing to memory."""
     return RunContext(
@@ -37,4 +40,5 @@ def fake_run_context(
         project_documents=lambda _project_id: [],
         pending_messages=[{"id": "m0", "content": DEMO_INTENT}],
         max_interview_messages=INTERVIEW_MESSAGES_READ,
+        decisions=decisions,
     )

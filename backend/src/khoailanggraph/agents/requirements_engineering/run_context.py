@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         DirectiveSink,
         LlmGate,
     )
+    from khoailanggraph.settings import DecisionSettings
     from khoailanggraph.tools.research import ResearchSearch
 
 # The uploaded documents of a project, by the id of the project, as pages of the corpus.
@@ -33,6 +34,8 @@ class RunContext:
     # How many of the last messages of an interview a model reads.
     max_interview_messages: int
     research_search: ResearchSearch
+    # Whether a bounded decision model reviews some choices of the agents, and which.
+    decisions: DecisionSettings
     # Where a node reads what the user asked of a document; without it, nothing was asked.
     directive_sink: DirectiveSink | None = None
     # Counts and limits the calls of the models; without it, they are not counted.
