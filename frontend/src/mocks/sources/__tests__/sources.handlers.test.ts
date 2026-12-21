@@ -46,7 +46,7 @@ describe('the source handlers', () => {
 
   it('answer 422 for a format that is not read and for a file over the limit', async () => {
     const unsupported = await upload('scan.pdf')
-    const tooLarge = await upload('dump.json', 10 * 1024 * 1024 + 1)
+    const tooLarge = await upload('dump.json', 10 * 1000 * 1000 + 1)
 
     expect(unsupported.status).toBe(HttpStatus.UnprocessableContent)
     expect(unsupported.body).toMatchObject({ code: 'unsupported_format' })

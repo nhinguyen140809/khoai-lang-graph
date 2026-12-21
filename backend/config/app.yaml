@@ -102,8 +102,8 @@ decisions:
     skip_review: 0.4  # DECISION_SKIP_REVIEW_CONFIDENCE
 
 storage:
-  # The web app checks the same limit before it sends a file (sourceMaxBytes, 10 MiB).
-  max_upload_size: 10MiB  # MAX_UPLOAD_SIZE
+  # The web app checks the same limit before it sends a file (sourceMaxBytes in frontend/).
+  max_upload_size: 10MB  # MAX_UPLOAD_SIZE
 
 runs:
   # Used when the request, the project and the user set nothing.
