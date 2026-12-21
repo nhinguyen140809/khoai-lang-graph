@@ -62,13 +62,13 @@ When the question is about something that neither holds, such as how the pharmac
 - students, judging by privacy of career questions: Undergraduates looking for career guidance through short, mostly written exchanges. In a research document: ""I don't want my career questions visible to everyone," wrote one third-year respondent."
 </knowledge>
 
-<question>
-Walk me through the last time you looked for a mentor or career advice.
-</question>
-
 <conversation>
 PER-001#1 interviewer: Walk me through the last time you looked for a mentor or career advice.
 </conversation>
+
+<question>
+Walk me through the last time you looked for a mentor or career advice.
+</question>
 
 ## Task
 

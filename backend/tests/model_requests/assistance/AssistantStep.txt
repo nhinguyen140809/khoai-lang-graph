@@ -213,23 +213,6 @@ one or two sentences that the app does not do it and why, and name the closest t
 ===== human =====
 ## Context
 
-<project>
-- name: Mentors
-- language of the documents: en
-- the latest run: succeeded at done
-</project>
-
-<history>
-agent (analyst): I turned the interviews into requirements and found a few open questions.
-agent (requirement_engineer): I wrote the specification from the analysis.
-agent (backlog_manager): I turned the specification into a backlog of user stories.
-agent (validator): I checked the documents and listed what still needs a fix.
-agent (requirement_engineer): I wrote the specification from the analysis.
-agent (backlog_manager): I turned the specification into a backlog of user stories.
-agent (validator): I checked the documents and listed what still needs a fix.
-user: What does REQ-001 say?
-</history>
-
 <tools>
 - `project_overview` (nothing; leave it empty): Counts what the project holds: its name, the language of its documents, how many documents it has, and how many items of each kind. Use it first when the message asks what the project contains and names no document or item. It does not say where the work stands or list the documents: use `latest_run` for the work and `list_documents` for the documents.
 - `list_documents` (nothing; leave it empty): Lists the documents that the agents wrote, each with its id, kind, title, version and review status, and the files that the user uploaded, each with its title, file name, format and version; at most 40 of each. Use it before a command that opens a document, because that command needs the id given here, when the user names a document whose kind you do not know, and when the message asks about uploaded files. An uploaded file has no id here: no command opens it and no tool reads its text. It does not show what a document says: use `read_document` for that.
@@ -253,6 +236,23 @@ user: What does REQ-001 say?
 - `open_review` (needs review): Brings the review that waits for the user into view. There is at most one at a time.
 - `open_settings` (needs none): Opens the settings of the run that the next message starts.
 </commands>
+
+<project>
+- name: Mentors
+- language of the documents: en
+- the latest run: succeeded at done
+</project>
+
+<history>
+agent (analyst): I turned the interviews into requirements and found a few open questions.
+agent (requirement_engineer): I wrote the specification from the analysis.
+agent (backlog_manager): I turned the specification into a backlog of user stories.
+agent (validator): I checked the documents and listed what still needs a fix.
+agent (requirement_engineer): I wrote the specification from the analysis.
+agent (backlog_manager): I turned the specification into a backlog of user stories.
+agent (validator): I checked the documents and listed what still needs a fix.
+user: What does REQ-001 say?
+</history>
 
 ## Task
 
