@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
@@ -10,14 +9,16 @@ from sqlalchemy import select
 
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
+from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
     from uuid import UUID
 
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
 
 def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
@@ -39,23 +40,6 @@ def runs_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[Any
     )
 
 
-def usage_of(blob: bytes) -> Usage:
-    """The usage that a run or a step stores."""
-    stored = json.loads((blob or b"{}").decode("utf-8")) or {}
-    total = zero_usage()
-    return add_usage(
-        total,
-        Usage(
-            input_tokens=int(stored.get("input_tokens", 0)),
-            output_tokens=int(stored.get("output_tokens", 0)),
-            cache_read_tokens=int(stored.get("cache_read_tokens", 0)),
-            cache_write_tokens=int(stored.get("cache_write_tokens", 0)),
-            cost_usd=float(stored.get("cost_usd", 0.0)),
-            duration_ms=int(stored.get("duration_ms", 0)),
-        ),
-    )
-
-
 def total_usage(runs: list[RunRow]) -> Usage:
     """The sum of the usage of some runs."""
     total = zero_usage()
@@ -64,21 +48,23 @@ def total_usage(runs: list[RunRow]) -> Usage:
     return total
 
 
+def _turns_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[AssistantTurnRow]:
+    return select(AssistantTurnRow).where(
+        AssistantTurnRow.user_id == user_id,
+        AssistantTurnRow.created_at >= start.replace(tzinfo=None),
+        AssistantTurnRow.created_at < end.replace(tzinfo=None),
+    )
+
+
 async def assistant_turns_in(
     session: AsyncSession, user_id: UUID, start: datetime, end: datetime
 ) -> list[AssistantTurnRow]:
     """The messages the assistant answered for the user in a period of time."""
-    return list(
-        (
-            await session.scalars(
-                select(AssistantTurnRow).where(
-                    AssistantTurnRow.user_id == user_id,
-                    AssistantTurnRow.created_at >= start.replace(tzinfo=None),
-                    AssistantTurnRow.created_at < end.replace(tzinfo=None),
-                )
-            )
-        ).all()
-    )
+    return list((await session.scalars(_turns_of_user_in(user_id, start, end))).all())
+
+
+def _cost_of_turns(turns: Iterable[AssistantTurnRow]) -> float:
+    return sum(usage_of(turn.usage_json)["cost_usd"] for turn in turns)
 
 
 async def assistant_spend_of(
@@ -89,5 +75,15 @@ async def assistant_spend_of(
     The assistant is called before any run exists, so its price is on no run step: a budget that
     counted only runs would let a user spend past it by talking to the assistant.
     """
-    turns = await assistant_turns_in(session, user_id, start, end)
-    return sum(usage_of(turn.usage_json)["cost_usd"] for turn in turns)
+    return _cost_of_turns(await assistant_turns_in(session, user_id, start, end))
+
+
+def spent_beside(session: Session, run: RunRow) -> float:
+    """What the user spent this month beside a run, in US dollars: the other runs and the turns of
+    the assistant that no run holds."""
+    start, end = month_bounds()
+    others = session.scalars(
+        runs_of_user_in(run.started_by, start, end).where(RunRow.id != run.id)
+    ).all()
+    turns = session.scalars(_turns_of_user_in(run.started_by, start, end))
+    return total_usage(list(others))["cost_usd"] + _cost_of_turns(turns)

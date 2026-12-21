@@ -147,7 +147,7 @@ has answered.
 | `budget_exceeded` | The next LLM call would exceed the monthly budget of the user |
 | `timeout` | A node or a tool took longer than its time limit |
 | `item_conflict` | Item updates kept conflicting with another run |
-| `server_restarted` | The API process stopped while the run was in a step |
+| `server_restarted` | The process that executed the run stopped while the run was in a step |
 | `assistant_failed` | A turn of the assistant failed |
 
 ### Concurrent edits
@@ -1227,9 +1227,9 @@ Decision: route into the run, through the intent router of the workflow, and enq
 |---|---|---|---|
 | The workflow writes into the HTTP response | Least code | The run dies with the connection; no replay | Never, for this product |
 | Event log in the database, stream endpoint follows it | Replay, several clients, survives reconnect; no extra service | Each event is a database write; the follower polls or listens for notifications | One API process, the MVP |
-| Event log plus a publish and subscribe channel | Live delivery across several processes | One more service to run | Runs moved to separate workers |
+| Event log plus a publish and subscribe channel | Live delivery across several processes | One more service to run | Reading the log from the database becomes too slow |
 
-Decision: the event log in the database now. Because events already pass through the log, moving runs to separate workers later changes where the workflow executes, not the API.
+Decision: the event log in the database now. Because events pass through the log, running the workflow in separate workers changes where it executes, not the API.
 
 ## 9. Open points
 

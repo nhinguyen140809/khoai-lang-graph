@@ -12,8 +12,8 @@ from sqlalchemy import select
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
-from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.features.runs.recovery import recover_runs
 from khoailanggraph.platform.db import make_sync_session_factory
 from support.api_runs import API, app, client, open_thread, pending_interrupt, send_task
 

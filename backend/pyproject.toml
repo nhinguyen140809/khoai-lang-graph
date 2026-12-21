@@ -347,9 +347,6 @@ ignore_imports = [
     "khoailanggraph.features.me.current_user -> fastapi",
     "khoailanggraph.platform.http.** -> fastapi",
     "khoailanggraph.platform.app_state -> fastapi",
-    # Not moved yet: jobs started from a request keep the application object to reach its state.
-    "khoailanggraph.features.runs.answering -> fastapi",
-    "khoailanggraph.features.runs.background -> fastapi",
 ]
 
 [[tool.importlinter.contracts]]
@@ -360,6 +357,7 @@ forbidden_modules = ["sqlalchemy", "alembic"]
 allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.main -> sqlalchemy",
+    "khoailanggraph.worker -> sqlalchemy",
     "khoailanggraph.platform.** -> sqlalchemy",
     # Each feature keeps its tables and its queries.
     "khoailanggraph.features.** -> sqlalchemy",

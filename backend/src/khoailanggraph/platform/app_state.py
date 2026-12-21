@@ -36,3 +36,12 @@ def sync_engine_of(app: FastAPI) -> Engine:
     """The engine that the jobs outside a request write with."""
     engine: Engine = app.state.sync_engine
     return engine
+
+
+def part_of[T](app: FastAPI, name: str, kind: type[T]) -> T:
+    """A part that a module above this one keeps in the application, checked to be of its kind."""
+    part: object = getattr(app.state, name)
+    if not isinstance(part, kind):
+        msg = f"app.state.{name} is not a {kind.__name__}"
+        raise TypeError(msg)
+    return part

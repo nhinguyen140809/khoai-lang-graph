@@ -125,3 +125,24 @@ runs:
   step_timeout: 15m  # STEP_TIMEOUT
   # One search, or one read of a document.
   tool_timeout: 1m  # TOOL_TIMEOUT
+
+# The worker process, read when RUN_EXECUTION is `worker`. A job is a run to walk or a message for
+# the assistant to answer.
+worker:
+  # Jobs of one worker at the same time. The two kinds are counted apart, so long runs do not hold
+  # back short answers.
+  max_concurrent:
+    runs: 4  # WORKER_MAX_RUNS
+    assistant_turns: 4  # WORKER_MAX_ASSISTANT_TURNS
+  # A waiting job starts at most this much later than it could.
+  poll_interval: 250ms  # WORKER_POLL_INTERVAL
+  # A planned stop lets the jobs in progress finish for this long, then gives them back. Keep it under
+  # `stop_grace_period` of the worker in infra/docker-compose.yml.
+  shutdown_timeout: 30s  # WORKER_SHUTDOWN_TIMEOUT
+  job:
+    # A worker that is silent for longer loses the job to another one.
+    lease: 1m  # WORKER_LEASE
+    # A job that failed, or lost its worker, this many times is given up.
+    max_failures: 3  # WORKER_MAX_FAILURES
+    # The wait before the first retry; it doubles with each failure.
+    retry_delay: 5s  # WORKER_RETRY_DELAY

@@ -101,7 +101,7 @@ Các bảng của từng giai đoạn liệt kê việc ở mức nhỏ để d�
 | G27 execution và commit idempotent | 8.2 tách executor, 8.2a commit idempotent | refactor | G26 |
 | G28 checkpointer | 8.2b checkpointer, 8.2c node safe_point | refactor | G27, G24 |
 | G29 tách node | 8.3 tách nodes.py | refactor | G22 |
-| G30 worker | 8.4 worker | feat | G28 |
+| G30 worker | 8.4 worker | feat | Đã làm trước, không cần G28 |
 | G31 eval trên execution | 8.5 eval trên execution | refactor | G27 |
 | G32 dữ liệu và API của comment | CM.1 dữ liệu của comment, CM.2 endpoint và quyền | feat | G2, G4 |
 | G33 giao diện comment | CM.3 giao diện comment | feat | G32, FE-1 |
@@ -259,10 +259,10 @@ Theo `../target-design.md` mục 8, bước 3 đến 8:
 | 8.1 khung module | Khung `domain`, `application`, `infrastructure` cho từng module, từ module không import module nào | `ChangeSet` chuyển vào `modules/artifacts/domain` |
 | 8.2 tách executor | Tách `executor.py` thành Runs và Execution: `RunExecution`, `StepExecution`, `GraphWalker`, `StepGuard` | `StepExecution` đã có hình dạng từ 6.2; chỉ dời và đổi tên |
 | 8.2a commit idempotent | Commit idempotent của bước: khóa (`run_id`, `step_seq`), `run_steps` lưu `state_update`; chạy lại một node đã `succeeded` trả kết quả đã lưu (`07-target-architecture.md` mục 6.1) | Làm trước khi bật checkpointer; test dừng ở ba điểm của mục 6.1 |
-| 8.2b checkpointer | Interface `WorkflowWalker`, `CheckpointStore` và implementation LangGraph ([target architecture](07-target-architecture.md) mục 6.1); bật checkpointer (`SqliteSaver`, sau đó `PostgresSaver`) cho state điều khiển; review bằng `interrupt()` và `Command(resume=...)`; retry chép checkpoint sang thread mới; bỏ `_resumed_state`, `_retried_state`, `start_at` và cột `state_json`, thêm `checkpoint_id` | Test pause, resume, retry, hủy hiện có phải qua không đổi; `runtime.md` bỏ câu "không tự chạy tiếp sau restart" |
+| 8.2b checkpointer | Interface `WorkflowWalker`, `CheckpointStore` và implementation LangGraph ([target architecture](07-target-architecture.md) mục 6.1); bật checkpointer (`SqliteSaver`, sau đó `PostgresSaver`) cho state điều khiển; review bằng `interrupt()` và `Command(resume=...)`; retry chép checkpoint sang thread mới; bỏ `_resumed_state`, `_retried_state`, `start_at` và cột `state_json`, thêm `checkpoint_id` | Test pause, resume, retry, hủy hiện có phải qua không đổi; `runtime.md` cập nhật phần chạy tiếp của chế độ `background` |
 | 8.2c node safe_point | Node `safe_point` dựng từ definition thay cho việc dừng stream rồi chạy lại từ `intent_router` | Sau giai đoạn 7 |
 | 8.3 tách nodes.py | `nodes.py` tách theo role, theo bảng hàm ở `../target-design.md` mục 7.1 | Sau giai đoạn 6, node đã nhỏ lại vì phần sửa output và ghi DB đã đi. Ngoại lệ ở đoạn dưới bảng |
-| 8.4 worker | Worker nấc 2, rồi Postgres và nhiều worker (#143, [target design](../target-design.md) mục 5). Phần Postgres đã làm trước: compose và CI chạy PostgreSQL với schema từ migration | Worker gọi `configure_tracing` như API; chạy tiếp tự động nhờ 8.2a và 8.2b |
+| 8.4 worker | Nhiều worker trên Postgres (#143, [target design](../target-design.md) mục 5, [kế hoạch worker](../scale-worker-plan.md)). Đã làm trước 8.2a và 8.2b | Run tự chạy tiếp nhờ hoàn tác bước bị mất rồi chạy lại từ state đã lưu, nên không cần checkpointer. Khi 8.2a và 8.2b xong, phần hoàn tác trong `features/runs/recovery.py` được xem lại |
 | 8.5 eval trên execution | Evaluation harness dùng `RunExecution` với adapter in-memory; bỏ SQLite tạm của 2.1 | Trace JSONL không đổi định dạng |
 
 Ngoại lệ của 8.3: các hàm thuần của `nodes.py` mà giai đoạn 6 không xóa (hàng `workflow/context/` ở `../target-design.md` mục 7.1) và phần tính toán của `traceability.py` được chuyển trước giai đoạn 8, mỗi nhóm một PR chỉ chuyển code. Lý do là `nodes.py` đang ở đúng giới hạn số dòng của test kiến trúc, nên mỗi thay đổi thêm dòng đều phải bớt dòng ở chỗ khác trong cùng PR. Các hàm sửa output và ghi DB không chuyển sớm, vì giai đoạn 6 sẽ thay chúng.

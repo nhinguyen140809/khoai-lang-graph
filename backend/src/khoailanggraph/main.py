@@ -25,7 +25,8 @@ from khoailanggraph.api.errors import (
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
-from khoailanggraph.features.runs.executor import RunExecutor, recover_runs, run_job
+from khoailanggraph.features.runs import recover_runs
+from khoailanggraph.features.runs.executor import RunExecutor, run_job
 from khoailanggraph.llm import configure_models, load_registry
 from khoailanggraph.platform.app_state import (
     has_started,
@@ -41,7 +42,13 @@ from khoailanggraph.platform.db import (
     make_session_factory,
     make_sync_engine,
 )
-from khoailanggraph.settings import SCHEMA_ON_START, AppEnv, Settings, get_settings
+from khoailanggraph.settings import (
+    SCHEMA_ON_START,
+    AppEnv,
+    RunExecution,
+    Settings,
+    get_settings,
+)
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.types.errors import AppError
 
@@ -70,6 +77,7 @@ async def app_resources(app: FastAPI) -> AsyncIterator[None]:
     app.state.sync_engine = sync_engine
     app.state.session_factory = make_session_factory(engine)
     app.state.executor = RunExecutor(settings.runs.run_execution)
+    app.state.answers = set()
     try:
         yield
     finally:
@@ -102,16 +110,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 async def start_pending_runs(app: FastAPI) -> None:
     """Close the runs a stop of the process left in a step and start the queued ones. When that
     fails, the app still serves and the runs stay as they were until the next start."""
-    engine = sync_engine_of(app)
+    engine, settings = sync_engine_of(app), settings_of(app)
+    if settings.runs.run_execution == RunExecution.WORKER:
+        return  # this process walks no run
     try:
         queued = recover_runs(engine)
     except Exception:
         logger.exception("the runs left by the last stop were not recovered")
         return
     for run_id in queued:
-        await app.state.executor.submit(
-            lambda run_id=run_id: run_job(engine, run_id, settings_of(app))
-        )
+        await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id, settings))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:

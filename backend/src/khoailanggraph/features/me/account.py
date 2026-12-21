@@ -16,7 +16,7 @@ from khoailanggraph.features.me.models import ModelSettingsRow, SessionRow, User
 from khoailanggraph.features.projects.validation import model_problems
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
-from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
+from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
@@ -209,7 +209,7 @@ async def usage_of_month(
 
     for step, project_id in rows:
         add(
-            run_usage.usage_of(step.usage_json),
+            usage_of(step.usage_json),
             step.started_at.strftime("%Y-%m-%d"),
             project_id,
             step.agent_role,
@@ -219,7 +219,7 @@ async def usage_of_month(
     # under one: without them the view would show a smaller month than the one that was spent.
     for turn in await run_usage.assistant_turns_in(session, UUID(str(user.id)), start, end):
         add(
-            run_usage.usage_of(turn.usage_json),
+            usage_of(turn.usage_json),
             turn.created_at.strftime("%Y-%m-%d"),
             turn.project_id,
             "assistant",

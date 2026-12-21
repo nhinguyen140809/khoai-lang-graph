@@ -5,18 +5,12 @@ from __future__ import annotations
 
 import asyncio
 import json
-import threading
-from pathlib import Path
-from tempfile import gettempdir
 from typing import TYPE_CHECKING, Any
-from unittest.mock import patch
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
-from httpx import ASGITransport, AsyncClient
 
-import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
@@ -33,78 +27,24 @@ from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
-from support.app import open_app
-from support.fake_data import DemoData
-from support.settings import make_settings
+from support.api_runs import API, app, client
+from support.scripted_assistant import (
+    HOLD,
+    OPEN,
+    SEEN,
+    STEPS,
+    WORDS,
+    assistant_answers,
+    send_message,
+)
+
+__all__ = ["app", "client"]
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
-
     from fastapi import FastAPI
+    from httpx import AsyncClient
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
-
-TEST_DB = Path(gettempdir()) / "khoailang-white-box-assistant.db"
-API = "/api/v1"
-
-# What the scripted assistant answers. A test sets it before sending the message.
-ANSWER: dict[str, Any] = {"kind": "workflow", "text": "", "commands": []}
-# The steps the scripted assistant makes before its answer, and the prompts it was given.
-STEPS: list[dict[str, Any]] = []
-SEEN: list[str] = []
-# The words of the answers the scripted assistant gives when it is asked for one outside a step.
-WORDS: list[str] = []
-# A test that holds the assistant while it works clears this and sets it to let it go on.
-OPEN = threading.Event()
-OPEN.set()
-# The number of steps the assistant makes before it waits for `OPEN`.
-HOLD = {"after": 0}
-
-
-class AssistantData(DemoData):
-    """The demo dataset, with the assistant answering what the test asked for."""
-
-    @staticmethod
-    def AssistantDecision(  # noqa: N802 - the name is the schema the model answers
-        system: str, user: str, call_number: int
-    ) -> dict[str, Any]:
-        return {**ANSWER, "text": WORDS.pop(0)} if WORDS else dict(ANSWER)
-
-    @staticmethod
-    def AssistantStep(  # noqa: N802 - the name is the schema the model answers
-        system: str, user: str, call_number: int
-    ) -> dict[str, Any]:
-        """A step of the scripted loop: the queued reads first, then the answer."""
-        if len(SEEN) >= HOLD["after"]:
-            OPEN.wait(timeout=10)
-        SEEN.append(user)
-        if STEPS:
-            return STEPS.pop(0)
-        return {"tool_calls": [], "answer": dict(ANSWER)}
-
-
-@pytest.fixture
-async def app() -> AsyncIterator[FastAPI]:
-    TEST_DB.unlink(missing_ok=True)
-    settings = make_settings(
-        database_url=f"sqlite+aiosqlite:///{TEST_DB}",
-    )
-    try:
-        async with open_app(settings) as application:
-            yield application
-    finally:
-        TEST_DB.unlink(missing_ok=True)
-
-
-@pytest.fixture
-async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    transport = ASGITransport(app=app)
-    async with AsyncClient(
-        transport=transport,
-        base_url="http://testserver",
-        headers={"Origin": "http://localhost:3000"},
-    ) as http:
-        yield http
 
 
 @pytest.fixture
@@ -114,23 +54,6 @@ async def project_and_thread(client: AsyncClient) -> tuple[str, str]:
     project = await client.post(f"{API}/projects", json={"name": "Mentors"})
     thread = await client.post(f"{API}/projects/{project.json()['id']}/threads")
     return str(project.json()["id"]), str(thread.json()["id"])
-
-
-def assistant_answers(**answer: Any) -> Any:
-    """Answer the next messages with this decision, from a model that nothing else reaches."""
-    ANSWER.clear()
-    ANSWER.update({"kind": "workflow", "text": "", "commands": [], **answer})
-    STEPS.clear()
-    SEEN.clear()
-    WORDS.clear()
-    HOLD["after"] = 0
-    return patch.object(llm_factory, "make_demo_data", lambda _name: AssistantData())
-
-
-async def send_message(client: AsyncClient, thread_id: str, content: str, **headers: Any) -> Any:
-    return await client.post(
-        f"{API}/threads/{thread_id}/messages", json={"content": content}, headers=headers
-    )
 
 
 async def _answer_text(client: AsyncClient, thread_id: str) -> str:

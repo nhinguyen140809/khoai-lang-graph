@@ -185,20 +185,34 @@ any yet.
 
 ## Runs, reviews and limits
 
-A message starts a run that walks the workflow on a thread of the API process; the request
-answers at once with the run in `queued` and the stream (`GET /runs/{id}/stream`) follows it. The
+A message starts a run that walks the workflow; the request answers at once with the run in `queued`
+and the stream (`GET /runs/{id}/stream`) follows it. The
 state after every step is stored, so a run that reaches a review the user asked for
 (`review_checkpoints`) stops there with status `interrupted` and costs nothing while it waits;
 `POST /runs/{id}/resume` continues it, and `retry` and a delivered message start a walk the same
-way. After a restart the API fails the runs that were in a step (`server_restarted`) and starts the
-queued ones.
+way.
 
-`RUN_EXECUTION` in the environment says where a run is walked:
+`RUN_EXECUTION` in the environment says where a run is walked and a message is answered:
 
 | Value | Where |
 |---|---|
-| `background` (default) | On a thread of the API process |
+| `background` (default) | On a thread of the API process. After a restart, the runs that were in a step fail (`server_restarted`) and the queued ones start |
+| `worker` | In a worker, a process of its own; the API only stores jobs. The Docker Compose stack runs this way |
 | `inline` | Inside the request (tests, scripts) |
+
+To start the API and a worker by hand:
+
+```bash
+RUN_EXECUTION=worker uv run uvicorn khoailanggraph.main:app --port 8000
+RUN_EXECUTION=worker uv run python -m khoailanggraph.worker     # as many as needed
+```
+
+Set the variable in `backend/.env` so that both read it. When a worker stops, planned or not, another
+one goes on with the run: the step that was in progress is undone and done again, so its calls to the
+model are paid twice. The cost of the run has both: the usage of a call is stored as soon as the call
+returns, and only a call that was cut off is not known. A run whose worker stops
+`worker.job.max_failures` times fails with `server_restarted`. Change the variable only while no run is
+queued or working: the one mode does not pick up the runs of the other.
 
 What happens at each limit; the values are in [`config/app.yaml`](config/app.yaml):
 
@@ -211,3 +225,4 @@ What happens at each limit; the values are in [`config/app.yaml`](config/app.yam
 | `llm.call_timeout` | The client gives up the call to the model |
 | `rate_limits.requests_per_minute` | `429 rate_limited` with `Retry-After`. Opening the activity of a finished run reads about 60 items |
 | `rate_limits.auth_attempts_per_minute` | The same, on login and registration |
+| `worker.max_concurrent` | More runs, or more messages for the assistant, wait in the queue |
