@@ -27,6 +27,7 @@ dependencies = [
     "langchain-openai>=1.0",
     "langchain-anthropic>=1.0",
     "tenacity>=9.1",
+    "pwdlib[argon2]>=0.3",
 ]
 
 [dependency-groups]
@@ -365,6 +366,14 @@ source_modules = ["khoailanggraph"]
 forbidden_modules = ["tenacity"]
 allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.shared.search.http_reader -> tenacity"]
+
+[[tool.importlinter.contracts]]
+name = "Only the password hashing imports the hashing library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["pwdlib"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.features.me.hashing -> pwdlib"]
 
 [[tool.importlinter.contracts]]
 # The libraries above already have their own contract.
