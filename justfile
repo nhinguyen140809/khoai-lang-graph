@@ -31,6 +31,10 @@ lint-backend:
 lint-frontend:
     cd frontend && pnpm typecheck && pnpm lint && pnpm format:check
 
+# Known vulnerabilities of the locked dependencies of the backend.
+audit:
+    backend/scripts/audit_dependencies.sh
+
 # A new migration of the database, from the difference between the models and the schema.
 db-revision message:
     cd backend && uv run alembic revision --autogenerate -m "{{message}}"

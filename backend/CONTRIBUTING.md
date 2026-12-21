@@ -29,6 +29,7 @@ A rule marked **(not in place yet)** describes the target design: the code or th
 | Import contracts | **import-linter** (`uv run lint-imports`) |
 | Tests | **pytest** |
 | Dependencies | **uv**: `uv add <pkg>`, `uv add --dev <pkg>`; commit `uv.lock` |
+| Vulnerabilities | **uv audit** through `scripts/audit_dependencies.sh` (`just audit`): an advisory without a fixed version is ignored there until a fix is published |
 
 A rule added later starts from the code as it is. A Ruff rule marks each old violation on its line with `# noqa: <rule> - older than the rule`, never for a whole file, so new lines of the same file are still checked; Ruff `RUF100` reports a mark that no longer applies. A rule of `tests/architecture/` keeps its old violations in its baseline in `tests/architecture/baseline/`. Marks and baselines only shrink. The reasons of each rule are in [the foundations doc](../docs/architecture/agent-harness/15-foundations.md#4-lint-và-kiểm-tra-tự-động).
 

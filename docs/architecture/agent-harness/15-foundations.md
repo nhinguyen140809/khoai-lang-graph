@@ -168,6 +168,8 @@ mypy thêm `warn_unreachable = true` và `enable_error_code = ["ignore-without-c
 
 Hiện CONTRIBUTING ghi "Ruff `T20` enforces this" nhưng `T20` chưa có trong `select`; PR G3 sửa chỗ lệch này.
 
+Ngoài lint, CI kiểm tra thêm hai việc. `scripts/audit_dependencies.sh` (`just audit`) tra các dependency trong `uv.lock` với cơ sở dữ liệu lỗ hổng bằng `uv audit`; một lỗ hổng chưa có bản vá được ghi trong script và chỉ được bỏ qua tới khi có bản vá. Model và migration lệch nhau được `tests/test_migrations.py` bắt: test so schema sau `upgrade head` với model bằng `compare_metadata`, trên SQLite và PostgreSQL, nên không cần thêm `alembic check`.
+
 Vi phạm cũ của luật Ruff được đánh dấu trên chính dòng vi phạm bằng `# noqa: <luật> - older than the rule`, không miễn cả file, để dòng mới trong cùng file vẫn bị kiểm tra; `RUF100` báo các dấu không còn cần thiết. Các luật của `tests/architecture/` giữ vi phạm cũ trong baseline của từng luật ở `tests/architecture/baseline/`.
 
 ### 4.2 Kiểm tra bằng test
