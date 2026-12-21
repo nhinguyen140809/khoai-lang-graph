@@ -127,9 +127,16 @@ class StepArtifactSink:  # noqa: PLR0904 - one method for each of the interface
         ref: str | None = None,  # noqa: ARG002 - the caller keeps the names it gives
         subject_id: str | None = None,  # noqa: ARG002 - only an artifact has a subject
         parent_id: str | None = None,
+        in_place_of: str | None = None,
     ) -> ItemRef:
-        """A new item inside an artifact."""
-        return _item_ref(self.changes.add_item(artifact_id, ItemKind(kind), content, parent_id))
+        """A new item inside an artifact, last under its parent or where another item stands."""
+        position = None
+        if in_place_of is not None:
+            replaced = self.changes.entries.item(in_place_of)
+            parent_id, position = replaced.parent_id, replaced.position
+        return _item_ref(
+            self.changes.add_item(artifact_id, ItemKind(kind), content, parent_id, position)
+        )
 
     def update_item_content(
         self,
@@ -137,22 +144,32 @@ class StepArtifactSink:  # noqa: PLR0904 - one method for each of the interface
         content: dict[str, object],
         *,
         reason: str,
-        by_user: bool,
         expected_version: int | None = None,
     ) -> ItemRef:
-        """Give some content fields of an item new values."""
+        """Give lifecycle fields of an item new values."""
         return _item_ref(
             self.changes.change_item(
-                item_id,
-                content,
-                reason=reason,
-                by_user=by_user,
-                expected_version=expected_version,
+                item_id, content, reason=reason, expected_version=expected_version
+            )
+        )
+
+    def rewrite_item(
+        self,
+        item_id: str,
+        content: dict[str, object],
+        *,
+        reason: str,
+        expected_version: int | None = None,
+    ) -> ItemRef:
+        """The item that says `content` in place of an item."""
+        return _item_ref(
+            self.changes.rewrite_item(
+                item_id, content, reason=reason, expected_version=expected_version
             )
         )
 
     def mark_item_superseded(self, item_id: str) -> ItemRef:
-        """Say that another item takes the place of this one."""
+        """Drop an item that nothing takes the place of."""
         return _item_ref(self.changes.supersede_item(item_id))
 
     def add_link(  # noqa: PLR0913 - the fields of a link

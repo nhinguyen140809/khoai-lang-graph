@@ -14,8 +14,8 @@ import json
 import operator
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.domain.keys import interview_message_position
 from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.shared.numbered_keys import nested_number
 
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.ports import ItemRecord
@@ -81,7 +81,7 @@ def transcript_lines(
         key = str(speaker)
         return roles.get(key, "persona" if key == persona_key else "interviewer")
 
-    ordered = sorted(items, key=lambda item: interview_message_position(str(item["key"])))
+    ordered = sorted(items, key=lambda item: nested_number(str(item["key"])))
     return [
         f"{entry['key']} {role_of(entry['content']['speaker'])}: {entry['content']['content']}"
         for entry in ordered

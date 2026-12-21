@@ -123,6 +123,7 @@ from khoailanggraph.agents.requirements_engineering.review_outputs import (
     PlannerQuestionsOutput,
     SpecificationQuestionsOutput,
 )
+from khoailanggraph.agents.requirements_engineering.rework import DraftWriter
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 from khoailanggraph.agents.requirements_engineering.single_artifacts import write_single_artifact
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef, REState
@@ -133,6 +134,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
+from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
@@ -150,7 +152,7 @@ logger = structlog.get_logger(__name__)
 NodeFn = Callable[..., dict[str, Any]]
 
 ItemRefDict = dict[str, Any]
-Known = dict[str, ItemRefDict]
+Known = dict[str, ItemRef]
 
 
 def _log_decision(
@@ -437,6 +439,12 @@ def _key_of(reference: LinkRef | MessageLink) -> str:
     return reference.message if isinstance(reference, MessageLink) else reference.item
 
 
+def _kind_of(known: Known, reference: LinkRef | MessageLink) -> str | None:
+    """The kind of the item that a link names, or None for a key that the step does not know."""
+    item = known.get(_key_of(reference))
+    return None if item is None else item["kind"]
+
+
 def _quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None]:
     """The words a link is about, on the source and on the target; none for a bare key."""
     if isinstance(reference, str):
@@ -573,30 +581,6 @@ def _evidence_links(
         seen.add(message)
         link = entry.as_link().model_copy(update={"message": message})
         _link_each(sink, source_id, "evidenced_by", known, [link])
-
-
-def _supersede_each(
-    sink: ArtifactSink,
-    current: Known,
-    source_id: str,
-    supersedes: list[str],
-) -> None:
-    """Link a new item to what it replaces and mark the old ones superseded.
-
-    A key that is not in the artifact is left alone: it is a requirement that was already replaced
-    (and so no longer read) or one the model named from nowhere, and neither is worth failing a run
-    that is otherwise writing what it was asked for.
-    """
-    for key in supersedes:
-        replaced = current.get(key)
-        if replaced is None:
-            logger.warning("supersedes a key that is not in the artifact", key=key)
-            continue
-        if str(replaced["item_id"]) == source_id:
-            # The item was rewritten in place and named itself: nothing is replaced.
-            continue
-        sink.add_link(source_id=source_id, target_id=replaced["item_id"], link_type="supersedes")
-        sink.mark_item_superseded(replaced["item_id"])
 
 
 def _directive_for(
@@ -1059,7 +1043,6 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     )
     catalog_record = sink.read_artifact(state["project_id"], "persona_catalog")
     current = of_kind(live_items(sink, catalog_record), "persona")
-    current_keys: Known = {item["key"]: dict(item) for item in current}
     inputs = {
         "output_language": _language(run_config),
         "intent": state["initial_intent"],
@@ -1082,11 +1065,14 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     asked = _ask_before_writing(state, context, PERSONAS_ASK, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "persona_generation"}
+    current_keys = [item["key"] for item in current]
     draft: GeneratorOutputV2 | PersonaRevisionOutput = _invoke(
         "persona_generator",
         context,
         generator_output_for(
-            sorted(known_observations), [entry["key"] for entry in aspects], list(current_keys)
+            sorted(known_observations),
+            [entry["key"] for entry in aspects],
+            current_keys,
         ),
         {**inputs, "task": PERSONAS_REVISE_TASK if current else PERSONAS_WRITE_TASK},
         persona_fields(stakeholder_types),
@@ -1108,13 +1094,16 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
             "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
         },
     )
+    drafts = DraftWriter(sink, catalog["artifact_id"], current, {})
     personas: list[ItemRef] = []
     gone = set(removes)
     for persona_draft in draft.personas:
         if not keep_grounded(persona_draft, known_observations):
             continue
         content = persona_content(persona_draft, aspects)
-        item = sink.add_item(catalog["artifact_id"], "persona", content, ref=persona_draft.ref)
+        replaced = persona_draft.supersedes if isinstance(persona_draft, RevisedPersona) else []
+        gone.update(replaced)
+        item = drafts.add(ItemKind("persona"), content, ref=persona_draft.ref, supersedes=replaced)
         personas.append(item)
         for key in persona_draft.grounded_in:
             sink.add_link(
@@ -1122,13 +1111,9 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
                 target_id=known_observations[key]["item_id"],
                 link_type="grounded_in",
             )
-        if isinstance(persona_draft, RevisedPersona):
-            # One persona may be split into two: the second one finds the first replaced.
-            replaced = [key for key in persona_draft.supersedes if key not in gone]
-            _supersede_each(sink, current_keys, item["item_id"], replaced)
-            gone.update(replaced)
-    for key in dict.fromkeys(removes):
-        sink.mark_item_superseded(current_keys[key]["item_id"])
+    for entry in current:
+        if entry["key"] in removes:
+            sink.mark_item_superseded(entry["item_id"])
     _tell_user(context, draft)
     kept = [entry for entry in current if entry["key"] not in gone]
     if not kept and not personas:
@@ -1171,9 +1156,7 @@ def _set_interview_status(sink: ArtifactSink, persona_id: str, status: str) -> N
     """Where the interview of a persona stands, written on the persona when it changes."""
     if sink.read_item(persona_id)["content"].get("interview_status") == status:
         return
-    sink.update_item_content(
-        persona_id, {"interview_status": status}, reason="generated", by_user=False
-    )
+    sink.update_item_content(persona_id, {"interview_status": status}, reason="generated")
 
 
 def _transcript_of(
@@ -1315,7 +1298,7 @@ def open_assumptions_lines(sink: ArtifactSink, state: REState) -> str:
     lines = [
         f"{entry['key']} {entry['content'].get('statement', '')} "
         f"To confirm: {entry['content'].get('validation_plan', '')}"
-        for entry in sink.read_items(analysis["artifact_id"])
+        for entry in live_items(sink, analysis)
         if entry["kind"] == "assumption"  # noqa: PLR2004 - older than the rule
         and str(entry["content"].get("validation_status")) == "unverified"  # noqa: PLR2004 - older than the rule
         and str(entry["content"].get("validation_plan", "")).strip()
@@ -1582,9 +1565,8 @@ def _record_what_the_last_answer_gave(
         try:
             sink.update_item_content(
                 answer_id,
-                {**current["content"], "covers": list(turn.covered_by_last_answer)},
+                {"covers": list(turn.covered_by_last_answer)},
                 reason="generated",
-                by_user=False,
                 expected_version=int(current["version"]),
             )
             return  # noqa: TRY300 - older than the rule
@@ -1731,7 +1713,7 @@ def _keep_valid[RefT: str | ItemLink](
     known: Known,
     valid_kinds: frozenset[str],
 ) -> list[RefT]:
-    kept = [ref for ref in references if known.get(_key_of(ref), {}).get("kind") in valid_kinds]
+    kept = [ref for ref in references if _kind_of(known, ref) in valid_kinds]
     dropped = [_key_of(ref) for ref in references if ref not in kept]
     if dropped:
         logger.warning(
@@ -1772,12 +1754,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         topics = "\n".join(plan_topics)
 
     analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
-    current_items = (
-        sink.read_items(analysis_record["artifact_id"]) if analysis_record is not None else []
-    )
-    current_keys: dict[str, dict[str, Any]] = {
-        str(entry["key"]): dict(entry) for entry in current_items
-    }
+    current_items = live_items(sink, analysis_record)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     analysis: AnalystOutput = _invoke(
@@ -1821,7 +1798,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         artifact_id = str(created["artifact_id"])
 
-    refs: dict[str, list[dict[str, Any]]] = {
+    drafts = DraftWriter(sink, artifact_id, current_items, known)
+    refs: dict[str, list[ItemRef]] = {
         "raw_requirements": [],
         "analyzed_requirements": [],
         "latent_needs": [],
@@ -1835,30 +1813,11 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         draft: Any,  # noqa: ANN401 - older than the rule
         content: dict[str, Any],
         slot: str,
-    ) -> dict[str, Any]:
-        """Write one item of the response, or rewrite one the analysis already holds.
-
-        The prompt asks the model to name an item it already wrote by its key when it only changes
-        a lifecycle field; that is an update of that item, never a second copy of it.
-        """
-        existing = current_keys.get(str(draft.ref))
-        if existing is not None and str(existing["kind"]) == kind:
-            try:
-                item = dict(
-                    sink.update_item_content(
-                        str(existing["item_id"]),
-                        content,
-                        reason="rework",
-                        by_user=False,
-                        expected_version=int(str(existing["version"])),
-                    )
-                )
-            except StaleItemError as exc:
-                raise RunLimitError(ErrorCode.ITEM_CONFLICT, str(exc)) from exc
-        else:
-            item = dict(sink.add_item(artifact_id, kind, content, ref=draft.ref))
-        known[str(draft.ref)] = item
-        known[str(item["key"])] = item
+    ) -> ItemRef:
+        """Write one item of the response, or write one the analysis already holds again."""
+        item = drafts.write(
+            ItemKind(kind), content, ref=str(draft.ref), supersedes=draft.supersedes
+        )
         refs[slot].append(item)
         return item
 
@@ -1875,7 +1834,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         _link_each(sink, item["item_id"], "stated_by", known, [draft.stated_by])
         _evidence_links(sink, item["item_id"], known, draft.evidenced_by)
-        _supersede_each(sink, current_keys, item["item_id"], draft.supersedes)
 
     for latent in analysis.latent_needs:
         item = write(
@@ -1888,7 +1846,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         _evidence_links(sink, item["item_id"], known, latent.evidenced_by)
         _link_each(sink, item["item_id"], "involves", known, latent.involves)
-        _supersede_each(sink, current_keys, item["item_id"], latent.supersedes)
 
     # AR derived_from is normalized here — after RAW items are in `known`:
     # the model may cite a latent_need it promoted; the trace law only
@@ -1908,7 +1865,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         _link_each(sink, item["item_id"], "derived_from", known, analyzed_draft.derived_from)
         _link_each(sink, item["item_id"], "involves", known, analyzed_draft.involves)
-        _supersede_each(sink, current_keys, item["item_id"], analyzed_draft.supersedes)
 
     for assumption in analysis.assumptions:
         item = write(
@@ -1918,7 +1874,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             "assumptions",
         )
         _link_each(sink, item["item_id"], "concerns", known, assumption.concerns)
-        _supersede_each(sink, current_keys, item["item_id"], assumption.supersedes)
 
     for ambiguity in analysis.ambiguity_issues:
         content = ambiguity.model_dump(
@@ -1928,7 +1883,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         _link_each(sink, item["item_id"], "concerns", known, ambiguity.concerns)
         if ambiguity.resolved_by is not None:
             _link_each(sink, item["item_id"], "resolved_by", known, [ambiguity.resolved_by])
-        _supersede_each(sink, current_keys, item["item_id"], ambiguity.supersedes)
 
     for conflict in analysis.conflicts:
         content = conflict.model_dump(
@@ -1939,7 +1893,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         _link_each(sink, item["item_id"], "involves", known, conflict.involves)
         if conflict.resolved_by is not None:
             _link_each(sink, item["item_id"], "resolved_by", known, [conflict.resolved_by])
-        _supersede_each(sink, current_keys, item["item_id"], conflict.supersedes)
 
     unresolved = [
         issue
@@ -1966,9 +1919,7 @@ def _rework_items(
     catalog = sink.read_artifact(state["project_id"], "persona_catalog")
     if catalog is None:
         return items
-    personas = {
-        entry["key"]: str(entry["item_id"]) for entry in sink.read_items(catalog["artifact_id"])
-    }
+    personas = {entry["key"]: str(entry["item_id"]) for entry in live_items(sink, catalog)}
     involved = dict.fromkeys(
         key
         for issue in open_issues
@@ -1999,7 +1950,7 @@ def rework_elicitation_node(
     if analysis is not None:
         open_issues = [
             dict(entry)
-            for entry in sink.read_items(analysis["artifact_id"])
+            for entry in live_items(sink, analysis)
             if str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
         ]
 
@@ -2034,7 +1985,7 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
         lawful = [
             ref
             for ref in spec_draft.derived_from
-            if known.get(_key_of(ref), {}).get("kind") == "analyzed_requirement"  # noqa: PLR2004 - older than the rule
+            if _kind_of(known, ref) == "analyzed_requirement"  # noqa: PLR2004 - older than the rule
         ]
         dropped = [_key_of(ref) for ref in spec_draft.derived_from if ref not in lawful]
         if dropped:
@@ -2045,59 +1996,6 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
                 kept=lawful,
             )
             spec_draft.derived_from = lawful
-
-
-def _title_of(item: Mapping[str, Any]) -> str:
-    """The title of an item as a value to compare: case and spacing do not make another item."""
-    content = item.get("content")
-    title = content.get("title") if isinstance(content, Mapping) else None
-    return " ".join(str(title or "").split()).casefold()
-
-
-def write_or_update(  # noqa: PLR0913 - the sink, the artifact, the kind, the words and the ref
-    sink: ArtifactSink,
-    artifact_id: str,
-    kind: str,
-    content: dict[str, Any],
-    *,
-    ref: str,
-    current: Mapping[str, Any],
-    supersedes: Sequence[str] = (),
-) -> dict[str, Any]:
-    """The item a draft stands for: the one it names in the artifact, or a new one.
-
-    A ref that is the key of an item already there is a change to that item, and so is a draft
-    that carries the title of one, unless it says it replaces that item: writing either as a new
-    row is how one requirement ends up in the document twice, saying two things.
-    """
-    entry = current.get(ref)
-    if not isinstance(entry, Mapping) or str(entry.get("kind")) != kind:
-        wanted = " ".join(str(content.get("title") or "").split()).casefold()
-        entry = next(
-            (
-                item
-                for item in current.values()
-                if isinstance(item, Mapping)
-                and str(item.get("kind")) == kind
-                and _title_of(item) == wanted
-                and str(item.get("key")) not in supersedes
-            ),
-            None,
-        )
-    if not isinstance(entry, Mapping):
-        return dict(sink.add_item(artifact_id, kind, content, ref=ref))
-    try:
-        return dict(
-            sink.update_item_content(
-                str(entry["item_id"]),
-                content,
-                reason="rework",
-                by_user=False,
-                expected_version=int(entry["version"]),
-            )
-        )
-    except StaleItemError as exc:
-        raise RunLimitError(ErrorCode.ITEM_CONFLICT, str(exc)) from exc
 
 
 def _close_resolved(
@@ -2129,13 +2027,8 @@ def _close_resolved(
         try:
             sink.update_item_content(
                 str(entry["item_id"]),
-                {
-                    **entry["content"],
-                    "status": "resolved",
-                    "resolution": str(resolution.resolution),
-                },
+                {"status": "resolved", "resolution": str(resolution.resolution)},
                 reason="generated",
-                by_user=False,
                 expected_version=int(entry["version"]),
             )
         except StaleItemError:
@@ -2164,7 +2057,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     analysis_items: list[ItemRecord] = []
     analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
     if analysis_record is not None:
-        analysis_items = sink.read_items(analysis_record["artifact_id"])
+        analysis_items = live_items(sink, analysis_record)
     for entry in analysis_items:
         known[entry["key"]] = {
             "item_id": entry["item_id"],
@@ -2175,9 +2068,6 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
 
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
     current_items = live_items(sink, spec_record)
-    current_keys: dict[str, dict[str, Any]] = {
-        str(entry["key"]): dict(entry) for entry in current_items
-    }
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     # Only verified analysis flows back into the law the way analyst.v1 demands.
@@ -2344,31 +2234,24 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         )
         artifact_id = str(created["artifact_id"])
 
-    written: list[dict[str, Any]] = []
-    placeholder: dict[str, dict[str, Any]] = {}
+    written: list[ItemRef] = []
+    drafts = DraftWriter(sink, artifact_id, current_items, known)
     for spec_draft in draft.requirements:
         content = spec_draft.model_dump(
             mode="json",
             exclude={"ref", "supersedes", "derived_from", "depends_on"},
         )
-        item = write_or_update(
-            sink,
-            artifact_id,
-            "spec_requirement",
+        item = drafts.write(
+            ItemKind("spec_requirement"),
             content,
             ref=str(spec_draft.ref),
-            current=current_keys,
             supersedes=spec_draft.supersedes,
         )
-        known[str(spec_draft.ref)] = item
-        known[str(item["key"])] = item
-        placeholder[spec_draft.ref] = item
         written.append(item)
         _link_each(sink, str(item["item_id"]), "derived_from", known, spec_draft.derived_from)
-        _supersede_each(sink, current_keys, str(item["item_id"]), spec_draft.supersedes)
     # depends_on links need every ref → key mapping: attach them after all writes.
     for spec_draft, item in zip(draft.requirements, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", placeholder, spec_draft.depends_on)
+        _link_each(sink, str(item["item_id"]), "depends_on", known, spec_draft.depends_on)
 
     _close_resolved(sink, analysis_items, draft.resolutions)
     _tell_user(context, draft)
@@ -2388,16 +2271,11 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     run_config = run_config_of(state)
     sink = context.artifact_sink
     spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
-    spec_items: list[ItemRecord] = []
-    if spec_record is not None:
-        spec_items = sink.read_items(spec_record["artifact_id"])
+    spec_items = live_items(sink, spec_record)
     spec_lines = prompt_views(spec_items) if spec_items else "(none)"
 
     backlog_record = sink.read_artifact(state["project_id"], "product_backlog")
     current_items = live_items(sink, backlog_record)
-    current_keys: dict[str, dict[str, Any]] = {
-        str(entry["key"]): dict(entry) for entry in current_items
-    }
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     draft: BacklogOutput = _invoke(
@@ -2453,14 +2331,16 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         )
         artifact_id = str(created["artifact_id"])
 
-    written: list[dict[str, Any]] = []
-    placeholder: dict[str, dict[str, Any]] = {}
+    written: list[ItemRef] = []
+    drafts = DraftWriter(sink, artifact_id, current_items, known)
     for draft_item in draft.items:
         content = draft_item.model_dump(
             mode="json",
             exclude={"ref", "supersedes", "derived_from", "depends_on"},
         )
-        existing = current_keys.get(str(draft_item.ref))
+        existing = drafts.written_again(
+            ItemKind("backlog_item"), str(draft_item.ref), draft_item.title, draft_item.supersedes
+        )
         # A story already in flight keeps the state it reached: a rework changes its words, not
         # how far the team has got with it.
         content["delivery_status"] = (
@@ -2468,23 +2348,16 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             if existing is not None
             else "todo"
         )
-        item = write_or_update(
-            sink,
-            artifact_id,
-            "backlog_item",
+        item = drafts.write(
+            ItemKind("backlog_item"),
             content,
             ref=str(draft_item.ref),
-            current=current_keys,
             supersedes=draft_item.supersedes,
         )
-        known[str(draft_item.ref)] = item
-        known[str(item["key"])] = item
-        placeholder[draft_item.ref] = item
         written.append(item)
         _link_each(sink, str(item["item_id"]), "derived_from", known, draft_item.derived_from)
-        _supersede_each(sink, current_keys, str(item["item_id"]), draft_item.supersedes)
     for draft_item, item in zip(draft.items, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", placeholder, draft_item.depends_on)
+        _link_each(sink, str(item["item_id"]), "depends_on", known, draft_item.depends_on)
 
     _tell_user(context, draft)
     return {"product_backlog": written, "current_stage": "backlog"}
@@ -2554,7 +2427,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     analysis_items: list[ItemRecord] = []
     analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
     if analysis_record is not None:
-        analysis_items = sink.read_items(analysis_record["artifact_id"])
+        analysis_items = live_items(sink, analysis_record)
     open_issues = [
         entry
         for entry in analysis_items

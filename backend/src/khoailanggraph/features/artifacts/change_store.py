@@ -8,20 +8,24 @@ from __future__ import annotations
 from functools import singledispatchmethod
 from typing import TYPE_CHECKING
 
-from sqlalchemy import func, select, update
+from sqlalchemy import select, update
 
 from khoailanggraph.agents.requirements_engineering import definition_rules
-from khoailanggraph.domain.change_set import (
+from khoailanggraph.domain.change_set import ChangeSet
+from khoailanggraph.domain.changes import (
     ArtifactApproved,
     ArtifactChanged,
     ArtifactCreated,
-    ChangeSet,
     ItemAdded,
     ItemChanged,
+    ItemMoved,
     ItemSuperseded,
     LinkAdded,
 )
+from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import StaleItemError
+from khoailanggraph.domain.keys import SchemaItemKeys
+from khoailanggraph.domain.rules import value_references
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup, SqlKeyNumbers
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
@@ -34,12 +38,13 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
-from khoailanggraph.platform.numbering import next_number
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.change_set import Change
+    from khoailanggraph.domain.changes import Change
     from khoailanggraph.features.artifacts.service import RunJournal
     from khoailanggraph.platform.origin import Origin
 
@@ -50,14 +55,20 @@ REVIEWED = "reviewed"
 
 def change_set_of(session: Session) -> ChangeSet:
     """An empty change set over the entries that the session reads."""
-    return ChangeSet(
-        SqlEntryLookup(session), definition_rules(), SqlKeyNumbers(session), lambda: str(new_id())
-    )
+    keys = SchemaItemKeys(SqlKeyNumbers(session))
+    return ChangeSet(SqlEntryLookup(session), definition_rules(), keys, lambda: str(new_id()))
+
+
+def offered_values(session: Session, item: ArtifactItemRow) -> dict[str, list[str]]:
+    """The values that the project offers to the fields of an item, by where they come from."""
+    references = value_references(ItemKind(item.kind))
+    return change_set_of(session).entries.offered_values(str(item.project_id), references)
 
 
 def save_changes(changes: ChangeSet, journal: RunJournal) -> None:
     """Write the changes in their order, and empty the change set."""
     saver = _Saver(journal)
+    saver.check_versions(changes.changes)
     for change in changes.changes:
         saver.save(change)
     changes.clear()
@@ -69,6 +80,23 @@ class _Saver:
     def __init__(self, journal: RunJournal) -> None:
         self._journal = journal
         self._session: Session = journal.session
+
+    def check_versions(self, changes: Sequence[Change]) -> None:
+        """Hold every item that a change expects at a version, and check that it is still there,
+        before anything is written: a change of this set may give it its next version first. An
+        item that is not saved yet is new in this set."""
+        expected = {
+            change.item_id: change.expected_version
+            for change in changes
+            if isinstance(change, ItemChanged | ItemMoved | ItemSuperseded)
+            and change.expected_version is not None
+        }
+        for item_id, version in expected.items():
+            row = self._session.get(
+                ArtifactItemRow, UUID(item_id), populate_existing=True, with_for_update=True
+            )
+            if row is not None and row.version != version:
+                raise StaleItemError(row.key, row.version, version)
 
     @singledispatchmethod
     def save(self, change: Change) -> None:  # noqa: PLR6301 - the kinds of change need `self`
@@ -127,20 +155,9 @@ class _Saver:
             ArtifactItemRow.deleted_at.is_(None),
         )
         for item in self._session.scalars(drafts):
-            before = item.version
             item.review_status = ReviewStatus.APPROVED
             self._write_item(item, REVIEWED, by)
-            # The content did not change: a link that was up to date follows the new version.
-            self._session.execute(
-                update(TraceLinkRow)
-                .where(
-                    TraceLinkRow.target_item_id == item.id,
-                    TraceLinkRow.target_version == before,
-                    TraceLinkRow.deleted_at.is_(None),
-                )
-                .values(target_version=item.version)
-                .execution_options(synchronize_session=False)
-            )
+            self._links_follow(item)
         if row.review_status == ReviewStatus.DRAFT:
             row.review_status = ReviewStatus.APPROVED
         bump_artifact(self._session, row, REVIEWED, by)
@@ -157,7 +174,7 @@ class _Saver:
             kind=new.kind,
             key=new.key,
             parent_item_id=None if new.parent_id is None else UUID(new.parent_id),
-            position=self._next_position(new.artifact_id, new.parent_id),
+            position=new.position,
             content_json=json_bytes(new.content),
         )
         origins.write(row, "created", by)
@@ -173,10 +190,25 @@ class _Saver:
     @save.register
     def _(self, change: ItemChanged) -> None:
         row = self._item(change.item_id)
-        if change.expected_version not in {None, row.version}:
-            raise StaleItemError(row.key, row.version, int(change.expected_version or 0))
         row.content_json = json_bytes({**read_object(row.content_json), **change.content})
-        self._rewrite(row, change.reason, self._journal.origin(by_user=change.by_user))
+        self._rewrite(row, change.reason, self._journal.origin())
+        self._links_follow(row)
+
+    @save.register
+    def _(self, change: ItemMoved) -> None:
+        by = self._journal.origin()
+        moved = self._item(change.item_id)
+        artifact = self._artifact(str(moved.artifact_id))
+        rows = [self._item(place.item_id) for place in change.placements]
+        for row, place in zip(rows, change.placements, strict=True):
+            row.parent_item_id = None if place.parent_id is None else UUID(place.parent_id)
+            row.position = place.position
+            self._write_item(row, change.reason, by)
+            self._links_follow(row)
+        bump_artifact(self._session, artifact, change.reason, by)
+        self._journal.wrote_artifact(artifact.id)
+        for row in rows:
+            self._tell(artifact, "item_updated", item=row)
 
     @save.register
     def _(self, change: ItemSuperseded) -> None:
@@ -221,18 +253,24 @@ class _Saver:
         return self._session.get_one(ArtifactRow, UUID(artifact_id))
 
     def _item(self, item_id: str) -> ArtifactItemRow:
-        return self._session.get_one(ArtifactItemRow, UUID(item_id))
+        """The item as it is saved now, kept from others until the transaction ends."""
+        self._session.flush()
+        return self._session.get_one(
+            ArtifactItemRow, UUID(item_id), populate_existing=True, with_for_update=True
+        )
 
-    def _next_position(self, artifact_id: str, parent_id: str | None) -> int:
-        """The position after the last item under the same parent, from 1."""
-        return next_number(
-            self._session,
-            select(func.max(ArtifactItemRow.position)).where(
-                ArtifactItemRow.artifact_id == UUID(artifact_id),
-                ArtifactItemRow.parent_item_id.is_(None)
-                if parent_id is None
-                else ArtifactItemRow.parent_item_id == UUID(parent_id),
-            ),
+    def _links_follow(self, item: ArtifactItemRow) -> None:
+        """The words of the item did not change with its last version: a link that was up to date
+        with the version before is up to date with this one."""
+        self._session.execute(
+            update(TraceLinkRow)
+            .where(
+                TraceLinkRow.target_item_id == item.id,
+                TraceLinkRow.target_version == item.version - 1,
+                TraceLinkRow.deleted_at.is_(None),
+            )
+            .values(target_version=item.version)
+            .execution_options(synchronize_session=False)
         )
 
     def _write_item(self, row: ArtifactItemRow, reason: str, by: Origin) -> None:
@@ -273,4 +311,4 @@ class _Saver:
         )
 
 
-__all__ = ["change_set_of", "save_changes"]
+__all__ = ["change_set_of", "offered_values", "save_changes"]

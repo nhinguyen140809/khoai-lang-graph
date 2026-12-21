@@ -44,6 +44,8 @@ class ItemEntry:
     key: str
     content: Mapping[str, object]
     parent_id: str | None = None
+    # Its place among the items with the same parent, from 1.
+    position: int = 1
     version: int = 1
     review_status: ReviewStatus = ReviewStatus.DRAFT
 
@@ -94,10 +96,3 @@ class EntryLookup(Protocol):
 
     def links_of_type(self, project_id: str, link_type: LinkType) -> Sequence[LinkEntry]:
         """All links of a type in a project."""
-
-
-class KeyNumbers(Protocol):
-    """Gives the running numbers of the item keys."""
-
-    def next_number(self, project_id: str, prefix: str) -> int:
-        """The next number of a prefix in a project; a number is given once."""

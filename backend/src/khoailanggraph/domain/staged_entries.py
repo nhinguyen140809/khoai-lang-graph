@@ -7,16 +7,12 @@ from typing import TYPE_CHECKING
 from khoailanggraph.domain.entries import ArtifactEntry, ArtifactKind, ItemEntry, LinkEntry
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Iterable, Sequence
 
     from khoailanggraph.domain.entries import EntryLookup, LinkType
 
-ELICITATION_PLAN = ArtifactKind("elicitation_plan")
-# The fields of the plan whose values other entries take, by the reference their schemas use.
-PLAN_REFERENCES = {
-    "elicitation_plan.topics": "topics",
-    "elicitation_plan.stakeholder_types": "stakeholder_types",
-}
+
+type Snapshot = tuple[dict[str, ArtifactEntry], dict[str, ItemEntry], list[LinkEntry]]
 
 
 class StagedEntryLookup:  # noqa: PLR0904 - the interface, and a way to keep each entry
@@ -34,6 +30,14 @@ class StagedEntryLookup:  # noqa: PLR0904 - the interface, and a way to keep eac
         self._artifacts.clear()
         self._items.clear()
         self._links.clear()
+
+    def snapshot(self) -> Snapshot:
+        """The new and the changed entries as they are now."""
+        return dict(self._artifacts), dict(self._items), list(self._links)
+
+    def go_back_to(self, snapshot: Snapshot) -> None:
+        """Forget what was put since the snapshot."""
+        self._artifacts, self._items, self._links = snapshot
 
     # - artifacts -
     def put_artifact(self, artifact: ArtifactEntry) -> ArtifactEntry:
@@ -63,12 +67,14 @@ class StagedEntryLookup:  # noqa: PLR0904 - the interface, and a way to keep eac
                 return staged
         return None if saved is None else self._artifacts.get(saved.id, saved)
 
-    def plan_values(self, project_id: str) -> dict[str, list[str]]:
-        """The values that the elicitation plan offers to other entries, by reference."""
-        plan = self.newest_artifact(project_id, ELICITATION_PLAN)
+    def offered_values(self, project_id: str, references: Iterable[str]) -> dict[str, list[str]]:
+        """The values that artifacts offer to other entries, by reference. A reference is the kind
+        of the artifact and the name of the field that lists them, such as `plan.topics`."""
         offered: dict[str, list[str]] = {}
-        for reference, name in PLAN_REFERENCES.items():
-            values = None if plan is None else plan.content.get(name)
+        for reference in references:
+            kind, _, field = reference.partition(".")
+            artifact = self.newest_artifact(project_id, ArtifactKind(kind))
+            values = None if artifact is None else artifact.content.get(field)
             offered[reference] = (
                 [str(value) for value in values] if isinstance(values, list) else []
             )
@@ -88,16 +94,25 @@ class StagedEntryLookup:  # noqa: PLR0904 - the interface, and a way to keep eac
             raise KeyError(msg)
         return found
 
+    def saved_item(self, item_id: str) -> ItemEntry | None:
+        """An item as it was saved, before the changes; None for a new one."""
+        return self._saved.item(item_id)
+
     def find_item(self, item_id: str) -> ItemEntry | None:
         """An item by its id, or None when it does not exist or was deleted."""
         return self._items.get(item_id) or self._saved.item(item_id)
 
     def items_of(self, artifact_id: str) -> list[ItemEntry]:
-        """The items of an artifact, the new ones last."""
+        """The items of an artifact, in the order of their positions."""
         saved = self._saved.items_of(artifact_id)
-        return [self._items.get(item.id, item) for item in saved] + self._new_items(
-            artifact_id, saved
+        items = [self._items.get(item.id, item) for item in saved]
+        return sorted(
+            items + self._new_items(artifact_id, saved), key=lambda item: (item.position, item.key)
         )
+
+    def items_under(self, artifact_id: str, parent_id: str | None) -> list[ItemEntry]:
+        """The items of an artifact with the same parent, or without one, in their order."""
+        return [item for item in self.items_of(artifact_id) if item.parent_id == parent_id]
 
     def item_count(self, artifact_id: str) -> int:
         """How many items the artifact ever had, the deleted ones included."""

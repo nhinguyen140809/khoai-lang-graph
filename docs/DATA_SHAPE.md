@@ -766,7 +766,7 @@ The two levels correspond to the specification and the specification object of t
 | `draft` | Produced by an agent, not yet reviewed at a checkpoint |
 | `approved` | Accepted at a checkpoint |
 | `rejected` | Rejected at a checkpoint; kept for history |
-| `superseded` | Replaced by another one after rework |
+| `superseded` | No longer part of the results: replaced by another one after rework, or dropped by an agent without a replacement |
 
 Rules between the two levels:
 
@@ -774,10 +774,13 @@ Rules between the two levels:
 - **Artifact version.** The revision of an artifact stores the list of its items with the version of each, so any earlier state of the whole artifact can be shown again.
 - **Review applies to the artifact.** A checkpoint asks the user to review an artifact. When the chosen option approves, the artifact and every item that is still `draft` get `review_status` `approved`, each as a new version with `change_reason` `reviewed`. An item can also be rejected on its own.
 - **Rework keeps the artifact and replaces items.** A rework round works inside the existing artifact; it does not create a second artifact of the same kind. An agent that changes what an item says, in a rework round, does not edit the item: it creates a new item, with a new key and a `supersedes` link to the old one, and the old item becomes `superseded`. A split creates several new items and a merge one, each linked with `supersedes` to every item it replaces. The old items stay, with their links, so the history of the requirement can be followed. The lifecycle fields below are the exception.
+- **A new item stands where the old one stood.** An item that replaces another takes its parent and its position, so the order of the document stays. The items inside the old one, such as the stories of an epic, move into the new one.
+- **An agent may drop an item without a replacement**, such as a persona that the user no longer wants. The item becomes `superseded` and no `supersedes` link points at it. An item that still holds items that are not superseded cannot be dropped.
+- **A superseded item is history.** It takes no change, no move and no item inside it, and no new link, except as the target of another `supersedes` link when it is split.
 - **The user does not edit items.** The results change only through the inputs of the user, see [changes come from inputs of the user](#changes-come-from-inputs-of-the-user).
 - **Trace links connect items only.** An artifact is never the source or the target of a trace link.
 
-Lifecycle fields record what happened to an item, not what it says, so an agent updates them in place, as a new version of the same item. In version 1 they are:
+Lifecycle fields record what happened to an item, not what it says, so an agent updates them in place, as a new version of the same item. The content schema marks them with `x-lifecycle`. In version 1 they are:
 
 | Item kind | Lifecycle fields |
 |---|---|
@@ -788,6 +791,7 @@ Lifecycle fields record what happened to an item, not what it says, so an agent 
 | `validation_issue` | `status` |
 | `backlog_item` | `delivery_status` |
 | `persona` | `interview_status`, set by the system |
+| `interview_message` | `covers`, the topics that an answer is judged to cover |
 | `spec_requirement` | `priority` |
 | `backlog_item` | `priority` |
 
@@ -806,6 +810,8 @@ A stored version is never overwritten. Which of the two a change becomes depends
 | Change | Becomes | Made by |
 |---|---|---|
 | What the item says: any field of `content` that is not a lifecycle field | A new item with a new key, a `supersedes` link to the old item, and the old item `superseded` in the same transaction. A split writes several new items and a merge one, each superseding every item it replaces | An agent, in a step |
+| An item that an agent drops without a replacement | A new version of the same item, same key, `superseded` | An agent, in a step |
+| The place of an item: its parent or its position | A new version of the same item, same key; an item whose position changes with it gets one as well | An agent, in a step |
 | A lifecycle field, `review_status` included | A new version of the same item, same key | An agent, or the system when a review approves or rejects |
 | A restore | A new version of the same item with the content of the earlier version; the links the item had at that version come back with it | The user, while no step runs |
 | A deletion | A new version of the same item, marked deleted; the item leaves the lists and keeps its history | The user after confirming; never an agent |
@@ -813,7 +819,7 @@ A stored version is never overwritten. Which of the two a change becomes depends
 
 The reason for the split: trace links, quotes and comments are about the words of an item. A `derived_from` link quotes the words that it uses, and a comment quotes a passage. When the words change, a new item keeps the old statement whole, with its own links and quotes, and the chain from the backlog back to the interviews can still be followed through `supersedes`. A lifecycle field records what happened to the item and leaves its words alone, so its links and quotes stay true and a new version is enough.
 
-`position` and `parent_item_id` say where an item stands in its artifact, not what it says. When a step moves an item, the item gets a new version with the same key.
+`position` and `parent_item_id` say where an item stands in its artifact, not what it says. When a step moves an item, the item gets a new version with the same key, and everything inside it moves with it.
 
 ### Sections and nesting
 
@@ -837,10 +843,10 @@ Section content:
 
 Rules:
 
-- **Where sections are allowed.** In every artifact kind that has items, except `interview_transcript`, whose messages stay one ordered list.
+- **Where sections are allowed.** In every artifact kind whose `item_kinds` in the workflow definition list `section`. An `interview_transcript` does not: its messages stay one ordered list.
 - **Parent.** An item's parent is a section of the same artifact, or, for a user story, an epic. An item without a parent sits at the top level of the artifact.
 - **Order.** `position` orders items that share a parent. The outline number, such as 3.2.1, is derived from the positions along the path and is not stored.
-- **Depth.** At most 4 levels of sections.
+- **Depth.** At most 4 levels of sections. Only sections count: an item inside a section of the fourth level is allowed, a section there is not.
 - **Not traced.** A section is never the source or the target of a trace link; links connect the items inside sections. A section has a key (`SEC-001`) only so that an agent can say which section an item belongs to.
 - **Agents create sections.** An agent that groups its items, such as the requirement engineer, returns the sections and, for each item, the section it belongs to: by key for an existing section, or by `ref` for one created in the same response, see [Prompts: output models](architecture/prompts.md#6-output-models).
 
@@ -1256,17 +1262,18 @@ The storage does not enforce the meaning of content or links, so the backend che
 | Plan values | A content field marked `x-value-from` takes only values found in the named field of the current artifact of the project, for example the `stakeholder_type` of a persona among the `stakeholder_types` of the elicitation plan, and every element when the field is a list. Null is accepted when the field allows it; before the project has that artifact, only null is. Checked when the content is written: a later change of the plan does not change stored items |
 | Key | Unique in the project; prefix matches the kind |
 | Item in artifact | The item's kind is an item kind of its artifact's kind, as listed in [two levels](#two-levels-artifact-and-item), and both are in the same project |
-| Parent item | The parent is in the same artifact, and is a section, or an epic when the item is a user story |
-| Tree | Following `parent_item_id` never returns to the item, and passes through at most 4 sections |
-| Section placement | A section is not created in an `interview_transcript` |
-| Subject item | `subject_item_id` is set only on an interview transcript, and points at a persona |
-| One artifact | Creating a second artifact of a kind that allows one per project is rejected |
+| Parent item | The parent is in the same artifact, is not superseded, and is a section, or an item that `x-parent-by` of the content schema allows: an epic when the item is a user story |
+| Tree | Following `parent_item_id` never returns to the item, and passes through at most 4 sections, the item itself included. Checked when an item is added and when it moves |
+| Subject item | `subject_item_id` is set exactly when the artifact kind names a `subject_item_kind`, and points at an item of that kind in the same project that is not superseded: a persona for an interview transcript |
+| One artifact | Creating a second artifact of a kind that allows one per project is rejected, and so is a second one about the same item for a kind that allows one per subject |
 | Link endpoints | Source and target are items that exist, are not deleted, are not sections, and are in the same project as the link |
 | Link type | The pair of source kind and target kind is a row of the link types table for that `link_type` |
 | No self link | Source and target differ |
 | No cycle | Following `derived_from`, `depends_on` or `supersedes` links from an item never returns to it |
 | No duplicate | At most one current link per source, target and `link_type`; removed links do not count |
-| Supersedes | Creating a `supersedes` link sets the `review_status` of its target to `superseded`, in the same transaction. An agent changes only the lifecycle fields of an existing item; any other change in a rework round is a new item that supersedes it |
+| Supersedes | Creating a `supersedes` link sets the `review_status` of its target to `superseded`, in the same transaction, and moves the items inside the target into the source. An agent changes only the lifecycle fields of an existing item; any other change in a rework round is a new item that supersedes it |
+| Current item | A superseded item takes no change, no move, no item inside it and no new link, except as the target of `supersedes` |
+| Holds items | An item that holds items that are not superseded is not dropped without a replacement |
 | Vocabulary | Every name stored as a string (agent role, stage, node, artifact kind, item kind, link type, option, directive kind, item role, export template, value of a value list in content) exists in the workflow definition version in use |
 | Interrupt | At least one option or one question; exactly one default option; question keys unique; the choices and defaults of every question follow the rules of [Interrupt](#interrupt-mvp) |
 | Decision | The option is one of the interrupt's options; feedback is present when required; every answer has the key of a question and matches its type, its choice keys are keys of choices of that question and their number is within `min_selected` and `max_selected`, and text is present when a chosen choice requires it; every required question is answered; edited items belong to the artifacts under review, and only when the interrupt allows edits |
@@ -1274,11 +1281,12 @@ The storage does not enforce the meaning of content or links, so the backend che
 
 ### Where the checks run
 
-The checks are split over three layers of the backend.
+The checks are split over four layers of the backend.
 
 | Layer | Location | Responsibility |
 |---|---|---|
 | Check logic | `domain/`: content models, `rules.py`, `links.py`, `keys.py` | Pure functions. Each takes the data it needs as arguments and returns the violations found. No database access |
+| Changes of a step | `domain/`: `change_set.py`, `entry_rules.py` | `ChangeSet` holds the changes in memory. `EntryRules` reads what a check needs from the entries, with the changes so far on top, and puts together the checks of each kind of change. A change that breaks a rule is left out whole |
 | Orchestration | The service of the artifacts feature | Reads the data a check needs, calls the check, then writes. All of it runs in one transaction, which locks the rows being checked |
 | Last guard | Database constraints, see [the database diagram](architecture/database.dbml) | Foreign keys and unique indexes. They catch what two requests running at the same time could slip past the checks |
 
@@ -1288,11 +1296,10 @@ The workflow writes artifacts and items through the same service, by way of an i
 |---|---|---|---|
 | Content | Content model of the kind and schema version | The value lists of the workflow definition version in use | None |
 | Plan values | `rules.py` | The current content of the artifact that `x-value-from` names, such as the elicitation plan of the project | None |
-| Key | Key format, in `keys.py` | Next number from the project key counter | Unique key per project |
+| Key | `keys.py`, which reads from the content schema how a kind is numbered; the format of a numbered key is in `shared/numbered_keys.py` | Next number from the project key counter | Unique key per project |
 | Item in artifact | `rules.py` | Kind of the artifact | None |
 | Parent item | `rules.py` | The parent item | Foreign key to the parent |
 | Tree | `rules.py` | Ancestors of the new parent | None |
-| Section placement | `rules.py` | Kind of the artifact | None |
 | Subject item | `rules.py` | The subject item | Foreign key to the subject |
 | One artifact | `rules.py` | Number of artifacts of that kind in the project | None |
 | Link endpoints | `rules.py` | The source item and the target item | Foreign keys to both items |
@@ -1306,7 +1313,7 @@ The workflow writes artifacts and items through the same service, by way of an i
 | Decision | `rules.py` | The interrupt, with its options, questions and artifacts under review | Foreign key to the interrupt; one decision per interrupt |
 | Directive | `rules.py` | The workflow definition version in use | Foreign keys to the issuing step or decision, and to the items |
 
-The allowed kinds, pairs and names are data of the workflow definition, not constants of `domain/`. The service passes the part of the definition version in use that a check needs: the artifact kinds and their item kinds for Item in artifact, Section placement, Subject item and One artifact; the link types and their pairs for Link type and No cycle; the value lists for Content; every list of names for Vocabulary; the directive kinds for Directive.
+The allowed kinds, pairs and names are data of the workflow definition, not constants of `domain/`. The service passes the part of the definition version in use that a check needs: the artifact kinds and their item kinds for Item in artifact, Subject item and One artifact; the link types and their pairs for Link type and No cycle; the value lists for Content; every list of names for Vocabulary; the directive kinds for Directive.
 
 ### Main chain
 
@@ -1358,7 +1365,7 @@ flowchart RL
 When an item changes, every item reachable through forward links may be out of date.
 Each link stores the version of the target it was created against (`target_version`). A link whose `target_version` is lower than the target's current `version` marks its source as needing review. A link whose target is `superseded` marks its source the same way: it must be derived again from the item that replaces the target.
 
-Approving an item at a review writes a new version with the same content. A link that was up to date with the item before the approval follows it to the new version, so a review does not mark anything as out of date; a link that was already behind stays behind.
+Approving an item at a review, moving it and changing its lifecycle fields write a new version with the same words. A link that was up to date with the item before such a change follows it to the new version, so none of them marks anything as out of date; a link that was already behind stays behind.
 
 ## 9. Mapping to the agent workflow
 

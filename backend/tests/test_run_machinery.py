@@ -14,11 +14,13 @@ from sqlalchemy import select
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts import RunJournal, change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.recovery import recover_runs
 from khoailanggraph.platform.db import make_sync_session_factory
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import read_object
 from support.api_runs import API, app, client, open_thread, pending_interrupt, send_task
 
@@ -34,10 +36,14 @@ class _Crash(BaseException):
     """The process dying in the middle of a step: nothing of the walk catches it."""
 
 
+def _items(session: Session, kind: str) -> list[ArtifactItemRow]:
+    """The rows of the items of a kind, the deleted ones included."""
+    of_kind = select(ArtifactItemRow).where(ArtifactItemRow.kind == kind)
+    return list(session.scalars(of_kind.order_by(ArtifactItemRow.key)))
+
+
 def _raw_requirements(session: Session) -> list[ArtifactItemRow]:
-    """The rows of the raw requirements, the deleted ones included."""
-    kind = ArtifactItemRow.kind == "raw_requirement"
-    return list(session.scalars(select(ArtifactItemRow).where(kind)))
+    return _items(session, "raw_requirement")
 
 
 async def test_a_step_that_fails_midway_leaves_none_of_its_writes(
@@ -47,7 +53,7 @@ async def test_a_step_that_fails_midway_leaves_none_of_its_writes(
     the client is told of none."""
     thread_id = await open_thread(client)
 
-    with patch.object(nodes, "_supersede_each", side_effect=RuntimeError("no more")):
+    with patch.object(nodes, "_link_each", side_effect=RuntimeError("no more")):
         run = (await send_task(client, thread_id, []))["run"]
 
     assert run["status"] == "failed"
@@ -73,7 +79,7 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
         raise _Crash
 
     crashed = False
-    with patch.object(nodes, "_supersede_each", crash):
+    with patch.object(nodes, "_link_each", crash):
         try:
             await send_task(client, thread_id, [])
         except BaseException as exc:  # noqa: BLE001 - the crash is the point of the test
@@ -102,14 +108,13 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
     await send_task(client, thread_id, [])
 
     with make_sync_session_factory(app.state.sync_engine)() as session:
-        item = _raw_requirements(session)[0]
+        item = _items(session, "assumption")[0]
         words = item.content_json
         changes = change_set_of(session)
         changes.change_item(
             str(item.id),
-            {"title": "Of the step"},
+            {"validation_status": "confirmed"},
             reason="rework",
-            by_user=False,
             expected_version=item.version,
         )
         item.version += 1
@@ -120,6 +125,29 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
         assert item.content_json == words
 
 
+async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_version(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    """The first change gives the item its next version; the next one was read before it."""
+    thread_id = await open_thread(client)
+    await send_task(client, thread_id, [])
+
+    with make_sync_session_factory(app.state.sync_engine)() as session:
+        item = _items(session, "assumption")[0]
+        read = item.version
+        changes = change_set_of(session)
+        changes.change_item(
+            str(item.id), {"validation_status": "confirmed"}, reason="rework", expected_version=read
+        )
+        content = {**json.loads(item.content_json or b"{}"), "title": "Other words"}
+        changes.rewrite_item(str(item.id), content, reason="rework", expected_version=read)
+
+        save_changes(changes, RunJournal(session))
+
+        session.refresh(item)
+        assert item.review_status == ReviewStatus.SUPERSEDED
+
+
 async def test_a_saved_change_reads_as_it_did_before_the_save(
     client: AsyncClient, app: FastAPI
 ) -> None:
@@ -128,20 +156,31 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
     await send_task(client, thread_id, [])
 
     with make_sync_session_factory(app.state.sync_engine)() as session:
-        first, second = _raw_requirements(session)[:2]
+        first, second, third = _raw_requirements(session)[:3]
+        assumption = _items(session, "assumption")[0]
         analysis_id = str(first.artifact_id)
         changes = change_set_of(session)
         content = {**read_object(first.content_json), "title": "One more"}
-        added = changes.add_item(analysis_id, ItemKind("raw_requirement"), content)
-        changes.change_item(added.id, {"title": "Shorter"}, reason="rework", by_user=False)
+        section = changes.add_item(
+            analysis_id, ItemKind("section"), {"title": "Part", "introduction": None}
+        )
+        added = changes.add_item(analysis_id, ItemKind("raw_requirement"), content, section.id)
+        rewritten = changes.rewrite_item(
+            str(first.id), {**content, "title": "Shorter"}, reason="rework"
+        )
+        changes.add_link(LinkEntry(LinkType("supersedes"), added.id, str(first.id)))
         changes.add_link(LinkEntry(LinkType("supersedes"), added.id, str(second.id)))
-        changes.supersede_item(str(second.id))
+        changes.supersede_item(str(third.id))
+        changes.change_item(str(assumption.id), {"validation_status": "confirmed"}, reason="rework")
+        changes.move_item(str(assumption.id), section.id, 1, reason="rework")
+        changes.move_item(section.id, None, 1, reason="rework")
         changes.summarize_artifact(analysis_id, "Another summary.")
         changes.approve_artifact(analysis_id)
+        written = (added.id, rewritten.id)
         staged = (
             changes.entries.artifact(analysis_id),
             changes.entries.items_of(analysis_id),
-            changes.entries.links_from(added.id),
+            [set(changes.entries.links_from(item_id)) for item_id in written],
         )
 
         save_changes(changes, RunJournal(session))
@@ -150,8 +189,38 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
         assert staged == (
             saved.artifact(analysis_id),
             saved.items_of(analysis_id),
-            saved.links_from(added.id),
+            [set(saved.links_from(item_id)) for item_id in written],
         )
+
+
+async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(
+    client: AsyncClient, app: FastAPI
+) -> None:
+    """A move, an approval and a status give an item a new version and leave its words alone."""
+    thread_id = await open_thread(client)
+    await send_task(client, thread_id, [])
+
+    with make_sync_session_factory(app.state.sync_engine)() as session:
+        target, source = _items(session, "assumption")[0], _raw_requirements(session)[0]
+        link = TraceLinkRow(
+            id=new_id(),
+            project_id=target.project_id,
+            link_type="derived_from",
+            source_item_id=source.id,
+            target_item_id=target.id,
+            target_version=target.version,
+        )
+        session.add(link)
+        before = target.version
+        changes = change_set_of(session)
+        changes.change_item(str(target.id), {"validation_status": "confirmed"}, reason="rework")
+        changes.move_item(str(target.id), None, 1, reason="rework")
+
+        save_changes(changes, RunJournal(session))
+
+        session.refresh(link)
+        assert target.version == before + 2
+        assert link.target_version == target.version
 
 
 async def test_every_link_an_agent_writes_names_its_step(client: AsyncClient, app: FastAPI) -> None:
@@ -192,7 +261,6 @@ async def test_the_same_words_written_again_are_no_new_version(
             str(item.id),
             json.loads(item.content_json or b"{}"),
             reason="rework",
-            by_user=False,
             expected_version=item.version,
         )
 

@@ -43,7 +43,8 @@ class InMemoryEntryLookup:
         return self.items.get(item_id)
 
     def items_of(self, artifact_id: str) -> list[ItemEntry]:
-        return [item for item in self.items.values() if item.artifact_id == artifact_id]
+        items = [item for item in self.items.values() if item.artifact_id == artifact_id]
+        return sorted(items, key=lambda item: (item.position, item.key))
 
     def item_count(self, artifact_id: str) -> int:
         return len(self.items_of(artifact_id))
@@ -60,11 +61,11 @@ class InMemoryEntryLookup:
 
 
 class InMemoryKeyNumbers:
-    """The counters of the item keys, by project and prefix, from the last numbers given."""
+    """The counters of the item keys, by project and counter, from the last numbers given."""
 
     def __init__(self, last: Mapping[tuple[str, str], int] | None = None) -> None:
         self._last = Counter(last or {})
 
-    def next_number(self, project_id: str, prefix: str) -> int:
-        self._last[project_id, prefix] += 1
-        return self._last[project_id, prefix]
+    def next_number(self, project_id: str, counter: str) -> int:
+        self._last[project_id, counter] += 1
+        return self._last[project_id, counter]

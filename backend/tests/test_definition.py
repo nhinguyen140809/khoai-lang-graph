@@ -13,11 +13,19 @@ from jsonschema import Draft202012Validator
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain import registry
+from khoailanggraph.domain.entry_rules import PerProject
 
 
 @pytest.fixture
 def definition_schema() -> dict[str, Any]:
     return catalogs.definition_schema()
+
+
+def test_the_schema_and_the_rules_know_the_same_numbers_of_artifacts(
+    definition_schema: dict[str, Any],
+) -> None:
+    per_project = definition_schema["$defs"]["artifactKind"]["properties"]["per_project"]
+    assert per_project["enum"] == list(PerProject)
 
 
 def test_definition_validates_against_its_schema(definition_schema: dict[str, Any]) -> None:

@@ -65,7 +65,7 @@ class SqlEntryLookup:
                 ArtifactItemRow.artifact_id == UUID(artifact_id),
                 ArtifactItemRow.deleted_at.is_(None),
             )
-            .order_by(ArtifactItemRow.position)
+            .order_by(ArtifactItemRow.position, ArtifactItemRow.key)
         )
         return [_item_entry(row) for row in rows]
 
@@ -86,7 +86,9 @@ class SqlEntryLookup:
 
     def _links(self, *where: ColumnElement[bool]) -> list[LinkEntry]:
         rows = self._session.scalars(
-            select(TraceLinkRow).where(*where, TraceLinkRow.deleted_at.is_(None))
+            select(TraceLinkRow)
+            .where(*where, TraceLinkRow.deleted_at.is_(None))
+            .order_by(TraceLinkRow.id)
         )
         return [
             LinkEntry(
@@ -108,11 +110,11 @@ class SqlKeyNumbers:
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def next_number(self, project_id: str, prefix: str) -> int:
-        """The next number of a prefix in a project."""
-        row = self._session.get(ProjectKeyCounterRow, (UUID(project_id), prefix))
+    def next_number(self, project_id: str, counter: str) -> int:
+        """The next number of a counter of a project."""
+        row = self._session.get(ProjectKeyCounterRow, (UUID(project_id), counter))
         if row is None:
-            row = ProjectKeyCounterRow(project_id=UUID(project_id), prefix=prefix, last_number=0)
+            row = ProjectKeyCounterRow(project_id=UUID(project_id), prefix=counter, last_number=0)
             self._session.add(row)
         row.last_number += 1
         self._session.flush()
@@ -142,6 +144,7 @@ def _item_entry(row: ArtifactItemRow) -> ItemEntry:
         key=row.key,
         content=read_object(row.content_json),
         parent_id=None if row.parent_item_id is None else str(row.parent_item_id),
+        position=row.position,
         version=row.version,
         review_status=ReviewStatus(row.review_status),
     )

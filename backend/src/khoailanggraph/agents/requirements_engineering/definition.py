@@ -33,7 +33,7 @@ import json
 from importlib import resources
 from typing import Any
 
-from khoailanggraph.domain.change_set import DefinitionRules
+from khoailanggraph.domain.entry_rules import DefinitionRules
 
 _PACKAGE = "khoailanggraph.agents.requirements_engineering"
 _DEFINITION_FILE = "definition.v2.json"

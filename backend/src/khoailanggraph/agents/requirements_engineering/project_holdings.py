@@ -14,7 +14,9 @@ from khoailanggraph.agents.requirements_engineering.live_items import (
     of_kind,
     without_superseded,
 )
-from khoailanggraph.domain.keys import KEY_PREFIXES, keys_in
+from khoailanggraph.domain.entries import ItemKind
+from khoailanggraph.domain.keys import key_prefixes, keys_in
+from khoailanggraph.domain.links import SECTION_KIND
 from khoailanggraph.shared.text import shorten
 
 if TYPE_CHECKING:
@@ -29,7 +31,8 @@ StageKey = NewType("StageKey", str)
 TITLE_LENGTH = 120
 OPEN = "open"
 # The items of these kinds are in documents that the router does not read.
-UNREAD_PREFIXES = tuple(f"{KEY_PREFIXES[kind]}-" for kind in ("section", "validation_issue"))
+UNREAD_KINDS = (SECTION_KIND, ItemKind("validation_issue"))
+UNREAD_PREFIXES = tuple(f"{prefix}-" for kind in UNREAD_KINDS for prefix in key_prefixes(kind))
 INTERVIEW_WORDS = {
     "not_started": "not interviewed yet",
     "in_progress": "interview under way",

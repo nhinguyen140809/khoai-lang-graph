@@ -1,208 +1,351 @@
-"""The changes of a step before they are saved: what they show, and which ones are refused."""
+"""The changes of a step before they are saved: artifacts, and what an item says."""
 
 from __future__ import annotations
 
 from dataclasses import replace
-from itertools import count
+from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition_rules
-from khoailanggraph.domain.change_set import ChangeSet, ItemAdded, ItemChanged, LinkAdded
-from khoailanggraph.domain.entries import (
-    ArtifactEntry,
-    ArtifactKind,
-    ItemEntry,
-    ItemKind,
-    LinkEntry,
-    LinkType,
-)
-from khoailanggraph.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, ItemChanged
+from khoailanggraph.domain.entries import ArtifactKind, ItemKind
+from khoailanggraph.domain.errors import IntegrityError, RuleName, StaleItemError
 from khoailanggraph.domain.statuses import ReviewStatus
-from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
+from support.change_sets import (
+    ANALYSIS,
+    ASSUMPTION,
+    CATALOG,
+    MESSAGE,
+    OTHER_PROJECT,
+    PERSONA,
+    PLAN,
+    PROJECT,
+    RAW,
+    REPORT_CONTENT,
+    SECTION,
+    TRANSCRIPT,
+    TRANSCRIPT_CONTENT,
+    SavedProject,
+    assumption_content,
+    change_set_over,
+    message_content,
+    raw_content,
+    section_content,
+)
 
-PROJECT = "project-1"
-ANALYSIS = ArtifactKind("requirements_analysis")
-PLAN = ArtifactKind("elicitation_plan")
-RAW = ItemKind("raw_requirement")
-SUPERSEDES = LinkType("supersedes")
-
-
-def _content(title: str) -> dict[str, object]:
-    return {"title": title, "statement": f"The user wants the {title} thing.", "topic": None}
-
-
-def _raw(item_id: str, item_key: str, project_id: str = PROJECT) -> ItemEntry:
-    return ItemEntry(item_id, project_id, "analysis", RAW, item_key, _content(item_id))
-
-
-@pytest.fixture
-def saved() -> InMemoryEntryLookup:
-    """An analysis with two raw requirements, and a plan with one topic."""
-    entries = InMemoryEntryLookup()
-    for artifact in (
-        ArtifactEntry("analysis", PROJECT, ANALYSIS, "Analysis", content={}),
-        ArtifactEntry("plan", PROJECT, PLAN, "Plan", content={"topics": ["Matching"]}),
-    ):
-        entries.artifacts[artifact.id] = artifact
-    for item_id, item_key in (("first", "RAW-001"), ("second", "RAW-002")):
-        entries.items[item_id] = _raw(item_id, item_key)
-    return entries
+if TYPE_CHECKING:
+    from khoailanggraph.domain.change_set import ChangeSet
 
 
 @pytest.fixture
-def changes(saved: InMemoryEntryLookup) -> ChangeSet:
-    ids = count(1)
-    return ChangeSet(
-        saved,
-        definition_rules(),
-        InMemoryKeyNumbers({(PROJECT, "RAW"): 2}),
-        lambda: f"new-{next(ids)}",
+def saved() -> SavedProject:
+    """An analysis with two raw requirements and an assumption, and a persona."""
+    project = SavedProject()
+    project.add_raw("RAW-001")
+    project.add_raw("RAW-002")
+    project.add_item("ASM-001", ASSUMPTION, assumption_content("Payment"))
+    project.add_item("PER-001", PERSONA, {"name": "Lan"}, artifact_id=CATALOG)
+    return project
+
+
+@pytest.fixture
+def changes(saved: SavedProject) -> ChangeSet:
+    return change_set_over(saved)
+
+
+def _rules_of(refused: pytest.ExceptionInfo[IntegrityError]) -> set[RuleName]:
+    return {violation.rule for violation in refused.value.violations}
+
+
+# - artifacts -
+
+
+def test_a_new_artifact_is_read_before_it_is_saved(changes: ChangeSet) -> None:
+    created = changes.create_artifact(
+        PROJECT, TRANSCRIPT, title="Lan", content=TRANSCRIPT_CONTENT, subject_id="PER-001"
     )
 
-
-def test_a_new_item_is_read_with_the_saved_ones(changes: ChangeSet) -> None:
-    added = changes.add_item("analysis", RAW, _content("third"))
-
-    assert added.key == "RAW-003"
-    assert [item.key for item in changes.entries.items_of("analysis")] == [
-        "RAW-001",
-        "RAW-002",
-        "RAW-003",
-    ]
-    assert changes.entries.artifact("analysis").version == 2
-    assert changes.changes == (ItemAdded(added),)
-
-
-def test_a_changed_item_is_read_as_it_was_changed(changes: ChangeSet) -> None:
-    changed = changes.change_item(
-        "first", {"topic": "Matching"}, reason="rework", by_user=False, expected_version=1
-    )
-
-    assert changed.version == 2
-    assert changes.entries.item("first").content == {**_content("first"), "topic": "Matching"}
-
-
-def test_the_words_an_item_already_holds_are_no_change(changes: ChangeSet) -> None:
-    changes.change_item("first", _content("first"), reason="rework", by_user=False)
-
-    assert changes.changes == ()
-
-
-def test_a_change_of_an_older_version_is_refused(changes: ChangeSet) -> None:
-    changes.supersede_item("first")
-
-    with pytest.raises(StaleItemError):
-        changes.change_item(
-            "first", {"topic": "Matching"}, reason="rework", by_user=False, expected_version=1
-        )
-    assert not any(isinstance(change, ItemChanged) for change in changes.changes)
-
-
-def test_a_new_value_that_the_plan_does_not_have_is_refused(changes: ChangeSet) -> None:
-    with pytest.raises(IntegrityError):
-        changes.change_item("first", {"topic": "Payment"}, reason="rework", by_user=False)
-
-    changed = changes.change_item("first", {"topic": "Matching"}, reason="rework", by_user=False)
-
-    assert changed.content["topic"] == "Matching"
-
-
-def test_an_item_keeps_a_value_that_the_plan_had_before(
-    saved: InMemoryEntryLookup, changes: ChangeSet
-) -> None:
-    """An agent writes the whole content again: the fields it did not change are not refused."""
-    before = {**_content("first"), "topic": "Payment"}
-    saved.items["first"] = replace(saved.items["first"], content=before)
-
-    changed = changes.change_item(
-        "first", {**before, "title": "Shorter"}, reason="rework", by_user=False
-    )
-
-    assert (changed.content["title"], changed.content["topic"]) == ("Shorter", "Payment")
-
-
-@pytest.mark.parametrize("parent_id", ["nowhere", "elsewhere", "first"])
-def test_an_item_under_a_wrong_parent_is_refused(
-    saved: InMemoryEntryLookup, changes: ChangeSet, parent_id: str
-) -> None:
-    """The parent does not exist, is in another artifact, or is of a kind that holds no items."""
-    section = ItemEntry("elsewhere", PROJECT, "plan", ItemKind("section"), "SEC-001", {})
-    saved.items[section.id] = section
-
-    with pytest.raises(IntegrityError):
-        changes.add_item("analysis", RAW, _content("third"), parent_id)
-
-    assert changes.changes == ()
-
-
-def test_a_link_to_an_item_of_another_project_is_refused(
-    saved: InMemoryEntryLookup, changes: ChangeSet
-) -> None:
-    saved.items["other"] = _raw("other", "RAW-001", "project-2")
-
-    with pytest.raises(IntegrityError):
-        changes.add_link(LinkEntry(SUPERSEDES, "first", "other"))
-
-
-def test_a_refused_item_is_left_out_and_the_others_stay(changes: ChangeSet) -> None:
-    kept = changes.add_item("analysis", RAW, _content("third"))
-
-    with pytest.raises(IntegrityError):
-        changes.add_item("analysis", RAW, {"title": "no statement"})
-
-    assert changes.changes == (ItemAdded(kept),)
+    assert changes.entries.newest_artifact(PROJECT, TRANSCRIPT, "PER-001") == created
+    assert changes.changes == (ArtifactCreated(created),)
 
 
 def test_a_second_artifact_of_a_kind_that_is_only_once_is_refused(changes: ChangeSet) -> None:
-    with pytest.raises(IntegrityError):
+    with pytest.raises(IntegrityError) as refused:
         changes.create_artifact(PROJECT, ANALYSIS, title="Another", content={})
 
+    assert _rules_of(refused) == {RuleName.ONE_ARTIFACT}
 
-@pytest.mark.parametrize("is_first_saved", [True, False])
-def test_links_that_close_a_loop_are_refused(
-    saved: InMemoryEntryLookup, changes: ChangeSet, *, is_first_saved: bool
+
+def test_a_persona_has_one_transcript(saved: SavedProject, changes: ChangeSet) -> None:
+    saved.add_item("PER-002", PERSONA, {"name": "Minh"}, artifact_id=CATALOG)
+    for persona in ("PER-001", "PER-002"):
+        changes.create_artifact(
+            PROJECT, TRANSCRIPT, title=persona, content=TRANSCRIPT_CONTENT, subject_id=persona
+        )
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.create_artifact(
+            PROJECT, TRANSCRIPT, title="Again", content=TRANSCRIPT_CONTENT, subject_id="PER-001"
+        )
+
+    assert _rules_of(refused) == {RuleName.ONE_ARTIFACT}
+
+
+def test_a_kind_that_a_project_has_many_of_may_come_again(changes: ChangeSet) -> None:
+    kind = ArtifactKind("validation_report")
+    first, second = (
+        changes.create_artifact(PROJECT, kind, title="Report", content=REPORT_CONTENT)
+        for _ in range(2)
+    )
+
+    assert first.id != second.id
+
+
+@pytest.mark.parametrize(
+    ("kind", "subject_id"),
+    [
+        (TRANSCRIPT, None),
+        (TRANSCRIPT, "nowhere"),
+        (TRANSCRIPT, "RAW-001"),
+        (TRANSCRIPT, "of-another-project"),
+        (ArtifactKind("research_corpus"), "PER-001"),
+    ],
+)
+def test_an_artifact_is_about_what_its_kind_says(
+    saved: SavedProject, changes: ChangeSet, kind: ArtifactKind, subject_id: str | None
 ) -> None:
-    first = LinkEntry(SUPERSEDES, "second", "first")
-    if is_first_saved:
-        saved.links.append(first)
-    else:
-        changes.add_link(first)
+    saved.add_item(
+        "of-another-project", PERSONA, {}, artifact_id="elsewhere", project_id=OTHER_PROJECT
+    )
 
-    with pytest.raises(IntegrityError):
-        changes.add_link(LinkEntry(SUPERSEDES, "first", "second"))
+    with pytest.raises(IntegrityError) as refused:
+        changes.create_artifact(PROJECT, kind, title="New", content={}, subject_id=subject_id)
+
+    assert _rules_of(refused) == {RuleName.SUBJECT_ITEM}
 
 
-def test_a_repeated_link_takes_the_place_of_the_saved_one(
-    saved: InMemoryEntryLookup, changes: ChangeSet
+def test_a_superseded_persona_is_not_interviewed(changes: ChangeSet) -> None:
+    changes.supersede_item("PER-001")
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.create_artifact(
+            PROJECT, TRANSCRIPT, title="Lan", content=TRANSCRIPT_CONTENT, subject_id="PER-001"
+        )
+
+    assert _rules_of(refused) == {RuleName.CURRENT_ITEM}
+
+
+def test_a_kind_that_the_definition_does_not_have_is_an_error(changes: ChangeSet) -> None:
+    with pytest.raises(ValueError, match="unknown artifact kind"):
+        changes.create_artifact(PROJECT, ArtifactKind("poem"), title="Poem", content={})
+
+
+def test_an_artifact_with_a_wrong_field_is_refused(changes: ChangeSet) -> None:
+    with pytest.raises(IntegrityError) as refused:
+        changes.change_artifact(PLAN, {"mood": "good"})
+
+    assert RuleName.CONTENT in _rules_of(refused)
+
+
+def test_an_artifact_takes_only_values_of_the_plan(saved: SavedProject) -> None:
+    catalog: dict[str, object] = {
+        "selection_rationale": "They book most.",
+        "stakeholder_groups": [],
+        "uncovered_stakeholder_types": ["student"],
+    }
+    saved.artifacts[CATALOG] = replace(saved.artifacts[CATALOG], content=catalog)
+    changes = change_set_over(saved)
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.change_artifact(CATALOG, {"uncovered_stakeholder_types": ["pilot"]})
+
+    assert _rules_of(refused) == {RuleName.PLAN_VALUES}
+
+
+def test_an_artifact_that_says_the_same_does_not_change(changes: ChangeSet) -> None:
+    changes.summarize_artifact(ANALYSIS, "Short.")
+    before = changes.changes
+
+    changes.summarize_artifact(ANALYSIS, "Short.")
+    changes.change_artifact(PLAN, {"topics": ["Matching"]})
+
+    assert changes.changes == before
+
+
+def test_approving_an_artifact_approves_its_drafts_only(
+    saved: SavedProject, changes: ChangeSet
 ) -> None:
-    saved.links.append(LinkEntry(SUPERSEDES, "second", "first", note="old"))
-    again = LinkEntry(SUPERSEDES, "second", "first", note="new")
+    saved.items["ASM-001"] = replace(saved.items["ASM-001"], review_status=ReviewStatus.REJECTED)
+    changes.supersede_item("RAW-002")
 
-    changes.add_link(again)
+    approved = changes.approve_artifact(ANALYSIS)
 
-    assert changes.entries.links_from("second") == [again]
-    assert changes.changes == (LinkAdded(again),)
+    assert approved.review_status == ReviewStatus.APPROVED
+    assert {item.key: item.review_status for item in changes.entries.items_of(ANALYSIS)} == {
+        "RAW-001": ReviewStatus.APPROVED,
+        "RAW-002": ReviewStatus.SUPERSEDED,
+        "ASM-001": ReviewStatus.REJECTED,
+    }
 
 
-def test_approving_an_artifact_approves_its_drafts_only(changes: ChangeSet) -> None:
-    changes.supersede_item("second")
+# - items -
 
-    changes.approve_artifact("analysis")
 
-    assert [item.review_status for item in changes.entries.items_of("analysis")] == [
-        ReviewStatus.APPROVED,
-        ReviewStatus.SUPERSEDED,
+def test_a_new_item_is_read_with_the_saved_ones(changes: ChangeSet) -> None:
+    added = changes.add_item(ANALYSIS, RAW, raw_content("third"))
+
+    assert (added.key, added.position) == ("RAW-101", 4)
+    assert changes.entries.items_of(ANALYSIS)[-1] == added
+    assert changes.entries.artifact(ANALYSIS).version == 2
+    assert changes.changes == (ItemAdded(added),)
+
+
+def test_a_message_of_an_interview_is_numbered_in_it(changes: ChangeSet) -> None:
+    transcript = changes.create_artifact(
+        PROJECT, TRANSCRIPT, title="Lan", content=TRANSCRIPT_CONTENT, subject_id="PER-001"
+    )
+
+    keys = [
+        changes.add_item(transcript.id, MESSAGE, message_content(words)).key
+        for words in ("Hello.", "Hi.")
     ]
 
+    assert keys == ["PER-001#1", "PER-001#2"]
 
-def test_cleared_changes_leave_what_is_saved(
-    saved: InMemoryEntryLookup, changes: ChangeSet
+
+@pytest.mark.parametrize(
+    ("kind", "rule"),
+    [
+        (PERSONA, RuleName.ITEM_IN_ARTIFACT),
+        (ItemKind("poem"), RuleName.ITEM_IN_ARTIFACT),
+    ],
+)
+def test_an_item_of_a_kind_that_the_artifact_does_not_hold_is_refused(
+    changes: ChangeSet, kind: ItemKind, rule: RuleName
 ) -> None:
-    changes.add_item("analysis", RAW, _content("third"))
-    changes.supersede_item("first")
+    with pytest.raises(IntegrityError) as refused:
+        changes.add_item(ANALYSIS, kind, {})
+
+    assert _rules_of(refused) == {rule}
+
+
+def test_a_transcript_holds_no_sections(changes: ChangeSet) -> None:
+    transcript = changes.create_artifact(
+        PROJECT, TRANSCRIPT, title="Lan", content=TRANSCRIPT_CONTENT, subject_id="PER-001"
+    )
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.add_item(transcript.id, SECTION, section_content("Part"))
+
+    assert _rules_of(refused) == {RuleName.ITEM_IN_ARTIFACT}
+
+
+def test_a_new_item_takes_only_values_of_the_plan(changes: ChangeSet) -> None:
+    allowed = changes.add_item(ANALYSIS, RAW, raw_content("third", "Matching"))
+    assert allowed.kind == RAW
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.add_item(ANALYSIS, RAW, raw_content("fourth", "Payment"))
+
+    assert _rules_of(refused) == {RuleName.PLAN_VALUES}
+
+
+def test_a_refused_item_is_left_out_and_the_others_stay(changes: ChangeSet) -> None:
+    kept = changes.add_item(ANALYSIS, RAW, raw_content("third"))
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.add_item(ANALYSIS, RAW, {"title": "no statement"})
+
+    assert _rules_of(refused) == {RuleName.CONTENT}
+    assert changes.changes == (ItemAdded(kept),)
+
+
+def test_what_happened_to_an_item_changes_on_the_item(changes: ChangeSet) -> None:
+    changed = changes.change_item(
+        "ASM-001", {"validation_status": "confirmed"}, reason="rework", expected_version=1
+    )
+
+    assert (changed.key, changed.version) == ("ASM-001", 2)
+    assert changed.content == assumption_content("Payment", "confirmed")
+    assert changes.changes == (
+        ItemChanged("ASM-001", {"validation_status": "confirmed"}, "rework", 1),
+    )
+
+
+def test_an_item_keeps_its_words(changes: ChangeSet) -> None:
+    with pytest.raises(IntegrityError) as refused:
+        changes.change_item(
+            "ASM-001", {"title": "Other", "validation_status": "confirmed"}, reason="rework"
+        )
+
+    assert _rules_of(refused) == {RuleName.KEEPS_WORDS}
+    assert changes.changes == ()
+
+
+def test_a_status_that_does_not_exist_is_refused(changes: ChangeSet) -> None:
+    with pytest.raises(IntegrityError) as refused:
+        changes.change_item("ASM-001", {"validation_status": "maybe"}, reason="rework")
+
+    assert _rules_of(refused) == {RuleName.CONTENT}
+
+
+def test_the_words_an_item_already_holds_are_no_change(changes: ChangeSet) -> None:
+    changes.change_item("RAW-001", raw_content("RAW-001"), reason="rework")
+
+    assert changes.changes == ()
+
+
+def test_a_superseded_item_does_not_change(changes: ChangeSet) -> None:
+    changes.supersede_item("ASM-001")
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.change_item("ASM-001", {"validation_status": "confirmed"}, reason="rework")
+
+    assert _rules_of(refused) == {RuleName.CURRENT_ITEM}
+
+
+def test_every_change_of_an_older_version_is_refused(saved: SavedProject) -> None:
+    """Somebody saved a newer version after the item was read."""
+    saved.items["ASM-001"] = replace(saved.items["ASM-001"], version=2)
+    changes = change_set_over(saved)
+    before = changes.changes
+
+    with pytest.raises(StaleItemError):
+        changes.change_item(
+            "ASM-001", {"validation_status": "unverified"}, reason="rework", expected_version=1
+        )
+    with pytest.raises(StaleItemError):
+        changes.rewrite_item(
+            "ASM-001", assumption_content("Other"), reason="rework", expected_version=1
+        )
+    with pytest.raises(StaleItemError):
+        changes.move_item("ASM-001", None, 1, reason="rework", expected_version=1)
+    with pytest.raises(StaleItemError):
+        changes.supersede_item("ASM-001", expected_version=1)
+
+    assert changes.changes == before
+
+
+def test_an_own_change_does_not_make_the_version_that_was_read_older(changes: ChangeSet) -> None:
+    changes.change_item("ASM-001", {"validation_status": "confirmed"}, reason="rework")
+
+    rewritten = changes.rewrite_item(
+        "ASM-001", assumption_content("Other"), reason="rework", expected_version=1
+    )
+
+    assert rewritten.key != "ASM-001"
+
+
+def test_an_item_that_does_not_exist_is_an_error(changes: ChangeSet) -> None:
+    with pytest.raises(KeyError):
+        changes.change_item("nowhere", {}, reason="rework")
+
+
+def test_cleared_changes_leave_what_is_saved(saved: SavedProject, changes: ChangeSet) -> None:
+    changes.add_item(ANALYSIS, RAW, raw_content("third"))
+    changes.supersede_item("RAW-001")
 
     changes.clear()
 
     assert changes.changes == ()
-    assert changes.entries.items_of("analysis") == saved.items_of("analysis")
+    assert changes.entries.items_of(ANALYSIS) == saved.items_of(ANALYSIS)

@@ -469,29 +469,6 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     return page_of(views, cursor=cursor, limit=limit)
 
 
-async def plan_values_of(session: AsyncSession, project_id: UUID) -> dict[str, list[str]]:
-    """The `x-value-from` choices of the project's elicitation plan (API.md
-    §5: a referenced field accepts only the values the plan holds)."""
-    plan = await session.scalar(
-        select(ArtifactRow).where(
-            ArtifactRow.project_id == project_id,
-            ArtifactRow.kind == "elicitation_plan",  # noqa: PLR2004 - older than the rule
-            ArtifactRow.deleted_at.is_(None),
-        )
-    )
-    if plan is None:
-        return {"elicitation_plan.topics": [], "elicitation_plan.stakeholder_types": []}
-    content = read_object(plan.content_json)
-
-    def as_str_list(name: str) -> list[str]:
-        return [str(value) for value in content.get(name, [])]
-
-    return {
-        "elicitation_plan.topics": as_str_list("topics"),
-        "elicitation_plan.stakeholder_types": as_str_list("stakeholder_types"),
-    }
-
-
 def validate_item_content(
     kind: str,
     content: dict[str, Any],

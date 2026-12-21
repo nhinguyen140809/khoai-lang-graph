@@ -14,14 +14,18 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.domain.entries import ItemKind, LinkType
+
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-# The link types whose chains must never loop back to the source.
-ACYCLIC_LINK_TYPES = frozenset({"derived_from", "depends_on", "supersedes"})
+# The link type that says that its source takes the place of its target.
+SUPERSEDES = LinkType("supersedes")
+
+# The kind of an item that groups others under a heading.
+SECTION_KIND = ItemKind("section")
 
 # 'any' as a pair source or target means every item kind except a section.
-SECTION_KIND = "section"
 _ANY_KIND = "any"
 _SAME_KIND = "same"
 
@@ -31,6 +35,11 @@ def _kinds(value: Any) -> list[str]:  # noqa: ANN401 - older than the rule
     if isinstance(value, list):
         return [str(kind) for kind in value]
     return [str(value)]
+
+
+def is_acyclic(link_type: LinkType, link_types: Mapping[str, Mapping[str, object]]) -> bool:
+    """Whether the links of a type must never lead back to the item they start from."""
+    return bool(link_types.get(link_type, {}).get("acyclic", False))
 
 
 def allowed_target_kinds(

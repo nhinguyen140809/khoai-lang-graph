@@ -10,12 +10,9 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
     DirectiveItem,
 )
-from khoailanggraph.domain.change_set import (
-    ArtifactCreated,
-    ChangeSet,
-    ItemAdded,
-    LinkAdded,
-)
+from khoailanggraph.domain.change_set import ChangeSet
+from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
+from khoailanggraph.domain.keys import SchemaItemKeys
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
 if TYPE_CHECKING:
@@ -52,7 +49,7 @@ class InMemoryArtifactSink(StepArtifactSink):
             ChangeSet(
                 InMemoryEntryLookup(),
                 definition_rules(),
-                InMemoryKeyNumbers(),
+                SchemaItemKeys(InMemoryKeyNumbers()),
                 lambda: f"entry-{next(numbers):04d}",
             ),
             self.journal,

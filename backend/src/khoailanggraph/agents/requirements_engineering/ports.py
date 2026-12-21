@@ -149,12 +149,14 @@ class ArtifactSink(Protocol):
         ref: str | None = None,
         subject_id: str | None = None,
         parent_id: str | None = None,
+        in_place_of: str | None = None,
     ) -> ItemRef:
-        """A new item inside `artifact_id`; `ref` becomes its response ref."""
+        """A new item inside `artifact_id`; `ref` becomes its response ref. It goes last under its
+        parent, or where the item `in_place_of` stands, which it is about to supersede."""
         ...
 
     def mark_item_superseded(self, item_id: str) -> ItemRef:
-        """Flip an item's review status to superseded (a rework replacement)."""
+        """Drop an item that nothing takes the place of. A `supersedes` link does it by itself."""
         ...
 
     def update_item_content(
@@ -163,17 +165,26 @@ class ArtifactSink(Protocol):
         content: dict[str, object],
         *,
         reason: str,
-        by_user: bool,
         expected_version: int | None = None,
     ) -> ItemRef:
-        """Replace the content of an item after a checkpoint edit (a new version).
+        """Give lifecycle fields of an item new values: what happened to it, not what it says.
 
-        `reason` is the change reason of the revision (`user_edit` for a person, `rework` for a
-        node), and `by_user` decides who the rewrite is credited to. `expected_version` is the
-        version the caller read: when the stored version differs, the write raises `StaleItemError`
-        and the caller reads the item again. Content equal to what the item holds changes nothing
-        and returns the item at its current version.
+        `reason` is the change reason of the revision. `expected_version` is the version the caller
+        read: when the stored version differs, the write raises `StaleItemError` and the caller
+        reads the item again. Values that the item already has change nothing.
         """
+        ...
+
+    def rewrite_item(
+        self,
+        item_id: str,
+        content: dict[str, object],
+        *,
+        reason: str,
+        expected_version: int | None = None,
+    ) -> ItemRef:
+        """The item that says `content` in place of an item: the same one when only lifecycle
+        fields are new, or else a new item that supersedes it and has no links yet."""
         ...
 
     def add_link(  # noqa: PLR0913 - older than the rule

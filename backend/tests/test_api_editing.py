@@ -401,8 +401,14 @@ async def test_an_item_moves_into_a_section_and_out_again(
     )
     assert again.json()["parent_item_id"] is None
     assert again.json()["position"] == 1
-    top = [item for item in await _items(client, spec["id"]) if item["parent_item_id"] is None]
-    assert [item["position"] for item in top] == list(range(1, len(top) + 1))
+    top = [
+        item
+        for item in await _items(client, spec["id"])
+        if item["parent_item_id"] is None and item["review_status"] != "superseded"
+    ]
+    assert [item["position"] for item in top] == list(range(1, len(top) + 1)), (
+        "the current items are numbered; a superseded one keeps the place it had"
+    )
 
 
 async def test_a_move_that_breaks_a_tree_rule_is_refused(app: FastAPI, client: AsyncClient) -> None:
