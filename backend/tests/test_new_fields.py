@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.agents.requirements_engineering.outputs import kind_of_source
-from test_workflow import finished_run
+from support.scripted_run import finished_run
 
 if TYPE_CHECKING:
     from support.in_memory_sinks import InMemoryArtifactSink

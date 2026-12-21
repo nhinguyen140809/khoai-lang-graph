@@ -6,14 +6,10 @@ import asyncio
 import json as jsonlib
 import time
 from datetime import timedelta
-from pathlib import Path
-from tempfile import gettempdir
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 from uuid import UUID, uuid4
 
-import pytest
-from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 import khoailanggraph.llm.factory as llm_factory
@@ -22,76 +18,24 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
 from khoailanggraph.llm import reset_model_cache
-from support.api_helpers import REGISTER, TASK
-from support.app import open_app
+from support.api_helpers import TASK
+from support.api_runs import (
+    API,
+    app,
+    client,
+    open_thread,
+    pending_interrupt,
+    resume_run,
+    send_task,
+)
 from support.fake_data import DemoData, plan_answer
-from support.settings import make_settings
+
+__all__ = ["app", "client"]
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
-
+    import pytest
     from fastapi import FastAPI
-
-TEST_DB = Path(gettempdir()) / "khoailang-white-box-executor.db"
-API = "/api/v1"
-
-
-@pytest.fixture
-async def app() -> AsyncIterator[FastAPI]:
-    TEST_DB.unlink(missing_ok=True)
-    settings = make_settings(
-        database_url=f"sqlite+aiosqlite:///{TEST_DB}",
-    )
-    try:
-        async with open_app(settings) as application:
-            yield application
-    finally:
-        TEST_DB.unlink(missing_ok=True)
-
-
-@pytest.fixture
-async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    transport = ASGITransport(app=app)
-    async with AsyncClient(
-        transport=transport,
-        base_url="http://testserver",
-        headers={"Origin": "http://localhost:3000"},
-    ) as http:
-        yield http
-
-
-async def open_thread(client: AsyncClient) -> str:
-    await client.post(f"{API}/auth/register", json=REGISTER)
-    await client.post(f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    project = await client.post(f"{API}/projects", json={"name": "Mentors"})
-    thread = await client.post(f"{API}/projects/{project.json()['id']}/threads")
-    return str(thread.json()["id"])
-
-
-async def send_task(
-    client: AsyncClient, thread_id: str, reviews: list[str] | None = None, **extra: Any
-) -> dict[str, Any]:
-    body: dict[str, Any] = {"content": TASK, **extra}
-    if reviews is not None:
-        body["run_config"] = {"review_checkpoints": reviews}
-    response = await client.post(f"{API}/threads/{thread_id}/messages", json=body)
-    assert response.status_code == 201, response.text
-    return dict(response.json())
-
-
-async def pending_interrupt(client: AsyncClient, run_id: str) -> dict[str, Any]:
-    response = await client.get(f"{API}/runs/{run_id}/interrupts", params={"status": "pending"})
-    items = response.json()["items"]
-    assert len(items) == 1, items
-    return dict(items[0])
-
-
-async def resume_run(
-    client: AsyncClient, run_id: str, interrupt: dict[str, Any], **body: Any
-) -> Any:
-    return await client.post(
-        f"{API}/runs/{run_id}/resume", json={"interrupt_id": interrupt["id"], **body}
-    )
+    from httpx import AsyncClient
 
 
 async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClient) -> None:

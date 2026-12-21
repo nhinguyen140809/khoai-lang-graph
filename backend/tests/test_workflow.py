@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from langchain_core.runnables import RunnableConfig
 
     from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.state import REState
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import definition as wf
@@ -43,7 +44,6 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     ResolutionDraft,
 )
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError, StaleItemError
-from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
@@ -57,47 +57,8 @@ from support.fake_data import (
     plan_answer,
 )
 from support.fake_llm import FakeChatModel
-from support.fake_search import demo_research_search
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
-
-ROLES = sorted(agent_roles())
-
-
-def fake_config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> RunnableConfig:
-    return {
-        "configurable": {
-            "run_id": "run-1",
-            "artifact_sink": sink,
-            "directive_sink": directives,
-            "models": dict.fromkeys(ROLES, "fake:demo"),
-            "research_search": demo_research_search,
-            "project_documents": lambda _project_id: [],
-            "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
-            "max_interview_messages": 8,
-        }
-    }
-
-
-def run_state(max_turns: int = 6) -> REState:
-    return make_initial_state(
-        "project-1",
-        DEMO_INTENT,
-        {
-            "models": dict.fromkeys(ROLES, "fake:demo"),
-            "review_checkpoints": [],
-            "output_language": "en",
-            "max_steps": 200,
-            "max_cost_usd": None,
-            "parameters": {
-                "target_sources_num": 3,
-                "target_personas_num": 3,
-                "max_personas": 3,
-                "max_turns": max_turns,
-                "max_iterations": 2,
-            },
-        },
-        first_run=True,
-    )
+from support.scripted_run import fake_config, finished_run, run_state
 
 
 @pytest.fixture(autouse=True)
@@ -509,15 +470,6 @@ def test_invoke_retries_a_degenerate_generation() -> None:
         )
     assert result.answer == "clean"
     assert FlakyModel.calls == 2
-
-
-def finished_run(max_turns: int = 6) -> InMemoryArtifactSink:
-    sink = InMemoryArtifactSink()
-    final = build_re_graph().invoke(
-        run_state(max_turns), config=fake_config(sink, InMemoryDirectiveSink())
-    )
-    assert final["status"] == "succeeded", final.get("error")
-    return sink
 
 
 def _item(sink: InMemoryArtifactSink, item_id: str) -> dict[str, object]:

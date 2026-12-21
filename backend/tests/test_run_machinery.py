@@ -15,7 +15,7 @@ from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.runs.executor import recover_runs
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.db import make_sync_session_factory
-from test_api_executor import API, app, client, open_thread, pending_interrupt, send_task
+from support.api_runs import API, app, client, open_thread, pending_interrupt, send_task
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
