@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated
 
+from pydantic import PositiveInt
+
 from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import BACKEND_DIR, EnvSettings
 from khoailanggraph.shared.types.duration import Duration
@@ -26,3 +28,5 @@ class LlmSettings(EnvSettings):
     # The most tokens one call to a model may generate, hidden reasoning included; a reply cut
     # at this length cannot be parsed, so the call is tried again.
     llm_max_output_tokens: Annotated[int, InFile("llm.max_output_tokens")]
+    # How many calls one answer may take: the first one, and those that correct it.
+    llm_answer_max_attempts: Annotated[PositiveInt, InFile("llm.answer_max_attempts")]

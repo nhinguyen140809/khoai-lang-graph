@@ -13,7 +13,6 @@ BARE_STR_FIELDS: set[str] = {
     "agents.requirements_engineering.checkpoints.make_checkpoint.artifact_kind",
     "agents.requirements_engineering.corpus_search.task_messages.intent",
     "agents.requirements_engineering.nodes.AskFirst.role",
-    "agents.requirements_engineering.nodes._chat_turn.role",
     "agents.requirements_engineering.nodes._held_quote.link_type",
     "agents.requirements_engineering.nodes._invoke.role",
     "agents.requirements_engineering.nodes._link_each.link_type",

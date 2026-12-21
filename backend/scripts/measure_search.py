@@ -38,8 +38,8 @@ from khoailanggraph.agents.requirements_engineering.page_grading import (
     voices_of,
 )
 from khoailanggraph.llm import (
+    ModelClients,
     configure_models,
-    get_chat_model,
     options_without_reasoning,
     resolve_model_id,
 )
@@ -49,6 +49,8 @@ from khoailanggraph.tools.document_kinds import KINDS
 from khoailanggraph.tools.document_search import make_document_search
 
 if TYPE_CHECKING:
+    from langchain_core.messages import AIMessage, BaseMessage
+
     from khoailanggraph.shared.search.contract import SearchHit
 
 TOPICS = Path(__file__).parent.parent / "evals" / "search_topics.json"
@@ -95,15 +97,17 @@ def ask(topics: list[Topic]) -> list[Answer]:
         return list(pool.map(answer, topics))
 
 
-def grade(answers: list[Answer]) -> list[Answer]:
-    model = get_chat_model("corpus_builder").bind_tools(
-        [PageLabels], **options_without_reasoning(resolve_model_id("corpus_builder"))
-    )
+def grade(answers: list[Answer], clients: ModelClients) -> list[Answer]:
+    model = clients.of_role("corpus_builder")
+    quick = options_without_reasoning(resolve_model_id("corpus_builder"))
+
+    def chat(messages: list[BaseMessage]) -> AIMessage:
+        return model.turn(messages, [PageLabels], quick)
 
     limits = get_settings().agents
 
     def graded(answer: Answer) -> Answer:
-        voices = voices_of(model.invoke, answer["idea"], answer["query"], answer["hits"], limits)
+        voices = voices_of(chat, answer["idea"], answer["query"], answer["hits"], limits)
         return {**answer, "voices": voices}
 
     with ThreadPoolExecutor(MODEL_WORKERS) as pool:
@@ -200,7 +204,8 @@ def main() -> None:
     parser.add_argument("--load", type=Path, help="print the hits of this file instead of asking")
     parser.add_argument("--grade", action="store_true", help="let the model say who speaks")
     options = parser.parse_args()
-    configure_models(get_settings().llm)
+    settings = get_settings().llm
+    configure_models(settings)
     if options.load:
         answers = json.loads(options.load.read_text(encoding="utf-8"))
     else:
@@ -209,7 +214,7 @@ def main() -> None:
         save(answers, options.save)
     report(answers)
     if options.grade:
-        answers = grade(answers)
+        answers = grade(answers, ModelClients(settings))
         save(answers, options.save)
     if any(answer["voices"] for answer in answers):
         report_voices(answers)

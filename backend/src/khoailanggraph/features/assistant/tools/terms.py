@@ -6,11 +6,11 @@ from what the app means, and both from what a model knows.
 
 from __future__ import annotations
 
-from difflib import get_close_matches
 from typing import TYPE_CHECKING
 
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
+from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 from .documents import latest_artifact
 from .vocabulary import normal, singular, vocabulary
@@ -58,7 +58,7 @@ async def look_up_term(ctx: ToolContext, key: str | None) -> str:
         lines.append("In the app:")
         lines += [f"- {word.line()}" for word in in_app]
     if not lines:
-        similar = get_close_matches(name, vocabulary(), n=SIMILAR_WORDS)
+        similar = Vocabulary(tuple(vocabulary())).closest_to(name, SIMILAR_WORDS)
         hint = f" The app has words with a similar name: {', '.join(similar)}." if similar else ""
         return f"Neither the project nor the app defines {asked}.{hint}"
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)

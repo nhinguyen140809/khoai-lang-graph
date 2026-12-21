@@ -9,38 +9,52 @@ import structlog
 
 from khoailanggraph.features.assistant.fallback_answers import ASK_FOR_WORDS
 from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
+from khoailanggraph.llm.usage import add_usage, zero_usage
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.prompt_files import fill
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from pydantic import BaseModel
 
-    from khoailanggraph.llm import ChatModel
-    from khoailanggraph.llm.usage import UsageHandler
+    from khoailanggraph.llm import ModelClient
+    from khoailanggraph.llm.usage import Usage
 
 logger = structlog.get_logger(__name__)
 
 
-async def answered(
-    schema: type[BaseModel],
-    model: ChatModel,
-    messages: Sequence[tuple[str, str]],
-    handler: UsageHandler,
-) -> object:
-    """One structured step of the model, with the usage handler attached to the call.
+class MessageMeter:
+    """Adds up what the calls for one message used. No call is refused: the budget is checked
+    before the message is taken."""
+
+    def __init__(self) -> None:
+        self.usage: Usage = zero_usage()
+
+    def before_call(self) -> None:
+        """Every call is allowed."""
+
+    def record_text(self, text: str) -> None:
+        """Nobody watches the answer while it is written."""
+
+    def record_call(self, model_id: str, usage: Usage) -> None:  # noqa: ARG002 - the shape of a meter
+        """Add the call to the sum."""
+        self.usage = add_usage(self.usage, usage)
+
+
+async def answered[T: BaseModel](
+    schema: type[T], model: ModelClient, messages: Sequence[tuple[str, str]]
+) -> T:
+    """One structured step of the model.
 
     The call waits on the provider for seconds, so it runs off the event loop: the other requests
     of the server go on meanwhile.
     """
-    bound = model.with_structured_output(schema)
-    return await asyncio.to_thread(bound.invoke, messages, config={"callbacks": [handler]})
+    return await asyncio.to_thread(model.structured, messages, schema, SCHEMA_SAYS_ALL)
 
 
 async def with_words(
-    decision: AssistantDecision | None,
-    model: ChatModel,
-    messages: Sequence[tuple[str, str]],
-    handler: UsageHandler,
+    decision: AssistantDecision | None, model: ModelClient, messages: Sequence[tuple[str, str]]
 ) -> AssistantDecision | None:
     """The decision with words for the user: the model is asked once more when it gave none.
 
@@ -49,11 +63,9 @@ async def with_words(
     needs_words = decision is not None and decision.kind != DecisionKind.WORKFLOW
     if decision is None or not needs_words or decision.text.strip():
         return decision
-    asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
+    asked = [*messages, ("human", fill(ASK_FOR_WORDS, {"kind": decision.kind}))]
     try:
-        again = AssistantDecision.model_validate(
-            await answered(AssistantDecision, model, asked, handler)
-        )
+        again = await answered(AssistantDecision, model, asked)
     except Exception as exc:  # noqa: BLE001 - whatever fails here, the kind stands
         logger.warning("assistant gave no words", error=f"{type(exc).__name__}: {str(exc)[:200]}")
         return decision

@@ -40,6 +40,8 @@ llm:
   call_timeout: 5m  # LLM_CALL_TIMEOUT
   # The hidden reasoning counts too. A reply cut at this length cannot be parsed.
   max_output_tokens: 65536  # LLM_MAX_OUTPUT_TOKENS
+  # The first call counts: 3 is two calls in which the model corrects its answer.
+  answer_max_attempts: 3  # LLM_ANSWER_MAX_ATTEMPTS
 
 # The search for the sources of a run. A timeout is for one HTTP request.
 research:
@@ -119,6 +121,8 @@ decisions:
   fallback_provider: mock  # DECISION_FALLBACK
   # Used by the llm provider; null is the default model of models.yaml.
   llm_model: null  # DECISION_MODEL
+  # How much of what it decides about that provider reads.
+  max_input_chars: 4000  # DECISION_MAX_INPUT_CHARS
   # From 0 to 1: how sure an answer must be to replace the value of the workflow, and to need no
   # review by a person.
   min_confidence:

@@ -11,6 +11,7 @@ from khoailanggraph.features.runs.answering import Answer, AnswerContext, answer
 from khoailanggraph.features.runs.assistant_turn_jobs import enqueue_assistant_turn
 from khoailanggraph.features.runs.executor import RunExecutor, run_job
 from khoailanggraph.features.runs.jobs import enqueue_run
+from khoailanggraph.llm import ModelClients
 from khoailanggraph.settings import RunExecution
 
 if TYPE_CHECKING:
@@ -59,6 +60,7 @@ class RunDispatcher:
         context = AnswerContext(
             self.settings.runs,
             self.settings.assistant,
+            ModelClients(self.settings.llm),
             self.open_session,
             self.commit_and_start,
             self.commit_and_answer,

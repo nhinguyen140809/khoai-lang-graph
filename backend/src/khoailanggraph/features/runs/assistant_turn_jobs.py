@@ -14,6 +14,7 @@ from khoailanggraph.features.runs.answering import Answer, AnswerContext, answer
 from khoailanggraph.features.runs.config import choices_input, choices_of
 from khoailanggraph.features.runs.job_kinds import ASSISTANT_TURN_JOB
 from khoailanggraph.features.runs.jobs import GIVEN_UP, enqueue_run
+from khoailanggraph.llm import ModelClients
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.jobs import enqueue
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -75,6 +76,7 @@ class AssistantTurnJobHandler:
             yield AnswerContext(
                 self._settings.runs,
                 self._settings.assistant,
+                ModelClients(self._settings.llm),
                 open_session,
                 _start_run,
                 _start_answer,

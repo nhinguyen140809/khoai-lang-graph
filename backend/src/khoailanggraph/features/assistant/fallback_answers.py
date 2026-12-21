@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from khoailanggraph.features.assistant.schemas import DecisionKind
+from khoailanggraph.shared.prompt_files import load_text
 
 # By the kind of the decision and the language of the project. They stand in only after the model
 # was asked again: a refusal should give its own reason.
@@ -18,8 +19,4 @@ FALLBACK_ANSWERS = {
 }
 
 # What the model reads when its answer holds no words.
-ASK_FOR_WORDS = (
-    "Your answer of kind `{kind}` has an empty `text`, so the user would read nothing. Return the "
-    "same decision with the sentences for the user in `text`. For `out_of_scope`, say what the app "
-    "does not do, why the request falls under it, and the closest thing that the app does."
-)
+ASK_FOR_WORDS = load_text(__package__, "_empty_answer", 1)

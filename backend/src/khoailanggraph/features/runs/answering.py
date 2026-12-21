@@ -50,6 +50,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.llm import ModelClients
     from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import AssistantSettings, RunSettings
 
@@ -75,6 +76,7 @@ class AnswerContext:
 
     settings: RunSettings
     assistant: AssistantSettings
+    clients: ModelClients
     open_session: Callable[[], AsyncSession]
     start_run: Callable[[AsyncSession, UUID], Awaitable[None]]
     start_answer: Callable[[AsyncSession, Answer], Awaitable[None]]
@@ -190,6 +192,7 @@ async def _answer_one(
         user,
         context.settings,
         context.assistant,
+        context.clients,
         RunConfig.model_validate(resolved),
     )
     with walk_trace(run):

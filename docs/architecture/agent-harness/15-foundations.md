@@ -22,7 +22,7 @@
 | Ruff | `E`, `F`, `W`, `I`, `N`, `UP`, `B`, `SIM`, `RUF`, `ASYNC`, `S`, `PL`, `PT`, `TC` và các luật ở mục 4.1; dòng 100 ký tự | Đủ |
 | mypy | `strict`, plugin Pydantic, `warn_unreachable` và các mã lỗi ở mục 4.1 | Đủ |
 | import-linter | Contract layers, và mỗi thư viện ngoài có một contract nêu package được import nó, gồm `langgraph` và provider | Chưa có contract theo target module (`domain`, `application`, `infrastructure`), vì code chưa chia theo module |
-| pytest | CI chạy toàn bộ | Đủ; thêm test layout ([test strategy](09-test-strategy.md)), snapshot của prompt, property test |
+| pytest | CI chạy toàn bộ | Đủ; thêm test layout ([test strategy](09-test-strategy.md)), property test. Snapshot của request gửi model đã có ở `tests/model_requests/` |
 | Kích thước file | Test ở `tests/architecture/` giới hạn mỗi module 400 dòng | Đủ; các file đang vượt, như `nodes.py`, `artifacts/service.py` và `executor.py`, nằm trong baseline và chỉ được giảm |
 | ADR | `CONTRIBUTING.md` đã quy định `docs/adr/NNNN-title.md` theo mẫu `docs/adr/0000-template.md`; thư mục mới chỉ có file mẫu, quyết định đang nằm trong bảng của [target architecture](07-target-architecture.md) mục 16 | Cần một file cho mỗi quyết định |
 
@@ -33,7 +33,7 @@ Thứ tự dựa trên hai điều kiện. Trước khi đổi cấu trúc, nhó
 | Thứ tự | Việc | Lý do đi trước | Ở đâu trong plan |
 |---|---|---|---|
 | 1 | Test infrastructure: `as_params`, `test_layout.py`, case table, pending xfail | Mọi PR sau dùng | [migration plan](08-migration-plan.md) PR 0.4 (đã làm phần lớn trong đợt này) |
-| 2 | Snapshot của request gửi model cho từng role, với dữ liệu mẫu cố định | Snapshot không giữ hành vi cũ, vì hành vi cũ có thể sai; nó làm cho mọi thay đổi của prompt và context hiện ra trong diff. PR refactor phải giữ snapshot không đổi; PR đổi hành vi đổi snapshot có chủ đích và được đánh giá bằng test của target behavior và eval ([migration plan](08-migration-plan.md) nguyên tắc 8) | Mới: PR 0.5 |
+| 2 | Snapshot của request gửi model cho từng role, với dữ liệu mẫu cố định | Snapshot không giữ hành vi cũ, vì hành vi cũ có thể sai; nó làm cho mọi thay đổi của prompt và context hiện ra trong diff. PR refactor phải giữ snapshot không đổi; PR đổi hành vi đổi snapshot có chủ đích và được đánh giá bằng test của target behavior và eval ([migration plan](08-migration-plan.md) nguyên tắc 8) | Mới: PR 0.5. Đã làm |
 | 3 | Ratchet: contract import theo target module ở chế độ có danh sách ngoại lệ, test kích thước file có danh sách ngoại lệ, luật Ruff mới đánh dấu vi phạm cũ trên từng dòng | Code mới không đi sai hướng trong lúc migrate | [migration plan](08-migration-plan.md) PR 0.2, thêm phần của mục 4. Đã làm |
 | 4 | Container DI và cách inject (mục 3) | Mọi interface mới (tracer, model client, runtime, checkpoint store) cần chỗ wiring | Mới: PR 0.6 |
 | 5 | MLflow setup | Có nơi nhận trace trước khi backend ghi span | [migration plan](08-migration-plan.md) PR 1.0. Đã làm |
@@ -184,7 +184,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
-| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` hay `llm_settings()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 7 module, chỉ được giảm |
+| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` hay `llm_settings()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 5 module, chỉ được giảm |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
 | Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
 | Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |
@@ -325,7 +325,7 @@ Bổ sung cho naming của CONTRIBUTING (snake_case, PascalCase, UPPER_SNAKE_CAS
 
 ## 8. Checklist
 
-- [ ] Snapshot request của mọi role có trước giai đoạn 4.
+- [x] Snapshot request của mọi role có trước giai đoạn 4.
 - [x] Ratchet: contract, kích thước file, luật Ruff mới; mỗi loại có danh sách ngoại lệ chỉ được giảm.
 - [ ] Composition root theo scope app, run, step; không đọc setting ngoài composition root.
 - [ ] ADR cho từng quyết định.

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field
+from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.llm.note_stream import fit_note
@@ -19,6 +19,21 @@ ItemTitle = Annotated[
         )
     ),
 ]
+
+
+# What a model writes when it fills a field without answering it.
+_FILLERS = frozenset({"", "placeholder", "tbd", "todo", "n/a", "string"})
+
+
+def _not_a_filler(text: str) -> str:
+    if text.strip().strip(".").casefold() in _FILLERS:
+        msg = "this only fills the place of an answer: say it in words"
+        raise ValueError(msg)
+    return text
+
+
+# A text that has to say something. A filler breaks the schema, so the model is asked again.
+Rationale = Annotated[str, AfterValidator(_not_a_filler)]
 
 
 class OutputModel(BaseModel):  # noqa: D101 - older than the rule
@@ -50,6 +65,20 @@ Report = Annotated[
             "When you name three or more things side by side, write one sentence that "
             "introduces them and then a Markdown list with one `- ` bullet per thing, each on "
             "its own line, instead of a long sentence with commas."
+        ),
+    ),
+]
+
+
+# The summary of a document: what its content says, for the top of the artifact. It is not the
+# report, which says what the step did.
+Summary = Annotated[
+    str | None,
+    Field(
+        default=None,
+        description=(
+            "One or two sentences, in the output language, about what the document says, for the "
+            "top of it: the content, not what you did. Null when there is nothing to sum up."
         ),
     ),
 ]
