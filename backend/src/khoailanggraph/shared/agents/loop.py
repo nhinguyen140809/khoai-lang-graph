@@ -4,10 +4,14 @@ The loop knows neither what the tools do nor what the model is asked for. The ca
 call of the model, the tools, the limits and every word that the model reads from the loop. An
 error of the model goes back to it as the result of its call, so that it can correct it; any other
 error ends the loop and reaches the caller.
+
+The result of a failed call is `{"error": {"code": ..., "message": ..., "hint": ...}}`, the code
+one of `ToolErrorCode`, so that the model and the trace tell the kinds of failure apart.
 """
 
 from __future__ import annotations
 
+import json
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -29,14 +33,41 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
+# The status of the result of a call that failed.
+FAILED = "error"
 NO_HAND_IN_WORDS = "a loop with a tool that ends it needs the words of a refused hand-in"
 
 # Asks the model, which may call the tools, for the next message of the conversation.
 type Chat = Callable[[list[BaseMessage]], AIMessage]
 
 
+class ToolErrorCode(StrEnum):
+    """Why a call of a tool failed, as the model reads it."""
+
+    # The arguments break the schema, are no JSON, or hold a value that the tool refuses.
+    INVALID_ARGUMENT = "invalid_argument"
+    # No tool, key or id of the name that the call gives.
+    NOT_FOUND = "not_found"
+    # The call reaches beyond what the role may do.
+    NOT_ALLOWED = "not_allowed"
+    # What the call changes was changed since it was read.
+    CONFLICT = "conflict"
+    # The call breaks a rule: of the entries, or of the loop, such as handing in the work twice.
+    RULE_VIOLATION = "rule_violation"
+    # The calls that the loop allows are used.
+    LIMIT_REACHED = "limit_reached"
+    # A service that the tool needs failed for a while.
+    UNAVAILABLE = "unavailable"
+
+
 class ToolError(Exception):
-    """A tool could not do what the model asked; the message tells the model why."""
+    """A tool could not do what the model asked: why, and what to do about it, for the model."""
+
+    def __init__(self, code: ToolErrorCode, message: str, hint: str | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.message = message
+        self.hint = hint
 
 
 @dataclass(frozen=True)
@@ -210,7 +241,7 @@ class _Batch:
         """The result of each call; every call has one, since providers refuse a conversation in
         which a call has none."""
         unreadable = [
-            self._error(call["id"], self._words.refused([_unreadable(call["error"])]))
+            self._error(call["id"], self._refusal([_unreadable(call["error"])]))
             for call in reply.invalid_tool_calls
         ]
         in_order = sorted(reply.tool_calls, key=lambda call: self._ends_loop(call["name"]))
@@ -223,29 +254,35 @@ class _Batch:
         with tool_call(call["name"], call["args"]) as traced:
             result = self._run(call)
             traced.result(result.content)
+            if result.status == FAILED:
+                traced.set({"error.type": str(result.artifact)})
             return result
 
     def _run(self, call: ToolCall) -> ToolMessage:
         tool = self._tools.get(call["name"])
         if tool is None:
-            return self._error(call["id"], self._words.unknown_tool(list(self._tools)))
+            unknown = ToolError(
+                ToolErrorCode.NOT_FOUND, self._words.unknown_tool(list(self._tools))
+            )
+            return self._error(call["id"], unknown)
         if tool.ends_loop:
             return self._hand_in(call, tool)
         if self.calls_made >= self._calls_left:
             # Not an error of the call: it would be right with calls left.
-            return _result(call["id"], self._words.no_calls_left, is_error=True)
+            spent = ToolError(ToolErrorCode.LIMIT_REACHED, self._words.no_calls_left)
+            return _failed(call["id"], spent)
         return self._use(call, tool)
 
     def _use(self, call: ToolCall, tool: LoopTool) -> ToolMessage:
         try:
             prepared = tool.prepare(call["args"])
         except ValidationError as error:
-            return self._error(call["id"], self._words.refused(issues_of(error)))
+            return self._error(call["id"], self._refusal(issues_of(error)))
         self.calls_made += 1
         try:
             return _result(call["id"], prepared.run())
         except ToolError as error:
-            return self._error(call["id"], str(error))
+            return self._error(call["id"], error)
 
     def _hand_in(self, call: ToolCall, tool: LoopTool) -> ToolMessage:
         """The work is taken once, and only when every other call of the message worked."""
@@ -253,29 +290,40 @@ class _Batch:
         if words is None:
             raise ValueError(NO_HAND_IN_WORDS)
         if self.handed_in is not None:
-            return _result(call["id"], words.again, is_error=True)
+            return _failed(call["id"], ToolError(ToolErrorCode.RULE_VIOLATION, words.again))
         if self._has_errors:
-            return _result(call["id"], words.after_errors, is_error=True)
+            return _failed(call["id"], ToolError(ToolErrorCode.RULE_VIOLATION, words.after_errors))
         try:
             prepared = tool.prepare(call["args"])
         except ValidationError as error:
-            return self._error(call["id"], self._words.refused(issues_of(error)))
+            return self._error(call["id"], self._refusal(issues_of(error)))
         try:
             text = prepared.run()
         except ToolError as error:
-            return self._error(call["id"], str(error))
+            return self._error(call["id"], error)
         self.handed_in = prepared.args
         return _result(call["id"], text)
 
-    def _error(self, call_id: str | None, text: str) -> ToolMessage:
+    def _refusal(self, issues: Sequence[ValidationIssue]) -> ToolError:
+        return ToolError(ToolErrorCode.INVALID_ARGUMENT, self._words.refused(issues))
+
+    def _error(self, call_id: str | None, error: ToolError) -> ToolMessage:
+        """A failure that the model can correct in its next calls."""
         self._has_errors = True
-        return _result(call_id, text, is_error=True)
+        return _failed(call_id, error)
 
 
 def _unreadable(error: str | None) -> ValidationIssue:
     return ValidationIssue(reason=error or "the arguments are not valid JSON")
 
 
-def _result(call_id: str | None, text: str, *, is_error: bool = False) -> ToolMessage:
-    status = "error" if is_error else "success"
-    return ToolMessage(content=text, tool_call_id=call_id or "", status=status)
+def _result(call_id: str | None, text: str) -> ToolMessage:
+    return ToolMessage(content=text, tool_call_id=call_id or "", status="success")
+
+
+def _failed(call_id: str | None, error: ToolError) -> ToolMessage:
+    """The result of a failed call. The code is also kept as the artifact of the message, which
+    the model does not read, for the trace."""
+    fields = {"code": error.code, "message": error.message, "hint": error.hint}
+    text = json.dumps({"error": {name: value for name, value in fields.items() if value}})
+    return ToolMessage(content=text, tool_call_id=call_id or "", status=FAILED, artifact=error.code)

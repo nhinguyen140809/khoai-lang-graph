@@ -61,7 +61,11 @@ class Tool[ArgsT: BaseModel]:
     run: Callable[[ArgsT], str]    # returns what the model reads
     ends_loop: bool = False        # how the model hands in its work
 
-class ToolError(Exception):        # raised by a tool; its message goes back to the model
+class ToolErrorCode(StrEnum):      # invalid_argument, not_found, not_allowed, conflict,
+                                   # rule_violation, limit_reached, unavailable
+
+class ToolError(Exception):        # raised by a tool; goes back to the model with its code
+    def __init__(self, code: ToolErrorCode, message: str, hint: str | None = None) -> None: ...
 
 @dataclass(frozen=True)
 class LoopLimits:
@@ -91,7 +95,7 @@ Phần này đã có code; vòng tìm của corpus builder là nơi đầu tiên
 
 Tool kết thúc loop chỉ được nhận một lần trong một response, và chỉ khi mọi call khác của response đó không có lỗi mà model sửa được (tham số sai, tên tool không có, `ToolError`). Khi có lỗi như vậy, bài nộp bị từ chối, nên model đọc lỗi rồi nộp lại ở lượt sau. Call bị từ chối chỉ vì hết `max_tool_calls` không chặn việc nộp. Mỗi call được ghi một span `execute_tool` có tham số và nội dung model đọc; lý do dừng của loop được ghi vào log. Khi model trả lời mà không gọi tool, `LoopOutcome.answer` giữ câu trả lời đó.
 
-Lỗi do model gây ra không làm bước thất bại: tham số sai schema, tham số không phải JSON, tên tool không có, và `ToolError` mà tool ném đều được trả về model dưới dạng tool result có `status="error"`. Bước chỉ dừng trong hai trường hợp: loop chạm giới hạn, hoặc có lỗi không do model gây ra (ví dụ DB mất kết nối). Lỗi hạ tầng được ném lên như hiện tại để `safe_node` xử lý.
+Lỗi do model gây ra không làm bước thất bại: tham số sai schema, tham số không phải JSON, tên tool không có, và `ToolError` mà tool ném đều được trả về model dưới dạng tool result có `status="error"`, với nội dung `{"error": {"code", "message", "hint"}}` theo [error codes](18-error-codes.md) mục 5. Mã lỗi cũng được ghi vào attribute `error.type` của span `execute_tool`. Bước chỉ dừng trong hai trường hợp: loop chạm giới hạn, hoặc có lỗi không do model gây ra (ví dụ DB mất kết nối). Lỗi hạ tầng được ném lên như hiện tại để `safe_node` xử lý.
 
 ## 4. Change set: ghi từng phần thay cho viết lại toàn bộ
 

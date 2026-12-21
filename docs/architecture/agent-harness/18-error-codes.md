@@ -183,14 +183,16 @@ Lỗi của tool không làm run thất bại; harness trả lỗi về cho mode
 | Mã | Khi nào | Hướng sửa gửi kèm |
 |---|---|---|
 | `invalid_argument` | Tham số sai schema hoặc sai giá trị | Field sai và giá trị hợp lệ |
-| `not_found` | Key hoặc id không có | Gợi ý dùng tool list hoặc search |
+| `not_found` | Tên tool, key hoặc id không có | Các tool hiện có, hoặc gợi ý dùng tool list hoặc search |
 | `not_allowed` | Ngoài phạm vi của role ([prompt injection](16-prompt-injection.md) PI4) | Các kind mà role được ghi |
 | `conflict` | Version đã đổi | Đọc lại rồi ghi |
-| `rule_violation` | Vi phạm luật của `ChangeSet` (vòng link, thiếu câu trích) | Luật bị vi phạm |
+| `rule_violation` | Vi phạm luật của `ChangeSet` (vòng link, thiếu câu trích), hoặc luật nộp bài của loop (nộp khi call khác của cùng lượt còn lỗi, nộp lần thứ hai) | Luật bị vi phạm |
 | `limit_reached` | Hết số lần gọi tool của vòng | Kết thúc bằng tool `finish` |
 | `unavailable` | Dịch vụ bên ngoài gặp lỗi tạm thời | Thử lại sau, hoặc bỏ qua nguồn |
 
-Tool result lỗi có dạng `{ "error": { "code": "...", "message": "...", "hint": "..." } }`. Message và hint lấy từ file mô tả tool có version, không viết trong code.
+Tool result lỗi có dạng `{ "error": { "code": "...", "message": "...", "hint": "..." } }`; `hint` được bỏ khi không có. Message và hint lấy từ file mô tả tool có version, không viết trong code.
+
+Đã làm trong `AgentLoop` (`shared/agents/loop.py`): `ToolErrorCode` là tập mã của bảng trên, `ToolError` mang mã, message và hint, và loop tự gán mã cho lỗi của chính nó (tham số sai hoặc không phải JSON là `invalid_argument`, tên tool không có là `not_found`, hết lượt gọi là `limit_reached`, nộp bài bị từ chối là `rule_violation`). Mã được ghi vào attribute `error.type` của span `execute_tool`. Hiện chỉ vòng tìm tài liệu dùng loop, và tool của nó chưa ném `ToolError`; ba mã `not_allowed`, `conflict`, `unavailable` chờ các tool ghi và tool gọi dịch vụ ngoài.
 
 ## 6. Phân loại lỗi của lời gọi model
 
@@ -226,5 +228,5 @@ Việc đổi lỗi gồm hai phần, để thêm provider mà không sửa ph�
 |---|---|
 | Registry, `AppError`, `FieldProblem`, helper theo mã, URI theo mã, `RuleName`, ba handler; thay mọi chỗ tạo `ApiError`; bỏ ngoại lệ `features.* -> api.errors` của contract layers; test so tài liệu; sửa `API.md` và `runtime.md` cho khớp | G4 shared kernel. Đã làm |
 | Phân loại lỗi của model, `output_invalid`, `refused`, `context_overflow` | G10 model gateway. Đã làm phần mã và phân loại; fallback và chiến lược overflow chưa làm |
-| Lỗi tool có mã | G16 agent loop |
+| Lỗi tool có mã | G16 agent loop. Đã làm phần mã và dạng tool result trong `AgentLoop` |
 | `definition_unsupported`, `state_incompatible` | Theo [version changes](17-version-changes.md) |

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -18,6 +19,7 @@ from khoailanggraph.shared.agents.loop import (
     StopReason,
     Tool,
     ToolError,
+    ToolErrorCode,
 )
 from support.traces import attributes_of, kept_spans, named
 
@@ -67,8 +69,7 @@ class Desk:
     def look(self, args: Look) -> str:
         self.calls.append(f"look {args.word}")
         if args.word == "missing":
-            msg = "nothing has that name"
-            raise ToolError(msg)
+            raise ToolError(ToolErrorCode.NOT_FOUND, "nothing has that name", "list the words")
         if args.word == "broken":
             msg = "the database is gone"
             raise ConnectionError(msg)
@@ -78,8 +79,7 @@ class Desk:
         self.calls.append(f"submit {args.text}")
         if self._refusals:
             self._refusals -= 1
-            msg = "a rule is broken"
-            raise ToolError(msg)
+            raise ToolError(ToolErrorCode.RULE_VIOLATION, "a rule is broken")
         return "accepted"
 
     def tools(self) -> list[LoopTool]:
@@ -103,11 +103,19 @@ def _start() -> list[BaseMessage]:
 
 
 def _results(messages: list[BaseMessage]) -> list[tuple[str, str, str]]:
+    """Each result as `(call id, status, text)`; the text of an error is `code: message`."""
     return [
-        (message.tool_call_id, message.status, str(message.content))
+        (message.tool_call_id, message.status, _text_of(message))
         for message in messages
         if isinstance(message, ToolMessage)
     ]
+
+
+def _text_of(result: ToolMessage) -> str:
+    if result.status == "success":
+        return str(result.content)
+    error = json.loads(str(result.content))["error"]
+    return f"{error['code']}: {error['message']}"
 
 
 def _look_only(desk: Desk) -> list[LoopTool]:
@@ -148,10 +156,14 @@ def _invalid(call_id: str = "1") -> AIMessage:
 @pytest.mark.parametrize(
     ("wrong", "text", "calls_made"),
     [
-        (_calls(_look("a")), "refused word: String should have at least 2 characters", 1),
-        (_calls({"name": "Guess", "args": {}, "id": "1"}), "use Look", 1),
-        (_invalid(), "refused : the arguments are not valid JSON", 1),
-        (_calls(_look("missing")), "nothing has that name", 2),
+        (
+            _calls(_look("a")),
+            "invalid_argument: refused word: String should have at least 2 characters",
+            1,
+        ),
+        (_calls({"name": "Guess", "args": {}, "id": "1"}), "not_found: use Look", 1),
+        (_invalid(), "invalid_argument: refused : the arguments are not valid JSON", 1),
+        (_calls(_look("missing")), "not_found: nothing has that name", 2),
     ],
     ids=["breaks the schema", "no such tool", "not JSON", "the tool cannot do it"],
 )
@@ -209,7 +221,7 @@ def test_the_loop_goes_on_when_the_work_is_refused() -> None:
 
     outcome = AgentLoop(chat, desk.tools(), ENOUGH, WORDS).run(messages)
 
-    assert _results(messages)[0] == ("9", "error", "a rule is broken")
+    assert _results(messages)[0] == ("9", "error", "rule_violation: a rule is broken")
     assert (outcome.reason, outcome.handed_in) == (StopReason.FINISHED, Submit(text="better"))
 
 
@@ -239,7 +251,7 @@ def test_calls_over_the_limit_are_answered_and_the_loop_ends() -> None:
     outcome = AgentLoop(chat, _look_only(desk), LoopLimits(5, 2), WORDS).run(messages)
 
     assert desk.calls == ["look ab", "look cd"]
-    assert _results(messages)[-1] == ("3", "error", "no calls left")
+    assert _results(messages)[-1] == ("3", "error", "limit_reached: no calls left")
     assert outcome == LoopOutcome(StopReason.MAX_TOOL_CALLS, turns=1, tool_calls=2)
 
 
@@ -267,8 +279,8 @@ def test_the_work_is_not_taken_while_another_call_of_the_message_failed() -> Non
     outcome = AgentLoop(chat, desk.tools(), ENOUGH, WORDS).run(messages)
 
     assert _results(messages)[:2] == [
-        ("1", "error", "nothing has that name"),
-        ("9", "error", "fix the errors first"),
+        ("1", "error", "not_found: nothing has that name"),
+        ("9", "error", "rule_violation: fix the errors first"),
     ]
     assert desk.calls == ["look missing", "look ab", "submit fixed"]
     assert (outcome.turns, outcome.handed_in) == (2, Submit(text="fixed"))
@@ -280,7 +292,7 @@ def test_the_work_is_taken_when_only_the_calls_ran_out() -> None:
 
     outcome = AgentLoop(chat, desk.tools(), LoopLimits(5, 1), WORDS).run(messages)
 
-    assert _results(messages)[1] == ("2", "error", "no calls left")
+    assert _results(messages)[1] == ("2", "error", "limit_reached: no calls left")
     assert outcome.handed_in == Submit(text="draft")
 
 
@@ -291,7 +303,7 @@ def test_only_the_first_work_of_a_message_is_taken() -> None:
     outcome = AgentLoop(chat, desk.tools(), ENOUGH, WORDS).run(messages)
 
     assert desk.calls == ["submit first"]
-    assert _results(messages)[1] == ("2", "error", "handed in already")
+    assert _results(messages)[1] == ("2", "error", "rule_violation: handed in already")
     assert outcome.handed_in == Submit(text="first")
 
 
@@ -310,4 +322,21 @@ def test_every_call_of_a_tool_is_traced_with_what_the_model_read() -> None:
         traced = [attributes_of(found) for found in named(spans, "execute_tool ")]
 
     assert [found["gen_ai.tool.name"] for found in traced] == ["Look", "Guess"]
-    assert [found["gen_ai.tool.call.result"] for found in traced] == ["about ab", "use Look"]
+    assert traced[0]["gen_ai.tool.call.result"] == "about ab"
+    assert "error.type" not in traced[0]
+    assert json.loads(str(traced[1]["gen_ai.tool.call.result"])) == {
+        "error": {"code": "not_found", "message": "use Look"}
+    }
+    assert traced[1]["error.type"] == "not_found"
+
+
+def test_an_error_carries_the_hint_of_the_tool() -> None:
+    messages = _start()
+    chat = Script(_calls(_look("missing")), AIMessage("Done."))
+
+    AgentLoop(chat, _look_only(Desk()), ENOUGH, WORDS).run(messages)
+
+    (result,) = [message for message in messages if isinstance(message, ToolMessage)]
+    assert json.loads(str(result.content)) == {
+        "error": {"code": "not_found", "message": "nothing has that name", "hint": "list the words"}
+    }
