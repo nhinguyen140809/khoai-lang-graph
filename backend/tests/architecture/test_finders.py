@@ -11,7 +11,7 @@ import pytest
 from architecture.implementation_names import misnamed_in
 from architecture.model_text import model_texts_in
 from architecture.policy_constants import policy_constants_in
-from architecture.shared_helpers import json_column_codecs_in, text_cuts_in
+from architecture.shared_helpers import hand_numbering_in, json_column_codecs_in, text_cuts_in
 from architecture.sources import SourceFile
 
 if TYPE_CHECKING:
@@ -144,3 +144,38 @@ def test_a_text_cut_by_hand_is_found(code: str, count: int) -> None:
 )
 def test_a_json_column_written_or_read_by_hand_is_found(code: str, count: int) -> None:
     assert json_column_codecs_in(ast.parse(code)) == count
+
+
+@pytest.mark.parametrize(
+    ("code", "count"),
+    [
+        (
+            (
+                "def next_id(s):\n"
+                "    top = s.scalar(select(func.max(Row.sequence)))\n"
+                "    return (top or 0) + 1"
+            ),
+            1,
+        ),
+        (
+            (
+                "async def next_id(db):\n"
+                "    top = await db.scalar(select(func.max(Row.n)))\n"
+                "    return int(top or 0) + 1"
+            ),
+            1,
+        ),
+        (
+            (
+                "def add(s):\n"
+                "    last = select(func.max(Row.n))\n"
+                "    return insert_numbered(s, last, build, what='row')"
+            ),
+            0,
+        ),
+        ("def last_id(s):\n    return int(s.scalar(select(func.max(Row.sequence))) or 0)", 0),
+        ("def bigger(a, b):\n    return max(a, b) + 1", 0),
+    ],
+)
+def test_a_number_taken_by_hand_is_found(code: str, count: int) -> None:
+    assert hand_numbering_in(ast.parse(code)) == count

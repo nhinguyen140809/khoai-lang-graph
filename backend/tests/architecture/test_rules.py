@@ -39,6 +39,7 @@ RULES = [
     suite_layout.DOUBLES_RULE,
     shared_helpers.TEXT_RULE,
     shared_helpers.JSON_RULE,
+    shared_helpers.NUMBERING_RULE,
 ]
 
 

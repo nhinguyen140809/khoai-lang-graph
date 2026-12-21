@@ -183,6 +183,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | File test không import file test khác | Helper, fixture và fake dùng chung nằm ở `tests/support/` | `TEST_IMPORTS`: 3 chỗ, chỉ được giảm |
 | Cắt text qua hàm dùng chung | Không cắt text bằng slice rồi nối `...` ngoài `shared/text.py` | `TEXT_CUTS`: 1 chỗ (cắt ở từ cuối trong `nodes.py`) |
 | Cột JSON đọc và ghi qua hàm dùng chung | Không gán `json.dumps(...)` vào cột `*_json`, không `json.loads` một cột `*_json`, ngoài `platform/json_bytes.py` | `JSON_COLUMN_CODECS`: 1 chỗ (response lưu lại của idempotency, có thể là object hoặc list) |
+| Đánh số qua hàm dùng chung | Hàm lấy `func.max` của một cột rồi cộng 1 thì phải đưa query đó cho `next_number` hoặc `insert_numbered` của `platform/numbering.py` | `HAND_NUMBERING`: 3 chỗ, đều là số thứ tự (event của run trong `features/runs/router.py` và `features/artifacts/service.py`, vị trí của item). Code ghi event thay đổi khi run chạy trong worker, nên các chỗ này chuyển sang hàm dùng chung sau phần đó |
 
 ### 4.3 import-linter: contract theo target design
 
@@ -228,7 +229,6 @@ Test trong `tests/architecture/`:
 
 | Luật | Cách kiểm tra | Việc phải xong trước khi bật |
 |---|---|---|
-| Đánh số qua `platform/numbering.py` | Không có `select(func.max(...))` của cột số thứ tự ngoài module đánh số | Event của run còn được đánh số tại chỗ ở `features/runs/router.py`, `features/runs/executor.py` và `features/artifacts/service.py`. Code ghi event thay đổi khi run chạy trong worker, nên chuyển các chỗ này sang `next_number` sau khi phần worker vào nhánh chính |
 | Phân trang qua `platform/paging.py` | Route trả `Page` dựng page bằng hàm của `platform/paging.py` | Chưa có cách nhận ra bằng AST một route tự cắt page. Cần ghi quy ước vào CONTRIBUTING trước, rồi test kiểm tra quy ước đó |
 | File test không import file test khác, baseline về 0 | `TEST_IMPORTS` rỗng | Chuyển helper dùng chung của `test_api_executor.py` và `test_workflow.py` vào `tests/support/`. Làm sau khi các nhánh tính năng đã rebase, vì chúng thêm import giữa file test |
 | Đọc setting và state qua chỗ được cấp | `settings_access` đếm thêm settings dựng tại chỗ, chỗ đọc state của request, chỗ đọc config của graph và lời gọi registry model của process | Làm cùng bước chuẩn bị container DI (0.6): node và request nhận những gì chúng cần qua tham số, rồi đếm phần còn lại |

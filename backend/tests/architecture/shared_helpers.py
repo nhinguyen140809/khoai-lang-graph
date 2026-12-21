@@ -1,13 +1,13 @@
 """What the shared code already does is not written again in a module: a text that is too long is
-cut by `shared.text`, and a column that holds JSON is read and written through
-`platform.json_bytes`."""
+cut by `shared.text`, a column that holds JSON is read and written through `platform.json_bytes`,
+and the next number of a list comes from `platform.numbering`."""
 
 from __future__ import annotations
 
 import ast
 from typing import TYPE_CHECKING
 
-from architecture.baseline.shared_helpers import JSON_COLUMN_CODECS, TEXT_CUTS
+from architecture.baseline.shared_helpers import HAND_NUMBERING, JSON_COLUMN_CODECS, TEXT_CUTS
 from architecture.ratchet import Rule
 from architecture.sources import source_files
 
@@ -16,6 +16,9 @@ if TYPE_CHECKING:
 
 TEXT_MODULE = "khoailanggraph.shared.text"
 JSON_MODULE = "khoailanggraph.platform.json_bytes"
+NUMBERING_MODULE = "khoailanggraph.platform.numbering"
+# The functions of the numbering module that a caller gives the query of the last number.
+NUMBERING_FUNCTIONS = frozenset({"next_number", "insert_numbered"})
 JSON_ALIASES = frozenset({"json", "jsonlib"})
 # The marks that end a text which was cut.
 CUT_MARKS = ("...", "\u2026")
@@ -91,6 +94,52 @@ def json_column_codecs_in(tree: ast.Module) -> int:
     return writes + reads
 
 
+def _calls(function: ast.AST, names: frozenset[str]) -> bool:
+    return any(
+        isinstance(node, ast.Call)
+        and (
+            (isinstance(node.func, ast.Name) and node.func.id in names)
+            or (isinstance(node.func, ast.Attribute) and node.func.attr in names)
+        )
+        for node in ast.walk(function)
+    )
+
+
+def _takes_sql_max(function: ast.AST) -> bool:
+    """True for a call of `func.max` of SQLAlchemy, not of the built-in `max`."""
+    return any(
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "max"
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id == "func"
+        for node in ast.walk(function)
+    )
+
+
+def _adds_one(function: ast.AST) -> bool:
+    return any(
+        isinstance(node, ast.BinOp)
+        and isinstance(node.op, ast.Add)
+        and isinstance(node.right, ast.Constant)
+        and node.right.value == 1
+        for node in ast.walk(function)
+    )
+
+
+def hand_numbering_in(tree: ast.Module) -> int:
+    """How many functions of a module take the largest number of a column and add one, instead of
+    giving the query of the last number to the numbering module."""
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
+        and _takes_sql_max(node)
+        and _adds_one(node)
+        and not _calls(node, NUMBERING_FUNCTIONS)
+    )
+
+
 def _outside(module: str, count: Callable[[ast.Module], int]) -> dict[str, int]:
     """The count of each module but `module`, for the modules where it is not zero."""
     found = {
@@ -107,6 +156,10 @@ def json_column_codecs() -> dict[str, int]:
     return _outside(JSON_MODULE, json_column_codecs_in)
 
 
+def hand_numbering() -> dict[str, int]:
+    return _outside(NUMBERING_MODULE, hand_numbering_in)
+
+
 TEXT_RULE = Rule(
     name="a text is cut in one shared place",
     advice="cut the text with truncate or shorten of shared.text",
@@ -121,4 +174,12 @@ JSON_RULE = Rule(
     baseline_name="JSON_COLUMN_CODECS",
     find=json_column_codecs,
     baseline=JSON_COLUMN_CODECS,
+)
+
+NUMBERING_RULE = Rule(
+    name="the next number of a list comes from one shared place",
+    advice="give the query of the last number to next_number or insert_numbered",
+    baseline_name="HAND_NUMBERING",
+    find=hand_numbering,
+    baseline=HAND_NUMBERING,
 )
