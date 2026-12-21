@@ -336,7 +336,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         self.session.flush()
         return int(row.last_number)
 
-    def _raise(self, violations: list[Violation]) -> None:
+    def _raise(self, violations: list[Violation]) -> None:  # noqa: PLR6301 - older than the rule
         if violations:
             raise IntegrityError(violations)
 

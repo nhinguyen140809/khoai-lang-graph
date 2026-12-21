@@ -189,7 +189,7 @@ async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> boo
     return found is not None
 
 
-async def _needs_nothing(
+async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
     session: AsyncSession,  # noqa: ARG001 - older than the rule
     project: ProjectRow,  # noqa: ARG001 - older than the rule
     command: UiCommand,  # noqa: ARG001 - older than the rule
@@ -198,7 +198,7 @@ async def _needs_nothing(
     return True
 
 
-async def _needs_document(
+async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
     session: AsyncSession,  # noqa: ARG001 - older than the rule
     project: ProjectRow,  # noqa: ARG001 - older than the rule
     command: UiCommand,

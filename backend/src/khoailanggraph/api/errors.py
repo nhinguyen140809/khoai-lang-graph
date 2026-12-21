@@ -68,14 +68,14 @@ def problem_response(error: AppError, request: Request) -> JSONResponse:
     )
 
 
-async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
+async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:  # noqa: RUF029 - Starlette runs a sync handler in a thread
     """Any error that carries a code, the errors of the domain among them."""
     if not isinstance(exc, AppError):
         raise exc
     return problem_response(exc, request)
 
 
-async def request_validation_handler(request: Request, exc: Exception) -> JSONResponse:
+async def request_validation_handler(request: Request, exc: Exception) -> JSONResponse:  # noqa: RUF029 - Starlette runs a sync handler in a thread
     """A request that fails the schema of its body or parameters: `422 validation_failed`, with
     each problem at its field."""
     if not isinstance(exc, RequestValidationError):
@@ -90,7 +90,7 @@ async def request_validation_handler(request: Request, exc: Exception) -> JSONRe
     return problem_response(validation_failed(errors=problems), request)
 
 
-async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:
+async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:  # noqa: RUF029 - Starlette runs a sync handler in a thread
     """Anything else: `500 internal_error`, with no detail; the error goes to the log."""
     # This handler runs outside the middleware that binds the id of the request to the log and
     # writes it to the answer, so it does both itself.

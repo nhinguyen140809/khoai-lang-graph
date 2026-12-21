@@ -281,7 +281,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
     return truncate("\n".join(lines), ANSWER_LIMIT)
 
 
-async def stage_info(ctx: ToolContext, key: str | None) -> str:
+async def stage_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 - every tool is awaited
     """What a stage of the workflow does, from the definition of the workflow."""
     nodes = wf.nodes()
     if key is None or not key.strip():
@@ -398,7 +398,7 @@ async def search_items(ctx: ToolContext, key: str | None) -> str:
     )
 
 
-async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
+async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001, RUF029 - older than the rule
     """The limits the workflow of this project runs under, the effective value of each one.
 
     A limit the project does not set falls back to the server default, so the answer names the

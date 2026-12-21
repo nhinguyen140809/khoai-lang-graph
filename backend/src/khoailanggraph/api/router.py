@@ -33,7 +33,7 @@ api_router.include_router(exports_router)
     methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     include_in_schema=False,
 )
-async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001 - older than the rule
+async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001, RUF029 - older than the rule
     """Auth guard of §3 for every endpoint this build has not defined."""
     user = getattr(request.state, "user", None)
     if user is None:

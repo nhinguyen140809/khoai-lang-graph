@@ -146,8 +146,8 @@ Bổ sung sau khi soát các luật Ruff chưa bật:
 | `PLR0914` (preview) | Hàm có hơn 15 biến local | Cùng nhóm với `max-branches` và `max-statements` |
 | `PLC2701` (preview) | Import tên bắt đầu bằng `_` từ module khác | Tên `_` là nội bộ của module; nơi khác cần thì tên đó phải public |
 | `FURB118`, `RUF052` (preview) | Lambda viết lại operator; biến `_x` vẫn được dùng | |
-
-Các luật Ruff chưa bật nằm ở mục 4.5.
+| `RUF029` (preview) | Hàm `async` không `await` | Hàm `async` không `await` chạy hết trên event loop, nên việc nặng trong đó chặn các request khác; hàm thường thì FastAPI và Starlette chạy trong thread. Chỗ phải `async` để khớp interface (handler lỗi, dependency, tool và check của assistant) ghi lý do trên dòng; test bỏ qua luật vì test async để dùng async fixture |
+| `PLR6301` (preview) | Method không dùng `self` | Thành hàm của module hoặc `staticmethod`. Method của một Protocol ghi `noqa`; test bỏ qua luật vì fake phải khớp protocol |
 
 Ngưỡng của Pylint trong Ruff, đặt rõ thay vì mặc định:
 
@@ -223,13 +223,6 @@ Thói quen để các danh sách thật sự giảm:
 ### 4.5 Luật sẽ bật sau
 
 Các luật dưới đây chưa bật vì code hiện tại còn vi phạm nhiều, hoặc vì phần code mà luật kiểm tra chưa có. Mỗi dòng ghi cách kiểm tra và việc phải xong trước khi bật. Khi bật một luật, chuyển dòng của nó lên bảng của mục 4.1, 4.2 hoặc 4.3.
-
-Ruff (số vi phạm đo trên `main` lúc soát):
-
-| Luật | Số vi phạm khi soát | Việc cần làm trước khi bật |
-|---|---|---|
-| `RUF029` (preview): hàm `async` không `await` | 17 | Phần lớn là hàm phải `async` để khớp interface: exception handler của Starlette, handler của command và tool của assistant. Cần tách các chỗ đó khỏi các hàm thật sự nên là hàm thường |
-| `PLR6301` (preview): method không dùng `self` | 21 | Nhiều method phải có để khớp một Protocol; cần xét từng chỗ xem nên là hàm của module hay giữ là method |
 
 Test trong `tests/architecture/`:
 

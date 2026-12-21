@@ -62,7 +62,7 @@ class AssistanceWorkflow(Workflow):
     def version(self) -> int:  # noqa: D102 - older than the rule
         return assistance_definition.WORKFLOW_VERSION
 
-    def definition_bytes_for(self, version: int | None = None) -> bytes | None:  # noqa: D102 - older than the rule
+    def definition_bytes_for(self, version: int | None = None) -> bytes | None:  # noqa: D102, PLR6301 - older than the rule
         return assistance_definition.definition_bytes_for(version)
 
 
