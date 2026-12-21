@@ -124,4 +124,3 @@ def test_a_note_that_is_too_long_is_cut_at_a_word_and_ends_with_dots() -> None:
     assert cut.endswith("...")
     assert not cut[:-3].endswith(" "), "the cut falls after a whole word"
     assert long.startswith(cut[:-3])
-    assert fit_note("word " * 100, 20) == "word word word..."

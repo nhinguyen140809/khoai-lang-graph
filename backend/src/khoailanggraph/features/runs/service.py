@@ -12,20 +12,22 @@ from typing import TYPE_CHECKING, Any, Literal, cast
 from uuid import UUID
 
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
-from khoailanggraph.features.runs.messages import BUDGET_SPENT, RUN_NOT_FOUND
+from khoailanggraph.features.runs import messages
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message, thread_turn
+from khoailanggraph.platform.json_bytes import read_list, read_object
+from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.settings import RunSettings
@@ -49,10 +51,6 @@ WF_NAME = "requirements_engineering"
 WF_VERSION = workflow_definition.WORKFLOW_VERSION
 
 
-def _loads(blob: bytes) -> Any:  # noqa: ANN401 - older than the rule
-    return json.loads((blob or b"null").decode("utf-8"))
-
-
 ZERO_USAGE: dict[str, Any] = {
     "input_tokens": 0,
     "output_tokens": 0,
@@ -71,7 +69,7 @@ def role_models() -> dict[str, str]:
 
 def runs_output(row: RunRow) -> schemas.Run:
     """The Run view of the client's Zod (every field of API.md §5)."""
-    config = _loads(row.run_config_json)
+    config = read_object(row.run_config_json)
     return schemas.Run(
         id=str(row.id),
         thread_id=str(row.thread_id),
@@ -94,7 +92,7 @@ def runs_output(row: RunRow) -> schemas.Run:
             if row.error_code
             else None
         ),
-        usage=schemas.Usage.model_validate(_loads(row.usage_json)),
+        usage=schemas.Usage.model_validate(read_object(row.usage_json)),
         trace_id=row.trace_id,
         step_count=row.step_count,
         last_event_id=row.last_event_id,
@@ -115,17 +113,10 @@ def message_output(row: MessageRow) -> schemas.Message:  # noqa: D103 - older th
         delivery=row.delivery,
         delivered_in_step_id=str(row.delivered_in_step_id) if row.delivered_in_step_id else None,
         artifact_refs=[
-            schemas.ArtifactRef.model_validate(ref)
-            for ref in json.loads((row.artifact_refs_json or b"[]").decode("utf-8"))
+            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifact_refs_json)
         ],
-        item_refs=[
-            schemas.ItemRef.model_validate(ref)
-            for ref in json.loads((row.item_refs_json or b"[]").decode("utf-8"))
-        ],
-        commands=[
-            UiCommand.model_validate(command)
-            for command in json.loads((row.commands_json or b"[]").decode("utf-8"))
-        ],
+        item_refs=[schemas.ItemRef.model_validate(ref) for ref in read_list(row.item_refs_json)],
+        commands=[UiCommand.model_validate(command) for command in read_list(row.commands_json)],
         created_at=row.created_at,
     )
 
@@ -133,7 +124,7 @@ def message_output(row: MessageRow) -> schemas.Message:  # noqa: D103 - older th
 def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> schemas.Interrupt:
     """An interrupt with its options, questions and decision; a question written without a
     source is one of the definition."""
-    questions = json.loads((row.questions_json or b"[]").decode("utf-8"))
+    questions = read_list(row.questions_json)
     return schemas.Interrupt(
         id=str(row.id),
         run_id=str(row.run_id),
@@ -144,12 +135,11 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
             workflow_definition.nodes().get(row.node, {}).get("purpose", "review"),
         ),
         prompt=row.prompt,
-        options=json.loads((row.options_json or b"[]").decode("utf-8")),
+        options=read_list(row.options_json),
         questions=[{"source": "definition", **question} for question in questions],
         allow_edits=row.allow_edits,
         review_artifacts=[
-            schemas.ArtifactRef.model_validate(ref)
-            for ref in json.loads((row.artifacts_json or b"[]").decode("utf-8"))
+            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
         ],
         status=cast("schemas.InterruptStatus", row.status),
         created_at=row.created_at,
@@ -161,9 +151,7 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
             feedback=decision.feedback,
             answers={
                 key: schemas.QuestionAnswer.model_validate(answer or {})
-                for key, answer in json.loads(
-                    (decision.answers_json or b"{}").decode("utf-8")
-                ).items()
+                for key, answer in read_object(decision.answers_json).items()
             },
             decided_by=str(decision.decided_by) if decision.decided_by else None,
             decided_at=decision.created_at,
@@ -231,9 +219,9 @@ def workflow_state_values(state: Mapping[str, Any]) -> dict[str, Any]:
 def run_step_output(row: RunStepRow) -> schemas.RunStep:
     """The step view of GET /runs/{id}/steps (§5, envelope on top)."""
 
-    usage = json.loads((row.usage_json or b"null").decode("utf-8")) or {}
-    produced = json.loads((row.produced_json or b"null").decode("utf-8")) or []
-    notes = json.loads((row.notes_json or b"null").decode("utf-8")) or []
+    usage = read_object(row.usage_json)
+    produced = read_list(row.produced_json)
+    notes = read_list(row.notes_json)
     return schemas.RunStep(
         id=str(row.id),
         run_id=str(row.run_id),
@@ -269,15 +257,15 @@ async def get_run_row(session: AsyncSession, run_id: UUID, owner_id: UUID) -> Ru
     row = await session.get(RunRow, run_id)
     project = None if row is None else await session.get(ProjectRow, row.project_id)
     if row is None or project is None or project.deleted_at is not None:
-        raise not_found(RUN_NOT_FOUND)
+        raise not_found(messages.RUN_NOT_FOUND)
     if project.owner_id != owner_id:
-        raise not_found(RUN_NOT_FOUND)
+        raise not_found(messages.RUN_NOT_FOUND)
     return row
 
 
 async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.Directive:
     """A directive with the items it refers to, each as the reference of the item now."""
-    entries = json.loads((row.items_json or b"[]").decode("utf-8"))
+    entries = read_list(row.items_json)
     items: list[schemas.DirectiveItem] = []
     for entry in entries:
         item = await session.get(ArtifactItemRow, UUID(str(entry["item_id"])))
@@ -300,7 +288,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
         iteration=row.iteration,
         instruction=row.instruction,
         items=items,
-        details=json.loads((row.details_json or b"{}").decode("utf-8")),
+        details=read_object(row.details_json),
         created_at=row.created_at,
     )
 
@@ -308,7 +296,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
 def run_state_output(run: RunRow, step: RunStepRow | None) -> schemas.RunState:
     """The workflow state a step saved; a run without a saved step has no values yet."""
     values = (
-        workflow_state_values(json.loads(step.state_json.decode("utf-8")))
+        workflow_state_values(read_object(step.state_json))
         if step is not None and step.state_json is not None
         else {}
     )
@@ -325,7 +313,11 @@ async def unfinished_run_of_thread(
 ) -> RunRow | None:
     """The run of a workflow in the thread that is queued, running or waiting for a review, if
     there is one: a thread has at most one for each workflow."""
-    return await session.scalar(
+    return await session.scalar(_unfinished_run(thread_id, workflow_name))
+
+
+def _unfinished_run(thread_id: UUID, workflow_name: str) -> Select[RunRow]:
+    return (
         select(RunRow)
         .where(
             RunRow.thread_id == thread_id,
@@ -346,10 +338,6 @@ class RunConflictError(Exception):
         self.existing = existing
 
 
-# How many times a run is written again with the next number when another run took its number.
-RUN_NUMBER_ATTEMPTS = 5
-
-
 async def create_run(
     session: AsyncSession, thread_id: UUID, build: Callable[[int], RunRow]
 ) -> RunRow:
@@ -360,26 +348,23 @@ async def create_run(
     carries it, so that the caller can wait for that run. When another request took the number, the
     run is written again with the next one. `build` makes the run for a number, for each attempt.
     """
-    await session.execute(thread_turn(thread_id))
-    for _attempt in range(RUN_NUMBER_ATTEMPTS):
-        row = build(await next_run_number(session, thread_id))
-        try:
-            async with session.begin_nested():
-                session.add(row)
-        except IntegrityError:
-            if row.status in UNFINISHED_RUN_STATUSES:
-                existing = await unfinished_run_of_thread(session, row.thread_id, row.workflow_name)
-                if existing is not None:
-                    raise RunConflictError(existing) from None
-            continue
-        return row
-    raise NotNumberedError("run")  # noqa: EM101 - older than the rule
+    return await session.run_sync(create_run_sync, thread_id, build)
 
 
-async def next_run_number(session: AsyncSession, thread_id: UUID) -> int:
-    """The number of the next run of a thread: from 1, without gaps."""
-    top = await session.scalar(select(func.max(RunRow.number)).where(RunRow.thread_id == thread_id))
-    return int(top or 0) + 1
+def create_run_sync(session: Session, thread_id: UUID, build: Callable[[int], RunRow]) -> RunRow:
+    """`create_run` for the code that writes through a synchronous session, such as a run."""
+
+    def refuse_second_unfinished(run: RunRow) -> None:
+        if run.status in UNFINISHED_RUN_STATUSES:
+            existing = session.scalar(_unfinished_run(thread_id, run.workflow_name))
+            if existing is not None:
+                raise RunConflictError(existing)
+
+    session.execute(thread_turn(thread_id))
+    last_number = select(func.max(RunRow.number)).where(RunRow.thread_id == thread_id)
+    return insert_numbered(
+        session, last_number, build, what="run", on_refused=refuse_second_unfinished
+    )
 
 
 async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:
@@ -408,4 +393,4 @@ async def ensure_budget(session: AsyncSession, user: UserRow, settings: RunSetti
         session, UUID(str(user.id)), start, end
     )
     if spent >= budget:
-        raise AppError(ErrorCode.BUDGET_EXCEEDED, BUDGET_SPENT)
+        raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)

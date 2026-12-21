@@ -39,7 +39,7 @@ def main() -> None:
     install_fake_provider()
 
     @app.post("/test-support/model-delay", status_code=204)
-    async def model_delay(body: ModelDelay) -> None:
+    async def model_delay(body: ModelDelay) -> None:  # noqa: RUF029 - FastAPI runs a sync route in a thread
         """Make each call of the scripted model wait, to watch a run while it works."""
         set_call_delay(body.seconds)
 

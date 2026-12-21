@@ -6,8 +6,9 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends
 
-from khoailanggraph.api import deps
+from khoailanggraph.features.me.current_user import SESSION_COOKIE
 from khoailanggraph.features.me.sign_in import PasswordSignIn
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 
 if TYPE_CHECKING:
     from fastapi import Response
@@ -22,7 +23,7 @@ class SessionCookie:
     def set_on(self, response: Response, token: str) -> None:
         """Have the browser keep the token."""
         response.set_cookie(
-            key=deps.SESSION_COOKIE,
+            key=SESSION_COOKIE,
             value=token,
             httponly=True,
             samesite="lax",

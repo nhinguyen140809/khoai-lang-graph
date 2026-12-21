@@ -40,7 +40,7 @@ def _config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> RunnableCo
             "run_id": "run-1",
             "artifact_sink": sink,
             "directive_sink": directives,
-            "models": {role: "fake:demo" for role in ROLES},
+            "models": dict.fromkeys(ROLES, "fake:demo"),
             "research_search": demo_research_search,
             "project_documents": lambda _project_id: [],
             "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
@@ -54,7 +54,7 @@ def _state() -> REState:
         "project-1",
         DEMO_INTENT,
         {
-            "models": {role: "fake:demo" for role in ROLES},
+            "models": dict.fromkeys(ROLES, "fake:demo"),
             "review_checkpoints": [],
             "output_language": "en",
             "max_steps": 200,

@@ -98,13 +98,13 @@ This section describes the code as it is. The target structure (modules cut by f
 
 | Module | Responsibility |
 |---|---|
-| `api/` | Mounts the feature routers under `/api/v1`; request dependencies (session, current user), idempotency, rate limit, the error format and the page envelope |
+| `api/` | Mounts the feature routers under `/api/v1`; finds the user of a session, limits the requests of a user, and turns every error into a response |
 | `features/` | One package per business feature: `me` (account, sessions, settings), `projects`, `threads`, `runs`, `artifacts`, `documents`, `exports`, `assistant`. Each has a router, schemas, a service and models. `runs/` also holds the run executor (`executor.py`, `background.py`), which walks the workflow graph and saves the state after each step |
 | `agents/` | The workflows: `requirements_engineering/` (graph, nodes, routing, state, prompts, output models, the ports the graph needs from outside, and the versioned definition) and `assistance/` (the definition and the prompt of the assistant), see [Workflow definitions](../workflow/README.md); `shared/` holds the definition schema, the catalogs and the common settings of the prompts |
 | `llm/` | The only place that creates chat models: resolves an agent role to a provider and model from `config/models.yaml`, and computes the usage and cost of a call from the tokens the provider reports. The cost limits are checked by the run executor before each call |
 | `tools/` | The web and paper search that the corpus builder uses |
 | `integrations/` | Empty |
-| `platform/` | Database engine and session, idempotency storage, the origin of an edit, serialization helpers |
+| `platform/` | Database engine and session, the origin of an edit, serialization helpers; `platform/http/` holds what the routers of every feature need: the request dependencies, the page envelope, idempotency and the counting of the rate limits |
 | `domain/` | Business rules that need no infrastructure: content schemas of the artifact kinds and item kinds, integrity rules of artifacts, items and trace links, key format, domain errors. Imports no other module |
 | `shared/` | Code that knows no business: `types/` (the error of the API and the media types) and `observability/` (the setup of logging) |
 | `settings/` | Application settings, one class per concern |
@@ -122,7 +122,7 @@ Rules visible in the diagram:
 - `tools/` imports only `settings/`. The run executor hands the search to the workflow through the run config when a run starts.
 - A feature does not import another feature's internals; it calls the other feature's public service. This rule is not drawn and not checked automatically.
 
-The layer order, the purity of `domain/` and the independence of `agents/` from `api/` and `features/` are checked by the import-linter contracts in `backend/pyproject.toml`, which CI runs with `lint-imports`; the layer contract still lists 31 imports from `features/` into `api/` as exceptions. See also [backend Contributing: layout and dependency rules](../../backend/CONTRIBUTING.md#layout-and-dependency-rules).
+The layer order, the purity of `domain/` and the independence of `agents/` from `api/` and `features/` are checked by the import-linter contracts in `backend/pyproject.toml`, which CI runs with `lint-imports`; the layer contract has no exceptions. See also [backend Contributing: layout and dependency rules](../../backend/CONTRIBUTING.md#layout-and-dependency-rules).
 
 ## 5. Agent workflow
 

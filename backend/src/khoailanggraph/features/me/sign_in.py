@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.me import account, service
-from khoailanggraph.features.me.messages import SIGN_IN_FAILED
+from khoailanggraph.features.me import account, messages, service
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
@@ -29,7 +28,7 @@ class PasswordSignIn:
         """Open a session for the user of the credentials and return its raw token."""
         user = await service.authenticate(self._session, email, password)
         if user is None:
-            raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)
+            raise AppError(ErrorCode.UNAUTHENTICATED, messages.SIGN_IN_FAILED)
         _row, token = await service.open_session(
             self._session, user, self._settings.session_lifetime
         )

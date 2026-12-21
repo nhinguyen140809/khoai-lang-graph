@@ -1,10 +1,8 @@
-"""Shared request dependencies: the session, the DB session and CSRF.
+"""What a route takes from its request: the DB session, the settings and the origin check.
 
-Every protected endpoint depends on `current_user` (session cookie). Every
-state-changing request passes the origin check: a POST/PATCH/PUT/DELETE with
-a foreign `Origin` is rejected with 403, the browser being the only client
-and the same origin deployed (docs/API.md §3). A request that carries no
-`Origin` at all is refused too, so a script or a tool must send one.
+Every state-changing request passes the origin check: a POST/PATCH/PUT/DELETE with a foreign
+`Origin` is rejected with 403, the browser being the only client and the same origin deployed. A
+request that carries no `Origin` at all is refused too, so a script or a tool must send one.
 """
 
 from __future__ import annotations
@@ -14,20 +12,17 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
 from khoailanggraph.platform.app_state import session_factory_of, settings_of
+from khoailanggraph.platform.http import messages
 from khoailanggraph.settings import AppEnv
-from khoailanggraph.shared.types.errors import forbidden, unauthenticated
+from khoailanggraph.shared.types.errors import forbidden
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.settings import Settings
-
-SESSION_COOKIE = "khoailanggraph_session"
 
 # How long a client keeps an answer: without end, or not without asking the server again.
 KEPT_FOREVER = "public, max-age=31536000, immutable"
@@ -70,7 +65,7 @@ def check_origin(
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
     if origin is None:
-        raise forbidden(ORIGIN_CHECK_FAILED)
+        raise forbidden(messages.ORIGIN_CHECK_FAILED)
     http = settings_of(request.app).http
     request_host = request.url.netloc
     origin_host = origin.removeprefix("https://").removeprefix("http://")
@@ -79,7 +74,7 @@ def check_origin(
         for allowed in http.csrf_allowed_origins
     }
     if origin_host not in allowed_hosts:
-        raise forbidden(ORIGIN_CHECK_FAILED)
+        raise forbidden(messages.ORIGIN_CHECK_FAILED)
 
 
 def app_settings(request: Request) -> Settings:
@@ -98,14 +93,3 @@ def published_file_cache(settings: CurrentSettings) -> str:
 
 
 PublishedFileCache = Annotated[str, Depends(published_file_cache)]
-
-
-async def require_user(request: Request) -> UserRow:
-    """The signed-in user that the session middleware found; 401 without one."""
-    user: UserRow | None = getattr(request.state, "user", None)
-    if user is None:
-        raise unauthenticated()
-    return user
-
-
-CurrentUser = Annotated["UserRow", Depends(require_user)]

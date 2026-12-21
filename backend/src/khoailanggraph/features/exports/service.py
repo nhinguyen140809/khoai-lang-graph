@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path  # noqa: TC003 - older than the rule
 from typing import TYPE_CHECKING, Any
 
@@ -11,19 +10,13 @@ from sqlalchemy import select
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.artifacts import service as artifact_service
-from khoailanggraph.features.exports import renderers, schemas
-from khoailanggraph.features.exports.messages import (
-    EXPORT_FILE_GONE,
-    EXPORT_NOT_FOUND,
-    FORMAT_NOT_AVAILABLE,
-    NO_DOCUMENT_FOR_TEMPLATE,
-    NOT_A_TEMPLATE,
-    TEMPLATE_FORMATS,
-)
+from khoailanggraph.features.exports import messages, renderers, schemas
 from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes, read_list
+from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
 if TYPE_CHECKING:
@@ -47,7 +40,7 @@ def export_view(row: ExportRow) -> schemas.Export:
         requested_by=str(row.requested_by),
         included_artifacts=[
             schemas.ArtifactRef.model_validate(ref)
-            for ref in json.loads((row.included_artifacts_json or b"[]").decode("utf-8"))
+            for ref in read_list(row.included_artifacts_json)
         ],
         created_at=row.created_at,
     )
@@ -59,12 +52,12 @@ def check_request(body: schemas.ExportBody) -> dict[str, Any]:
     templates = {str(entry["key"]): entry for entry in wf.DEFINITION["export_templates"]}
     template = templates.get(body.template)
     if template is None:
-        raise field_invalid(field="template", message=NOT_A_TEMPLATE)
+        raise field_invalid(field="template", message=messages.NOT_A_TEMPLATE)
     if body.format not in template["formats"]:
-        msg = TEMPLATE_FORMATS.format(formats=", ".join(template["formats"]))
+        msg = messages.TEMPLATE_FORMATS.format(formats=", ".join(template["formats"]))
         raise field_invalid(field="format", message=msg)
     if body.format not in renderers.SUPPORTED_FORMATS:
-        raise field_invalid(field="format", message=FORMAT_NOT_AVAILABLE)
+        raise field_invalid(field="format", message=messages.FORMAT_NOT_AVAILABLE)
     return dict(template)
 
 
@@ -150,7 +143,7 @@ async def create_export(
     template = check_request(body)
     data = await _gather(session, project, template)
     if not data.documents:
-        raise invalid_state(NO_DOCUMENT_FOR_TEMPLATE)
+        raise invalid_state(messages.NO_DOCUMENT_FOR_TEMPLATE)
     content = renderers.render(body.template, body.format, data)
     storage_key = await store.save(content)
     row = ExportRow(
@@ -160,7 +153,7 @@ async def create_export(
         template=body.template,
         format=body.format,
         status=ExportStatus.READY,
-        included_artifacts_json=json.dumps(
+        included_artifacts_json=json_bytes(
             [
                 {
                     "artifact_id": str(document.artifact["id"]),
@@ -170,7 +163,7 @@ async def create_export(
                 }
                 for document in data.documents
             ]
-        ).encode("utf-8"),
+        ),
         file_name=f"{body.template}.{renderers.EXTENSIONS[body.format]}",
         size_bytes=len(content),
         storage_key=storage_key,
@@ -184,20 +177,13 @@ async def list_exports(
     session: AsyncSession, project_id: UUID, *, cursor: int, limit: int
 ) -> tuple[list[schemas.Export], int | None]:
     """The exports of a project, newest first."""
-    rows = list(
-        (
-            await session.scalars(
-                select(ExportRow)
-                .where(ExportRow.project_id == project_id)
-                .order_by(ExportRow.created_at.desc(), ExportRow.id)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(ExportRow)
+        .where(ExportRow.project_id == project_id)
+        .order_by(ExportRow.created_at.desc(), ExportRow.id)
     )
-    return [export_view(row) for row in rows[:limit]], (
-        cursor + limit if len(rows) > limit else None
-    )
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
+    return [export_view(row) for row in rows], next_cursor
 
 
 async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID) -> ExportRow:
@@ -205,9 +191,9 @@ async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID)
     row = await session.get(ExportRow, export_id)
     project = None if row is None else await session.get(ProjectRow, row.project_id)
     if row is None or project is None or project.deleted_at is not None:
-        raise not_found(EXPORT_NOT_FOUND)
+        raise not_found(messages.EXPORT_NOT_FOUND)
     if project.owner_id != owner_id:
-        raise not_found(EXPORT_NOT_FOUND)
+        raise not_found(messages.EXPORT_NOT_FOUND)
     return row
 
 
@@ -215,7 +201,7 @@ def file_path(store: FileStore, row: ExportRow) -> Path:
     """Where the file of a ready export is; 404 when it is not ready or is gone."""
     path = None if row.storage_key is None else store.path_of(row.storage_key)
     if row.status != ExportStatus.READY or path is None:
-        raise not_found(EXPORT_FILE_GONE)
+        raise not_found(messages.EXPORT_FILE_GONE)
     return path
 
 

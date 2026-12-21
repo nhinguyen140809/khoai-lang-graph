@@ -92,12 +92,11 @@ async def test_each_format_extracts_text(client: AsyncClient, project_id: str) -
 
     markdown = "## Needs\n- fast booking\n- privacy"
     text_md = (await upload(client, project_id, "notes.md", markdown)).json()["text"]
-    assert text_md == "## Needs - fast booking - privacy"
+    assert text_md == markdown
 
     data = '{"quote": "mentors cap hours weekly", "n": 240}'
     text_json = (await upload(client, project_id, "data.json", data)).json()["text"]
-    assert "240" in text_json
-    assert "mentors cap hours weekly" in text_json
+    assert text_json == '{\n  "quote": "mentors cap hours weekly",\n  "n": 240\n}'
 
 
 async def test_rejects_unsupported_format_and_oversize(

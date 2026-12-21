@@ -10,7 +10,6 @@ the activity bar shows. Nothing here touches HTTP.
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING, cast
@@ -24,13 +23,14 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
-from khoailanggraph.features.projects import schemas
-from khoailanggraph.features.projects.messages import PROJECT_NOT_FOUND, PROJECT_RUN_UNFINISHED
+from khoailanggraph.features.projects import messages, schemas
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     fields_invalid,
@@ -57,7 +57,7 @@ async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUI
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != owner_id:
-        raise not_found(PROJECT_NOT_FOUND)
+        raise not_found(messages.PROJECT_NOT_FOUND)
     return row
 
 
@@ -69,7 +69,7 @@ async def own_project_row(session: AsyncSession, project_id: UUID, user: UserRow
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != user.id:
-        raise not_found(PROJECT_NOT_FOUND)
+        raise not_found(messages.PROJECT_NOT_FOUND)
     return row
 
 
@@ -123,10 +123,7 @@ async def rollup_run_status(session: AsyncSession, project_id: UUID) -> schemas.
 
 
 def _run_defaults(raw: bytes) -> schemas.RunDefaults:
-    payload = json.loads(raw.decode("utf-8") or b"{}")
-    if not isinstance(payload, dict):
-        payload = {}
-    return schemas.RunDefaults.model_validate(payload)
+    return schemas.RunDefaults.model_validate(read_object(raw))
 
 
 async def project_view(
@@ -145,12 +142,7 @@ async def project_view(
         output_language=row.output_language,
         run_config=_run_defaults(row.run_config_json),
         initial_message_id=(str(row.initial_message_id) if row.initial_message_id else None),
-        model_overrides={
-            k: v
-            for k, v in json.loads(
-                (row.model_overrides_json or b"{}").decode("utf-8") or "{}"
-            ).items()
-        },
+        model_overrides=read_object(row.model_overrides_json),
         item_counts=item_counts,
         unfinished_run_counts=schemas.UnfinishedRunCounts(
             queued=unfinished.get(RunStatus.QUEUED, 0),
@@ -204,9 +196,7 @@ async def list_projects(
     if filters.rollup_run_statuses:
         wanted = {None if value == "none" else value for value in filters.rollup_run_statuses}  # noqa: PLR2004 - older than the rule
         views = [view for view in views if view.rollup_run_status in wanted]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return page_of(views, cursor=cursor, limit=limit)
 
 
 async def _default_output_language(session: AsyncSession, owner: UserRow) -> str:
@@ -287,7 +277,7 @@ async def update_project(
     if "run_config" in given and body.run_config is not None:  # noqa: PLR2004 - older than the rule
         row.run_config_json = body.run_config.model_dump_json().encode("utf-8")
     if "model_overrides" in given and body.model_overrides is not None:  # noqa: PLR2004 - older than the rule
-        row.model_overrides_json = json.dumps(body.model_overrides).encode("utf-8")
+        row.model_overrides_json = json_bytes(body.model_overrides)
     row.updated_at = utcnow()
     await session.flush()
     return row
@@ -308,7 +298,7 @@ async def delete_project(session: AsyncSession, row: ProjectRow) -> None:
     """Soft delete: the project is left out of lists and its endpoints answer 404. A project
     with an unfinished run is refused: the run is stopped first."""
     if await has_unfinished_run(session, row.id):
-        raise invalid_state(PROJECT_RUN_UNFINISHED)
+        raise invalid_state(messages.PROJECT_RUN_UNFINISHED)
     row.deleted_at = utcnow()
     await session.flush()
 

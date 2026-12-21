@@ -21,7 +21,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.assistant.messages import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )
@@ -30,6 +30,7 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.llm import reset_model_cache
+from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
 from support.app import open_app
@@ -40,6 +41,8 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from fastapi import FastAPI
+    from sqlalchemy import Select
+    from sqlalchemy.orm import Session
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-assistant.db"
 API = "/api/v1"
@@ -539,14 +542,17 @@ async def test_a_run_that_loses_its_number_is_written_again_with_the_next_one(
     """A run of the thread took number 1 after this one read the last number."""
     project_id, thread_id = project_and_thread
     await _seed_run(app, project_id, thread_id, status="succeeded", number=1)
-    real = runs_service.next_run_number
+    real = numbering.next_number
     asked: list[int] = []
 
-    async def stale_first(*args: Any, **kwargs: Any) -> int:
-        asked.append(1)
-        return 1 if len(asked) == 1 else await real(*args, **kwargs)
+    def stale_first(session: Session, last_number: Select[int | None]) -> int:
+        number = real(session, last_number)
+        if "runs" not in str(last_number):
+            return number
+        asked.append(number)
+        return 1 if len(asked) == 1 else number
 
-    monkeypatch.setattr(runs_service, "next_run_number", stale_first)
+    monkeypatch.setattr(numbering, "next_number", stale_first)
 
     with _assistant(kind="general", text="You can read the interviews first."):
         reset_model_cache()
@@ -758,10 +764,12 @@ async def test_a_run_that_cannot_get_a_number_answers_409_and_not_a_server_error
     project_id, thread_id = project_and_thread
     await _seed_run(app, project_id, thread_id, status="succeeded", number=1)
 
-    async def always_taken(*_args: Any, **_kwargs: Any) -> int:
-        return 1
+    real = numbering.next_number
 
-    monkeypatch.setattr(runs_service, "next_run_number", always_taken)
+    def always_taken(session: Session, last_number: Select[int | None]) -> int:
+        return 1 if "runs" in str(last_number) else real(session, last_number)
+
+    monkeypatch.setattr(numbering, "next_number", always_taken)
 
     with _assistant(kind="general", text="You can read the interviews first."):
         reset_model_cache()

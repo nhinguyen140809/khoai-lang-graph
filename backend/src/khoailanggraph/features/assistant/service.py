@@ -13,7 +13,6 @@ What each message costs is kept in `assistant_turns`, because no run step holds 
 from __future__ import annotations
 
 import asyncio
-import json
 import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Protocol
@@ -29,7 +28,7 @@ from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS, FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_answers import ASK_FOR_WORDS, FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
@@ -52,6 +51,7 @@ from khoailanggraph.features.threads.sequence import add_message
 from khoailanggraph.llm import get_chat_model, resolve_model_id
 from khoailanggraph.llm.usage import Usage, UsageHandler, zero_usage
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -189,7 +189,7 @@ async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> boo
     return found is not None
 
 
-async def _needs_nothing(
+async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
     session: AsyncSession,  # noqa: ARG001 - older than the rule
     project: ProjectRow,  # noqa: ARG001 - older than the rule
     command: UiCommand,  # noqa: ARG001 - older than the rule
@@ -198,7 +198,7 @@ async def _needs_nothing(
     return True
 
 
-async def _needs_document(
+async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
     session: AsyncSession,  # noqa: ARG001 - older than the rule
     project: ProjectRow,  # noqa: ARG001 - older than the rule
     command: UiCommand,
@@ -345,7 +345,7 @@ class Asked:
     settings: RunSettings
 
 
-async def decide(
+async def decide(  # noqa: PLR0914 - older than the rule
     session: AsyncSession, asked: Asked, watcher: Watcher | None = None
 ) -> AssistantOutcome:
     """Which kind the message is, and for a question about the application, its answer.
@@ -455,7 +455,7 @@ async def record_turn(
         thread_id=thread.id,
         kind=outcome.decision.kind,
         model_id=outcome.model_id,
-        usage_json=json.dumps(dict(outcome.usage)).encode("utf-8"),
+        usage_json=json_bytes(dict(outcome.usage)),
     )
     session.add(row)
     await session.flush()
@@ -483,11 +483,11 @@ async def record_reply(
             author="agent",
             agent_role="assistant",
             content=decision.text,
-            artifact_refs_json=json.dumps(list(reads.artifacts.values())).encode("utf-8"),
-            item_refs_json=json.dumps(list(reads.items.values())).encode("utf-8"),
-            commands_json=json.dumps(
+            artifact_refs_json=json_bytes(list(reads.artifacts.values())),
+            item_refs_json=json_bytes(list(reads.items.values())),
+            commands_json=json_bytes(
                 [command.model_dump(mode="json") for command in decision.commands]
-            ).encode("utf-8"),
+            ),
         ),
     )
     thread.last_message_at = utcnow()

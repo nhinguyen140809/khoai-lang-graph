@@ -7,9 +7,16 @@ import pytest
 from architecture import (
     any_overrides,
     closed_sets,
+    implementation_names,
+    interface_names,
+    message_imports,
+    model_text,
     module_boundaries,
     module_size,
+    policy_constants,
     settings_access,
+    shared_helpers,
+    suite_layout,
     typed_domain,
     unchecked_types,
 )
@@ -23,6 +30,17 @@ RULES = [
     unchecked_types.RULE,
     any_overrides.RULE,
     settings_access.RULE,
+    policy_constants.RULE,
+    model_text.RULE,
+    implementation_names.RULE,
+    message_imports.RULE,
+    interface_names.RULE,
+    suite_layout.IMPORTS_RULE,
+    suite_layout.DOUBLES_RULE,
+    shared_helpers.TEXT_RULE,
+    shared_helpers.JSON_RULE,
+    shared_helpers.NUMBERING_RULE,
+    shared_helpers.PAGING_RULE,
 ]
 
 

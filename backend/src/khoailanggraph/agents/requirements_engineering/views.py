@@ -11,6 +11,7 @@ cache of the provider.
 from __future__ import annotations
 
 import json
+import operator
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.domain.keys import interview_message_position
@@ -45,7 +46,7 @@ def prompt_views(items: list[ItemRecord]) -> str:
     """Every item of one list as one JSON object per line, sorted by key."""
     lines = [
         json.dumps(prompt_view(item), ensure_ascii=False)
-        for item in sorted(items, key=lambda entry: entry["key"])
+        for item in sorted(items, key=operator.itemgetter("key"))
     ]
     return "\n".join(lines)
 
@@ -53,7 +54,7 @@ def prompt_views(items: list[ItemRecord]) -> str:
 def summary_lines(items: list[ItemRecord], fields: tuple[str, ...]) -> str:
     """One key-stamped line per item, in the order of the keys."""
     lines: list[str] = []
-    for item in sorted(items, key=lambda entry: entry["key"]):
+    for item in sorted(items, key=operator.itemgetter("key")):
         parts = [str(item["content"][field]) for field in fields if field in item["content"]]
         lines.append(f"{item['key']} {' — '.join(parts)}".rstrip())
     return "\n".join(lines)

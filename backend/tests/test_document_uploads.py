@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 MEGABYTE = 1024 * 1024
 
 
-class _File:
+class _FakeFile:
     """An uploaded file that says how much of it was read."""
 
     def __init__(self, size: int) -> None:
@@ -37,7 +37,7 @@ async def test_a_file_over_the_limit_is_refused_without_reading_all_of_it(tmp_pa
     uploads = DocumentUploads(
         cast("AsyncSession", None), FileStore(tmp_path), max_size=ByteSize(MEGABYTE)
     )
-    file = _File(5 * MEGABYTE)
+    file = _FakeFile(5 * MEGABYTE)
 
     with pytest.raises(AppError) as refused:
         await uploads.save(uuid4(), file, title=None, first_version_id=None)

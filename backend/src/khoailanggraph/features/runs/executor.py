@@ -30,7 +30,6 @@ from typing import TYPE_CHECKING, Any, cast
 
 import structlog
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
@@ -38,9 +37,9 @@ from khoailanggraph.agents.requirements_engineering import review, routing
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
+from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.domain.statuses import (
-    UNFINISHED_RUN_STATUSES,
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
@@ -72,6 +71,7 @@ from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import RunExecution, Settings
 from khoailanggraph.shared.types.errors import ErrorCode
@@ -108,10 +108,6 @@ ENTRY_NODES = {"planner", "intent_router"}
 
 def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
-
-
-def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
-    return json.loads((blob or b"null").decode("utf-8"))
 
 
 def _error_code(value: object) -> ErrorCode:
@@ -189,7 +185,7 @@ class DirectiveSink:
             "target_node": row.target_node,
             "iteration": row.iteration,
             "instruction": row.instruction,
-            "item_ids": [str(entry["item_id"]) for entry in _loads(row.items_json) or []],
+            "item_ids": [str(entry["item_id"]) for entry in read_list(row.items_json)],
         }
 
 
@@ -279,7 +275,7 @@ class RunWalker:
             self.run = run
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
             self.project = cast("ProjectRow", session.get(ProjectRow, run.project_id))
-            self.config = _loads(run.run_config_json)
+            self.config = read_object(run.run_config_json)
             self.run_usage = run_usage_totals.usage_of(run.usage_json)
             self._load_budget()
             self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
@@ -311,7 +307,7 @@ class RunWalker:
     # — the state a walk begins with —
     def _initial_state(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
-        retry = _loads(self.run.input_json) or {}
+        retry = read_object(self.run.input_json)
         if resume_interrupt is not None:
             return self._resumed_state(resume_interrupt)
         if retry.get("retry_from_step_id"):
@@ -403,7 +399,7 @@ class RunWalker:
             "version": record["version"],
         }
 
-    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915 - older than the rule
+    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
         interrupt = self.session.get(InterruptRow, interrupt_id)
         decision = self.session.scalar(
@@ -416,18 +412,18 @@ class RunWalker:
         if step is None or step.state_json is None:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
-        state = cast("REState", _loads(step.state_json))
+        state = cast("REState", read_object(step.state_json))
         option = str(decision.option or "")
-        asked, given = _loads(interrupt.questions_json) or [], _loads(decision.answers_json) or {}
+        asked, given = read_list(interrupt.questions_json), read_object(decision.answers_json)
         outcome = review.answered_outcome(interrupt.node, option, decision.feedback, asked, given)
         state["checkpoint_outcomes"] = [*state["checkpoint_outcomes"], outcome]
         feedback = outcome["feedback"]
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
-        answers = _loads(decision.answers_json or b"{}")
+        answers = read_object(decision.answers_json)
         prompts = {
             str(q.get("key")): str(q.get("prompt", q.get("key")))
-            for q in _loads(interrupt.questions_json or b"[]")
+            for q in read_list(interrupt.questions_json)
         }
         clarifications = []
         for key, answer in (answers or {}).items():
@@ -441,11 +437,11 @@ class RunWalker:
         state["status"] = "running"
         state["interrupt_payload"] = None
         chosen: dict[str, Any] = next(
-            (entry for entry in _loads(interrupt.options_json) if entry["key"] == option), {}
+            (entry for entry in read_list(interrupt.options_json) if entry["key"] == option), {}
         )
         self.sink.user_id = decision.decided_by
         if chosen.get("approves"):
-            for ref in _loads(interrupt.artifacts_json) or []:
+            for ref in read_list(interrupt.artifacts_json):
                 self.sink.approve_artifact(str(ref["artifact_id"]))
         target = routing.next_after_checkpoint(interrupt.node, state)
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
@@ -465,7 +461,7 @@ class RunWalker:
                 items_json=_dumps(
                     [
                         {"item_id": str(entry["item_id"]), "role": "edited"}
-                        for entry in _loads(decision.modified_items_json) or []
+                        for entry in read_list(decision.modified_items_json)
                     ]
                 ),
                 details_json=_dumps({}),
@@ -533,7 +529,7 @@ class RunWalker:
         if previous is not None:
             return previous
         run = self.session.get(RunRow, step.run_id)
-        retried_from = (_loads(run.input_json) or {}).get("retry_from_step_id") if run else None
+        retried_from = read_object(run.input_json).get("retry_from_step_id") if run else None
         if not retried_from:
             return None
         retried = self.session.get(RunStepRow, UUID(str(retried_from)))
@@ -563,7 +559,7 @@ class RunWalker:
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
                 self._give_to_router(sent)
         else:
-            state = cast("REState", _loads(previous.state_json))
+            state = cast("REState", read_object(previous.state_json))
             state["status"] = "running"
             state["error"] = None
             state["interrupt_payload"] = None
@@ -1014,52 +1010,44 @@ class RunWalker:
 
         A request may have started a run of the thread meanwhile, and the database refuses a second
         unfinished run of the workflow: the messages then wait for that run, as they would have
-        if they had come after it. A run that took the number is written again with the next one.
+        if they had come after it. They also stay pending when the new run gets no number.
         """
         waiting = self._pending_messages()
         if not waiting:
             return None
-        for _attempt in range(service.RUN_NUMBER_ATTEMPTS):
-            top = self.session.scalar(
-                select(func.max(RunRow.number)).where(RunRow.thread_id == self.thread.id)
-            )
-            run = RunRow(
-                id=new_id(),
-                thread_id=self.thread.id,
-                project_id=self.project.id,
-                number=int(top or 0) + 1,
-                started_by=self.run.started_by,
-                workflow_name=self.run.workflow_name,
-                workflow_version=self.run.workflow_version,
-                status=RunStatus.QUEUED,
-                current_stage="intent_routing",
-                run_config_json=self.run.run_config_json,
-                input_json=_dumps(
-                    run_config_rules.choices_input(run_config_rules.choices_of(self.run.input_json))
+        try:
+            run = service.create_run_sync(
+                self.session,
+                self.thread.id,
+                lambda number: RunRow(
+                    id=new_id(),
+                    thread_id=self.thread.id,
+                    project_id=self.project.id,
+                    number=number,
+                    started_by=self.run.started_by,
+                    workflow_name=self.run.workflow_name,
+                    workflow_version=self.run.workflow_version,
+                    status=RunStatus.QUEUED,
+                    current_stage="intent_routing",
+                    run_config_json=self.run.run_config_json,
+                    input_json=_dumps(
+                        run_config_rules.choices_input(
+                            run_config_rules.choices_of(self.run.input_json)
+                        )
+                    ),
+                    usage_json=_dumps(zero_usage()),
                 ),
-                usage_json=_dumps(zero_usage()),
             )
-            try:
-                with self.session.begin_nested():
-                    self.session.add(run)
-            except IntegrityError:
-                existing = self.session.scalar(
-                    select(RunRow).where(
-                        RunRow.thread_id == self.thread.id,
-                        RunRow.workflow_name == self.run.workflow_name,
-                        RunRow.status.in_(UNFINISHED_RUN_STATUSES),
-                    )
-                )
-                if existing is not None:
-                    for message in waiting:
-                        message.run_id = existing.id
-                    return None
-                continue
+        except service.RunConflictError as conflict:
             for message in waiting:
-                message.delivery = MessageDelivery.STARTED_RUN
-                message.run_id = run.id
-            return run.id
-        return None
+                message.run_id = conflict.existing.id
+            return None
+        except NotNumberedError:
+            return None
+        for message in waiting:
+            message.delivery = MessageDelivery.STARTED_RUN
+            message.run_id = run.id
+        return run.id
 
 
 def run_job(

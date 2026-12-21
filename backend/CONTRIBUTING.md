@@ -29,6 +29,7 @@ A rule marked **(not in place yet)** describes the target design: the code or th
 | Import contracts | **import-linter** (`uv run lint-imports`) |
 | Tests | **pytest** |
 | Dependencies | **uv**: `uv add <pkg>`, `uv add --dev <pkg>`; commit `uv.lock` |
+| Vulnerabilities | **uv audit** through `scripts/audit_dependencies.sh` (`just audit`): an advisory without a fixed version is ignored there until a fix is published |
 
 A rule added later starts from the code as it is. A Ruff rule marks each old violation on its line with `# noqa: <rule> - older than the rule`, never for a whole file, so new lines of the same file are still checked; Ruff `RUF100` reports a mark that no longer applies. A rule of `tests/architecture/` keeps its old violations in its baseline in `tests/architecture/baseline/`. Marks and baselines only shrink. The reasons of each rule are in [the foundations doc](../docs/architecture/agent-harness/15-foundations.md#4-lint-và-kiểm-tra-tự-động).
 
@@ -40,7 +41,7 @@ Current layout and rules, enforced by import-linter in `just lint` and CI:
 
 ```text
 features/*    -> agents, llm, tools, integrations, platform, domain, settings
-api/          -> features/* (routers only), domain, settings
+api/          -> features/* (through their package and routers), platform, domain, settings
 agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
 tools         -> agents.ports, integrations, platform, domain, settings
 llm           -> settings
@@ -61,7 +62,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `langgraph` | The graph walker; today `agents/requirements_engineering/graph.py` and `routing.py` |
 | `langchain_openai`, `langchain_anthropic`, `typesafe_sdk` | `llm/factory.py`; `typesafe_sdk` by the decision layer |
 | `langchain_core` | `agents/` and `llm/` |
-| `fastapi`, `starlette` | `main.py`, `api/`, the routers of `features/`; today also `runs/answering.py` and `runs/background.py` |
+| `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/answering.py` and `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
 | `pydantic_settings`, `dotenv` | `settings/` |
 | `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |
@@ -84,9 +85,9 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 
 | Kind | Rule | Examples |
 |---|---|---|
-| Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix | `CheckpointStore`, `Tracer`, `ModelClient` |
-| Implementation | The technology or the way it works first, the interface last | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
-| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior | `InMemoryCheckpointStore`, `FakeWorkflowWalker` |
+| Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix (`tests/architecture/interface_names.py` checks it) | `CheckpointStore`, `Tracer`, `ModelClient` |
+| Implementation | The technology or the way it works first, the interface last; its last word is enough | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
+| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior. A class of the tests that implements an interface of the application is one of the two (`tests/architecture/suite_layout.py` checks it) | `InMemoryCheckpointStore`, `FakeWorkflowWalker` |
 | Decorator | What it adds, then `Decorator` | `BudgetDecorator`, `TransientRetryDecorator` |
 | Use case in `application` | Verb and object | `StartRun`, `AnswerReview`, `RestoreItem` |
 | Command of a `ChangeSet` | Verb and object, no suffix | `AddEntry`, `Supersede` |
@@ -116,6 +117,7 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - **Paths** use `pathlib`.
 - **Docstrings:** Google style for public modules, classes and functions. Comments explain why, not what.
 - **Imports:** absolute (`from khoailanggraph.agents...`), sorted by Ruff.
+- **What the shared code does is not written again.** A text that is too long is cut with `truncate` or `shorten` of `shared/text.py`, a list is paged with `platform/paging.py`, and a number of a message or a run comes from `platform/numbering.py`. `tests/architecture/shared_helpers.py` finds a text cut by hand, a JSON column written or read by hand, a next number taken by hand, and a page cut by hand; the places of today are in its baseline.
 
 ### Where a value lives
 
@@ -169,7 +171,7 @@ Today graphs receive their ports through `config["configurable"]`; new code does
 - **Graphs:** today one graph per package under `agents/<graph_name>/` (`state.py`, `nodes.py`, `graph.py`, `prompts/`). Target (not in place yet): nodes split by role and the graph built from the workflow definition.
 - **State** is explicitly typed with annotated reducers, and kept minimal: no lists of item references that can be read from the store.
 - **Nodes** take state and return a partial update. Side effects go through injected interfaces, so nodes are unit-testable.
-- **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited.
+- **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited. `tests/architecture/model_text.py` finds the messages whose words are in the code; those of today are in its baseline.
 - **Models:** get a model only through the llm package for a role (`get_chat_model(role=..., config=...)` today, `ModelClient` in the target design); never instantiate a provider client in a node. Roles and their models are in `backend/config/models.yaml`.
 - **Provider-neutral:** use the common LangChain interfaces. A provider-specific feature is isolated in the llm package behind a capability flag.
 - **Tools:** typed inputs (Pydantic), descriptions in versioned files (the model reads them), errors returned to the model with a code and a hint (see [Errors](#errors)), timeouts on external calls.
@@ -191,7 +193,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 
 - Every error code is defined once, in `khoailanggraph.shared.types.errors`: `ErrorCode` lists the codes, `ERRORS` gives each one its layers, HTTP status and title ([design](../docs/architecture/agent-harness/18-error-codes.md)). Code never writes an error code as a string literal; a test checks the registry against the tables of [API.md](../docs/API.md#errors) and the runtime doc, so a new code goes into the registry and the docs in the same pull request.
 - Raise an `AppError` by its code: use the helper named after the code (`not_found(...)`, `field_invalid(field=..., message=...)`, `invalid_state(...)`), or `AppError(ErrorCode.X, detail)` for a code raised in one place only. Add a helper when a code is raised in a second place.
-- The words of an error (`detail`, the message of a field problem) are constants in the `messages.py` of the feature, or of `api/`; a text built at run time goes into `msg` first. Services and routers raise errors, never build responses: `api/errors.py` turns every error into Problem Details (RFC 9457), with `type` built from `PROBLEM_TYPE_BASE_URL` and the code.
+- The words of an error (`detail`, the message of a field problem) are constants in the `messages.py` of the feature, of `platform/http/` or of `api/`; a text built at run time goes into `msg` first. A file imports the module and writes `messages.RUN_NOT_FOUND`, not each name (`tests/architecture/message_imports.py` checks it). Services and routers raise errors, never build responses: `api/errors.py` turns every error into Problem Details (RFC 9457), with `type` built from `PROBLEM_TYPE_BASE_URL` and the code.
 - Domain exceptions (`khoailanggraph.domain.errors`) are `AppError`s with their own codes; a broken integrity rule names its `RuleName`.
 - Not in place yet: tool and LLM error codes, `retryable`, and a message table with translations.
 - Messages shown to users come from the message table, not from code.
@@ -211,6 +213,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - Migrations are reversible (`downgrade` implemented) and reviewed carefully.
 - Never edit a migration merged to `main`; add a new one.
 - **Expand, then contract:** add a nullable column or a new table first, backfill, and drop the old column in a later pull request. Do not rename a column in one step: the API and the worker may run two versions of the code during a deploy.
+- A `*_json` column is written with `json_bytes` and read with `read_object` or `read_list` of `platform/json_bytes.py`. To change it, read it, change what was read, and assign the result of `json_bytes`.
 
 ## Logging
 
@@ -227,6 +230,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - `pytest`. Unit tests use fake LLMs; tests are deterministic and free.
 - Tests that call real LLMs are marked `@pytest.mark.llm` and left out of the default CI run.
 - Cases that share one flow and differ only in data are one parametrized test over a case table (`tests/support/params.py`); a large table lives in `<subject>_cases.py`.
+- A test file imports no other test file: what two test files share (helpers, fixtures, fakes) lives in `tests/support/`. `tests/architecture/suite_layout.py` checks it, and its baseline is empty.
 - A behavior that is planned but not built yet is a test marked `xfail(strict=True)` with the reason, written before the code ([test strategy](../docs/architecture/agent-harness/09-test-strategy.md)).
 - The request sent to the model by each role has a snapshot test (not in place yet). A refactor keeps the snapshots unchanged; a change of agent behavior updates them in the same pull request, together with the tests of the new behavior and the eval comparison.
 - Coverage target: at least 80% for `features/*/service.py`, `agents/` and `tools/`.

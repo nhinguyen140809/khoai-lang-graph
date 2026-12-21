@@ -51,6 +51,15 @@ CASES = [
         None,
     ),
     QuoteCase(
+        "words that the item breaks over two lines",
+        "evidenced_by",
+        "target",
+        "book a room in a minute",
+        "interview_message",
+        {**MESSAGE, "content": "I want to book a room\nin a minute."},
+        None,
+    ),
+    QuoteCase(
         "a source quote of a link that allows one",
         "derived_from",
         "source",
@@ -67,6 +76,15 @@ CASES = [
             "fit_criterion": None,
             "verification_method": "test",
         },
+        None,
+    ),
+    QuoteCase(
+        "words that the item breaks over two lines",
+        "evidenced_by",
+        "target",
+        "book a room in a minute",
+        "interview_message",
+        {**MESSAGE, "content": "I want to book a room\nin a minute."},
         None,
     ),
     QuoteCase(

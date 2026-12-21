@@ -11,8 +11,6 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import func, select
 
-from khoailanggraph.api import deps, idempotency
-from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import (
     FINISHED_RUN_STATUSES,
     UNFINISHED_RUN_STATUSES,
@@ -20,6 +18,7 @@ from khoailanggraph.domain.statuses import (
     MessageDelivery,
     RunStatus,
 )
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
@@ -42,7 +41,11 @@ from khoailanggraph.features.runs.models import (
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -58,7 +61,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.me.models import UserRow
 
 router = APIRouter()
 
@@ -66,7 +68,7 @@ router = APIRouter()
 @router.get("/threads/{thread_id}/messages")
 async def list_messages(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -74,22 +76,11 @@ async def list_messages(
     """The chat messages of a thread in the order they were sent: what the user wrote and the
     report of each step of the agents, with the artifacts and the items it refers to (§5)."""
     await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
-    rows = list(
-        (
-            await db.scalars(
-                select(MessageRow)
-                .where(MessageRow.thread_id == thread_id)
-                .order_by(MessageRow.sequence)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
-    window = rows[:limit]
-    return Page(
-        items=[service.message_output(row) for row in window],
-        next_cursor=cursor + limit if len(rows) > limit else None,
-    )
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.message_output(row) for row in rows], next_cursor=next_cursor)
 
 
 class MessageBody(BaseModel):
@@ -117,7 +108,7 @@ async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> d
 
 
 async def _start_answer_or_wait(
-    db: AsyncSession, user: UserRow, thread: ThreadRow, message: MessageRow
+    db: AsyncSession, user: me.UserRow, thread: ThreadRow, message: MessageRow
 ) -> RunRow | dict[str, Any]:
     """The run of the assistant that answers the message, or the response of a message that waits.
 
@@ -237,7 +228,7 @@ async def create_run_shim(
 @router.get("/threads/{thread_id}/runs")
 async def list_runs(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -247,20 +238,20 @@ async def list_runs(
     `?workflow=` names."""
     await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     statement = (
-        select(RunRow).where(RunRow.thread_id == thread_id).order_by(RunRow.created_at.desc())
+        select(RunRow)
+        .where(RunRow.thread_id == thread_id)
+        .order_by(RunRow.created_at.desc(), RunRow.id)
     )
     if workflow is not None:
         statement = statement.where(RunRow.workflow_name == workflow)
-    statement = statement.offset(cursor).limit(limit) if cursor else statement.limit(limit)
-    rows = list((await db.scalars(statement)).all())
-    items = [service.runs_output(row) for row in rows]
-    return Page(items=items, next_cursor=cursor + len(items) if len(items) == limit else None)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.runs_output(row) for row in rows], next_cursor=next_cursor)
 
 
 @router.get("/runs/{run_id}")
 async def get_run(  # noqa: D103 - older than the rule
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Run:
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
@@ -270,7 +261,7 @@ async def get_run(  # noqa: D103 - older than the rule
 @router.get("/runs/{run_id}/steps")
 async def get_run_steps(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -278,16 +269,14 @@ async def get_run_steps(
     """Run steps in order, with usage and produced ItemRefs (§5)."""
     await service.get_run_row(db, run_id, UUID(str(user.id)))
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
-    statement = statement.offset(cursor).limit(limit + 1) if cursor else statement.limit(limit + 1)
-    rows = list((await db.scalars(statement)).all())
-    items = [service.run_step_output(row) for row in rows[:limit]]
-    return Page(items=items, next_cursor=cursor + limit if len(rows) > limit else None)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.run_step_output(row) for row in rows], next_cursor=next_cursor)
 
 
 @router.get("/runs/{run_id}/stream")
 async def stream_run_events(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     request: Request,
     db: deps.DbSession,
     after: Annotated[int | None, Query(ge=0)] = None,
@@ -334,7 +323,7 @@ async def stream_run_events(
             for row in rows:
                 if row.type == "done":  # noqa: PLR2004 - older than the rule
                     finished = True
-                payload = jsonlib.loads(row.data_json.decode("utf-8"))
+                payload = read_object(row.data_json)
                 yield (
                     f"id: {row.sequence}\n"
                     f"event: {row.type}\n"
@@ -361,32 +350,27 @@ async def stream_run_events(
 @router.get("/runs/{run_id}/directives")
 async def list_directives(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Directive]:
     """The directives of a run with their items, ordered by iteration: why the run looped."""
     await service.get_run_row(db, run_id, UUID(str(user.id)))
-    rows = list(
-        (
-            await db.scalars(
-                select(DirectiveRow)
-                .where(DirectiveRow.run_id == run_id)
-                .order_by(DirectiveRow.iteration, DirectiveRow.created_at)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(DirectiveRow)
+        .where(DirectiveRow.run_id == run_id)
+        .order_by(DirectiveRow.iteration, DirectiveRow.created_at, DirectiveRow.id)
     )
-    views = [await service.directive_output(db, row) for row in rows[:limit]]
-    return Page(items=views, next_cursor=cursor + limit if len(rows) > limit else None)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    views = [await service.directive_output(db, row) for row in rows]
+    return Page(items=views, next_cursor=next_cursor)
 
 
 @router.get("/runs/{run_id}/state")
 async def get_run_state(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state after the latest step that saved one (§5)."""
@@ -404,7 +388,7 @@ async def get_run_state(
 async def get_step_state(
     run_id: UUID,
     step_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state saved after one step: the starting point of a retry from the next."""
@@ -418,7 +402,7 @@ async def get_step_state(
 @router.get("/runs/{run_id}/interrupts")
 async def list_interrupts(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
     cursor: Cursor = 0,
@@ -430,7 +414,8 @@ async def list_interrupts(
     statement = select(InterruptRow).where(InterruptRow.run_id == run_id)
     if status is not None:
         statement = statement.where(InterruptRow.status == status)
-    rows = list((await db.scalars(statement.order_by(InterruptRow.created_at))).all())
+    statement = statement.order_by(InterruptRow.created_at, InterruptRow.id)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     decisions = {
         decision.interrupt_id: decision
         for decision in (
@@ -438,9 +423,7 @@ async def list_interrupts(
         ).all()
     }
     views = [service.interrupt_output(row, decisions.get(row.id)) for row in rows]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return Page(items=window, next_cursor=next_cursor)
+    return Page(items=views, next_cursor=next_cursor)
 
 
 class ModifiedItem(BaseModel):
@@ -477,10 +460,7 @@ async def _modified_item_problems(
         return [], []
     if not interrupt.allow_edits:
         return [{"field": "modified_items", "message": "This review does not take edits."}], []
-    listed = {
-        UUID(str(ref["artifact_id"]))
-        for ref in jsonlib.loads((interrupt.artifacts_json or b"[]").decode("utf-8"))
-    }
+    listed = {UUID(str(ref["artifact_id"])) for ref in read_list(interrupt.artifacts_json)}
     problems: list[FieldProblem] = []
     refs: list[dict[str, Any]] = []
     for index, entry in enumerate(body.modified_items):
@@ -534,8 +514,8 @@ async def resume_run(
         raise not_found(messages.INTERRUPT_NOT_FOUND)
     if interrupt.status != InterruptStatus.PENDING:
         raise invalid_state(messages.RUN_NOT_AT_INTERRUPT)
-    options = jsonlib.loads((interrupt.options_json or b"[]").decode("utf-8"))
-    questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
+    options = read_list(interrupt.options_json)
+    questions = read_list(interrupt.questions_json)
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
     problems = [
         *resume_rules.option_problems(options, body.option, body.feedback),
@@ -553,8 +533,8 @@ async def resume_run(
             decided_by=user_id,
             option=body.option,
             feedback=body.feedback,
-            answers_json=jsonlib.dumps(_answers_of(body)).encode("utf-8"),
-            modified_items_json=jsonlib.dumps(modified).encode("utf-8"),
+            answers_json=json_bytes(_answers_of(body)),
+            modified_items_json=json_bytes(modified),
         )
     )
     interrupt.status = InterruptStatus.RESOLVED
@@ -622,10 +602,10 @@ async def retry_run(
                 workflow_version=run.workflow_version,
                 status=RunStatus.QUEUED,
                 current_stage=step.stage,
-                run_config_json=jsonlib.dumps(resolved).encode("utf-8"),
-                usage_json=jsonlib.dumps(service.ZERO_USAGE).encode("utf-8"),
+                run_config_json=json_bytes(resolved),
+                usage_json=json_bytes(service.ZERO_USAGE),
                 retry_of_run_id=run.id,
-                input_json=jsonlib.dumps(run_input).encode("utf-8"),
+                input_json=json_bytes(run_input),
             ),
         )
     except service.RunConflictError:
@@ -642,7 +622,7 @@ async def retry_run(
 @router.post("/runs/{run_id}/cancel", status_code=202)
 async def cancel_run(
     run_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Run:
@@ -675,7 +655,7 @@ async def cancel_run(
             run_id=run_id,
             sequence=sequence,
             type="done",
-            data_json=jsonlib.dumps({"status": RunStatus.CANCELLED}).encode("utf-8"),
+            data_json=json_bytes({"status": RunStatus.CANCELLED}),
         )
     )
     row.last_event_id = sequence

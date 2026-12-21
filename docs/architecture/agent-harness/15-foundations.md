@@ -135,6 +135,20 @@ Bổ sung để code dễ đọc và đúng thói quen tốt:
 | `ANN401` | `Any` trong chữ ký hàm | Giá trị đã biết hình dạng phải có kiểu có tên, để mypy kiểm tra được |
 | `PLR2004` với `allow-magic-value-types = []` | So sánh với chuỗi viết tại chỗ, ví dụ `status == "draft"` | Mặc định Ruff bỏ qua chuỗi; giá trị của một tập đóng phải là member của enum hoặc hằng có tên |
 
+Bổ sung sau khi soát các luật Ruff chưa bật:
+
+| Luật | Bắt gì | Vì sao |
+|---|---|---|
+| `C4` | Comprehension thừa, ví dụ `{k: v for k, v in d.items()}` | Viết `dict(d)` ngắn và rõ hơn |
+| `ISC003`, `ISC004` | Nối chuỗi bằng `+` hoặc viết liền hai chuỗi trong list không có ngoặc | Hai chuỗi viết liền trong list có thể là do thiếu dấu phẩy; có ngoặc thì người đọc biết đó là chủ ý |
+| `PYI` | Kiểu trả về của `__enter__` không phải `Self`, `TypeVar` không dùng | |
+| `TID252` | Import tương đối | Mọi import ghi đủ đường dẫn từ `khoailanggraph` |
+| `PLR0914` (preview) | Hàm có hơn 15 biến local | Cùng nhóm với `max-branches` và `max-statements` |
+| `PLC2701` (preview) | Import tên bắt đầu bằng `_` từ module khác | Tên `_` là nội bộ của module; nơi khác cần thì tên đó phải public |
+| `FURB118`, `RUF052` (preview) | Lambda viết lại operator; biến `_x` vẫn được dùng | |
+| `RUF029` (preview) | Hàm `async` không `await` | Hàm `async` không `await` chạy hết trên event loop, nên việc nặng trong đó chặn các request khác; hàm thường thì FastAPI và Starlette chạy trong thread. Chỗ phải `async` để khớp interface (handler lỗi, dependency, tool và check của assistant) ghi lý do trên dòng; test bỏ qua luật vì test async để dùng async fixture |
+| `PLR6301` (preview) | Method không dùng `self` | Thành hàm của module hoặc `staticmethod`. Method của một Protocol ghi `noqa`; test bỏ qua luật vì fake phải khớp protocol |
+
 Ngưỡng của Pylint trong Ruff, đặt rõ thay vì mặc định:
 
 | Ngưỡng | Giá trị | Ghi chú |
@@ -147,22 +161,30 @@ Ngưỡng của Pylint trong Ruff, đặt rõ thay vì mặc định:
 
 mypy thêm `warn_unreachable = true` và `enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]`. Package `khoailanggraph` bật thêm `disallow_any_explicit`; các module đang viết `Any` lúc bật luật nằm trong một override riêng, và một test bắt bỏ module khỏi override khi nó không còn `Any`. Test không bật luật này vì fake và fixture mô phỏng dữ liệu lỏng.
 
-Hiện CONTRIBUTING ghi "Ruff `T20` enforces this" nhưng `T20` chưa có trong `select`; PR G3 sửa chỗ lệch này.
+Ngoài lint, CI kiểm tra thêm hai việc. `scripts/audit_dependencies.sh` (`just audit`) tra các dependency trong `uv.lock` với cơ sở dữ liệu lỗ hổng bằng `uv audit`; một lỗ hổng chưa có bản vá được ghi trong script và chỉ được bỏ qua tới khi có bản vá. Model và migration lệch nhau được `tests/test_migrations.py` bắt: test so schema sau `upgrade head` với model bằng `compare_metadata`, trên SQLite và PostgreSQL, nên không cần thêm `alembic check`.
 
 Vi phạm cũ của luật Ruff được đánh dấu trên chính dòng vi phạm bằng `# noqa: <luật> - older than the rule`, không miễn cả file, để dòng mới trong cùng file vẫn bị kiểm tra; `RUF100` báo các dấu không còn cần thiết. Các luật của `tests/architecture/` giữ vi phạm cũ trong baseline của từng luật ở `tests/architecture/baseline/`.
 
 ### 4.2 Kiểm tra bằng test
 
-Thêm vào `test_layout.py` (một chỗ cho mọi luật về cấu trúc mà công cụ không kiểm tra được):
+Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tests/architecture/`. Mọi luật trong bảng đã có test; vi phạm có trước luật nằm trong baseline của luật đó và chỉ được giảm:
 
 | Luật | Ngưỡng | Ngoại lệ |
 |---|---|---|
 | Kích thước module | 400 dòng | Danh sách file hiện vượt, chỉ được giảm |
-| Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | Theo `14-role-spec-as-data.md` mục 6 |
-| Không có chỉ dẫn gửi cho model trong Python | Chuỗi gửi model ngoài file prompt | [role spec](14-role-spec-as-data.md) mục 6 |
-| Tên implementation | Mục 5 | |
+| Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | `POLICY_CONSTANTS`: 13 hằng số, gồm cả của assistant. Chỉ tính giá trị là số viết trong code |
+| Không có chỉ dẫn gửi cho model trong Python | Chuỗi trong message gửi model, viết ngoài file prompt | `MODEL_TEXTS`: 4 chỗ. Không bắt được chuỗi do một hàm khác trả về; mô tả field của output không tính, vì thuộc schema |
+| Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
+| Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
+| Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
+| Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |
+| File test không import file test khác | Helper, fixture và fake dùng chung nằm ở `tests/support/` | `TEST_IMPORTS` rỗng, không cho thêm |
+| Cắt text qua hàm dùng chung | Không cắt text bằng slice rồi nối `...` ngoài `shared/text.py` | `TEXT_CUTS`: 1 chỗ (cắt ở từ cuối trong `nodes.py`) |
+| Cột JSON đọc và ghi qua hàm dùng chung | Không gán `json.dumps(...)` vào cột `*_json`, không `json.loads` một cột `*_json`, ngoài `platform/json_bytes.py` | `JSON_COLUMN_CODECS`: 1 chỗ (response lưu lại của idempotency, có thể là object hoặc list) |
+| Đánh số qua hàm dùng chung | Hàm lấy `func.max` của một cột rồi cộng 1 thì phải đưa query đó cho `next_number` hoặc `insert_numbered` của `platform/numbering.py` | `HAND_NUMBERING`: 3 chỗ, đều là số thứ tự (event của run trong `features/runs/router.py` và `features/artifacts/service.py`, vị trí của item). Code ghi event thay đổi khi run chạy trong worker, nên các chỗ này chuyển sang hàm dùng chung sau phần đó |
+| Phân trang qua hàm dùng chung | Không gọi `.offset(...)` cho query và không cắt list từ `cursor` ngoài `platform/paging.py`; query dùng `fetch_page`, list đã có trong bộ nhớ dùng `page_of` | `HAND_PAGING` rỗng |
 
 ### 4.3 import-linter: contract theo target design
 
@@ -199,6 +221,27 @@ Thói quen để các danh sách thật sự giảm:
 
 - PR sửa một module thì gỡ các dấu `# noqa: ... - older than the rule` của các dòng PR đó sửa và hạ con số của module trong `LOOSE_TYPES` (checklist ở [migration plan](08-migration-plan.md#15-checklist-cho-mỗi-pr)).
 - Cuối mỗi giai đoạn, ghi ba con số vào `02-current-state-gap.md`: số entry của `BARE_STR_FIELDS`, tổng `LOOSE_TYPES`, số dấu `older than the rule`. Lúc bật luật (2026-12-17) là 201, 455 và 555; sau khi chuyển trạng thái sang enum là 187, 455 và 504.
+
+### 4.5 Luật sẽ bật sau
+
+Các luật dưới đây chưa bật vì code hiện tại còn vi phạm nhiều, hoặc vì phần code mà luật kiểm tra chưa có. Mỗi dòng ghi cách kiểm tra và việc phải xong trước khi bật. Khi bật một luật, chuyển dòng của nó lên bảng của mục 4.1, 4.2 hoặc 4.3.
+
+Test trong `tests/architecture/`:
+
+| Luật | Cách kiểm tra | Việc phải xong trước khi bật |
+|---|---|---|
+| Đọc setting và state qua chỗ được cấp | `settings_access` đếm thêm settings dựng tại chỗ, chỗ đọc state của request, chỗ đọc config của graph và lời gọi registry model của process | Làm cùng bước chuẩn bị container DI (0.6): node và request nhận những gì chúng cần qua tham số, rồi đếm phần còn lại |
+| Snapshot request gửi model | Mỗi loại request gửi model có một file snapshot; đổi prompt hay context thì snapshot đổi trong cùng PR | Cần một chỗ duy nhất gọi model để chụp request (bước 0.5 của [migration plan](08-migration-plan.md)) |
+| Catalog `ItemKind` | Không gọi thẳng `ItemKind(...)` ngoài catalog | Giai đoạn 7, xem mục 4.4 |
+
+import-linter:
+
+| Contract | Việc phải xong trước khi bật |
+|---|---|
+| Layers trong module, độc lập giữa module, `shared` không import module | Code chia theo module (giai đoạn 8) |
+| Chỉ adapter observability import `opentelemetry`, `mlflow` | Có `shared/observability/` (giai đoạn 1) |
+
+Các mục của `backend/CONTRIBUTING.md` đánh dấu `(not in place yet)` hay `(not checked yet)` có test khi phần code của chúng được viết: routing, review và limit không đọc text không tin cậy; role chỉ ghi các kind trong `output` của nó; quote có trong nguồn đúng từng chữ; tool mạng chỉ nhận tham số có cấu trúc; run giữ version của definition lúc bắt đầu; definition mới khai báo `migrations`; state đổi field thì có upcaster.
 
 ## 5. Naming
 

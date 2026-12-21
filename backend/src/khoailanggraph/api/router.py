@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request
 
-from khoailanggraph.api.messages import PAGE_NOT_FOUND
+from khoailanggraph.api import messages
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
@@ -33,9 +33,9 @@ api_router.include_router(exports_router)
     methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     include_in_schema=False,
 )
-async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001 - older than the rule
+async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001, RUF029 - older than the rule
     """Auth guard of §3 for every endpoint this build has not defined."""
     user = getattr(request.state, "user", None)
     if user is None:
         raise unauthenticated()
-    raise not_found(PAGE_NOT_FOUND)
+    raise not_found(messages.PAGE_NOT_FOUND)

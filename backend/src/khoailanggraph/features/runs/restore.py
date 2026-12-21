@@ -34,15 +34,14 @@ if TYPE_CHECKING:
 
 def bring_back(session: Session, project_id: UUID, from_step: RunStepRow, by: Origin) -> None:
     """Set the documents of the project back to how they were before `from_step` ran."""
-    later = {
-        step_id
-        for step_id in session.scalars(
+    later = set(
+        session.scalars(
             select(RunStepRow.id).where(
                 RunStepRow.run_id == from_step.run_id,
                 RunStepRow.sequence >= from_step.sequence,
             )
         )
-    }
+    )
     artifacts = session.scalars(
         select(ArtifactRow).where(
             ArtifactRow.project_id == project_id, ArtifactRow.deleted_at.is_(None)

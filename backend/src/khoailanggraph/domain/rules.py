@@ -23,6 +23,7 @@ from jsonschema import Draft202012Validator
 from khoailanggraph.domain.errors import RuleName, Violation
 from khoailanggraph.domain.links import allowed_target_kinds
 from khoailanggraph.domain.registry import all_kinds, schema_dict
+from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -298,7 +299,7 @@ def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and ite
 ) -> list[Violation]:
     """The quote rules of one side of a link: the link type allows a quote on that side, the quote
     is not empty and has at most 300 characters, and it is found word for word in one `text` or
-    `textarea` field of the item it quotes."""
+    `textarea` field of the item it quotes, where a space and a line break count the same."""
     allowed = link_type_definition.get("quotes", {}).get(side, False)
     if not allowed:
         return [Violation(RuleName.QUOTE, f"{link_type} does not allow a quote of the {side}")]
@@ -308,7 +309,8 @@ def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and ite
         return [
             Violation(RuleName.QUOTE, f"the {side} quote of {link_type} is over {MAX_QUOTE_LENGTH}")
         ]
-    if not any(quote in text for text in quotable_texts(kind, content)):
+    words = collapse_whitespace(quote)
+    if not any(words in collapse_whitespace(text) for text in quotable_texts(kind, content)):
         return [
             Violation(
                 RuleName.QUOTE,

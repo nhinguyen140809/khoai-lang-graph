@@ -13,16 +13,18 @@ from pydantic import BaseModel, ConfigDict
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as workflow
 from khoailanggraph.agents.shared import catalogs
-from khoailanggraph.api import deps
-from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.artifacts import editing, messages, schemas, service
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.origin import Origin
+from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
 
 router = APIRouter()
@@ -31,7 +33,7 @@ router = APIRouter()
 @router.get("/projects/{project_id}/items")
 async def search_items(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     q: Annotated[str, Query()] = "",
@@ -60,7 +62,7 @@ async def search_items(
 @router.get("/projects/{project_id}/artifacts")
 async def list_project_artifacts(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     kind: Annotated[str | None, Query()] = None,
@@ -79,7 +81,7 @@ async def list_project_artifacts(
 @router.get("/projects/{project_id}/trace-links")
 async def list_project_trace_links(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     link_type: Annotated[str | None, Query()] = None,
@@ -91,22 +93,21 @@ async def list_project_trace_links(
     """Current links of the project, both ends resolved (API.md §5); the
     optional filters keep one link type or one link end."""
     await get_project_row(db, project_id, UUID(str(user.id)))
-    links, _all_fetched = await service.list_project_links(db, project_id, limit=10_000, cursor=0)
+    links = await service.list_project_links(db, project_id)
     if link_type is not None:
         links = [link for link in links if link.link_type == link_type]
     if source_item_id is not None:
         links = [link for link in links if link.source_item_id == str(source_item_id)]
     if target_item_id is not None:
         links = [link for link in links if link.target_item_id == str(target_item_id)]
-    window = links[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(links) else None
+    window, next_cursor = page_of(links, cursor=cursor, limit=limit)
     return Page(items=window, next_cursor=next_cursor)
 
 
 @router.get("/projects/{project_id}/traceability/matrix")
 async def traceability_matrix(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Matrix:
     """Rows of `derived_from` chains from the top of the derivation down to the interview;
@@ -118,7 +119,7 @@ async def traceability_matrix(
 @router.get("/projects/{project_id}/traceability/coverage", response_model_exclude_none=True)
 async def traceability_coverage(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Coverage:
     """The items that need attention (API.md): requirements with no user story, requirements
@@ -130,7 +131,7 @@ async def traceability_coverage(
 @router.get("/items/{item_id}/revisions")
 async def item_revisions(
     item_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> Page[schemas.ItemRevision]:
     """Version history of the item, newest first (the TIMELINE view)."""
@@ -142,7 +143,7 @@ async def item_revisions(
 @router.get("/items/{item_id}/trace")
 async def item_trace(
     item_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     direction: Annotated[str, Query()] = "both",
@@ -157,7 +158,7 @@ async def item_trace(
 @router.get("/artifacts/{artifact_id}/trace")
 async def artifact_trace(
     artifact_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     direction: Annotated[str, Query()] = "both",
@@ -172,7 +173,7 @@ async def artifact_trace(
 @router.get("/artifacts/{artifact_id}/items")
 async def list_artifact_items(
     artifact_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     kind: Annotated[str | None, Query()] = None,
@@ -204,7 +205,7 @@ async def list_artifact_items(
 @router.get("/artifacts/{artifact_id}")
 async def get_artifact(
     artifact_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Artifact:
@@ -216,7 +217,7 @@ async def get_artifact(
 @router.get("/items/{item_id}")
 async def get_item(
     item_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Item:
@@ -227,7 +228,7 @@ async def get_item(
 
 @router.get("/artifact-kinds")
 async def list_artifact_kinds(
-    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
+    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
 ) -> Any:  # noqa: ANN401 - older than the rule
     """The kinds + schemas of the version-1 definition (mock parity)."""
     return service.artifact_kinds_response(workflow)
@@ -237,7 +238,7 @@ async def list_artifact_kinds(
 async def get_content_schema(
     kind: str,
     schema_version: int,
-    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
+    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
 ) -> JSONResponse:
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
@@ -247,7 +248,7 @@ async def get_content_schema(
 
 @router.get("/workflow/definition")
 async def get_workflow_definition(
-    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
+    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
     cache: deps.PublishedFileCache,
     version: Annotated[int | None, Query()] = None,
     name: Annotated[str | None, Query()] = None,
@@ -270,7 +271,7 @@ async def get_workflow_definition(
 
 
 @router.get("/workflow/acts")
-async def get_act_catalog(user: deps.CurrentUser) -> Any:  # noqa: ANN401, ARG001 - older than the rule
+async def get_act_catalog(user: me.CurrentUser) -> Any:  # noqa: ANN401, ARG001 - older than the rule
     """The acts a client may show around the face of an agent while it works.
 
     A stage and a tool name acts by key in their `acts`, so the catalog belongs to the same
@@ -293,14 +294,13 @@ async def get_act_catalog(user: deps.CurrentUser) -> Any:  # noqa: ANN401, ARG00
 
 @router.get("/models")
 async def list_models(
-    user: deps.CurrentUser,  # noqa: ARG001 - older than the rule
+    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[ModelCatalogEntry]:
     """The models a user may pick, ordered by `model_id` (§5)."""
     catalog = default_registry().catalog(list(workflow.agent_roles()))
-    window = catalog[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(catalog) else None
+    window, next_cursor = page_of(catalog, cursor=cursor, limit=limit)
     return Page(items=window, next_cursor=next_cursor)
 
 
@@ -316,7 +316,7 @@ class PatchItemBody(BaseModel):
 @router.patch("/items/{item_id}")
 async def patch_item(
     item_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
@@ -337,8 +337,8 @@ async def patch_item(
         errors = service.validate_item_content(str(row.kind), merged, plan_values)
         if errors:
             raise validation_failed(messages.CONTENT_INVALID, errors)
-    by = Origin.of_user(UUID(str(user.id)))
-    row.content_json = jsonlib.dumps(merged, ensure_ascii=False).encode("utf-8")
+    by = origins.Origin.of_user(UUID(str(user.id)))
+    row.content_json = json_bytes(merged)
     if body.review_status is not None:
         row.review_status = ReviewStatus(body.review_status)
     row.version += 1
@@ -381,15 +381,15 @@ async def _artifact_of(db: deps.DbSession, item: ArtifactItemRow, user: Any) -> 
     return await _owned_artifact(db, item.artifact_id, user)
 
 
-def _by(user: Any) -> Origin:  # noqa: ANN401 - older than the rule
-    return Origin.of_user(UUID(str(user.id)))
+def _by(user: Any) -> origins.Origin:  # noqa: ANN401 - older than the rule
+    return origins.Origin.of_user(UUID(str(user.id)))
 
 
 @router.patch("/artifacts/{artifact_id}")
 async def patch_artifact(
     artifact_id: UUID,
     body: schemas.ArtifactPatch,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     if_match: Annotated[str | None, Header()] = None,
     _origin: Annotated[None, Depends(deps.check_origin)] = None,
@@ -410,7 +410,7 @@ async def patch_artifact(
 @router.get("/artifacts/{artifact_id}/revisions")
 async def list_artifact_revisions(
     artifact_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> Page[schemas.ArtifactRevision]:
     """The versions of an artifact, newest first, each with its content."""
@@ -422,7 +422,7 @@ async def list_artifact_revisions(
 async def restore_artifact(
     artifact_id: UUID,
     body: schemas.RestoreBody,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Artifact:
@@ -440,7 +440,7 @@ async def restore_artifact(
 async def create_item(
     artifact_id: UUID,
     body: schemas.CreateItemBody,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
     _origin: Annotated[None, Depends(deps.check_origin)],
@@ -468,7 +468,7 @@ async def create_item(
 async def reorder_items(
     artifact_id: UUID,
     body: schemas.ReorderBody,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
@@ -487,7 +487,7 @@ async def reorder_items(
 @router.delete("/items/{item_id}", status_code=204)
 async def delete_item(
     item_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
@@ -503,7 +503,7 @@ async def delete_item(
 async def move_item(
     item_id: UUID,
     body: schemas.MoveBody,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
@@ -527,7 +527,7 @@ async def move_item(
 async def restore_item(
     item_id: UUID,
     body: schemas.RestoreBody,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
@@ -543,7 +543,7 @@ async def restore_item(
 async def create_trace_link(
     project_id: UUID,
     body: schemas.CreateLinkBody,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
     _origin: Annotated[None, Depends(deps.check_origin)],
@@ -574,7 +574,7 @@ async def create_trace_link(
 @router.delete("/trace-links/{link_id}", status_code=204)
 async def delete_trace_link(
     link_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:

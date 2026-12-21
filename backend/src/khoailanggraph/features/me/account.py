@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import operator
 import re
 from typing import TYPE_CHECKING, Any
 from uuid import UUID
@@ -10,14 +11,7 @@ from sqlalchemy import delete, select, update
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.features.me import account_schemas as schemas
-from khoailanggraph.features.me import hashing
-from khoailanggraph.features.me.messages import (
-    MONTH_INVALID,
-    PASSWORD_TOO_SHORT,
-    PASSWORD_UNCHANGED,
-    PASSWORD_WRONG,
-    SESSION_NOT_FOUND,
-)
+from khoailanggraph.features.me import hashing, messages
 from khoailanggraph.features.me.models import ModelSettingsRow, SessionRow, UserRow
 from khoailanggraph.features.projects.validation import model_problems
 from khoailanggraph.features.runs import usage as run_usage
@@ -50,12 +44,12 @@ async def change_password(
     session of the user."""
     stored = user.password_hash or ""
     if not stored or not hashing.verify_password(body.current_password, stored):
-        raise field_invalid(field="current_password", message=PASSWORD_WRONG)
+        raise field_invalid(field="current_password", message=messages.PASSWORD_WRONG)
     if len(body.new_password) < min_length:
-        msg = PASSWORD_TOO_SHORT.format(length=min_length)
+        msg = messages.PASSWORD_TOO_SHORT.format(length=min_length)
         raise field_invalid(field="new_password", message=msg)
     if body.new_password == body.current_password:
-        raise field_invalid(field="new_password", message=PASSWORD_UNCHANGED)
+        raise field_invalid(field="new_password", message=messages.PASSWORD_UNCHANGED)
     user.password_hash = hashing.hash_password(body.new_password)
     user.updated_at = utcnow()
     statement = update(SessionRow).where(
@@ -106,7 +100,7 @@ async def revoke_session(session: AsyncSession, user: UserRow, session_id: UUID)
         or row.revoked_at is not None
         or row.expires_at <= utcnow().replace(tzinfo=None)
     ):
-        raise not_found(SESSION_NOT_FOUND)
+        raise not_found(messages.SESSION_NOT_FOUND)
     row.revoked_at = utcnow()
 
 
@@ -176,7 +170,7 @@ async def usage_of_month(
     """The tokens and the cost of the user in a month: the total and, when asked, the groups.
     A user with no budget of their own has the default."""
     if month is not None and not MONTH_PATTERN.match(month):
-        raise invalid_request(MONTH_INVALID)
+        raise invalid_request(messages.MONTH_INVALID)
     if group_by is not None and group_by not in GROUPS:
         msg = f"group_by is one of {', '.join(GROUPS)}."
         raise invalid_request(msg)
@@ -233,7 +227,7 @@ async def usage_of_month(
         )
     ordered = sorted(
         groups.items(),
-        key=(lambda pair: pair[0])
+        key=(operator.itemgetter(0))
         if group_by == "day"  # noqa: PLR2004 - older than the rule
         else (lambda pair: (-pair[1]["cost_usd"], pair[0])),
     )

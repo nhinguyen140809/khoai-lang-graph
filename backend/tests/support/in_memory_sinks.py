@@ -208,10 +208,7 @@ class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
             slot = merged.setdefault(link["link_type"], {"targets": [], "quotes": []})
             slot["targets"].extend(link["targets"])
             slot["quotes"].extend(list(link["quotes"].items()) or [])
-        quotes_typed = {
-            name: {quote_key: quote_value for quote_key, quote_value in slot["quotes"]}
-            for name, slot in merged.items()
-        }
+        quotes_typed = {name: dict(slot["quotes"]) for name, slot in merged.items()}
         records = [
             LinkRecord(
                 link_type=name,

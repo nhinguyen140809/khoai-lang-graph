@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, VERSION_NOT_FOUND
+from khoailanggraph.features.documents import messages
 from khoailanggraph.features.documents.models import (
     DocumentVersionRow,
     SourceDocumentRow,
@@ -21,6 +21,8 @@ from khoailanggraph.features.documents.schemas import (
     DocumentVersionWithText,
 )
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.text import tidy_lines
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.tools.research import extract_page_text
 
@@ -36,16 +38,16 @@ TEXT_LIMIT = 20_000
 
 
 def extract_text(payload: bytes, fmt: str) -> str:
-    """The plain text of one upload: markdown and text as they come, HTML
-    reduced to its readable words, JSON kept verbatim; capped so a run's
-    mining stage never chokes on a book."""
+    """The plain text of one upload, with its lines kept, so that headings, lists and tables can
+    still be read: markdown and text as they come, JSON indented, and HTML as the words of the page.
+    It is cut at a length that a prompt can hold."""
     raw = payload.decode("utf-8", errors="replace")
     if fmt == "html":  # noqa: PLR2004 - older than the rule
         raw = extract_page_text(raw)
     elif fmt == "json":  # noqa: PLR2004 - older than the rule
         with contextlib.suppress(ValueError):
             raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=2)
-    return " ".join(raw.split())[:TEXT_LIMIT]
+    return tidy_lines(raw)[:TEXT_LIMIT]
 
 
 async def save_document(  # noqa: PLR0913 - older than the rule
@@ -86,7 +88,7 @@ async def save_document(  # noqa: PLR0913 - older than the rule
     else:
         found = await session.get(SourceDocumentRow, first_version_id)
         if found is None or found.deleted_at is not None or found.project_id != project_id:
-            raise not_found(DOCUMENT_NOT_FOUND)
+            raise not_found(messages.DOCUMENT_NOT_FOUND)
         document = found
         version_number = document.latest_version + 1
         document.latest_version = version_number
@@ -117,7 +119,7 @@ async def document_detail(
     """One live document with its versions and the text of the read version."""
     document = await session.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     versions = list(
         (
             await session.scalars(
@@ -128,11 +130,11 @@ async def document_detail(
         ).all()
     )
     if not versions:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     wanted = version_requested or versions[-1].version
     chosen = next((row for row in versions if row.version == wanted), None)
     if chosen is None:
-        msg = VERSION_NOT_FOUND.format(version=wanted)
+        msg = messages.VERSION_NOT_FOUND.format(version=wanted)
         raise not_found(msg)
     return DocumentDetail(
         id=document.id,
@@ -174,20 +176,15 @@ async def list_documents(
     cursor: int,
 ) -> tuple[list[Document], int | None]:
     """The live documents of one project, newest first (API.md envelope)."""
-    rows = list(
-        (
-            await session.scalars(
-                select(SourceDocumentRow)
-                .where(
-                    SourceDocumentRow.project_id == project_id,
-                    SourceDocumentRow.deleted_at.is_(None),
-                )
-                .order_by(SourceDocumentRow.created_at.desc())
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(SourceDocumentRow)
+        .where(
+            SourceDocumentRow.project_id == project_id,
+            SourceDocumentRow.deleted_at.is_(None),
+        )
+        .order_by(SourceDocumentRow.created_at.desc(), SourceDocumentRow.id)
     )
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
     views: list[Document] = [
         Document(
             id=row.id,
@@ -199,9 +196,8 @@ async def list_documents(
             created_at=row.created_at,
             updated_at=row.updated_at,
         )
-        for row in rows[:limit]
+        for row in rows
     ]
-    next_cursor = cursor + limit if len(rows) > limit else None
     return views, next_cursor
 
 
@@ -209,7 +205,7 @@ async def delete_document(session: AsyncSession, document_id: UUID) -> None:
     """Soft delete: lists leave it out, its versions stay readable."""
     document = await session.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
-        raise not_found(DOCUMENT_NOT_FOUND)
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
     document.deleted_at = utcnow()
 
 

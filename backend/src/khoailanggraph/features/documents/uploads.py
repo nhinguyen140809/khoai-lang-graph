@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.features.documents import service
-from khoailanggraph.features.documents.messages import UPLOAD_TOO_LARGE
+from khoailanggraph.features.documents import messages, service
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.size import size_text
 
@@ -50,7 +49,7 @@ class DocumentUploads:
         """Store the file as a new document, or as the next version of an existing one."""
         payload = await file.read(self._max_size + 1)
         if len(payload) > self._max_size:
-            msg = UPLOAD_TOO_LARGE.format(limit=size_text(self._max_size))
+            msg = messages.UPLOAD_TOO_LARGE.format(limit=size_text(self._max_size))
             raise AppError(ErrorCode.TOO_LARGE, msg)
         return await service.save_document(
             self._session,

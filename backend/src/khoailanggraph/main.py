@@ -51,7 +51,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-async def readiness_check(settings: Settings) -> None:
+def readiness_check(settings: Settings) -> None:
     """Raise when the process is up but the config of its models is missing or not valid."""
     load_registry(settings.llm)
 
@@ -83,7 +83,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     wait for the running jobs before the resources close."""
     settings = settings_of(app)
     configure_logging(settings.logging.log_level, settings.logging.log_format)
-    await readiness_check(settings)
+    readiness_check(settings)
     async with app_resources(app):
         await start_pending_runs(app)
         structlog.contextvars.bind_contextvars(app_env=settings.app.app_env)
@@ -140,7 +140,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ready() -> dict[str, str]:
         """Answer only when the backing stores are reachable: the config file and, once the
         lifespan has built one, a session on the database."""
-        await readiness_check(resolved)
+        readiness_check(resolved)
         if has_started(app):
             async with session_factory_of(app)() as session:
                 await session.execute(text("SELECT 1"))

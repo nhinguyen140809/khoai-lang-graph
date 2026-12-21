@@ -7,11 +7,11 @@ import urllib.error
 import urllib.request
 from datetime import timedelta
 from email.message import Message
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
 import pytest
 
-from khoailanggraph.tools import http
+from khoailanggraph.shared.search import http_reader as http
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
@@ -19,11 +19,11 @@ if TYPE_CHECKING:
 URL = "https://example.test/search"
 
 
-class _Answer:
+class _FakeAnswer:
     def __init__(self, body: bytes) -> None:
         self.body = body
 
-    def __enter__(self) -> _Answer:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *_args: object) -> None:
@@ -45,13 +45,13 @@ def answers(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[object]]:
     """What each request is answered with, in order: an exception is raised, bytes are read."""
     queue: list[object] = []
 
-    def urlopen(_request: urllib.request.Request, timeout: float) -> _Answer:
+    def urlopen(_request: urllib.request.Request, timeout: float) -> _FakeAnswer:
         assert timeout > 0
         answer = queue.pop(0)
         if isinstance(answer, BaseException):
             raise answer
         assert isinstance(answer, bytes)
-        return _Answer(answer)
+        return _FakeAnswer(answer)
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     yield queue

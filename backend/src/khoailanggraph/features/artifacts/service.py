@@ -37,15 +37,8 @@ from khoailanggraph.domain.keys import (
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
 from khoailanggraph.domain.rules import LinkCandidate
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.artifacts import schemas, traceability
+from khoailanggraph.features.artifacts import messages, schemas, traceability
 from khoailanggraph.features.artifacts.loops import closes_loop
-from khoailanggraph.features.artifacts.messages import (
-    ARTIFACT_NOT_FOUND,
-    DIRECTION_INVALID,
-    ITEM_NOT_FOUND,
-    SCHEMA_NOT_FOUND,
-    VERSION_NOT_FOUND,
-)
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -61,8 +54,9 @@ from khoailanggraph.llm.note_stream import MAX_NOTES_PER_ANSWER, fit_note
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
-from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.platform.origin import Origin
+from khoailanggraph.platform.paging import fetch_page, page_of
 from khoailanggraph.shared.types.errors import FieldProblem, not_found, validation_failed
 
 if TYPE_CHECKING:
@@ -86,7 +80,7 @@ def item_revision_row(entry: ArtifactItemRow, reason: str, by: Origin) -> ItemRe
         version=entry.version,
         snapshot_json=json_bytes(
             {
-                "content": _loads(entry.content_json),
+                "content": read_object(entry.content_json),
                 "position": entry.position,
                 "parent_item_id": str(entry.parent_item_id) if entry.parent_item_id else None,
                 "review_status": entry.review_status,
@@ -107,10 +101,6 @@ def _changed(by: Origin) -> dict[str, Any]:
         "changed_run_id": by.run_id,
         "changed_step_id": by.step_id,
     }
-
-
-def _loads(blob: bytes) -> Any:  # noqa: ANN401 - older than the rule
-    return json.loads((blob or b"null").decode("utf-8"))
 
 
 def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
@@ -147,7 +137,7 @@ def write_artifact_revision(
             {
                 "title": row.title,
                 "summary": row.summary,
-                "content": _loads(row.content_json),
+                "content": read_object(row.content_json),
                 "review_status": row.review_status,
             }
         ),
@@ -213,7 +203,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         step = self.session.get(RunStepRow, self.step_id)
         if step is None:
             return
-        kept = json.loads((step.notes_json or b"[]").decode("utf-8"))
+        kept = read_list(step.notes_json)
         # A note that was sent while the model wrote it comes again with the finished answer.
         known = {(entry["kind"], entry["text"]) for entry in kept}
         for note in notes[:MAX_NOTES_PER_ANSWER]:
@@ -346,7 +336,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         self.session.flush()
         return int(row.last_number)
 
-    def _raise(self, violations: list[Violation]) -> None:
+    def _raise(self, violations: list[Violation]) -> None:  # noqa: PLR6301 - older than the rule
         if violations:
             raise IntegrityError(violations)
 
@@ -439,7 +429,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             title=row.title,
             version=row.version,
             review_status=row.review_status,
-            content=_loads(row.content_json),
+            content=read_object(row.content_json),
             items=items,
         )
 
@@ -456,7 +446,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         content: dict[str, Any],
     ) -> ArtifactRef:
         row = self._artifact_row(artifact_id)
-        merged = {**_loads(row.content_json), **content}
+        merged = {**read_object(row.content_json), **content}
         self._raise(
             domain_rules.validate_content(str(row.kind), merged, value_lists=wf.value_lists())
         )
@@ -565,7 +555,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             key=str(entry.key),
             version=entry.version,
             review_status=str(entry.review_status),
-            content=_loads(entry.content_json),
+            content=read_object(entry.content_json),
             links=records,
         )
 
@@ -704,7 +694,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         if expected_version is not None and entry.version != expected_version:
             msg = f"{entry.key} is at version {entry.version}, not {expected_version}"
             raise StaleItemError(msg)
-        current = _loads(entry.content_json)
+        current = read_object(entry.content_json)
         merged = {**current, **content}
         if merged == current:
             return ItemRef(
@@ -813,7 +803,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
                     link_type=link_type,
                     link_type_definition=link_type_definition,
                     kind=str(item.kind),
-                    content=_loads(item.content_json),
+                    content=read_object(item.content_json),
                 )
         if closes_loop(
             self.session, UUID(str(source.project_id)), (source_id, target_id, link_type)
@@ -937,7 +927,6 @@ def outline_item_view(  # noqa: D103 - older than the rule
 
 
 def _item_fields(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> dict[str, Any]:
-    payload = json.loads((row.content_json or b"null").decode("utf-8"))
     return {
         "id": str(row.id),
         "artifact_id": str(row.artifact_id),
@@ -954,7 +943,7 @@ def _item_fields(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -
         "updated_by": _origin_view(origins.read(row, "updated")),
         "created_at": row.created_at,
         "updated_at": row.updated_at,
-        "content": payload if isinstance(payload, dict) else {},
+        "content": read_object(row.content_json),
     }
 
 
@@ -978,7 +967,7 @@ def artifact_view(row: ArtifactRow, item_count: int) -> schemas.Artifact:
         title=row.title,
         summary=row.summary,
         schema_version=row.schema_version,
-        content=_loads(row.content_json or b"{}"),
+        content=read_object(row.content_json),
         subject_item_id=None if row.subject_item_id is None else str(row.subject_item_id),
         version=row.version,
         review_status=row.review_status,
@@ -1036,9 +1025,7 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     views = [item_view(row, numbering) for row in rows]
     if query.strip():
         views = [view for view in views if matches(view, query.strip())]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return page_of(views, cursor=cursor, limit=limit)
 
 
 async def plan_values_of(session: AsyncSession, project_id: UUID) -> dict[str, list[str]]:
@@ -1053,7 +1040,7 @@ async def plan_values_of(session: AsyncSession, project_id: UUID) -> dict[str, l
     )
     if plan is None:
         return {"elicitation_plan.topics": [], "elicitation_plan.stakeholder_types": []}
-    content = _loads(plan.content_json)
+    content = read_object(plan.content_json)
 
     def as_str_list(name: str) -> list[str]:
         return [str(value) for value in content.get(name, [])]
@@ -1096,17 +1083,10 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
         conditions.append(ArtifactRow.kind == kind)
     if review_status is not None:
         conditions.append(ArtifactRow.review_status == review_status)
-    rows = list(
-        (
-            await session.scalars(
-                select(ArtifactRow)
-                .where(*conditions)
-                .order_by(ArtifactRow.created_at, ArtifactRow.id)
-                .offset(cursor)
-                .limit(limit + 1)
-            )
-        ).all()
+    statement = (
+        select(ArtifactRow).where(*conditions).order_by(ArtifactRow.created_at, ArtifactRow.id)
     )
+    rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
     counts = dict(
         (
             await session.execute(
@@ -1121,8 +1101,7 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
         .tuples()
         .all()
     )
-    views = [artifact_view(row, int(counts.get(row.id, 0))) for row in rows[:limit]]
-    next_cursor = cursor + limit if len(rows) > limit else None
+    views = [artifact_view(row, int(counts.get(row.id, 0))) for row in rows]
     return views, next_cursor
 
 
@@ -1161,18 +1140,9 @@ def link_view(link: TraceLinkRow) -> schemas.TraceLink:  # noqa: D103 - older th
     )
 
 
-async def list_project_links(
-    session: AsyncSession,
-    project_id: UUID,
-    *,
-    limit: int,
-    cursor: int,
-) -> tuple[list[schemas.TraceLink], int | None]:
+async def list_project_links(session: AsyncSession, project_id: UUID) -> list[schemas.TraceLink]:
     """The current trace links of a project."""
-    views = [link_view(link) for link, _source, _target in await _live_links(session, project_id)]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return [link_view(link) for link, _source, _target in await _live_links(session, project_id)]
 
 
 @lru_cache
@@ -1184,7 +1154,7 @@ def _title_field(kind: str) -> str | None:
 def item_title(row: ArtifactItemRow) -> str:
     """What an item is called: its title field, else its key."""
     name = _title_field(str(row.kind))
-    value = None if name is None else _loads(row.content_json or b"{}").get(name)
+    value = None if name is None else read_object(row.content_json).get(name)
     return value if isinstance(value, str) and value.strip() else str(row.key)
 
 
@@ -1251,7 +1221,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
     """The versions of one item, newest first; they stay readable after the item is deleted."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None:
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     history = list(
         (
             await session.scalars(
@@ -1267,7 +1237,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
             change_reason=str(entry.change_reason),
             changed_by=_origin_view(origins.read(entry, "changed")),
             created_at=entry.created_at,
-            content=_loads(entry.snapshot_json or b"{}").get("content", {}),
+            content=read_object(entry.snapshot_json).get("content", {}),
         )
         for entry in history
     ]
@@ -1275,7 +1245,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
 
 def _parse_direction(direction: str) -> traceability.Direction:
     if direction not in {"backward", "forward", "both"}:
-        raise validation_failed(DIRECTION_INVALID)
+        raise validation_failed(messages.DIRECTION_INVALID)
     return cast("traceability.Direction", direction)
 
 
@@ -1303,7 +1273,7 @@ async def _trace_of(
                 kind=node.kind,
                 version=node.version,
                 review_status=node.review_status,
-                content=_loads(rows[node.id].content_json or b"{}"),
+                content=read_object(rows[node.id].content_json),
             )
             for node in nodes
         ],
@@ -1317,7 +1287,7 @@ async def artifact_revisions(
     """The versions of one artifact, newest first, each with the content it had."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     history = (
         await session.scalars(
             select(ArtifactRevisionRow)
@@ -1331,7 +1301,7 @@ async def artifact_revisions(
             change_reason=str(entry.change_reason),
             changed_by=_origin_view(origins.read(entry, "changed")),
             created_at=entry.created_at,
-            content=_loads(entry.snapshot_json or b"{}").get("content", {}),
+            content=read_object(entry.snapshot_json).get("content", {}),
         )
         for entry in history
     ]
@@ -1343,7 +1313,7 @@ async def item_trace(
     """The chain of one item, walked `depth` links backward, forward or both."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     return await _trace_of(session, UUID(str(row.project_id)), [str(item_id)], direction, depth)
 
 
@@ -1353,7 +1323,7 @@ async def artifact_trace(
     """The chains of all the items of one artifact in one answer."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     items = (
         await session.scalars(
             select(ArtifactItemRow.id).where(
@@ -1388,7 +1358,7 @@ def _changed_columns(
 
 def _item_at(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow:
     """The item as it was at one of its versions."""
-    snapshot = _loads(revision.snapshot_json or b"{}")
+    snapshot = read_object(revision.snapshot_json)
     parent = snapshot.get("parent_item_id")
     return _copy_row(
         row,
@@ -1405,7 +1375,7 @@ def _item_at(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow
 async def _item_revision(session: AsyncSession, item_id: UUID, version: int) -> ItemRevisionRow:
     revision = await session.get(ItemRevisionRow, (item_id, version))
     if revision is None:
-        raise not_found(VERSION_NOT_FOUND)
+        raise not_found(messages.VERSION_NOT_FOUND)
     return revision
 
 
@@ -1414,7 +1384,7 @@ async def _artifact_revision(
 ) -> ArtifactRevisionRow:
     revision = await session.get(ArtifactRevisionRow, (artifact_id, version))
     if revision is None:
-        raise not_found(VERSION_NOT_FOUND)
+        raise not_found(messages.VERSION_NOT_FOUND)
     return revision
 
 
@@ -1448,7 +1418,7 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     else:
         revision = await _artifact_revision(session, artifact_id, version)
         rows = []
-        for entry in _loads(revision.item_versions_json):
+        for entry in read_list(revision.item_versions_json):
             item = await session.get(ArtifactItemRow, UUID(entry["item_id"]))
             if item is not None:
                 item_revision = await _item_revision(session, item.id, int(entry["version"]))
@@ -1462,9 +1432,7 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
         and (parent_item_id is None or row.parent_item_id == parent_item_id)
     ]
     views = [outline_item_view(row, numbering) for row in kept]
-    window = views[cursor : cursor + limit]
-    next_cursor = cursor + len(window) if cursor + len(window) < len(views) else None
-    return window, next_cursor
+    return page_of(views, cursor=cursor, limit=limit)
 
 
 async def get_item(
@@ -1474,7 +1442,7 @@ async def get_item(
     answers 404."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or (version is None and row.deleted_at is not None):
-        raise not_found(ITEM_NOT_FOUND)
+        raise not_found(messages.ITEM_NOT_FOUND)
     numbering = await _numbering_of(session, {row.artifact_id})
     if version is not None:
         row = _item_at(row, await _item_revision(session, item_id, version))
@@ -1488,7 +1456,7 @@ async def get_artifact(
     was deleted answers 404."""
     row = await session.get(ArtifactRow, artifact_id)
     if row is None or (version is None and row.deleted_at is not None):
-        raise not_found(ARTIFACT_NOT_FOUND)
+        raise not_found(messages.ARTIFACT_NOT_FOUND)
     if version is None:
         count = await session.scalar(
             select(func.count()).where(
@@ -1497,7 +1465,7 @@ async def get_artifact(
         )
         return artifact_view(row, int(count or 0))
     revision = await _artifact_revision(session, artifact_id, version)
-    snapshot = _loads(revision.snapshot_json or b"{}")
+    snapshot = read_object(revision.snapshot_json)
     then = _copy_row(
         row,
         title=snapshot.get("title", row.title),
@@ -1508,7 +1476,7 @@ async def get_artifact(
         updated_at=revision.created_at,
         **_changed_columns("updated", revision),
     )
-    return artifact_view(then, len(_loads(revision.item_versions_json)))
+    return artifact_view(then, len(read_list(revision.item_versions_json)))
 
 
 def _with_value_lists(
@@ -1539,7 +1507,7 @@ def _with_value_lists(
 
 def artifact_kinds_response(workflow: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
     """The artifact-kinds of the definition, the shape mocks serve (§5)."""
-    value_lists = {k: v for k, v in workflow.value_lists().items()}
+    value_lists = dict(workflow.value_lists().items())
     item_versions = {
         str(kind): int(entry.get("schema_version", 1))
         for kind, entry in workflow.item_kinds().items()
@@ -1573,5 +1541,5 @@ def content_schema_at(workflow: Any, kind: str, version: int) -> dict[str, Any]:
     """The content schema of an artifact kind or an item kind at one version, as the client
     shows what was stored with it; 404 when the kind or the version does not exist."""
     if schema_dict_at(kind, version) is None:
-        raise not_found(SCHEMA_NOT_FOUND)
+        raise not_found(messages.SCHEMA_NOT_FOUND)
     return _with_value_lists(kind, workflow.value_lists(), version)

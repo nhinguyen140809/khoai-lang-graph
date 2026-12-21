@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.agents.requirements_engineering.outputs import kind_of_source
-from test_workflow import _finished_run
+from support.scripted_run import finished_run
 
 if TYPE_CHECKING:
     from support.in_memory_sinks import InMemoryArtifactSink
@@ -28,7 +28,7 @@ def _keys(list_name: str) -> set[str]:
 
 
 def test_an_assumption_says_how_much_it_matters_and_how_to_check_it() -> None:
-    assumptions = _contents(_finished_run(), "assumption")
+    assumptions = _contents(finished_run(), "assumption")
 
     assert assumptions
     for assumption in assumptions:
@@ -37,14 +37,14 @@ def test_an_assumption_says_how_much_it_matters_and_how_to_check_it() -> None:
 
 
 def test_an_ambiguity_lists_the_readings_that_the_user_can_choose_from() -> None:
-    issues = _contents(_finished_run(), "ambiguity_issue")
+    issues = _contents(finished_run(), "ambiguity_issue")
 
     assert issues
     assert all(len(issue["interpretations"]) >= 2 for issue in issues)
 
 
 def test_an_open_conflict_has_no_strategy_yet() -> None:
-    conflicts = _contents(_finished_run(), "conflict")
+    conflicts = _contents(finished_run(), "conflict")
 
     assert conflicts
     assert all(
@@ -55,14 +55,14 @@ def test_an_open_conflict_has_no_strategy_yet() -> None:
 
 
 def test_a_source_says_what_kind_of_document_it_is() -> None:
-    sources = _contents(_finished_run(), "source_document")
+    sources = _contents(finished_run(), "source_document")
 
     assert sources
     assert {source["source_type"] for source in sources} <= _keys("source_type")
 
 
 def test_the_backlog_says_what_done_means_and_the_report_what_was_checked() -> None:
-    sink = _finished_run()
+    sink = finished_run()
 
     (backlog,) = _artifacts(sink, "product_backlog")
     reports = _artifacts(sink, "validation_report")
@@ -95,7 +95,7 @@ def test_a_kind_of_source_in_other_words_is_read_as_the_kind_of_the_list() -> No
 
 
 def test_a_persona_carries_the_face_the_generator_picked() -> None:
-    personas = _contents(_finished_run(), "persona")
+    personas = _contents(finished_run(), "persona")
 
     assert len(personas) == 3
     by_type = {str(persona["stakeholder_type"]): persona for persona in personas}

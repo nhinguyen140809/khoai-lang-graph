@@ -43,6 +43,7 @@ dev = [
     "types-pyyaml>=6.0.12.20260906",
     "deptry>=0.23",
     "vulture>=2.14",
+    "pytest-xdist>=3.6",
 ]
 # The bounded decision provider of the workflow gates (DECISION_PROVIDER=jev):
 # optional, so a default install works without it (falls back to mock).
@@ -79,8 +80,13 @@ select = [
     "PGH", "TD", "FIX",
     # Banned APIs (configuration only through Settings) and packages with an __init__.py.
     "TID251", "INP",
-    # Preview rule, enabled alone through explicit-preview-rules: too many public methods.
-    "PLR0904",
+    # Comprehensions, string concatenation that hides a missing comma, type stubs, relative imports.
+    "C4", "ISC003", "ISC004", "PYI", "TID252",
+    # Preview rules, enabled one by one through explicit-preview-rules: too many public methods,
+    # too many locals, private names imported from another module, operators written as lambdas,
+    # dummy variables that are used, async functions that await nothing, methods that do not use
+    # self.
+    "PLR0904", "PLR0914", "PLC2701", "FURB118", "RUF052", "RUF029", "PLR6301",
     # No `Any` in a signature.
     "ANN401",
 ]
@@ -132,8 +138,9 @@ convention = "google"
 
 # Kinds of code with conventions of their own.
 # Tests: assertions are the point and names say what a test checks; fixtures are injected by name
-# and fakes mirror their protocols, so unused arguments are expected; tests set the environment.
-"tests/**" = ["S101", "S106", "PLR2004", "D1", "ARG", "TID251", "ANN401"]
+# and fakes mirror their protocols, so unused arguments and methods without `self` are expected;
+# a test is async to use an async fixture or to stand for an async handler; tests set the environment.
+"tests/**" = ["S101", "S106", "PLR2004", "D1", "ARG", "TID251", "ANN401", "PLR6301", "RUF029"]
 # Developer scripts run by uv: they print to the terminal and write temporary files.
 "scripts/**" = ["T201", "S108", "D1"]
 # Alembic writes the migrations and loads the versions folder by path, not as a package; a
@@ -196,7 +203,6 @@ module = [
     "khoailanggraph.agents.requirements_engineering.views",
     "khoailanggraph.agents.shared.catalogs",
     "khoailanggraph.api.errors",
-    "khoailanggraph.api.idempotency",
     "khoailanggraph.domain.faces.catalog",
     "khoailanggraph.domain.links",
     "khoailanggraph.domain.registry",
@@ -227,6 +233,8 @@ module = [
     "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
+    "khoailanggraph.platform.http.idempotency",
+    "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
     "khoailanggraph.tools.academic",
     "khoailanggraph.tools.research",
@@ -266,31 +274,6 @@ layers = [
     "khoailanggraph.settings",
     "khoailanggraph.domain",
     "khoailanggraph.shared",
-]
-# Not moved yet: the feature routers are the HTTP adapter of their use cases; they take the
-# `require_user` dependency and answer with `Page` envelopes directly. Moving `Page`, `Cursor`
-# and the shared part of `deps` to `shared/types` removes these entries.
-ignore_imports = [
-    "khoailanggraph.features.artifacts.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.artifacts.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.documents.dependencies -> khoailanggraph.api.deps",
-    "khoailanggraph.features.documents.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.documents.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.exports.dependencies -> khoailanggraph.api.deps",
-    "khoailanggraph.features.exports.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.exports.router -> khoailanggraph.api.idempotency",
-    "khoailanggraph.features.exports.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.me.account_router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.me.account_router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.me.dependencies -> khoailanggraph.api.deps",
-    "khoailanggraph.features.me.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.idempotency",
-    "khoailanggraph.features.projects.router -> khoailanggraph.api.schemas",
-    "khoailanggraph.features.runs.dependencies -> khoailanggraph.api.deps",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.deps",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.idempotency",
-    "khoailanggraph.features.runs.router -> khoailanggraph.api.schemas",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
@@ -344,8 +327,10 @@ ignore_imports = [
     "khoailanggraph.main -> fastapi",
     "khoailanggraph.api.** -> fastapi",
     "khoailanggraph.features.*.router -> fastapi",
-    "khoailanggraph.features.me.account_router -> fastapi",
     "khoailanggraph.features.*.dependencies -> fastapi",
+    "khoailanggraph.features.me.account_router -> fastapi",
+    "khoailanggraph.features.me.current_user -> fastapi",
+    "khoailanggraph.platform.http.** -> fastapi",
     "khoailanggraph.platform.app_state -> fastapi",
     # Not moved yet: jobs started from a request keep the application object to reach its state.
     "khoailanggraph.features.runs.answering -> fastapi",
@@ -361,7 +346,6 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.main -> sqlalchemy",
     "khoailanggraph.platform.** -> sqlalchemy",
-    "khoailanggraph.api.** -> sqlalchemy",
     # Each feature keeps its tables and its queries.
     "khoailanggraph.features.** -> sqlalchemy",
 ]
@@ -375,12 +359,12 @@ allow_indirect_imports = true
 ignore_imports = ["khoailanggraph.settings.** -> pydantic_settings", "khoailanggraph.settings.** -> dotenv"]
 
 [[tool.importlinter.contracts]]
-name = "Only the HTTP reader of the tools imports the retry library"
+name = "Only the HTTP reader of the search imports the retry library"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["tenacity"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.tools.http -> tenacity"]
+ignore_imports = ["khoailanggraph.shared.search.http_reader -> tenacity"]
 
 [[tool.importlinter.contracts]]
 # The libraries above already have their own contract.

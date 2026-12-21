@@ -1,4 +1,4 @@
-"""The table of idempotency keys (see `api/idempotency.py` for the rules)."""
+"""The table of idempotency keys (see `http/idempotency.py` for the rules)."""
 
 from __future__ import annotations
 

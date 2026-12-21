@@ -158,9 +158,10 @@ uv run mypy src tests                          # strict type checking
 uv run lint-imports                           # layering (import-linter)
 uv run deptry src migrations                  # declared dependencies match the imports
 uv run vulture                                # dead code (vulture_whitelist.py keeps false hits)
-uv run pytest                                 # unit + API tests, on SQLite
+scripts/audit_dependencies.sh                 # known vulnerabilities of the locked dependencies
+uv run pytest -n auto                         # unit + API tests, on SQLite, one worker per core
 # the same tests on PostgreSQL, each on a database of its own that is dropped after it
-TEST_POSTGRES_URL=postgresql://khoai:khoai@localhost:5432/postgres uv run pytest
+TEST_POSTGRES_URL=postgresql://khoai:khoai@localhost:5432/postgres uv run pytest -n auto
 ```
 
 The lint rules that were added after code existed mark each old violation on its line with

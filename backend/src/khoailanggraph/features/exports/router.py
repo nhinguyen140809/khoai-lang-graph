@@ -8,13 +8,14 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 
-from khoailanggraph.api import deps, idempotency
-from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.exports import renderers, schemas, service
 from khoailanggraph.features.exports.dependencies import (
     ExportFiles,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
 from khoailanggraph.features.projects.service import get_project_row
+from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 
 router = APIRouter()
 
@@ -25,7 +26,7 @@ async def create_export(
     body: schemas.ExportBody,
     request: Request,
     files: ExportFiles,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
@@ -58,7 +59,7 @@ async def create_export(
 @router.get("/projects/{project_id}/exports")
 async def list_exports(
     project_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -72,7 +73,7 @@ async def list_exports(
 @router.get("/exports/{export_id}")
 async def get_export(
     export_id: UUID,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Export:
     """The status of an export; a ready one carries the address of its file."""
@@ -83,7 +84,7 @@ async def get_export(
 async def download_export(
     export_id: UUID,
     files: ExportFiles,
-    user: deps.CurrentUser,
+    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> FileResponse:
     """The file of a ready export, as a download."""

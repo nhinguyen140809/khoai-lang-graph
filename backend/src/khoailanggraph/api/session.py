@@ -8,8 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.api.deps import SESSION_COOKIE
-from khoailanggraph.features.me import user_by_session_token
+from khoailanggraph.features.me import SESSION_COOKIE, user_by_session_token
 from khoailanggraph.platform.app_state import has_started, session_factory_of, settings_of
 
 if TYPE_CHECKING:

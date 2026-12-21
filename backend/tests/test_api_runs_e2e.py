@@ -152,9 +152,8 @@ async def test_items_written_by_the_workflow_are_searchable(
     client: AsyncClient,
 ) -> None:
     """GET /projects/{id}/items finds what the workflow wrote (D.6 preview)."""
-    _project_id, thread_id = await _setup(client)
+    project_id, thread_id = await _setup(client)
     await client.post(f"/api/v1/threads/{thread_id}/messages", json={"content": TASK})
-    project_id = _project_id
 
     project = await client.get(f"/api/v1/projects/{project_id}")
     counts = project.json()["item_counts"]
