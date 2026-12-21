@@ -18,7 +18,7 @@
       "key": "corpus_builder",
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
-      "prompt_version": 3
+      "prompt_version": 4
     },
     {
       "key": "stakeholder_miner",
@@ -30,7 +30,7 @@
       "key": "persona_generator",
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
-      "prompt_version": 5
+      "prompt_version": 6
     },
     {
       "key": "interviewer",
@@ -72,7 +72,7 @@
       "key": "intent_router",
       "label": "Request coordinator",
       "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.",
-      "prompt_version": 3
+      "prompt_version": 4
     }
   ],
   "stages": [
@@ -476,6 +476,20 @@
     },
     {
       "source": "intent_router",
+      "target": "corpus_builder",
+      "label": null,
+      "conditional": true,
+      "option": null
+    },
+    {
+      "source": "intent_router",
+      "target": "persona_generator",
+      "label": null,
+      "conditional": true,
+      "option": null
+    },
+    {
+      "source": "intent_router",
       "target": "interviewer",
       "label": null,
       "conditional": true,
@@ -562,6 +576,13 @@
       "source": "checkpoint_personas",
       "target": "interviewer",
       "label": "approve / modify",
+      "conditional": true,
+      "option": "approve"
+    },
+    {
+      "source": "checkpoint_personas",
+      "target": "analyst",
+      "label": "approve, nobody new to interview",
       "conditional": true,
       "option": "approve"
     },

@@ -20,7 +20,7 @@ BARE_STR_FIELDS: set[str] = {
     "agents.requirements_engineering.nodes.analyst_node.write.kind",
     "agents.requirements_engineering.nodes.write_or_update.kind",
     "agents.requirements_engineering.outputs.NewPersona.stakeholder_type",
-    "agents.requirements_engineering.outputs.NewPersonaV2.stakeholder_type",
+    "agents.requirements_engineering.persona_outputs.NewPersonaV2.stakeholder_type",
     "agents.requirements_engineering.outputs.NewSource.source_type",
     "agents.requirements_engineering.ports.ArtifactDirectiveRecord.kind",
     "agents.requirements_engineering.ports.ArtifactRecord.kind",

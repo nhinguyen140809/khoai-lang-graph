@@ -71,15 +71,18 @@ From the given search hits, select the documents that carry real voices of the s
 
 - `<intent>`: the product idea.
 - `<plan>`: the elicitation plan as one JSON object per line.
-- `<target_sources_num>`: the exact number of documents to keep.
+- `<target_sources_num>`: the exact number of documents of a first corpus, and the most that a later round adds.
+- `<current_sources>`: the documents that the corpus already has, or `(none yet)`.
+- `<directive>`: what the user asked since the corpus was made, or `(none)`.
 - `<search_results>`: the raw search hits, one JSON object per line.
 
 ## Procedure
 
 1. Read the stakeholder types and the topics of the plan; they define what evidence the corpus must cover.
 2. Read the search hits one by one. A hit is worth keeping only if it reports or cites real stakeholder behavior, needs, complaints or priorities.
-3. Select exactly the requested number of documents, chosen to cover the stakeholder types together; drop vendor pages, thin listicles, and pages with no stakeholder voice.
-4. For each kept document, copy one short excerpt that shows why the stakeholders speak in it, and write the relevance reason linking it to the plan.
+3. For a first corpus, select exactly the requested number of documents, chosen to cover the stakeholder types together; drop vendor pages, thin listicles, and pages with no stakeholder voice.
+4. When `<current_sources>` holds documents, they all stay, and you select only what they lack: documents that help with `<directive>`, or that speak for a stakeholder type of the plan that they leave out. Select none when the hits add nothing.
+5. For each selected document, copy one short excerpt that shows why the stakeholders speak in it, and write the relevance reason linking it to the plan.
 
 ## Rules
 
@@ -94,7 +97,8 @@ From the given search hits, select the documents that carry real voices of the s
 ## Output
 
 - `source_type`: the kind of each document you keep, one of the values the field lists. Use `other` when none fits.
-- `report`: one to three sentences to the user about the documents you kept and anything the corpus lacks; the server turns them into a message of the chat. Name things by what they say, never by their keys.
+- `selection_rationale`: why the corpus as a whole, with the documents it already had, fits the plan.
+- `report`: one to three sentences to the user about the documents you kept or added and anything the corpus lacks; the server turns them into a message of the chat. Name things by what they say, never by their keys.
 
 ===== human =====
 ## Context
@@ -111,6 +115,14 @@ I want to build an online platform for university students to find mentors.
 3
 </target_sources_num>
 
+<current_sources>
+(none yet)
+</current_sources>
+
+<directive>
+(none)
+</directive>
+
 <search_results>
 {"title": "Mentorship — Wikipedia", "url": "https://en.wikipedia.org/wiki/Mentorship", "publisher": "Wikipedia", "year": "2024", "text": "We asked 240 students about mentoring platforms. Undergraduates overwhelmingly want a simple, fast interface: 61% said they would stop using a tool that needs more than a few taps to book a chat. Students also worry about visibility: \"I don't want my career questions visible to everyone,\" wrote one third-year respondent. Several complained that mentees get no reply from mentors: \"I messaged five mentors and heard back from one.\"", "searched_as": "complaint_log"}
 {"title": "Youth mentoring — Wikipedia", "url": "https://en.wikipedia.org/wiki/Youth_mentoring", "publisher": "Wikipedia", "year": "2024", "text": "Mentors volunteer about two hours a week and guard that budget closely. The strongest recurring complaint is low-effort requests: \"Spam requests with no agenda make me decline everything,\" one senior engineer reported. Several asked for a clear agenda before each session and an easy way to decline: \"If I cannot say no without an awkward exchange, I just stop logging in.\" Others warned that students treat mentoring as a homework service: \"Some mentees want solutions handed over, not guidance.\"", "searched_as": "complaint_log"}
@@ -121,7 +133,7 @@ I want to build an online platform for university students to find mentors.
 
 ## Task
 
-Curate the research corpus for the stakeholder study of the plan and return the kept sources in the output format.
+Curate the research corpus for the stakeholder study of the plan and return the selected sources in the output format.
 
 ===== form of the answer =====
 {

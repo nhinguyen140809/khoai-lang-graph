@@ -9,7 +9,7 @@
   },
   "agent_roles": [
     { "key": "planner", "label": "Planner", "description": "Turns the intent into an elicitation plan.", "prompt_version": 3 },
-    { "key": "corpus_builder", "label": "Corpus builder", "description": "Chooses the documents that the interviewees are based on.", "prompt_version": 3 },
+    { "key": "corpus_builder", "label": "Corpus builder", "description": "Chooses the documents that the interviewees are based on.", "prompt_version": 4 },
     {
       "key": "stakeholder_miner",
       "label": "Stakeholder miner",
@@ -20,7 +20,7 @@
       "key": "persona_generator",
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
-      "prompt_version": 5
+      "prompt_version": 6
     },
     { "key": "interviewer", "label": "Interviewer", "description": "Asks interview questions.", "prompt_version": 3 },
     { "key": "persona_agent", "label": "Interviewee", "description": "Answers as one persona.", "prompt_version": 3 },
@@ -28,7 +28,7 @@
     { "key": "requirement_engineer", "label": "Requirement engineer", "description": "Writes the requirement specification.", "prompt_version": 3 },
     { "key": "backlog_manager", "label": "Backlog manager", "description": "Writes the product backlog.", "prompt_version": 3 },
     { "key": "validator", "label": "Validator", "description": "Checks the outputs and reports issues.", "prompt_version": 3 },
-    { "key": "intent_router", "label": "Request coordinator", "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.", "prompt_version": 3 }
+    { "key": "intent_router", "label": "Request coordinator", "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.", "prompt_version": 4 }
   ],
   "stages": [
     {
@@ -357,6 +357,8 @@
     { "source": "intent_router", "target": "ask_message", "label": "questions", "conditional": true, "option": null },
     { "source": "ask_message", "target": "intent_router", "label": null, "conditional": false, "option": null },
     { "source": "intent_router", "target": "planner", "label": null, "conditional": true, "option": null },
+    { "source": "intent_router", "target": "corpus_builder", "label": null, "conditional": true, "option": null },
+    { "source": "intent_router", "target": "persona_generator", "label": null, "conditional": true, "option": null },
     { "source": "intent_router", "target": "interviewer", "label": null, "conditional": true, "option": null },
     { "source": "intent_router", "target": "analyst", "label": null, "conditional": true, "option": null },
     { "source": "intent_router", "target": "requirement_engineer", "label": null, "conditional": true, "option": null },
@@ -370,6 +372,7 @@
     { "source": "persona_generator", "target": "checkpoint_personas", "label": "personas written", "conditional": true, "option": null },
     { "source": "ask_personas", "target": "persona_generator", "label": null, "conditional": false, "option": null },
     { "source": "checkpoint_personas", "target": "interviewer", "label": "approve / modify", "conditional": true, "option": "approve" },
+    { "source": "checkpoint_personas", "target": "analyst", "label": "approve, nobody new to interview", "conditional": true, "option": "approve" },
     { "source": "checkpoint_personas", "target": "intent_router", "label": "something else", "conditional": true, "option": "other" },
     { "source": "interviewer", "target": "persona_agent", "label": "question", "conditional": true, "option": null },
     { "source": "persona_agent", "target": "interviewer", "label": "answer", "conditional": false, "option": null },

@@ -23,12 +23,13 @@ through untouched. Nothing here imports FastAPI or the features layer.
 """
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import wraps
-from typing import Any, cast
+from typing import Any, Literal, cast
 
 import structlog
+from langchain_core.messages import BaseMessage
 from pydantic import BaseModel
 
 from khoailanggraph.agents import prompts as prompt_loader
@@ -45,6 +46,12 @@ from khoailanggraph.agents.requirements_engineering.closed_fields import (
     persona_fields,
     specification_fields,
     validation_fields,
+)
+from khoailanggraph.agents.requirements_engineering.corpus_sources import (
+    best_pages,
+    new_pages,
+    origin_of,
+    with_every_upload,
 )
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
@@ -71,26 +78,31 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     BacklogOutput,
     CorpusBuilderOutput,
     EngineerOutput,
-    GeneratorOutputV2,
     IntentDirectiveOutput,
     InterviewerTurnOutput,
     ItemLink,
     LinkRef,
     MessageLink,
     MinerOutput,
-    NewSource,
     PersonaAnswerOutput,
     PlannerOutput,
     ResolutionDraft,
     ValidationIssueDraft,
     ValidatorOutput,
-    generator_output_for,
     interviewer_output_for,
 )
 from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
+from khoailanggraph.agents.requirements_engineering.persona_outputs import (
+    GeneratorOutputV2,
+    PersonaRevisionOutput,
+    RevisedPersona,
+    generator_output_for,
+)
+from khoailanggraph.agents.requirements_engineering.persona_set import interviews_to_hold
 from khoailanggraph.agents.requirements_engineering.personas import (
     check_groups,
-    check_persona_grounding,
+    keep_grounded,
+    persona_content,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
@@ -101,36 +113,37 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     RunLimitError,
     StaleItemError,
 )
+from khoailanggraph.agents.requirements_engineering.refs import artifact_ref, item_ref
 from khoailanggraph.agents.requirements_engineering.review_outputs import (
     PersonaQuestionsOutput,
     PlannerQuestionsOutput,
     SpecificationQuestionsOutput,
 )
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
-from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
+from khoailanggraph.agents.requirements_engineering.single_artifacts import write_single_artifact
+from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef, REState
 from khoailanggraph.agents.requirements_engineering.views import (
     prompt_view,
     prompt_views,
+    summary_lines,
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize_face
+from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import (
     options_without_reasoning,
     resolve_model_id,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
+from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.errors import ErrorCode
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
 
 logger = structlog.get_logger(__name__)
-
-# How much of a document the corpus shows of it, when the system and not the model writes it.
-SOURCE_EXCERPT_LENGTH = 400
 
 NodeFn = Callable[..., dict[str, Any]]
 
@@ -626,7 +639,8 @@ def planner_node(
         {**known, "task": PLANNER_PLAN_TASK},
         SCHEMA_SAYS_ALL,
     )
-    created = sink.create_artifact(
+    created = write_single_artifact(
+        sink,
         state["project_id"],
         "elicitation_plan",
         title="Interview plan",
@@ -643,17 +657,8 @@ def planner_node(
     }
 
 
-PLANNER_CLARIFY_TASK = (
-    "Do not write the plan yet. Read the idea and decide whether it leaves open something that "
-    "would change the plan, the research or the interviews. Return the questions for the user, "
-    "or none, in the output format."
-)
-PLANNER_PLAN_TASK = (
-    "Plan the elicitation for the product above. If the idea includes clarifications from the "
-    "user, they are settled: write the plan from the idea and from them. If there is a directive "
-    "and a current plan, make the plan again as the directive says. Return the elicitation plan "
-    "in the output format."
-)
+PLANNER_CLARIFY_TASK = load_text(PROMPTS_PACKAGE, "_planner_questions", 1)
+PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
 PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
 
 
@@ -703,10 +708,9 @@ def _search_for_corpus(
     state: REState,
     context: RunContext,
     search: corpus_search.Search,
-    plan_json: str,
-    target: int,
+    brief: list[BaseMessage],
 ) -> list[dict[str, Any]]:
-    """The pages that the corpus builder finds by searching on its own, for the plan."""
+    """The pages that the corpus builder finds by searching on its own, as the brief says."""
     idea = str(state["initial_intent"])
     quick = options_without_reasoning(resolve_model_id("corpus_builder", context.models))
 
@@ -729,33 +733,8 @@ def _search_for_corpus(
     return corpus_search.run_search_loop(
         chat_with(corpus_search.search_tool(context.limits)),
         setup,
-        corpus_search.task_messages(idea, plan_json, target),
+        brief,
     )
-
-
-def _with_every_upload(
-    chosen: Sequence[NewSource], uploaded: Sequence[Mapping[str, Any]]
-) -> list[NewSource]:
-    """The chosen sources, led by every document of the user that the choice left out: what the
-    user put in the project is read whatever the curation made of the search."""
-    kept = {source.url for source in chosen}
-    left_out = [
-        NewSource(
-            ref=f"UPLOAD-{number:03d}",
-            title=str(hit.get("title", "") or f"Document {number}"),
-            url=str(hit.get("url", "")),
-            publisher=str(hit.get("publisher", "") or "upload"),
-            source_type="other",
-            year=str(hit.get("year", "") or ""),
-            excerpt=str(hit.get("text", "") or "")[:SOURCE_EXCERPT_LENGTH],
-            text=str(hit.get("text", "") or ""),
-            relevance_reason="Uploaded to the project.",
-            origin="upload",
-        )
-        for number, hit in enumerate(uploaded, 1)
-        if str(hit.get("url", "")) not in kept
-    ]
-    return [*left_out, *chosen]
 
 
 @safe_node
@@ -765,30 +744,40 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
 ) -> dict[str, Any]:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
-    The agent searches on its own, then one structured call curates the pages it found.
+    The agent searches on its own, then one structured call curates the pages it found. A corpus
+    that exists only grows: the agent searches for what it lacks, or not at all.
     """
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
     sink = context.artifact_sink
     plan_record, topics, stakeholder_types = _plan_terms(sink, state)
+    corpus_record = sink.read_artifact(state["project_id"], "research_corpus")
+    held = _of_kind(live_items(sink, corpus_record), "source_document")
+    directive = _directive_for(state, context, "checkpoint_plan")
+    wanted = int(run_config.parameters.target_sources_num)
 
     search = context.research_search
     documents_tool = context.project_documents
     uploaded = documents_tool(str(state["project_id"])) if documents_tool is not None else []
+    uploaded = new_pages(uploaded, held)
     plan_json = (
         json.dumps(plan_record["content"], ensure_ascii=False)
         if plan_record is not None
         else "(no plan; cover the intent's obvious stakeholder types)"
     )
-    found = _search_for_corpus(
-        state, context, search, plan_json, int(run_config.parameters.target_sources_num)
+    held_lines = summary_lines(held, ("title", "source_type", "relevance_reason"))
+    brief = corpus_search.task_messages(
+        str(state["initial_intent"]), plan_json, wanted, held=held_lines, request=directive
     )
-    if not found:
+    found = _search_for_corpus(state, context, search, brief)
+    if not found and not held:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
         found = [dict(hit) for hit in search(queries).hits]
-    hits = [*uploaded, *found]
+    hits = [*uploaded, *new_pages(found, held)]
+    if corpus_record is not None and held and not hits:
+        return {"research_corpus": dict(artifact_ref(corpus_record)), "current_stage": "research"}
     known_urls = {str(hit.get("url", "")) for hit in hits}
 
     draft: CorpusBuilderOutput = _invoke(
@@ -799,7 +788,9 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
             "output_language": _language(run_config),
             "intent": state["initial_intent"],
             "plan": plan_json,
-            "target_sources_num": str(run_config.parameters.target_sources_num),
+            "target_sources_num": str(wanted),
+            "current_sources": held_lines or "(none yet)",
+            "directive": directive or "(none)",
             "search_results": corpus_search.hits_as_json_lines(hits) or "(no hits)",
         },
         corpus_fields(),
@@ -809,34 +800,16 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         msg = f"corpus builder selected invented documents: {outside}"
         raise ValueError(msg)
 
-    if not draft.sources and hits:
+    if not draft.sources and hits and not held:
         # The model kept nothing although the search answered: the best pages are kept.
-        wanted = max(1, int(run_config.parameters.target_sources_num))
-        fallback = []
-        for index, hit in enumerate(hits[:wanted], 1):
-            text = str(hit.get("text", "") or "")
-            fallback.append(
-                NewSource(
-                    ref=f"SRC-{index:03d}",
-                    title=str(hit.get("title", "") or f"Source {index}"),
-                    url=str(hit.get("url", "")),
-                    publisher=str(hit.get("publisher", "") or "web"),
-                    source_type="other",
-                    year=str(hit.get("year", "") or ""),
-                    excerpt=text[:SOURCE_EXCERPT_LENGTH],
-                    text=text,
-                    relevance_reason="Kept automatically: top search result for the plan topics.",
-                    origin="web",
-                )
-            )
-        draft.sources = fallback
+        draft.sources = best_pages(hits, wanted)
         logger.warning(
             "corpus builder kept nothing; top search hits kept instead",
-            kept=len(fallback),
+            kept=len(draft.sources),
             hits=len(hits),
         )
-    draft.sources = _with_every_upload(draft.sources, uploaded)
-    if not draft.sources:
+    draft.sources = with_every_upload(draft.sources, uploaded)
+    if not draft.sources and not held:
         msg = (
             "research found no source document to mine: the web search returned "
             f"{len(hits)} usable result(s). Upload documents to the project or set "
@@ -844,26 +817,18 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         )
         raise ValueError(msg)
 
-    corpus = sink.create_artifact(
+    corpus = write_single_artifact(
+        sink,
         state["project_id"],
         "research_corpus",
         title="Research corpus",
         content={"selection_rationale": draft.selection_rationale},
-        summary=f"{len(draft.sources)} documents",
+        summary=f"{len(held) + len(draft.sources)} documents",
     )
-    sources: list[ItemRefDict] = []
     for source in draft.sources:
         content = source.model_dump(mode="json", exclude={"ref"})
-        content["origin"] = (
-            "upload" if str(content.get("url", "")).startswith("upload://") else "web"
-        )
-        item = sink.add_item(
-            corpus["artifact_id"],
-            "source_document",
-            content,
-            ref=source.ref,
-        )
-        sources.append(dict(item))
+        content["origin"] = origin_of(source.url)
+        sink.add_item(corpus["artifact_id"], "source_document", content, ref=source.ref)
     _tell_user(context, draft)
     return {
         "research_corpus": dict(corpus),
@@ -946,7 +911,7 @@ def group_name(name: str, known: list[str]) -> str:
 
 
 @safe_node
-def stakeholder_miner_node(
+def stakeholder_miner_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
 ) -> dict[str, Any]:
@@ -955,7 +920,8 @@ def stakeholder_miner_node(
     One structured call per source document; every observation must quote the
     document word for word and name the document's key, or the node fails —
     a fabricated quote never enters the store. Refs are renumbered across the
-    whole node response, unique per response as the sink contract demands.
+    whole node response, unique per response as the sink contract demands. A document that was
+    read in an earlier round is not read again: its observations are kept.
     """
     if stop_prior_failure(state):
         return {}
@@ -965,16 +931,21 @@ def stakeholder_miner_node(
     if corpus is None:
         msg = "no research corpus to mine; run the corpus builder first"
         raise ValueError(msg)
+    items = live_items(sink, sink.read_artifact(state["project_id"], "research_corpus"))
+    read_before = _of_kind(items, "stakeholder_observation")
+    mined_sources = {str(entry["content"]["source"]) for entry in read_before}
     source_records = [
         record
-        for record in sink.read_items(corpus["artifact_id"])
-        if record["kind"] == "source_document"  # noqa: PLR2004 - older than the rule
+        for record in _of_kind(items, "source_document")
+        if record["key"] not in mined_sources
     ]
 
-    observations: list[ItemRefDict] = []
+    observations: list[ItemRefDict] = [dict(item_ref(entry)) for entry in read_before]
     ref_number = 0
     readings: list[tuple[str, str]] = []
-    known_groups: list[str] = []
+    known_groups = list(
+        dict.fromkeys(str(entry["content"]["stakeholder_name"]) for entry in read_before)
+    )
     for record in source_records:
         document = str(record["content"].get("text", ""))
         draft: MinerOutput = _invoke(
@@ -1050,31 +1021,13 @@ def stakeholder_miner_node(
     }
 
 
-def _write_catalog(
-    sink: ArtifactSink, project_id: str, content: dict[str, Any], summary: str
-) -> ArtifactRef:
-    """The catalog of interviewees: a new one, or a new version of the one the project has.
-
-    A revised draft replaces the whole set of personas, so the personas of the version before are
-    marked superseded and the new ones are written next to them."""
-    current = sink.read_artifact(project_id, "persona_catalog")
-    if current is None:
-        return sink.create_artifact(
-            project_id, "persona_catalog", title="Interviewees", content=content, summary=summary
-        )
-    for item in live_items(sink, current):
-        if item["kind"] == "persona":  # noqa: PLR2004 - older than the rule
-            sink.mark_item_superseded(item["item_id"])
-    ref = sink.update_artifact_content(current["artifact_id"], content)
-    return sink.set_artifact_summary(str(ref["artifact_id"]), summary)
-
-
 @safe_node
-def persona_generator_node(  # noqa: PLR0915, PLR0914 - older than the rule
+def persona_generator_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
 ) -> dict[str, Any]:
-    """The persona step (MAJ-EVAL step 2): ground every persona in evidence.
+    """The persona step (MAJ-EVAL step 2): ground every persona in evidence. When the project has
+    personas, only those that the request touches are written again or removed.
 
     The clusters of the mined observations, the personas built on them, and
     every evidence quote are checked against the observation record — a quote
@@ -1098,6 +1051,9 @@ def persona_generator_node(  # noqa: PLR0915, PLR0914 - older than the rule
     aspects = persona_aspect_list(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
+    catalog_record = sink.read_artifact(state["project_id"], "persona_catalog")
+    current = _of_kind(live_items(sink, catalog_record), "persona")
+    current_keys: Known = {item["key"]: dict(item) for item in current}
     inputs = {
         "output_language": _language(run_config),
         "intent": state["initial_intent"],
@@ -1110,124 +1066,84 @@ def persona_generator_node(  # noqa: PLR0915, PLR0914 - older than the rule
         "aspects": aspect_lines(aspects),
         "faces": "\n".join(catalog_view_lines()),
         "target_personas_num": str(run_config.parameters.target_personas_num),
-        "decisions": _decisions_of(state, "checkpoint_personas") or "(none)",
+        "current_personas": prompt_views(current) or "(none yet)",
+        "decisions": _instruction(
+            _decisions_of(state, "checkpoint_personas"),
+            _directive_for(state, context, "checkpoint_personas"),
+        )
+        or "(none)",
     }
     asked = _ask_before_writing(state, context, PERSONAS_ASK, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "persona_generation"}
-    draft: GeneratorOutputV2 = _invoke(
+    draft: GeneratorOutputV2 | PersonaRevisionOutput = _invoke(
         "persona_generator",
         context,
-        generator_output_for(sorted(known_observations), [entry["key"] for entry in aspects]),
-        {**inputs, "task": PERSONAS_WRITE_TASK},
+        generator_output_for(
+            sorted(known_observations), [entry["key"] for entry in aspects], list(current_keys)
+        ),
+        {**inputs, "task": PERSONAS_REVISE_TASK if current else PERSONAS_WRITE_TASK},
         persona_fields(stakeholder_types),
     )
 
     check_groups(draft, known_observations)
 
-    catalog = _write_catalog(
+    removes = draft.removes if isinstance(draft, PersonaRevisionOutput) else []
+    catalog = write_single_artifact(
         sink,
         state["project_id"],
-        {
+        "persona_catalog",
+        title="Interviewees",
+        content={
             "selection_rationale": draft.selection_rationale,
             "stakeholder_groups": [
                 group.model_dump(mode="json", exclude={"ref"}) for group in draft.stakeholder_groups
             ],
             "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
         },
-        f"{len(draft.personas)} personas, grounded in {len(observation_records)} observations",
     )
-    personas: list[ItemRefDict] = []
+    personas: list[ItemRef] = []
+    gone = set(removes)
     for persona_draft in draft.personas:
-        # The generator sometimes cites a key it invented (INTENT-001) or alters
-        # the quote when the corpus is thin. Drop what cannot be grounded; a
-        # persona left without evidence is skipped instead of failing the run.
-        kept_evidence = []
-        for entry in persona_draft.evidence:
-            if entry.observation not in known_observations:
-                # An invented key (INTENT-001) is dropped; a quote that drifts
-                # from a real observation still fails the run in the check below.
-                logger.warning(
-                    "persona evidence dropped: unknown observation",
-                    persona=str(getattr(persona_draft, "name", "?")),
-                    observation=str(entry.observation),
-                )
-                continue
-            kept_evidence.append(entry)
-        persona_draft.evidence = kept_evidence
-        persona_draft.grounded_in = [
-            key for key in persona_draft.grounded_in if key in known_observations
-        ]
-        if not kept_evidence:
-            logger.warning(
-                "persona skipped: no grounded evidence",
-                persona=str(getattr(persona_draft, "name", "?")),
-            )
+        if not keep_grounded(persona_draft, known_observations):
             continue
-        check_persona_grounding(persona_draft, known_observations)
-        # The face of the persona is checked against the catalog before it is
-        # stored: a key the model invented, or a choice that does not fit the
-        # age of the persona, is dropped (the seed of the item draws that
-        # part) instead of failing the run, as an altered quote would.
-        face, face_notes = (
-            sanitize_face(persona_draft.face, age_tag_of(persona_draft.age_range))
-            if persona_draft.face is not None
-            else (None, [])
-        )
-        for note in face_notes:
-            logger.warning(
-                "face choice dropped",
-                persona=str(getattr(persona_draft, "name", "?")),
-                note=note,
-            )
-        content = persona_draft.model_dump(mode="json", exclude={"ref"})
-        content["face"] = face.model_dump(mode="json") if face is not None else None
-        # The trait as the user reads it comes from the aspect, not from the model.
-        titles = {entry["key"]: entry["title"] for entry in aspects}
-        groups = {entry["key"]: ASPECT_GROUP_TITLES.get(entry["tier"]) for entry in aspects}
-        content["scores"] = [
-            {
-                **score,
-                "title": titles.get(score["aspect"], score["aspect"]),
-                "group": groups.get(score["aspect"]),
-            }
-            for score in content.get("scores", [])
-        ]
-        content["interview_status"] = "not_started"
+        content = persona_content(persona_draft, aspects)
         item = sink.add_item(catalog["artifact_id"], "persona", content, ref=persona_draft.ref)
-        personas.append(dict(item))
+        personas.append(item)
         for key in persona_draft.grounded_in:
             sink.add_link(
                 source_id=item["item_id"],
                 target_id=known_observations[key]["item_id"],
                 link_type="grounded_in",
             )
+        if isinstance(persona_draft, RevisedPersona):
+            # One persona may be split into two: the second one finds the first replaced.
+            replaced = [key for key in persona_draft.supersedes if key not in gone]
+            _supersede_each(sink, current_keys, item["item_id"], replaced)
+            gone.update(replaced)
+    for key in dict.fromkeys(removes):
+        sink.mark_item_superseded(current_keys[key]["item_id"])
     _tell_user(context, draft)
-    if not personas:
+    kept = [entry for entry in current if entry["key"] not in gone]
+    if not kept and not personas:
         msg = "no persona is left: each has a type outside the plan or cites unknown observations"
         raise ValueError(msg)
+    sink.set_artifact_summary(
+        catalog["artifact_id"],
+        f"{len(kept) + len(personas)} personas, "
+        f"grounded in {len(observation_records)} observations",
+    )
     return {
-        "personas": personas,
-        "interview_transcripts": [],
-        "interview_turn": 0,
-        "active_persona_index": 0,
-        "interviewer_stop": False,
+        **interviews_to_hold(sink, state["project_id"], kept, personas),
         "current_stage": "persona_generation",
         **asked.update,
         **_review_for(state, "checkpoint_personas", draft),
     }
 
 
-PERSONAS_ASK_TASK = (
-    "Do not write the personas yet. Read the plan and the observations and decide whether they "
-    "leave open something that only the user can decide and that would change who is "
-    "interviewed, such as a stakeholder group that the plan names but no document speaks for. "
-    "Return the questions for the user, or none, in the output format."
-)
-PERSONAS_WRITE_TASK = (
-    "Build the grounded personas for the stakeholder types of the plan, following the decisions "
-    "of the user, and return them in the output format."
-)
+PERSONAS_ASK_TASK = load_text(PROMPTS_PACKAGE, "_personas_questions", 1)
+PERSONAS_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_personas_write", 1)
+PERSONAS_REVISE_TASK = load_text(PROMPTS_PACKAGE, "_personas_revise", 1)
 PERSONAS_ASK = AskFirst(
     "persona_generator", "ask_personas", PersonaQuestionsOutput, PERSONAS_ASK_TASK
 )
@@ -1693,14 +1609,6 @@ def plan_lines_of(plan: Mapping[str, Any]) -> str:
     return "\n".join(lines)
 
 
-# The headings of the groups of characteristics of a persona, by the tier of the aspect: the
-# aspects that the system defines for every persona, and the ones that the plan adds.
-ASPECT_GROUP_TITLES = {
-    "system": "Standard characteristics",
-    "plan": "Characteristics for this project",
-}
-
-
 def persona_aspect_list(plan: Mapping[str, Any] | None) -> list[dict[str, str]]:
     """The aspects every persona is scored on: the ones the system defines (the first tier), then
     the ones that the plan proposes for the project (the second tier), without a repeated key."""
@@ -2145,6 +2053,13 @@ def live_items(sink: ArtifactSink, record: ArtifactRecord | None) -> list[ItemRe
     return [item for item in items if item["review_status"] != "superseded"]  # noqa: PLR2004 - older than the rule
 
 
+def _of_kind(
+    items: Iterable[ItemRecord],
+    kind: Literal["source_document", "stakeholder_observation", "persona"],
+) -> list[ItemRecord]:
+    return [item for item in items if item["kind"] == kind]
+
+
 def _title_of(item: Mapping[str, Any]) -> str:
     """The title of an item as a value to compare: case and spacing do not make another item."""
     content = item.get("content")
@@ -2243,16 +2158,8 @@ def _close_resolved(
             )
 
 
-SPEC_ASK_TASK = (
-    "Do not write the specification yet. Read the analysis and decide whether it leaves open "
-    "something that only the user can decide and that would change the requirements, such as a "
-    "limit that no interviewee gave or a conflict that the analysis did not settle. Return the "
-    "questions for the user, or none, in the output format."
-)
-SPEC_WRITE_TASK = (
-    "Write the requirement specification pass above and return the requirements in the output "
-    "format. If the directive is not empty, address it first."
-)
+SPEC_ASK_TASK = load_text(PROMPTS_PACKAGE, "_specification_questions", 1)
+SPEC_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_specification_write", 1)
 SPEC_ASKS = AskFirst(
     "requirement_engineer", "ask_spec", SpecificationQuestionsOutput, SPEC_ASK_TASK
 )
@@ -2818,6 +2725,8 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
 # The steps that can start a walk, in the order of the work, each with what it needs to read.
 _WORK_ORDER = (
     ("planner", None),
+    ("corpus_builder", "elicitation_plan"),
+    ("persona_generator", "observations"),
     ("interviewer", "personas"),
     ("analyst", "interview_transcripts"),
     ("requirement_engineer", "analyzed_requirements"),
@@ -2827,16 +2736,15 @@ _WORK_ORDER = (
 
 def _reachable_target(target: str, state: REState) -> str:
     """The step the router sends the message to: the one it chose when the project holds what that
-    step reads, and otherwise the step that makes what is missing, the earliest one first. A new
+    step reads, and otherwise the nearest step before it that can make what is missing. A new
     project holds nothing, so any choice leads to the planner."""
     names = [name for name, _needs in _WORK_ORDER]
     if target not in names:
         return target
-    for index in range(1, names.index(target) + 1):
-        needs = _WORK_ORDER[index][1]
-        if needs is not None and not state.get(needs):
-            return _WORK_ORDER[index - 1][0]
-    return target
+    index = names.index(target)
+    while (needs := _WORK_ORDER[index][1]) is not None and not state.get(needs):
+        index -= 1
+    return names[index]
 
 
 def _project_overview(state: REState, sink: ArtifactSink) -> str:
@@ -2849,6 +2757,12 @@ def _project_overview(state: REState, sink: ArtifactSink) -> str:
             f"written, {len(content.get('topics', []))} topics, "
             f"{len(content.get('stakeholder_types', []))} stakeholder types"
         )
+    # The kinds are terms of the plan: the words of a document take no part in the routing.
+    catalog = sink.read_artifact(state["project_id"], "persona_catalog")
+    uncovered = "not known yet"
+    if catalog is not None:
+        kinds = catalog["content"]["uncovered_stakeholder_types"]
+        uncovered = ", ".join(kinds) if isinstance(kinds, list) and kinds else "none"
     counts = [
         ("personas", len(state.get("personas", []))),
         ("interviews held", len(state.get("interview_transcripts", []))),
@@ -2860,7 +2774,10 @@ def _project_overview(state: REState, sink: ArtifactSink) -> str:
         ("specification requirements", len(state.get("requirement_specification", []))),
         ("backlog items", len(state.get("product_backlog", []))),
     ]
-    lines = [f"- interview plan: {plan_line}"]
+    lines = [
+        f"- interview plan: {plan_line}",
+        f"- kinds of stakeholders of the plan that no document speaks for: {uncovered}",
+    ]
     lines += [f"- {name}: {count if count else 'none yet'}" for name, count in counts]  # noqa: FURB110 - older than the rule
     lines.append(f"- the run was last at: {state.get('current_stage') or 'the start'}")
     return "\n".join(lines)

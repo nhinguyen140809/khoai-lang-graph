@@ -112,7 +112,8 @@ def corpus_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
         "Mentor perspective on filtering, agendas and declining",
         "Administrator needs: verification, moderation and reporting",
     )
-    uploads, _web_hits = _hit_lines(user)
+    uploads, web_hits = _hit_lines(user)
+    offered = {str(hit.get("url", "")) for hit in web_hits}
     sources: list[dict[str, Any]] = []
     for number, hit in enumerate(uploads, start=1):
         sources.append(
@@ -128,7 +129,7 @@ def corpus_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
                 "relevance_reason": "Member upload: a trusted hand-picked source.",
             }
         )
-    kept = DEMO_SEARCH_HITS[: max(0, 3 - len(uploads))]
+    kept = [page for page in DEMO_SEARCH_HITS[: max(0, 3 - len(uploads))] if page["url"] in offered]
     for index, page in enumerate(kept):
         number = len(uploads) + index + 1
         sources.append(
@@ -550,6 +551,11 @@ def _scores(user: str, base: dict[str, int], reasons: dict[str, str]) -> list[di
         }
         for key in _aspect_keys(user)
     ]
+
+
+def _unchanged_personas(system: str, user: str, call_number: int) -> dict[str, Any]:
+    """A revision that changes nobody: the frame of the set, and no persona to write or remove."""
+    return {**personas_answer(system, user, call_number), "personas": [], "removes": []}
 
 
 def personas_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
@@ -1818,6 +1824,7 @@ class DemoData:
     # The generator asks whom to focus on before it writes; the analysis settles the specification.
     PersonaQuestionsOutput = staticmethod(_persona_questions)
     GeneratorOutputV2 = staticmethod(personas_answer)
+    PersonaRevisionOutput = staticmethod(_unchanged_personas)
     InterviewerTurnOutput = staticmethod(interviewer_turn_answer)
     PersonaAnswerOutput = staticmethod(_persona_answer)
     AnalystOutput = staticmethod(_analyst)

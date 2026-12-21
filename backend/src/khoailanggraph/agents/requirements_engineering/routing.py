@@ -49,13 +49,14 @@ OTHER_OPTION = "other"
 
 
 def route_after_personas(state: REState) -> str:
-    """`checkpoint_personas → {interviewer, intent_router}`: the interviews start when the
-    interviewees are approved; something else goes to the intent router."""
+    """`checkpoint_personas -> {interviewer, analyst, intent_router}`: the interviews start when the
+    interviewees are approved, or the analysis when all of them were interviewed before a revision;
+    something else goes to the intent router."""
     if route_error(state):
         return route_error(state)
     if _latest_outcome(state, "checkpoint_personas") == OTHER_OPTION:
         return "intent_router"
-    return "interviewer"
+    return "analyst" if orchestrator.interviews_complete(state) else "interviewer"
 
 
 def route_after_interviewer(state: REState) -> str:
@@ -119,12 +120,14 @@ def route_after_validator(state: REState) -> str:
 
 
 def route_after_intent_router(state: REState) -> str:
-    """The told targets of the definition: one of the five agent stages."""
+    """The told targets of the definition: one of the agent stages."""
     if route_error(state):
         return route_error(state)
     target = str(state.get("routed_target", ""))
     allowed = {
         "planner",
+        "corpus_builder",
+        "persona_generator",
         "interviewer",
         "analyst",
         "requirement_engineer",

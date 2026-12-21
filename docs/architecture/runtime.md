@@ -83,7 +83,7 @@ What happens to a message sent while a run is unfinished:
 
 1. The message is stored with delivery status `pending`. It is never rejected because the thread has an unfinished run.
 2. At the next safe point, the workflow finds the pending messages of its thread, and the next node becomes the intent router instead of the node that would have come next.
-3. The intent router reads the pending messages, the current artifacts and the position of the run, and chooses a target: the node that should handle the change, from the targets the workflow definition allows. In version 1 these are the planner, the interviewer, the analyst, the requirement engineer and the backlog manager. When a message needs no change of course, for example a remark, the target is the node that would have come next.
+3. The intent router reads the pending messages, the current artifacts and the position of the run, and chooses a target: the node that should handle the change, from the targets the workflow definition allows. In version 1 these are the planner, the interviewer, the analyst, the requirement engineer and the backlog manager; version 2 adds the corpus builder and the persona generator. The router chooses the latest step that can satisfy the whole request: the persona generator when the documents already speak for the people concerned, the corpus builder when documents are missing, and the planner when the idea or the kinds of stakeholders change. A step that runs again builds on what exists: the corpus builder adds only documents that the project does not have, and only those are read for findings. When the project does not hold what the target reads, the nearest step before it that can make it acts instead. When a message needs no change of course, for example a remark, the target is the node that would have come next.
 4. The router issues a directive of kind `intent`, with the target node, the intent restated as an instruction, and the items it concerns. The messages become `delivered`, and the event stream sends `message_delivered`.
 5. The run continues at the target node, which reads the directive as it reads a rework directive. The nodes after the target run again, as in a rework round, so artifacts produced before the message are brought up to date as well.
 
@@ -173,7 +173,7 @@ The calls to the model that the lost step had made are made again, and the cost 
 
 ## 8. Open points
 
-1. **Targets of the intent router.** The five targets listed in [section 5](#5-messages-during-a-run) are assumed here.
+1. **Targets of the intent router.** The targets listed in [section 5](#5-messages-during-a-run) are assumed here.
 2. **A chat message that answers the pending review.** While a run is `interrupted`, the user may type an answer to the review in the chat box instead of choosing an option. This design keeps such a message pending until the review is answered; reading it as the answer would need the router to run before the checkpoint continues.
 3. **Retries after an item conflict.** Two more attempts is an assumption.
 4. **Reaching the rework loop limit.** This design continues forward with the current artifacts. The alternative is to fail the run, which stops the user from getting any specification at all.

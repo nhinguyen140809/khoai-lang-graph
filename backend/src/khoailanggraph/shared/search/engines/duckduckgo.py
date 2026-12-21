@@ -8,7 +8,7 @@ import urllib.parse
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.html_text import page_text, strip_tags
+from khoailanggraph.shared.html_text import main_text, strip_tags
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
@@ -69,11 +69,11 @@ class WebPageReader:
     max_chars: int
 
     def read_page(self, hit: SearchHit, deadline: float | None) -> str:
-        """The readable text of the page."""
+        """The main text of the page."""
         body = self.reader.get(
             hit["url"], user_agent=_BROWSER, deadline=deadline, limit=self.max_bytes
         )
-        return page_text(body.decode("utf-8", errors="replace"), self.max_chars)
+        return main_text(body.decode("utf-8", errors="replace"))[: self.max_chars]
 
 
 def results_of(page: str) -> list[SearchHit]:
