@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any, cast
 
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
-from khoailanggraph.domain.keys import interview_message_key
+from khoailanggraph.shared.numbered_keys import nested_key
 
 PERSONA = "PER-001"
 
@@ -14,7 +14,7 @@ def _message(position: int, speaker: str) -> Any:
     return cast(
         "Any",
         {
-            "key": interview_message_key(PERSONA, position),
+            "key": nested_key(PERSONA, position),
             "content": {"speaker": speaker, "content": f"words of message {position}"},
         },
     )

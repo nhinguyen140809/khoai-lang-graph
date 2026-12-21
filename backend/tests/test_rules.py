@@ -7,16 +7,18 @@ from typing import Any
 import pytest
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.domain.entries import ItemEntry, ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.rules import (
+    MAX_SECTION_DEPTH,
     LinkCandidate,
     check_item_in_artifact,
     check_item_tree,
     check_link,
     check_parent,
-    check_section_placement,
     validate_content,
 )
+from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
 
 VALID_PERSONA: dict[str, Any] = {
     "name": "Minh — 3rd-year CS student",
@@ -58,6 +60,12 @@ VALID_PERSONA: dict[str, Any] = {
     "interview_status": "not_started",
     "face": None,
 }
+
+
+def placed(
+    key: str, kind: ItemKind, parent: str | None = None, content: dict[str, object] | None = None
+) -> ItemEntry:
+    return ItemEntry(key, PROJECT, ANALYSIS, kind, key, content or {}, parent)
 
 
 def make_link(
@@ -180,45 +188,58 @@ class TestPlacementRules:
         assert check_item_in_artifact("spec_requirement", "requirements_analysis", artifacts) != []
         assert check_item_in_artifact("raw_requirement", "requirements_analysis", artifacts) == []
 
-    def test_a_section_is_never_created_in_a_transcript(self) -> None:
-        assert check_section_placement("interview_transcript", "section") != []
-        assert check_section_placement("requirements_analysis", "section") == []
+    @pytest.mark.parametrize(
+        ("parent", "kind", "content", "is_allowed"),
+        [
+            (None, RAW, {}, True),
+            ("section", RAW, {}, True),
+            ("persona", RAW, {}, False),
+            ("epic", STORY, {"item_type": "user_story"}, True),
+            ("epic", STORY, {"item_type": "epic"}, False),
+            ("user_story", STORY, {"item_type": "user_story"}, False),
+            ("epic", RAW, {}, False),
+        ],
+    )
+    def test_parents_are_sections_or_epics(
+        self, parent: str | None, kind: ItemKind, content: dict[str, object], *, is_allowed: bool
+    ) -> None:
+        parents = {
+            "section": placed("parent", SECTION),
+            "persona": placed("parent", PERSONA),
+            "epic": placed("parent", STORY, content={"item_type": "epic"}),
+            "user_story": placed("parent", STORY, content={"item_type": "user_story"}),
+        }
 
-    def test_parents_are_sections_or_epics(self) -> None:
-        assert check_parent("section", "raw_requirement", "requirements_analysis") == []
-        assert check_parent("backlog_item", "backlog_item", "product_backlog") == []
-        assert check_parent("persona", "raw_requirement", "requirements_analysis") != []
-        assert check_parent(None, "raw_requirement", "requirements_analysis") == []
+        violations = check_parent(None if parent is None else parents[parent], kind, content)
 
-    def test_a_transcript_has_no_parents_at_all(self) -> None:
-        assert check_parent("section", "interview_message", "interview_transcript") != []
+        assert (violations == []) is is_allowed
 
 
 class TestTreeRule:
-    def test_a_parent_chain_may_not_cycle(self) -> None:
-        items: list[dict[str, Any]] = [
-            {"id": "a", "parent": "b"},
-            {"id": "b", "parent": "a"},
-        ]
+    def test_an_item_is_not_inside_itself(self) -> None:
+        items = [placed("a", SECTION, "b"), placed("b", SECTION, "a"), placed("c", RAW, "a")]
 
         violations = check_item_tree(items)
 
-        assert any("own ancestor" in violation.message for violation in violations)
-        assert all("nests deeper" not in violation.message for violation in violations)
-
-    def test_sections_may_not_nest_deeper_than_four(self) -> None:
-        items: list[dict[str, Any]] = [
-            {"id": "s1", "parent": None},
-            {"id": "s2", "parent": "s1"},
-            {"id": "s3", "parent": "s2"},
-            {"id": "s4", "parent": "s3"},
-            {"id": "s5", "parent": "s4"},
-            {"id": "s6", "parent": "s5"},
+        assert [violation.message for violation in violations] == [
+            "a would be inside itself",
+            "b would be inside itself",
         ]
 
-        violations = check_item_tree(items)
+    def test_only_the_levels_of_sections_count(self) -> None:
+        """An item in the deepest section is fine, a section there is not."""
+        names = [f"s{level}" for level in range(1, MAX_SECTION_DEPTH + 1)]
+        sections = [
+            placed(name, SECTION, parent)
+            for name, parent in zip(names, [None, *names], strict=False)
+        ]
+        inside = placed("raw", RAW, names[-1])
 
-        assert any("nests deeper" in violation.message for violation in violations)
+        assert check_item_tree([*sections, inside]) == []
+        assert [
+            violation.rule
+            for violation in check_item_tree([*sections, placed("deep", SECTION, names[-1])])
+        ] == [RuleName.TREE]
 
 
 class TestLinks:

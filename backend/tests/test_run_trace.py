@@ -67,6 +67,17 @@ async def test_a_model_call_says_what_was_asked_answered_and_used(client: AsyncC
         assert parts[0]["type"] == "tool_call"
 
 
+async def test_a_step_says_how_much_it_saved(client: AsyncClient) -> None:
+    with kept_spans() as spans:
+        await send_task(client, await open_thread(client), [])
+        analyst = named(spans, "step analyst")[0]
+        saves = [event for event in analyst.events if event.name == "save"]
+    assert len(saves) == 1
+    saved = dict(saves[0].attributes or {})
+    assert saved["items_created"]
+    assert saved["links_created"]
+
+
 async def test_a_run_that_waited_goes_on_in_another_trace_with_the_same_run_id(
     client: AsyncClient,
 ) -> None:

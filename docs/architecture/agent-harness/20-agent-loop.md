@@ -81,7 +81,7 @@ L6 ở bản trước yêu cầu checkpoint không chứa message nào. Bản tr
 | `AgentLoop` | Chạy các lượt của một role: gọi model, chạy tool, dừng theo điều kiện; nhận hàm gọi model và các tool qua tham số, nên không import LangGraph. Đã có code | `shared/agents/loop.py` (phần trừu tượng, A5) |
 | `ToolBatchRunner` | Chạy các tool call của một response: tool đọc đồng thời, tool ghi tuần tự theo thứ tự model viết, `step_submit` và `ask_user` sau cùng. Hiện là phần nội bộ của `loop.py`: mọi call chạy tuần tự, tool kết thúc chạy sau cùng | `shared/agents` |
 | Task của bước | `call_model(turn)` và `run_reads(turn)`, bọc bằng `@task`; truyền vào `AgentLoop` | `infrastructure` của Execution, cạnh `GraphWalker` (chỉ nơi này import LangGraph, luật 3 của 07 mục 14) |
-| `ChangeSet` | Thay đổi chưa lưu của bước ([03](03-tools-design.md#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ) mục 4) | `domain` của Artifacts |
+| `ChangeSet` | Đã có code, đọc thẳng từ database thay vì snapshot. Thay đổi chưa lưu của bước ([03](03-tools-design.md#4-change-set-ghi-từng-phần-thay-cho-viết-lại-toàn-bộ) mục 4) | `domain` của Artifacts |
 | `StepExecution` | Dựng context, chạy `AgentLoop`, commit change set cùng `run_steps` trong một transaction (A3 mục 6.1) | `application` của Execution |
 
 ### 4.2 Việc nào là task, việc nào chạy lại
@@ -178,7 +178,7 @@ Hai script thử ở [design review](21-design-review.md) mục 3.1 là mẫu ch
 | Thứ tự | Việc | Phụ thuộc |
 |---|---|---|
 | 1 | `AgentLoop`, `ToolBatchRunner`; chuyển `run_search_loop` của corpus builder sang `AgentLoop` (hàm gọi model là hàm thường). Đã làm | Không |
-| 2 | `ChangeSet` và tool ghi; pilot analyst theo D-T1 của [03](03-tools-design.md#10-điểm-cần-quyết-định) | Bước 1 |
+| 2 | `ChangeSet` (đã làm) và tool ghi (chưa làm); pilot analyst theo D-T1 của [03](03-tools-design.md#10-điểm-cần-quyết-định) | Bước 1 |
 | 3 | Các role còn lại theo thứ tự của [03](03-tools-design.md#6-tool-của-từng-role) mục 6 | Kết quả eval của bước 2 |
 | 4 | Bọc `call_model` và `run_reads` bằng `@task`; durability `sync` | A3 |
 | 5 | `ask_user` qua `interrupt()` cho planner, rồi persona generator, requirement engineer, intent router; bỏ task hỏi riêng và node `ask_*` tương ứng | Bước 4; sổ quyết định ([19](19-run-state.md#8-kế-hoạch) bước 2) |

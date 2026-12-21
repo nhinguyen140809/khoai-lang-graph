@@ -105,7 +105,8 @@
         }
       },
       "description": "State of the issue.",
-      "x-ui-widget": "badge"
+      "x-ui-widget": "badge",
+      "x-lifecycle": true
     }
   },
   "required": [

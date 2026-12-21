@@ -11,16 +11,18 @@ version of the item, its revision, a new version of the artifact and its revisio
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 from uuid import UUID
 
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain import rules as domain_rules
+from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts import messages
+from khoailanggraph.features.artifacts.change_store import change_set_of, save_changes
 from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
@@ -30,7 +32,7 @@ from khoailanggraph.features.artifacts.models import (
     TraceLinkRow,
 )
 from khoailanggraph.features.artifacts.service import (
-    SqlArtifactSink,
+    RunJournal,
     bump_artifact,
     item_revision_row,
 )
@@ -47,7 +49,6 @@ from khoailanggraph.shared.types.errors import (
 )
 
 if TYPE_CHECKING:
-    from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
@@ -237,28 +238,12 @@ def create_item(  # noqa: PLR0913 - older than the rule
 ) -> ArtifactItemRow:
     """Create an item or a section by hand: the server gives it its key and puts it last under
     its parent."""
-    artifact = _live_artifact(session, artifact_id)
-    items = _live_items(session, artifact_id)
-    parent = next((row for row in items if row.id == parent_item_id), None)
-    if parent_item_id is not None and parent is None:
-        raise _refuse(RuleName.PARENT_ITEM, messages.PARENT_NOT_IN_ARTIFACT, "parent_item_id")
-    problems = [
-        *domain_rules.check_parent(
-            None if parent is None else str(parent.kind), kind, str(artifact.kind)
-        ),
-        *domain_rules.check_section_placement(str(artifact.kind), kind),
-    ]
-    if problems:
-        raise IntegrityError(problems)
-    sink = SqlArtifactSink(cast("Engine", session.get_bind()), user_id=by.user_id, as_user=True)
-    sink.bind(session)
-    ref = sink.add_item(
-        str(artifact_id),
-        kind,
-        content,
-        parent_id=None if parent_item_id is None else str(parent_item_id),
-    )
-    return _item(session, UUID(ref["item_id"]))
+    _live_artifact(session, artifact_id)
+    changes = change_set_of(session)
+    parent_id = None if parent_item_id is None else str(parent_item_id)
+    added = changes.add_item(str(artifact_id), ItemKind(kind), content, parent_id)
+    save_changes(changes, RunJournal(session, user_id=by.user_id, as_user=True))
+    return _item(session, UUID(added.id))
 
 
 def reorder_items(
@@ -286,20 +271,7 @@ def reorder_items(
         bump_artifact(session, artifact, "user_edit", by)
 
 
-def _is_below(items: list[ArtifactItemRow], item_id: UUID, ancestor_id: UUID) -> bool:
-    """Whether `item_id` sits inside `ancestor_id`."""
-    parents = {row.id: row.parent_item_id for row in items}
-    cursor = parents.get(item_id)
-    seen: set[UUID] = set()
-    while cursor is not None and cursor not in seen:
-        if cursor == ancestor_id:
-            return True
-        seen.add(cursor)
-        cursor = parents.get(cursor)
-    return False
-
-
-def move_item(  # noqa: C901 - older than the rule
+def move_item(
     session: Session,
     item_id: UUID,
     *,
@@ -308,49 +280,12 @@ def move_item(  # noqa: C901 - older than the rule
     by: Origin,
 ) -> ArtifactItemRow:
     """Move an item, with everything inside it, under another parent of the same artifact."""
-    row = _item(session, item_id)
-    artifact = _live_artifact(session, row.artifact_id)
-    items = _live_items(session, row.artifact_id)
-    parent = next((entry for entry in items if entry.id == parent_item_id), None)
-    if parent_item_id is not None and parent is None:
-        raise _refuse(RuleName.PARENT_ITEM, messages.PARENT_NOT_IN_ARTIFACT, "parent_item_id")
-    problems = domain_rules.check_parent(
-        None if parent is None else str(parent.kind), str(row.kind), str(artifact.kind)
-    )
-    if parent_item_id == item_id or (
-        parent_item_id is not None and _is_below(items, parent_item_id, item_id)
-    ):
-        problems.append(Violation(RuleName.TREE, messages.MOVE_INTO_ITSELF, "parent_item_id"))
-    new_parent = {
-        entry.id: parent_item_id if entry.id == item_id else entry.parent_item_id for entry in items
-    }
-    after = [
-        {"id": str(key), "parent": None if value is None else str(value)}
-        for key, value in new_parent.items()
-    ]
-    problems += domain_rules.check_item_tree(after)
-    if problems:
-        raise IntegrityError(problems)
-    old_parent = row.parent_item_id
-    target = [entry for entry in _siblings(items, parent_item_id) if entry.id != item_id]
-    target.insert(max(0, min(position - 1, len(target))), row)
-    row.parent_item_id = parent_item_id
-    changed: list[ArtifactItemRow] = []
-    for place, entry in enumerate(target, start=1):
-        if entry.position != place or (entry.id == item_id and old_parent != parent_item_id):
-            entry.position = place
-            changed.append(entry)
-    if old_parent != parent_item_id:
-        left = [entry for entry in _siblings(items, old_parent) if entry.id != item_id]
-        for place, entry in enumerate(left, start=1):
-            if entry.position != place:
-                entry.position = place
-                changed.append(entry)
-    for entry in changed:
-        _changed_item(entry, "user_edit", by, session)
-    if changed:
-        bump_artifact(session, artifact, "user_edit", by)
-    return row
+    _live_artifact(session, _item(session, item_id).artifact_id)
+    changes = change_set_of(session)
+    parent_id = None if parent_item_id is None else str(parent_item_id)
+    changes.move_item(str(item_id), parent_id, position, reason="user_edit")
+    save_changes(changes, RunJournal(session, user_id=by.user_id, as_user=True))
+    return _item(session, item_id)
 
 
 def delete_item(session: Session, item_id: UUID, by: Origin) -> None:

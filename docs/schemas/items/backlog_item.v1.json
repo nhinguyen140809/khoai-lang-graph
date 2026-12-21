@@ -7,6 +7,20 @@
   "x-kind": "backlog_item",
   "x-schema-version": 1,
   "x-key-prefix": "US for a user story, EP for an epic",
+  "x-key-prefix-by": {
+    "field": "item_type",
+    "prefixes": {
+      "epic": "EP",
+      "user_story": "US"
+    },
+    "counter": "backlog"
+  },
+  "x-parent-by": {
+    "field": "item_type",
+    "parents": {
+      "user_story": "epic"
+    }
+  },
   "x-ui-display": "table",
   "x-ui-navigable": true,
   "x-ui-icon": "list-todo",
@@ -126,7 +140,8 @@
       "type": "string",
       "x-value-list": "priority",
       "description": "Importance.",
-      "x-ui-widget": "select"
+      "x-ui-widget": "select",
+      "x-lifecycle": true
     },
     "story_points": {
       "title": "Story points",
@@ -161,7 +176,8 @@
         }
       },
       "description": "Progress of the work. Set by the user.",
-      "x-ui-widget": "select"
+      "x-ui-widget": "select",
+      "x-lifecycle": true
     }
   },
   "required": [

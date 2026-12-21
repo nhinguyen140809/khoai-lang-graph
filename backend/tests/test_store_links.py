@@ -12,9 +12,10 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from khoailanggraph.domain.entries import LinkEntry, LinkType
 from khoailanggraph.domain.errors import IntegrityError
+from khoailanggraph.features.artifacts import RunJournal, change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
-from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from support.api_helpers import seeded_run
 from support.params import as_params
 
@@ -62,9 +63,9 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
             for a, b in itertools.combinations(requirements, 2)
             if frozenset((a, b)) not in linked
         )
-        sink = SqlArtifactSink(file_app.state.sync_engine)
-        sink.bind(session)
-        sink.add_link(source_id=str(first), target_id=str(second), link_type=case.link_type)
+        changes = change_set_of(session)
+        changes.add_link(LinkEntry(LinkType(case.link_type), str(first), str(second)))
+        save_changes(changes, RunJournal(session))
 
         with pytest.raises(IntegrityError):
-            sink.add_link(source_id=str(second), target_id=str(first), link_type=case.link_type)
+            changes.add_link(LinkEntry(LinkType(case.link_type), str(second), str(first)))

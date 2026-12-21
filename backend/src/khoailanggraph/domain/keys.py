@@ -1,65 +1,84 @@
-"""Item keys: the readable ids of artifact items (docs/DATA_SHAPE: identifiers).
+"""How the items of each kind are numbered.
 
-A key is a prefix and a running number, unique inside one project and never
-reused; the numbers come from the project key counters, which live in the
-application, not here. The domain only owns the format.
+The content schema of a kind says it: a prefix (`x-key-prefix`), one of several prefixes that share
+a count (`x-key-prefix-by`), or a number inside the key of the item that the artifact is about
+(`x-key-within`). How a key is written is in `shared/numbered_keys.py`.
 """
 
 from __future__ import annotations
 
-import re
+from dataclasses import dataclass
+from functools import cache
+from itertools import chain
+from typing import TYPE_CHECKING, Protocol
 
-# The key prefix of every item kind of workflow definition version 2. The
-# prefix table itself belongs to the definition (worksheets may change it);
-# this constant serves the version-2 keys the product writes today.
-KEY_PREFIXES: dict[str, str] = {
-    "section": "SEC",
-    "source_document": "SRC",
-    "stakeholder_observation": "OBS",
-    "persona": "PER",
-    "interview_message": "PER",  # <persona key>#<position>, see interview_message_key
-    "raw_requirement": "RAW",
-    "analyzed_requirement": "AR",
-    "latent_need": "LN",
-    "assumption": "ASM",
-    "ambiguity_issue": "AMB",
-    "conflict": "CONF",
-    "spec_requirement": "REQ",
-    # A backlog item is an epic (EP) or a user story (US).
-    "backlog_item": "US",
-    "validation_issue": "VAL",
-}
+from khoailanggraph.domain.entries import ItemKind
+from khoailanggraph.domain.registry import ITEM_CONTENT_MODELS, schema_dict
+from khoailanggraph.shared.numbered_keys import nested_key, numbered_key, numbered_keys_in
 
-EPIC_PREFIX = "EP"
-STORY_PREFIX = "US"
-
-_PREFIXES = sorted({*KEY_PREFIXES.values(), EPIC_PREFIX, STORY_PREFIX})
-_KEY_IN_TEXT = re.compile(rf"(?<![\w-])({'|'.join(_PREFIXES)})-(\d+)(?!\w)", re.IGNORECASE)
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
-def key(prefix: str, number: int) -> str:
-    """The readable key of one item: prefix, hyphen, zero-padded number."""
-    return f"{prefix}-{number:03d}"
+@dataclass(frozen=True, slots=True)
+class ItemPlace:
+    """Where a new item goes, as far as its key depends on it."""
+
+    project_id: str
+    # How many items its artifact ever had.
+    items_before: int
+    # The key of the item that its artifact is about, if any.
+    subject_key: str | None = None
+
+
+class ItemKeys(Protocol):
+    """Gives a new item its key."""
+
+    def next_key(self, kind: ItemKind, content: Mapping[str, object], place: ItemPlace) -> str:
+        """The key of a new item of a kind; a key is given once."""
+
+
+class KeyNumbers(Protocol):
+    """Gives the running numbers of the item keys."""
+
+    def next_number(self, project_id: str, counter: str) -> int:
+        """The next number of a counter of a project; a number is given once."""
+
+
+class SchemaItemKeys:
+    """Numbers the items as the content schema of their kind says."""
+
+    def __init__(self, numbers: KeyNumbers) -> None:
+        self._numbers = numbers
+
+    def next_key(self, kind: ItemKind, content: Mapping[str, object], place: ItemPlace) -> str:
+        """The key of a new item of a kind; a key is given once."""
+        schema = schema_dict(kind)
+        if schema.get("x-key-within") is not None:
+            if place.subject_key is None:
+                msg = f"the key of a {kind} needs the item that its artifact is about"
+                raise ValueError(msg)
+            return nested_key(place.subject_key, place.items_before + 1)
+        by = schema.get("x-key-prefix-by")
+        if by is None:
+            prefix = counter = str(schema["x-key-prefix"])
+        else:
+            prefix, counter = by["prefixes"][content[by["field"]]], by["counter"]
+        return numbered_key(prefix, self._numbers.next_number(place.project_id, counter))
+
+
+@cache
+def key_prefixes(kind: ItemKind) -> tuple[str, ...]:
+    """The prefixes that the keys of a kind may have; none for a kind that is numbered inside
+    another key."""
+    schema = schema_dict(kind)
+    by, prefix = schema.get("x-key-prefix-by"), schema.get("x-key-prefix")
+    if by is not None:
+        return tuple(by["prefixes"].values())
+    return () if prefix is None else (prefix,)
 
 
 def keys_in(text: str) -> list[str]:
     """The item keys that a text names, each once, in their full form: `req-2` is `REQ-002`."""
-    named = (key(m[1].upper(), int(m[2])) for m in _KEY_IN_TEXT.finditer(text))
-    return list(dict.fromkeys(named))
-
-
-def backlog_key(number: int, *, epic: bool) -> str:
-    """The key of a backlog item by its type: EP for an epic, US for a story."""
-    return key(EPIC_PREFIX if epic else STORY_PREFIX, number)
-
-
-def interview_message_key(persona_key: str, position: int) -> str:
-    """The key of one interview message: its persona's key, #, transcript position."""
-    return f"{persona_key}#{position}"
-
-
-def interview_message_position(message_key: str) -> int:
-    """The transcript position that the key of an interview message names (`PER-001#12` is 12);
-    0 for a key without one."""
-    _, _, position = message_key.rpartition("#")
-    return int(position) if position.isdigit() else 0
+    kinds = map(ItemKind, ITEM_CONTENT_MODELS)
+    return numbered_keys_in(text, chain.from_iterable(map(key_prefixes, kinds)))

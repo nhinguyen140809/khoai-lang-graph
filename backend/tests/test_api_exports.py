@@ -291,4 +291,4 @@ async def test_the_document_leaves_out_what_an_earlier_pass_replaced(
 
     assert "simple and fast to use" not in text
     assert "at most 5 steps" in text
-    assert "### 5 Search speed (REQ-006)" in text  # the fifth of a file that counts its own rows
+    assert "### 4 Search speed (REQ-006)" in text  # it stands where the old one stood

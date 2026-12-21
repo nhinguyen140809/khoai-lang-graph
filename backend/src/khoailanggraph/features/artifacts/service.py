@@ -1,12 +1,8 @@
-"""The SQLite-backed ArtifactSink: what the workflow writes through (§D.4).
+"""The documents of a project as the client reads them, and what a run tells of its work.
 
-Same contract as the in-memory sink of the tests (agents/ports.py), same
-domain rules — only the storage differs. All methods run on the workflow's
-sync engine/session so the graph can call them from its worker thread.
-Events for the stream are recorded too: create/update of artifacts and items
-become `artifact_created`/`artifact_delta` rows in the run event log, the
-durable source the SSE endpoint reads (API.md §6: the graph never writes
-into an HTTP response).
+The journal of a run works on the sync session of the workflow, so the graph can call it from its
+worker thread. Its events are rows of the run event log, the durable source of the stream; the graph
+never writes into an HTTP response.
 """
 
 from __future__ import annotations
@@ -15,30 +11,14 @@ import json
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, aliased
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering.ports import (
-    ArtifactRecord,
-    ItemRecord,
-    LinkRecord,
-    StaleItemError,
-)
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.domain.keys import (
-    KEY_PREFIXES,
-    backlog_key,
-    interview_message_key,
-    key,
-)
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
-from khoailanggraph.domain.rules import LinkCandidate
-from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts import messages, schemas, traceability
-from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
@@ -46,14 +26,13 @@ from khoailanggraph.features.artifacts.models import (
     ItemRevisionRow,
     TraceLinkRow,
 )
-from khoailanggraph.features.projects.models import ProjectKeyCounterRow
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.platform.paging import fetch_page, page_of
@@ -62,7 +41,6 @@ from khoailanggraph.shared.types.errors import FieldProblem, not_found, validati
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -160,19 +138,20 @@ def bump_artifact(session: Session, row: ArtifactRow, reason: str, by: Origin) -
     write_artifact_revision(session, row, reason, by)
 
 
-class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
-    """An `ArtifactSink` over the project's tables; run_id tags every event."""
+class RunJournal:
+    """Who writes to a project now, and what the client is told of it: the notes, the reports and
+    the events of a run. Without a run it keeps no events."""
 
     def __init__(
         self,
-        engine: Engine,
+        session: Session,
         *,
         run_id: UUID | None = None,
         user_id: UUID | None = None,
         thread_id: UUID | None = None,
         as_user: bool = False,
     ) -> None:
-        self.engine = engine
+        self.session = session
         self.run_id = run_id
         self.thread_id = thread_id
         # The agent role of the node that is writing; the user whose decision the writes follow
@@ -181,9 +160,8 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         # The step of the run that is writing: its id goes on every event and every revision.
         self.step_id: UUID | None = None
         self.user_id = user_id
-        # The user makes every write of this sink (a change in a document), not an agent.
+        # The user makes every change (a change in a document), not an agent.
         self.as_user = as_user
-        self._session: Session | None = None
         # What the node wrote since it began: the refs of its report.
         self._touched_artifacts: dict[UUID, None] = {}
         self._touched_items: dict[UUID, None] = {}
@@ -225,7 +203,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             ArtifactRef(
                 artifact_id=str(row.id), kind=row.kind, title=row.title, version=row.version
             )
-            for row in (self._artifact_row(str(key)) for key in self._touched_artifacts)
+            for row in (self.session.get_one(ArtifactRow, key) for key in self._touched_artifacts)
         ]
         items = sorted(
             (self.session.get(ArtifactItemRow, key) for key in self._touched_items),
@@ -258,42 +236,15 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             thread.last_message_at = utcnow()
         self.session.flush()
 
-    def _origin(self, *, by_user: bool = False) -> Origin:
+    def origin(self, *, by_user: bool = False) -> Origin:
         """Who the next write is credited to: the user of a decision, else the running agent."""
         if (by_user or self.as_user) and self.user_id is not None:
             return Origin(actor="user", user_id=self.user_id, run_id=self.run_id)
         return Origin.of_agent(self.agent_role, self.run_id, self.step_id)
 
-    # — session plumbing —
-    def bind(self, session: Session) -> None:
-        """Adopt the caller's session (the executor opens one per run)."""
-        self._session = session
-
-    @property
-    def session(self) -> Session:  # noqa: D102 - older than the rule
-        if self._session is None:
-            msg = "sink.bind(session) must run before the first write"
-            raise RuntimeError(msg)
-        return self._session
-
-    def _emit(self, event_type: str, data: dict[str, Any], sequence_hint: int) -> None:
-        """Append one stream event, id = the run's next sequence (§6)."""
-        if self.run_id is None:
-            return
-        self.session.add(
-            RunEventRow(
-                run_id=self.run_id,
-                sequence=sequence_hint,
-                step_id=self.step_id,
-                type=event_type,
-                data_json=json_bytes(data),
-            )
-        )
-        self.session.flush()
-
     def emit(self, event_type: str, data: dict[str, Any], *, step_id: UUID | None = None) -> int:
         """Append one event to the log of the run, for a step or (without one) for the whole
-        run, and return its sequence; a sink without a run keeps no log."""
+        run, and return its sequence; a journal without a run keeps none."""
         if self.run_id is None:
             return 0
         sequence = self.next_sequence()
@@ -308,6 +259,14 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
         )
         self.session.flush()
         return sequence
+
+    def wrote_artifact(self, artifact_id: UUID) -> None:
+        """The node wrote this artifact: its report refers to it."""
+        self._touched_artifacts[artifact_id] = None
+
+    def wrote_item(self, item_id: UUID) -> None:
+        """The node wrote this item: its report refers to it."""
+        self._touched_items[item_id] = None
 
     def produced(self) -> list[ItemRef]:
         """The items the node in progress or the last node wrote, as references."""
@@ -325,524 +284,6 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run_id)
         )
         return 1 if top is None else int(top) + 1
-
-    # — helpers —
-    def _next(self, project_id: str, prefix: str) -> int:
-        row = self.session.get(ProjectKeyCounterRow, (UUID(project_id), prefix))
-        if row is None:
-            row = ProjectKeyCounterRow(project_id=UUID(project_id), prefix=prefix, last_number=0)
-            self.session.add(row)
-        row.last_number += 1
-        self.session.flush()
-        return int(row.last_number)
-
-    def _raise(self, violations: list[Violation]) -> None:  # noqa: PLR6301 - older than the rule
-        if violations:
-            raise IntegrityError(violations)
-
-    def _plan_values(self, project_id: str) -> dict[str, list[str]]:
-        plan = self.read_artifact(project_id, "elicitation_plan")
-        if plan is None:
-            return {"elicitation_plan.topics": [], "elicitation_plan.stakeholder_types": []}
-        content = plan["content"]
-
-        def as_str_list(name: str) -> list[str]:
-            plain = cast("dict[str, Any]", content)
-            return [str(value) for value in list(plain.get(name, []))]
-
-        return {
-            "elicitation_plan.topics": as_str_list("topics"),
-            "elicitation_plan.stakeholder_types": as_str_list("stakeholder_types"),
-        }
-
-    # — artifact side —
-    def create_artifact(  # noqa: D102, PLR0913 - older than the rule
-        self,
-        project_id: str,
-        kind: str,
-        *,
-        title: str,
-        content: dict[str, Any],
-        summary: str | None = None,
-        subject_id: str | None = None,
-    ) -> ArtifactRef:
-        spec = wf.artifact_kinds().get(kind)
-        if spec is None:
-            msg = f"unknown artifact kind {kind}"
-            raise ValueError(msg)
-        if spec["per_project"] == "one" and self.read_artifact(project_id, kind) is not None:  # noqa: PLR2004 - older than the rule
-            self._raise([Violation(RuleName.ONE_ARTIFACT, f"the project already has a {kind}")])
-        self._raise(domain_rules.validate_content(kind, content, value_lists=wf.value_lists()))
-        row = ArtifactRow(
-            id=new_id(),
-            project_id=UUID(project_id),
-            kind=kind,
-            title=title,
-            summary=summary,
-            content_json=json_bytes(content),
-            subject_item_id=UUID(subject_id) if subject_id else None,
-        )
-        origins.write(row, "created", self._origin())
-        origins.write(row, "updated", self._origin())
-        self.session.add(row)
-        self.session.flush()
-        write_artifact_revision(self.session, row, "generated", self._origin())
-        self._touched_artifacts[row.id] = None
-        seq = self.next_sequence()
-        self._emit(
-            "artifact_created",
-            {"artifact_id": str(row.id), "name": row.title, "version": 1, "kind": kind},
-            seq,
-        )
-        return ArtifactRef(artifact_id=str(row.id), kind=kind, title=title, version=1)
-
-    def read_artifact(  # noqa: D102 - older than the rule
-        self,
-        project_id: str,
-        kind: str,
-        *,
-        subject_id: str | None = None,
-    ) -> ArtifactRecord | None:
-        statement = select(ArtifactRow).where(
-            ArtifactRow.project_id == UUID(project_id),
-            ArtifactRow.kind == kind,
-            ArtifactRow.deleted_at.is_(None),
-        )
-        # A kind with many live artifacts (validation_report) answers with its newest one, never
-        # with whichever row the store returns first.
-        row = self.session.scalars(statement.order_by(ArtifactRow.version.desc())).first()
-        if row is None:
-            return None
-        if subject_id is not None:
-            row = (
-                self.session.scalars(
-                    statement.where(ArtifactRow.subject_item_id == UUID(subject_id))
-                ).first()
-                or None
-            )
-            if row is None:
-                return None
-        items = self.read_items(str(row.id))
-        return ArtifactRecord(
-            artifact_id=str(row.id),
-            kind=row.kind,
-            title=row.title,
-            version=row.version,
-            review_status=row.review_status,
-            content=read_object(row.content_json),
-            items=items,
-        )
-
-    def _artifact_row(self, artifact_id: str) -> ArtifactRow:
-        row = self.session.get(ArtifactRow, UUID(artifact_id))
-        if row is None:
-            msg = f"no artifact {artifact_id}"
-            raise KeyError(msg)
-        return row
-
-    def update_artifact_content(  # noqa: D102 - older than the rule
-        self,
-        artifact_id: str,
-        content: dict[str, Any],
-    ) -> ArtifactRef:
-        row = self._artifact_row(artifact_id)
-        merged = {**read_object(row.content_json), **content}
-        self._raise(
-            domain_rules.validate_content(str(row.kind), merged, value_lists=wf.value_lists())
-        )
-        row.content_json = json_bytes(merged)
-        bump_artifact(self.session, row, "generated", self._origin())
-        self._touched_artifacts[row.id] = None
-        seq = self.next_sequence()
-        self._emit(
-            "artifact_delta",
-            {
-                "artifact_id": str(row.id),
-                "delta": content,
-                "version": row.version,
-                "item_id": None,
-                "item_key": None,
-                "change": "artifact_updated",
-            },
-            seq,
-        )
-        return ArtifactRef(
-            artifact_id=str(row.id), kind=row.kind, title=row.title, version=row.version
-        )
-
-    def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
-        """The short overview shown at the top of an artifact; a change of the artifact."""
-        row = self._artifact_row(artifact_id)
-        row.summary = summary
-        bump_artifact(self.session, row, "generated", self._origin())
-        self._touched_artifacts[row.id] = None
-        self._emit(
-            "artifact_delta",
-            {
-                "artifact_id": str(row.id),
-                "delta": {"summary": summary},
-                "version": row.version,
-                "item_id": None,
-                "item_key": None,
-                "change": "artifact_updated",
-            },
-            self.next_sequence(),
-        )
-        return ArtifactRef(
-            artifact_id=str(row.id), kind=row.kind, title=row.title, version=row.version
-        )
-
-    def approve_artifact(self, artifact_id: str) -> ArtifactRef:
-        """The artifact under review and its draft items become approved, each as a new
-        version with the change reason `reviewed`."""
-        row = self._artifact_row(artifact_id)
-        by = self._origin(by_user=True)
-        for item in self.session.scalars(
-            select(ArtifactItemRow).where(
-                ArtifactItemRow.artifact_id == row.id,
-                ArtifactItemRow.review_status == ReviewStatus.DRAFT,
-            )
-        ):
-            before = item.version
-            item.review_status = ReviewStatus.APPROVED
-            item.version += 1
-            # The content did not change: a link that was up to date follows the new version.
-            self.session.execute(
-                update(TraceLinkRow)
-                .where(
-                    TraceLinkRow.target_item_id == item.id,
-                    TraceLinkRow.target_version == before,
-                    TraceLinkRow.deleted_at.is_(None),
-                )
-                .values(target_version=item.version)
-                .execution_options(synchronize_session=False)
-            )
-            origins.write(item, "updated", by)
-            item.updated_at = utcnow()
-            self._write_item_revision(item, "reviewed", by)
-        if row.review_status == ReviewStatus.DRAFT:
-            row.review_status = ReviewStatus.APPROVED
-        bump_artifact(self.session, row, "reviewed", by)
-        self._touched_artifacts[row.id] = None
-        return ArtifactRef(
-            artifact_id=str(row.id), kind=row.kind, title=row.title, version=row.version
-        )
-
-    # — item side —
-    def _item_record(self, entry: ArtifactItemRow) -> ItemRecord:
-        outgoing = self.session.scalars(
-            select(TraceLinkRow).where(
-                TraceLinkRow.source_item_id == entry.id,
-                TraceLinkRow.deleted_at.is_(None),
-            )
-        ).all()
-        grouped: dict[str, dict[str, Any]] = {}
-        for link in outgoing:
-            target = self.session.get(ArtifactItemRow, link.target_item_id)
-            if target is None:
-                continue
-            slot = grouped.setdefault(str(link.link_type), {"targets": [], "quotes": {}})
-            slot["targets"].append(str(target.key))
-            if link.target_quote:
-                slot["quotes"][str(target.key)] = str(link.target_quote)
-        records: list[LinkRecord] = [
-            LinkRecord(link_type=link_type, targets=slot["targets"], quotes=slot["quotes"])
-            for link_type, slot in grouped.items()
-        ]
-        return ItemRecord(
-            item_id=str(entry.id),
-            kind=str(entry.kind),
-            key=str(entry.key),
-            version=entry.version,
-            review_status=str(entry.review_status),
-            content=read_object(entry.content_json),
-            links=records,
-        )
-
-    def read_item(self, item_id: str) -> ItemRecord:  # noqa: D102 - older than the rule
-        entry = self.session.get(ArtifactItemRow, UUID(item_id))
-        if entry is None or entry.deleted_at is not None:
-            msg = f"no item {item_id}"
-            raise KeyError(msg)
-        return self._item_record(entry)
-
-    def read_items(self, artifact_id: str) -> list[ItemRecord]:  # noqa: D102 - older than the rule
-        rows = self.session.scalars(
-            select(ArtifactItemRow)
-            .where(
-                ArtifactItemRow.artifact_id == UUID(artifact_id),
-                ArtifactItemRow.deleted_at.is_(None),
-            )
-            .order_by(ArtifactItemRow.position)
-        ).all()
-        return [self._item_record(entry) for entry in rows]
-
-    def _item_key(
-        self,
-        artifact_row: ArtifactRow,
-        entry_kind: str,
-        content: dict[str, Any],
-        artifact_item_count: int,
-    ) -> str:
-        if entry_kind == "interview_message":  # noqa: PLR2004 - older than the rule
-            subject = artifact_row.subject_item_id
-            if subject is None:
-                msg = "an interview transcript needs its persona subject"
-                raise ValueError(msg)
-            persona = self.read_item(str(subject))
-            return interview_message_key(str(persona["key"]), artifact_item_count + 1)
-        if entry_kind == "backlog_item":  # noqa: PLR2004 - older than the rule
-            number = self._next(str(artifact_row.project_id), "backlog")
-            return backlog_key(number, epic=bool(content["item_type"] == "epic"))  # noqa: PLR2004 - older than the rule
-        prefix = KEY_PREFIXES.get(entry_kind, entry_kind.upper()[:3])
-        return key(prefix, self._next(str(artifact_row.project_id), prefix))
-
-    def _next_position(self, artifact_id: UUID, parent_id: str | None) -> int:
-        """The position after the last item under the same parent, from 1."""
-        parent = UUID(parent_id) if parent_id else None
-        top = self.session.scalar(
-            select(func.max(ArtifactItemRow.position)).where(
-                ArtifactItemRow.artifact_id == artifact_id,
-                ArtifactItemRow.parent_item_id.is_(None)
-                if parent is None
-                else ArtifactItemRow.parent_item_id == parent,
-            )
-        )
-        return 1 if top is None else int(top) + 1
-
-    def add_item(  # noqa: D102, PLR0913 - older than the rule
-        self,
-        artifact_id: str,
-        kind: str,
-        content: dict[str, Any],
-        *,
-        ref: str | None = None,  # noqa: ARG002 - older than the rule
-        subject_id: str | None = None,
-        parent_id: str | None = None,
-    ) -> ItemRef:
-        row = self._artifact_row(artifact_id)
-        self._raise(domain_rules.check_item_in_artifact(kind, str(row.kind), wf.artifact_kinds()))
-        self._raise(
-            domain_rules.validate_content(
-                kind,
-                content,
-                value_lists=wf.value_lists(),
-                plan_values=self._plan_values(str(row.project_id)),
-            )
-        )
-        count = (
-            self.session.scalar(select(func.count()).where(ArtifactItemRow.artifact_id == row.id))
-            or 0
-        )
-        entry = ArtifactItemRow(
-            id=new_id(),
-            artifact_id=row.id,
-            project_id=row.project_id,
-            kind=kind,
-            key=self._item_key(row, kind, content, int(count)),
-            parent_item_id=UUID(parent_id) if parent_id else None,
-            position=self._next_position(row.id, parent_id),
-            content_json=json_bytes(content),
-        )
-        origins.write(entry, "created", self._origin())
-        origins.write(entry, "updated", self._origin())
-        del subject_id  # items carry no subject column; artifacts hold it (§2.3)
-        self.session.add(entry)
-        self.session.flush()
-        self._write_item_revision(entry, "generated", self._origin())
-        bump_artifact(self.session, row, "generated", self._origin())
-        self._touched_artifacts[row.id] = None
-        self._touched_items[entry.id] = None
-        seq = self.next_sequence()
-        self._emit(
-            "artifact_delta",
-            {
-                "artifact_id": str(row.id),
-                "delta": None,
-                "version": row.version,
-                "item_id": str(entry.id),
-                "item_key": str(entry.key),
-                "change": "item_created",
-            },
-            seq,
-        )
-        return ItemRef(item_id=str(entry.id), kind=kind, key=str(entry.key), version=entry.version)
-
-    def _write_item_revision(self, entry: ArtifactItemRow, reason: str, by: Origin) -> None:
-        self.session.add(item_revision_row(entry, reason, by))
-
-    def update_item_content(
-        self,
-        item_id: str,
-        content: dict[str, Any],
-        *,
-        reason: str = "user_edit",
-        by_user: bool = True,
-        expected_version: int | None = None,
-    ) -> ItemRef:
-        """Change an item in place as a new version.
-
-        A node that rewrites the lifecycle fields of an item it wrote passes `by_user=False` and a
-        `reason` of its own, so the revision credits the agent and not the person reading. With
-        `expected_version`, a write whose item moved in the meantime is refused: another run of the
-        project wrote it, and the caller reads it again.
-        """
-        entry = self.session.get(ArtifactItemRow, UUID(item_id))
-        if entry is None:
-            msg = f"no item {item_id}"
-            raise KeyError(msg)
-        if expected_version is not None and entry.version != expected_version:
-            msg = f"{entry.key} is at version {entry.version}, not {expected_version}"
-            raise StaleItemError(msg)
-        current = read_object(entry.content_json)
-        merged = {**current, **content}
-        if merged == current:
-            return ItemRef(
-                item_id=str(entry.id),
-                kind=str(entry.kind),
-                key=str(entry.key),
-                version=entry.version,
-            )
-        self._raise(
-            domain_rules.validate_content(str(entry.kind), merged, value_lists=wf.value_lists())
-        )
-        by = self._origin(by_user=by_user)
-        entry.content_json = json_bytes(merged)
-        entry.version += 1
-        origins.write(entry, "updated", by)
-        entry.updated_at = utcnow()
-        self.session.flush()
-        self._write_item_revision(entry, reason, by)
-        artifact = self._artifact_row(str(entry.artifact_id))
-        bump_artifact(self.session, artifact, reason, by)
-        self.emit(
-            "artifact_delta",
-            {
-                "artifact_id": str(artifact.id),
-                "delta": None,
-                "version": artifact.version,
-                "item_id": str(entry.id),
-                "item_key": str(entry.key),
-                "change": "item_updated",
-            },
-            step_id=self.step_id,
-        )
-        return ItemRef(
-            item_id=str(entry.id),
-            kind=str(entry.kind),
-            key=str(entry.key),
-            version=entry.version,
-        )
-
-    def mark_item_superseded(self, item_id: str) -> ItemRef:  # noqa: D102 - older than the rule
-        entry = self.session.get(ArtifactItemRow, UUID(item_id))
-        if entry is None:
-            msg = f"no item {item_id}"
-            raise KeyError(msg)
-        entry.review_status = ReviewStatus.SUPERSEDED
-        entry.version += 1
-        origins.write(entry, "updated", self._origin())
-        entry.updated_at = utcnow()
-        self.session.flush()
-        self._write_item_revision(entry, "generated", self._origin())
-        artifact = self._artifact_row(str(entry.artifact_id))
-        bump_artifact(self.session, artifact, "generated", self._origin())
-        self.emit(
-            "artifact_delta",
-            {
-                "artifact_id": str(artifact.id),
-                "delta": None,
-                "version": artifact.version,
-                "item_id": str(entry.id),
-                "item_key": str(entry.key),
-                "change": "item_updated",
-            },
-            step_id=self.step_id,
-        )
-        return ItemRef(
-            item_id=str(entry.id),
-            kind=str(entry.kind),
-            key=str(entry.key),
-            version=entry.version,
-        )
-
-    def add_link(  # noqa: D102, PLR0913 - older than the rule
-        self,
-        *,
-        source_id: str,
-        target_id: str,
-        link_type: str,
-        source_quote: str | None = None,
-        target_quote: str | None = None,
-        note: str | None = None,
-    ) -> None:
-        source = self.session.get(ArtifactItemRow, UUID(source_id))
-        target = self.session.get(ArtifactItemRow, UUID(target_id))
-        if source is None or target is None:
-            msg = "link endpoints must both exist"
-            raise ValueError(msg)
-        violations = domain_rules.check_link(
-            LinkCandidate(
-                link_type=link_type,
-                source_id=source_id,
-                source_kind=str(source.kind),
-                target_id=target_id,
-                target_kind=str(target.kind),
-            ),
-            link_types=wf.link_types(),
-        )
-        link_type_definition = wf.link_types()[link_type]
-        for side, quote, item in (
-            ("source", source_quote, source),
-            ("target", target_quote, target),
-        ):
-            if quote is not None:
-                violations += domain_rules.check_quote(
-                    side,
-                    quote,
-                    link_type=link_type,
-                    link_type_definition=link_type_definition,
-                    kind=str(item.kind),
-                    content=read_object(item.content_json),
-                )
-        if closes_loop(
-            self.session, UUID(str(source.project_id)), (source_id, target_id, link_type)
-        ):
-            violations.append(
-                Violation(RuleName.NO_CYCLE, f"{link_type} would loop back", "target_id")
-            )
-        self._raise(violations)
-        statement = (
-            update(TraceLinkRow)
-            .where(
-                TraceLinkRow.source_item_id == UUID(source_id),
-                TraceLinkRow.target_item_id == UUID(target_id),
-                TraceLinkRow.link_type == link_type,
-                TraceLinkRow.deleted_at.is_(None),
-            )
-            .values(deleted_at=utcnow())
-            .execution_options(synchronize_session=False)
-        )
-        self.session.execute(statement)
-        self.session.add(
-            TraceLinkRow(
-                id=new_id(),
-                project_id=UUID(str(source.project_id)),
-                link_type=link_type,
-                source_item_id=UUID(source_id),
-                target_item_id=UUID(target_id),
-                target_version=target.version,
-                source_quote=source_quote,
-                target_quote=target_quote,
-                note=note,
-                created_by_run_id=self.run_id,
-                created_by_step_id=self.step_id,
-            )
-        )
-        self.session.flush()
-
-    def plan_values(self, project_id: str, reference: str) -> list[str]:  # noqa: D102 - older than the rule
-        return self._plan_values(project_id).get(reference, [])
 
 
 def _origin_view(by: Origin) -> schemas.Origin:
@@ -1026,29 +467,6 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     if query.strip():
         views = [view for view in views if matches(view, query.strip())]
     return page_of(views, cursor=cursor, limit=limit)
-
-
-async def plan_values_of(session: AsyncSession, project_id: UUID) -> dict[str, list[str]]:
-    """The `x-value-from` choices of the project's elicitation plan (API.md
-    §5: a referenced field accepts only the values the plan holds)."""
-    plan = await session.scalar(
-        select(ArtifactRow).where(
-            ArtifactRow.project_id == project_id,
-            ArtifactRow.kind == "elicitation_plan",  # noqa: PLR2004 - older than the rule
-            ArtifactRow.deleted_at.is_(None),
-        )
-    )
-    if plan is None:
-        return {"elicitation_plan.topics": [], "elicitation_plan.stakeholder_types": []}
-    content = read_object(plan.content_json)
-
-    def as_str_list(name: str) -> list[str]:
-        return [str(value) for value in content.get(name, [])]
-
-    return {
-        "elicitation_plan.topics": as_str_list("topics"),
-        "elicitation_plan.stakeholder_types": as_str_list("stakeholder_types"),
-    }
 
 
 def validate_item_content(

@@ -21,12 +21,14 @@ from typing import TYPE_CHECKING, Any
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.errors import RuleName, Violation
-from khoailanggraph.domain.links import allowed_target_kinds
+from khoailanggraph.domain.links import SECTION_KIND, allowed_target_kinds
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from khoailanggraph.domain.entries import ArtifactKind, ItemEntry, ItemKind
 
 MAX_SECTION_DEPTH = 4
 
@@ -90,7 +92,7 @@ def validate_content(
         )
     ]
     if plan_values is not None:
-        violations.extend(_check_value_from(kind, content, plan_values))
+        violations.extend(check_plan_values(kind, content, plan_values))
     violations.extend(_check_assumption_plan(kind, content))
     return violations
 
@@ -120,7 +122,19 @@ def _check_assumption_plan(kind: str, content: Mapping[str, Any]) -> list[Violat
     return []
 
 
-def _check_value_from(
+def value_references(kind: ArtifactKind | ItemKind) -> list[str]:
+    """The `x-value-from` references of a kind: where the values of its fields come from."""
+    fields = schema_dict(kind).get("properties", {}).values()
+    return [str(source) for field in fields if (source := field.get("x-value-from")) is not None]
+
+
+def lifecycle_fields(kind: ItemKind) -> frozenset[str]:
+    """The fields that say what happened to an item, and not what the item says."""
+    fields = schema_dict(kind).get("properties", {}).items()
+    return frozenset(name for name, field in fields if field.get("x-lifecycle"))
+
+
+def check_plan_values(
     kind: str,
     content: Mapping[str, Any],
     plan_values: Mapping[str, Sequence[str]],
@@ -165,76 +179,42 @@ def check_item_in_artifact(
 
 
 def check_parent(
-    parent_kind: str | None,
-    item_kind: str,
-    artifact_kind: str,
+    parent: ItemEntry | None, item_kind: ItemKind, content: Mapping[str, object]
 ) -> list[Violation]:
-    """Whether a parent item is valid: a section, or the epic of a user story.
-
-    An interview transcript holds no sections, so no parent is ever valid
-    there; a user story's epic is another backlog item of the same artifact.
-    """
-    if parent_kind is None:
+    """Whether an item may be inside its parent: a section, or an item of the same kind that the
+    schema of the kind allows (`x-parent-by`), such as the epic of a user story."""
+    if parent is None or parent.kind == SECTION_KIND:
         return []
-    if artifact_kind == "interview_transcript":  # noqa: PLR2004 - older than the rule
-        return [
-            Violation(RuleName.PARENT_ITEM, "a transcript holds one flat list, with no parents")
-        ]
-    if parent_kind == "section":  # noqa: PLR2004 - older than the rule
-        return []
-    if item_kind == "backlog_item" and parent_kind == "backlog_item":  # noqa: PLR2004 - older than the rule
-        return []
+    by = schema_dict(item_kind).get("x-parent-by")
+    if by is not None and parent.kind == item_kind:
+        needed = by["parents"].get(content.get(by["field"]))
+        if needed is not None and parent.content.get(by["field"]) == needed:
+            return []
     return [
         Violation(
             RuleName.PARENT_ITEM,
-            f"an item of kind {item_kind} cannot sit inside a parent of kind {parent_kind}",
+            f"this {item_kind} cannot be inside {parent.key}",
+            path="parent_item_id",
         )
     ]
 
 
-def check_section_placement(artifact_kind: str, item_kind: str) -> list[Violation]:
-    """A section is never created in an interview transcript."""
-    if item_kind == "section" and artifact_kind == "interview_transcript":  # noqa: PLR2004 - older than the rule
-        return [Violation(RuleName.SECTION_PLACEMENT, "a transcript holds no sections")]
-    return []
-
-
-def check_item_tree(
-    items: Sequence[Mapping[str, Any]],
-    max_depth: int = MAX_SECTION_DEPTH,
-) -> list[Violation]:
-    """Whether every item's parent chain stays acyclic and shallow enough.
-
-    Each item carries an `id`, a nullable `parent` id and (for the depth
-    rule to hold at all) the sections below the limit; the waiver: only
-    sections can nest, and no deeper than `max_depth`.
-    """
-    parents = {str(item["id"]): item.get("parent") for item in items}
+def check_item_tree(items: Sequence[ItemEntry]) -> list[Violation]:
+    """Whether no item is inside itself, and no item has more than `MAX_SECTION_DEPTH` sections on
+    its path from the top, itself included."""
+    by_id = {item.id: item for item in items}
     violations: list[Violation] = []
-    for item_id, parent in parents.items():
-        seen: set[str] = set()
-        cursor = parent
-        depth = 0
-        while cursor is not None:
-            if cursor == item_id:
-                violations.append(
-                    Violation(RuleName.TREE, f"{item_id} is its own ancestor", path=item_id)
-                )
-                break
-            if cursor in seen:
-                break
-            seen.add(cursor)
-            depth += 1
-            if depth > max_depth:
-                violations.append(
-                    Violation(
-                        RuleName.TREE,
-                        f"{item_id} nests deeper than {max_depth}",
-                        path=item_id,
-                    )
-                )
-                break
-            cursor = parents.get(cursor)
+    for item in items:
+        path = [item]
+        while (parent := by_id.get(path[-1].parent_id or "")) is not None and parent not in path:
+            path.append(parent)
+        if parent is item:
+            problem = f"{item.key} would be inside itself"
+        elif sum(entry.kind == SECTION_KIND for entry in path) > MAX_SECTION_DEPTH:
+            problem = f"{item.key} would be inside more than {MAX_SECTION_DEPTH} levels of sections"
+        else:
+            continue
+        violations.append(Violation(RuleName.TREE, problem, path="parent_item_id"))
     return violations
 
 
@@ -256,7 +236,7 @@ def check_link(
 ) -> list[Violation]:
     """The per-link rules: no section endpoints, no self link, allowed pair."""
     violations: list[Violation] = []
-    if link.source_kind == "section" or link.target_kind == "section":  # noqa: PLR2004 - older than the rule
+    if SECTION_KIND in {link.source_kind, link.target_kind}:
         violations.append(Violation(RuleName.LINK_ENDPOINTS, "a section is never linked"))
     if link.source_id == link.target_id:
         violations.append(Violation(RuleName.NO_SELF_LINK, link.source_id))

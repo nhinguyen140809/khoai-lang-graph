@@ -89,7 +89,7 @@ Các bảng của từng giai đoạn liệt kê việc ở mức nhỏ để d�
 | G15 nhật ký bước và tóm tắt phỏng vấn | 4.8 nhật ký bước, 4.9 tóm tắt phỏng vấn | đổi hành vi | G14 |
 | G16 agent loop | 5.1 AgentLoop, 5.4 mô tả tool có version | refactor | G10 |
 | G17 read tool và corpus builder | 5.2 corpus builder dạng loop, 5.3 read tool, T11 bỏ fallback của research | đổi hành vi nhỏ | G16 |
-| G18 change set | 6.1 ChangeSet, 6.2 đường lưu mới, T6 step thất bại không để lại gì | refactor | G16 |
+| G18 change set | 6.1 ChangeSet, 6.2 đường lưu mới, T6 step thất bại không để lại gì | refactor | G16. Đã làm trên branch, trừ `StepResult` và việc bỏ phần ghi của `ArtifactSink` |
 | G19 pilot analyst | 6.3 analyst dạng loop | đổi hành vi, điểm quyết định D-T1 | G18 |
 | G20 engineer và backlog | 6.4 engineer dạng loop, 6.5 backlog dạng loop, T10 trace theo item thay thế | đổi hành vi | G19 |
 | G21 validator | 6.6 validator dạng loop, T13 checklist của validator | đổi hành vi | G20 |
@@ -147,7 +147,7 @@ Thiết kế chi tiết ở [evaluation loop](06-evaluation-loop.md) mục 6.
 |---|---|---|
 | 2.1 runner của eval | `research/evals/`: mỗi run là một process mở ứng dụng trên SQLite riêng và gọi API, trả lời review theo case, ghi kết quả và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật. Đã làm |
 | 2.2 task và grader | 2 case `smoke`, 6 case `dev`, 4 case `rework`; grader code (mục 6 của [evaluation loop](06-evaluation-loop.md) ghi phần chưa có); bảng kết quả markdown và lệnh `compare` | Bảng có trung bình và độ lệch chuẩn qua 3 trial. Đã làm |
-| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/evals/experiments/<ngày>-baseline/`. Đã chạy ngày 2026-12-21: 10 case, mỗi case 3 lần |
+| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/evals/experiments/<ngày>-baseline/`. Đã chạy ngày 2026-12-21: 10 case, mỗi case 3 lần; kết quả thô được giữ ngoài repo |
 
 ## 6. Giai đoạn 3: model gateway
 
@@ -226,8 +226,8 @@ Thiết kế chi tiết ở [tools design](03-tools-design.md) mục 4 đến 6,
 
 | PR | Nội dung | Đổi hành vi | Xong khi |
 |---|---|---|---|
-| 6.1 ChangeSet | `domain/change_set.py`: `ChangeSet`, `EntryLookup`; dùng `validate_content`, `check_link`, `check_quote`, `has_cycle` | Không | Test unit, dùng lại `quote_cases.py` |
-| 6.2 đường lưu mới | Đường lưu mới: node trả `StepResult` có change set; `RunWalker` lưu change set cùng state trong một transaction; adapter `single` cho từng role đổi output thành change set. `ArtifactSink` chỉ còn phần đọc (role chỉ đọc thì không nhận interface có thao tác ghi) | Không | Test workflow qua không đổi; trace `save` có số item |
+| 6.1 ChangeSet | `domain/change_set.py`: `ChangeSet`, `EntryLookup`; dùng `validate_content`, `check_link`, `check_quote`, `has_cycle` | Không | Test unit, dùng lại `quote_cases.py`. Đã làm, gồm cả di chuyển item, viết lại item bằng item mới và luật chỉ đổi trường lifecycle tại chỗ; test ở `test_change_set.py`, `test_change_set_places.py` và `test_change_set_links.py`, file cuối dùng lại `quote_cases.py` |
+| 6.2 đường lưu mới | Đường lưu mới: node trả `StepResult` có change set; `RunWalker` lưu change set cùng state trong một transaction; adapter `single` cho từng role đổi output thành change set. `ArtifactSink` chỉ còn phần đọc (role chỉ đọc thì không nhận interface có thao tác ghi) | Không | Test workflow qua không đổi; trace `save` có số item. Đã làm phần lưu trong một transaction và trace `save`. Chưa làm: node trả `StepResult`, `ArtifactSink` chỉ còn phần đọc |
 | 6.3 analyst dạng loop | Pilot: analyst dạng `loop` với tool của [tools design](03-tools-design.md) mục 6; xóa 5 hàm `_normalize_*` của analyst | Có | Eval `dev` và `rework` so với baseline; quyết định D-T1 |
 | 6.4 engineer dạng loop | requirement_engineer dạng loop; xóa `_normalize_engineer_*` | Có | Như 6.3 |
 | 6.5 backlog dạng loop | backlog_manager dạng loop | Có | Như 6.3 |
@@ -319,7 +319,7 @@ Các issue chức năng khác (#124, #135, #138, #140, #141, #142, #145 đến #
 | T3 model Claude 5.5 | Model Claude 5.5 trong `config/models.yaml`; `ANTHROPIC_WORKSPACE_ID`; không gửi temperature; `max_tokens` từ setting | commit `c37861cc5`, `llm/factory.py`, `.env.example` | test của `test_llm_factory.py` trên branch PR | 3 (cùng model gateway) | Streaming đặt chung với giai đoạn 1 để span ghi được token |
 | T4 dừng câu trả lời lặp | Dừng câu trả lời lặp khi đang stream | `test_runaway_reply.py`, phần tương ứng của `llm/usage.py` | 5 case của `test_runaway_reply.py` | 3 | Đặt trong model gateway (decorator), không trong node |
 | T5 trạng thái validation | Trạng thái validation của run (run `succeeded` nhưng validation thất bại) | commit `04eda5bea`, migration `c5e9a1d3f720`, `features/runs/models.py`, `schemas.py` | `test_a_run_says_whether_its_document_passed_the_validation` | bất kỳ | Tính năng, không phải lỗi: `main` đã kết thúc run `succeeded` khi hết vòng sửa và report vẫn liệt kê vấn đề còn lại (FR `revision`); cần thêm vào `API.md` và `DATA_SHAPE.md` |
-| T6 step thất bại không để lại gì | Step thất bại không để lại item và link; khôi phục mang theo link | commit `41636b695`, `c3c1305a0`, `features/runs/restore.py`, `executor.py` | `test_the_links_a_failed_step_wrote_go_with_its_items`, `test_a_link_a_later_step_removed_comes_back_with_the_documents` | 6 hoặc 8 | Case đầu đã đạt trên `main`, giữ làm regression test; phần restart chuyển sang T1 (h). Trong target design, change set lưu trong một transaction nên phần còn lại tự đạt; lấy test trước, code theo giai đoạn 6 |
+| T6 step thất bại không để lại gì | Step thất bại không để lại item và link; khôi phục mang theo link | commit `41636b695`, `c3c1305a0`, `features/runs/restore.py`, `executor.py` | `test_the_links_a_failed_step_wrote_go_with_its_items`, `test_a_link_a_later_step_removed_comes_back_with_the_documents` | 6 hoặc 8 | Case đầu đã đạt trên `main`, giữ làm regression test; phần restart chuyển sang T1 (h). Trong target design, change set lưu trong một transaction nên phần còn lại tự đạt; lấy test trước, code theo giai đoạn 6. Đã đạt với change set: `test_a_step_that_fails_midway_leaves_none_of_its_writes` |
 | T8 review rỗng không dừng run | Một review không có gì để xem thì không dừng run; message đến lúc chờ được giao sau câu trả lời | `test_run_machinery.py` | `test_a_review_of_a_document_that_does_not_exist_does_not_pause`, `test_a_message_sent_while_the_run_waits_is_delivered_after_the_answer` | 4 | |
 | T9 input tới đúng bước | Input của người dùng tới đúng bước | commit `95ee15575`, `c83c3017f` | case của `test_request_ledger.py`, `test_step_requests.py` theo `10-test-audit.md` mục 6.1 | 4 (PR 4.1) | Các nguyên nhân cụ thể đã sửa ở T1 (d), (e); T9 là mô hình `TaskBrief` và `consumed_by_step_id`, không phải code của PR. Validator chưa đọc quyết định nào của người dùng (run Q8 của PR) cũng thuộc T9 |
 | T10 trace theo item thay thế | Trace theo item thay thế; answer được tính là nguồn | commit `b6d779fb8`, `features/artifacts/traceability.py` | 8 case của `test_trace_bookkeeping.py` | 6 | |
@@ -338,7 +338,7 @@ T7 (chặn vòng link) đã gộp vào T1 (f); mã T7 không dùng lại.
 | Giữ thay đổi tay của người dùng (`hand.py`, 11 case) | Dựa trên sửa trực tiếp, trái #148 | Đổi thành "thay đổi do input của người dùng được giữ" sau khi #148 xong |
 | Rút requirement (`withdrawal.py`, 7 case) | Report chương 5: agent không xóa entry | Mô hình bằng trường lifecycle hoặc `supersedes` (`10-test-audit.md` mục 7, M3) |
 | Bỏ quote và link sai rồi báo, thay vì làm hỏng bước (commit `41636b695`) | Theo target design (A2), hệ thống trả lỗi cho model để sửa | PR #151 đã đưa cách "bỏ và báo" vào `main`; giai đoạn 6 thay bằng lỗi trả về model |
-| Ghi requirement lần hai trong một bước không làm hỏng run | Hệ quả của việc agent cập nhật item tại chỗ, trái report chương 5 (M2) | Giải quyết bằng `supersedes` trong change set |
+| Ghi requirement lần hai trong một bước không làm hỏng run | Hệ quả của việc agent cập nhật item tại chỗ, trái report chương 5 (M2) | Đã giải quyết: agent viết lại item bằng item mới và `supersedes` trong change set |
 | Kích thước research do người dùng đặt (`scale.py`, 12 case) | Report không có yêu cầu | Đề xuất thành FR mới nếu nhóm muốn |
 | Prompt v3, v4, v5 của 7 role | Đổi nhiều biến cùng lúc | Mỗi role một PR có bảng eval (giai đoạn 2 trước) |
 

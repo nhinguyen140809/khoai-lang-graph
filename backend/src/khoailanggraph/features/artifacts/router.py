@@ -15,7 +15,7 @@ from khoailanggraph.agents.requirements_engineering import definition as workflo
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.artifacts import editing, messages, schemas, service
+from khoailanggraph.features.artifacts import change_store, editing, messages, schemas, service
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
@@ -333,7 +333,7 @@ async def patch_item(
         raise version_conflict(msg)
     merged = {**current.content, **(body.content or {})}
     if body.content is not None:
-        plan_values = await service.plan_values_of(db, UUID(str(row.project_id)))
+        plan_values = await db.run_sync(lambda session: change_store.offered_values(session, row))
         errors = service.validate_item_content(str(row.kind), merged, plan_values)
         if errors:
             raise validation_failed(messages.CONTENT_INVALID, errors)

@@ -41,10 +41,11 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     InterviewerTurnOutput,
     ResolutionDraft,
 )
-from khoailanggraph.agents.requirements_engineering.ports import RunLimitError, StaleItemError
+from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
+from khoailanggraph.agents.requirements_engineering.state import ItemRef
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError
+from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -172,10 +173,9 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
 
     # Every stored content is valid against its canonical schema + rules.
     value_lists = wf.value_lists()
-    plan_values = {
-        "elicitation_plan.topics": sink.plan_values("project-1", "topics"),
-        "elicitation_plan.stakeholder_types": sink.plan_values("project-1", "stakeholder_types"),
-    }
+    plan_values = sink.changes.entries.offered_values(
+        "project-1", ["elicitation_plan.topics", "elicitation_plan.stakeholder_types"]
+    )
     for artifact in sink.artifacts:
         violations = domain_rules.validate_content(
             artifact["kind"], artifact["content"], value_lists=value_lists
@@ -536,12 +536,12 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
         )
     )
     known = {
-        str(other["key"]): {
-            "item_id": str(other["item_id"]),
-            "kind": "interview_message",
-            "key": str(other["key"]),
-            "version": 1,
-        }
+        str(other["key"]): ItemRef(
+            item_id=str(other["item_id"]),
+            kind="interview_message",
+            key=str(other["key"]),
+            version=1,
+        )
     }
     before = len(sink.links)
 
@@ -557,14 +557,11 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
     assert sink.links[-1]["quote"] is None
 
 
-def test_an_item_that_names_itself_as_replaced_stays() -> None:
-    sink = finished_run()
-    raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
-    before = len(sink.links)
+def test_an_issue_is_linked_to_the_requirement_that_the_same_answer_adds() -> None:
+    links = [link for link in finished_run().links if link["link_type"] == "concerns"]
 
-    nodes._supersede_each(sink, {str(raw["key"]): raw}, str(raw["item_id"]), [str(raw["key"])])  # noqa: SLF001 - older than the rule
-
-    assert len(sink.links) == before
+    sources = {str(link["source_key"]).split("-", maxsplit=1)[0] for link in links}
+    assert sources == {"ASM", "AMB", "CONF"}
 
 
 def test_a_link_to_an_unknown_key_is_left_out() -> None:
@@ -597,7 +594,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
 def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> None:
     sink = finished_run()
 
-    roles = [report["agent_role"] for report in sink.reports]
+    roles = [report["agent_role"] for report in sink.reports_by_role]
 
     assert roles[:3] == ["intent_router", "planner", "corpus_builder"]
     assert roles.count("stakeholder_miner") == 1, "one report for the whole mining step"
@@ -607,8 +604,8 @@ def test_every_agent_step_reports_to_the_user_except_the_persona_answers() -> No
         "one report for each interview, when the interviewer stops"
     )
     assert "persona_agent" not in roles
-    assert all(report["content"].strip() for report in sink.reports)
-    mined = next(r for r in sink.reports if r["agent_role"] == "stakeholder_miner")
+    assert all(report["content"].strip() for report in sink.reports_by_role)
+    mined = next(r for r in sink.reports_by_role if r["agent_role"] == "stakeholder_miner")
     assert mined["content"].count("\n- **") == 2, "one bullet for each document, under its title"
 
 
@@ -702,23 +699,6 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
     )
 
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
-
-
-def test_a_report_refers_to_what_its_step_wrote() -> None:
-    sink = finished_run()
-
-    by_role = {report["agent_role"]: report for report in sink.reports}
-
-    planner = by_role["planner"]
-    assert len(planner["artifact_ids"]) == 1
-    assert planner["item_ids"] == []
-    analyst = by_role["analyst"]
-    written = {str(_item(sink, item_id)["kind"]) for item_id in analyst["item_ids"]}
-    assert {"raw_requirement", "analyzed_requirement"} <= written
-    backlog = by_role["backlog_manager"]
-    assert {str(_item(sink, item_id)["kind"]) for item_id in backlog["item_ids"]} == {
-        "backlog_item"
-    }
 
 
 def _transcripts(sink: InMemoryArtifactSink) -> list[dict[str, object]]:
@@ -1048,12 +1028,11 @@ class _AnswerThatKeepsMoving:
         content: dict[str, Any],
         *,
         reason: str,
-        by_user: bool,
         expected_version: int | None = None,
     ) -> dict[str, Any]:
         self.writes += 1
         if self.writes <= self.stale_writes:
-            raise StaleItemError("MSG-002 is at version 9, not 2")  # noqa: EM101, TRY003 - older than the rule
+            raise StaleItemError("MSG-002", 9, 2)  # noqa: EM101 - the key of the item
         return {"item_id": item_id, "key": "MSG-002", "version": 10}
 
 
@@ -1162,7 +1141,6 @@ class _RecordingSink:
         content: dict[str, Any],
         *,
         reason: str,
-        by_user: bool,
         expected_version: int | None = None,
     ) -> dict[str, Any]:
         self.closed.append((item_id, content))
@@ -1194,9 +1172,7 @@ def test_the_requirement_that_answers_an_open_question_closes_it() -> None:
     assert len(sink.closed) == 1
     item_id, content = sink.closed[0]
     assert item_id == "amb"
-    assert content["status"] == "resolved"
-    assert content["resolution"] == "A session lasts 30 minutes."
-    assert content["title"] == "How long a session lasts"  # the rest of the item is kept
+    assert content == {"status": "resolved", "resolution": "A session lasts 30 minutes."}
 
 
 def test_a_question_that_is_not_open_is_left_alone() -> None:
@@ -1222,124 +1198,6 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
     )
 
     assert sink.closed == []
-
-
-class _ItemSink:
-    """The two writes a draft makes, recorded, and nothing else."""
-
-    def __init__(self) -> None:
-        self.added: list[tuple[str, str, dict[str, Any], str | None]] = []
-        self.updated: list[tuple[str, dict[str, Any], int | None, str]] = []
-
-    def add_item(  # noqa: PLR0913 - the signature of the sink it stands in for
-        self,
-        artifact_id: str,
-        kind: str,
-        content: dict[str, Any],
-        *,
-        ref: str | None = None,
-        subject_id: str | None = None,
-        parent_id: str | None = None,
-    ) -> dict[str, Any]:
-        self.added.append((artifact_id, kind, content, ref))
-        return {"item_id": "new", "kind": kind, "key": "REQ-999", "version": 1}
-
-    def update_item_content(
-        self,
-        item_id: str,
-        content: dict[str, Any],
-        *,
-        reason: str,
-        by_user: bool,
-        expected_version: int | None = None,
-    ) -> dict[str, Any]:
-        self.updated.append((item_id, content, expected_version, reason))
-        return {"item_id": item_id, "kind": "spec_requirement", "key": "REQ-001", "version": 5}
-
-
-def test_a_draft_that_names_an_existing_item_changes_it_instead_of_copying_it() -> None:
-    existing = {"item_id": "i-1", "kind": "spec_requirement", "key": "REQ-001", "version": 4}
-    sink = _ItemSink()
-
-    item = nodes.write_or_update(
-        cast("ArtifactSink", sink),
-        "art-1",
-        "spec_requirement",
-        {"title": "Search mentors"},
-        ref="REQ-001",
-        current={"REQ-001": existing},
-    )
-
-    assert sink.added == []
-    assert sink.updated == [("i-1", {"title": "Search mentors"}, 4, "rework")]
-    assert item["item_id"] == "i-1"
-
-
-def test_a_draft_with_a_ref_of_its_own_is_a_new_item() -> None:
-    existing = {"item_id": "i-1", "kind": "spec_requirement", "key": "REQ-001", "version": 4}
-    sink = _ItemSink()
-
-    item = nodes.write_or_update(
-        cast("ArtifactSink", sink),
-        "art-1",
-        "spec_requirement",
-        {"title": "Keep questions private"},
-        ref="REQ-007",
-        current={"REQ-001": existing},
-    )
-
-    assert sink.updated == []
-    assert sink.added == [
-        ("art-1", "spec_requirement", {"title": "Keep questions private"}, "REQ-007")
-    ]
-    assert item["key"] == "REQ-999"
-
-
-def _existing(key: str, title: str) -> dict[str, Any]:
-    return {
-        "item_id": f"i-{key}",
-        "kind": "spec_requirement",
-        "key": key,
-        "version": 3,
-        "content": {"title": title},
-    }
-
-
-def test_a_draft_with_the_title_of_an_item_changes_that_item() -> None:
-    """A rework that writes the same requirement again under its own ref copies nothing."""
-    sink = _ItemSink()
-
-    item = nodes.write_or_update(
-        cast("ArtifactSink", sink),
-        "art-1",
-        "spec_requirement",
-        {"title": " search   mentors "},
-        ref="REQ-1",
-        current={"REQ-001": _existing("REQ-001", "Search mentors")},
-    )
-
-    assert sink.added == []
-    assert sink.updated == [("i-REQ-001", {"title": " search   mentors "}, 3, "rework")]
-    assert item["item_id"] == "i-REQ-001"
-
-
-def test_a_draft_that_replaces_the_item_with_its_title_is_a_new_item() -> None:
-    """Saying it replaces an item keeps the history: the old row is superseded, not overwritten."""
-    sink = _ItemSink()
-
-    item = nodes.write_or_update(
-        cast("ArtifactSink", sink),
-        "art-1",
-        "spec_requirement",
-        {"title": "Search speed"},
-        ref="REQ-6",
-        current={"REQ-004": _existing("REQ-004", "Search speed")},
-        supersedes=["REQ-004"],
-    )
-
-    assert sink.updated == []
-    assert sink.added == [("art-1", "spec_requirement", {"title": "Search speed"}, "REQ-6")]
-    assert item["key"] == "REQ-999"
 
 
 class _ReportSink:

@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from khoailanggraph.agents.requirements_engineering import definition_rules
 from khoailanggraph.domain import links as link_rules
+from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.features.artifacts.models import TraceLinkRow
 
 if TYPE_CHECKING:
@@ -18,8 +20,8 @@ if TYPE_CHECKING:
 def closes_loop(session: Session, project_id: UUID, link: tuple[str, str, str]) -> bool:
     """Whether a new link `(source, target, link_type)` closes a loop among the live links of the
     project, for a link type that may not loop."""
-    _source, _target, link_type = link
-    if link_type not in link_rules.ACYCLIC_LINK_TYPES:
+    link_type = LinkType(link[2])
+    if not link_rules.is_acyclic(link_type, definition_rules().link_types):
         return False
     rows = [
         (str(row.source_item_id), str(row.target_item_id), str(row.link_type))

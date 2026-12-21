@@ -158,6 +158,8 @@ What the API does when it starts again:
 
 ![When the API starts again](diagrams/runtime-restart.drawio.svg)
 
+A step saves its writes only when it succeeds, so a step that stops leaves none of them in the documents.
+
 For a run that was `running`, the step in progress is lost, including the cost of its partial LLM call; completed steps are not run, or paid, again on retry. Nothing is lost for a run that was `queued` or `interrupted`.
 
 A planned deploy first stops starting new runs and waits, up to a configured time limit, for the steps in progress to finish; only steps still running after the limit are lost as above. The event stream of an open page drops with the process, and the browser reconnects by itself and replays what it missed from the event log.
@@ -170,7 +172,7 @@ With `RUN_EXECUTION=worker`, which the Compose stack sets, the runs execute in w
 
 1. **Planned stop.** The worker takes no new job, waits up to a configured time limit for the jobs in progress, and gives the others back to the queue.
 2. **Sudden stop.** The worker no longer renews its claim on the run. The claim runs out, and another worker takes the run over.
-3. **Going on.** The worker that takes over undoes what the step in progress had written, as a retry does, and runs that step again from the state saved after the step before it. So nothing is written twice.
+3. **Going on.** The worker that takes over closes the step in progress, which had saved none of its writes, and runs that step again from the state saved after the step before it. So nothing is written twice.
 
 The calls to the model that the lost step had made are made again, and the cost of the run counts both. A worker that was only paused cannot write once another one owns the run. A run whose workers stopped a configured number of times fails with `server_restarted`.
 

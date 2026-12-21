@@ -167,7 +167,7 @@ Hai event sau không có dòng log tương ứng, nên chúng được ghi trự
 | Event | Attribute | Khi nào |
 |---|---|---|
 | `context` | tên section, số token ước lượng, `truncated` | `ContextBuilder` dựng xong messages |
-| `save` | `items_created`, `items_superseded`, `links_created`, `violations` | change set được lưu |
+| `save` | `items_created`, `items_superseded`, `links_created`, `violations` (chưa có) | change set được lưu |
 
 ## 4. Phần dùng chung và cách tách khỏi business code
 
@@ -231,7 +231,7 @@ Span `step` được mở bên ngoài graph của LangGraph, tại thời điể
 | llm | Model access, một span cho mỗi lần gọi | `ModelFactory`, qua một callback gắn vào model |
 | tool | `AgentLoop` | nơi chạy tool của run, và `run_tool` của assistant |
 | `context` | `ContextBuilder.build` | chưa có |
-| `save` | Step execution | chưa có change set |
+| `save` | Step execution | `RunWalker`, ngay trước khi lưu change set. Chưa có `violations` |
 
 Mọi nơi trong backend đều lấy model từ factory của Model access. Vì vậy factory gắn sẵn một callback vào model, và callback này mở span cho mỗi lần gọi. Các node và assistant không phải sửa. Khi `ModelClient` được tách ra, callback này được thay bằng `TracingDecorator`.
 

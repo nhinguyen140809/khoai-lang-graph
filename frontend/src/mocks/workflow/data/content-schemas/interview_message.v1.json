@@ -6,6 +6,7 @@
   "x-level": "item",
   "x-kind": "interview_message",
   "x-schema-version": 1,
+  "x-key-within": "subject",
   "x-ui-display": "transcript",
   "x-ui-navigable": false,
   "x-ui-title-field": "content",
@@ -83,7 +84,8 @@
       },
       "description": "The data of the plan that this answer gave, as the interviewer judged it. The person who answers never sees it.",
       "x-ui-widget": "list",
-      "readOnly": true
+      "readOnly": true,
+      "x-lifecycle": true
     },
     "iteration": {
       "title": "Iteration",

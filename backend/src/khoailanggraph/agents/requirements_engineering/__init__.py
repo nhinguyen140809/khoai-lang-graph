@@ -4,6 +4,7 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     DEFINITION,
     WORKFLOW_NAME,
     WORKFLOW_VERSION,
+    definition_rules,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
@@ -11,6 +12,7 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     RunLimitError,
 )
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
+from khoailanggraph.agents.requirements_engineering.step_artifact_sink import StepArtifactSink
 
 __all__ = [
     "DEFINITION",
@@ -20,4 +22,6 @@ __all__ = [
     "DirectiveItem",
     "RunContext",
     "RunLimitError",
+    "StepArtifactSink",
+    "definition_rules",
 ]

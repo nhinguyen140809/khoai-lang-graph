@@ -80,6 +80,10 @@ export const contentSchemaSchema = z.looseObject({
   'x-level': z.string().optional(),
   'x-kind': z.string().optional(),
   'x-key-prefix': z.string().optional(),
+  /** A kind with several key prefixes: the field that chooses one, and the prefix for each value. */
+  'x-key-prefix-by': z
+    .object({ field: z.string(), prefixes: z.record(z.string(), z.string()) })
+    .optional(),
   'x-ui-display': z.string().optional(),
   'x-ui-navigable': z.boolean().optional(),
   'x-ui-media': z.enum(kindMedias).optional(),

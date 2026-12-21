@@ -71,8 +71,8 @@ def fail_stopped_run(session: Session, run: RunRow, message: str) -> None:
 
 
 def _undo(session: Session, run: RunRow, step: RunStepRow, reason: str) -> None:
-    """Close a lost step. The walk commits before each call to the model, so the step may have left
-    part of its writes; the project goes back to how it was before the step."""
+    """Close a lost step, and put the project back to how it was before it. A step saves its writes
+    only when it succeeds; this takes away what a step left in another way."""
     step.status = StepStatus.FAILED
     step.error = reason
     step.finished_at = utcnow()

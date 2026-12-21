@@ -231,7 +231,8 @@
       },
       "description": "Progress of the interview with this persona. Set by the system.",
       "x-ui-widget": "badge",
-      "readOnly": true
+      "readOnly": true,
+      "x-lifecycle": true
     },
     "occupation": {
       "title": "Occupation",
