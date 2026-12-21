@@ -165,7 +165,7 @@ Until the containers exist, the same rule holds with plain functions:
 - A process hands the settings of the models over once when it starts, with `configure_models`.
 - `tests/architecture/settings_access.py` checks this. The modules of the run executor are still in its baseline, which only shrinks.
 
-Today graphs receive their ports through `config["configurable"]`; new code does not add keys to it. In the target design only the graph walker reads it.
+The run executor hands a graph one typed `RunContext` (`run_context.py` of the graph), which LangGraph passes to every node as the context of the run. What a node needs besides the state is a field of it, with its type; nothing is looked up by name in `config["configurable"]`.
 
 ## Agents, prompts and tools
 
