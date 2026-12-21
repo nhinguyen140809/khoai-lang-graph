@@ -26,7 +26,7 @@ import json
 import time
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from functools import partial, wraps
+from functools import wraps
 from typing import TYPE_CHECKING, Any, cast
 
 import structlog
@@ -83,6 +83,7 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     generator_output_for,
     interviewer_output_for,
 )
+from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
 from khoailanggraph.agents.requirements_engineering.personas import (
     check_groups,
     check_persona_grounding,
@@ -114,7 +115,7 @@ from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import get_chat_model, options_without_reasoning, resolve_model_id
 from khoailanggraph.llm.usage import UsageHandler
-from khoailanggraph.shared.text import collapse_whitespace, find_words
+from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -874,12 +875,21 @@ def _search_for_corpus(
         model = get_chat_model("corpus_builder", context.models).bind_tools([tool], **options)
         return lambda messages: _chat_turn("corpus_builder", context, model, messages)
 
-    return corpus_search.run_search_loop(
-        chat_with(corpus_search.SearchWeb),
+    grade_with = chat_with(page_grading.PageLabels, **quick)
+
+    def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
+        return page_grading.voices_of(grade_with, idea, query, pages, context.limits)
+
+    setup = corpus_search.SearchSetup(
         search,
-        corpus_search.task_messages(idea, plan_json, target),
+        context.limits,
         on_search=lambda note: context.artifact_sink.add_notes([note]),
-        grade=partial(page_grading.voices_of, chat_with(page_grading.PageLabels, **quick), idea),
+        grade=grade,
+    )
+    return corpus_search.run_search_loop(
+        chat_with(corpus_search.search_tool(context.limits)),
+        setup,
+        corpus_search.task_messages(idea, plan_json, target),
     )
 
 
@@ -1906,57 +1916,6 @@ def aspect_lines(aspects: Sequence[Mapping[str, str]]) -> str:
     )
 
 
-PERSONA_ANSWER_LIMIT = 600
-
-
-def _clip_answer(text: str, limit: int = PERSONA_ANSWER_LIMIT) -> str:
-    """A persona answer that is far longer than a person would say is cut at the end of the last
-    sentence that fits; a text of one long sentence is cut at a word."""
-    text = text.strip()
-    if len(text) <= limit:
-        return text
-    head = text[:limit]
-    ends = [head.rfind(mark) for mark in (". ", "? ", "! ")]
-    end = max(ends)
-    if end > limit // 2:
-        return head[: end + 1]
-    return head[: head.rfind(" ")].rstrip(",;:") + "..."
-
-
-PERSONA_KNOWLEDGE_LINES = 12
-PERSONA_KNOWLEDGE_CHARS = 4000
-
-
-def _persona_knowledge(state: REState, sink: ArtifactSink, persona: ItemRecord) -> str:
-    """What the persona knows from research, besides its own profile: what the stakeholder group it
-    is built from said in the research documents, one line for each observation. The observations
-    the persona is grounded in come first. Without mined observations the persona has only its
-    profile."""
-    records = [sink.read_item(reference["item_id"]) for reference in state.get("observations", [])]
-    if not records:
-        return "(none)"
-    grounded = set(cast("list[str]", persona["content"].get("grounded_in", [])))
-    groups = {
-        str(record["content"]["stakeholder_name"])
-        for record in records
-        if record["key"] in grounded
-    }
-    own = [record for record in records if record["key"] in grounded]
-    others = [
-        record
-        for record in records
-        if record["key"] not in grounded and str(record["content"]["stakeholder_name"]) in groups
-    ]
-    lines: list[str] = []
-    for record in [*own, *others][:PERSONA_KNOWLEDGE_LINES]:
-        content = record["content"]
-        lines.append(
-            f"- {content['stakeholder_name']}, judging by {content['dimension']}: "
-            f'{content["description"]} In a research document: "{content["evidence"]}"'
-        )
-    return "\n".join(lines)[:PERSONA_KNOWLEDGE_CHARS] or "(none)"
-
-
 @safe_node
 def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
@@ -1988,7 +1947,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "output_language": _language(run_config),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "knowledge": _persona_knowledge(state, sink, persona),
+            "knowledge": persona_knowledge(state, sink, persona, context.limits),
             "question": question,
             "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
@@ -2000,7 +1959,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "turn": turn_no,
             "speaker": str(persona["key"]),
-            "content": _clip_answer(answer.answer),
+            "content": shorten_to_sentence(answer.answer, context.limits.persona_max_answer_chars),
             "iteration": int(state["iteration_count"]),
             "topic": messages[-1]["content"].get("topic"),
             "message_kind": "answer",

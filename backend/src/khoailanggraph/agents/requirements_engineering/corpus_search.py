@@ -20,54 +20,27 @@ from pydantic import BaseModel, Field, ValidationError, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.page_grading import (
-    HEARD,
     Chat,
     Voice,
     best_first,
 )
+from khoailanggraph.agents.requirements_engineering.search_report import report_of
 from khoailanggraph.llm.note_stream import fit_note
+from khoailanggraph.shared.prompt_files import fill, load_text
 from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
+    from khoailanggraph.settings import AgentSettings
 
 # Searches for some queries, with the options of `SearchWeb` when there are any.
 Search = Callable[..., SearchResult]
 # Says who speaks in the pages that a query found.
 Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
 
-MAX_ROUNDS = 6
-MAX_CALLS_PER_ROUND = 3
-MAX_SEARCHES = 10
-SNIPPET_LENGTH = 300
-HITS_SHOWN_PER_SEARCH = 8
-
-SEARCH_TASK = """\
-You are collecting documents for a stakeholder study. The documents will be mined for what real
-stakeholders say, do, need, fear or value, so you are looking for their voices, not for the
-rules or the advertising of the organization that runs a service.
-
-Use the tool `SearchWeb` to find them. Think of your own queries, read what comes back, and search
-again with a different angle until the plan is covered. Cover each stakeholder type of the plan
-and look for documents of different kinds. The kinds are:
-{kinds}
-
-Name the kind you want in `source_type`: it decides where the search looks. You do not know yet
-what these people think, so ask openly, let the pages teach you the words of the field, and look
-for views that do not fit the product idea as well.
-
-When you have enough, or when more searches would find nothing new, answer with one short
-sentence and no tool call. A later step chooses the documents to keep, so collect more than the
-{target} that will be kept."""
-
-BRIEF = """\
-Product idea:
-{intent}
-
-Elicitation plan:
-{plan}
-
-Documents that will be kept at the end: {target}."""
+SEARCH_TASK = load_text(__package__, "_search_task", 1)
+BRIEF = load_text(__package__, "_search_brief", 1)
 
 
 def _source_types() -> list[dict[str, Any]]:
@@ -75,12 +48,11 @@ def _source_types() -> list[dict[str, Any]]:
 
 
 def _search_web_schema() -> type[BaseModel]:
-    """The tool schema, with the kinds of document taken from the value list of the definition."""
+    """The arguments of the tool, with the kinds of document of the value list."""
     keys = tuple(str(entry["key"]) for entry in _source_types()) or ("other",)
     kind: Any = Literal[keys]
     return create_model(
         "SearchWeb",
-        __doc__=SEARCH_TOOL_DESCRIPTION,
         query=(
             str,
             Field(
@@ -146,6 +118,13 @@ SEARCH_TOOL_DESCRIPTION = (
 SearchWeb = _search_web_schema()
 
 
+def search_tool(limits: AgentSettings) -> type[BaseModel]:
+    """`SearchWeb` with its description, as the model gets it."""
+    rounds = {"max_rounds": str(limits.corpus_search_max_rounds)}
+    description = fill(SEARCH_TOOL_DESCRIPTION, rounds)
+    return create_model("SearchWeb", __base__=SearchWeb, __doc__=description)
+
+
 def kind_lines() -> str:
     """The kinds of document the agent may look for, one line each."""
     return "\n".join(
@@ -157,10 +136,9 @@ def kind_lines() -> str:
 
 def task_messages(intent: str, plan: str, target: int) -> list[BaseMessage]:
     """The first messages of the search conversation."""
-    return [
-        SystemMessage(content=SEARCH_TASK.format(kinds=kind_lines(), target=target)),
-        HumanMessage(content=BRIEF.format(intent=intent, plan=plan, target=target)),
-    ]
+    task = fill(SEARCH_TASK, {"kinds": kind_lines(), "target": str(target)})
+    brief = fill(BRIEF, {"intent": intent, "plan": plan, "target": str(target)})
+    return [SystemMessage(content=task), HumanMessage(content=brief)]
 
 
 def _options_of(call: BaseModel) -> SearchOptions:
@@ -176,46 +154,6 @@ def _options_of(call: BaseModel) -> SearchOptions:
     if blocked := given.get("blocked_domains"):
         options["blocked_domains"] = blocked
     return options
-
-
-_VOICE_WORDS = {
-    Voice.FIRST_HAND: "the people speak",
-    Voice.REPORTED: "reports what they say or do",
-    Voice.UNKNOWN: "not clear who speaks",
-    Voice.NONE: "nobody concerned speaks",
-    Voice.OFF_TOPIC: "off topic",
-}
-
-
-def _answer_text(
-    result: SearchResult, fresh: Sequence[Mapping[str, Any]], voices: Sequence[Voice] = ()
-) -> str:
-    """What the agent reads about one search: what is new, what did not answer, what to do next."""
-    lines = [f"{len(result.hits)} pages, {len(fresh)} new."]
-    if len(fresh) > HITS_SHOWN_PER_SEARCH:
-        lines[0] += f" The first {HITS_SHOWN_PER_SEARCH} are shown; all of them are kept."
-    if result.failed:
-        lines.append(
-            f"These sources did not answer: {', '.join(result.failed)}. That does not mean that "
-            "they have nothing on the topic."
-        )
-    if not result.hits:
-        lines.append("Try other words, or another kind of document.")
-    elif not fresh:
-        lines.append("You have seen all of them. Try another angle or another kind of document.")
-    elif voices and not HEARD.intersection(voices):
-        lines.append(
-            "None of them lets the people speak. Try the words that they would use, another kind "
-            "of document, or a neighboring group or field."
-        )
-    marks = [f" | {_VOICE_WORDS[voice]}" for voice in voices] or [""] * len(fresh)
-    shown = list(zip(fresh, marks, strict=True))[:HITS_SHOWN_PER_SEARCH]
-    for index, (hit, mark) in enumerate(shown, start=1):
-        text = " ".join(str(hit["text"]).split())[:SNIPPET_LENGTH]
-        lines.append(
-            f"[{index}] {hit['title']} | {hit['publisher']} | {hit['url']}{mark}\n    {text}"
-        )
-    return "\n".join(lines)
 
 
 def note_of(note: str | None, query: str) -> dict[str, str]:
@@ -238,34 +176,42 @@ class _Found:
         return [page for page, _ in best_first(list(self.pages.values()), voices)]
 
 
+@dataclass(frozen=True)
+class SearchSetup:
+    """What stands behind the tool while the agent searches."""
+
+    # Runs one search.
+    search: Search
+    limits: AgentSettings
+    # Gets the note of each search.
+    on_search: Callable[[dict[str, str]], None] | None = None
+    # Says who speaks in the new pages.
+    grade: Grade | None = None
+
+
 def run_search_loop(
-    chat: Chat,
-    search: Search,
-    messages: list[BaseMessage],
-    on_search: Callable[[dict[str, str]], None] | None = None,
-    grade: Grade | None = None,
+    chat: Chat, setup: SearchSetup, messages: list[BaseMessage]
 ) -> list[dict[str, Any]]:
     """Let the agent search until it stops, and return every distinct page it found, those in which
     the people of the study speak first.
 
-    `chat` asks the model (bound to `SearchWeb`) for its next message, `search` runs one search and
-    `grade` says who speaks in the new pages. A call that breaks the schema is answered with the
-    error so that the agent can correct it. The loop ends when the agent calls no tool, after
-    `MAX_ROUNDS` rounds or `MAX_SEARCHES` searches.
+    `chat` asks the model (bound to `SearchWeb`) for its next message. A call that breaks the
+    schema is answered with the error so that the agent can correct it. The loop ends when the
+    agent calls no tool, or after the most rounds or searches that the limits allow.
     """
     found = _Found()
     searches = 0
-    for _round in range(MAX_ROUNDS):
+    for _round in range(setup.limits.corpus_search_max_rounds):
         reply = chat(messages)
         calls = [call for call in reply.tool_calls if call["name"] == "SearchWeb"]  # noqa: PLR2004 - older than the rule
         if not calls:
             break
         messages.append(reply)
         for call in calls:
-            if searches >= MAX_SEARCHES:
+            if searches >= setup.limits.corpus_search_max_searches:
                 text = "No more searches: collect what you have and answer."
             else:
-                text, searched = _answer_call(call, search, found, on_search, grade)
+                text, searched = _answer_call(call, setup, found)
                 searches += searched
             messages.append(ToolMessage(content=text, tool_call_id=call["id"]))
         for call in reply.tool_calls:
@@ -273,17 +219,15 @@ def run_search_loop(
                 messages.append(  # noqa: PERF401 - older than the rule
                     ToolMessage(content="Unknown tool. Use SearchWeb.", tool_call_id=call["id"])
                 )
-        if searches >= MAX_SEARCHES:
+        if searches >= setup.limits.corpus_search_max_searches:
             break
     return found.best_first()
 
 
 def _answer_call(
     call: Mapping[str, Any],
-    search: Search,
+    setup: SearchSetup,
     found: _Found,
-    on_search: Callable[[dict[str, str]], None] | None,
-    grade: Grade | None,
 ) -> tuple[str, bool]:
     """Run one call of the tool; the text for the agent, and whether a search was made."""
     try:
@@ -291,10 +235,10 @@ def _answer_call(
     except ValidationError as exc:
         return f"The call was refused: {exc.errors()[0]['msg']}. Correct it and call again.", False
     query = str(parsed.query)  # type: ignore[attr-defined]
-    if on_search is not None:
-        on_search(note_of(parsed.note, query))  # type: ignore[attr-defined]
+    if setup.on_search is not None:
+        setup.on_search(note_of(parsed.note, query))  # type: ignore[attr-defined]
     options = _options_of(parsed)
-    result = search([query], options) if options else search([query])
+    result = setup.search([query], options) if options else setup.search([query])
     fresh: list[dict[str, Any]] = []
     for hit in result.hits:
         if hit["url"] not in found.pages:
@@ -303,11 +247,12 @@ def _answer_call(
                 marked["searched_as"] = kind
             found.pages[hit["url"]] = marked
             fresh.append(marked)
-    if grade is None:
-        return _answer_text(result, fresh), True
-    graded = best_first(fresh, grade(query, fresh))
+    if setup.grade is None:
+        return report_of(result, fresh, setup.limits), True
+    graded = best_first(fresh, setup.grade(query, fresh))
     found.voices.update({page["url"]: voice for page, voice in graded})
-    return _answer_text(result, [page for page, _ in graded], [voice for _, voice in graded]), True
+    pages, voices = [page for page, _ in graded], [voice for _, voice in graded]
+    return report_of(result, pages, setup.limits, voices), True
 
 
 def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:

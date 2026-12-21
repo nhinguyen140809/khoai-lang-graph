@@ -138,6 +138,28 @@ runs:
   # One search, or one read of a document.
   tool_timeout: 1m  # TOOL_TIMEOUT
 
+# How far the agents of a run go on their own, and how much they read and write.
+agents:
+  # The search for documents.
+  corpus_search:
+    # In one round the agent may ask for more than one search; the search ends at either limit.
+    max_rounds: 6  # CORPUS_SEARCH_MAX_ROUNDS
+    max_searches: 10  # CORPUS_SEARCH_MAX_SEARCHES
+    # What the agent is shown of one search; every page is kept.
+    max_shown_pages: 8  # CORPUS_SEARCH_MAX_SHOWN_PAGES
+    max_snippet_chars: 300  # CORPUS_SEARCH_MAX_SNIPPET_CHARS
+  # A model says who speaks in each page that was found.
+  page_grading:
+    max_page_chars: 800  # PAGE_GRADING_MAX_PAGE_CHARS
+    # A shorter quote does not prove that somebody speaks.
+    min_quote_words: 4  # PAGE_GRADING_MIN_QUOTE_WORDS
+  persona:
+    # What it knows from the research: one line for each observation of its group.
+    max_knowledge_lines: 12  # PERSONA_MAX_KNOWLEDGE_LINES
+    max_knowledge_chars: 4000  # PERSONA_MAX_KNOWLEDGE_CHARS
+    # A longer answer of an interview is cut at the end of a sentence.
+    max_answer_chars: 600  # PERSONA_MAX_ANSWER_CHARS
+
 # The worker process, read when RUN_EXECUTION is `worker`. A job is a run to walk or a message for
 # the assistant to answer.
 worker:

@@ -43,3 +43,16 @@ def shorten(text: str, max_chars: int) -> str:
     if space > max_chars // 2:
         cut = cut[:space]
     return cut.rstrip(" ,;:-.") + ELLIPSIS
+
+
+def shorten_to_sentence(text: str, max_chars: int) -> str:
+    """The text, cut at the end of the last sentence that fits when it is longer than `max_chars`;
+    a text of one long sentence is cut at a word."""
+    text = text.strip()
+    if len(text) <= max_chars:
+        return text
+    head = text[:max_chars]
+    end = max(head.rfind(mark) for mark in (". ", "? ", "! "))
+    if end > max_chars // 2:
+        return head[: end + 1]
+    return head[: head.rfind(" ")].rstrip(",;:") + ELLIPSIS

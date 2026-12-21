@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import pytest
+
 from khoailanggraph.shared.text import (
     collapse_whitespace,
     find_words,
     shorten,
+    shorten_to_sentence,
     tidy_lines,
     truncate,
 )
@@ -48,3 +51,16 @@ def test_a_shortened_text_ends_after_a_whole_word_and_stays_within_the_limit() -
 
 def test_one_very_long_word_is_cut_inside_the_word() -> None:
     assert shorten("a" * 50, 10) == "aaaaaaa..."
+
+
+@pytest.mark.parametrize(
+    ("text", "short"),
+    [
+        ("It fits.", "It fits."),
+        ("I book a room. Then I wait for hours.", "I book a room."),
+        ("Yes. I wait for hours in the hall", "Yes. I wait for..."),
+    ],
+    ids=["short enough", "a sentence fits", "only a very short sentence fits"],
+)
+def test_a_long_text_is_cut_after_a_sentence_or_a_word(text: str, short: str) -> None:
+    assert shorten_to_sentence(text, 20) == short

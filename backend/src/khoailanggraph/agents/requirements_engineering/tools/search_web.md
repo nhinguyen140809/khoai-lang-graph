@@ -14,4 +14,4 @@ How to search well:
 - Cover every stakeholder type of the plan, with at least one query for each.
 - Each page says who speaks in it. The label helps to choose the next search, and it can be wrong: the text decides.
 - Read what came back before the next query. If the results are thin, off topic or only written by organizations, change the angle (the words that those people would use, another kind, another place) instead of repeating the same query. If a source did not answer, search for the same idea as another kind.
-- Stop when the plan is covered by documents of several kinds. You have at most six rounds.
+- Stop when the plan is covered by documents of several kinds. You have at most {{ max_rounds }} rounds.

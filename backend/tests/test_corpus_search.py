@@ -7,17 +7,18 @@ from typing import TYPE_CHECKING, Any
 from langchain_core.messages import AIMessage
 from pydantic import ValidationError
 
-from khoailanggraph.agents.requirements_engineering import corpus_search
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.corpus_search import (
     SEARCH_TOOL,
-    SEARCH_TOOL_DESCRIPTION,
+    SearchSetup,
     SearchWeb,
     note_of,
     run_search_loop,
+    search_tool,
 )
 from khoailanggraph.shared.search.contract import SearchResult
 from khoailanggraph.tools.document_kinds import KINDS
+from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
 if TYPE_CHECKING:
@@ -49,7 +50,7 @@ class Script:
 
 
 def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
-    schema = SearchWeb.model_json_schema()
+    schema = search_tool(AGENT_LIMITS).model_json_schema()
 
     assert "Search for voices, not for rules" in schema["description"]
     assert set(schema["properties"]) == {
@@ -101,7 +102,7 @@ def test_the_agent_searches_until_it_calls_no_tool_and_every_page_counts_once() 
     )
     told: list[dict[str, str]] = []
 
-    pages = run_search_loop(chat, search, [], on_search=told.append)
+    pages = run_search_loop(chat, SearchSetup(search, AGENT_LIMITS, on_search=told.append), [])
 
     assert [page["url"] for page in pages] == ["https://a.test/1"]
     assert told == [
@@ -135,7 +136,7 @@ def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
     )
     search = FakeScriptedSearch([PAGE])
 
-    pages = run_search_loop(chat, search.search, [])
+    pages = run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS), [])
 
     assert search.asked == [
         (["room booking"], {"route": "forum_thread", "preferred_domains": ["quora.com"]})
@@ -147,7 +148,7 @@ def _told(search: FakeScriptedSearch) -> str:
     """What the agent reads after one search."""
     messages: list[Any] = []
     chat = Script(AIMessage(content="", tool_calls=[_call("1", query="rooms")]), AIMessage(""))
-    run_search_loop(chat, search.search, messages)
+    run_search_loop(chat, SearchSetup(search.search, AGENT_LIMITS), messages)
     return str(messages[-1].content)
 
 
@@ -178,11 +179,11 @@ def test_the_agent_gets_the_error_of_a_bad_call_and_the_loop_is_bounded() -> Non
     chat = Script(
         *[
             AIMessage(content="", tool_calls=[_call(str(index), query="x")])
-            for index in range(corpus_search.MAX_ROUNDS)
+            for index in range(AGENT_LIMITS.corpus_search_max_rounds)
         ]
     )
 
-    assert run_search_loop(chat, search, []) == []
+    assert run_search_loop(chat, SearchSetup(search, AGENT_LIMITS), []) == []
     assert chat.replies == []
 
 
@@ -194,6 +195,10 @@ def test_the_search_note_names_a_tool_that_the_definition_lists() -> None:
     assert SEARCH_TOOL in workflow_definition.tools()
 
 
-def test_the_description_of_the_tool_is_read_from_its_file() -> None:
-    assert SEARCH_TOOL_DESCRIPTION.startswith("Search the web, academic papers")
-    assert SEARCH_TOOL_DESCRIPTION.endswith("You have at most six rounds.")
+def test_the_description_of_the_tool_says_the_limit_of_the_config() -> None:
+    limits = AGENT_LIMITS.model_copy(update={"corpus_search_max_rounds": 4})
+
+    description = search_tool(limits).__doc__ or ""
+
+    assert description.startswith("Search the web, academic papers")
+    assert description.endswith("You have at most 4 rounds.")

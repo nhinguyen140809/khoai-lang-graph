@@ -30,7 +30,6 @@ from pathlib import Path
 from statistics import mean
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.agents.requirements_engineering.corpus_search import HITS_SHOWN_PER_SEARCH
 from khoailanggraph.agents.requirements_engineering.page_grading import (
     HEARD,
     PageLabels,
@@ -101,8 +100,10 @@ def grade(answers: list[Answer]) -> list[Answer]:
         [PageLabels], **options_without_reasoning(resolve_model_id("corpus_builder"))
     )
 
+    limits = get_settings().agents
+
     def graded(answer: Answer) -> Answer:
-        voices = voices_of(model.invoke, answer["idea"], answer["query"], answer["hits"])
+        voices = voices_of(model.invoke, answer["idea"], answer["query"], answer["hits"], limits)
         return {**answer, "voices": voices}
 
     with ThreadPoolExecutor(MODEL_WORKERS) as pool:
@@ -111,9 +112,10 @@ def grade(answers: list[Answer]) -> list[Answer]:
 
 def voices_shown(answer: Answer) -> tuple[float, float]:
     """The part of the shown hits with a voice, before and after the labels order them."""
+    shown = get_settings().agents.corpus_search_max_shown_pages
     ordered = [voice for _, voice in best_first(answer["hits"], answer["voices"])]
     before, after = (
-        mean(voice in HEARD for voice in voices[:HITS_SHOWN_PER_SEARCH]) if voices else 0.0
+        mean(voice in HEARD for voice in voices[:shown]) if voices else 0.0
         for voices in (answer["voices"], ordered)
     )
     return before, after
@@ -139,7 +141,7 @@ def is_specialist(hit: SearchHit) -> bool:
 
 
 def measures(answer: Answer) -> tuple[float, float, float]:
-    shown = answer["hits"][:HITS_SHOWN_PER_SEARCH]
+    shown = answer["hits"][: get_settings().agents.corpus_search_max_shown_pages]
     if not shown:
         return 0.0, 0.0, 0.0
     return (

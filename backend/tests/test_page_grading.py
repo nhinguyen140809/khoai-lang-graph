@@ -7,8 +7,12 @@ from typing import TYPE_CHECKING
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
-from khoailanggraph.agents.requirements_engineering.corpus_search import run_search_loop
+from khoailanggraph.agents.requirements_engineering.corpus_search import (
+    SearchSetup,
+    run_search_loop,
+)
 from khoailanggraph.agents.requirements_engineering.page_grading import Voice, voices_of
+from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 
 if TYPE_CHECKING:
@@ -26,7 +30,7 @@ def _labels(*labels: dict[str, object]) -> AIMessage:
 
 
 def _voice(reply: AIMessage) -> Voice:
-    return voices_of(lambda _: reply, "An app.", "rooms", [POST])[0]
+    return voices_of(lambda _: reply, "An app.", "rooms", [POST], AGENT_LIMITS)[0]
 
 
 @pytest.mark.parametrize(
@@ -69,7 +73,7 @@ def test_no_page_asks_no_model() -> None:
     def chat(_: list[BaseMessage]) -> AIMessage:
         raise AssertionError
 
-    assert voices_of(chat, "An app.", "rooms", []) == []
+    assert voices_of(chat, "An app.", "rooms", [], AGENT_LIMITS) == []
 
 
 def _searched(voices: Mapping[str, Voice]) -> tuple[list[str], str]:
@@ -82,7 +86,11 @@ def _searched(voices: Mapping[str, Voice]) -> tuple[list[str], str]:
         return [voices[str(page["url"])] for page in pages]
 
     search = FakeScriptedSearch([hit(url) for url in voices])
-    pages = run_search_loop(lambda _: replies.pop(0), search.search, messages, grade=grade)
+    pages = run_search_loop(
+        lambda _: replies.pop(0),
+        SearchSetup(search.search, AGENT_LIMITS, grade=grade),
+        messages,
+    )
     told = next(message for message in messages if isinstance(message, ToolMessage))
     return [page["url"] for page in pages], str(told.content)
 

@@ -24,14 +24,12 @@ from khoailanggraph.shared.prompt_files import fill, load_text
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.settings import AgentSettings
+
 logger = structlog.get_logger(__name__)
 
 # Asks a model with a tool for its next message.
 Chat = Callable[[list[BaseMessage]], AIMessage]
-
-# How much of a page the model reads, and the fewest words that count as a quote of it.
-PAGE_TEXT_LENGTH = 800
-MIN_QUOTE_WORDS = 4
 
 
 class Voice(StrEnum):
@@ -93,12 +91,14 @@ def voices_of(
     idea: str,
     query: str,
     pages: Sequence[Mapping[str, object]],
+    limits: AgentSettings,
 ) -> list[Voice]:
     """Who speaks in each of the pages, in their order. `chat` asks the model (bound to
     `PageLabels`). An answer that cannot be read leaves every page unknown."""
     if not pages:
         return []
-    texts = [f"{page['title']} {str(page['text'])[:PAGE_TEXT_LENGTH]}" for page in pages]
+    length = limits.page_grading_max_page_chars
+    texts = [f"{page['title']} {str(page['text'])[:length]}" for page in pages]
     lines = [
         json.dumps(
             {"number": number, "publisher": page["publisher"], "text": text}, ensure_ascii=False
@@ -107,7 +107,8 @@ def voices_of(
     ]
     brief = fill(PAGES, {"idea": idea, "query": query, "pages": "\n".join(lines)})
     labels = _labels_in(chat([SystemMessage(content=GRADING_TASK), HumanMessage(content=brief)]))
-    return [_proven(labels.get(number), text) for number, text in enumerate(texts, start=1)]
+    fewest = limits.page_grading_min_quote_words
+    return [_proven(labels.get(number), text, fewest) for number, text in enumerate(texts, start=1)]
 
 
 def best_first[PageT](pages: Sequence[PageT], voices: Sequence[Voice]) -> list[tuple[PageT, Voice]]:
@@ -124,14 +125,14 @@ def _labels_in(reply: AIMessage) -> dict[int, PageLabel]:
     return {}
 
 
-def _proven(label: PageLabel | None, text: str) -> Voice:
+def _proven(label: PageLabel | None, text: str, min_quote_words: int) -> Voice:
     """The voice of a label, or unknown when it needs a quote that the text does not have."""
     if label is None:
         return Voice.UNKNOWN
     if not label.on_topic:
         return Voice.OFF_TOPIC
     quote = _words(label.quote)
-    proven = len(quote.split()) >= MIN_QUOTE_WORDS and f" {quote} " in f" {_words(text)} "
+    proven = len(quote.split()) >= min_quote_words and f" {quote} " in f" {_words(text)} "
     return label.voice if proven or label.voice not in HEARD else Voice.UNKNOWN
 
 

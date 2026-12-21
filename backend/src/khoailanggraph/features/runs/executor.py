@@ -597,6 +597,7 @@ class RunWalker:
         return max(self.limits.max_steps * SUPERSTEPS_PER_STEP, MIN_RECURSION_LIMIT)
 
     def _run_context(self) -> RunContext:
+        settings = self.settings
         return RunContext(
             run_id=str(self.run.id),
             artifact_sink=self.sink,
@@ -607,13 +608,12 @@ class RunWalker:
             models=self.limits.models,
             pending_messages=self.pending_for_router,
             message_history=self._message_history(),
-            max_interview_messages=self.settings.runs.history_max_interview_messages,
-            decisions=self.settings.decisions,
+            max_interview_messages=settings.runs.history_max_interview_messages,
+            decisions=settings.decisions,
+            limits=settings.agents,
             research_search=self.tool(
                 "research_search",
-                service.make_document_search(
-                    self.settings.research, self.settings.runs.tool_timeout
-                ).search,
+                service.make_document_search(settings.research, settings.runs.tool_timeout).search,
                 lambda queries, options=None: {
                     "queries": list(queries),
                     **({"options": dict(options)} if options else {}),
