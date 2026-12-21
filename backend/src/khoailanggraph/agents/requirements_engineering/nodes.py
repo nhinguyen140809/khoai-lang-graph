@@ -1693,19 +1693,25 @@ _AR_OR_RAW = frozenset({"raw_requirement", "latent_need"})
 
 def _normalize_analyst_links(analysis: AnalystOutput, known: Known) -> None:
     """Drop link refs whose target kind the trace law doesn't allow for
-    that field — a model citing a latent_need in concerns is over-citing.
+    that field.
     AR derived_from is normalized SEPARATELY after RAW items are in `known`."""
     for latent in analysis.latent_needs:
         latent.involves = _keep_valid(latent.involves, known, _PERSONA)
     for ar in analysis.analyzed_requirements:
         ar.involves = _keep_valid(ar.involves, known, _PERSONA)
+    for conflict in analysis.conflicts:
+        conflict.involves = _keep_valid(conflict.involves, known, _PERSONA)
+
+
+def _keep_valid_concerns(analysis: AnalystOutput, known: Known) -> None:
+    """Drop what an assumption, an ambiguity or a conflict is about when it is no requirement. The
+    requirements of the same answer are written, and so known, before."""
     for assumption in analysis.assumptions:
         assumption.concerns = _keep_valid(assumption.concerns, known, _REQ_LEVEL)
     for ambiguity in analysis.ambiguity_issues:
         ambiguity.concerns = _keep_valid(ambiguity.concerns, known, _REQ_LEVEL)
     for conflict in analysis.conflicts:
         conflict.concerns = _keep_valid(conflict.concerns, known, _REQ_LEVEL)
-        conflict.involves = _keep_valid(conflict.involves, known, _PERSONA)
 
 
 def _keep_valid[RefT: str | ItemLink](
@@ -1865,6 +1871,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         _link_each(sink, item["item_id"], "derived_from", known, analyzed_draft.derived_from)
         _link_each(sink, item["item_id"], "involves", known, analyzed_draft.involves)
+
+    _keep_valid_concerns(analysis, known)
 
     for assumption in analysis.assumptions:
         item = write(

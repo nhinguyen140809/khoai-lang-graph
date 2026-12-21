@@ -557,6 +557,13 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
     assert sink.links[-1]["quote"] is None
 
 
+def test_an_issue_is_linked_to_the_requirement_that_the_same_answer_adds() -> None:
+    links = [link for link in finished_run().links if link["link_type"] == "concerns"]
+
+    sources = {str(link["source_key"]).split("-", maxsplit=1)[0] for link in links}
+    assert sources == {"ASM", "AMB", "CONF"}
+
+
 def test_a_link_to_an_unknown_key_is_left_out() -> None:
     sink = finished_run()
     raw = next(entry for entry in sink.items if entry["kind"] == "raw_requirement")
