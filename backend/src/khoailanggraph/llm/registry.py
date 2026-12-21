@@ -12,14 +12,19 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
+
+from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 if TYPE_CHECKING:
     from pathlib import Path
 
     from khoailanggraph.settings import LlmSettings
 
+
+# Used when the models file does not state it: low enough for most texts in Vietnamese.
+DEFAULT_CHARS_PER_TOKEN = 2.5
 
 Capability = Literal["tool_calling", "structured_output", "streaming", "vision"]
 
@@ -68,6 +73,8 @@ class ModelProfile(ModelFacts):
     # The options of a call that make the model answer without its reasoning. Empty when it has none
     # or cannot leave it out.
     without_reasoning: dict[str, str] = Field(default_factory=dict)
+    # The average length of a token of the model; left out, the default of the file counts.
+    chars_per_token: PositiveFloat | None = None
 
     @model_validator(mode="after")
     def _endpoint_names_its_key(self) -> ModelProfile:
@@ -100,6 +107,7 @@ class ModelRegistry(BaseModel):
     default_model: str
     default_temperature: float = 0.2
     max_retries: int = 2
+    chars_per_token: PositiveFloat = DEFAULT_CHARS_PER_TOKEN
     roles: dict[str, str] = Field(default_factory=dict)
     allowlist: list[ModelProfile] = Field(default_factory=list)
 
@@ -129,6 +137,12 @@ class ModelRegistry(BaseModel):
     def model_for_role(self, role: str) -> str:
         """The `provider:model` of a role; an unlisted role uses the default."""
         return self.roles.get(role, self.default_model)
+
+    def token_estimator(self, model_id: str) -> TokenEstimator:
+        """Estimates the tokens of a text for a model."""
+        profile = self.profile(model_id)
+        own = None if profile is None else profile.chars_per_token
+        return TokenEstimator(own or self.chars_per_token)
 
 
 def _profile_of(entry: dict[str, object], prices_file: Path) -> ModelProfile:
@@ -166,6 +180,7 @@ def _parsed(path: Path, prices: Path) -> ModelRegistry:
         default_model=str(default_model),
         default_temperature=float(defaults.get("temperature", 0.2)),
         max_retries=int(defaults.get("max_retries", 2)),
+        chars_per_token=float(defaults.get("chars_per_token", DEFAULT_CHARS_PER_TOKEN)),
         roles={str(key): str(value) for key, value in (raw.get("roles") or {}).items()},
         allowlist=allowlist,
     )

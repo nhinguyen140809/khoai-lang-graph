@@ -135,18 +135,6 @@ Read the pending messages together with the current artifacts and pick the node 
 ===== human =====
 ## Context
 
-<messages>
-1. I want to build an online platform for university students to find mentors.
-</messages>
-
-<missing_keys>
-(none)
-</missing_keys>
-
-<history>
-(none)
-</history>
-
 <project>
 - topics of the plan: none
 - kinds of stakeholders of the plan: none
@@ -166,6 +154,18 @@ Read the pending messages together with the current artifacts and pick the node 
 <backlog>
 (none yet)
 </backlog>
+
+<history>
+(none)
+</history>
+
+<messages>
+1. I want to build an online platform for university students to find mentors.
+</messages>
+
+<missing_keys>
+(none)
+</missing_keys>
 
 ## Task
 

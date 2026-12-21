@@ -169,7 +169,7 @@ Thiết kế chi tiết ở [context design](04-context-design.md).
 |---|---|---|---|
 | 4.1 task brief | Bảng `directives` thêm `source`, `consumed_by_step_id`; mọi nơi tạo chỉ thị ghi `Directive`; `TaskBriefBuilder`; thay `_directive_for`, `_decisions_of`, `validation_directive` | Có (#136) | Test review có feedback rồi message; task `rework` của eval không giảm |
 | 4.2 bỏ bản sao item trong state | Bỏ danh sách tham chiếu item khỏi state (`personas`, các list `ItemRef`); đọc qua `ArtifactSink` khi node chạy | Có (#139) | Test thêm và xóa persona trong lúc review |
-| 4.3 ContextBuilder | `shared/agents/context.py`: `ContextBuilder`, `Section`, `ContextRecord`; test ngân sách và overflow | Không | Test unit |
+| 4.3 ContextBuilder | `shared/agents/context.py`: `ContextBuilder`, `Section`, `SectionRecord`; test ngân sách và overflow | Không | Test unit. Đã làm ([context design](04-context-design.md) mục 2); chưa role nào dùng |
 | 4.4 công thức context | Công thức context cho từng role ở chế độ `single`; node gọi `ContextBuilder` thay cho tự ghép `prompt_values`; span `context` | Không (ngân sách đặt đủ lớn để không cắt) | Snapshot test: messages giống hệt trước khi đổi |
 | 4.5 ngân sách context | Đặt ngân sách theo [context design](04-context-design.md) mục 6 | Có khi project lớn | `dev`: không giảm metric; trace ghi chỗ bị cắt |
 | 4.6 memory | `shared/agents/memory.py`: đuôi theo token, tóm tắt tăng dần, dựng lại từ nguồn; bảng `memory_summaries` (`13-agent-memory.md`) | Không | Test unit của [agent memory](13-agent-memory.md) mục 9 |

@@ -195,6 +195,26 @@ stop when: Persona starts repeating earlier points
 stop when: No new information in the last two turns
 </plan>
 
+<max_turns>
+6
+</max_turns>
+
+<directive>
+
+</directive>
+
+<open_assumptions>
+
+</open_assumptions>
+
+<persona>
+{"key": "PER-001", "name": "Minh — 3rd-year CS student", "stakeholder_type": "Student", "evaluative_dimension": "simplicity and speed of booking", "grounded_in": ["OBS-001", "OBS-002"], "background": "A busy undergraduate who wants career guidance and internship preparation, prefers quick asynchronous steps.", "expertise": "Basic programming, no industry experience", "goals": ["Find a mentor working in my target career field", "Get honest advice on skills and internships", "Book short chats without long back-and-forth"], "interests": ["Internships", "Career paths", "Portfolio projects"], "constraints": ["Full course load", "Mostly uses phone", "Limited free time"], "priorities": ["Simple, fast interface", "Relevant matches", "Private conversations"], "concerns": ["Choice paralysis with too many mentors", "Privacy of my questions and career worries", "Mentors who never reply"], "behavioral_tendencies": "Direct, concise answers; grows impatient with long forms.", "evidence": [{"observation": "OBS-001", "source": "SRC-001", "quote": "61% said they would stop using a tool that needs more than a few taps to book a chat."}, {"observation": "OBS-002", "source": "SRC-001", "quote": "\"I don't want my career questions visible to everyone,\" wrote one third-year respondent."}], "interview_status": "not_started", "occupation": "Third-year computer science student", "age_range": "20-22", "typical_day": "Lectures from 8:00 to 15:00, a part-time shift in the library, and evenings on assignments. He looks for advice on his phone in the gaps.", "current_workarounds": ["Messages engineers he finds on LinkedIn", "Asks seniors in his student club"], "vocabulary": ["quick chat", "intro", "reply", "internship"], "scores": [{"aspect": "domain_expertise", "score": 2, "rationale": "He has no industry experience, which the observations describe.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 3, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 5, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 4, "rationale": "Students report that finding a mentor takes weeks.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 1, "rationale": "Students do not choose the platform.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "booking_urgency", "score": 4, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Booking urgency", "group": "Characteristics for this project"}, {"aspect": "privacy_sensitivity", "score": 4, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Privacy sensitivity", "group": "Characteristics for this project"}], "face": {"style": "plain", "palette": "medium-black-brown", "parts": {"eyes": "round-open", "eyebrows": "thick-flat", "mouth": "closed-grin", "nose": "tiny-dash", "head": "round", "glasses": "rectangular", "beard": null, "earrings": null, "freckles": null, "hairAccessories": null}, "colors": {}}}
+</persona>
+
+<transcript>
+(none yet; this is the opening turn)
+</transcript>
+
 <coverage>
 - [ ] how the person looked for a mentor or advice the last time
 - [ ] how long it took and how many people answered
@@ -208,33 +228,13 @@ stop when: No new information in the last two turns
 - [ ] which figures are reported, how often and to whom
 </coverage>
 
-<persona>
-{"key": "PER-001", "name": "Minh — 3rd-year CS student", "stakeholder_type": "Student", "evaluative_dimension": "simplicity and speed of booking", "grounded_in": ["OBS-001", "OBS-002"], "background": "A busy undergraduate who wants career guidance and internship preparation, prefers quick asynchronous steps.", "expertise": "Basic programming, no industry experience", "goals": ["Find a mentor working in my target career field", "Get honest advice on skills and internships", "Book short chats without long back-and-forth"], "interests": ["Internships", "Career paths", "Portfolio projects"], "constraints": ["Full course load", "Mostly uses phone", "Limited free time"], "priorities": ["Simple, fast interface", "Relevant matches", "Private conversations"], "concerns": ["Choice paralysis with too many mentors", "Privacy of my questions and career worries", "Mentors who never reply"], "behavioral_tendencies": "Direct, concise answers; grows impatient with long forms.", "evidence": [{"observation": "OBS-001", "source": "SRC-001", "quote": "61% said they would stop using a tool that needs more than a few taps to book a chat."}, {"observation": "OBS-002", "source": "SRC-001", "quote": "\"I don't want my career questions visible to everyone,\" wrote one third-year respondent."}], "interview_status": "not_started", "occupation": "Third-year computer science student", "age_range": "20-22", "typical_day": "Lectures from 8:00 to 15:00, a part-time shift in the library, and evenings on assignments. He looks for advice on his phone in the gaps.", "current_workarounds": ["Messages engineers he finds on LinkedIn", "Asks seniors in his student club"], "vocabulary": ["quick chat", "intro", "reply", "internship"], "scores": [{"aspect": "domain_expertise", "score": 2, "rationale": "He has no industry experience, which the observations describe.", "title": "Knowledge of the subject", "group": "Standard characteristics"}, {"aspect": "usage_frequency", "score": 3, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Frequency of use", "group": "Standard characteristics"}, {"aspect": "tech_comfort", "score": 5, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Comfort with technology", "group": "Standard characteristics"}, {"aspect": "pain_severity", "score": 4, "rationale": "Students report that finding a mentor takes weeks.", "title": "Severity of the problem", "group": "Standard characteristics"}, {"aspect": "decision_influence", "score": 1, "rationale": "Students do not choose the platform.", "title": "Influence on decisions", "group": "Standard characteristics"}, {"aspect": "booking_urgency", "score": 4, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Booking urgency", "group": "Characteristics for this project"}, {"aspect": "privacy_sensitivity", "score": 4, "rationale": "The observations are silent, so this is the typical value of the group.", "title": "Privacy sensitivity", "group": "Characteristics for this project"}], "face": {"style": "plain", "palette": "medium-black-brown", "parts": {"eyes": "round-open", "eyebrows": "thick-flat", "mouth": "closed-grin", "nose": "tiny-dash", "head": "round", "glasses": "rectangular", "beard": null, "earrings": null, "freckles": null, "hairAccessories": null}, "colors": {}}}
-</persona>
-
-<transcript>
-(none yet; this is the opening turn)
-</transcript>
-
 <turn>
 1
 </turn>
 
-<max_turns>
-6
-</max_turns>
-
 <limit_reached>
 no
 </limit_reached>
-
-<directive>
-
-</directive>
-
-<open_assumptions>
-
-</open_assumptions>
 
 ## Task
 

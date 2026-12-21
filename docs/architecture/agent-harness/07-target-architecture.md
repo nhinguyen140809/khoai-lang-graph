@@ -323,7 +323,7 @@ Mục này bổ sung cho bảng class ở [target design](../target-design.md) m
 | `AgentLoop` | Chạy vòng gọi model và gọi tool cho tới khi model gọi tool kết thúc hoặc loop chạm giới hạn; trả lỗi của tool và lỗi parse cho model; mở span `agent` |
 | `LoopLimits` | Chứa `max_turns` và `max_tool_calls`; kiểm tra yêu cầu hủy qua callback do bên gọi truyền vào |
 | `Tool`, `ToolResult`, `ToolRegistry` | Khai báo tool, kiểm tra tham số, chạy handler, đổi exception thành tool result có lỗi, đếm `max_calls`, mở span `tool` |
-| `ContextBuilder`, `Section`, `ContextRecord` | Dựng messages theo độ ổn định, ngân sách và cách xử lý khi vượt ngân sách; đánh dấu vị trí cache |
+| `ContextBuilder`, `Section`, `SectionRecord` | Dựng messages theo độ ổn định, ngân sách và cách xử lý khi vượt ngân sách; đánh dấu vị trí cache |
 | `ModelClient` | Interface để gọi model mà loop cần; Model access implement |
 | `configure_tracing` | Cấu hình SDK của OTel một lần khi process khởi động |
 | `span`, `open_span`, `open_model_call`, `tool_call` | Mở span; đặt tên theo chuẩn `gen_ai.*`; cắt payload |
@@ -525,7 +525,7 @@ Bảng này bổ sung cho bảng pattern ở [target design](../target-design.md
 | Idempotent Receiver | Node bị chạy lại khi process dừng sau commit nhưng trước checkpoint; tài liệu [interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts) của LangGraph yêu cầu việc có tác dụng phụ trước `interrupt()` là idempotent | Commit của bước | `StepExecution` tìm khóa (`run_id`, `step_seq`) trước khi chạy | Mục 6.1 |
 | Template Method | Mọi bước đi qua cùng trình tự: kiểm tra khóa, dựng context, chạy role, kiểm tra domain, commit; chỉ phần chạy role khác nhau | Thực thi bước | `StepExecution.run` gọi `AgentRole.execute` | Mục 11 |
 | Strategy | Hai kiểu chạy của role | Role | `ModelRole` (single), `LoopRole` (loop), chọn theo `execution.mode` của definition | Mục 12.1, `14-role-spec-as-data.md` |
-| Strategy | Xử lý khi một section vượt ngân sách | Dựng context | `Overflow`: `FailOverflow`, `TruncateWithNotice`, `IndexOnly` | `04-context-design.md` mục 2 |
+| Strategy | Xử lý khi một section vượt ngân sách | Dựng context | `Overflow`: `RefuseOverflow`, `LatestOverflow`, `IndexOverflow` | `04-context-design.md` mục 2 |
 | Strategy | Phạm vi đọc ký ức theo role | Dựng ký ức | `MemoryScope`: `OwnScope`, `InputsScope`, `RunScope` | `13-agent-memory.md` mục 5 |
 | Builder | Context có nhiều phần, thứ tự và ngân sách khác nhau, ghép từng bước rồi mới ra messages | Dựng request | `ContextBuilder`, `TaskBriefBuilder` | `04-context-design.md` mục 2, 3 |
 | Registry | Definition gọi tên nguồn, tool, overflow, phạm vi; code phải tìm ra cài đặt theo tên và báo lỗi khi tên lạ | Catalog của role spec | `ToolRegistry`, `SourceRegistry`, `OverflowRegistry`, `MemoryScopeRegistry` | `14-role-spec-as-data.md` mục 5 |
