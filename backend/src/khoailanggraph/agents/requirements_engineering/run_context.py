@@ -12,13 +12,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from khoailanggraph.agents.requirements_engineering.corpus_search import Search
     from khoailanggraph.agents.requirements_engineering.ports import (
         ArtifactSink,
         DirectiveSink,
         LlmGate,
     )
     from khoailanggraph.settings import DecisionSettings
-    from khoailanggraph.tools.research import ResearchSearch
 
 # The uploaded documents of a project, by the id of the project, as pages of the corpus.
 type ProjectDocuments = Callable[[str], Sequence[Mapping[str, str]]]
@@ -33,7 +33,7 @@ class RunContext:
     artifact_sink: ArtifactSink
     # How many of the last messages of an interview a model reads.
     max_interview_messages: int
-    research_search: ResearchSearch
+    research_search: Search
     # Whether a bounded decision model reviews some choices of the agents, and which.
     decisions: DecisionSettings
     # Where a node reads what the user asked of a document; without it, nothing was asked.

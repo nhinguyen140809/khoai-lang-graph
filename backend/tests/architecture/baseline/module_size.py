@@ -11,5 +11,4 @@ MODULE_LINES: dict[str, int] = {
     "features.assistant.tools.reads": 446,
     "features.runs.executor": 1052,
     "features.runs.router": 643,
-    "tools.research": 489,
 }

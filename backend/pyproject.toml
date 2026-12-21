@@ -237,8 +237,6 @@ module = [
     "khoailanggraph.platform.http.idempotency",
     "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
-    "khoailanggraph.tools.academic",
-    "khoailanggraph.tools.research",
 ]
 disallow_any_explicit = false
 

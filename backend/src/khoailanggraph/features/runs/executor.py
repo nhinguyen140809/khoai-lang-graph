@@ -611,9 +611,9 @@ class RunWalker:
             decisions=self.settings.decisions,
             research_search=self.tool(
                 "research_search",
-                service.make_research_search(
+                service.make_document_search(
                     self.settings.research, self.settings.runs.tool_timeout
-                ),
+                ).search,
                 lambda queries, options=None: {
                     "queries": list(queries),
                     **({"options": dict(options)} if options else {}),

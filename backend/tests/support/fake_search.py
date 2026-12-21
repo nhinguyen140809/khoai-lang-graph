@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import copy
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from khoailanggraph.shared.search.contract import SearchHit, SearchOptions
 
-DEMO_SEARCH_HITS: list[dict[str, Any]] = [
+
+DEMO_SEARCH_HITS: list[SearchHit] = [
     {
         "title": "Mentorship — Wikipedia",
         "url": "https://en.wikipedia.org/wiki/Mentorship",
@@ -86,7 +88,9 @@ DEMO_SEARCH_HITS: list[dict[str, Any]] = [
 ]
 
 
-def demo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
+def demo_research_search(
+    _queries: Sequence[str], _options: SearchOptions | None = None, *, deadline: float | None = None
+) -> list[SearchHit]:
     """The offline answer: the fixture corpus, ignoring the queries.
 
     Deterministic by design — every keyless run mines the same documents, so
@@ -94,3 +98,9 @@ def demo_research_search(queries: Sequence[str]) -> list[dict[str, Any]]:
     stored source texts (the verbatim-evidence gates depend on it).
     """
     return copy.deepcopy(DEMO_SEARCH_HITS)
+
+
+class FakeDocumentSearch:
+    """The search of a run that answers with the fixture corpus."""
+
+    search = staticmethod(demo_research_search)

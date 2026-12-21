@@ -129,18 +129,18 @@ def corpus_answer(system: str, user: str, call_number: int) -> dict[str, Any]:
             }
         )
     kept = DEMO_SEARCH_HITS[: max(0, 3 - len(uploads))]
-    for index, hit in enumerate(kept):
+    for index, page in enumerate(kept):
         number = len(uploads) + index + 1
         sources.append(
             {
                 "ref": f"S{number}",
-                "title": str(hit["title"]),
-                "url": str(hit["url"]),
-                "publisher": str(hit["publisher"]),
+                "title": str(page["title"]),
+                "url": str(page["url"]),
+                "publisher": str(page["publisher"]),
                 "source_type": ["survey", "forum_thread", "study"][index % 3],
-                "year": str(hit["year"]),
-                "excerpt": f"SRC excerpt {number}: {hit['title']}.",
-                "text": str(hit["text"]),
+                "year": str(page["year"]),
+                "excerpt": f"SRC excerpt {number}: {page['title']}.",
+                "text": str(page["text"]),
                 "relevance_reason": relevance[index],
             }
         )

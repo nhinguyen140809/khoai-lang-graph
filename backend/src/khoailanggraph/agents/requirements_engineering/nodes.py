@@ -37,6 +37,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import (
     corpus_search,
     orchestrator,
+    plan_queries,
     review,
 )
 from khoailanggraph.agents.requirements_engineering.decisions import (
@@ -114,7 +115,6 @@ from khoailanggraph.llm import get_chat_model, resolve_model_id
 from khoailanggraph.llm.usage import UsageHandler
 from khoailanggraph.shared.text import collapse_whitespace, find_words
 from khoailanggraph.shared.types.errors import ErrorCode
-from khoailanggraph.tools.research import research_queries
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
@@ -861,7 +861,7 @@ def stop_prior_failure(state: REState) -> bool:
 def _search_for_corpus(
     state: REState,
     context: RunContext,
-    search: Callable[..., list[dict[str, Any]]],
+    search: corpus_search.Search,
     plan_json: str,
     target: int,
 ) -> list[dict[str, Any]]:
@@ -932,9 +932,9 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         state, context, search, plan_json, int(run_config.parameters.target_sources_num)
     )
     if not found:
-        # The agent searched for nothing (a model that never calls the tool): fall back to the
-        # queries that the plan itself suggests, so that a run still has documents to choose from.
-        found = search(research_queries(topics, stakeholder_types, state["initial_intent"]))
+        # The agent never called the tool: the queries of the plan still find some documents.
+        queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
+        found = [dict(hit) for hit in search(queries)]
     hits = [*uploaded, *found]
     known_urls = {str(hit.get("url", "")) for hit in hits}
     hits_lines = "\n".join(json.dumps(hit, ensure_ascii=False) for hit in hits) or "(no hits)"
