@@ -5,6 +5,8 @@ from __future__ import annotations
 import copy
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.search.contract import SearchResult
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -90,14 +92,14 @@ DEMO_SEARCH_HITS: list[SearchHit] = [
 
 def demo_research_search(
     _queries: Sequence[str], _options: SearchOptions | None = None, *, deadline: float | None = None
-) -> list[SearchHit]:
+) -> SearchResult:
     """The offline answer: the fixture corpus, ignoring the queries.
 
     Deterministic by design — every keyless run mines the same documents, so
     the demo dataset's observation and persona fixtures stay in sync with the
     stored source texts (the verbatim-evidence gates depend on it).
     """
-    return copy.deepcopy(DEMO_SEARCH_HITS)
+    return SearchResult(copy.deepcopy(DEMO_SEARCH_HITS))
 
 
 class FakeDocumentSearch:

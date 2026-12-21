@@ -156,7 +156,7 @@ An artifact and an item each carry `version`. A restore or a deletion sends the 
 
 ### Idempotency
 
-`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe. A key sent again with another method, path or body answers `422 idempotency_conflict` at `Idempotency-Key`; the body is compared as JSON, so spacing and the order of keys do not count.
+`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within `http.idempotency.key_lifetime` (24 hours) returns the first response without doing the work again. This makes a retry after a network failure safe. A key sent again with another method, path or body answers `422 idempotency_conflict` at `Idempotency-Key`; the body is compared as JSON, so spacing and the order of keys do not count.
 
 ### Rate limits and budgets
 
@@ -975,7 +975,7 @@ research corpus that grounds the personas; the other half comes from the
 workflow's live search. The upload stores the file bytes server-side and
 never returns them in JSON; responses carry the metadata and the plain text
 the server extracted at upload time (the text the mining stage quotes
-verbatim, capped at 20,000 characters).
+verbatim, capped at `storage.max_document_chars`, 20,000 characters).
 
 | Method and path | Purpose | Phase |
 |---|---|---|

@@ -37,6 +37,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import (
     corpus_search,
     orchestrator,
+    page_grading,
     plan_queries,
     review,
 )
@@ -82,6 +83,7 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     generator_output_for,
     interviewer_output_for,
 )
+from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
 from khoailanggraph.agents.requirements_engineering.personas import (
     check_groups,
     check_persona_grounding,
@@ -111,9 +113,9 @@ from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize_face
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.llm import get_chat_model, resolve_model_id
+from khoailanggraph.llm import get_chat_model, options_without_reasoning, resolve_model_id
 from khoailanggraph.llm.usage import UsageHandler
-from khoailanggraph.shared.text import collapse_whitespace, find_words
+from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -222,7 +224,7 @@ def _ask_before_writing(
     if not _may_ask(state, asks.ask_node):
         return AskRound({}, waits=False)
     asked: Any = _invoke(asks.role, context, asks.schema, {**inputs, "task": asks.task})
-    _tell_user(context.artifact_sink, asked)
+    _tell_user(context, asked)
     if not asked.questions:
         nothing = review.unasked_outcome(asks.ask_node)
         return AskRound({"checkpoint_outcomes": [nothing]}, waits=False)
@@ -285,10 +287,10 @@ def _instruction(*parts: str) -> str:
     return "\n\n".join(dict.fromkeys(part for part in parts if part))
 
 
-def _tell_user(sink: ArtifactSink, output: Any) -> None:  # noqa: ANN401 - older than the rule
+def _tell_user(context: RunContext, output: Any) -> None:  # noqa: ANN401 - older than the rule
     """What the node tells the user: its notes while it worked, then its report as a message."""
-    sink.add_notes([note.model_dump() for note in output.notes])
-    sink.add_report(output.report)
+    context.artifact_sink.add_notes(output.first_notes(context.limits.max_notes_per_answer))
+    context.artifact_sink.add_report(output.report)
 
 
 def _directive_sink(context: RunContext) -> DirectiveSink:
@@ -792,7 +794,7 @@ def planner_node(
         content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
         summary=plan.summary,
     )
-    _tell_user(sink, plan)
+    _tell_user(context, plan)
     # Nothing waits to be asked any more: a later planning round must not ask what is settled.
     return {
         **asked.update,
@@ -866,13 +868,28 @@ def _search_for_corpus(
     target: int,
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, for the plan."""
-    model = get_chat_model("corpus_builder", context.models).bind_tools([corpus_search.SearchWeb])
-    sink = context.artifact_sink
-    return corpus_search.run_search_loop(
-        lambda messages: _chat_turn("corpus_builder", context, model, messages),
+    idea = str(state["initial_intent"])
+    quick = options_without_reasoning(resolve_model_id("corpus_builder", context.models))
+
+    def chat_with(tool: type[BaseModel], **options: str) -> page_grading.Chat:
+        model = get_chat_model("corpus_builder", context.models).bind_tools([tool], **options)
+        return lambda messages: _chat_turn("corpus_builder", context, model, messages)
+
+    grade_with = chat_with(page_grading.PageLabels, **quick)
+
+    def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
+        return page_grading.voices_of(grade_with, idea, query, pages, context.limits)
+
+    setup = corpus_search.SearchSetup(
         search,
-        corpus_search.task_messages(str(state["initial_intent"]), plan_json, target),
-        on_search=lambda note: sink.add_notes([note]),
+        context.limits,
+        on_search=lambda note: context.artifact_sink.add_notes([note]),
+        grade=grade,
+    )
+    return corpus_search.run_search_loop(
+        chat_with(corpus_search.search_tool(context.limits)),
+        setup,
+        corpus_search.task_messages(idea, plan_json, target),
     )
 
 
@@ -908,11 +925,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
 ) -> dict[str, Any]:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
-    The queries are built in node code from the plan's topics and stakeholder
-    types — no LLM round trip — and the injected search tool runs them; the
-    one structured call curates the hits into source documents. Anything the
-    model invents beyond the hits is refused by the prompt contract, and the
-    honest-mode check below keeps only hits the tool actually returned.
+    The agent searches on its own, then one structured call curates the pages it found.
     """
     if stop_prior_failure(state):
         return {}
@@ -934,10 +947,9 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     if not found:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
-        found = [dict(hit) for hit in search(queries)]
+        found = [dict(hit) for hit in search(queries).hits]
     hits = [*uploaded, *found]
     known_urls = {str(hit.get("url", "")) for hit in hits}
-    hits_lines = "\n".join(json.dumps(hit, ensure_ascii=False) for hit in hits) or "(no hits)"
 
     draft: CorpusBuilderOutput = _invoke(
         "corpus_builder",
@@ -948,7 +960,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
             "intent": state["initial_intent"],
             "plan": plan_json,
             "target_sources_num": str(run_config.parameters.target_sources_num),
-            "search_results": hits_lines,
+            "search_results": corpus_search.hits_as_json_lines(hits) or "(no hits)",
         },
     )
     outside = [source.url for source in draft.sources if source.url not in known_urls]
@@ -957,9 +969,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         raise ValueError(msg)
 
     if not draft.sources and hits:
-        # The model kept nothing although the search answered (seen on thin
-        # results). Keep the top hits instead of failing: they are real search
-        # results, and the transcript/corpus still trace to real URLs.
+        # The model kept nothing although the search answered: the best pages are kept.
         wanted = max(1, int(run_config.parameters.target_sources_num))
         fallback = []
         for index, hit in enumerate(hits[:wanted], 1):
@@ -1013,7 +1023,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
             ref=source.ref,
         )
         sources.append(dict(item))
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {
         "research_corpus": dict(corpus),
         "current_stage": "research",
@@ -1183,7 +1193,7 @@ def stakeholder_miner_node(
                 ),
             )
             observations.append(dict(item))
-        sink.add_notes([note.model_dump() for note in draft.notes])
+        sink.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
         readings.append((str(record["content"].get("title", "")), draft.report))
     if not observations:
         ref_number = _salvage_observations(
@@ -1388,7 +1398,7 @@ def persona_generator_node(  # noqa: C901, PLR0912, PLR0915, PLR0914 - older tha
                 target_id=known_observations[key]["item_id"],
                 link_type="grounded_in",
             )
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     if not personas:
         msg = "every persona cited unknown observations; nothing grounded to write"
         raise ValueError(msg)
@@ -1906,57 +1916,6 @@ def aspect_lines(aspects: Sequence[Mapping[str, str]]) -> str:
     )
 
 
-PERSONA_ANSWER_LIMIT = 600
-
-
-def _clip_answer(text: str, limit: int = PERSONA_ANSWER_LIMIT) -> str:
-    """A persona answer that is far longer than a person would say is cut at the end of the last
-    sentence that fits; a text of one long sentence is cut at a word."""
-    text = text.strip()
-    if len(text) <= limit:
-        return text
-    head = text[:limit]
-    ends = [head.rfind(mark) for mark in (". ", "? ", "! ")]
-    end = max(ends)
-    if end > limit // 2:
-        return head[: end + 1]
-    return head[: head.rfind(" ")].rstrip(",;:") + "..."
-
-
-PERSONA_KNOWLEDGE_LINES = 12
-PERSONA_KNOWLEDGE_CHARS = 4000
-
-
-def _persona_knowledge(state: REState, sink: ArtifactSink, persona: ItemRecord) -> str:
-    """What the persona knows from research, besides its own profile: what the stakeholder group it
-    is built from said in the research documents, one line for each observation. The observations
-    the persona is grounded in come first. Without mined observations the persona has only its
-    profile."""
-    records = [sink.read_item(reference["item_id"]) for reference in state.get("observations", [])]
-    if not records:
-        return "(none)"
-    grounded = set(cast("list[str]", persona["content"].get("grounded_in", [])))
-    groups = {
-        str(record["content"]["stakeholder_name"])
-        for record in records
-        if record["key"] in grounded
-    }
-    own = [record for record in records if record["key"] in grounded]
-    others = [
-        record
-        for record in records
-        if record["key"] not in grounded and str(record["content"]["stakeholder_name"]) in groups
-    ]
-    lines: list[str] = []
-    for record in [*own, *others][:PERSONA_KNOWLEDGE_LINES]:
-        content = record["content"]
-        lines.append(
-            f"- {content['stakeholder_name']}, judging by {content['dimension']}: "
-            f'{content["description"]} In a research document: "{content["evidence"]}"'
-        )
-    return "\n".join(lines)[:PERSONA_KNOWLEDGE_CHARS] or "(none)"
-
-
 @safe_node
 def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
@@ -1988,7 +1947,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "output_language": _language(run_config),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "knowledge": _persona_knowledge(state, sink, persona),
+            "knowledge": persona_knowledge(state, sink, persona, context.limits),
             "question": question,
             "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
@@ -2000,7 +1959,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "turn": turn_no,
             "speaker": str(persona["key"]),
-            "content": _clip_answer(answer.answer),
+            "content": shorten_to_sentence(answer.answer, context.limits.persona_max_answer_chars),
             "iteration": int(state["iteration_count"]),
             "topic": messages[-1]["content"].get("topic"),
             "message_kind": "answer",
@@ -2379,7 +2338,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         for issue in analysis.conflicts
         if issue.status == "open" and not issue.proposed_resolutions  # noqa: PLR2004 - older than the rule
     ]
-    _tell_user(sink, analysis)
+    _tell_user(context, analysis)
     return {
         **refs,
         "response_analyst_status": "needs_interviews" if unresolved else "ok",
@@ -2842,7 +2801,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         _link_each(sink, str(item["item_id"]), "depends_on", placeholder, spec_draft.depends_on)
 
     _close_resolved(sink, analysis_items, draft.resolutions)
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {
         "requirement_specification": written,
         "current_stage": "specification",
@@ -2956,7 +2915,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     for draft_item, item in zip(draft.items, written, strict=True):
         _link_each(sink, str(item["item_id"]), "depends_on", placeholder, draft_item.depends_on)
 
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {"product_backlog": written, "current_stage": "backlog"}
 
 
@@ -3196,7 +3155,7 @@ def validator_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than 
         updates["current_stage"] = "done"
     else:
         updates["current_stage"] = "validation"
-    _tell_user(sink, draft)
+    _tell_user(context, draft)
     return {**updates, "response_validator_status": final_status}
 
 
@@ -3314,7 +3273,7 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
         and "ask_message" in run_config.review_checkpoints  # noqa: PLR2004 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
-        _tell_user(sink, directive)
+        _tell_user(context, directive)
         briefs = {
             **state.get("review_briefs", {}),
             "ask_message": {
@@ -3339,7 +3298,7 @@ def intent_router_node(  # noqa: D103, PLR0914 - older than the rule
             if entry["key"] in set(directive.about)
         ],
     )
-    _tell_user(context.artifact_sink, directive)
+    _tell_user(context, directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},

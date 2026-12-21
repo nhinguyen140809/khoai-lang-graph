@@ -88,7 +88,7 @@ class WikipediaPageReader:
     user_agent: str
     max_chars: int
 
-    def read_page(self, hit: SearchHit) -> str:
+    def read_page(self, hit: SearchHit, deadline: float | None) -> str:
         """The start of the text of the page."""
         params: dict[str, str | int] = {
             "action": "query",
@@ -98,7 +98,7 @@ class WikipediaPageReader:
             "titles": hit["title"],
             "format": "json",
         }
-        body = self.reader.get(_API, params, user_agent=self.user_agent)
+        body = self.reader.get(_API, params, user_agent=self.user_agent, deadline=deadline)
         pages = _PageAnswer.model_validate_json(body).query.pages.values()
         text = next((page.extract for page in pages if page.extract), "")
         return collapse_whitespace(text)[: self.max_chars]

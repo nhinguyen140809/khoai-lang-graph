@@ -18,7 +18,7 @@ if TYPE_CHECKING:
         DirectiveSink,
         LlmGate,
     )
-    from khoailanggraph.settings import DecisionSettings
+    from khoailanggraph.settings import AgentSettings, DecisionSettings
 
 # The uploaded documents of a project, by the id of the project, as pages of the corpus.
 type ProjectDocuments = Callable[[str], Sequence[Mapping[str, str]]]
@@ -36,6 +36,8 @@ class RunContext:
     research_search: Search
     # Whether a bounded decision model reviews some choices of the agents, and which.
     decisions: DecisionSettings
+    # How far the agents go on their own, and how much they read and write.
+    limits: AgentSettings
     # Where a node reads what the user asked of a document; without it, nothing was asked.
     directive_sink: DirectiveSink | None = None
     # Counts and limits the calls of the models; without it, they are not counted.

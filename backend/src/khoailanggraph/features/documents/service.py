@@ -34,20 +34,19 @@ if TYPE_CHECKING:
     from khoailanggraph.platform.file_store import FileStore
 
 ALLOWED_FORMATS = ("txt", "md", "html", "json")
-TEXT_LIMIT = 20_000
 
 
-def extract_text(payload: bytes, fmt: str) -> str:
+def extract_text(payload: bytes, fmt: str, max_chars: int) -> str:
     """The plain text of one upload, with its lines kept, so that headings, lists and tables can
     still be read: markdown and text as they come, JSON indented, and HTML as the words of the page.
-    It is cut at a length that a prompt can hold."""
+    It is cut at `max_chars`."""
     raw = payload.decode("utf-8", errors="replace")
     if fmt == "html":  # noqa: PLR2004 - older than the rule
         raw = page_text(raw)
     elif fmt == "json":  # noqa: PLR2004 - older than the rule
         with contextlib.suppress(ValueError):
             raw = json.dumps(json.loads(raw), ensure_ascii=False, indent=2)
-    return tidy_lines(raw)[:TEXT_LIMIT]
+    return tidy_lines(raw)[:max_chars]
 
 
 async def save_document(  # noqa: PLR0913 - older than the rule
@@ -58,6 +57,7 @@ async def save_document(  # noqa: PLR0913 - older than the rule
     filename: str,
     title: str | None,
     payload: bytes,
+    max_chars: int,
     first_version_id: UUID | None,
 ) -> DocumentDetail:
     """Store one upload and append its version; versions never change.
@@ -69,7 +69,7 @@ async def save_document(  # noqa: PLR0913 - older than the rule
     if suffix not in ALLOWED_FORMATS:
         msg = f"'{suffix or filename}' is not one of {list(ALLOWED_FORMATS)}."
         raise AppError(ErrorCode.UNSUPPORTED_FORMAT, msg)
-    text = extract_text(payload, suffix)
+    text = extract_text(payload, suffix, max_chars)
 
     document_id: UUID
     version_number: int

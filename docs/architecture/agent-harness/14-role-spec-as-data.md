@@ -51,12 +51,12 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 | `nodes.py:3206` | `runs.message_history.max_interview_messages = 8` | Ký ức | `memory.tail_tokens` của interviewer, persona_agent |
 | `features/assistant/service.py:65`, `features/runs/executor.py:96` | `runs.message_history.max_messages = 8`, `runs.message_history.max_message_chars = 300` | Ký ức | `memory` của assistant, intent_router |
 | `features/assistant/service.py:64` | `ASSISTANT_PROMPT_VERSION` | Version prompt | Đã đọc từ `assistance.v1.json`, definition của workflow thứ hai, trong đó assistant là role duy nhất |
-| `nodes.py:1907`, `1924`, `1925` | `PERSONA_ANSWER_LIMIT = 600`, `PERSONA_KNOWLEDGE_LINES = 12`, `PERSONA_KNOWLEDGE_CHARS = 4000` | Giới hạn output và material | `output.max_chars`, ngân sách section của persona_agent |
+| `config/app.yaml`, mục `agents.persona` | `max_answer_chars`, `max_knowledge_lines`, `max_knowledge_chars` | Giới hạn output và material | `output.max_chars`, ngân sách section của persona_agent |
 | `nodes.py:1823` | `ITEM_WRITE_ATTEMPTS = 3` | Thử lại | `execution.max_attempts` |
 | `nodes.py:128` | `SOURCE_EXCERPT_LENGTH = 400` | Material | Ngân sách section |
 | `nodes.py:1024`, `1025` | `SALVAGE_SENTENCE_MIN`, `SALVAGE_SENTENCE_MAX` | Sửa output | Bỏ ở giai đoạn 6 (lỗi quay về model), không chuyển |
-| `corpus_search.py:25` đến `29` | `MAX_ROUNDS`, `MAX_CALLS_PER_ROUND`, `MAX_SEARCHES`, `SNIPPET_LENGTH`, `HITS_SHOWN_PER_SEARCH` | Giới hạn loop và tool | `execution.loop` và `tools[].limits` của corpus_builder |
-| `corpus_search.py:43`, `60`, `154` | `SEARCH_TASK`, `BRIEF`, `SEARCH_TOOL_DESCRIPTION` | Chỉ dẫn gửi cho model trong code Python | File prompt của corpus_builder và mô tả tool trong definition |
+| `config/app.yaml`, mục `agents.corpus_search` | `max_rounds`, `max_searches`, `max_shown_pages`, `max_snippet_chars` | Giới hạn loop và tool | `execution.loop` và `tools[].limits` của corpus_builder |
+| `prompts/_search_task.v1.md`, `prompts/_search_brief.v1.md`, `tools/search_web.md` | `SEARCH_TASK`, `BRIEF`, `SEARCH_TOOL_DESCRIPTION` | Chỉ dẫn gửi cho model, đã ở trong file | File prompt của corpus_builder và mô tả tool trong definition |
 | `nodes.py:804`, `809`, `1410`, `2607` | `PLANNER_CLARIFY_TASK`, `PLANNER_PLAN_TASK`, `PERSONAS_ASK_TASK`, `PERSONAS_WRITE_TASK`, `SPEC_ASK_TASK`, `SPEC_WRITE_TASK` | Chỉ dẫn gửi cho model trong code Python | File prompt của planner |
 | `review.py:28` đến `33` | Các giới hạn độ dài (`PROMPT_LENGTH`, `QUESTION_LENGTH`, ...) | Giới hạn của review | `question_rules` của definition, như ba giới hạn số lượng đã chuyển |
 | `review.py:38` | `OTHER_LABEL` | Lời cho người dùng | Bảng chữ của definition (như `label` của role) |

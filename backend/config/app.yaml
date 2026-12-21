@@ -8,6 +8,12 @@
 # The comment beside a value names the environment variable that overrides it. A key that is missing
 # or not known stops the start of the application.
 
+http:
+  idempotency:
+    # A POST sent again with the same `Idempotency-Key` within this time gets the first response
+    # and does no work.
+    key_lifetime: 24h  # IDEMPOTENCY_KEY_LIFETIME
+
 auth:
   min_password_length: 8  # MIN_PASSWORD_LENGTH
   session:
@@ -36,7 +42,7 @@ research:
     tavily:
       timeout: 30s  # TAVILY_TIMEOUT
       results_per_query: 8  # TAVILY_RESULTS_PER_QUERY
-    # Used without that key: Wikipedia, or DuckDuckGo when Wikipedia finds nothing.
+    # Used without that key or when Tavily fails: DuckDuckGo, then Wikipedia.
     keyless:
       timeout: 15s  # KEYLESS_TIMEOUT
       # The text of a page is cut at this length.
@@ -64,18 +70,30 @@ research:
     max_abstract_chars: 3000  # ACADEMIC_MAX_ABSTRACT_CHARS
     # arXiv asks for at least 3s between two requests; do not go below it.
     arxiv_query_delay: 3s  # ARXIV_QUERY_DELAY
-  # One search may take `runs.tool_timeout`. The web and the academic part run side by side in it.
+    # Human-computer interaction, software engineering, computers and society, digital libraries.
+    arxiv_categories: [cs.HC, cs.SE, cs.CY, cs.DL]  # ARXIV_CATEGORIES
+  # Posts of people on Stack Exchange and Hacker News.
+  community_search:
+    enabled: true  # COMMUNITY_SEARCH_ENABLED
+    timeout: 10s  # COMMUNITY_TIMEOUT
+    # Of each site.
+    results_per_query: 3  # COMMUNITY_RESULTS_PER_QUERY
+    max_post_chars: 3000  # COMMUNITY_MAX_POST_CHARS
+    # Each site costs one to three requests a search; without a key, 300 a day are free.
+    stack_exchange_sites: [softwarerecs, ux, academia, workplace]  # STACK_EXCHANGE_SITES
+  # One search may take `runs.tool_timeout`. The web and the specialist sources (papers and
+  # communities) run side by side in it.
   time_budget:
-    # After this part of the time, from 0 to 1, the academic part starts no new request.
-    academic_ratio: 0.55  # RESEARCH_ACADEMIC_RATIO
+    # After this part of the time, from 0 to 1, the specialist sources start no new request.
+    specialist_ratio: 0.55  # RESEARCH_SPECIALIST_RATIO
     # What each part gets even when `runs.tool_timeout` is very short.
-    min_academic: 5s  # RESEARCH_MIN_ACADEMIC_TIME
+    min_specialist: 5s  # RESEARCH_MIN_SPECIALIST_TIME
     min_web: 1s  # RESEARCH_MIN_WEB_TIME
-    # The web part ends this long before the limit, to leave time to join the results.
+    # The search ends this long before the limit, to leave time to join the results.
     join_margin: 5s  # RESEARCH_JOIN_MARGIN
-    # The wait for the last academic request, on top of its own timeout.
+    # The wait for the answers of the last requests.
     last_request_margin: 2s  # RESEARCH_LAST_REQUEST_MARGIN
-    # An academic request sent just before the end of its part still gets this long to answer.
+    # A request sent just before the end of its time still gets this long to answer.
     min_request: 100ms  # RESEARCH_MIN_REQUEST_TIME
   # For every source: a request that timed out, lost its connection or got 429 or 5xx is sent again.
   retry:
@@ -104,6 +122,8 @@ decisions:
 storage:
   # The web app checks the same limit before it sends a file (sourceMaxBytes in frontend/).
   max_upload_size: 10MB  # MAX_UPLOAD_SIZE
+  # The text kept of an uploaded document, which the agents quote from; the rest is cut.
+  max_document_chars: 20000  # MAX_DOCUMENT_CHARS
 
 runs:
   # Used when the request, the project and the user set nothing.
@@ -125,6 +145,31 @@ runs:
   step_timeout: 15m  # STEP_TIMEOUT
   # One search, or one read of a document.
   tool_timeout: 1m  # TOOL_TIMEOUT
+
+# How far the agents of a run go on their own, and how much they read and write.
+agents:
+  # The short notes to the user that are taken from one answer: the first ones. The model is asked
+  # for one to five, whatever this number is.
+  max_notes_per_answer: 5  # MAX_NOTES_PER_ANSWER
+  # The search for documents.
+  corpus_search:
+    # In one round the agent may ask for more than one search; the search ends at either limit.
+    max_rounds: 6  # CORPUS_SEARCH_MAX_ROUNDS
+    max_searches: 10  # CORPUS_SEARCH_MAX_SEARCHES
+    # What the agent is shown of one search; every page is kept.
+    max_shown_pages: 8  # CORPUS_SEARCH_MAX_SHOWN_PAGES
+    max_snippet_chars: 300  # CORPUS_SEARCH_MAX_SNIPPET_CHARS
+  # A model says who speaks in each page that was found.
+  page_grading:
+    max_page_chars: 800  # PAGE_GRADING_MAX_PAGE_CHARS
+    # A shorter quote does not prove that somebody speaks.
+    min_quote_words: 4  # PAGE_GRADING_MIN_QUOTE_WORDS
+  persona:
+    # What it knows from the research: one line for each observation of its group.
+    max_knowledge_lines: 12  # PERSONA_MAX_KNOWLEDGE_LINES
+    max_knowledge_chars: 4000  # PERSONA_MAX_KNOWLEDGE_CHARS
+    # A longer answer of an interview is cut at the end of a sentence.
+    max_answer_chars: 600  # PERSONA_MAX_ANSWER_CHARS
 
 # The worker process, read when RUN_EXECUTION is `worker`. A job is a run to walk or a message for
 # the assistant to answer.

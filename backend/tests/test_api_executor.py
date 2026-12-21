@@ -18,6 +18,7 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
 from khoailanggraph.llm import reset_model_cache
+from khoailanggraph.shared.search.contract import SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (
     API,
@@ -36,8 +37,6 @@ if TYPE_CHECKING:
     import pytest
     from fastapi import FastAPI
     from httpx import AsyncClient
-
-    from khoailanggraph.shared.search.contract import SearchHit
 
 
 async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClient) -> None:
@@ -397,9 +396,9 @@ async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
     _set_runs(app, tool_timeout=timedelta(milliseconds=50))
 
     class FakeSlowSearch:
-        def search(self, _queries: object) -> list[SearchHit]:
+        def search(self, _queries: object, _options: object = None) -> SearchResult:
             time.sleep(0.5)
-            return []
+            return SearchResult([])
 
     monkeypatch.setattr(runs_service, "make_document_search", lambda *_: FakeSlowSearch())
 

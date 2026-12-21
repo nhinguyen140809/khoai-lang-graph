@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from khoailanggraph.settings.agents import AgentSettings
 from khoailanggraph.settings.app import AppSettings
 from khoailanggraph.settings.auth import AuthSettings
 from khoailanggraph.settings.config_file import check_file, paths_of
@@ -45,6 +46,7 @@ class Settings(BaseModel):
     decisions: DecisionSettings = Field(default_factory=DecisionSettings)
     storage: StorageSettings = Field(default_factory=StorageSettings)
     runs: RunSettings = Field(default_factory=RunSettings)
+    agents: AgentSettings = Field(default_factory=AgentSettings)
     worker: WorkerSettings = Field(default_factory=WorkerSettings)
 
 

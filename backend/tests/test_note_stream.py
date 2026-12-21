@@ -9,6 +9,8 @@ import pytest
 
 from khoailanggraph.features.runs.executor import UsageGate
 from khoailanggraph.llm.note_stream import NoteStream, fit_note
+from khoailanggraph.settings import get_settings
+from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
     from khoailanggraph.features.runs.executor import RunWalker
@@ -25,7 +27,7 @@ NOTES = ANSWER["notes"]
 
 
 def _read(pieces: list[str]) -> list[list[dict[str, str]]]:
-    stream = NoteStream()
+    stream = NoteStream(max_notes=AGENT_LIMITS.max_notes_per_answer)
     return [stream.feed(piece) for piece in pieces]
 
 
@@ -50,7 +52,7 @@ def test_the_notes_are_the_same_whatever_the_size_of_the_pieces(size: int) -> No
 
 
 def test_no_note_comes_twice() -> None:
-    stream = NoteStream()
+    stream = NoteStream(max_notes=AGENT_LIMITS.max_notes_per_answer)
     text = json.dumps(ANSWER)
 
     first = stream.feed(text)
@@ -90,6 +92,7 @@ class _Walker:
     """Stands in for the walk of a run: it keeps what the gate hands it."""
 
     def __init__(self) -> None:
+        self.settings = get_settings()
         self.text: list[str] = []
         self.notes: list[dict[str, str]] = []
 

@@ -10,7 +10,6 @@ BARE_STR_FIELDS: set[str] = {
     "agents.prompts._validate_user_sections.role",
     "agents.prompts.load_cached.role",
     "agents.prompts.load_prompt.role",
-    "agents.prompts.read_prompt.role",
     "agents.requirements_engineering.checkpoints.make_checkpoint.artifact_kind",
     "agents.requirements_engineering.corpus_search.task_messages.intent",
     "agents.requirements_engineering.nodes.AskFirst.role",

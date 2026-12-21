@@ -251,7 +251,7 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | `transcript_search` | `query`, `personas?`, `limit` | message chứa cụm từ, kèm key | Entry reader |
 | `sources_read` | `key`, `offset?`, `length?` | đoạn văn của tài liệu nguồn | Entry reader, Upload reader |
 | `sources_find_quote` | `key`, `text` | có khớp nguyên văn không; nếu không, đoạn gần nhất | Entry reader; dùng lại `quotable_texts` và `check_quote` hiện có trong `domain/rules.py` |
-| `web_search` | `query`, `allowed_domains?` | hit có `hit_id`, tiêu đề, URL, đoạn trích | Document search (giữ `SearchWeb` hiện tại, đổi tên) |
+| `web_search` | `query`, `source_type?`, `preferred_domains?`, `blocked_domains?` | hit có `hit_id`, tiêu đề, URL, đoạn trích | Document search (giữ `SearchWeb` hiện tại, đổi tên) |
 
 ### 5.3 Ghi và kết thúc
 

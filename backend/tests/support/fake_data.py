@@ -1786,6 +1786,11 @@ _SEARCHES = [
 ]
 
 
+def _page_labels(_system: str, _user: str, _call_number: int) -> dict[str, Any]:
+    """No label: the pages stay in the order of the search."""
+    return {"pages": []}
+
+
 def _search_web(system: str, user: str, call_number: int) -> dict[str, Any] | None:
     """The corpus builder searches twice, then answers without a tool call."""
     return dict(_SEARCHES[call_number - 1]) if call_number <= len(_SEARCHES) else None
@@ -1822,6 +1827,7 @@ class DemoData:
     ValidatorOutput = staticmethod(_validation)
     IntentDirectiveOutput = staticmethod(_intent_directive)
     SearchWeb = staticmethod(_search_web)
+    PageLabels = staticmethod(_page_labels)
 
     # The scripted assistant reads the prompt it is given, as the model does: it asks for a read
     # when the answer needs one, answers from the result, and hands a message about the work to the

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import gzip
 import time
 import urllib.error
 import urllib.request
@@ -17,11 +18,15 @@ if TYPE_CHECKING:
     from collections.abc import Iterator
 
 URL = "https://example.test/search"
+GZIP_START = b"\x1f\x8b"
 
 
 class _FakeAnswer:
     def __init__(self, body: bytes) -> None:
         self.body = body
+        self.headers = Message()
+        if body.startswith(GZIP_START):
+            self.headers["Content-Encoding"] = "gzip"
 
     def __enter__(self) -> Self:
         return self
@@ -83,6 +88,12 @@ def test_a_timeout_or_a_lost_connection_is_tried_again(
     answers: list[object], failure: BaseException
 ) -> None:
     answers.extend([failure, b"ok"])
+
+    assert _reader([]).read(urllib.request.Request(URL)) == b"ok"
+
+
+def test_a_compressed_answer_is_unpacked(answers: list[object]) -> None:
+    answers.append(gzip.compress(b"ok"))
 
     assert _reader([]).read(urllib.request.Request(URL)) == b"ok"
 

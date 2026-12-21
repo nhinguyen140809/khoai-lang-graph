@@ -7,6 +7,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions
     from khoailanggraph.shared.search.http_reader import HttpReader
 
@@ -23,6 +25,8 @@ class ArxivSearchEngine:
     user_agent: str
     results_per_query: int
     max_chars: int
+    # Only papers of these categories, such as `cs.HC`; empty for all.
+    categories: Sequence[str] = ()
 
     def find(
         self,
@@ -31,8 +35,11 @@ class ArxivSearchEngine:
         deadline: float | None,
     ) -> list[SearchHit]:
         """The papers for one query, each with its abstract."""
+        wanted = " AND ".join(f"all:{word}" for word in query.split())
+        if self.categories:
+            wanted += f" AND ({' OR '.join(f'cat:{name}' for name in self.categories)})"
         params: dict[str, str | int] = {
-            "search_query": " AND ".join(f"all:{word}" for word in query.split()),
+            "search_query": wanted,
             "max_results": self.results_per_query,
         }
         body = self.reader.get(_URL, params, user_agent=self.user_agent, deadline=deadline)

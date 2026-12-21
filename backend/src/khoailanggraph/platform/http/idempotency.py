@@ -1,8 +1,9 @@
 """Idempotency keys: a request that starts work can be repeated safely.
 
-A repeated request with the same key within 24 hours gets the first response back and does the
-work no second time. A key belongs to the user who sent it and to one request (method, path and
-body); using it for another request, or with another body, is a `422 validation_failed`.
+A repeated request with the same key gets the first response back and does the work no second time,
+for as long as the settings keep a key. A key belongs to the user who sent it and to one request
+(method, path and body); using it for another request, or with another body, is a
+`422 idempotency_conflict`.
 """
 
 from __future__ import annotations
@@ -10,11 +11,11 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 
 from fastapi.responses import JSONResponse
 
+from khoailanggraph.platform.app_state import settings_of
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.idempotency import IdempotencyKeyRow
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -22,23 +23,24 @@ from khoailanggraph.shared.types.errors import idempotency_conflict
 
 if TYPE_CHECKING:
     import uuid
+    from datetime import timedelta
 
     from fastapi import Request
     from sqlalchemy.ext.asyncio import AsyncSession
 
-KEY_LIFETIME = timedelta(hours=24)
 OTHER_REQUEST = "The key was used for another request."
 OTHER_BODY = "The key was used with another body."
 
 
 @dataclass(frozen=True)
 class KeyedRequest:
-    """A request as its key is checked: the key, the method and path, and the hash of the method,
-    the path and the body."""
+    """A request as its key is checked: the key, the method and path, the hash of the method, the
+    path and the body, and how long a key is kept."""
 
     key: str | None
     scope: str
     request_hash: str
+    lifetime: timedelta
 
 
 async def keyed(request: Request) -> KeyedRequest:
@@ -51,21 +53,22 @@ async def keyed(request: Request) -> KeyedRequest:
     except ValueError:
         body = raw
     digest = hashlib.sha256(scope.encode("utf-8") + b"\n" + body).hexdigest()
-    return KeyedRequest(request.headers.get("Idempotency-Key"), scope, digest)
+    lifetime = settings_of(request.app).http.idempotency_key_lifetime
+    return KeyedRequest(request.headers.get("Idempotency-Key"), scope, digest, lifetime)
 
 
 async def find_response(
     session: AsyncSession, user_id: uuid.UUID, request: KeyedRequest
 ) -> tuple[int, Any] | None:
-    """The status and body stored for this key, when it was used for this request in the last 24
-    hours; None when the key is absent, unknown or expired. A key stored before the hash was kept
-    is checked on its method and path only."""
+    """The status and body stored for this key, when it was used for this request within the
+    lifetime of a key; None when the key is absent, unknown or expired. A key stored before the
+    hash was kept is checked on its method and path only."""
     if not request.key:
         return None
     row = await session.get(IdempotencyKeyRow, (user_id, request.key))
     if row is None:
         return None
-    if row.created_at < utcnow().replace(tzinfo=None) - KEY_LIFETIME:
+    if row.created_at < utcnow().replace(tzinfo=None) - request.lifetime:
         await session.delete(row)
         await session.flush()
         return None

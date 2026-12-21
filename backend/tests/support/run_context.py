@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 SCRIPTED_MODELS = dict.fromkeys(agent_roles(), "fake:demo")
 # As many messages of an interview as a model reads in the config of the app.
 INTERVIEW_MESSAGES_READ = get_settings().runs.history_max_interview_messages
+# The limits of the agents in the config of the app.
+AGENT_LIMITS = get_settings().agents
 # No decision model reviews the agents unless a test asks for one.
 NO_DECISIONS = DecisionSettings(decision_provider=DecisionProvider.OFF)
 
@@ -41,4 +43,5 @@ def fake_run_context(
         pending_messages=[{"id": "m0", "content": DEMO_INTENT}],
         max_interview_messages=INTERVIEW_MESSAGES_READ,
         decisions=decisions,
+        limits=AGENT_LIMITS,
     )

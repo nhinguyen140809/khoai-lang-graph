@@ -12,14 +12,21 @@ from __future__ import annotations
 
 import re
 from functools import lru_cache
-from importlib import resources
 from typing import TYPE_CHECKING, cast
 
 from pydantic import BaseModel
+from yaml import safe_load
+
+from khoailanggraph.shared.prompt_files import (
+    PLACEHOLDER,
+    fill,
+    load_text,
+    read_prompt_file,
+    strip_comments,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
-from yaml import safe_load
 
 # The package whose `prompts` folder holds the common settings.
 COMMON_PACKAGE = "khoailanggraph.agents.shared"
@@ -29,8 +36,6 @@ _OPTIONAL_SYSTEM_H2 = ["skills", "output", "examples"]
 # The sections of the System part in the order they may appear.
 _SYSTEM_H2_ORDER = ["role", "goal", "skills", "inputs", "procedure", "rules", "output", "examples"]
 _REQUIRED_USER_H2 = ["context", "task"]
-_PLACEHOLDER_PATTERN = re.compile(r"\{\{ ([a-zA-Z][a-zA-Z0-9_]*) \}\}")
-_COMMENT_PATTERN = re.compile(r"<!--.*?-->", flags=re.DOTALL)
 
 
 class PromptInput(BaseModel):
@@ -56,27 +61,6 @@ class LoadedPrompt(BaseModel):
     user: str
 
 
-def read_prompt(graph_package: str, role: str, version: int) -> str:
-    """The raw Markdown of one prompt file (comments still in place)."""
-    return (resources.files(graph_package) / "prompts" / f"{role}.v{version}.md").read_text(
-        encoding="utf-8"
-    )
-
-
-def read_common(version: int) -> str:
-    """The raw Markdown of one version of the common settings, which every role may name."""
-    return (resources.files(COMMON_PACKAGE) / "prompts" / f"_common.v{version}.md").read_text(
-        encoding="utf-8"
-    )
-
-
-def read_common_topic(topic: str, version: int) -> str:
-    """The raw Markdown of one version of one topic of the common settings."""
-    return (resources.files(COMMON_PACKAGE) / "prompts" / f"_{topic}.v{version}.md").read_text(
-        encoding="utf-8"
-    )
-
-
 COMMON_HEADING = "# Your role in this step"
 # The topic that opens the common settings: it names them and says what the app is, so a prompt
 # that takes any topic takes this one first.
@@ -93,7 +77,7 @@ def _common_of(role: str, version: int, declared: object) -> str:
     if declared is None or declared == 0:
         return ""
     if isinstance(declared, int):
-        return strip_comments(read_common(declared)).strip()
+        return load_text(COMMON_PACKAGE, "_common", declared)
     if not isinstance(declared, list) or not declared:
         msg = f"prompt for '{role}' v{version}: common must be a version or a list of topics"
         raise ValueError(msg)
@@ -109,19 +93,12 @@ def _common_of(role: str, version: int, declared: object) -> str:
             "and names each topic once"
         )
         raise ValueError(msg)
-    return "\n\n".join(
-        strip_comments(read_common_topic(topic, number)).strip() for topic, number in topics
-    )
-
-
-def strip_comments(text: str) -> str:
-    """Drop HTML comments: editor notes never reach the model."""
-    return _COMMENT_PATTERN.sub("", text)
+    return "\n\n".join(load_text(COMMON_PACKAGE, f"_{topic}", number) for topic, number in topics)
 
 
 def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
     """Ingest and validate one prompt file of one graph."""
-    raw = strip_comments(read_prompt(graph_package, role, version))
+    raw = strip_comments(read_prompt_file(graph_package, role, version))
     if not raw.startswith("---\n") or "\n---\n" not in raw[4:]:  # noqa: PLR2004 - older than the rule
         msg = f"prompt for '{role}' v{version} must start with a YAML front-matter block"
         raise ValueError(msg)
@@ -212,7 +189,7 @@ def _validate_placeholders(
 ) -> None:
     declared = {item.name: item for item in inputs}
     for part_name, text in parts.items():
-        for name in _PLACEHOLDER_PATTERN.findall(text):
+        for name in PLACEHOLDER.findall(text):
             declared_input = declared.get(name)
             if declared_input is None:
                 msg = f"prompt '{role}' v{version}: placeholder '{name}' has no declared input"
@@ -243,12 +220,9 @@ def assemble_prompt(
             msg = f"prompt '{prompt.role}': input '{input_spec.name}' was not provided"
             raise ValueError(msg)
 
-    def render(text: str) -> str:
-        return _PLACEHOLDER_PATTERN.sub(lambda match: str(values[match.group(1)]), text)
-
     return [
-        ("system", render(prompt.system).strip()),
-        ("human", render(prompt.user).strip()),
+        ("system", fill(prompt.system, values).strip()),
+        ("human", fill(prompt.user, values).strip()),
     ]
 
 

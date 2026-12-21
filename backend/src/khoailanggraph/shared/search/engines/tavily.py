@@ -55,7 +55,7 @@ class TavilySearchEngine:
             "api_key": self.api_key,
             "query": query,
             "search_depth": "basic",
-            "max_results": options.get("max_results") or self.results_per_query,
+            "max_results": self.results_per_query,
         }
         if allowed := options.get("allowed_domains"):
             body["include_domains"] = list(allowed)

@@ -71,8 +71,8 @@ class StepNoteOutput(BaseModel):
     )
 
 
-# The notes of a node: how its work went, in a few short lines. The server keeps the first five
-# and shortens each to 160 characters at a word, so a long answer is shortened instead of refused.
+# The notes of a node: how its work went, in a few short lines. The first ones are
+# kept, each shortened at a word, so a long answer is shortened instead of refused.
 Notes = Annotated[
     list[StepNoteOutput],
     Field(
@@ -107,3 +107,7 @@ class NarratedOutput(OutputModel):
     each note while the answer is still being written."""
 
     notes: Notes
+
+    def first_notes(self, limit: int) -> list[dict[str, str]]:
+        """The first `limit` notes, in the order written."""
+        return [{"kind": note.kind, "text": note.text} for note in self.notes[:limit]]

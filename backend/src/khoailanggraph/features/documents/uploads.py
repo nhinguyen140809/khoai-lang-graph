@@ -33,10 +33,13 @@ class UploadedFile(Protocol):
 class DocumentUploads:
     """Stores uploaded files as versions of documents."""
 
-    def __init__(self, session: AsyncSession, store: FileStore, max_size: ByteSize) -> None:
+    def __init__(
+        self, session: AsyncSession, store: FileStore, *, max_size: ByteSize, max_chars: int
+    ) -> None:
         self._session = session
         self._store = store
         self._max_size = max_size
+        self._max_chars = max_chars
 
     async def save(
         self,
@@ -58,5 +61,6 @@ class DocumentUploads:
             filename=file.filename or UNNAMED_FILE,
             title=title,
             payload=payload,
+            max_chars=self._max_chars,
             first_version_id=first_version_id,
         )

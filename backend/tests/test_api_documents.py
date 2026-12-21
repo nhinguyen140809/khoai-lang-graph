@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
+from khoailanggraph.settings import get_settings
 from support.app import open_app
 from support.settings import make_settings
 
@@ -143,11 +144,11 @@ async def test_list_is_newest_first_and_soft_delete(client: AsyncClient, project
     assert [doc["filename"] for doc in after_delete.json()["items"]] == ["b.txt"]
 
 
-async def test_uploaded_text_is_capped_at_twenty_thousand_characters(
+async def test_uploaded_text_is_capped_at_the_length_of_the_settings(
     client: AsyncClient, project_id: str
 ) -> None:
     """The extraction cap of the contract: the mining stage quotes from a
     bounded text, and a book-sized upload cannot blow up a run."""
     uploaded = (await upload(client, project_id, "book.txt", "word " * 9000)).json()
 
-    assert len(uploaded["text"]) == 20_000
+    assert len(uploaded["text"]) == get_settings().storage.max_document_chars

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, cast
 
-from khoailanggraph.agents.requirements_engineering import nodes
+from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
+from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.state import REState
@@ -45,7 +46,7 @@ PERSONA: Any = {"key": "PER-001", "content": {"grounded_in": ["OBS-001"]}}
 
 def _knowledge(observations: list[str], persona: Any = PERSONA) -> str:
     state = cast("REState", {"observations": [{"item_id": item} for item in observations]})
-    return nodes._persona_knowledge(state, cast("Any", _Sink(RECORDS)), persona)  # noqa: SLF001 - older than the rule
+    return persona_knowledge(state, cast("Any", _Sink(RECORDS)), persona, AGENT_LIMITS)
 
 
 def test_a_persona_knows_what_its_group_said_and_nothing_of_the_other_groups() -> None:

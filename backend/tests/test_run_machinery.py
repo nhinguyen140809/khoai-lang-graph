@@ -4,6 +4,7 @@ the links that agents write."""
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -147,3 +148,23 @@ async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient
     assert again.json() == first.json()
     assert changed.status_code == 422
     assert changed.json()["code"] == "idempotency_conflict"
+
+
+async def test_a_key_older_than_its_lifetime_starts_the_work_again(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    headers = {"Idempotency-Key": "old"}
+    await open_thread(client)  # signs in
+    body = {"name": "Library"}
+    first = await client.post(f"{API}/projects", json=body, headers=headers)
+    repeated = await client.post(f"{API}/projects", json=body, headers=headers)
+
+    http = app.state.settings.http.model_copy(
+        update={"idempotency_key_lifetime": timedelta(microseconds=1)}
+    )
+    app.state.settings = app.state.settings.model_copy(update={"http": http})
+    late = await client.post(f"{API}/projects", json=body, headers=headers)
+
+    assert repeated.json()["id"] == first.json()["id"]
+    assert late.status_code == 201
+    assert late.json()["id"] != first.json()["id"]

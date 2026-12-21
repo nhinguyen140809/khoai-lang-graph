@@ -11,65 +11,36 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable
+from dataclasses import dataclass, field
 from importlib import resources
 from typing import TYPE_CHECKING, Any, Literal
 
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage, ToolMessage
 from pydantic import BaseModel, Field, ValidationError, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+from khoailanggraph.agents.requirements_engineering.page_grading import (
+    Chat,
+    Voice,
+    best_first,
+)
+from khoailanggraph.agents.requirements_engineering.search_report import report_of
 from khoailanggraph.llm.note_stream import fit_note
-from khoailanggraph.shared.search.contract import SearchHit
+from khoailanggraph.shared.prompt_files import fill, load_text
+from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.settings import AgentSettings
+
 # Searches for some queries, with the options of `SearchWeb` when there are any.
-Search = Callable[..., list[SearchHit]]
+Search = Callable[..., SearchResult]
+# Says who speaks in the pages that a query found.
+Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
 
-MAX_ROUNDS = 6
-MAX_CALLS_PER_ROUND = 3
-MAX_SEARCHES = 10
-SNIPPET_LENGTH = 300
-HITS_SHOWN_PER_SEARCH = 8
-
-# Words that real voices use for each kind of document. The search adds them to a query that does
-# not carry them yet, so that naming a kind steers the engine without the agent knowing its tricks.
-KIND_WORDS = {
-    "study": "study findings",
-    "survey": "survey results",
-    "interview": "interview",
-    "forum_thread": "forum discussion",
-    "complaint_log": "complaints reviews",
-    "news": "news",
-    "vendor": "product comparison",
-}
-
-SEARCH_TASK = """\
-You are collecting documents for a stakeholder study. The documents will be mined for what real
-stakeholders say, do, need, fear or value, so you are looking for their voices, not for the
-rules or the advertising of the organization that runs a service.
-
-Use the tool `SearchWeb` to find them. Think of your own queries, read what comes back, and search
-again with a different angle until the plan is covered. Cover each stakeholder type of the plan
-and look for documents of different kinds. The kinds are:
-{kinds}
-
-A plain query mostly returns what organizations wrote about themselves. To reach the voices of
-people, name the places where they talk in `allowed_domains`, such as a forum for a forum thread.
-
-When you have enough, or when more searches would find nothing new, answer with one short
-sentence and no tool call. A later step chooses the documents to keep, so collect more than the
-{target} that will be kept."""
-
-BRIEF = """\
-Product idea:
-{intent}
-
-Elicitation plan:
-{plan}
-
-Documents that will be kept at the end: {target}."""
+SEARCH_TASK = load_text(__package__, "_search_task", 1)
+BRIEF = load_text(__package__, "_search_brief", 1)
 
 
 def _source_types() -> list[dict[str, Any]]:
@@ -77,19 +48,18 @@ def _source_types() -> list[dict[str, Any]]:
 
 
 def _search_web_schema() -> type[BaseModel]:
-    """The tool schema, with the kinds of document taken from the value list of the definition."""
-    keys = tuple(str(entry["key"]) for entry in _source_types()) or tuple(KIND_WORDS)
+    """The arguments of the tool, with the kinds of document of the value list."""
+    keys = tuple(str(entry["key"]) for entry in _source_types()) or ("other",)
     kind: Any = Literal[keys]
     return create_model(
         "SearchWeb",
-        __doc__=SEARCH_TOOL_DESCRIPTION,
         query=(
             str,
             Field(
                 min_length=3,
                 description=(
-                    "What to search for, written the way you would type it into a search engine: "
-                    "three to eight keywords naming the people and the situation, not a sentence."
+                    "What to search for, in your own words: an open description of the people or "
+                    "the situation, without the answer that you expect."
                 ),
             ),
         ),
@@ -111,19 +81,19 @@ def _search_web_schema() -> type[BaseModel]:
             Field(
                 default=None,
                 description=(
-                    "The kind of document you hope to find with this query. The search adds the "
-                    "words that such documents usually carry, and the result is marked with it."
+                    "The kind of document you hope to find. It decides which sources are asked, "
+                    "such as papers for a study and communities for a forum thread, and the result "
+                    "is marked with it. Leave empty to ask every source."
                 ),
             ),
         ),
-        allowed_domains=(
+        preferred_domains=(
             list[str],
             Field(
                 default_factory=list,
                 description=(
-                    "Only return pages from these domains, such as `reddit.com`. Name the places "
-                    "where the people of the plan talk, for a forum thread, a complaint record or "
-                    "news. Leave empty only to search the whole web."
+                    "Sites that you expect to hold the voices of these people, such as a student "
+                    "newspaper. They are searched next to the whole web, not instead of it."
                 ),
             ),
         ),
@@ -132,22 +102,6 @@ def _search_web_schema() -> type[BaseModel]:
             Field(
                 default_factory=list,
                 description="Never return pages from these domains. Leave empty for none.",
-            ),
-        ),
-        news=(
-            bool,
-            Field(
-                default=False,
-                description="True to look in news articles only, for recent events or reporting.",
-            ),
-        ),
-        max_results=(
-            int,
-            Field(
-                default=5,
-                ge=1,
-                le=10,
-                description="How many pages to return, from 1 to 10.",
             ),
         ),
     )
@@ -164,6 +118,13 @@ SEARCH_TOOL_DESCRIPTION = (
 SearchWeb = _search_web_schema()
 
 
+def search_tool(limits: AgentSettings) -> type[BaseModel]:
+    """`SearchWeb` with its description, as the model gets it."""
+    rounds = {"max_rounds": str(limits.corpus_search_max_rounds)}
+    description = fill(SEARCH_TOOL_DESCRIPTION, rounds)
+    return create_model("SearchWeb", __base__=SearchWeb, __doc__=description)
+
+
 def kind_lines() -> str:
     """The kinds of document the agent may look for, one line each."""
     return "\n".join(
@@ -175,48 +136,24 @@ def kind_lines() -> str:
 
 def task_messages(intent: str, plan: str, target: int) -> list[BaseMessage]:
     """The first messages of the search conversation."""
-    return [
-        SystemMessage(content=SEARCH_TASK.format(kinds=kind_lines(), target=target)),
-        HumanMessage(content=BRIEF.format(intent=intent, plan=plan, target=target)),
-    ]
+    task = fill(SEARCH_TASK, {"kinds": kind_lines(), "target": str(target)})
+    brief = fill(BRIEF, {"intent": intent, "plan": plan, "target": str(target)})
+    return [SystemMessage(content=task), HumanMessage(content=brief)]
 
 
-def _query_of(call: BaseModel) -> str:
-    """The query with the words of its kind, unless it already carries them."""
-    query = str(call.query)  # type: ignore[attr-defined]
-    kind = call.source_type  # type: ignore[attr-defined]
-    words = KIND_WORDS.get(str(kind), "") if kind else ""
-    if words and not any(word in query.lower() for word in words.split()):
-        query = f"{query} {words}"
-    return query
-
-
-def _options_of(call: BaseModel) -> dict[str, Any]:
+def _options_of(call: BaseModel) -> SearchOptions:
     """The options of a search that differ from the plain search."""
-    options: dict[str, Any] = {}
-    allowed = list(call.allowed_domains)  # type: ignore[attr-defined]
-    blocked = list(call.blocked_domains)  # type: ignore[attr-defined]
-    if allowed:
-        options["allowed_domains"] = allowed
-    if blocked:
+    given = call.model_dump(
+        include={"source_type", "preferred_domains", "blocked_domains"}, exclude_defaults=True
+    )
+    options: SearchOptions = {}
+    if kind := given.get("source_type"):
+        options["route"] = kind
+    if preferred := given.get("preferred_domains"):
+        options["preferred_domains"] = preferred
+    if blocked := given.get("blocked_domains"):
         options["blocked_domains"] = blocked
-    if call.news:  # type: ignore[attr-defined]
-        options["news"] = True
-    if call.max_results != 5:  # type: ignore[attr-defined]  # noqa: PLR2004 - older than the rule
-        options["max_results"] = call.max_results  # type: ignore[attr-defined]
     return options
-
-
-def _shown(hits: Sequence[Mapping[str, Any]]) -> str:
-    """What the agent reads of the hits of one search."""
-    if not hits:
-        return "No page matched. Try other words, another kind of document or another place."
-    lines = []
-    for index, hit in enumerate(hits[:HITS_SHOWN_PER_SEARCH], start=1):
-        text = " ".join(str(hit.get("text", "")).split())[:SNIPPET_LENGTH]
-        title, publisher, url = hit.get("title", ""), hit.get("publisher", ""), hit.get("url", "")
-        lines.append(f"[{index}] {title} | {publisher} | {url}\n    {text}")
-    return "\n".join(lines)
 
 
 def note_of(note: str | None, query: str) -> dict[str, str]:
@@ -227,73 +164,95 @@ def note_of(note: str | None, query: str) -> dict[str, str]:
     return {"kind": "tool", "tool": SEARCH_TOOL, "text": fit_note(text)}
 
 
-def run_search_loop(
-    chat: Callable[[list[BaseMessage]], AIMessage],
-    search: Search,
-    messages: list[BaseMessage],
-    on_search: Callable[[dict[str, str]], None] | None = None,
-) -> list[dict[str, Any]]:
-    """Let the agent search until it stops, and return every distinct page it found.
+@dataclass
+class _Found:
+    """Every distinct page of a conversation by its URL, and who speaks in it when that is known."""
 
-    `chat` asks the model (bound to `SearchWeb`) for its next message, `search` runs one search.
-    A call that breaks the schema is answered with the error so that the agent can correct it. The
-    loop ends when the agent calls no tool, after `MAX_ROUNDS` rounds or `MAX_SEARCHES` searches.
+    pages: dict[str, dict[str, Any]] = field(default_factory=dict)
+    voices: dict[str, Voice] = field(default_factory=dict)
+
+    def best_first(self) -> list[dict[str, Any]]:
+        voices = [self.voices.get(url, Voice.UNKNOWN) for url in self.pages]
+        return [page for page, _ in best_first(list(self.pages.values()), voices)]
+
+
+@dataclass(frozen=True)
+class SearchSetup:
+    """What stands behind the tool while the agent searches."""
+
+    # Runs one search.
+    search: Search
+    limits: AgentSettings
+    # Gets the note of each search.
+    on_search: Callable[[dict[str, str]], None] | None = None
+    # Says who speaks in the new pages.
+    grade: Grade | None = None
+
+
+def run_search_loop(
+    chat: Chat, setup: SearchSetup, messages: list[BaseMessage]
+) -> list[dict[str, Any]]:
+    """Let the agent search until it stops, and return every distinct page it found, those in which
+    the people of the study speak first.
+
+    `chat` asks the model (bound to `SearchWeb`) for its next message. A call that breaks the
+    schema is answered with the error so that the agent can correct it. The loop ends when the
+    agent calls no tool, or after the most rounds or searches that the limits allow.
     """
-    found: dict[str, dict[str, Any]] = {}
+    found = _Found()
     searches = 0
-    for _round in range(MAX_ROUNDS):
+    for _round in range(setup.limits.corpus_search_max_rounds):
         reply = chat(messages)
         calls = [call for call in reply.tool_calls if call["name"] == "SearchWeb"]  # noqa: PLR2004 - older than the rule
         if not calls:
             break
         messages.append(reply)
         for call in calls:
-            result = _answer_call(call, search, found, on_search, allowed=searches < MAX_SEARCHES)
-            searches += 1 if result[1] else 0
-            messages.append(ToolMessage(content=result[0], tool_call_id=call["id"]))
+            if searches >= setup.limits.corpus_search_max_searches:
+                text = "No more searches: collect what you have and answer."
+            else:
+                text, searched = _answer_call(call, setup, found)
+                searches += searched
+            messages.append(ToolMessage(content=text, tool_call_id=call["id"]))
         for call in reply.tool_calls:
             if call["name"] != "SearchWeb":  # noqa: PLR2004 - older than the rule
                 messages.append(  # noqa: PERF401 - older than the rule
                     ToolMessage(content="Unknown tool. Use SearchWeb.", tool_call_id=call["id"])
                 )
-        if searches >= MAX_SEARCHES:
+        if searches >= setup.limits.corpus_search_max_searches:
             break
-    return list(found.values())
+    return found.best_first()
 
 
 def _answer_call(
     call: Mapping[str, Any],
-    search: Search,
-    found: dict[str, dict[str, Any]],
-    on_search: Callable[[dict[str, str]], None] | None,
-    *,
-    allowed: bool,
+    setup: SearchSetup,
+    found: _Found,
 ) -> tuple[str, bool]:
     """Run one call of the tool; the text for the agent, and whether a search was made."""
-    if not allowed:
-        return "No more searches: collect what you have and answer.", False
     try:
         parsed = SearchWeb.model_validate(call["args"])
     except ValidationError as exc:
         return f"The call was refused: {exc.errors()[0]['msg']}. Correct it and call again.", False
-    query = _query_of(parsed)
-    if on_search is not None:
-        on_search(note_of(parsed.note, str(parsed.query)))  # type: ignore[attr-defined]
+    query = str(parsed.query)  # type: ignore[attr-defined]
+    if setup.on_search is not None:
+        setup.on_search(note_of(parsed.note, query))  # type: ignore[attr-defined]
     options = _options_of(parsed)
-    hits = search([query], options) if options else search([query])
-    fresh = []
-    for hit in hits:
-        url = str(hit.get("url", ""))
-        if not url:
-            continue
-        if url not in found:
+    result = setup.search([query], options) if options else setup.search([query])
+    fresh: list[dict[str, Any]] = []
+    for hit in result.hits:
+        if hit["url"] not in found.pages:
             marked: dict[str, Any] = dict(hit)
-            if parsed.source_type:  # type: ignore[attr-defined]
-                marked["searched_as"] = str(parsed.source_type)  # type: ignore[attr-defined]
-            found[url] = marked
+            if kind := options.get("route"):
+                marked["searched_as"] = kind
+            found.pages[hit["url"]] = marked
             fresh.append(marked)
-    shown = _shown(fresh)
-    return f"{len(hits)} pages, {len(fresh)} new.\n{shown}", True
+    if setup.grade is None:
+        return report_of(result, fresh, setup.limits), True
+    graded = best_first(fresh, setup.grade(query, fresh))
+    found.voices.update({page["url"]: voice for page, voice in graded})
+    pages, voices = [page for page, _ in graded], [voice for _, voice in graded]
+    return report_of(result, pages, setup.limits, voices), True
 
 
 def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:

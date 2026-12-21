@@ -122,6 +122,13 @@ def get_chat_model(role: str, models: Mapping[str, str] | None = None) -> BaseCh
     return _model_cache[key]
 
 
+def options_without_reasoning(model_id: str) -> Mapping[str, str]:
+    """The options for `bind_tools` that make a model answer a small task at once, without its
+    reasoning. Empty for a model that cannot do that."""
+    profile = default_registry().profile(model_id)
+    return {} if profile is None else profile.without_reasoning
+
+
 def reset_model_cache() -> None:
     """Drop the cached models; each run (and test) starts with fresh ones."""
     _model_cache.clear()

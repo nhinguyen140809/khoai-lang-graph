@@ -64,6 +64,9 @@ class ModelProfile(ModelFacts):
     api_key_env: str | None = None
     capabilities: list[Capability] = Field(default_factory=list)
     allowed_roles: list[str] | None = None
+    # The options of a call that make the model answer without its reasoning. Empty when it has none
+    # or cannot leave it out.
+    without_reasoning: dict[str, str] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _endpoint_names_its_key(self) -> ModelProfile:
