@@ -11,7 +11,12 @@ import pytest
 from architecture.implementation_names import misnamed_in
 from architecture.model_text import model_texts_in
 from architecture.policy_constants import policy_constants_in
-from architecture.shared_helpers import hand_numbering_in, json_column_codecs_in, text_cuts_in
+from architecture.shared_helpers import (
+    hand_numbering_in,
+    hand_paging_in,
+    json_column_codecs_in,
+    text_cuts_in,
+)
 from architecture.sources import SourceFile
 
 if TYPE_CHECKING:
@@ -179,3 +184,18 @@ def test_a_json_column_written_or_read_by_hand_is_found(code: str, count: int) -
 )
 def test_a_number_taken_by_hand_is_found(code: str, count: int) -> None:
     assert hand_numbering_in(ast.parse(code)) == count
+
+
+@pytest.mark.parametrize(
+    ("code", "count"),
+    [
+        ("rows = await db.scalars(statement.offset(cursor).limit(limit + 1))", 1),
+        ("window = catalog[cursor : cursor + limit]", 1),
+        ("window = entries[page.cursor :]", 1),
+        ("rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)", 0),
+        ("window, next_cursor = page_of(catalog, cursor=cursor, limit=limit)", 0),
+        ("head = text[:80]", 0),
+    ],
+)
+def test_a_page_cut_by_hand_is_found(code: str, count: int) -> None:
+    assert hand_paging_in(ast.parse(code)) == count

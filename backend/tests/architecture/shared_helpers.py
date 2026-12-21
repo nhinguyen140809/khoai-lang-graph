@@ -1,13 +1,19 @@
 """What the shared code already does is not written again in a module: a text that is too long is
 cut by `shared.text`, a column that holds JSON is read and written through `platform.json_bytes`,
-and the next number of a list comes from `platform.numbering`."""
+the next number of a list comes from `platform.numbering`, and a list is paged by
+`platform.paging`."""
 
 from __future__ import annotations
 
 import ast
 from typing import TYPE_CHECKING
 
-from architecture.baseline.shared_helpers import HAND_NUMBERING, JSON_COLUMN_CODECS, TEXT_CUTS
+from architecture.baseline.shared_helpers import (
+    HAND_NUMBERING,
+    HAND_PAGING,
+    JSON_COLUMN_CODECS,
+    TEXT_CUTS,
+)
 from architecture.ratchet import Rule
 from architecture.sources import source_files
 
@@ -17,6 +23,9 @@ if TYPE_CHECKING:
 TEXT_MODULE = "khoailanggraph.shared.text"
 JSON_MODULE = "khoailanggraph.platform.json_bytes"
 NUMBERING_MODULE = "khoailanggraph.platform.numbering"
+PAGING_MODULE = "khoailanggraph.platform.paging"
+# The name of the position where a page starts, as the routes take it.
+CURSOR_NAME = "cursor"
 # The functions of the numbering module that a caller gives the query of the last number.
 NUMBERING_FUNCTIONS = frozenset({"next_number", "insert_numbered"})
 JSON_ALIASES = frozenset({"json", "jsonlib"})
@@ -140,6 +149,33 @@ def hand_numbering_in(tree: ast.Module) -> int:
     )
 
 
+def _names_the_cursor(node: ast.AST | None) -> bool:
+    return node is not None and any(
+        (isinstance(part, ast.Name) and part.id == CURSOR_NAME)
+        or (isinstance(part, ast.Attribute) and part.attr == CURSOR_NAME)
+        for part in ast.walk(node)
+    )
+
+
+def hand_paging_in(tree: ast.Module) -> int:
+    """How many times a module cuts a page itself: a query given an `offset`, or a list sliced
+    from the cursor."""
+    offsets = sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "offset"
+    )
+    slices = sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Slice)
+        and (_names_the_cursor(node.lower) or _names_the_cursor(node.upper))
+    )
+    return offsets + slices
+
+
 def _outside(module: str, count: Callable[[ast.Module], int]) -> dict[str, int]:
     """The count of each module but `module`, for the modules where it is not zero."""
     found = {
@@ -158,6 +194,10 @@ def json_column_codecs() -> dict[str, int]:
 
 def hand_numbering() -> dict[str, int]:
     return _outside(NUMBERING_MODULE, hand_numbering_in)
+
+
+def hand_paging() -> dict[str, int]:
+    return _outside(PAGING_MODULE, hand_paging_in)
 
 
 TEXT_RULE = Rule(
@@ -182,4 +222,12 @@ NUMBERING_RULE = Rule(
     baseline_name="HAND_NUMBERING",
     find=hand_numbering,
     baseline=HAND_NUMBERING,
+)
+
+PAGING_RULE = Rule(
+    name="a list is paged in one shared place",
+    advice="page the query with fetch_page, or the list in memory with page_of, of platform.paging",
+    baseline_name="HAND_PAGING",
+    find=hand_paging,
+    baseline=HAND_PAGING,
 )

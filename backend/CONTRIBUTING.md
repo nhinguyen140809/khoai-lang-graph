@@ -117,7 +117,7 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - **Paths** use `pathlib`.
 - **Docstrings:** Google style for public modules, classes and functions. Comments explain why, not what.
 - **Imports:** absolute (`from khoailanggraph.agents...`), sorted by Ruff.
-- **What the shared code does is not written again.** A text that is too long is cut with `truncate` or `shorten` of `shared/text.py`, a list is paged with `platform/paging.py`, and a number of a message or a run comes from `platform/numbering.py`. `tests/architecture/shared_helpers.py` finds a text cut by hand, a JSON column written or read by hand, and a next number taken by hand; the places of today are in its baseline.
+- **What the shared code does is not written again.** A text that is too long is cut with `truncate` or `shorten` of `shared/text.py`, a list is paged with `platform/paging.py`, and a number of a message or a run comes from `platform/numbering.py`. `tests/architecture/shared_helpers.py` finds a text cut by hand, a JSON column written or read by hand, a next number taken by hand, and a page cut by hand; the places of today are in its baseline.
 
 ### Where a value lives
 
