@@ -41,10 +41,10 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
     InterviewerTurnOutput,
     ResolutionDraft,
 )
-from khoailanggraph.agents.requirements_engineering.ports import RunLimitError, StaleItemError
+from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError
+from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -1053,7 +1053,7 @@ class _AnswerThatKeepsMoving:
     ) -> dict[str, Any]:
         self.writes += 1
         if self.writes <= self.stale_writes:
-            raise StaleItemError("MSG-002 is at version 9, not 2")  # noqa: EM101, TRY003 - older than the rule
+            raise StaleItemError("MSG-002", 9, 2)  # noqa: EM101 - the key of the item
         return {"item_id": item_id, "key": "MSG-002", "version": 10}
 
 

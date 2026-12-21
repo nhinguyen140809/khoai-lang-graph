@@ -65,6 +65,15 @@ class Violation:
         return f"{self.rule}{location}: {self.message}"
 
 
+class StaleItemError(DomainError):
+    """The item changed since it was read, because somebody else wrote it."""
+
+    def __init__(self, item_key: str, version: int, expected_version: int) -> None:
+        super().__init__(
+            ErrorCode.ITEM_CONFLICT, f"{item_key} is at version {version}, not {expected_version}"
+        )
+
+
 class IntegrityError(DomainError):
     """One or more integrity rules rejected a write.
 

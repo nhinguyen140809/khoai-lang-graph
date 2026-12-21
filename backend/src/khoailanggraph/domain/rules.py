@@ -90,7 +90,7 @@ def validate_content(
         )
     ]
     if plan_values is not None:
-        violations.extend(_check_value_from(kind, content, plan_values))
+        violations.extend(check_plan_values(kind, content, plan_values))
     violations.extend(_check_assumption_plan(kind, content))
     return violations
 
@@ -120,7 +120,7 @@ def _check_assumption_plan(kind: str, content: Mapping[str, Any]) -> list[Violat
     return []
 
 
-def _check_value_from(
+def check_plan_values(
     kind: str,
     content: Mapping[str, Any],
     plan_values: Mapping[str, Sequence[str]],

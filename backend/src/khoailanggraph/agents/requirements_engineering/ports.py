@@ -27,14 +27,6 @@ class RunLimitError(AppError):
     """
 
 
-class StaleItemError(Exception):
-    """The item changed since the node read it, because another run of the project wrote it.
-
-    A node that writes an item it read passes the version it read; the sink refuses the write when
-    the stored version differs, and the node reads the item again and retries.
-    """
-
-
 class LinkRecord(TypedDict):
     """One outgoing trace link of an item, in prompt-view form."""
 

@@ -30,6 +30,8 @@ KEY_PREFIXES: dict[str, str] = {
     "validation_issue": "VAL",
 }
 
+# Epics and stories share one count.
+BACKLOG_COUNTER = "backlog"
 EPIC_PREFIX = "EP"
 STORY_PREFIX = "US"
 

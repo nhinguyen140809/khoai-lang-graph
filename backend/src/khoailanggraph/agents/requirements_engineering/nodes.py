@@ -111,7 +111,6 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     DirectiveSink,
     ItemRecord,
     RunLimitError,
-    StaleItemError,
 )
 from khoailanggraph.agents.requirements_engineering.project_holdings import (
     ProjectHoldings,
@@ -134,7 +133,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError
+from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import ModelClient

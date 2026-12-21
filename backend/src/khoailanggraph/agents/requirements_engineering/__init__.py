@@ -4,6 +4,7 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     DEFINITION,
     WORKFLOW_NAME,
     WORKFLOW_VERSION,
+    definition_rules,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
@@ -20,4 +21,5 @@ __all__ = [
     "DirectiveItem",
     "RunContext",
     "RunLimitError",
+    "definition_rules",
 ]

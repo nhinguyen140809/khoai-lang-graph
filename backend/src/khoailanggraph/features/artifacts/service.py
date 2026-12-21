@@ -23,11 +23,10 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
     ItemRecord,
     LinkRecord,
-    StaleItemError,
 )
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
+from khoailanggraph.domain.errors import IntegrityError, RuleName, StaleItemError, Violation
 from khoailanggraph.domain.keys import (
     KEY_PREFIXES,
     backlog_key,
@@ -692,8 +691,7 @@ class SqlArtifactSink:  # noqa: PLR0904 - older than the rule
             msg = f"no item {item_id}"
             raise KeyError(msg)
         if expected_version is not None and entry.version != expected_version:
-            msg = f"{entry.key} is at version {entry.version}, not {expected_version}"
-            raise StaleItemError(msg)
+            raise StaleItemError(entry.key, entry.version, expected_version)
         current = read_object(entry.content_json)
         merged = {**current, **content}
         if merged == current:

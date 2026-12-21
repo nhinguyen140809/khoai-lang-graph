@@ -18,12 +18,11 @@ from khoailanggraph.agents.requirements_engineering.ports import (
     DirectiveItem,
     ItemRecord,
     LinkRecord,
-    StaleItemError,
 )
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
 from khoailanggraph.domain import links as link_rules
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
+from khoailanggraph.domain.errors import IntegrityError, RuleName, StaleItemError, Violation
 from khoailanggraph.domain.keys import (
     KEY_PREFIXES,
     backlog_key,
@@ -334,8 +333,7 @@ class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
         for entry in self.items:
             if entry["item_id"] == item_id:
                 if expected_version is not None and entry["version"] != expected_version:
-                    msg = f"{entry['key']} is at version {entry['version']}, not {expected_version}"
-                    raise StaleItemError(msg)
+                    raise StaleItemError(entry["key"], entry["version"], expected_version)
                 merged = {**entry["content"], **content}
                 if merged == entry["content"]:
                     return self._item_ref(entry)

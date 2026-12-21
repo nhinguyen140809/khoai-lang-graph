@@ -33,6 +33,8 @@ import json
 from importlib import resources
 from typing import Any
 
+from khoailanggraph.domain.change_set import DefinitionRules
+
 _PACKAGE = "khoailanggraph.agents.requirements_engineering"
 _DEFINITION_FILE = "definition.v2.json"
 
@@ -152,3 +154,10 @@ def run_parameters_schema() -> dict[str, Any]:
 def state_schema() -> dict[str, Any]:
     """The JSON Schema of the workflow state of this definition."""
     return dict(DEFINITION["state_schema"])
+
+
+def definition_rules() -> DefinitionRules:
+    """What the rules of a change need to know of the definition in use."""
+    return DefinitionRules(
+        artifact_kinds=artifact_kinds(), link_types=link_types(), value_lists=value_lists()
+    )
