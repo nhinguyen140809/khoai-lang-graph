@@ -1,0 +1,65 @@
+"""How a read writes what it found: short lines, with what does not fit cut or named."""
+
+from __future__ import annotations
+
+import json
+
+from khoailanggraph.shared.text import collapse_whitespace, truncate
+
+TITLE_FIELDS = ("title", "name", "statement", "description", "check")
+
+
+def one_line(value: object) -> str:
+    """A value of a field on one line: a text as it is, anything else as JSON."""
+    if isinstance(value, str):
+        return collapse_whitespace(value)
+    return json.dumps(value, ensure_ascii=False)
+
+
+def fields_of(content: object, max_chars: int) -> list[tuple[str, str]]:
+    """The fields of one item as named lines, the ones a person reads first at the top, each
+    cut at `max_chars`."""
+    if not isinstance(content, dict):
+        return [("", truncate(one_line(content), max_chars))]
+    named = [name for name in TITLE_FIELDS if name in content]
+    rest = [name for name in content if name not in named]
+    return [
+        (name, f"- {name}: {truncate(one_line(content[name]), max_chars)}")
+        for name in [*named, *rest]
+        if content[name] not in (None, "", [], {})
+    ]
+
+
+def fit(head: str, fields: list[tuple[str, str]], limit: int) -> str:
+    """The head and as many whole fields as fit, naming the fields that are left out."""
+    lines = [head]
+    used = len(head)
+    for index, (_, line) in enumerate(fields):
+        if used + len(line) + 1 > limit and index > 0:
+            left = ", ".join(name for name, _ in fields[index:] if name)
+            lines.append(f"(not shown, too long: {left})")
+            break
+        lines.append(line)
+        used += len(line) + 1
+    return "\n".join(lines)
+
+
+def whole_lines(lines: list[str], limit: int) -> list[str]:
+    """The first lines that fit in the limit, none of them cut, and always at least one."""
+    shown: list[str] = []
+    used = 0
+    for line in lines:
+        used += len(line) + 1
+        if used > limit and shown:
+            break
+        shown.append(line)
+    return shown
+
+
+def title_of(content: object, max_chars: int) -> str:
+    """What names an item: the first of its title fields that is filled in."""
+    if not isinstance(content, dict):
+        return ""
+    return next((one_line(content[name]) for name in TITLE_FIELDS if content.get(name)), "")[
+        :max_chars
+    ]

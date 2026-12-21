@@ -68,6 +68,20 @@
         "confirmed",
         "invalidated"
       ],
+      "x-ui-values": {
+        "unverified": {
+          "title": "Not verified",
+          "description": "Nobody has confirmed the assumption yet."
+        },
+        "confirmed": {
+          "title": "Confirmed",
+          "description": "The assumption was found to be true."
+        },
+        "invalidated": {
+          "title": "Found incorrect",
+          "description": "The assumption was found to be false."
+        }
+      },
       "description": "Whether the assumption was checked.",
       "x-ui-widget": "badge"
     },

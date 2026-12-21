@@ -15,6 +15,7 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.features.assistant import DecisionKind
 from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
@@ -29,6 +30,7 @@ from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
 from support.api_runs import API, app, client
 from support.scripted_assistant import (
+    ASKED,
     HOLD,
     OPEN,
     SEEN,
@@ -203,9 +205,9 @@ async def test_an_answer_without_words_is_asked_for_again(
     )
 
 
-@pytest.mark.parametrize("kind", ["general", "out_of_scope"])
+@pytest.mark.parametrize("kind", [DecisionKind.GENERAL, DecisionKind.OUT_OF_SCOPE])
 async def test_an_answer_that_never_gets_words_has_those_of_the_app_and_starts_no_work(
-    client: AsyncClient, project_and_thread: tuple[str, str], kind: str
+    client: AsyncClient, project_and_thread: tuple[str, str], kind: DecisionKind
 ) -> None:
     _project_id, thread_id = project_and_thread
     with assistant_answers(kind=kind, text=" "):
@@ -557,10 +559,12 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
     _project_id, thread_id = project_and_thread
     app.state.executor = RunExecutor(RunExecution.BACKGROUND)
     OPEN.clear()
+    ASKED.clear()
     try:
         with assistant_answers(kind="general", text="You can read the interviews first."):
             reset_model_cache()
             first = (await send_message(client, thread_id, "Which document first?")).json()
+            assert await asyncio.to_thread(ASKED.wait, 10), "the first question is being answered"
             second = (await send_message(client, thread_id, "And which one after that?")).json()
 
             assert second["run"]["id"] == first["run"]["id"], "it waits in the run that answers"
@@ -702,3 +706,46 @@ async def test_a_run_that_cannot_get_a_number_answers_409_and_not_a_server_error
 
     assert response.status_code == 409
     assert response.json()["code"] == "invalid_state"
+
+
+async def test_the_meaning_of_a_term_comes_from_the_app_and_not_from_the_model(
+    client: AsyncClient, project_and_thread: tuple[str, str]
+) -> None:
+    _project_id, thread_id = project_and_thread
+    with assistant_answers(kind="general", text="It says who needs something, what and why."):
+        STEPS.append({"tool_calls": [{"tool": "look_up_term", "key": "user story"}]})
+        reset_model_cache()
+        response = await send_message(client, thread_id, "What is a user story?")
+
+    assert response.json()["run"]["workflow_name"] == "assistance"
+    assert "A short statement of what a user needs" in SEEN[-1], (
+        "the model answers from what was read"
+    )
+
+
+async def test_the_settings_that_the_assistant_reads_are_those_of_the_next_run(
+    client: AsyncClient, project_and_thread: tuple[str, str]
+) -> None:
+    """A default of the user counts, and what was chosen with the message comes before it."""
+    _project_id, thread_id = project_and_thread
+    defaults = {"max_steps": 33, "max_cost_usd": 5.0, "review_checkpoints": ["checkpoint_spec"]}
+    settings = (await client.get(f"{API}/me/settings")).json()
+    body = {
+        name: value
+        for name, value in settings.items()
+        if name not in {"user_id", "created_at", "updated_at"}
+    }
+    saved = await client.put(f"{API}/me/settings", json={**body, "default_run_config": defaults})
+    assert saved.status_code == 200
+    with assistant_answers(kind="general", text="A run stops at 3 dollars."):
+        STEPS.append({"tool_calls": [{"tool": "run_settings", "key": None}]})
+        reset_model_cache()
+        response = await client.post(
+            f"{API}/threads/{thread_id}/messages",
+            json={"content": "What are the limits?", "run_config": {"max_cost_usd": 3.0}},
+        )
+
+    assert response.status_code == 201
+    assert "max steps in one run: 33" in SEEN[-1]
+    assert "cost limit in one run: 3.0 US dollars" in SEEN[-1]
+    assert "reviews that stop the run: Review the specification" in SEEN[-1]

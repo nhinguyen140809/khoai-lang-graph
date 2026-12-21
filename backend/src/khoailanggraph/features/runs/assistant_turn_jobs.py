@@ -72,7 +72,13 @@ class AssistantTurnJobHandler:
             return session
 
         try:
-            yield AnswerContext(self._settings.runs, open_session, _start_run, _start_answer)
+            yield AnswerContext(
+                self._settings.runs,
+                self._settings.assistant,
+                open_session,
+                _start_run,
+                _start_answer,
+            )
         finally:
             await engine.dispose()
 

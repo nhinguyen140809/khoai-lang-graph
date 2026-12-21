@@ -12,11 +12,9 @@ What each message costs is kept in `assistant_turns`, because no run step holds 
 
 from __future__ import annotations
 
-import asyncio
 import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
-from uuid import UUID
 
 import structlog
 from sqlalchemy import select
@@ -24,17 +22,16 @@ from sqlalchemy import select
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.agents.shared import catalogs
-from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features import threads
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.assistant.fallback_answers import ASK_FOR_WORDS, FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.commands import command_lines, kept_commands
+from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.model_calls import answered, with_words
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
     AssistantStep,
+    DecisionKind,
     ToolCall,
-    UiCommand,
 )
 from khoailanggraph.features.assistant.tools import (
     READ_TOOLS,
@@ -54,14 +51,15 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
-    from collections.abc import Awaitable, Callable
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.assistant.watcher import Watcher
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -71,27 +69,6 @@ ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
 
 def _language(project: ProjectRow) -> str:
     return "English" if project.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
-
-
-async def _documents(session: AsyncSession, project: ProjectRow) -> list[dict[str, Any]]:
-    """The live documents of the project, the only ids that a command may name."""
-    rows = (
-        await session.scalars(
-            select(ArtifactRow)
-            .where(ArtifactRow.project_id == project.id, ArtifactRow.deleted_at.is_(None))
-            .order_by(ArtifactRow.created_at)
-        )
-    ).all()
-    return [
-        {
-            "id": str(row.id),
-            "kind": row.kind,
-            "title": row.title,
-            "version": row.version,
-            "status": row.review_status,
-        }
-        for row in rows
-    ]
 
 
 async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
@@ -127,118 +104,9 @@ async def _history(session: AsyncSession, thread: ThreadRow, settings: RunSettin
     return "\n".join(threads.history_line(row, limit) for row in reversed(rows)) or "(none)"
 
 
-def _command_lines() -> str:
-    """The commands the client can run, one line each, as the model reads them."""
-    return "\n".join(
-        f"- `{key}` (needs {entry['needs']}): {entry['description']}"
-        for key, entry in catalogs.command_catalog().items()
-    )
-
-
-async def _kept_commands(
-    session: AsyncSession, project: ProjectRow, decision: AssistantDecision
-) -> list[UiCommand]:
-    """The commands the client may run: a key of the catalog whose need this project meets.
-
-    What each need checks is one entry of `_CHECKS`, keyed by the `needs` of the catalog, so a
-    command that needs something already checked is a line of the catalog and nothing here.
-    """
-    catalog = catalogs.command_catalog()
-    documents = await _documents(session, project)
-    known = {entry["id"] for entry in documents}
-    kept: list[UiCommand] = []
-    for command in decision.commands:
-        entry = catalog.get(command.command)
-        check = _CHECKS.get(entry["needs"]) if entry is not None else None
-        if check is not None and await check(session, project, command, known):
-            kept.append(command)
-        else:
-            logger.warning(
-                "assistant command dropped: not in the catalog, or it names nothing of the project",
-                command=command.command,
-                artifact_id=command.artifact_id,
-                item_id=command.item_id,
-            )
-    return kept
-
-
-async def _item_in_project(session: AsyncSession, project: ProjectRow, item_id: str | None) -> bool:
-    """Whether the item exists in this project: the only ids a command may open."""
-    if item_id is None:
-        return False
-    try:
-        wanted = UUID(item_id)
-    except ValueError:
-        return False
-    found = await session.scalar(
-        select(ArtifactItemRow.id).where(
-            ArtifactItemRow.id == wanted,
-            ArtifactItemRow.project_id == project.id,
-            ArtifactItemRow.deleted_at.is_(None),
-        )
-    )
-    return found is not None
-
-
-async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> bool:
-    """Whether a run of the project waits for the user: what `open_review` brings into view."""
-    found = await session.scalar(
-        select(RunRow.id)
-        .where(RunRow.project_id == project.id, RunRow.status == RunStatus.INTERRUPTED)
-        .limit(1)
-    )
-    return found is not None
-
-
-async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
-    session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectRow,  # noqa: ARG001 - older than the rule
-    command: UiCommand,  # noqa: ARG001 - older than the rule
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
-    return True
-
-
-async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
-    session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectRow,  # noqa: ARG001 - older than the rule
-    command: UiCommand,
-    known: set[str],
-) -> bool:
-    return command.artifact_id is not None and command.artifact_id in known
-
-
-async def _needs_item(
-    session: AsyncSession,
-    project: ProjectRow,
-    command: UiCommand,
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
-    return await _item_in_project(session, project, command.item_id)
-
-
-async def _needs_review(
-    session: AsyncSession,
-    project: ProjectRow,
-    command: UiCommand,  # noqa: ARG001 - older than the rule
-    known: set[str],  # noqa: ARG001 - older than the rule
-) -> bool:
-    return await _has_review_waiting(session, project)
-
-
-# What each `needs` of the catalog checks before a command leaves. A `needs` that is not here keeps
-# its commands from leaving, and a test fails on a catalog that names one.
-_CHECKS: dict[str, Callable[..., Awaitable[bool]]] = {
-    "none": _needs_nothing,
-    "artifact": _needs_document,
-    "item": _needs_item,
-    "review": _needs_review,
-}
-
-
 def _workflow() -> AssistantDecision:
     """The safe answer: a message nothing is certain about enters the workflow and is never lost."""
-    return AssistantDecision(kind="workflow")
+    return AssistantDecision(kind=DecisionKind.WORKFLOW)
 
 
 @dataclass(frozen=True)
@@ -249,7 +117,7 @@ class AssistantOutcome:
     model_id: str
     usage: Usage
     # What the reads looked at: the references of the answer.
-    reads: ReadLog = field(default_factory=ReadLog)
+    reads: ReadLog
     # The messages that came while the assistant worked and that it read in a later step.
     arrived: tuple[MessageRow, ...] = ()
 
@@ -259,50 +127,15 @@ async def _finish(
 ) -> AssistantDecision:
     """The decision as it leaves, one path for each kind.
 
-    Only a message of kind `workflow`, or one that nothing was decided about, enters the workflow.
-    The other two kinds are answered here, with the words of the app when the model gave none. The
-    commands of an answer name records of this project, and a refusal opens nothing."""
-    if decision is None or decision.kind == "workflow":  # noqa: PLR2004 - older than the rule
+    Only `workflow`, or a message that nothing was decided about, enters the workflow. The others
+    are answered here, with the words of the app when the model gave none; refusals open nothing."""
+    if decision is None or decision.kind == DecisionKind.WORKFLOW:
         return _workflow()
     words = decision.text.strip() or FALLBACK_ANSWERS[decision.kind][project.output_language]
-    if decision.kind == "out_of_scope":  # noqa: PLR2004 - older than the rule
+    if decision.kind == DecisionKind.OUT_OF_SCOPE:
         return AssistantDecision(kind=decision.kind, text=words)
-    commands = await _kept_commands(session, project, decision)
+    commands = await kept_commands(session, project, decision)
     return decision.model_copy(update={"text": words, "commands": commands})
-
-
-async def _with_words(
-    decision: AssistantDecision | None,
-    model: Any,  # noqa: ANN401 - the model of a provider or a scripted one
-    messages: list[Any],
-    handler: UsageHandler,
-) -> AssistantDecision | None:
-    """The decision with words for the user: the model is asked once more when it gave none.
-
-    The kind that was decided stands whatever comes back, so a failure here never turns an answer
-    into a run of the workflow."""
-    needs_words = decision is not None and decision.kind != "workflow"  # noqa: PLR2004 - a kind of the schema
-    if decision is None or not needs_words or decision.text.strip():
-        return decision
-    asked = [*messages, ("human", ASK_FOR_WORDS.format(kind=decision.kind))]
-    try:
-        again = AssistantDecision.model_validate(
-            await _answered(AssistantDecision, model, asked, handler)
-        )
-    except Exception as exc:  # noqa: BLE001 - whatever fails here, the kind stands
-        logger.warning("assistant gave no words", error=f"{type(exc).__name__}: {str(exc)[:200]}")
-        return decision
-    return decision.model_copy(update={"text": again.text})
-
-
-async def _answered(raw: Any, model: Any, messages: list[Any], handler: UsageHandler) -> Any:  # noqa: ANN401 - older than the rule
-    """One structured step of the model, with the usage handler attached to the call.
-
-    The call waits on the provider for seconds, so it runs off the event loop: the other requests
-    of the server go on meanwhile.
-    """
-    bound = model.with_structured_output(raw)
-    return await asyncio.to_thread(bound.invoke, messages, config={"callbacks": [handler]})
 
 
 def _subject_of(call: ToolCall, reads: ReadLog) -> str | None:
@@ -334,6 +167,9 @@ class Asked:
     content: str
     user: UserRow
     settings: RunSettings
+    limits: AssistantSettings
+    # The configuration of the run that the message would start.
+    run_config: RunConfig
 
 
 async def decide(  # noqa: PLR0914 - older than the rule
@@ -356,8 +192,8 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 "output_language": _language(project),
                 "project": await _project_lines(session, project),
                 "history": await _history(session, thread, asked.settings),
-                "tools": catalog_of(READ_TOOLS),
-                "commands": _command_lines(),
+                "tools": catalog_of(READ_TOOLS, asked.limits),
+                "commands": command_lines(),
                 "max_reads": str(assistance.max_reads()),
                 "message": content,
             },
@@ -369,18 +205,19 @@ async def decide(  # noqa: PLR0914 - older than the rule
     model_id = resolve_model_id("assistant", models)
     model = get_chat_model("assistant", models)
     handler = UsageHandler()
-    context = ToolContext(session, project, user, asked.settings.default_monthly_budget_usd)
+    budget = asked.settings.default_monthly_budget_usd
+    context = ToolContext(session, project, user, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
     work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals
     try:
         while len(context.reads.calls) < reads_allowed:
             await _take_arrivals(watcher, messages, arrivals)
-            raw = await _answered(AssistantStep, model, messages, handler)
+            raw = await answered(AssistantStep, model, messages, handler)
             await _tell_usage(watcher, work)
             step = AssistantStep.model_validate(raw)
             if not step.tool_calls:
-                answer = await _with_words(step.answer, model, messages, handler)
+                answer = await with_words(step.answer, model, messages, handler)
                 await _tell_usage(watcher, work)
                 return _outcome(await _finish(session, project, answer), work)
             # The calls of a step are independent, so one call of the model asked for all of them;
@@ -396,10 +233,10 @@ async def decide(  # noqa: PLR0914 - older than the rule
                 results.append(f'<tool_result tool="{call.tool}">\n{result}\n</tool_result>')
             messages.append(("human", "\n".join(results)))
         await _take_arrivals(watcher, messages, arrivals)
-        raw = await _answered(AssistantDecision, model, messages, handler)
+        raw = await answered(AssistantDecision, model, messages, handler)
         await _tell_usage(watcher, work)
         last = AssistantDecision.model_validate(raw)
-        final = await _with_words(last, model, messages, handler)
+        final = await with_words(last, model, messages, handler)
         await _tell_usage(watcher, work)
     except Exception as exc:  # a provider that fails must not lose the message  # noqa: BLE001 - older than the rule
         logger.warning(

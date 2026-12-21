@@ -1,6 +1,7 @@
 """The provider-agnostic model layer: the only place chat models are built."""
 
 from khoailanggraph.llm.factory import (
+    ChatModel,
     build_chat_model,
     chat_model_of,
     configure_models,
@@ -13,6 +14,7 @@ from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_regist
 from khoailanggraph.llm.tracing import turn_off_langsmith
 
 __all__ = [
+    "ChatModel",
     "ModelProfile",
     "ModelRegistry",
     "build_chat_model",

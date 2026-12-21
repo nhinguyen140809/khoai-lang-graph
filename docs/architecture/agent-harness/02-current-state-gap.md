@@ -52,7 +52,7 @@ Bảng dưới đây liệt kê những phần đã có.
 | Khung workflow có thứ tự bước do code quyết định, các giai đoạn và review point cố định | `agents/requirements_engineering/graph.py`, `definition.v2.json` |
 | Mỗi role là một node; node gọi model qua `_invoke` | `nodes.py:260` |
 | Vòng tool duy nhất của workflow: `corpus_builder` tìm web | `nodes.py:822` (`_search_for_corpus`), `corpus_search.run_search_loop` |
-| Assistant đọc dữ liệu qua 11 read tool, tối đa `max_reads` lần | `agents/assistance/definition.v1.json` (khóa `tools`), `features/assistant/service.py` |
+| Assistant đọc dữ liệu qua 14 read tool, tối đa `max_reads` lần | `agents/assistance/definition.v1.json` (khóa `tools`), `features/assistant/service.py` |
 
 Workflow là lựa chọn phù hợp cho khung của hệ thống, vì người dùng review ở các điểm cố định và chi phí của một run ước lượng được trước. Điểm còn thiếu nằm bên trong từng bước. Một số việc đòi hỏi model tra cứu rồi tự sửa, ví dụ phân tích nhiều cuộc phỏng vấn hoặc sửa specification theo lỗi của validator. Hiện tại model phải hoàn thành những việc này trong một lần gọi.
 
@@ -89,7 +89,7 @@ Workflow chính gần như không có tool, còn assistant đã có một bộ t
 
 | Nhóm tool (theo [agent harness concepts](../../learning/agent-harness-concepts.md) mục 5.2) | Workflow chính | Assistant |
 |---|---|---|
-| Read / search | Không có. Code đọc trước và đưa vào prompt | 11 tool: `project_overview`, `list_documents`, `read_document`, `search_items`, `read_item`, `trace_item`, `open_issues`, `latest_run`, `run_settings`, `stage_info`, `budget_left` (`features/assistant/tools/reads.py`) |
+| Read / search | Không có. Code đọc trước và đưa vào prompt | 14 tool: `project_overview`, `list_documents`, `read_document`, `search_items`, `read_item`, `trace_item`, `open_issues`, `coverage_gaps`, `latest_run`, `run_settings`, `look_up_term`, `read_guide`, `step_info`, `budget_left` (`features/assistant/tools/reads.py`) |
 | Verify | Không có. Kiểm tra chạy sau khi model trả lời, kết quả không quay lại model | Không có |
 | Write (staged) | Không có. Model trả toàn bộ artifact; `ArtifactSink` ghi từng item ngay trong node | Không áp dụng (chỉ đọc) |
 | Finish | Structured output | Structured output (`AssistantDecision`) |

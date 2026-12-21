@@ -1,5 +1,5 @@
 # The words that the assistant reads for each of its tools, in the order they are offered.
-# `arg` says what to put in the key; a name in braces is filled in from the limit of that name.
+# `arg` says what to put in the key; a name in braces is filled in from the setting of that name.
 
 project_overview:
   arg: nothing; leave it empty
@@ -11,24 +11,27 @@ project_overview:
 list_documents:
   arg: nothing; leave it empty
   description: >-
-    Lists the documents of the project, each with its id, kind, title, version and review status, at
-    most {list_limit}. Use it before a command that opens a document, because that command needs the
-    id given here, and when the user names a document whose kind you do not know. It does not show
-    what a document says: use `read_document` for that.
+    Lists the documents that the agents wrote, each with its id, kind, title, version and review
+    status, and the files that the user uploaded, each with its title, file name, format and
+    version; at most {assistant_read_max_rows} of each. Use it before a command that opens a document, because
+    that command needs the id given here, when the user names a document whose kind you do not know,
+    and when the message asks about uploaded files. An uploaded file has no id here: no command
+    opens it and no tool reads its text. It does not show what a document says: use `read_document`
+    for that.
 search_items:
   arg: one word or a short phrase to look for, such as export or REQ-003
   description: >-
     Finds the items whose key, kind or text contains the given words, as written and without regard
-    to case, among the {search_scan_limit} items changed most recently. Returns at most {list_limit}
+    to case, among the {assistant_read_max_searched_items} items changed most recently. Returns at most {assistant_read_max_rows}
     items, each with its key, kind and title. Use it when the message names a topic but no item key.
     It matches the words literally, so try a shorter word or a word of the documents' language when
     nothing comes back. It does not show the fields of an item: use `read_item` on the key it gives.
 run_settings:
   arg: nothing; leave it empty
   description: >-
-    Gives the limits that the runs of this project work under, each with the value a run really
-    uses: the maximum steps, the cost limit of one run, and the parameters such as the number of
-    personas and documents. Use it for any question about limits or settings. It does not say what
+    Gives the settings that the next run of this project will use, whether the user or the app set
+    them: the maximum steps, the cost limit of one run, the parameters such as the number of
+    personas and documents, and the reviews at which the run stops. Use it for any question about limits or settings. It does not say what
     was spent: use `budget_left` for that.
 read_item:
   arg: the item key, such as REQ-003
@@ -39,35 +42,70 @@ read_item:
     Give the id it returns to a command that opens the item. It does not say where the item came
     from: use `trace_item` for that.
 read_document:
-  arg: the kind of the document, such as requirement_specification
+  arg: >-
+    the kind of the document, such as requirement_specification, or the id that `list_documents`
+    gave; to go on in a long document, add a space and the number of the first item, such as
+    requirement_specification 41
   description: >-
-    Reads the newest document of one kind: its title, version and review status, and the outline
-    number, key and title of its first {list_limit} items. Use it when the message asks what a
-    document contains. When the key is empty or the kind does not exist, it returns the kinds that
-    this project has. It does not show the fields of the items: use `read_item` for one of them.
+    Reads one document; a kind means its newest document. Returns its id, title, version and review
+    status, its own fields, such as the objectives of the plan or the scope and the definitions of
+    the specification, and the outline number, key and title of up to {assistant_read_max_rows} items. When items
+    are left, the last line gives the key that reads them. Use it when the message asks what a
+    document says or contains, or what a term of the project means. When the key is empty, it
+    returns the kinds that this project has. It does not show the fields of the items: use
+    `read_item` for one of them.
 latest_run:
   arg: nothing; leave it empty
   description: >-
-    Says how the last run of the requirements workflow stands: its number, status, stage and step
-    count, and the error and the failed step when it failed. Use it when the message asks where the
-    work stands or why it stopped, and `<project>` does not already say it. It does not list what
-    blocks the documents: use `open_issues` for that.
+    Says how the last run of the requirements workflow stands: its number, status, stage, step count
+    and cost so far, the review that waits for the user with its options and questions, and the
+    error and the failed step when it failed. Use it when the message asks where the work stands,
+    why it stopped, what a run cost or what the user is asked, and `<project>` does not already say
+    it. It does not list what blocks the documents: use `open_issues` for that.
 open_issues:
   arg: nothing; leave it empty
   description: >-
     Lists what still needs a decision in the documents: the verdict of the last validation report,
-    and up to {issue_limit} open validation issues, conflicts, ambiguities and unverified
+    and up to {assistant_read_max_issues} open validation issues, conflicts, ambiguities and unverified
     assumptions, each with its key, kind, severity and title. Use it when the message asks what
     blocks the work or what is left to settle. It does not explain a failed run: use `latest_run`
     for that.
 trace_item:
   arg: the item key, such as REQ-003
   description: >-
-    Follows the links of one item {trace_depth} steps in both directions, and returns each link with
+    Follows the links of one item {assistant_read_trace_depth} steps in both directions, and returns each link with
     the keys at its ends, its type and the quote that grounds it. Use it when the message asks where
     an item came from or what depends on it. It does not show the fields of the item: use
     `read_item` for that.
-stage_info:
+coverage_gaps:
+  arg: nothing; leave it empty
+  description: >-
+    Lists the gaps in the links of the project: the requirements with no user story, the
+    requirements that no need of an interview supports, and the items whose links are out of date.
+    Each gap has its count and the key, kind and title of up to {assistant_read_max_gap_items} items. Use it when
+    the message asks what is not covered, not grounded or out of date. It does not follow the links
+    of one item: use `trace_item` for that.
+look_up_term:
+  arg: >-
+    the word in English and without abbreviation, such as user story, fit criterion or superseded;
+    add ` of ` and the kind of item or document when the word is used in several, such as status of
+    conflict
+  description: >-
+    Looks up a word and gives its meaning and whose meaning it is: the one that the specification of this
+    project defines, the one of the app, or both. The app explains its concepts, every kind of
+    document and item, every field, every status and fixed value, and every agent. Use it when the
+    message asks what a word, a field, a label or a status means, or how two differ, with one call
+    for each. When neither defines the word, it says so and names similar words. It does not say
+    what an item or a document of this project holds: use `read_item` or `read_document` for that. It does not
+    say how to do something in the app: use `read_guide` for that.
+read_guide:
+  arg: "the name of one page: {guide_pages}"
+  description: >-
+    Reads one page of the user guide: the steps of a task, the names of the buttons, and what the app
+    cannot do yet. Use it when the message asks how to do something in the app, where to find
+    something, or why an action is not available. It knows nothing about this project: add
+    `latest_run` when the answer depends on where the work stands.
+step_info:
   arg: the step name, such as analyst; empty lists every step
   description: >-
     Describes one step of the workflow from its definition: its label, its purpose, its stage and

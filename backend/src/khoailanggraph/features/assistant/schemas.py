@@ -1,7 +1,7 @@
 """Shapes of the assistant: what the model answers, and the UI commands that the client receives.
 
-The model answers one structured object that says which of the two things a message is, the words
-to show when it is a question about the application, and the commands for the client to run. A
+The model answers one structured object that says which of the three things a message is, the words
+to show when it does not go to the workflow, and the commands for the client to run. A
 command is named by a key of the catalog (`commands.catalog.json`), which says what each one needs
 checked; the key is checked against that catalog when the answer is finished, so a new command is a
 line in the catalog and not a change here.
@@ -15,6 +15,7 @@ once: what it needs it looks at with its tools.
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -37,12 +38,23 @@ class UiCommand(BaseModel):
     label: str | None = None
 
 
+class DecisionKind(StrEnum):
+    """Where a message goes."""
+
+    # It changes the requirements work, so the workflow takes it.
+    WORKFLOW = "workflow"
+    # It is about the app or the project, and is answered.
+    GENERAL = "general"
+    # It asks for something that the app does not do, and is refused with the reason.
+    OUT_OF_SCOPE = "out_of_scope"
+
+
 class AssistantDecision(BaseModel):
     """What the model decides for one message: the workflow, or an answer of the assistant."""
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["workflow", "general", "out_of_scope"]
+    kind: DecisionKind
     text: str = Field(
         default="",
         description=(
@@ -65,7 +77,10 @@ ToolName = Literal[
     "latest_run",
     "open_issues",
     "trace_item",
-    "stage_info",
+    "coverage_gaps",
+    "look_up_term",
+    "read_guide",
+    "step_info",
     "budget_left",
 ]
 

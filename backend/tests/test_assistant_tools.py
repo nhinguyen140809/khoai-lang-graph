@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import re
+from dataclasses import replace
 from pathlib import Path
 from tempfile import gettempdir
 from typing import TYPE_CHECKING
@@ -12,11 +14,19 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from khoailanggraph.agents.shared.catalogs import guide_page
+from khoailanggraph.domain.registry import all_kinds, schema_dict
+from khoailanggraph.domain.run_config import RunConfig, RunParameters
+from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
+from khoailanggraph.features.assistant.tools.guide import task_pages
+from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
+from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
-from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.features.runs.models import InterruptRow, RunRow
+from khoailanggraph.settings import AssistantSettings
 from support.api_helpers import REGISTER
 from support.app import open_app
 from support.settings import make_settings
@@ -162,6 +172,22 @@ async def seeded(
         yield session, project, user
 
 
+def _context(
+    session: AsyncSession,
+    project: ProjectRow,
+    user: UserRow,
+    run_config: RunConfig | None = None,
+) -> ToolContext:
+    return ToolContext(
+        session,
+        project,
+        user,
+        default_budget_usd=None,
+        run_config=run_config or RunConfig(models={}, review_checkpoints=[]),
+        limits=AssistantSettings(),
+    )
+
+
 async def _tool(
     session: AsyncSession,
     project: ProjectRow,
@@ -170,7 +196,9 @@ async def _tool(
     key: str | None = None,
 ) -> str:
     return await run_tool(
-        name, ToolContext(session=session, project=project, user=user, default_budget_usd=None), key
+        name,
+        _context(session, project, user),
+        key,
     )
 
 
@@ -229,7 +257,8 @@ async def test_read_document_lists_the_items_of_the_newest_document(
 
     text = await _tool(session, project, user, "read_document", "requirement_specification")
 
-    assert "Requirement specification (requirement_specification), version 3" in text
+    assert "Requirement specification (requirement_specification), id " in text
+    assert "version 3, draft" in text
     assert "REQ-003" in text
     assert "Answer within two seconds" in text
 
@@ -270,23 +299,23 @@ async def test_latest_run_explains_the_failure(
     assert "timed out" in text
 
 
-async def test_stage_info_reads_the_definition(
+async def test_step_info_reads_the_definition(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
 
-    text = await _tool(session, project, user, "stage_info", "analyst")
+    text = await _tool(session, project, user, "step_info", "analyst")
 
     assert "analyst" in text
     assert "agent role" in text
 
 
-async def test_stage_info_without_a_step_lists_them(
+async def test_step_info_without_a_step_lists_them(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
 
-    text = await _tool(session, project, user, "stage_info")
+    text = await _tool(session, project, user, "step_info")
 
     assert "planner" in text
     assert "backlog_manager" in text
@@ -326,7 +355,7 @@ async def test_the_reads_note_what_they_looked_at(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
+    context = _context(session, project, user)
 
     await run_tool("read_item", context, "REQ-003")
     await run_tool("read_item", context, "REQ-003")
@@ -342,16 +371,30 @@ async def test_the_reads_note_what_they_looked_at(
     ]
 
 
+async def test_an_answer_refers_to_no_more_records_than_the_limit(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    context = _context(session, project, user)
+    limits = context.limits.model_copy(update={"assistant_max_references": 1})
+    context = replace(context, limits=limits)
+
+    await run_tool("read_item", context, "REQ-003")
+    await run_tool("open_issues", context, None)
+
+    assert [ref["key"] for ref in context.reads.items.values()] == ["REQ-003"]
+
+
 async def test_list_documents_gives_the_id_that_a_command_opens_each_one_by(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
+    context = _context(session, project, user)
 
     text = await run_tool("list_documents", context, None)
 
     assert "| requirement_specification | Requirement specification | version 3" in text
-    assert text.startswith("- id "), "each line starts with the id"
+    assert text.splitlines()[1].startswith("- id "), "each line starts with the id"
     assert len(context.reads.artifacts) >= 1, "what was listed is noted as read"
 
 
@@ -371,7 +414,7 @@ async def test_search_items_finds_an_item_by_its_words_and_notes_it(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded
-    context = ToolContext(session=session, project=project, user=user, default_budget_usd=None)
+    context = _context(session, project, user)
 
     found = await run_tool("search_items", context, "review round")
     missing = await run_tool("search_items", context, "zebra")
@@ -388,7 +431,264 @@ async def test_run_settings_names_the_effective_limit_of_each_setting(
 ) -> None:
     session, project, user = seeded
 
-    text = await _tool(session, project, user, "run_settings")
+    chosen = RunConfig(
+        models={},
+        review_checkpoints=["ask_spec", "checkpoint_spec"],
+        max_steps=12,
+        parameters=RunParameters(max_turns=4),
+    )
 
-    assert "- max steps in one run: " in text
+    text = await run_tool("run_settings", _context(session, project, user, chosen), None)
+
+    assert "- max steps in one run: 12" in text
     assert "- cost limit in one run: none" in text
+    assert "- max turns: 4" in text
+    assert text.endswith("- reviews that stop the run: Review the specification")
+
+
+async def _specification(session: AsyncSession) -> ArtifactRow:
+    row = await session.scalar(
+        select(ArtifactRow).where(ArtifactRow.kind == "requirement_specification")
+    )
+    assert row is not None
+    return row
+
+
+async def test_read_document_gives_what_the_document_says_in_its_own_fields(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    spec = await _specification(session)
+    spec.content_json = json.dumps(
+        {"scope": "Rating mentors", "definitions": [{"term": "Round", "meaning": "One review"}]}
+    ).encode("utf-8")
+    await session.commit()
+
+    by_kind = await _tool(session, project, user, "read_document", "requirement_specification")
+    by_id = await _tool(session, project, user, "read_document", str(spec.id))
+
+    assert "- scope: Rating mentors" in by_kind
+    assert "One review" in by_kind
+    assert by_id == by_kind, "an id reads the same document as its kind"
+
+
+async def test_read_document_does_not_read_a_document_of_another_project(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    other = ProjectRow(owner_id=user.id, name="Other", output_language="en")
+    session.add(other)
+    await session.flush()
+    foreign = ArtifactRow(
+        project_id=other.id,
+        kind="elicitation_plan",
+        title="A plan of the other project",
+        version=1,
+        review_status="draft",
+        content_json=b"{}",
+    )
+    session.add(foreign)
+    await session.commit()
+
+    text = await _tool(session, project, user, "read_document", str(foreign.id))
+
+    assert text == f"This project has no {foreign.id} document yet."
+
+
+@pytest.mark.parametrize("title_length", [10, 200])
+async def test_read_document_reaches_every_item_of_a_long_document_by_the_key_it_gives(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow], title_length: int
+) -> None:
+    session, project, user = seeded
+    spec = await _specification(session)
+    keys = {f"REQ-{number:03}" for number in range(100, 190)}
+    session.add_all(
+        ArtifactItemRow(
+            artifact_id=spec.id,
+            project_id=project.id,
+            kind="spec_requirement",
+            key=key,
+            content_json=json.dumps({"title": "t" * title_length}).encode("utf-8"),
+            version=1,
+            review_status="draft",
+        )
+        for key in keys
+    )
+    await session.commit()
+
+    key = "requirement_specification"
+    listed: list[str] = []
+    for _ in range(len(keys)):
+        text = await _tool(session, project, user, "read_document", key)
+        listed.extend(re.findall(r"REQ-\d{3}", text))
+        following = re.search(r"more items: read `(.+)`", text)
+        if following is None:
+            break
+        key = following[1]
+
+    assert len(listed) == len(set(listed)), "no item is listed twice"
+    assert set(listed) == keys | {"REQ-003", "REQ-004"}, "no item is left out"
+
+
+async def test_latest_run_gives_its_cost_and_the_review_that_waits(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    run = await session.scalar(select(RunRow))
+    assert run is not None
+    run.usage_json = json.dumps({"cost_usd": 1.234}).encode("utf-8")
+    question = {
+        "key": "focus",
+        "type": "single_select",
+        "prompt": "Who comes first?",
+        "choices": [{"key": "a", "label": "Mentors"}, {"key": "b", "label": "Students"}],
+    }
+    session.add_all(
+        [
+            InterruptRow(
+                run_id=run.id, node="checkpoint_spec", prompt="Answered before", status="resolved"
+            ),
+            InterruptRow(
+                run_id=run.id,
+                node="checkpoint_plan",
+                prompt="Is the plan right?",
+                options_json=json.dumps([{"key": "approve", "label": "Approve"}]).encode("utf-8"),
+                questions_json=json.dumps([question]).encode("utf-8"),
+            ),
+        ]
+    )
+    await session.commit()
+
+    text = await _tool(session, project, user, "latest_run")
+
+    assert "cost 1.23 US dollars" in text
+    assert "a review waits for the user (checkpoint_plan): Is the plan right?" in text
+    assert "options: Approve" in text
+    assert "- question: Who comes first? (choices: Mentors, Students)" in text
+    assert "Answered before" not in text, "a review that was answered does not wait"
+
+
+async def test_coverage_gaps_names_the_requirements_that_lack_a_link(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+
+    text = await _tool(session, project, user, "coverage_gaps")
+
+    assert "Requirements without a user story: 2" in text
+    assert "Requirements without a source: 2" in text
+    assert "- REQ-004 (spec_requirement): Answer within two seconds" in text
+    assert "Links to check: 0" in text
+
+
+async def test_list_documents_lists_the_files_that_the_user_uploaded(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    before = await _tool(session, project, user, "list_documents")
+    session.add(
+        SourceDocumentRow(
+            project_id=project.id, title="Survey of mentors", filename="survey.pdf", format="pdf"
+        )
+    )
+    await session.commit()
+
+    after = await _tool(session, project, user, "list_documents")
+
+    assert "no uploaded file" in before
+    assert "- Survey of mentors | survey.pdf | pdf | version 1" in after
+
+
+async def test_look_up_term_gives_the_meaning_of_the_project_before_that_of_the_app(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+    spec = await _specification(session)
+    spec.content_json = json.dumps(
+        {
+            "definitions": [
+                {"term": "Persona", "definition": "A mentor or a student of the faculty."},
+                {"term": "Round", "definition": "One review of a rating."},
+            ]
+        }
+    ).encode("utf-8")
+    await session.commit()
+
+    both = await _tool(session, project, user, "look_up_term", "persona")
+    only_project = await _tool(session, project, user, "look_up_term", "round")
+
+    assert both.startswith("This project defines persona: A mentor or a student of the faculty.")
+    assert "In the app:\n- Persona: A fictional character" in both
+    assert only_project == "This project defines round: One review of a rating."
+
+
+@pytest.mark.parametrize(
+    ("name", "meaning"),
+    [
+        ("traceability", "Traceability: The ability to follow a requirement"),
+        (
+            "non-functional requirement",
+            "Non-functional requirement: A requirement that says",
+        ),
+        ("User-Stories", "User story (Item type of User story): A short statement"),
+        ("spec_requirement", "Requirement: A requirement as written in the specification."),
+        ("fit criterion", "Fit criterion (Requirement): Measurable threshold."),
+        ("status of conflict", "Values: Not decided - The two sides still disagree."),
+        ("Not required", "Not required (Status of Disagreement): "),
+        ("Compromise", "Both sides give up part of what they want."),
+        ("superseded", "Replaced (Review status): A newer item took its place"),
+        ("waiting for you", "Waiting for you (Run status): The run stopped at a review"),
+        ("planner", "Planner (the agents): "),
+    ],
+)
+async def test_look_up_term_knows_the_concepts_the_fields_the_values_and_the_agents_of_the_app(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow], name: str, meaning: str
+) -> None:
+    session, project, user = seeded
+
+    text = await _tool(session, project, user, "look_up_term", name)
+
+    assert meaning in text
+
+
+async def test_look_up_term_says_when_nobody_defines_the_word_and_names_similar_ones(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+
+    unknown = await _tool(session, project, user, "look_up_term", "zebra")
+    misspelled = await _tool(session, project, user, "look_up_term", "tracebility")
+
+    assert unknown == "Neither the project nor the app defines zebra."
+    assert "similar name: traceability" in misspelled
+
+
+async def test_read_guide_gives_every_page_whole(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+) -> None:
+    session, project, user = seeded
+
+    for name in task_pages():
+        text = await _tool(session, project, user, "read_guide", name)
+        assert text == guide_page(name).strip(), f"{name} is too long for one read"
+
+
+@pytest.mark.parametrize("name", [None, "concepts", "../secrets"])
+async def test_read_guide_lists_the_pages_when_the_key_names_none(
+    seeded: tuple[AsyncSession, ProjectRow, UserRow], name: str | None
+) -> None:
+    session, project, user = seeded
+
+    text = await _tool(session, project, user, "read_guide", name)
+
+    assert text.startswith("The guide has these pages: ")
+    assert "export (Export the documents)" in text
+
+
+def test_every_field_and_every_status_of_the_app_has_a_meaning() -> None:
+    words = vocabulary()
+
+    fields = {field for kind in all_kinds() for field in schema_dict(kind)["properties"]}
+    statuses = {*ReviewStatus, *RunStatus}
+    assert {name for name in (*fields, *statuses) if normal(name) not in words} == set()
+    assert all(word.meaning.strip() for entries in words.values() for word in entries)

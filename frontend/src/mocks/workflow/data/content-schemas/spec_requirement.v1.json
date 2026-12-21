@@ -52,6 +52,20 @@
         "non_functional",
         "constraint"
       ],
+      "x-ui-values": {
+        "functional": {
+          "title": "Functional",
+          "description": "What the system must do."
+        },
+        "non_functional": {
+          "title": "Quality",
+          "description": "How well the system must work, such as its speed or its security; also called a non-functional requirement."
+        },
+        "constraint": {
+          "title": "Constraint",
+          "description": "A limit that the solution must respect, such as a law, a deadline or a technology that is already chosen."
+        }
+      },
       "description": "Kind of requirement.",
       "x-ui-widget": "select"
     },
@@ -105,6 +119,24 @@
         "demonstration",
         "analysis"
       ],
+      "x-ui-values": {
+        "test": {
+          "title": "Testing",
+          "description": "The system is run with chosen inputs and its results are compared with what is expected."
+        },
+        "inspection": {
+          "title": "Inspection",
+          "description": "The product or its documents are looked at, without running the system."
+        },
+        "demonstration": {
+          "title": "Demonstration",
+          "description": "The system is used in front of people to show that it does what is asked."
+        },
+        "analysis": {
+          "title": "Analysis",
+          "description": "The result is shown by calculation, by a model or from data that was measured."
+        }
+      },
       "description": "How the requirement is verified.",
       "x-ui-widget": "select"
     }

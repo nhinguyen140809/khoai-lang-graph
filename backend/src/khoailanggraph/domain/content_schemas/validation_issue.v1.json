@@ -50,6 +50,20 @@
         "medium",
         "high"
       ],
+      "x-ui-values": {
+        "low": {
+          "title": "Minor",
+          "description": "The problem does not keep anyone from building from the documents."
+        },
+        "medium": {
+          "title": "Moderate",
+          "description": "The problem makes a part of the documents harder to build from."
+        },
+        "high": {
+          "title": "Serious",
+          "description": "The documents cannot be built from until the problem is solved."
+        }
+      },
       "description": "How serious the issue is.",
       "x-ui-widget": "badge"
     },
@@ -76,6 +90,20 @@
         "fixed",
         "dismissed"
       ],
+      "x-ui-values": {
+        "open": {
+          "title": "To be fixed",
+          "description": "The problem is still there."
+        },
+        "fixed": {
+          "title": "Fixed",
+          "description": "The problem was solved."
+        },
+        "dismissed": {
+          "title": "Not required",
+          "description": "The problem was set aside and needs no change."
+        }
+      },
       "description": "State of the issue.",
       "x-ui-widget": "badge"
     }

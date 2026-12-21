@@ -78,6 +78,16 @@
         "web",
         "upload"
       ],
+      "x-ui-values": {
+        "web": {
+          "title": "Found on the web",
+          "description": "The document was found by the search of the app."
+        },
+        "upload": {
+          "title": "Uploaded by the user",
+          "description": "The document is a file that a member of the project added."
+        }
+      },
       "description": "Where the document came from: a live-search hit or a member upload.",
       "x-ui-widget": "select"
     },

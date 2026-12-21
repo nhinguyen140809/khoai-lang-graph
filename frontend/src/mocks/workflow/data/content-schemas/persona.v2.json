@@ -215,6 +215,20 @@
         "in_progress",
         "completed"
       ],
+      "x-ui-values": {
+        "not_started": {
+          "title": "Not interviewed",
+          "description": "The interview with the persona has not begun."
+        },
+        "in_progress": {
+          "title": "Interview in progress",
+          "description": "The persona is being interviewed."
+        },
+        "completed": {
+          "title": "Interviewed",
+          "description": "The interview with the persona has ended."
+        }
+      },
       "description": "Progress of the interview with this persona. Set by the system.",
       "x-ui-widget": "badge",
       "readOnly": true

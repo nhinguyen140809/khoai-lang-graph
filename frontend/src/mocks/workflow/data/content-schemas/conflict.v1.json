@@ -57,6 +57,20 @@
         "medium",
         "high"
       ],
+      "x-ui-values": {
+        "low": {
+          "title": "Minor",
+          "description": "The specification can be written without a decision."
+        },
+        "medium": {
+          "title": "Moderate",
+          "description": "A part of the specification depends on the decision."
+        },
+        "high": {
+          "title": "Serious",
+          "description": "The specification cannot be completed without a decision."
+        }
+      },
       "description": "How much it blocks the specification.",
       "x-ui-widget": "badge"
     },
@@ -77,6 +91,20 @@
         "resolved",
         "dismissed"
       ],
+      "x-ui-values": {
+        "open": {
+          "title": "Not decided",
+          "description": "The two sides still disagree."
+        },
+        "resolved": {
+          "title": "Decided",
+          "description": "A way to settle the disagreement was chosen, and the resolution says which."
+        },
+        "dismissed": {
+          "title": "Not required",
+          "description": "The disagreement was set aside and needs no decision."
+        }
+      },
       "description": "State of the conflict.",
       "x-ui-widget": "badge"
     },

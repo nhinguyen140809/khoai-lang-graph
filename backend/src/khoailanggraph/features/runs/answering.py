@@ -20,13 +20,14 @@ import structlog
 from sqlalchemy import and_, or_, select
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import (
     UNFINISHED_RUN_STATUSES,
     MessageAuthor,
     MessageDelivery,
     RunStatus,
 )
-from khoailanggraph.features.assistant import recorder
+from khoailanggraph.features.assistant import DecisionKind, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects import service as projects_service
@@ -50,7 +51,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm.usage import Usage
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -73,6 +74,7 @@ class AnswerContext:
     the rows of what they start, and may commit it."""
 
     settings: RunSettings
+    assistant: AssistantSettings
     open_session: Callable[[], AsyncSession]
     start_run: Callable[[AsyncSession, UUID], Awaitable[None]]
     start_answer: Callable[[AsyncSession, Answer], Awaitable[None]]
@@ -178,13 +180,24 @@ async def _answer_one(
         await session.commit()
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
-    asked = assistant_service.Asked(project, thread, message.content, user, context.settings)
+    resolved = await run_config_rules.resolve_run_config(
+        session, project, user.id, context.settings, answer.choices
+    )
+    asked = assistant_service.Asked(
+        project,
+        thread,
+        message.content,
+        user,
+        context.settings,
+        context.assistant,
+        RunConfig.model_validate(resolved),
+    )
     with walk_trace(run):
         outcome = await assistant_service.decide(session, asked, watcher)
     run = await session.run_sync(run_in_turn, answer.run_id)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither answered nor handed on
-    if outcome.decision.kind != "workflow":  # noqa: PLR2004 - older than the rule
+    if outcome.decision.kind != DecisionKind.WORKFLOW:
         await recorder.finish_answer(session, thread, run, outcome)
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.

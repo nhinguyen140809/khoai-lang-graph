@@ -77,6 +77,7 @@ Rules that relate a file to itself or to its name are not expressible in a JSON 
 | Sections and groups | Every name in `x-ui-sections` and `x-ui-group-by` is a property, no section names the title field or a name twice, every section has a title, and no section or list names a field with `x-ui-hidden` |
 | Title of a navigable kind | When `x-ui-navigable` is `true`, the field that `x-ui-title-field` names is a short title: its description says it has at most 60 characters. The length is not a keyword of the schema, because the structured output of LLM providers does not accept it |
 | Value lists | Every `x-value-list` names a list of the workflow definition that uses the file, and a field has either an `enum` or one of `x-value-list` and `x-value-from`, never both |
+| Values of an enum | `x-ui-values` names every value of the `enum` except null, and no other |
 
 ## Conventions
 
@@ -129,6 +130,7 @@ At field level:
 | Keyword | Values | Meaning |
 |---|---|---|
 | `x-ui-widget` | `text`, `textarea`, `select`, `number`, `list`, `tags`, `object-list`, `separator`, `avatar-list`, `badge`, `rating-list`, `boolean` | The input used to show and edit the field: one line, several lines, a choice from the `enum` or from the values that `x-value-from` names, a number, a list of lines, a list of short tags, a list of objects with their own fields. `separator`: a value that marks a place of a sequence; in a transcript, a separator where the value of a message changes from the message before, or after the last message for a field of the artifact, and its value elsewhere; edited as its type. `avatar-list`: a list of people whose entries have a `name` and an `item_id`, each shown as an avatar and its name, which opens the item when it has one. `badge`: a choice from the `enum` or from a value list, shown as a badge. `boolean`: a yes or no. `rating-list`: a list of objects of which one field names what is rated (`x-ui-label-field`), one integer field holds the rating on the scale given by its `minimum` and `maximum` (`x-ui-value-field`), and an optional field says why (`x-ui-note-field`), and an optional field holds the heading of the group that an entry belongs to (`x-ui-group-field`: the entries are shown in one block for each group, the blocks side by side); each entry is shown as its label, a rating on its scale and its note, and edited as an `object-list` |
+| `x-ui-values` | `{ <value>: { title, description } }` | Every value of the `enum` but null, with the label that users see and a sentence that says what the value means. The same two texts that a value list gives for its values |
 | `x-ui-hidden` | `true` | The page of an item and its row, card or table in the document do not show the field. The content keeps it, and the edit form still has it. For data that other items already say, such as the keys that links name, or that the system keeps to check what a person wrote. A hidden field is in no `x-ui-sections` block and no `x-ui-list-fields` |
 | `readOnly` | `true` | A standard JSON Schema keyword. The field is set by the system: the user cannot edit it, and the output format given to an agent leaves it out |
 

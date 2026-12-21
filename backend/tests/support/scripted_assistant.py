@@ -24,6 +24,9 @@ WORDS: list[str] = []
 # A test that holds the assistant while it works clears this and sets it to let it go on.
 OPEN = threading.Event()
 OPEN.set()
+# Set once the assistant has been asked and waits for `OPEN`: what is sent from then on was not in
+# what it read.
+ASKED = threading.Event()
 # The number of steps the assistant makes before it waits for `OPEN`.
 HOLD = {"after": 0}
 
@@ -43,6 +46,7 @@ class AssistantData(DemoData):
     ) -> dict[str, Any]:
         """A step of the scripted loop: the queued reads first, then the answer."""
         if len(SEEN) >= HOLD["after"]:
+            ASKED.set()
             OPEN.wait(timeout=10)
         SEEN.append(user)
         if STEPS:

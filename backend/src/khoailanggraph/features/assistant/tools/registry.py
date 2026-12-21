@@ -8,6 +8,7 @@ user the server already resolved, so a tool cannot reach another project's data.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -15,13 +16,11 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
-
-
-# How many documents and items one answer may point at: the ones read first.
-MAX_REFS = 10
+    from khoailanggraph.settings import AssistantSettings
 
 
 @dataclass
@@ -30,9 +29,10 @@ class ReadLog:
 
     They become the references of the answer, so that what it was read from shows under it, the way
     the messages of an agent name what they were written from. Each is kept once, in the order it
-    was first read, up to `MAX_REFS` of each.
+    was first read, up to `max_references` of each.
     """
 
+    max_references: int
     artifacts: dict[str, dict[str, Any]] = field(default_factory=dict)
     items: dict[str, dict[str, Any]] = field(default_factory=dict)
     # Each read that was made, as (tool, key), in order: the notes of the step that made them.
@@ -41,7 +41,7 @@ class ReadLog:
     subject: str | None = None
 
     def note_artifact(self, row: ArtifactRow) -> None:  # noqa: D102 - older than the rule
-        if len(self.artifacts) < MAX_REFS:
+        if len(self.artifacts) < self.max_references:
             self.artifacts.setdefault(
                 str(row.id),
                 {
@@ -53,7 +53,7 @@ class ReadLog:
             )
 
     def note_item(self, row: ArtifactItemRow) -> None:  # noqa: D102 - older than the rule
-        if len(self.items) < MAX_REFS:
+        if len(self.items) < self.max_references:
             self.items.setdefault(
                 str(row.id),
                 {
@@ -68,18 +68,26 @@ class ReadLog:
 @dataclass(frozen=True)
 class ToolContext:
     """What every tool reads with: the open session, the project, who asked, the budget of a user
-    with none of their own, and what was read."""
+    with none of their own, the configuration that a run started now would have, how much one read
+    may give, and what was read."""
 
     session: AsyncSession
     project: ProjectRow
     user: UserRow
     default_budget_usd: float | None
-    reads: ReadLog = field(default_factory=ReadLog)
+    run_config: RunConfig
+    limits: AssistantSettings
+
+    @cached_property
+    def reads(self) -> ReadLog:
+        """What the tools have read until now."""
+        return ReadLog(self.limits.assistant_max_references)
 
 
 @dataclass(frozen=True)
 class Tool:
-    """One read the model may ask for. `arg` says what the model puts in `key`."""
+    """One read the model may ask for. `arg` says what the model puts in `key`; a
+    name in braces in the description stands for the setting of that name."""
 
     name: str
     description: str
@@ -90,6 +98,9 @@ class Tool:
     key_is_words: bool = False
 
 
-def catalog_of(tools: Sequence[Tool]) -> str:
+def catalog_of(tools: Sequence[Tool], limits: AssistantSettings) -> str:
     """The list of tools as the model reads it: one line each, with what it may put in `key`."""
-    return "\n".join(f"- `{tool.name}` ({tool.arg}): {tool.description}" for tool in tools)
+    values = limits.model_dump()
+    return "\n".join(
+        f"- `{tool.name}` ({tool.arg}): {tool.description.format(**values)}" for tool in tools
+    )

@@ -253,6 +253,20 @@
           "type": "string",
           "description": "Of a rating-list: the field of an entry whose text is the heading of the group that the entry belongs to; the groups are shown as blocks side by side. An entry with no text there belongs to a group with no heading."
         },
+        "x-ui-values": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "description"],
+            "properties": {
+              "title": { "type": "string", "minLength": 1 },
+              "description": { "type": "string", "minLength": 1 }
+            }
+          },
+          "description": "Of a field with an enum: the label of each value as shown to the user, and what the value means."
+        },
         "x-value-list": {
           "type": "string",
           "pattern": "^[a-z][a-z0-9_]*$",

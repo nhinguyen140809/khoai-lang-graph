@@ -53,6 +53,20 @@
         "medium",
         "high"
       ],
+      "x-ui-values": {
+        "low": {
+          "title": "Low confidence",
+          "description": "Little of what the personas said supports the need."
+        },
+        "medium": {
+          "title": "Medium confidence",
+          "description": "Some of what the personas said supports the need."
+        },
+        "high": {
+          "title": "High confidence",
+          "description": "Much of what the personas said supports the need."
+        }
+      },
       "description": "How sure the inference is.",
       "x-ui-widget": "select"
     },
@@ -64,6 +78,20 @@
         "promoted",
         "dismissed"
       ],
+      "x-ui-values": {
+        "open": {
+          "title": "Not decided",
+          "description": "Nothing was done with the need yet."
+        },
+        "promoted": {
+          "title": "Added as a requirement",
+          "description": "A requirement was created from the need."
+        },
+        "dismissed": {
+          "title": "Not required",
+          "description": "The need was set aside."
+        }
+      },
       "description": "What happened to the need. promoted means a requirement was created from it.",
       "x-ui-widget": "select"
     }
