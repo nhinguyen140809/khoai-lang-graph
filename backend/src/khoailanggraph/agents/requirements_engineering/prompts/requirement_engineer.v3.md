@@ -1,7 +1,7 @@
 ---
 role: requirement_engineer
 version: 3
-common: [app.v1, team.v1, honesty.v1, writing.v1, asking.v1]
+common: [app.v1, team.v1, honesty.v1, writing.v1, asking.v1, references.v1]
 description: Writes the requirement specification from the analysis artifacts, and updates it on a rework loop.
 output: EngineerOutput
 inputs:
@@ -117,7 +117,7 @@ When the task is to ask, return `notes`, `report` and `questions`:
 When the task is to write, return the specification with the fields below:
 
 - `review`: the prompt and the wording of the options of the review that follows this step. Leave it out when it has nothing to add to the usual question.
-- `report`: one to three sentences to the user about what the specification covers and any requirement that needs a decision; the server turns them into a message of the chat. Name things by what they say, never by their keys.
+- `report`: one to three sentences to the user about what the specification covers and any requirement that needs a decision; the server turns them into a message of the chat. Name things by what they say, never by their keys. When the user named something that is missing, say here what was left undone, with the key or the name as the user wrote it.
 - `summary`: one or two sentences about what the specification says, for the top of the artifact; describe the content, not what you did, which is the `report`. Leave it out when you only change a few items of an existing one.
 - `resolutions`: one entry for each open question that this pass settles: `ambiguity` is the key of the ambiguity or conflict, `resolution` the decision in one sentence, in the output language. Leave it empty when the pass settles none.
 - `derived_from`: each a key, or `{ "item": "<key>", "source_quote": "<words of this requirement>", "target_quote": "<words of that item>" }` when the requirement uses a part of the item or is built from several items. A quote is one run of words, at most 300 characters, copied exactly from the item it quotes; give a quote only where it helps.

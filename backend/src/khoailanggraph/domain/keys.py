@@ -7,6 +7,8 @@ application, not here. The domain only owns the format.
 
 from __future__ import annotations
 
+import re
+
 # The key prefix of every item kind of workflow definition version 2. The
 # prefix table itself belongs to the definition (worksheets may change it);
 # this constant serves the version-2 keys the product writes today.
@@ -31,10 +33,19 @@ KEY_PREFIXES: dict[str, str] = {
 EPIC_PREFIX = "EP"
 STORY_PREFIX = "US"
 
+_PREFIXES = sorted({*KEY_PREFIXES.values(), EPIC_PREFIX, STORY_PREFIX})
+_KEY_IN_TEXT = re.compile(rf"(?<![\w-])({'|'.join(_PREFIXES)})-(\d+)(?!\w)", re.IGNORECASE)
+
 
 def key(prefix: str, number: int) -> str:
     """The readable key of one item: prefix, hyphen, zero-padded number."""
     return f"{prefix}-{number:03d}"
+
+
+def keys_in(text: str) -> list[str]:
+    """The item keys that a text names, each once, in their full form: `req-2` is `REQ-002`."""
+    named = (key(m[1].upper(), int(m[2])) for m in _KEY_IN_TEXT.finditer(text))
+    return list(dict.fromkeys(named))
 
 
 def backlog_key(number: int, *, epic: bool) -> str:

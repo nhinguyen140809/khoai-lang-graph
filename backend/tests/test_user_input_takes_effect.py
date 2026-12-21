@@ -49,11 +49,13 @@ class _Reading(DemoData):
     def __init__(self) -> None:
         super().__init__()
         self.read: dict[str, list[str]] = {"engineer": [], "analyst": []}
+        self.engineer_rules = ""
         self.routes: list[str] = []
         self.routed: list[str] = []
         self.router_failures = 0
 
     def EngineerOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.engineer_rules = system
         self.read["engineer"].append(_block(user, "directive"))
         return dict(DemoData.EngineerOutput(system, user, call_number))
 
@@ -124,6 +126,21 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
     asked_again, after_the_message = reading.read["engineer"][-2:]
     assert "Name the booking window." in asked_again
     assert _ROUTED in after_the_message
+
+
+async def test_feedback_about_a_missing_item_comes_with_the_rule_for_it(
+    client: AsyncClient, reading: _Reading
+) -> None:
+    """The feedback of a review goes to the agent without the router, which would have asked."""
+    run = (await send_task(client, await open_thread(client), ["checkpoint_spec"]))["run"]
+    review = await pending_interrupt(client, run["id"])
+    feedback = "Change REQ-099 to 5 seconds."
+
+    answered = await resume_run(client, run["id"], review, option="not_ok", feedback=feedback)
+
+    assert answered.status_code == 202, answered.text
+    assert feedback in reading.read["engineer"][-1]
+    assert "## What the user refers to" in reading.engineer_rules
 
 
 async def test_a_new_analysis_reads_what_the_user_answered_about_it(
