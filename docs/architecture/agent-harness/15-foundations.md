@@ -102,6 +102,11 @@ Phần API không cần đợi container để theo luật trên. Phần này đ
 
 Run executor vẫn nhận cả `Settings` cho tới khi được tách thành `RunExecution` và `StepExecution`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
 
+Hai chỗ còn đọc giá trị toàn cục của process:
+
+- **Registry của model.** `llm/registry.py` giữ `ModelAccess` ở cấp module; `llm/factory`, `llm/usage`, decision layer, route `/models` và phần kiểm tra model của project gọi `default_registry()` hoặc `llm_settings()`. Test `settings_access` đếm các lần gọi này ngoài `llm/registry.py`, và danh sách chỉ được giảm. Khi có container, registry là `Singleton` của `AppContainer`.
+- **Workflow definition.** `definition.py` nạp definition mới nhất lúc import, và node đọc luật (`agent_roles`, `question_rules`) từ bản đó. Run lưu `workflow_version` nhưng node không đọc definition theo version này, nên một run được resume sau khi definition đổi sẽ chạy theo luật mới. Cần sửa khi có `RunContainer`: container nạp definition theo version của run và đưa vào `RunContext`.
+
 ## 4. Lint và kiểm tra tự động
 
 ### 4.1 Ruff: thêm luật
