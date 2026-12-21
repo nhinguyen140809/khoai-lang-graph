@@ -55,7 +55,7 @@ just setup          # installs deps + pre-commit hooks
 just lint && just test
 ```
 
-If both pass, you're ready. **Do not skip installing pre-commit hooks** - CI runs the same checks.
+If both pass, you're ready. **Do not skip installing the pre-commit hook**: it formats the staged files before each commit, and CI runs the full checks. `just` lists the other tasks.
 
 ## Workflow
 
@@ -102,7 +102,7 @@ Rules:
 
 ### Commits
 
-We follow **[Conventional Commits](https://www.conventionalcommits.org/)** - enforced by `commitlint` in a pre-commit hook.
+We follow **[Conventional Commits](https://www.conventionalcommits.org/)**. No hook checks the message yet: the pre-commit hook only formats the staged files, so the review checks the message.
 
 ```
 <type>(<optional scope>): <description>
@@ -143,7 +143,7 @@ Guidelines:
 - [ ] Tests added/updated for the change
 - [ ] Docs updated (README, docstrings, ADR if architectural)
 - [ ] No secrets, no debug prints, no commented-out code
-- [ ] API change -> OpenAPI client regenerated (`just codegen`)
+- [ ] API change -> the client and its zod schemas in `frontend/src/shared/api/` updated
 - [ ] DB change -> Alembic migration included
 
 ### Code Review
@@ -183,7 +183,7 @@ The conventions of the frontend, from its tools to the naming of its files and i
 
 - The backend **OpenAPI schema is the single source of truth**.
 - All endpoints live under `/api/v1`. Long-running work is modeled as runs (create, stream, resume, cancel), never as one long HTTP request.
-- FastAPI generates the schema from routes and Pydantic models. `just codegen` dumps it to `frontend/openapi.json` (via `create_app().openapi()`, no running server needed) and generates the client in `frontend/src/shared/api/generated/`. Both are committed so API changes show up in PR diffs; **never edit them by hand**. CI reruns codegen and fails if either is out of date.
+- FastAPI generates the schema from routes and Pydantic models. A client generated from that schema is planned but not set up yet: `frontend/package.json` has a `codegen` script (openapi-ts, configured in `frontend/openapi-ts.config.ts`) that reads `frontend/openapi.json`, but no task writes that file yet, and `frontend/src/shared/api/generated/` is empty. Until then the client and its zod schemas in `frontend/src/shared/api/` are written by hand, and a change of the API updates them in the same pull request.
 - Keep the app factory free of side effects (no DB connection at creation; connect in the lifespan) so codegen works without infrastructure.
 - Request/response schemas live in `features/<name>/schemas.py`; schemas shared across features (error shape, pagination) live in `api/schemas.py`.
 - FastAPI cannot describe SSE payloads on its own. Register the event models from `features/runs/events.py` as OpenAPI components so the frontend gets generated types for them too.

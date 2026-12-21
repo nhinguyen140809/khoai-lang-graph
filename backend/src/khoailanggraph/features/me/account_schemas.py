@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.platform.serialization import IsoDatetime  # noqa: TC001 - pydantic reads it
+from khoailanggraph.platform.serialization import IsoDatetime
 
 
 class PasswordBody(BaseModel):  # noqa: D101 - older than the rule

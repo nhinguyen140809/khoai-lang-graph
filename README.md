@@ -7,7 +7,7 @@
 [![Project Status: WIP](https://www.repostatus.org/badges/latest/wip.svg)](https://www.repostatus.org/#wip)
 [![Backend CI](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/backend-ci.yml/badge.svg)](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/backend-ci.yml)
 [![Frontend CI](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/frontend-ci.yml/badge.svg)](https://github.com/nhinguyen140809/khoai-lang-graph/actions/workflows/frontend-ci.yml)
-[![Python](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/python-3.13-blue)](https://www.python.org/)
 [![TypeScript](https://img.shields.io/badge/typescript-strict-3178c6)](https://www.typescriptlang.org/)
 [![Conventional Commits](https://img.shields.io/badge/Conventional%20Commits-1.0.0-fe5196)](https://www.conventionalcommits.org)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
@@ -136,12 +136,24 @@ khoai-lang-graph/
 
 | Tool | Version | Notes |
 |---|---|---|
-| Python | 3.12+ | managed by [uv](https://docs.astral.sh/uv/) |
+| Python | 3.13 | pinned in `backend/.python-version`, managed by [uv](https://docs.astral.sh/uv/) |
 | Node.js | 26 | pinned in `.nvmrc` |
 | pnpm | 11 | `npm install -g pnpm` |
 | Docker with Compose | recent | only for the Compose setup |
 
 On Windows, work inside WSL2 and keep the repository on the Linux filesystem.
+
+### Short commands
+
+With [`just`](https://just.systems) installed (`brew install just`), from the root of the repository:
+
+| Command | Starts |
+|---|---|
+| `just up` | Everything in containers: the API and the web app |
+| `just backend` | The API alone on port 8000 |
+| `just web` | The web app alone on port 3000, which sends `/api` to port 8000 |
+
+The API starts with no variable set, on a SQLite file. A run or an answer of the assistant needs the key of the model provider in `backend/.env`.
 
 ### Run without keys (scripted model)
 
@@ -198,7 +210,7 @@ Goal: switch the model or the provider without touching agent code.
 
 **2. Agents request a role, not a model.** Each agent node calls `get_chat_model(role, config)` of `khoailanggraph.llm`. The roles are those of the workflow definition, see [Data shape: agent roles](docs/DATA_SHAPE.md#agent-roles).
 
-**3. Profiles live in [`backend/config/models.yaml`](backend/config/models.yaml):** `defaults` (model, temperature, retries), `roles` (a role not listed uses the default) and `allowlist` (the models a user may pick). An entry takes its prices and context window from [`model_prices.json`](backend/config/model_prices.json) through `priced_as`, or states them itself; `uv run python scripts/sync_model_prices.py`, run in `backend/`, updates that file from the public price list of LiteLLM. An entry may also set its own `base_url` and `api_key_env`, the name of the variable that holds its key.
+**3. Profiles live in [`backend/config/models.yaml`](backend/config/models.yaml):** `defaults` (model, temperature, retries), `roles` (a role not listed uses the default) and `allowlist` (the models a user may pick). An entry takes its prices and context window from [`model_prices.json`](backend/config/model_prices.json) through `priced_as`, or states them itself; `just prices` updates that file from the public price list of LiteLLM. An entry may also set its own `base_url` and `api_key_env`, the name of the variable that holds its key.
 
 **4. Resolution order** (later wins):
 

@@ -1,0 +1,24 @@
+# Formats the staged files before each commit with the formatters of their part; `just setup`
+# installs the hook. CI runs the full checks, so the hook stays fast: no lint of the whole project.
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-format
+        name: Format Python (Ruff)
+        language: system
+        entry: uv run --project backend --frozen ruff format
+        types: [python]
+        files: ^backend/
+      - id: ruff-fix
+        name: Fix Python lint that Ruff fixes on its own
+        language: system
+        entry: uv run --project backend --frozen ruff check --fix --exit-non-zero-on-fix
+        types: [python]
+        files: ^backend/
+      - id: prettier
+        name: Format the web app (Prettier)
+        language: system
+        # Prettier finds its plugins from the directory it runs in, so it runs in frontend/.
+        entry: bash -c 'cd frontend && node_modules/.bin/prettier --write --ignore-unknown "${@#frontend/}"' --
+        files: ^frontend/
+        exclude: ^frontend/pnpm-lock\.yaml$

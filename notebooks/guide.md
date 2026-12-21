@@ -14,7 +14,7 @@ Notebook chỉ **bắt buộc cần backend** — frontend chỉ để xem cùng
 
 | Thứ | Yêu cầu | Kiểm tra |
 |---|---|---|
-| Python | 3.12+ qua `uv` (backend có sẵn `.venv`) | `cd backend && uv sync` |
+| Python | 3.13 qua `uv` (backend có sẵn `.venv`) | `cd backend && uv sync` |
 | `.env` | `backend/.env` chứa `OPENAI_BASE_URL` + `OPENAI_API_KEY` (gateway BioTuring) | `grep -c OPENAI backend/.env` → ≥ 2 |
 | Node (chỉ nếu chạy frontend) | ≥ 22 (Node 20 mặc định Mac **làm hỏng repo**) | `node -v` |
 | Jupyter | kernel **"Khoai Backend (Python 3.12)"** đã đăng ký trong venv backend | `cd backend && uv run jupyter kernelspec list` |

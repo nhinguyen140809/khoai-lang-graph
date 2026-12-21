@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.domain.faces import FaceSpec  # noqa: TC001 - pydantic resolves the field annotations at run time
+from khoailanggraph.domain.faces import FaceSpec
 
 
 class PersonaEvidence(BaseModel):

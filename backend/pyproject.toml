@@ -3,7 +3,7 @@ name = "khoailanggraph"
 version = "0.1.0"
 description = "Multi-agent requirements engineering workflow on LangGraph (capstone: khoai-lang-graph)."
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.30",
@@ -61,7 +61,7 @@ line-length = 100
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-# The rule sets of the repository conventions (CONTRIBUTING.md: Python backend).
+# The rule sets of the backend conventions.
 select = [
     "E", "F", "W", "I", "N", "UP", "B", "SIM", "RUF", "ASYNC", "S", "PL", "PT", "TC",
     # Structure and size: complexity, private access, boolean flags, unused arguments.
@@ -104,6 +104,16 @@ max-public-methods = 12
 # A string compared in code is a value of a closed set: name it with an enum or a constant.
 allow-magic-value-types = []
 
+[tool.ruff.lint.flake8-type-checking]
+# Pydantic models, settings and SQLAlchemy tables read their annotations at run time, so the
+# types they name are imported at run time. Ruff follows a base class only within one module, so
+# the bases of this package are listed too.
+runtime-evaluated-base-classes = [
+    "pydantic.BaseModel",
+    "khoailanggraph.settings.env.EnvSettings",
+    "khoailanggraph.platform.db.Base",
+]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 
@@ -116,38 +126,32 @@ convention = "google"
 "logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
-# Tests use assertions and broad fixtures by design.
-# Test names say what they check; fixtures are injected by name and fakes mirror
-# their protocols, so unused arguments are expected; tests set the environment.
+# Exceptions that hold for good, grouped by their reason. An old violation is not listed here: it
+# is marked on its own line, so the rest of the file stays checked.
+
+# Kinds of code with conventions of their own.
+# Tests: assertions are the point and names say what a test checks; fixtures are injected by name
+# and fakes mirror their protocols, so unused arguments are expected; tests set the environment.
 "tests/**" = ["S101", "S106", "PLR2004", "D1", "ARG", "TID251", "ANN401"]
-# Settings is the one place that reads the environment.
-"src/khoailanggraph/settings/**" = ["TID251"]
-# The one place that configures the standard logging behind structlog.
-"src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
-# The one source of the current time.
-"src/khoailanggraph/platform/clock.py" = ["TID251"]
-# The one source of new ids.
-"src/khoailanggraph/platform/ids.py" = ["TID251"]
-# These signatures follow the documented store protocols (docs/DATA_SHAPE §8
-# and ports.py) and the workflow node shapes of definition v1; splitting them
-# would scatter the contract.
-# Migration files are Alembic-generated; their length is the schema itself.
-# Alembic loads the versions folder by path, not as a package.
-"migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003", "D1", "INP001"]
-# Pydantic models resolve their annotations at runtime; the schemas that carry
-# `datetime` fields tolerate the rule with the import being runtime-import.
-"src/khoailanggraph/features/threads/schemas.py" = ["TC001", "TC003"]
-# `IsoDatetime` is a runtime Annotated alias Pydantic must see when the
-# schema class is built; TYPE_CHECKING would 500 every response.
-# The run executor is one narrative worker; its wires are the §5 contract.
-# The documents feature follows the same §5 contract shape as its siblings.
-"src/khoailanggraph/features/documents/router.py" = ["PLR0913", "PLR0917", "TC003"]
-"src/khoailanggraph/features/documents/service.py" = ["PLR0913"]
-"src/khoailanggraph/features/projects/router.py" = ["PLR0913", "PLR0917"]
-"src/khoailanggraph/features/exports/router.py" = ["PLR0913", "PLR0917", "TC003"]
-"src/khoailanggraph/features/exports/schemas.py" = ["TC001"]
-# uv scripts may print to stdout; they are developer tools.
+# Developer scripts run by uv: they print to the terminal and write temporary files.
 "scripts/**" = ["T201", "S108", "D1"]
+# Alembic writes the migrations and loads the versions folder by path, not as a package; a
+# migration is as long as the schema it changes.
+"migrations/**" = ["PLR0915", "PLC0415", "E402", "TC003", "D1", "INP001"]
+
+# The one module of a concern, which every other module goes through.
+# Reads the environment.
+"src/khoailanggraph/settings/**" = ["TID251"]
+# Configures the standard logging behind structlog.
+"src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
+# Reads the current time.
+"src/khoailanggraph/platform/clock.py" = ["TID251"]
+# Makes new ids.
+"src/khoailanggraph/platform/ids.py" = ["TID251"]
+
+# Shapes that a framework sets.
+# A FastAPI endpoint takes each dependency and each part of the request as a parameter.
+"src/khoailanggraph/features/*/router.py" = ["PLR0913", "PLR0917"]
 
 [tool.deptry.per_rule_ignores]
 # Used without an import: uvicorn serves the app, FastAPI needs python-multipart for form
@@ -163,7 +167,6 @@ min_confidence = 80
 
 [tool.mypy]
 strict = true
-python_version = "3.12"
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]
@@ -248,8 +251,11 @@ omit = ["src/khoailanggraph/shared/observability/logging.py"]
 root_packages = ["khoailanggraph"]
 include_external_packages = true
 
+# The packages, from the top down: a package imports only the packages below it, and the
+# packages of one line never import each other. This also keeps the domain and the shared
+# types free of every other package of the application.
 [[tool.importlinter.contracts]]
-name = "Backend layered imports (CONTRIBUTING: import rules)"
+name = "A package imports only the packages below it"
 type = "layers"
 layers = [
     "khoailanggraph.api",
@@ -260,10 +266,9 @@ layers = [
     "khoailanggraph.domain",
     "khoailanggraph.shared",
 ]
-# The feature routers ARE the HTTP adapter of their use cases:
-# they take the `require_user` dependency and answer with `Page` envelopes
-# directly. Every exception is enumerated, never wildcarded; moving `Page`,
-# `Cursor` and the shared part of `deps` to `shared/types` removes them.
+# Not moved yet: the feature routers are the HTTP adapter of their use cases; they take the
+# `require_user` dependency and answer with `Page` envelopes directly. Moving `Page`, `Cursor`
+# and the shared part of `deps` to `shared/types` removes these entries.
 ignore_imports = [
     "khoailanggraph.features.artifacts.router -> khoailanggraph.api.deps",
     "khoailanggraph.features.artifacts.router -> khoailanggraph.api.schemas",
@@ -287,23 +292,99 @@ ignore_imports = [
     "khoailanggraph.features.runs.router -> khoailanggraph.api.schemas",
 ]
 
+# Third-party libraries. Each library is imported only by the code that adapts it: the contract
+# forbids it to the whole package, and `ignore_imports` names the places allowed to import it, so
+# a new package has no access by default. The entries under "not moved yet" import a library
+# outside its place today; that part of a list only shrinks.
+
 [[tool.importlinter.contracts]]
-name = "Domain imports no internal package"
+name = "Only the graph walker imports LangGraph"
 type = "forbidden"
-source_modules = ["khoailanggraph.domain"]
-forbidden_modules = [
-    "khoailanggraph.api",
-    "khoailanggraph.features",
-    "khoailanggraph.agents",
-    "khoailanggraph.llm",
-    "khoailanggraph.tools",
-    "khoailanggraph.integrations",
-    "khoailanggraph.platform",
-    "khoailanggraph.settings",
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["langgraph"]
+allow_indirect_imports = true
+ignore_imports = [
+    # Not moved yet: the graph is built in the workflow package until the graph walker exists.
+    "khoailanggraph.agents.requirements_engineering.graph -> langgraph",
+    "khoailanggraph.agents.requirements_engineering.routing -> langgraph",
 ]
 
 [[tool.importlinter.contracts]]
-name = "Agents never import the API layer or features"
+name = "Only the model factory imports a model provider"
 type = "forbidden"
-source_modules = ["khoailanggraph.agents"]
-forbidden_modules = ["khoailanggraph.api", "khoailanggraph.features", "fastapi"]
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["langchain_openai", "langchain_anthropic", "typesafe_sdk"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.llm.factory -> langchain_openai",
+    "khoailanggraph.llm.factory -> langchain_anthropic",
+    # The optional provider of the decision layer, created where the decision is taken.
+    "khoailanggraph.agents.requirements_engineering.decisions -> typesafe_sdk",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the agents and the model access import LangChain"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["langchain_core"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.agents.** -> langchain_core",
+    "khoailanggraph.llm.** -> langchain_core",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the HTTP layer imports the web framework"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["fastapi", "starlette"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.main -> fastapi",
+    "khoailanggraph.api.** -> fastapi",
+    "khoailanggraph.features.*.router -> fastapi",
+    "khoailanggraph.features.me.account_router -> fastapi",
+    "khoailanggraph.features.*.dependencies -> fastapi",
+    "khoailanggraph.platform.app_state -> fastapi",
+    # Not moved yet: jobs started from a request keep the application object to reach its state.
+    "khoailanggraph.features.runs.answering -> fastapi",
+    "khoailanggraph.features.runs.background -> fastapi",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the persistence code imports the database toolkit"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["sqlalchemy", "alembic"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.main -> sqlalchemy",
+    "khoailanggraph.platform.** -> sqlalchemy",
+    "khoailanggraph.api.** -> sqlalchemy",
+    # Each feature keeps its tables and its queries.
+    "khoailanggraph.features.** -> sqlalchemy",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the settings read the environment files"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["pydantic_settings", "dotenv"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.settings.** -> pydantic_settings", "khoailanggraph.settings.** -> dotenv"]
+
+[[tool.importlinter.contracts]]
+name = "Only the HTTP reader of the tools imports the retry library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["tenacity"]
+allow_indirect_imports = true
+ignore_imports = ["khoailanggraph.tools.http -> tenacity"]
+
+[[tool.importlinter.contracts]]
+# The libraries above already have their own contract.
+name = "The domain and the shared types import no other infrastructure library"
+type = "forbidden"
+source_modules = ["khoailanggraph.domain", "khoailanggraph.shared.types"]
+forbidden_modules = ["structlog", "yaml", "anyio"]
+allow_indirect_imports = true

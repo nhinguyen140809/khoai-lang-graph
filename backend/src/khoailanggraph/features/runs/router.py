@@ -24,7 +24,7 @@ from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.models import ProjectRow
-from khoailanggraph.features.projects.schemas import RunDefaults  # noqa: TC001 - body model
+from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import answering, background, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
@@ -235,7 +235,7 @@ async def create_run_shim(
 
 
 @router.get("/threads/{thread_id}/runs")
-async def list_runs(  # noqa: PLR0913, PLR0917 - older than the rule
+async def list_runs(
     thread_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
@@ -416,7 +416,7 @@ async def get_step_state(
 
 
 @router.get("/runs/{run_id}/interrupts")
-async def list_interrupts(  # noqa: PLR0913, PLR0917 - older than the rule
+async def list_interrupts(
     run_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,

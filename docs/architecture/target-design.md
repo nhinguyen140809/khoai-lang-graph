@@ -410,7 +410,9 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
 1. Dời shared kernel (ApiError, Page, Cursor, deps chung) ra `shared/types`; xóa import ngược
    features -> api. Cơ khí, ít rủi ro.
 2. Thêm import-linter vào CI, bắt đầu bằng các contract đã đúng ở codebase hiện tại (`shared`,
-   `workflow` không import ngược); thêm contract giữa module khi từng module đã tách.
+   `workflow` không import ngược); thêm contract giữa module khi từng module đã tách. Đã làm:
+   CI chạy `lint-imports` với contract giữa các layer và contract cho mỗi thư viện ngoài (chỉ
+   code làm adapter cho thư viện đó được import nó); contract giữa module chờ bước 3.
 3. Dựng khung ba package cho từng module, từ module không import module nào (Accounts,
    Documents, Artifacts, Model access, Conversations) đến Projects và Execution theo bảng
    import ở mục 1. Mỗi module một PR.

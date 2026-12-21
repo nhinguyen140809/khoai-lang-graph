@@ -8,8 +8,8 @@ from pydantic import Field, PositiveInt
 
 from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import EnvSettings
-from khoailanggraph.shared.types.duration import Duration  # noqa: TC001 - pydantic reads the annotation at run time
-from khoailanggraph.shared.types.size import Size  # noqa: TC001 - pydantic reads the annotation at run time
+from khoailanggraph.shared.types.duration import Duration
+from khoailanggraph.shared.types.size import Size
 
 
 class ResearchSettings(EnvSettings):

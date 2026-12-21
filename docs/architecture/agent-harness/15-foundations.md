@@ -21,7 +21,7 @@
 |---|---|---|
 | Ruff | `E`, `F`, `W`, `I`, `N`, `UP`, `B`, `SIM`, `RUF`, `ASYNC`, `S`, `PL`, `PT`, `TC`; dòng 100 ký tự | Thiếu luật về độ phức tạp, truy cập private, tham số boolean, code bị comment |
 | mypy | `strict`, plugin Pydantic | Đủ; thêm `warn_unreachable` |
-| import-linter | 3 contract: layers, domain không import gì, agents không import api và features | Chưa có contract theo target module (`domain`, `application`, `infrastructure`), chưa giới hạn ai import `langgraph` và provider |
+| import-linter | Contract layers, và mỗi thư viện ngoài có một contract nêu package được import nó, gồm `langgraph` và provider | Chưa có contract theo target module (`domain`, `application`, `infrastructure`), vì code chưa chia theo module |
 | pytest | CI chạy toàn bộ | Đủ; thêm test layout ([test strategy](09-test-strategy.md)), snapshot của prompt, property test |
 | Kích thước file | Không kiểm tra | `nodes.py` 3.450 dòng, `artifacts/service.py` 1.565 dòng, `executor.py` 1.095 dòng |
 | ADR | `CONTRIBUTING.md` đã quy định `docs/adr/NNNN-title.md` theo mẫu `docs/adr/0000-template.md`, nhưng thư mục chưa có; quyết định đang nằm trong bảng của [target architecture](07-target-architecture.md) mục 16 | Cần tạo thư mục và một file cho mỗi quyết định |
@@ -174,6 +174,8 @@ Thêm vào `test_layout.py` (một chỗ cho mọi luật về cấu trúc mà c
 | LangGraph | Chỉ `execution.infrastructure` import `langgraph` |
 | Provider | Chỉ `llm.infrastructure` import `langchain_openai`, `langchain_anthropic` |
 | Observability | Chỉ `observability` adapter import `opentelemetry`, `mlflow` |
+
+Contract LangGraph và Provider đã có, viết theo đường dẫn module hiện tại. Contract trong module và giữa các module được thêm khi code chia theo module (giai đoạn 8).
 
 ### 4.4 Kiểu có tên: hiện trạng và các bước tiếp
 
