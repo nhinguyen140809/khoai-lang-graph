@@ -5,9 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path  # noqa: TC003 - older than the rule
 from typing import TYPE_CHECKING, Any
-from uuid import UUID, uuid4
 
-from anyio import to_thread
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
@@ -20,16 +18,19 @@ from khoailanggraph.features.exports.messages import (
     FORMAT_NOT_AVAILABLE,
     NO_DOCUMENT_FOR_TEMPLATE,
     NOT_A_TEMPLATE,
+    TEMPLATE_FORMATS,
 )
 from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
+    from khoailanggraph.platform.file_store import FileStore
 
 
 def export_view(row: ExportRow) -> schemas.Export:
@@ -60,7 +61,7 @@ def check_request(body: schemas.ExportBody) -> dict[str, Any]:
     if template is None:
         raise field_invalid(field="template", message=NOT_A_TEMPLATE)
     if body.format not in template["formats"]:
-        msg = f"This template is exported as {', '.join(template['formats'])}."
+        msg = TEMPLATE_FORMATS.format(formats=", ".join(template["formats"]))
         raise field_invalid(field="format", message=msg)
     if body.format not in renderers.SUPPORTED_FORMATS:
         raise field_invalid(field="format", message=FORMAT_NOT_AVAILABLE)
@@ -139,7 +140,7 @@ async def _gather(
 async def create_export(
     session: AsyncSession,
     *,
-    store: Path,
+    store: FileStore,
     project: ProjectRow,
     user: UserRow,
     body: schemas.ExportBody,
@@ -151,15 +152,9 @@ async def create_export(
     if not data.documents:
         raise invalid_state(NO_DOCUMENT_FOR_TEMPLATE)
     content = renderers.render(body.template, body.format, data)
-    storage_key = f"{uuid4()}.bin"
-
-    def _store() -> None:
-        store.mkdir(parents=True, exist_ok=True)
-        (store / storage_key).write_bytes(content)
-
-    await to_thread.run_sync(_store)
+    storage_key = await store.save(content)
     row = ExportRow(
-        id=uuid4(),
+        id=new_id(),
         project_id=project.id,
         requested_by=UUID(str(user.id)),
         template=body.template,
@@ -216,10 +211,10 @@ async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID)
     return row
 
 
-def file_path(store: Path, row: ExportRow) -> Path:
+def file_path(store: FileStore, row: ExportRow) -> Path:
     """Where the file of a ready export is; 404 when it is not ready or is gone."""
-    path = None if row.storage_key is None else store / row.storage_key
-    if row.status != ExportStatus.READY or path is None or not path.is_file():
+    path = None if row.storage_key is None else store.path_of(row.storage_key)
+    if row.status != ExportStatus.READY or path is None:
         raise not_found(EXPORT_FILE_GONE)
     return path
 

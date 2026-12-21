@@ -26,7 +26,8 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.agents.shared import catalogs
-from khoailanggraph.domain.statuses import MessageAuthor, RunStatus
+from khoailanggraph.domain.statuses import RunStatus
+from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.messages import ASK_FOR_WORDS, FALLBACK_ANSWERS
 from khoailanggraph.features.assistant.models import AssistantTurnRow
@@ -64,8 +65,6 @@ logger = structlog.get_logger(__name__)
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.assistance"
 ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
-HISTORY_MESSAGES = 8
-HISTORY_LINE_LENGTH = 300
 
 
 def _language(project: ProjectRow) -> str:
@@ -118,25 +117,16 @@ async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
     )
 
 
-def _history_line(row: MessageRow) -> str:
-    who = (
-        MessageAuthor.USER
-        if row.author == MessageAuthor.USER
-        else f"agent ({row.agent_role or 'workflow'})"
-    )
-    return f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}"
-
-
 async def _history(session: AsyncSession, thread: ThreadRow) -> str:
     rows = (
         await session.scalars(
             select(MessageRow)
             .where(MessageRow.thread_id == thread.id)
             .order_by(MessageRow.sequence.desc())
-            .limit(HISTORY_MESSAGES)
+            .limit(threads.HISTORY_MESSAGES)
         )
     ).all()
-    return "\n".join(_history_line(row) for row in reversed(rows)) or "(none)"
+    return "\n".join(threads.history_line(row) for row in reversed(rows)) or "(none)"
 
 
 def _command_lines() -> str:
@@ -349,12 +339,13 @@ async def _take_arrivals(
 
 @dataclass(frozen=True)
 class Asked:
-    """A message to decide about, with the rows it is decided with."""
+    """A message to decide about, with what it is decided with."""
 
     project: ProjectRow
     thread: ThreadRow
     content: str
     user: UserRow
+    default_budget_usd: float | None
 
 
 async def decide(
@@ -391,10 +382,9 @@ async def decide(
     model_id = resolve_model_id("assistant", config)
     model = get_chat_model("assistant", config)
     handler = UsageHandler()
-    started = time.monotonic()
-    context = ToolContext(session=session, project=project, user=user)
+    context = ToolContext(session, project, user, asked.default_budget_usd)
     reads_allowed = assistance.max_reads()
-    work = _Work(model_id=model_id, handler=handler, started=started, reads=context.reads)
+    work = _Work(model_id=model_id, handler=handler, started=time.monotonic(), reads=context.reads)
     arrivals = work.arrivals
     try:
         while len(context.reads.calls) < reads_allowed:

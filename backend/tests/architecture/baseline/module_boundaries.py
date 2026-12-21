@@ -74,7 +74,6 @@ INTERNAL_IMPORTS: set[str] = {
     "features.runs.answering -> features.assistant.service",
     "features.runs.answering -> features.me.models",
     "features.runs.answering -> features.projects.models",
-    "features.runs.answering -> features.projects.schemas",
     "features.runs.answering -> features.projects.service",
     "features.runs.answering -> features.threads.models",
     "features.runs.config -> agents.requirements_engineering.definition",

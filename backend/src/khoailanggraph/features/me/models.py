@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import uuid
+import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
 from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, Uuid
@@ -11,12 +11,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.domain.statuses import UserRole, UserStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
+from khoailanggraph.platform.ids import new_id
 
 
 class UserRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     email: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
@@ -38,7 +39,7 @@ class UserRow(Base):  # noqa: D101 - older than the rule
 class SessionRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "sessions"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     token_hash: Mapped[str] = mapped_column(String, unique=True, nullable=False)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

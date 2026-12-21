@@ -15,14 +15,17 @@ from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.api.messages import ORIGIN_CHECK_FAILED
+from khoailanggraph.platform.app_state import session_factory_of, settings_of
 from khoailanggraph.settings import AppEnv
 from khoailanggraph.shared.types.errors import forbidden, unauthenticated
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
     from khoailanggraph.features.me.models import UserRow
-    from khoailanggraph.settings import HttpSettings
+    from khoailanggraph.settings import Settings
 
 SESSION_COOKIE = "khoailanggraph_session"
 
@@ -31,9 +34,14 @@ KEPT_FOREVER = "public, max-age=31536000, immutable"
 ASKED_AGAIN = "no-cache"
 
 
+def session_factory(request: Request) -> async_sessionmaker[AsyncSession]:
+    """What opens a session for work that outlives the session of the request."""
+    return session_factory_of(request.app)
+
+
 async def db_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
     """The request's DB session, committed-or-rolled-back on handler exit."""
-    session: AsyncSession = request.app.state.session_factory()
+    session = session_factory_of(request.app)()
     try:
         yield session
         await session.commit()
@@ -63,7 +71,7 @@ def check_origin(
         return
     if origin is None:
         raise forbidden(ORIGIN_CHECK_FAILED)
-    http: HttpSettings = request.app.state.settings.http
+    http = settings_of(request.app).http
     request_host = request.url.netloc
     origin_host = origin.removeprefix("https://").removeprefix("http://")
     allowed_hosts = {request_host} | {
@@ -74,10 +82,18 @@ def check_origin(
         raise forbidden(ORIGIN_CHECK_FAILED)
 
 
-def published_file_cache(request: Request) -> str:
+def app_settings(request: Request) -> Settings:
+    """The settings the app was created with."""
+    return settings_of(request.app)
+
+
+CurrentSettings = Annotated["Settings", Depends(app_settings)]
+
+
+def published_file_cache(settings: CurrentSettings) -> str:
     """How long a client keeps one version of a published file: in the local environment the file
     is still edited in place, so the client asks for it each time."""
-    is_local = request.app.state.settings.app.app_env == AppEnv.LOCAL
+    is_local = settings.app.app_env == AppEnv.LOCAL
     return ASKED_AGAIN if is_local else KEPT_FOREVER
 
 

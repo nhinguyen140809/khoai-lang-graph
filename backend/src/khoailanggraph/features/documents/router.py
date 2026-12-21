@@ -2,23 +2,22 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-from typing import TYPE_CHECKING, Annotated
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from khoailanggraph.api import deps
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.features.documents import schemas, service
+from khoailanggraph.features.documents.dependencies import (
+    Uploads,  # noqa: TC001 - FastAPI reads the annotation at run time
+)
 from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
-from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
-
-if TYPE_CHECKING:
-    from khoailanggraph.settings import StorageSettings
+from khoailanggraph.shared.types.errors import not_found
 
 router = APIRouter()
 
@@ -28,7 +27,7 @@ async def upload_document(
     project_id: UUID,
     user: deps.CurrentUser,
     db: deps.DbSession,
-    request: Request,
+    uploads: Uploads,
     file: UploadFile,
     title: Annotated[str | None, Form()] = None,
     first_version_id: Annotated[UUID | None, Form()] = None,
@@ -41,22 +40,7 @@ async def upload_document(
     `Location` header on the created document.
     """
     await get_project_row(db, project_id, UUID(str(user.id)))
-    settings: StorageSettings = request.app.state.settings.storage
-    limit = settings.max_upload_mb * 1024 * 1024
-    payload = await file.read(limit + 1)
-    if len(payload) > limit:
-        msg = f"Uploads are at most {settings.max_upload_mb} MB."
-        raise AppError(ErrorCode.TOO_LARGE, msg)
-    filename = file.filename or "untitled.txt"
-    detail = await service.save_document(
-        db,
-        store=Path(settings.documents_dir),
-        project_id=project_id,
-        filename=filename,
-        title=title,
-        payload=payload,
-        first_version_id=first_version_id,
-    )
+    detail = await uploads.save(project_id, file, title=title, first_version_id=first_version_id)
     return JSONResponse(
         status_code=201,
         content=detail.model_dump(mode="json"),

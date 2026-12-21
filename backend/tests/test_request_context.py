@@ -87,7 +87,7 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     following = {first: second, second: None}
 
     class LoggingWalker:
-        def __init__(self, _engine: object, run_id: UUID) -> None:
+        def __init__(self, _engine: object, run_id: UUID, _settings: object) -> None:
             self.run_id = run_id
 
         def execute(self, _resume: UUID | None = None) -> UUID | None:
@@ -97,6 +97,6 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     monkeypatch.setattr(executor, "RunWalker", LoggingWalker)
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
-        executor.run_job(cast("Engine", None), first)
+        executor.run_job(cast("Engine", None), first, make_settings())
 
     assert [line.get("run_id") for line in lines] == [str(first), str(second)]

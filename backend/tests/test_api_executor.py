@@ -21,7 +21,6 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
 from khoailanggraph.llm import reset_model_cache
-from khoailanggraph.settings import get_settings
 from support.api_helpers import REGISTER, TASK
 from support.app import open_app
 from support.fake_data import DemoData, _plain
@@ -335,8 +334,8 @@ async def test_a_later_message_starts_a_run_at_the_intent_router(client: AsyncCl
 
 
 async def test_a_user_over_the_request_limit_waits(app: FastAPI, client: AsyncClient) -> None:
-    http = app.state.settings.http.model_copy(update={"requests_per_minute": 3})
-    app.state.settings = app.state.settings.model_copy(update={"http": http})
+    limits = app.state.settings.rate_limits.model_copy(update={"requests_per_minute": 3})
+    app.state.settings = app.state.settings.model_copy(update={"rate_limits": limits})
     await _thread(client)  # register and login, then the user is known
 
     answers = [await client.get(f"{API}/projects") for _ in range(6)]
@@ -427,10 +426,15 @@ async def test_the_text_a_node_generates_and_the_tools_it_calls_are_events(
     assert len(sequences) == len(set(sequences))
 
 
+def _set_runs(app: FastAPI, **values: float) -> None:
+    runs = app.state.settings.runs.model_copy(update=values)
+    app.state.settings = app.state.settings.model_copy(update={"runs": runs})
+
+
 async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
-    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, client: AsyncClient
 ) -> None:
-    monkeypatch.setattr(get_settings().runs, "node_timeout_seconds", 0.0)
+    _set_runs(app, node_timeout_seconds=0.0)
 
     run = (await _send(client, await _thread(client), []))["run"]
 
@@ -439,9 +443,9 @@ async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
 
 
 async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
-    client: AsyncClient, monkeypatch: pytest.MonkeyPatch
+    app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(get_settings().runs, "tool_timeout_seconds", 0.05)
+    _set_runs(app, tool_timeout_seconds=0.05)
 
     def slow(_queries: object) -> list[dict[str, object]]:
         time.sleep(0.5)

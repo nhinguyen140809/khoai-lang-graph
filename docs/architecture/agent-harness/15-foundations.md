@@ -87,6 +87,19 @@ Bốn luật đi kèm:
 - Registry là `Singleton` của `AppContainer`, không singleton của module ([target architecture](07-target-architecture.md) mục 15A).
 - `config["configurable"]` chỉ được `GraphWalker` đọc.
 
+### 3.4 Trước khi có container
+
+Phần API không cần đợi container để theo luật trên. Phần này đã có trong code:
+
+| Việc | Cách làm hiện tại | Khi có container |
+|---|---|---|
+| Đọc `app.state` | Chỉ `platform/app_state.py` đọc và trả về giá trị có kiểu | Đọc `AppContainer` |
+| Tạo service cho route | File `dependencies.py` của từng feature tạo service với phần setting nó cần; route chỉ khai báo service | Hàm trong `dependencies.py` lấy service từ container |
+| Setting của model | Process gọi `configure_models` một lần khi khởi động; `llm/` không đọc `get_settings()` | Registry và model client là `Singleton` của `AppContainer` |
+| Kiểm tra luật | Test `settings_access` trong `tests/architecture/`; danh sách vi phạm cũ chỉ được giảm | Giữ nguyên |
+
+Run executor vẫn nhận cả `Settings` cho tới khi được tách thành `RunExecution` và `StepExecution`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
+
 ## 4. Lint và kiểm tra tự động
 
 ### 4.1 Ruff: thêm luật

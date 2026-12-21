@@ -9,16 +9,15 @@ freezes the run config; this registry only reads the file.
 
 from __future__ import annotations
 
-from functools import lru_cache
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field, model_validator
 from yaml import safe_load
 
-from khoailanggraph.settings import get_settings
-
 if TYPE_CHECKING:
     from pathlib import Path
+
+    from khoailanggraph.settings import LlmSettings
 
 
 Capability = Literal["tool_calling", "structured_output", "streaming", "vision"]
@@ -111,12 +110,11 @@ class ModelRegistry(BaseModel):
         return self.roles.get(role, self.default_model)
 
 
-def load_registry(file: Path | None = None) -> ModelRegistry:
+def load_registry(file: Path) -> ModelRegistry:
     """Parse a models.yaml file; a missing file keeps the built-in defaults."""
-    path = file if file is not None else get_settings().llm.models_config_file
-    if not path.exists():
+    if not file.exists():
         return ModelRegistry()
-    raw: dict[str, Any] = safe_load(path.read_text(encoding="utf-8")) or {}
+    raw: dict[str, Any] = safe_load(file.read_text(encoding="utf-8")) or {}
     defaults = raw.get("defaults") or {}
     allowlist = [ModelProfile.model_validate(entry) for entry in raw.get("allowlist", [])]
     return ModelRegistry(
@@ -128,7 +126,46 @@ def load_registry(file: Path | None = None) -> ModelRegistry:
     )
 
 
-@lru_cache
+class ModelAccess:
+    """The settings that the process reaches its models with, and the registry they name."""
+
+    def __init__(self) -> None:
+        self._settings: LlmSettings | None = None
+        self._registry: ModelRegistry | None = None
+
+    def use(self, settings: LlmSettings) -> None:
+        """Take these settings; the registry is read again when it is next needed."""
+        self._settings, self._registry = settings, None
+
+    @property
+    def settings(self) -> LlmSettings:
+        """The settings of the process; an error when it was not given any."""
+        if self._settings is None:
+            msg = "call configure_models before the first use of a model"
+            raise RuntimeError(msg)
+        return self._settings
+
+    @property
+    def registry(self) -> ModelRegistry:
+        """The registry of the models file of the settings, parsed once."""
+        if self._registry is None:
+            self._registry = load_registry(self.settings.models_config_file)
+        return self._registry
+
+
+_access = ModelAccess()
+
+
+def use_settings(settings: LlmSettings) -> None:
+    """Reach the models with these settings from now on."""
+    _access.use(settings)
+
+
+def llm_settings() -> LlmSettings:
+    """The settings the process was configured with."""
+    return _access.settings
+
+
 def default_registry() -> ModelRegistry:
     """The registry of the configured models file, parsed once."""
-    return load_registry()
+    return _access.registry

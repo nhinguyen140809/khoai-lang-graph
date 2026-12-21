@@ -13,6 +13,7 @@ from khoailanggraph.features.me import account_schemas as schemas
 from khoailanggraph.features.me import hashing
 from khoailanggraph.features.me.messages import (
     MONTH_INVALID,
+    PASSWORD_TOO_SHORT,
     PASSWORD_UNCHANGED,
     PASSWORD_WRONG,
     SESSION_NOT_FOUND,
@@ -23,7 +24,6 @@ from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -35,7 +35,6 @@ from khoailanggraph.shared.types.errors import (
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-MIN_PASSWORD_LENGTH = 8
 GROUPS = ("day", "project", "agent_role", "model")
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
 
@@ -45,13 +44,15 @@ async def change_password(
     user: UserRow,
     current_session_id: UUID | None,
     body: schemas.PasswordBody,
+    min_length: int,
 ) -> None:
-    """Change the password and revoke every other session of the user."""
+    """Change the password to one of at least `min_length` characters and revoke every other
+    session of the user."""
     stored = user.password_hash or ""
     if not stored or not hashing.verify_password(body.current_password, stored):
         raise field_invalid(field="current_password", message=PASSWORD_WRONG)
-    if len(body.new_password) < MIN_PASSWORD_LENGTH:
-        msg = f"Use at least {MIN_PASSWORD_LENGTH} characters."
+    if len(body.new_password) < min_length:
+        msg = PASSWORD_TOO_SHORT.format(length=min_length)
         raise field_invalid(field="new_password", message=msg)
     if body.new_password == body.current_password:
         raise field_invalid(field="new_password", message=PASSWORD_UNCHANGED)
@@ -166,9 +167,14 @@ def _totals(usage: Usage) -> schemas.UsageTotals:
 
 
 async def usage_of_month(
-    session: AsyncSession, user: UserRow, month: str | None, group_by: str | None
+    session: AsyncSession,
+    user: UserRow,
+    month: str | None,
+    group_by: str | None,
+    default_budget_usd: float | None,
 ) -> schemas.UsageView:
-    """The tokens and the cost of the user in a month: the total and, when asked, the groups."""
+    """The tokens and the cost of the user in a month: the total and, when asked, the groups.
+    A user with no budget of their own has the default."""
     if month is not None and not MONTH_PATTERN.match(month):
         raise invalid_request(MONTH_INVALID)
     if group_by is not None and group_by not in GROUPS:
@@ -231,11 +237,7 @@ async def usage_of_month(
         if group_by == "day"  # noqa: PLR2004 - older than the rule
         else (lambda pair: (-pair[1]["cost_usd"], pair[0])),
     )
-    budget = (
-        user.monthly_budget_usd
-        if user.monthly_budget_usd is not None
-        else get_settings().runs.default_monthly_budget_usd
-    )
+    budget = user.monthly_budget_usd if user.monthly_budget_usd is not None else default_budget_usd
     return schemas.UsageView(
         month=start.strftime("%Y-%m"),
         budget_usd=budget,

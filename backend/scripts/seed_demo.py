@@ -34,6 +34,7 @@ from khoailanggraph.features.runs import models as run_models
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import run_job
 from khoailanggraph.features.threads import models as thread_models
+from khoailanggraph.llm import configure_models
 from khoailanggraph.platform.db import (
     Base,
     ensure_schema,
@@ -190,7 +191,8 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
             )
         )
         session.commit()
-    run_job(sync_engine, MENTOR_RUN_ID)
+    configure_models(settings.llm)
+    run_job(sync_engine, MENTOR_RUN_ID, settings)
     sync_engine.dispose()
     print("seed complete: linh.pham@example.com / secret; run 1 for «Mentor platform»")
 

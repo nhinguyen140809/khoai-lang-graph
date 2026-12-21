@@ -11,6 +11,10 @@ from khoailanggraph.api import deps
 from khoailanggraph.api.schemas import Page
 from khoailanggraph.features.me import account
 from khoailanggraph.features.me import account_schemas as schemas
+from khoailanggraph.features.me.dependencies import (
+    DefaultMonthlyBudget,  # noqa: TC001 - FastAPI reads the annotation at run time
+    SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
+)
 
 router = APIRouter()
 
@@ -20,13 +24,12 @@ async def change_password(
     body: schemas.PasswordBody,
     request: Request,
     user: deps.CurrentUser,
-    db: deps.DbSession,
+    sign_in: SignIn,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Change the password; the session of the request stays and every other one is revoked."""
-    await account.change_password(
-        db, user, account.current_session_id(getattr(request.state, "session_id", None)), body
-    )
+    current = account.current_session_id(getattr(request.state, "session_id", None))
+    await sign_in.change_password(user, current, body)
     return Response(status_code=204)
 
 
@@ -78,8 +81,9 @@ async def put_model_settings(
 async def get_usage(
     user: deps.CurrentUser,
     db: deps.DbSession,
+    default_budget: DefaultMonthlyBudget,
     month: Annotated[str | None, Query()] = None,
     group_by: Annotated[str | None, Query()] = None,
 ) -> schemas.UsageView:
     """The tokens and the cost of the user in a calendar month, in total and by group."""
-    return await account.usage_of_month(db, user, month, group_by)
+    return await account.usage_of_month(db, user, month, group_by, default_budget)

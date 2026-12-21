@@ -8,7 +8,9 @@ the user per agent role in the place of the user level.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from sqlalchemy import select
 
@@ -18,16 +20,17 @@ from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import service
-from khoailanggraph.settings import get_settings
-from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid
+from khoailanggraph.features.runs.messages import CONTENT_EMPTY
+from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.settings import RunSettings
 
 
 def server_models() -> dict[str, str]:
@@ -47,9 +50,9 @@ def parameter_defaults() -> dict[str, Any]:
     return {name: spec["default"] for name, spec in schema.items() if "default" in spec}  # noqa: PLR2004 - older than the rule
 
 
-def server_review_checkpoints() -> list[str]:
+def server_review_checkpoints(runs: RunSettings) -> list[str]:
     """The checkpoints a run pauses at when no level names any."""
-    configured = get_settings().runs.default_review_checkpoints
+    configured = runs.default_review_checkpoints
     return list(wf.checkpoint_nodes()) if configured is None else list(configured)
 
 
@@ -67,26 +70,32 @@ def request_problems(run_config: RunDefaults | None, models: Mapping[str, str] |
 CHOICES_KEY = "choices"
 
 
-def choices_input(
-    run_config: RunDefaults | None, models: Mapping[str, str] | None
-) -> dict[str, Any]:
+@dataclass(frozen=True)
+class RunChoices:
+    """What the sender of a message chose for a run that the message may start."""
+
+    run_config: RunDefaults | None = None
+    models: dict[str, str] | None = None
+
+
+def choices_input(choices: RunChoices) -> dict[str, Any]:
     """What the sender chose for one run, kept in the input of the run: the resolved configuration
     cannot tell a choice from a saved setting, and a retry has to repeat the choices only."""
     chosen: dict[str, Any] = {}
-    if run_config is not None:
-        chosen["run_config"] = run_config.model_dump(mode="json", exclude_none=True)
-    if models:
-        chosen["models"] = dict(models)
+    if choices.run_config is not None:
+        chosen["run_config"] = choices.run_config.model_dump(mode="json", exclude_none=True)
+    if choices.models:
+        chosen["models"] = dict(choices.models)
     return {CHOICES_KEY: chosen} if chosen else {}
 
 
-def choices_of(run_input: bytes | None) -> tuple[RunDefaults | None, dict[str, str] | None]:
+def choices_of(run_input: bytes | None) -> RunChoices:
     """The choices kept in the input of a run."""
     chosen = _loads(run_input).get(CHOICES_KEY) or {}
     config = chosen.get("run_config")
-    return (
-        None if config is None else RunDefaults.model_validate(config),
-        chosen.get("models"),
+    return RunChoices(
+        run_config=None if config is None else RunDefaults.model_validate(config),
+        models=chosen.get("models"),
     )
 
 
@@ -94,14 +103,13 @@ async def resolve_run_config(
     session: AsyncSession,
     project: ProjectRow,
     user_id: UUID,
-    *,
-    run_config: RunDefaults | None = None,
-    models: Mapping[str, str] | None = None,
+    runs: RunSettings,
+    choices: RunChoices,
 ) -> dict[str, Any]:
     """The frozen configuration of a run that starts now."""
     settings_row = await session.get(UserSettingsRow, user_id)
     levels: list[dict[str, Any]] = [
-        run_config.model_dump(exclude_none=True) if run_config is not None else {},
+        choices.run_config.model_dump(exclude_none=True) if choices.run_config is not None else {},
         _loads(project.run_config_json),
         _loads(settings_row.default_run_config_json) if settings_row is not None else {},
     ]
@@ -124,13 +132,39 @@ async def resolve_run_config(
         **server_models(),
         **chosen,
         **_loads(project.model_overrides_json),
-        **dict(models or {}),
+        **dict(choices.models or {}),
     }
     return {
         "models": resolved_models,
-        "review_checkpoints": first("review_checkpoints", server_review_checkpoints()),
+        "review_checkpoints": first("review_checkpoints", server_review_checkpoints(runs)),
         "output_language": project.output_language,
         "max_steps": first("max_steps", DEFAULT_MAX_STEPS),
         "max_cost_usd": first("max_cost_usd", None),
         "parameters": parameters,
     }
+
+
+class RunPolicy:
+    """Checks the budget of one user and settles the settings of their new runs."""
+
+    def __init__(self, session: AsyncSession, user: UserRow, settings: RunSettings) -> None:
+        self.user = user
+        self._session = session
+        self._settings = settings
+
+    async def check_message(self, content: str, choices: RunChoices) -> None:
+        """Refuse a message that is empty, chooses what does not exist or has no budget left."""
+        if not content.strip():
+            raise field_invalid(field="content", message=CONTENT_EMPTY)
+        request_problems(choices.run_config, choices.models)
+        await self.ensure_budget()
+
+    async def ensure_budget(self) -> None:
+        """Raise `budget_exceeded` when the month of the user has no budget left."""
+        await service.ensure_budget(self._session, self.user, self._settings)
+
+    async def resolve_config(self, project: ProjectRow, choices: RunChoices) -> dict[str, object]:
+        """The settings a run starts with, from the choices down to the defaults."""
+        return await resolve_run_config(
+            self._session, project, UUID(str(self.user.id)), self._settings, choices
+        )

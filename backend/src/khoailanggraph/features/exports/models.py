@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import uuid
+import uuid  # noqa: TC003 - SQLAlchemy reads the annotation at run time
 from datetime import datetime  # noqa: TC003 - the mapped columns read it at runtime
 
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
@@ -11,12 +11,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.domain.statuses import ExportStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
+from khoailanggraph.platform.ids import new_id
 
 
 class ExportRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "exports"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=uuid.uuid4)
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     project_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )

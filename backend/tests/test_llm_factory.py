@@ -9,8 +9,9 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from khoailanggraph.llm import factory
+from khoailanggraph.llm import registry as registry_module
 from khoailanggraph.llm.registry import ModelProfile, ModelRegistry
-from khoailanggraph.settings import env_value, get_settings
+from khoailanggraph.settings import LlmSettings, env_value, get_settings
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -73,6 +74,27 @@ def test_a_missing_key_variable_is_named_in_the_error(
 def test_an_unlisted_provider_without_a_base_url_is_refused(registry: ModelRegistry) -> None:
     with pytest.raises(ValueError, match="Unknown LLM provider"):
         factory.build_chat_model("mistral:large")
+
+
+def test_the_models_are_reached_with_the_settings_given_at_the_start(tmp_path: Path) -> None:
+    file = tmp_path / "models.yaml"
+    file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
+
+    factory.configure_models(
+        LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
+    )
+
+    assert factory.resolve_model_id("analyst") == "openai:from-this-file"
+    model = factory.build_chat_model("openai:any")
+    assert isinstance(model, ChatOpenAI)
+    assert model.max_tokens == 123
+
+
+def test_a_process_that_was_not_configured_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(registry_module, "_access", registry_module.ModelAccess())
+
+    with pytest.raises(RuntimeError, match="configure_models"):
+        factory.resolve_model_id("analyst")
 
 
 def test_a_base_url_without_a_key_variable_is_refused() -> None:

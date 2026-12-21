@@ -5,13 +5,11 @@ from __future__ import annotations
 import contextlib
 import json
 from typing import TYPE_CHECKING, Any
-from uuid import uuid4
 
-from anyio import to_thread
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND
+from khoailanggraph.features.documents.messages import DOCUMENT_NOT_FOUND, VERSION_NOT_FOUND
 from khoailanggraph.features.documents.models import (
     DocumentVersionRow,
     SourceDocumentRow,
@@ -27,10 +25,11 @@ from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.tools.research import extract_page_text
 
 if TYPE_CHECKING:
-    from pathlib import Path
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.platform.file_store import FileStore
 
 ALLOWED_FORMATS = ("txt", "md", "html", "json")
 TEXT_LIMIT = 20_000
@@ -52,7 +51,7 @@ def extract_text(payload: bytes, fmt: str) -> str:
 async def save_document(
     session: AsyncSession,
     *,
-    store: Path,
+    store: FileStore,
     project_id: UUID,
     filename: str,
     title: str | None,
@@ -96,13 +95,7 @@ async def save_document(
             document.title = title
         document_id = document.id
 
-    storage_key = f"{uuid4()}.bin"
-
-    def _store_bytes() -> None:
-        store.mkdir(parents=True, exist_ok=True)
-        (store / storage_key).write_bytes(payload)
-
-    await to_thread.run_sync(_store_bytes)
+    storage_key = await store.save(payload)
     row = DocumentVersionRow(
         document_id=document_id,
         version=version_number,
@@ -139,7 +132,7 @@ async def document_detail(
     wanted = version_requested or versions[-1].version
     chosen = next((row for row in versions if row.version == wanted), None)
     if chosen is None:
-        msg = f"Version {wanted} does not exist."
+        msg = VERSION_NOT_FOUND.format(version=wanted)
         raise not_found(msg)
     return DocumentDetail(
         id=document.id,

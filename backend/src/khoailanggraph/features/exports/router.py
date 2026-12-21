@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -12,6 +11,9 @@ from fastapi.responses import FileResponse
 from khoailanggraph.api import deps, idempotency
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
 from khoailanggraph.features.exports import renderers, schemas, service
+from khoailanggraph.features.exports.dependencies import (
+    ExportFiles,  # noqa: TC001 - FastAPI reads the annotation at run time
+)
 from khoailanggraph.features.projects.service import get_project_row
 
 router = APIRouter()
@@ -22,6 +24,7 @@ async def create_export(
     project_id: UUID,
     body: schemas.ExportBody,
     request: Request,
+    files: ExportFiles,
     user: deps.CurrentUser,
     db: deps.DbSession,
     _origin: Annotated[None, Depends(deps.check_origin)],
@@ -37,7 +40,7 @@ async def create_export(
     project = await get_project_row(db, project_id, UUID(str(user.id)))
     row = await service.create_export(
         db,
-        store=Path(request.app.state.settings.storage.exports_dir),
+        store=files,
         project=project,
         user=user,
         body=body,
@@ -79,13 +82,13 @@ async def get_export(
 @router.get("/exports/{export_id}/file")
 async def download_export(
     export_id: UUID,
-    request: Request,
+    files: ExportFiles,
     user: deps.CurrentUser,
     db: deps.DbSession,
 ) -> FileResponse:
     """The file of a ready export, as a download."""
     row = await service.get_export_row(db, export_id, UUID(str(user.id)))
-    path = service.file_path(Path(request.app.state.settings.storage.exports_dir), row)
+    path = service.file_path(files, row)
     return FileResponse(
         path,
         media_type=renderers.MEDIA_TYPES[row.format],

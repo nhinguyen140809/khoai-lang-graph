@@ -98,7 +98,7 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - **Pydantic models at boundaries:** API schemas, config, tool inputs, LLM structured output. Plain dataclasses and TypedDicts inside.
 - **Async by default for I/O:** routes, database, LLM calls. Never call blocking I/O in async code.
 - **Feature modules:** a feature lives in `features/<name>/` (`router.py`, `schemas.py`, `service.py`, `repository.py`, `models.py`). Start with fewer files and split as it grows. Routers hold no business logic.
-- **Configuration** only through `khoailanggraph.settings`: one class per concern (`AppSettings`, `HttpSettings`, `DatabaseSettings`, `LoggingSettings`, `LlmSettings`, `ResearchSettings`, `DecisionSettings`, `StorageSettings`, `RunSettings`), each reading the variables named like its fields; `Settings` holds one of each. A function that needs one concern takes that class, not `Settings`. A setting with a closed set of values has an enum (`AppEnv`, `LogLevel`, `LogFormat`, `RunExecution`, `DecisionProvider`). No `os.getenv` or `os.environ` elsewhere (Ruff `TID251`).
+- **Configuration** only through `khoailanggraph.settings`: one class per concern (`AppSettings`, `HttpSettings`, `AuthSettings`, `RateLimitSettings`, `DatabaseSettings`, `LoggingSettings`, `LlmSettings`, `ResearchSettings`, `DecisionSettings`, `StorageSettings`, `RunSettings`), each reading the variables named like its fields; `Settings` holds one of each. A function that needs one concern takes that class, not `Settings`. A setting with a closed set of values has an enum (`AppEnv`, `LogLevel`, `LogFormat`, `RunExecution`, `DecisionProvider`). No `os.getenv` or `os.environ` elsewhere (Ruff `TID251`).
 - **No policy constants in agent code:** limits, history lengths, retry counts and similar values come from the workflow definition or the settings, not from module constants (see [role spec as data](../docs/architecture/agent-harness/14-role-spec-as-data.md)).
 - **Time** is timezone-aware UTC (`datetime.now(UTC)`).
 - **Paths** use `pathlib`.
@@ -123,6 +123,13 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - Unit tests build classes directly with fakes; integration tests use `container.override(...)` with in-memory implementations.
 - Registries are `Singleton` providers of the `AppContainer`, never module-level singletons.
 - Interfaces exist where there are at least two implementations, counting an in-memory or fake one used by tests or eval.
+
+Until the containers exist, the same rule holds with plain functions:
+
+- The state of the app is read in `platform/app_state.py` only, which gives each part its type.
+- A feature builds what its routes need in its `dependencies.py`: `DocumentUploads` with the directory and the size limit of an upload, `RunPolicy` with the user and the run settings. The route names the part it needs and never sees the settings.
+- A process hands the settings of the models over once when it starts, with `configure_models`.
+- `tests/architecture/settings_access.py` checks this. The modules of the run executor are still in its baseline, which only shrinks.
 
 Today graphs receive their ports through `config["configurable"]`; new code does not add keys to it. In the target design only the graph walker reads it.
 

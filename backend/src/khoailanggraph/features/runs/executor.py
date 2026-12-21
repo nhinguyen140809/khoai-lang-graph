@@ -27,7 +27,6 @@ from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
-from uuid import UUID, uuid4
 
 import structlog
 from sqlalchemy import func, select
@@ -48,13 +47,14 @@ from khoailanggraph.domain.statuses import (
     RunStatus,
     StepStatus,
 )
+from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
-from khoailanggraph.features.runs import restore, service
+from khoailanggraph.features.runs import messages, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
@@ -71,8 +71,9 @@ from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.origin import Origin
-from khoailanggraph.settings import RunExecution, get_settings
+from khoailanggraph.settings import RunExecution, Settings
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -101,9 +102,6 @@ ARTIFACT_FIELDS = {
     "validation_report": "validation_report",
 }
 PROJECT_NAME_LENGTH = 60
-# The earlier messages that the router reads: how many, and how much of each.
-HISTORY_MESSAGES = 8
-HISTORY_LINE_LENGTH = 300
 TOKEN_GROUP_SECONDS = 0.2
 ENTRY_NODES = {"planner", "intent_router"}
 
@@ -164,8 +162,9 @@ class DirectiveSink:
         instruction: str,
         items: list[DirectiveItem],
     ) -> str:
+        """Store a directive issued by the current step and return its id."""
         row = DirectiveRow(
-            id=uuid4(),
+            id=new_id(),
             run_id=UUID(run_id),
             kind=kind,
             issued_by_step_id=self.step_id(),
@@ -180,6 +179,7 @@ class DirectiveSink:
         return str(row.id)
 
     def read_directive(self, directive_id: str) -> Any:  # noqa: ANN401 - older than the rule
+        """The directive with this id as the nodes read it, or None when there is none."""
         row = self.session.get(DirectiveRow, UUID(directive_id))
         if row is None:
             return None
@@ -204,9 +204,9 @@ class UsageGate:
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.notes = NoteStream()
         walker = self.walker
-        limit_seconds = get_settings().runs.node_timeout_seconds
+        limit_seconds = walker.settings.runs.node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
-            msg = f"The step took longer than {limit_seconds:g} seconds."
+            msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
         # What the node wrote so far is saved before the wait for the model, so the stream shows
         # it and no write lock is held while the model works.
@@ -214,11 +214,11 @@ class UsageGate:
         spent = walker.run_usage["cost_usd"]
         limit = walker.config.get("max_cost_usd")
         if limit is not None and spent >= float(limit):
-            msg = f"The run reached its cost limit of {limit} US dollars."
+            msg = messages.RUN_COST_LIMIT.format(limit=limit)
             raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
         budget = walker.month_budget
         if budget is not None and walker.month_before + spent >= budget:
-            msg = f"The monthly budget of {budget} US dollars is spent."
+            msg = messages.MONTH_BUDGET_SPENT.format(budget=budget)
             raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)
 
     def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
@@ -242,6 +242,7 @@ class RunWalker:
 
     engine: Engine
     run_id: UUID
+    settings: Settings
     session: Session = field(init=False)
     run: RunRow = field(init=False)
     thread: ThreadRow = field(init=False)
@@ -296,9 +297,9 @@ class RunWalker:
 
     def _load_budget(self) -> None:
         user = self.session.get(UserRow, self.run.started_by)
-        default_budget = get_settings().runs.default_monthly_budget_usd
+        runs = self.settings.runs
         budget = user.monthly_budget_usd if user is not None else None
-        self.month_budget = budget if budget is not None else default_budget
+        self.month_budget = budget if budget is not None else runs.default_monthly_budget_usd
         start, end = run_usage_totals.month_bounds()
         others = self.session.scalars(
             run_usage_totals.runs_of_user_in(self.run.started_by, start, end).where(
@@ -454,7 +455,7 @@ class RunWalker:
             self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
             directive = DirectiveRow(
-                id=uuid4(),
+                id=new_id(),
                 run_id=self.run.id,
                 kind="rework",
                 human_decision_id=decision.id,
@@ -631,7 +632,7 @@ class RunWalker:
                 "message_history": self._message_history(),
                 "research_search": self.tool(
                     "research_search",
-                    service.make_research_search(get_settings()),
+                    service.make_research_search(self.settings),
                     lambda queries, options=None: {
                         "queries": list(queries),
                         **({"options": dict(options)} if options else {}),
@@ -653,19 +654,10 @@ class RunWalker:
             select(MessageRow)
             .where(MessageRow.thread_id == self.thread.id)
             .order_by(MessageRow.sequence.desc())
-            .limit(HISTORY_MESSAGES + len(waiting))
+            .limit(threads.HISTORY_MESSAGES + len(waiting))
         ).all()
-        lines = []
-        for row in reversed(rows):
-            if str(row.id) in waiting:
-                continue
-            who = (
-                MessageAuthor.USER
-                if row.author == MessageAuthor.USER
-                else f"agent ({row.agent_role or 'workflow'})"
-            )
-            lines.append(f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}")
-        return lines[-HISTORY_MESSAGES:]
+        lines = [threads.history_line(row) for row in reversed(rows) if str(row.id) not in waiting]
+        return lines[-threads.HISTORY_MESSAGES :]
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""
@@ -715,11 +707,11 @@ class RunWalker:
                 self.commit()
             pool = ThreadPoolExecutor(max_workers=1)
             future = pool.submit(call, *args)
-            limit = get_settings().runs.tool_timeout_seconds
+            limit = self.settings.runs.tool_timeout_seconds
             try:
                 return future.result(timeout=limit)
             except FutureTimeout:
-                msg = f"The tool {name} took longer than {limit:g} seconds."
+                msg = messages.TOOL_TOO_LONG.format(tool=name, seconds=limit)
                 raise RunLimitError(ErrorCode.TIMEOUT, msg) from None
             finally:
                 pool.shutdown(wait=False)
@@ -768,7 +760,7 @@ class RunWalker:
             index = int(state.get("active_persona_index", 0))
             subject = cast("dict[str, Any]", personas[index]) if index < len(personas) else None
         step = RunStepRow(
-            id=uuid4(),
+            id=new_id(),
             run_id=self.run.id,
             sequence=self.run.step_count + 1,
             node=node,
@@ -922,7 +914,7 @@ class RunWalker:
             self.session.flush()
             self.session.add(
                 HumanDecisionRow(
-                    id=uuid4(),
+                    id=new_id(),
                     interrupt_id=row.id,
                     run_id=self.run.id,
                     decided_by=None,
@@ -935,7 +927,7 @@ class RunWalker:
 
     def _interrupt_row(self, step: RunStepRow, payload: Mapping[str, Any]) -> InterruptRow:
         return InterruptRow(
-            id=uuid4(),
+            id=new_id(),
             run_id=self.run.id,
             step_id=step.id,
             node=step.node,
@@ -1033,7 +1025,7 @@ class RunWalker:
                 select(func.max(RunRow.number)).where(RunRow.thread_id == self.thread.id)
             )
             run = RunRow(
-                id=uuid4(),
+                id=new_id(),
                 thread_id=self.thread.id,
                 project_id=self.project.id,
                 number=int(top or 0) + 1,
@@ -1044,9 +1036,7 @@ class RunWalker:
                 current_stage="intent_routing",
                 run_config_json=self.run.run_config_json,
                 input_json=_dumps(
-                    run_config_rules.choices_input(
-                        *run_config_rules.choices_of(self.run.input_json)
-                    )
+                    run_config_rules.choices_input(run_config_rules.choices_of(self.run.input_json))
                 ),
                 usage_json=_dumps(zero_usage()),
             )
@@ -1073,18 +1063,17 @@ class RunWalker:
         return None
 
 
-def run_job(engine: Engine, run_id: UUID, *, resume_interrupt: UUID | None = None) -> None:
+def run_job(
+    engine: Engine, run_id: UUID, settings: Settings, *, resume_interrupt: UUID | None = None
+) -> None:
     """The job of a run: walk it, then walk the run that its pending messages started, and so on."""
     current: UUID | None = run_id
     resume = resume_interrupt
     while current is not None:
         # Every line logged while the run walks carries its id.
         with structlog.contextvars.bound_contextvars(run_id=str(current)):
-            current = RunWalker(engine, current).execute(resume)
+            current = RunWalker(engine, current, settings).execute(resume)
         resume = None
-
-
-__all__ = ["RunExecutor", "RunWalker", "UsageGate", "run_job"]
 
 
 def recover_runs(engine: Engine) -> list[UUID]:

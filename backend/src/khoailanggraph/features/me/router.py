@@ -8,23 +8,12 @@ from fastapi import APIRouter, Depends, Request, Response
 
 from khoailanggraph.api import deps
 from khoailanggraph.features.me import schemas, service
-from khoailanggraph.features.me.messages import SIGN_IN_FAILED
-from khoailanggraph.settings import get_settings as get_app_settings
-from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.features.me.dependencies import (
+    Cookie,  # noqa: TC001 - FastAPI reads the annotation at run time
+    SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
+)
 
 router = APIRouter()
-
-
-def _set_session_cookie(response: Response, token: str) -> None:
-    """The httpOnly session cookie (§3): the browser holds the raw token."""
-    response.set_cookie(
-        key=deps.SESSION_COOKIE,
-        value=token,
-        httponly=True,
-        samesite="lax",
-        secure=get_app_settings().http.session_cookie_secure,
-        path="/",
-    )
 
 
 @router.post("/auth/register", status_code=201)
@@ -42,15 +31,12 @@ async def register(
 async def login(
     response: Response,
     body: schemas.LoginBody,
-    db: deps.DbSession,
+    sign_in: SignIn,
+    cookie: Cookie,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> None:
     """204 with the session cookie; nothing else to read (§5)."""
-    user = await service.authenticate(db, body.email, body.password)
-    if user is None:
-        raise AppError(ErrorCode.UNAUTHENTICATED, SIGN_IN_FAILED)
-    _session_row, token = await service.open_session(db, user)
-    _set_session_cookie(response, token)
+    cookie.set_on(response, await sign_in.sign_in(body.email, body.password))
 
 
 @router.post("/auth/logout", status_code=204)

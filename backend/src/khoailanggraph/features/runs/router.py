@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import json as jsonlib
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
-from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -26,17 +25,11 @@ from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.schemas import RunDefaults  # noqa: TC001 - body model
-from khoailanggraph.features.runs import answering, background, schemas, service
+from khoailanggraph.features.runs import answering, background, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
-from khoailanggraph.features.runs.messages import (
-    CONTENT_EMPTY,
-    INTERRUPT_NOT_FOUND,
-    NOT_A_STEP,
-    RUN_ALREADY_ACTIVE,
-    RUN_NOT_AT_INTERRUPT,
-    RUN_NOT_IN_REVIEW,
-    STEP_STATE_MISSING,
+from khoailanggraph.features.runs.dependencies import (
+    Policy,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
@@ -49,6 +42,7 @@ from khoailanggraph.features.runs.models import (
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -149,7 +143,7 @@ async def _start_answer_or_wait(
 async def _send(
     request: Request,
     db: AsyncSession,
-    user: UserRow,
+    policy: run_config.RunPolicy,
     thread: ThreadRow,
     body: MessageBody,
 ) -> dict[str, Any]:
@@ -159,11 +153,9 @@ async def _send(
     A message about the application is answered and stored, with no run; every other message starts
     a run, or waits as pending in the run that is unfinished, exactly as before.
     """
-    if not body.content.strip():
-        raise field_invalid(field="content", message=CONTENT_EMPTY)
-    run_config.request_problems(body.run_config, body.models)
-    await service.ensure_budget(db, user)
-    user_id = UUID(str(user.id))
+    choices = run_config.RunChoices(run_config=body.run_config, models=body.models)
+    await policy.check_message(body.content, choices)
+    user, user_id = policy.user, UUID(str(policy.user.id))
     # The thread may name any id; only the project of the caller is read, and a thread of another
     # user answers as missing.
     await projects_service.own_project_row(db, thread.project_id, user)
@@ -183,7 +175,7 @@ async def _send(
             user_id=user_id,
             message_id=message.id,
             run_id=run.id,
-            choices=answering.RunChoices(run_config=body.run_config, models=body.models),
+            choices=choices,
         ),
     )
     # What the job wrote, when it was waited for: a message that went to the work of the project
@@ -199,7 +191,7 @@ async def _send(
 @router.post("/threads/{thread_id}/messages", status_code=201)
 async def send_message(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    policy: Policy,
     db: deps.DbSession,
     request: Request,
     body: MessageBody,
@@ -208,13 +200,13 @@ async def send_message(
     """201 {message, run}: the run of the assistant that answers the message while it works, which
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
     run that is unfinished, as the job of the assistant decides (§5)."""
-    thread = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
+    user_id = UUID(str(policy.user.id))
+    thread = await thread_service.get_thread_row(db, thread_id, user_id)
     keyed = await idempotency.keyed(request)
-    user_id = UUID(str(user.id))
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
-    result = await _send(request, db, user, thread, body)
+    result = await _send(request, db, policy, thread, body)
     await idempotency.store_response(db, user_id, keyed, 201, result)
     return JSONResponse(status_code=201, content=result)
 
@@ -230,15 +222,15 @@ class CreateRunShim(BaseModel):
 @router.post("/threads/{thread_id}/runs")
 async def create_run_shim(
     thread_id: UUID,
-    user: deps.CurrentUser,
+    policy: Policy,
     db: deps.DbSession,
     request: Request,
     body: CreateRunShim,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> dict[str, str]:
     """Compat shim: {input} -> {run_id}, the wire the chat reads today."""
-    thread = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
-    result = await _send(request, db, user, thread, MessageBody(content=body.input))
+    thread = await thread_service.get_thread_row(db, thread_id, UUID(str(policy.user.id)))
+    result = await _send(request, db, policy, thread, MessageBody(content=body.input))
     return {"run_id": str(result["run"]["id"])}
 
 
@@ -311,10 +303,9 @@ async def stream_run_events(
     # The stream reads with sessions of its own. This one goes back to the pool now, so that a
     # stream that is cancelled does not keep a connection checked out.
     await db.close()
+    sessions = deps.session_factory(request)
     header_id = request.headers.get("last-event-id") or request.headers.get("Last-Event-ID")
     start = int(header_id) if header_id is not None else after if after is not None else 0
-
-    session_factory = request.app.state.session_factory
 
     async def event_source() -> AsyncIterator[bytes]:
         # A first line at once makes a proxy in front of the API send the headers and open the
@@ -327,7 +318,7 @@ async def stream_run_events(
             if await request.is_disconnected():
                 return
             # A session for each read: the stream outlives the session of the request.
-            async with session_factory() as session:
+            async with sessions() as session:
                 rows = list(
                     (
                         await session.execute(
@@ -420,7 +411,7 @@ async def get_step_state(
     run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     step = await db.get(RunStepRow, step_id)
     if step is None or step.run_id != run_id or step.state_json is None:
-        raise not_found(STEP_STATE_MISSING)
+        raise not_found(messages.STEP_STATE_MISSING)
     return service.run_state_output(run, step)
 
 
@@ -517,7 +508,7 @@ async def _modified_item_problems(
 @router.post("/runs/{run_id}/resume", status_code=202)
 async def resume_run(
     run_id: UUID,
-    user: deps.CurrentUser,
+    policy: Policy,
     db: deps.DbSession,
     request: Request,
     body: ResumeBody,
@@ -527,22 +518,22 @@ async def resume_run(
 
     A run that is not waiting at this interrupt answers 409 invalid_state.
     """
-    user_id = UUID(str(user.id))
+    user_id = UUID(str(policy.user.id))
     keyed = await idempotency.keyed(request)
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
-    run = await service.get_run_row(db, run_id, UUID(str(user.id)))
+    run = await service.get_run_row(db, run_id, user_id)
     if run.status != RunStatus.INTERRUPTED:
-        raise invalid_state(RUN_NOT_IN_REVIEW)
+        raise invalid_state(messages.RUN_NOT_IN_REVIEW)
     try:
         interrupt = await db.get(InterruptRow, UUID(body.interrupt_id))
     except ValueError:
         interrupt = None
     if interrupt is None or interrupt.run_id != run_id:
-        raise not_found(INTERRUPT_NOT_FOUND)
+        raise not_found(messages.INTERRUPT_NOT_FOUND)
     if interrupt.status != InterruptStatus.PENDING:
-        raise invalid_state(RUN_NOT_AT_INTERRUPT)
+        raise invalid_state(messages.RUN_NOT_AT_INTERRUPT)
     options = jsonlib.loads((interrupt.options_json or b"[]").decode("utf-8"))
     questions = jsonlib.loads((interrupt.questions_json or b"[]").decode("utf-8"))
     item_problems, modified = await _modified_item_problems(db, interrupt, body)
@@ -553,10 +544,10 @@ async def resume_run(
     ]
     if problems:
         raise fields_invalid(problems)
-    await service.ensure_budget(db, user)
+    await policy.ensure_budget()
     db.add(
         HumanDecisionRow(
-            id=uuid4(),
+            id=new_id(),
             interrupt_id=interrupt.id,
             run_id=run_id,
             decided_by=user_id,
@@ -588,7 +579,7 @@ class RetryBody(BaseModel):
 @router.post("/runs/{run_id}/retry", status_code=202)
 async def retry_run(
     run_id: UUID,
-    user: deps.CurrentUser,
+    policy: Policy,
     db: deps.DbSession,
     request: Request,
     body: RetryBody,
@@ -597,34 +588,32 @@ async def retry_run(
     """Create a new run that starts from a step of this run (§5). The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
-    user_id = UUID(str(user.id))
+    user_id = UUID(str(policy.user.id))
     keyed = await idempotency.keyed(request)
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
-    run = await service.get_run_row(db, run_id, UUID(str(user.id)))
+    run = await service.get_run_row(db, run_id, user_id)
     if await service.project_has_active_run(db, run.project_id):
-        raise run_already_active(RUN_ALREADY_ACTIVE)
+        raise run_already_active(messages.RUN_ALREADY_ACTIVE)
     step = await db.get(RunStepRow, body.from_step_id)
     if step is None or step.run_id != run_id:
-        raise field_invalid(field="from_step_id", message=NOT_A_STEP)
-    await service.ensure_budget(db, user)
-    await thread_service.get_thread_row(db, run.thread_id, UUID(str(user.id)))
+        raise field_invalid(field="from_step_id", message=messages.NOT_A_STEP)
+    await policy.ensure_budget()
+    await thread_service.get_thread_row(db, run.thread_id, user_id)
     project = cast("ProjectRow", await db.get(ProjectRow, run.project_id))
-    chosen_config, chosen_models = run_config.choices_of(run.input_json)
-    resolved = await run_config.resolve_run_config(
-        db, project, user_id, run_config=chosen_config, models=chosen_models
-    )
+    choices = run_config.choices_of(run.input_json)
+    resolved = await policy.resolve_config(project, choices)
     run_input = {
         "retry_from_step_id": str(step.id),
-        **run_config.choices_input(chosen_config, chosen_models),
+        **run_config.choices_input(choices),
     }
     try:
         retry = await service.create_run(
             db,
             run.thread_id,
             lambda number: RunRow(
-                id=uuid4(),
+                id=new_id(),
                 thread_id=run.thread_id,
                 project_id=run.project_id,
                 number=number,
@@ -641,7 +630,7 @@ async def retry_run(
         )
     except service.RunConflictError:
         # Another request started a run of the thread between the check above and the write.
-        raise run_already_active(RUN_ALREADY_ACTIVE) from None
+        raise run_already_active(messages.RUN_ALREADY_ACTIVE) from None
     await db.commit()
     await _start_job(request, retry.id)
     await db.refresh(retry)
@@ -662,7 +651,7 @@ async def cancel_run(
     already written stay. A finished run answers 409."""
     row = await service.get_run_row(db, run_id, UUID(str(user.id)))
     if row.status in FINISHED_RUN_STATUSES:
-        msg = f"The run already {row.status}."
+        msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)
         raise invalid_state(msg)
     row.status = RunStatus.CANCELLED
     row.finished_at = utcnow()
