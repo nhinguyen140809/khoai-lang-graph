@@ -44,10 +44,12 @@ def new_breaks(rule: Rule) -> dict[str, int]:
 
 
 def fixed_breaks(rule: Rule) -> dict[str, int]:
-    """The entries of the baseline that are now smaller than written, with their size now."""
+    """The entries of the baseline that are now smaller than written, with what to write: their
+    size now, or 0 for one to remove, since a size that every place may have needs no entry."""
     found = rule.find()
+    sizes = {place: found.get(place, 0) for place in rule.baseline}
     return {
-        place: found.get(place, 0)
-        for place, size in rule.baseline.items()
-        if found.get(place, 0) < size
+        place: size if size > rule.allowed else 0
+        for place, size in sizes.items()
+        if size < rule.baseline[place] or size <= rule.allowed
     }

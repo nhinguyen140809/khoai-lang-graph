@@ -59,5 +59,6 @@ def test_new_code_keeps_the_rule(rule: Rule) -> None:
 def test_the_baseline_only_shrinks(rule: Rule) -> None:
     fixed = fixed_breaks(rule)
     assert not fixed, (
-        f"lower or remove these entries of {rule.baseline_name}: {sorted(fixed.items())}"
+        f"lower these entries of {rule.baseline_name}, or remove the ones at 0: "
+        f"{sorted(fixed.items())}"
     )
