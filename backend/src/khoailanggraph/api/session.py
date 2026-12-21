@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.features.me import SESSION_COOKIE, user_by_session_token
 from khoailanggraph.platform.app_state import has_started, session_factory_of, settings_of
+from khoailanggraph.platform.http.request_state import set_signed_in
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -20,8 +21,8 @@ if TYPE_CHECKING:
 async def session_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
-    """Put the user of a live session cookie on `request.state`, or None."""
-    request.state.user = None
+    """Keep the user of a live session cookie with the request, or no user."""
+    set_signed_in(request, None)
     token = request.cookies.get(SESSION_COOKIE)
     settings = settings_of(request.app).auth
     if token is not None and has_started(request.app):
@@ -32,7 +33,7 @@ async def session_middleware(
                 touch_interval=settings.session_last_seen_interval,
             )
             if resolved is not None:
-                request.state.user, live = resolved
-                request.state.session_id = live.id
+                user, live = resolved
+                set_signed_in(request, user, live.id)
                 await session.commit()
     return await call_next(request)

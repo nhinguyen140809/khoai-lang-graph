@@ -16,6 +16,7 @@ from khoailanggraph.features.me.dependencies import (
 )
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.pages import Page
+from khoailanggraph.platform.http.request_state import session_id_of
 
 router = APIRouter()
 
@@ -29,7 +30,7 @@ async def change_password(
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Change the password; the session of the request stays and every other one is revoked."""
-    current = account.current_session_id(getattr(request.state, "session_id", None))
+    current = session_id_of(request)
     await sign_in.change_password(user, current, body)
     return Response(status_code=204)
 
@@ -39,7 +40,7 @@ async def list_sessions(
     request: Request, user: CurrentUser, db: deps.DbSession
 ) -> Page[schemas.SessionView]:
     """The sessions of the user that are not revoked and not expired."""
-    current = account.current_session_id(getattr(request.state, "session_id", None))
+    current = session_id_of(request)
     return Page(items=await account.list_sessions(db, user, current), next_cursor=None)
 
 
@@ -54,7 +55,7 @@ async def revoke_session(
     """Revoke one session; revoking the current one signs the user out."""
     await account.revoke_session(db, user, session_id)
     response = Response(status_code=204)
-    if session_id == getattr(request.state, "session_id", None):
+    if session_id == session_id_of(request):
         response.delete_cookie(key=SESSION_COOKIE, path="/")
     return response
 

@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from khoailanggraph.platform.http.request_state import set_request_id
 from khoailanggraph.platform.ids import new_id
 
 if TYPE_CHECKING:
@@ -20,12 +21,6 @@ REQUEST_ID_HEADER = "X-Request-ID"
 _ACCEPTED_ID = re.compile(r"[A-Za-z0-9._-]{1,128}")
 
 
-def request_id_of(request: Request) -> str | None:
-    """The id given to the request by the middleware; None before it ran."""
-    value = getattr(request.state, "request_id", None)
-    return value if isinstance(value, str) else None
-
-
 async def request_context_middleware(
     request: Request, call_next: Callable[[Request], Awaitable[Response]]
 ) -> Response:
@@ -33,7 +28,7 @@ async def request_context_middleware(
     send it back in the response."""
     given = request.headers.get(REQUEST_ID_HEADER, "")
     request_id = given if _ACCEPTED_ID.fullmatch(given) else new_id().hex
-    request.state.request_id = request_id
+    set_request_id(request, request_id)
     with structlog.contextvars.bound_contextvars(request_id=request_id):
         response = await call_next(request)
     response.headers[REQUEST_ID_HEADER] = request_id
