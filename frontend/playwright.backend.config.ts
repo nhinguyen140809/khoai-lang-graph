@@ -51,9 +51,10 @@ export default defineConfig({
       env: {
         DATABASE_URL: `sqlite:///${databaseFile}`,
         CSRF_ALLOWED_ORIGINS: JSON.stringify([frontendUrl]),
-        // All the specs act as one user, and the pages they open read many lists a minute: the
-        // limit has its own tests in the backend.
-        REQUESTS_PER_MINUTE: '100000',
+        // All the specs act as one user, who reads many lists and starts many runs a minute. The
+        // limits have their own tests.
+        RATE_LIMIT_MAX_REQUESTS: '100000',
+        RATE_LIMIT_MAX_RUN_REQUESTS: '100000',
       },
     },
     {

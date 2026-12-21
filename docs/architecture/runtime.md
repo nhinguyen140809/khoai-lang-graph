@@ -186,7 +186,7 @@ These are known and deliberate, not defects to discover:
 
 - **A cycle is looked for inside one link type.** `derived_from`, `depends_on` and `supersedes` are each checked on their own, so a loop that mixes two of them passes. A mixed loop cannot be walked by the views, which follow one link type at a time, so it harms nothing today.
 - **A retry puts the documents back, not the conversation.** `bring_back` restores artifacts and items and drops the links a replayed step wrote. Messages, directives, interrupts and the usage already spent stay as they were: the cost of a step is never refunded.
-- **The rate limit lives in the process.** The windows of `api/rate_limit.py` are held in memory, so a deployment with several API workers multiplies the configured limit by the number of workers. One process is the deployment this document assumes.
+- **By default the rate limit lives in the process.** Each API process counts in its own memory, so several of them multiply the configured limit by their number. With `RATE_LIMIT_STORE=database`, which the Compose stack sets, they count together.
 
 ## 9. Review checklist
 

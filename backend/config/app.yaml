@@ -24,10 +24,16 @@ auth:
 
 # Over a limit, the API answers 429 rate_limited.
 rate_limits:
+  # What each of the limits below counts over.
+  period: 1m  # RATE_LIMIT_PERIOD
   # Of one user.
-  requests_per_minute: 1200  # REQUESTS_PER_MINUTE
+  max_requests: 1200  # RATE_LIMIT_MAX_REQUESTS
+  # Of one user: a message, an answer to a review or a retry, which make a model work.
+  max_run_requests: 20  # RATE_LIMIT_MAX_RUN_REQUESTS
   # Login and registration, from one IP address.
-  auth_attempts_per_minute: 20  # AUTH_ATTEMPTS_PER_MINUTE
+  max_auth_attempts: 20  # RATE_LIMIT_MAX_AUTH_ATTEMPTS
+  # Login to one account, from all addresses together.
+  max_login_attempts: 10  # RATE_LIMIT_MAX_LOGIN_ATTEMPTS
 
 # The limits of one call to a model.
 llm:

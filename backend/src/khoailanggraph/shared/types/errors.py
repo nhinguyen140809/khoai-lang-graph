@@ -122,7 +122,16 @@ class AppError(Exception):
         return ERRORS[self.code]
 
 
-# The words of the errors that the helpers below give without being told.
+class RateLimitedError(AppError):
+    """`rate_limited`, with the whole seconds after which the request may be sent again."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__(ErrorCode.RATE_LIMITED, TRY_AGAIN_SOON)
+        self.retry_after = retry_after
+
+
+# The words of the errors that are raised without being told them.
+TRY_AGAIN_SOON = "Too many requests; try again soon."
 FIELDS_INVALID = "The request has fields that are not valid."
 SIGN_IN = "Sign in to continue."
 NEW_IDEMPOTENCY_KEY = "Use a new key for this request."

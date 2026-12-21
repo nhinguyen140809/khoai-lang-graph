@@ -12,7 +12,7 @@ from khoailanggraph.features.me.dependencies import (
     Cookie,  # noqa: TC001 - FastAPI reads the annotation at run time
     SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http import deps, rate_limit
 
 router = APIRouter()
 
@@ -30,6 +30,7 @@ async def register(
 
 @router.post("/auth/login", status_code=204)
 async def login(
+    request: Request,
     response: Response,
     body: schemas.LoginBody,
     sign_in: SignIn,
@@ -37,6 +38,7 @@ async def login(
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> None:
     """204 with the session cookie; nothing else to read (§5)."""
+    await rate_limit.count_login(request, body.email)
     cookie.set_on(response, await sign_in.sign_in(body.email, body.password))
 
 

@@ -135,7 +135,7 @@ Take the first line that fits:
 
 - What stays a constant: a value fixed by a protocol or another service (an HTTP status, the name of a header), a name that several places share (a header, a key), a message, and a number that is right only together with the algorithm around it.
 - In doubt, start with a constant. Move it to `config/app.yaml` when there is a reason to change it alone; a setting that nobody changes is one more thing to read and to test.
-- A duration has its unit in the value (`500ms`, `30s`, `15m`, `30d`) and so has a size (`200KB`, `10MB`), so their names have none; the fields have the types `Duration` and `Size`, and code passes a `timedelta` or a number of bytes. Only a plain number that a library or the wire format wants is named `*_seconds` or `*_ms`. Any other unit ends the name (`max_page_chars`, `requests_per_minute`, `monthly_budget_usd`).
+- A duration has its unit in the value (`500ms`, `30s`, `15m`, `30d`) and so has a size (`200KB`, `10MB`), so their names have none; the fields have the types `Duration` and `Size`, and code passes a `timedelta` or a number of bytes. Only a plain number that a library or the wire format wants is named `*_seconds` or `*_ms`. Any other unit ends the name (`max_page_chars`, `monthly_budget_usd`).
 - A value has one place. A test, a document or another file refers to it and does not repeat the number.
 - A key is short and reads together with its group (`research.retry.max_attempts`): it does not repeat the group. A group holds at least two keys.
 
