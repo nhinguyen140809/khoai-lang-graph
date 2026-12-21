@@ -145,9 +145,9 @@ Thiết kế chi tiết ở [evaluation loop](06-evaluation-loop.md) mục 6.
 
 | PR | Nội dung | Xong khi |
 |---|---|---|
-| 2.1 runner của eval | `research/evals/`: mỗi run là một process mở ứng dụng trên SQLite riêng và gọi API, trả lời review theo case, ghi kết quả và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật. Đã làm; mới chạy với `--fake-models` |
+| 2.1 runner của eval | `research/evals/`: mỗi run là một process mở ứng dụng trên SQLite riêng và gọi API, trả lời review theo case, ghi kết quả và trace JSONL | `smoke` chạy được với `--fake-models` và với model thật. Đã làm |
 | 2.2 task và grader | 2 case `smoke`, 6 case `dev`, 4 case `rework`; grader code (mục 6 của [evaluation loop](06-evaluation-loop.md) ghi phần chưa có); bảng kết quả markdown và lệnh `compare` | Bảng có trung bình và độ lệch chuẩn qua 3 trial. Đã làm |
-| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/evals/experiments/<ngày>-baseline/`. Chưa chạy; config đã có |
+| 2.3 baseline | Chạy và lưu baseline với model đã chốt (D-E3) | Baseline lưu trong `research/evals/experiments/<ngày>-baseline/`. Đã chạy ngày 2026-12-21: 10 case, mỗi case 3 lần |
 
 ## 6. Giai đoạn 3: model gateway
 

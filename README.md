@@ -80,7 +80,7 @@ Planned, not built yet:
 - [ ] More model providers, and model overrides through environment variables
 - [ ] Production deployment
 - [ ] Task runner, git hooks, releases and automated dependency updates
-- [ ] Baseline with the real model, and the comparison of methods for the research track (`research/`)
+- [ ] Comparison of methods for the research track (`research/`)
 
 ## Architecture
 

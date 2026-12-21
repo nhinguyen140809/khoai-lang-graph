@@ -91,7 +91,7 @@ Hai loại thay đổi không cần qua quy trình này: sửa lỗi hạ tầng
 
 ## 6. Bản đầu tiên tối thiểu
 
-Mục tiêu là có baseline nhanh, không phải làm đủ `experiments.md` ngay. Bản này đã làm ở `research/evals/`; cách dùng và cách thêm case ở [README của harness](../../../research/evals/README.md). Baseline với model thật chưa chạy.
+Mục tiêu là có baseline nhanh, không phải làm đủ `experiments.md` ngay. Bản này đã làm ở `research/evals/`; cách dùng và cách thêm case ở [README của harness](../../../research/evals/README.md). Baseline với model thật đã chạy ngày 2026-12-21; điểm số và bản review nằm ở [thư mục của experiment](../../../research/evals/experiments/2026-12-21-baseline/summary.md).
 
 | Phần | Bản tối thiểu |
 |---|---|
