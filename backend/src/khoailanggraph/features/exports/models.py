@@ -8,8 +8,9 @@ from datetime import datetime  # noqa: TC003 - the mapped columns read it at run
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.domain.statuses import ExportStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 
 
 class ExportRow(Base):  # noqa: D101 - older than the rule
@@ -22,7 +23,9 @@ class ExportRow(Base):  # noqa: D101 - older than the rule
     requested_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     template: Mapped[str] = mapped_column(String, nullable=False)
     format: Mapped[str] = mapped_column(String, nullable=False)
-    status: Mapped[str] = mapped_column(String, default="pending", nullable=False)
+    status: Mapped[ExportStatus] = mapped_column(
+        StrEnumType(ExportStatus), default=ExportStatus.PENDING, nullable=False
+    )
     included_artifacts_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     file_name: Mapped[str] = mapped_column(String, nullable=False)
     size_bytes: Mapped[int | None] = mapped_column(Integer, nullable=True)

@@ -12,13 +12,20 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.agents import workflows
-from khoailanggraph.api.errors import ApiError
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ThreadStatus
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.service import get_project_row, has_unfinished_thread_run
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads import schemas
+from khoailanggraph.features.threads.messages import THREAD_NOT_FOUND, THREAD_RUN_UNFINISHED
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import (
+    FieldProblem,
+    fields_invalid,
+    invalid_state,
+    not_found,
+)
 
 
 async def latest_run_status(session: AsyncSession, thread_id: UUID) -> str | None:
@@ -42,7 +49,7 @@ async def active_run_of_thread(session: AsyncSession, thread_id: UUID) -> str | 
         .where(
             RunRow.thread_id == thread_id,
             RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
-            RunRow.status.in_(("queued", "running", "interrupted")),
+            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
         )
         .limit(1)
     )
@@ -72,10 +79,10 @@ async def get_thread_row(session: AsyncSession, thread_id: UUID, owner_id: UUID)
     """The thread row of this owner; a thread of another user answers like a missing one."""
     row = await session.get(ThreadRow, thread_id)
     if row is None or row.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The thread does not exist.")
+        raise not_found(THREAD_NOT_FOUND)
     project = await session.get(ProjectRow, row.project_id)
     if project is None or project.deleted_at is not None or project.owner_id != owner_id:
-        raise ApiError(404, "not_found", "Not found", "The thread does not exist.")
+        raise not_found(THREAD_NOT_FOUND)
     return row
 
 
@@ -164,23 +171,17 @@ async def update_thread(
     """Change the title or the status of a thread. The title is a text with more than
     whitespace and cannot be set back to null."""
     given = body.model_fields_set
-    problems: list[dict[str, str]] = []
+    problems: list[FieldProblem] = []
     if "title" in given and (body.title is None or not body.title.strip()):  # noqa: PLR2004 - older than the rule
         problems.append({"field": "title", "message": "Enter a title."})
     if "status" in given and body.status is None:  # noqa: PLR2004 - older than the rule
         problems.append({"field": "status", "message": "Choose active or archived."})
     if problems:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "The body has fields that are not valid.",
-            errors=problems,
-        )
+        raise fields_invalid(problems)
     if "title" in given and body.title is not None:  # noqa: PLR2004 - older than the rule
         row.title = body.title.strip()
     if "status" in given and body.status is not None:  # noqa: PLR2004 - older than the rule
-        row.status = body.status
+        row.status = ThreadStatus(body.status)
     row.updated_at = utcnow()
     await session.flush()
     return row
@@ -189,11 +190,6 @@ async def update_thread(
 async def delete_thread(session: AsyncSession, row: ThreadRow) -> None:
     """Soft delete a thread; one with an unfinished run is refused: the run is stopped first."""
     if await has_unfinished_thread_run(session, row.id):
-        raise ApiError(
-            409,
-            "invalid_state",
-            "Invalid state",
-            "A run of the thread is not finished; stop it first.",
-        )
+        raise invalid_state(THREAD_RUN_UNFINISHED)
     row.deleted_at = utcnow()
     await session.flush()

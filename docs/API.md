@@ -112,7 +112,7 @@ Errors use the Problem Details format (RFC 9457) with media type `application/pr
 }
 ```
 
-`code` is the stable value clients branch on. `errors` lists field problems for validation failures as `{ "field": "...", "message": "..." }`.
+`code` is the stable value clients branch on. `errors` lists field problems for validation failures as `{ "field": "...", "message": "..." }`. `type` is the URI of the kind of error: the configured base URI followed by the code, for example `https://docs.example/problems/version_conflict`, or `about:blank` when the server has no base URI configured; clients identify an error by `code` either way and do not fetch the URI.
 
 | Status | `code` | When |
 |---|---|---|
@@ -120,10 +120,11 @@ Errors use the Problem Details format (RFC 9457) with media type `application/pr
 | 401 | `unauthenticated` | No valid session |
 | 403 | `forbidden` | The CSRF check failed, or the role does not allow the action |
 | 404 | `not_found` | The resource does not exist or belongs to someone else |
+| 409 | `conflict` | The resource exists already, for example a link of the same type between the same items |
 | 409 | `run_already_active` | A retry was requested while the project has an unfinished run |
 | 409 | `version_conflict` | The update was based on an old version |
 | 409 | `invalid_state` | The action does not apply to the current status, for example resume on a run that is not interrupted |
-| 409 | `idempotency_conflict` | The idempotency key was used before with a different body |
+| 422 | `idempotency_conflict` | The idempotency key was used before for another method, path or body |
 | 422 | `validation_failed` | A field fails validation |
 | 422 | `unsupported_format` | Uploaded document format is not one the server parses |
 | 422 | `too_large` | Uploaded document exceeds the size limit |
@@ -144,7 +145,9 @@ has answered.
 | `cost_limit_exceeded` | The next LLM call would exceed the cost limit of the run |
 | `budget_exceeded` | The next LLM call would exceed the monthly budget of the user |
 | `timeout` | A node or a tool took longer than its time limit |
+| `item_conflict` | Item updates kept conflicting with another run |
 | `server_restarted` | The API process stopped while the run was in a step |
+| `assistant_failed` | A turn of the assistant failed |
 
 ### Concurrent edits
 
@@ -152,7 +155,7 @@ An artifact and an item each carry `version`. A restore or a deletion sends the 
 
 ### Idempotency
 
-`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe. A key sent again with another method, path or body answers `422 validation_failed` at `Idempotency-Key`; the body is compared as JSON, so spacing and the order of keys do not count.
+`POST` requests that start work, and the request that creates a project, accept an `Idempotency-Key` header: send message, resume, retry, create export, create project. Repeating a request with the same key within 24 hours returns the first response without doing the work again. This makes a retry after a network failure safe. A key sent again with another method, path or body answers `422 idempotency_conflict` at `Idempotency-Key`; the body is compared as JSON, so spacing and the order of keys do not count.
 
 ### Rate limits and budgets
 

@@ -23,7 +23,7 @@ from khoailanggraph.agents.requirements_engineering.ports import (
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
 from khoailanggraph.domain import links as link_rules
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, Violation
+from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.keys import (
     KEY_PREFIXES,
     backlog_key,
@@ -100,7 +100,7 @@ class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
             msg = f"unknown artifact kind {kind}"
             raise ValueError(msg)
         if spec["per_project"] == "one" and self.read_artifact(project_id, kind) is not None:
-            self._raise([Violation("one artifact", f"the project already has a {kind}")])
+            self._raise([Violation(RuleName.ONE_ARTIFACT, f"the project already has a {kind}")])
         self._raise(domain_rules.validate_content(kind, content, value_lists=VALUE_LISTS))
         artifact = {
             "artifact_id": f"artifact-{len(self.artifacts) + 1:04d}",
@@ -409,7 +409,11 @@ class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
             links_as_rows.append((source_id, target_id, link_type))
             if link_rules.has_cycle(links_as_rows, link_type):
                 self._raise(
-                    [Violation("no cycle", f"{link_type} would loop back to {source['key']}")]
+                    [
+                        Violation(
+                            RuleName.NO_CYCLE, f"{link_type} would loop back to {source['key']}"
+                        )
+                    ]
                 )
         if any(
             row["source_id"] == source_id
@@ -417,7 +421,9 @@ class InMemoryArtifactSink:  # noqa: PLR0904 - older than the rule
             and row["link_type"] == link_type
             for row in self.links
         ):
-            self._raise([Violation("no duplicate", f"{link_type} already links these items")])
+            self._raise(
+                [Violation(RuleName.NO_DUPLICATE, f"{link_type} already links these items")]
+            )
         self.links.append(
             {
                 "source_id": source_id,

@@ -120,6 +120,10 @@ class Settings(BaseSettings):
     # tooling. None (the default) serves them outside `production` only;
     # API_DOCS_ENABLED=true|false sets the rule explicitly.
     api_docs_enabled: bool | None = None
+    # The start of the `type` URI of an error answer: the type of an error is this value followed
+    # by its code. Unset, every error answer has the type `about:blank` and is told apart by its
+    # `code` only.
+    problem_type_base_url: str | None = None
 
 
 @lru_cache

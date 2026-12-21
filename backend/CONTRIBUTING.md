@@ -93,6 +93,7 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 - **Type hints everywhere:** public functions are fully typed.
 - **A named type for every known shape.** No `Any` (mypy `disallow_any_explicit`, Ruff `ANN401`), and no `cast` or `type: ignore` where a check can narrow the type instead; a test counts the three for each module and the counts only go down.
 - **A value of a closed set is never bare `str`.** A status, kind, role, type, stage, format or code is a `StrEnum` when the code owns the set, a `Literal` for a small set in one signature, and a `NewType` over `str` when the workflow definition owns the set (kinds, roles, link types). Compare against the enum member or the constant, never a string written in place (Ruff `PLR2004` with no allowed literal types). A test fails on a field or parameter with such a name typed `str`.
+- **The statuses of records are enums of `khoailanggraph.domain.statuses`.** A column holds one through `StrEnumType` of `platform/db.py`: the database stores the text and has no `CHECK`; writing a value outside the enum raises before the row is stored. A service turns checked input into the member (`ProjectStatus(body.status)`) at its edge. A branch over several members of an enum is a `match` that ends with `assert_never`; a list that must name every member has a test against the enum.
 - **An id has its own type** (`RunId = NewType("RunId", str)`) in the signatures of services and the domain, so two ids cannot be swapped.
 - **Pydantic models at boundaries:** API schemas, config, tool inputs, LLM structured output. Plain dataclasses and TypedDicts inside.
 - **Async by default for I/O:** routes, database, LLM calls. Never call blocking I/O in async code.
@@ -150,9 +151,11 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 
 ## Errors
 
-- Raise domain exceptions (`khoailanggraph.domain.errors`) and map them to responses in one place (exception handlers), not in every route.
-- HTTP errors use Problem Details (RFC 9457) with a stable `code`, listed in [API.md](../docs/API.md#errors).
-- Not in place yet: one registry of error codes (`ErrorCode`, `ErrorSpec`) in `shared/errors` covers HTTP, run, step, tool and LLM errors ([design](../docs/architecture/agent-harness/18-error-codes.md)). Code never writes an error code as a string literal outside the registry. A new code is added to the registry and to the docs in the same pull request.
+- Every error code is defined once, in `khoailanggraph.shared.types.errors`: `ErrorCode` lists the codes, `ERRORS` gives each one its layers, HTTP status and title ([design](../docs/architecture/agent-harness/18-error-codes.md)). Code never writes an error code as a string literal; a test checks the registry against the tables of [API.md](../docs/API.md#errors) and the runtime doc, so a new code goes into the registry and the docs in the same pull request.
+- Raise an `AppError` by its code: use the helper named after the code (`not_found(...)`, `field_invalid(field=..., message=...)`, `invalid_state(...)`), or `AppError(ErrorCode.X, detail)` for a code raised in one place only. Add a helper when a code is raised in a second place.
+- The words of an error (`detail`, the message of a field problem) are constants in the `messages.py` of the feature, or of `api/`; a text built at run time goes into `msg` first. Services and routers raise errors, never build responses: `api/errors.py` turns every error into Problem Details (RFC 9457), with `type` built from `PROBLEM_TYPE_BASE_URL` and the code.
+- Domain exceptions (`khoailanggraph.domain.errors`) are `AppError`s with their own codes; a broken integrity rule names its `RuleName`.
+- Not in place yet: tool and LLM error codes, `retryable`, and a message table with translations.
 - Messages shown to users come from the message table, not from code.
 - Do not catch `Exception` broadly; catch what you can handle and let the rest reach the step guard.
 

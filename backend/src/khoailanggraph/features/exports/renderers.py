@@ -14,13 +14,14 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.shared.types.media_types import MediaType
 
 # The formats that can be generated; the definition may list more (pdf, docx), which are refused.
 SUPPORTED_FORMATS = ("markdown", "csv", "json")
 MEDIA_TYPES = {
-    "markdown": "text/markdown; charset=utf-8",
-    "csv": "text/csv; charset=utf-8",
-    "json": "application/json",
+    "markdown": MediaType.MARKDOWN,
+    "csv": MediaType.CSV,
+    "json": MediaType.JSON,
 }
 EXTENSIONS = {"markdown": "md", "csv": "csv", "json": "json"}
 

@@ -8,8 +8,9 @@ from datetime import datetime  # noqa: TC003 - the mapped columns read it at run
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.domain.statuses import ProjectStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 
 
 class ProjectRow(Base):  # noqa: D101 - older than the rule
@@ -21,7 +22,9 @@ class ProjectRow(Base):  # noqa: D101 - older than the rule
     )
     name: Mapped[str | None] = mapped_column(String, nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
-    status: Mapped[str] = mapped_column(String, default="active", nullable=False)
+    status: Mapped[ProjectStatus] = mapped_column(
+        StrEnumType(ProjectStatus), default=ProjectStatus.ACTIVE, nullable=False
+    )
     output_language: Mapped[str] = mapped_column(String, default="en", nullable=False)
     run_config_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     model_overrides_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)

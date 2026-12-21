@@ -22,18 +22,31 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.agents import workflows
-from khoailanggraph.api.errors import ApiError
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects import schemas
+from khoailanggraph.features.projects.messages import PROJECT_NOT_FOUND, PROJECT_RUN_UNFINISHED
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import (
+    FieldProblem,
+    fields_invalid,
+    invalid_state,
+    not_found,
+)
 
-UNFINISHED_STATUSES = ("queued", "running", "interrupted")
 # The status a project shows, from the one that needs the user most to the one that needs least.
-ROLLUP_ORDER = ("interrupted", "failed", "running", "queued", "cancelled", "succeeded")
+ROLLUP_ORDER = (
+    RunStatus.INTERRUPTED,
+    RunStatus.FAILED,
+    RunStatus.RUNNING,
+    RunStatus.QUEUED,
+    RunStatus.CANCELLED,
+    RunStatus.SUCCEEDED,
+)
 
 
 async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUID) -> ProjectRow:
@@ -44,7 +57,7 @@ async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUI
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != owner_id:
-        raise ApiError(404, "not_found", "Not found", "The project does not exist.")
+        raise not_found(PROJECT_NOT_FOUND)
     return row
 
 
@@ -56,7 +69,7 @@ async def own_project_row(session: AsyncSession, project_id: UUID, user: UserRow
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != user.id:
-        raise ApiError(404, "not_found", "Not found", "The project does not exist.")
+        raise not_found(PROJECT_NOT_FOUND)
     return row
 
 
@@ -78,12 +91,12 @@ async def _unfinished_counts(session: AsyncSession, project_id: UUID) -> dict[st
         select(RunRow.status, func.count())
         .where(
             RunRow.project_id == project_id,
-            RunRow.status.in_(UNFINISHED_STATUSES),
+            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
         )
         .group_by(RunRow.status)
     )
     rows = {status: int(count) for status, count in (await session.execute(statement)).all()}
-    return {status: rows.get(status, 0) for status in UNFINISHED_STATUSES}
+    return {status: rows.get(status, 0) for status in UNFINISHED_RUN_STATUSES}
 
 
 async def rollup_run_status(session: AsyncSession, project_id: UUID) -> schemas.RunStatus | None:
@@ -140,9 +153,9 @@ async def project_view(
         },
         item_counts=item_counts,
         unfinished_run_counts=schemas.UnfinishedRunCounts(
-            queued=unfinished.get("queued", 0),
-            running=unfinished.get("running", 0),
-            interrupted=unfinished.get("interrupted", 0),
+            queued=unfinished.get(RunStatus.QUEUED, 0),
+            running=unfinished.get(RunStatus.RUNNING, 0),
+            interrupted=unfinished.get(RunStatus.INTERRUPTED, 0),
         ),
         rollup_run_status=await rollup_run_status(session, row.id),
         last_activity_at=row.last_activity_at,
@@ -156,7 +169,7 @@ class ProjectFilters:
     """What a project list keeps: a status, some rollup run statuses (`none` matches a project
     without a run) and the projects with activity after a time."""
 
-    status: str = "active"
+    status: ProjectStatus = ProjectStatus.ACTIVE
     rollup_run_statuses: list[str] | None = None
     last_activity_after: datetime | None = None
 
@@ -227,25 +240,19 @@ async def create_project(
     return row
 
 
-def _problems(*groups: list[dict[str, str]]) -> None:
+def _problems(*groups: list[FieldProblem]) -> None:
     """Answer `422 validation_failed` for the problems of a body, when there are any."""
     problems = [problem for group in groups for problem in group]
     if problems:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "The body has fields that are not valid.",
-            errors=problems,
-        )
+        raise fields_invalid(problems)
 
 
-def patch_problems(body: schemas.ProjectPatch) -> list[dict[str, str]]:
+def patch_problems(body: schemas.ProjectPatch) -> list[FieldProblem]:
     """The problems of a PATCH body: the name is a text with more than whitespace, the settings
     follow the rules of run settings, and each model override is a model of the catalog that
     serves its role."""
     given = body.model_fields_set
-    problems: list[dict[str, str]] = []
+    problems: list[FieldProblem] = []
     if "name" in given and (body.name is None or not body.name.strip()):  # noqa: PLR2004 - older than the rule
         problems.append({"field": "name", "message": "Enter a name."})
     if "status" in given and body.status is None:  # noqa: PLR2004 - older than the rule
@@ -276,7 +283,7 @@ async def update_project(
     if "description" in given:  # noqa: PLR2004 - older than the rule
         row.description = body.description
     if "status" in given and body.status is not None:  # noqa: PLR2004 - older than the rule
-        row.status = body.status
+        row.status = ProjectStatus(body.status)
     if "run_config" in given and body.run_config is not None:  # noqa: PLR2004 - older than the rule
         row.run_config_json = body.run_config.model_dump_json().encode("utf-8")
     if "model_overrides" in given and body.model_overrides is not None:  # noqa: PLR2004 - older than the rule
@@ -291,7 +298,7 @@ async def has_unfinished_run(session: AsyncSession, project_id: UUID) -> bool:
     return bool(
         await session.scalar(
             select(func.count()).where(
-                RunRow.project_id == project_id, RunRow.status.in_(UNFINISHED_STATUSES)
+                RunRow.project_id == project_id, RunRow.status.in_(UNFINISHED_RUN_STATUSES)
             )
         )
     )
@@ -301,12 +308,7 @@ async def delete_project(session: AsyncSession, row: ProjectRow) -> None:
     """Soft delete: the project is left out of lists and its endpoints answer 404. A project
     with an unfinished run is refused: the run is stopped first."""
     if await has_unfinished_run(session, row.id):
-        raise ApiError(
-            409,
-            "invalid_state",
-            "Invalid state",
-            "A run of the project is not finished; stop it first.",
-        )
+        raise invalid_state(PROJECT_RUN_UNFINISHED)
     row.deleted_at = utcnow()
     await session.flush()
 
@@ -316,7 +318,7 @@ async def has_unfinished_thread_run(session: AsyncSession, thread_id: UUID) -> b
     return bool(
         await session.scalar(
             select(func.count()).where(
-                RunRow.thread_id == thread_id, RunRow.status.in_(UNFINISHED_STATUSES)
+                RunRow.thread_id == thread_id, RunRow.status.in_(UNFINISHED_RUN_STATUSES)
             )
         )
     )

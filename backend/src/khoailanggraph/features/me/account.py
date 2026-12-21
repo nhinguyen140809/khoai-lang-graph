@@ -9,9 +9,14 @@ from uuid import UUID
 from sqlalchemy import delete, select, update
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.features.me import account_schemas as schemas
 from khoailanggraph.features.me import hashing
+from khoailanggraph.features.me.messages import (
+    MONTH_INVALID,
+    PASSWORD_UNCHANGED,
+    PASSWORD_WRONG,
+    SESSION_NOT_FOUND,
+)
 from khoailanggraph.features.me.models import ModelSettingsRow, SessionRow, UserRow
 from khoailanggraph.features.projects.validation import model_problems
 from khoailanggraph.features.runs import usage as run_usage
@@ -19,6 +24,13 @@ from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.llm.usage import Usage, add_usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.types.errors import (
+    FieldProblem,
+    field_invalid,
+    fields_invalid,
+    invalid_request,
+    not_found,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,16 +38,6 @@ if TYPE_CHECKING:
 MIN_PASSWORD_LENGTH = 8
 GROUPS = ("day", "project", "agent_role", "model")
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
-
-
-def _invalid(field: str, message: str) -> ApiError:
-    return ApiError(
-        422,
-        "validation_failed",
-        "Validation failed",
-        "The body has fields that are not valid.",
-        errors=[{"field": field, "message": message}],
-    )
 
 
 async def change_password(
@@ -47,11 +49,12 @@ async def change_password(
     """Change the password and revoke every other session of the user."""
     stored = user.password_hash or ""
     if not stored or not hashing.verify_password(body.current_password, stored):
-        raise _invalid("current_password", "The password is wrong.")  # noqa: EM101 - older than the rule
+        raise field_invalid(field="current_password", message=PASSWORD_WRONG)
     if len(body.new_password) < MIN_PASSWORD_LENGTH:
-        raise _invalid("new_password", f"Use at least {MIN_PASSWORD_LENGTH} characters.")  # noqa: EM101 - older than the rule
+        msg = f"Use at least {MIN_PASSWORD_LENGTH} characters."
+        raise field_invalid(field="new_password", message=msg)
     if body.new_password == body.current_password:
-        raise _invalid("new_password", "Use a password that differs from the current one.")  # noqa: EM101 - older than the rule
+        raise field_invalid(field="new_password", message=PASSWORD_UNCHANGED)
     user.password_hash = hashing.hash_password(body.new_password)
     user.updated_at = utcnow()
     statement = update(SessionRow).where(
@@ -102,7 +105,7 @@ async def revoke_session(session: AsyncSession, user: UserRow, session_id: UUID)
         or row.revoked_at is not None
         or row.expires_at <= utcnow().replace(tzinfo=None)
     ):
-        raise ApiError(404, "not_found", "Not found", "The session does not exist.")
+        raise not_found(SESSION_NOT_FOUND)
     row.revoked_at = utcnow()
 
 
@@ -128,7 +131,7 @@ async def replace_model_settings(
     """Replace the model of each role the user chose; every role is a role of the workflow, given
     once, with a model of the catalog that may serve it."""
     roles = set(wf.agent_roles())
-    problems: list[dict[str, str]] = []
+    problems: list[FieldProblem] = []
     seen: set[str] = set()
     for index, item in enumerate(body.items):
         prefix = f"items.{index}"
@@ -143,13 +146,7 @@ async def replace_model_settings(
         if item.temperature is not None and not 0 <= item.temperature <= 1:
             problems.append({"field": f"{prefix}.temperature", "message": "From 0 to 1."})
     if problems:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            "The body has fields that are not valid.",
-            errors=problems,
-        )
+        raise fields_invalid(problems)
     await session.execute(delete(ModelSettingsRow).where(ModelSettingsRow.user_id == user.id))
     for item in body.items:
         session.add(
@@ -173,11 +170,10 @@ async def usage_of_month(
 ) -> schemas.UsageView:
     """The tokens and the cost of the user in a month: the total and, when asked, the groups."""
     if month is not None and not MONTH_PATTERN.match(month):
-        raise ApiError(400, "invalid_request", "Invalid request", "The month is not YYYY-MM.")
+        raise invalid_request(MONTH_INVALID)
     if group_by is not None and group_by not in GROUPS:
-        raise ApiError(
-            400, "invalid_request", "Invalid request", f"group_by is one of {', '.join(GROUPS)}."
-        )
+        msg = f"group_by is one of {', '.join(GROUPS)}."
+        raise invalid_request(msg)
     start, end = run_usage.month_bounds(month)
     rows = (
         await session.execute(

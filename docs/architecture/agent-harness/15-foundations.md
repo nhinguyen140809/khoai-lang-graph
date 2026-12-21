@@ -164,6 +164,12 @@ Thêm vào `test_layout.py` (một chỗ cho mọi luật về cấu trúc mà c
 
 ### 4.4 Kiểu có tên: hiện trạng và các bước tiếp
 
+Đã làm (2026-12-17):
+
+- Trạng thái của các bản ghi là `StrEnum` trong `domain/statuses.py`: user, project, thread, run, step, interrupt, review, export, tác giả và delivery của message. Cột dùng `StrEnumType` của `platform/db.py`: DB vẫn lưu text và không có `CHECK`; giá trị ngoài enum bị từ chối khi ghi (`ValueError`), và service chuyển input đã kiểm thành member của enum.
+- Mã lỗi của run là `ErrorCode` của registry (`18-error-codes.md`); mã lạ do một node trả về được tính là `node_failed`.
+- Rẽ nhiều nhánh theo một enum dùng `match` kèm `assert_never` ở nhánh cuối, để thêm member mới thì mypy chỉ ra nhánh còn thiếu. Code hiện chỉ có so sánh một nhánh, nên chưa có chỗ nào dùng. Danh sách phải phủ mọi member (ví dụ thứ tự rollup của project) có test so với enum.
+
 Các bước tiếp theo được làm cùng giai đoạn của [migration plan](08-migration-plan.md) thay đổi đúng phần code đó:
 
 | Bước | Nội dung | Làm cùng |
@@ -171,12 +177,13 @@ Các bước tiếp theo được làm cùng giai đoạn của [migration plan]
 | Tập do definition sở hữu | `ItemKind`, `RoleName`, `LinkType`, `NodeName` là `NewType` trên `str`; chỉ catalog dựng từ definition tạo ra giá trị (`catalog.parse(raw)` trả `None` khi không có); một test chặn gọi thẳng `ItemKind(...)` ngoài catalog. Gỡ phần lớn `BARE_STR_FIELDS` (`kind`, `role`, `stage`) | Giai đoạn 7 |
 | Output của LLM | Thay `dict[str, Any]` bằng model có kiểu; change set nhận model, không nhận dict | Giai đoạn 6 |
 | Id | `RunId`, `ProjectId`, `ThreadId`, `ItemId` là `NewType` trên `UUID` ở chữ ký của service và domain (176 tham số `*_id: UUID` lúc đo); ORM row giữ `UUID` | Giai đoạn 8, khi chữ ký của từng module được viết lại |
+| Vị trí của enum | Enum trạng thái chuyển từ `domain/statuses.py` vào `domain` của module sở hữu nó | Giai đoạn 8.1 |
 | Schema của API | Các `Literal` trạng thái trong `features/*/schemas.py` (ba bản `RunStatus`) dùng chung enum; OpenAPI đổi từ `enum` tại chỗ sang component, nên làm cùng việc sinh client từ OpenAPI | Khi quyết định cách sinh client |
 
 Thói quen để các danh sách thật sự giảm:
 
 - PR sửa một module thì gỡ các dấu `# noqa: ... - older than the rule` của các dòng PR đó sửa và hạ con số của module trong `LOOSE_TYPES` (checklist ở [migration plan](08-migration-plan.md#15-checklist-cho-mỗi-pr)).
-- Cuối mỗi giai đoạn, ghi ba con số vào `02-current-state-gap.md`: số entry của `BARE_STR_FIELDS`, tổng `LOOSE_TYPES`, số dấu `older than the rule`. Lúc bật luật (2026-12-17) là 201, 455 và 555.
+- Cuối mỗi giai đoạn, ghi ba con số vào `02-current-state-gap.md`: số entry của `BARE_STR_FIELDS`, tổng `LOOSE_TYPES`, số dấu `older than the rule`. Lúc bật luật (2026-12-17) là 201, 455 và 555; sau khi chuyển trạng thái sang enum là 187, 455 và 504.
 
 ## 5. Naming
 

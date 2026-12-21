@@ -113,6 +113,7 @@ from khoailanggraph.domain.faces import age_tag_of, catalog_view_lines, sanitize
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.llm import get_chat_model, resolve_model_id
 from khoailanggraph.llm.usage import UsageHandler
+from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.tools.research import research_queries, research_search_of
 
 if TYPE_CHECKING:
@@ -453,7 +454,7 @@ def safe_node(fn: NodeFn) -> NodeFn:
         except Exception as exc:  # noqa: BLE001 - older than the rule
             return {
                 "error": {
-                    "code": exc.code if isinstance(exc, RunLimitError) else "node_failed",
+                    "code": exc.code if isinstance(exc, RunLimitError) else ErrorCode.NODE_FAILED,
                     "message": f"{fn.__name__}: {exc}",
                     "stage": str(state.get("current_stage", "")),
                 },
@@ -1877,7 +1878,7 @@ def _record_what_the_last_answer_gave(
                 attempt=attempt + 1,
             )
     raise RunLimitError(
-        "item_conflict",  # noqa: EM101 - older than the rule
+        ErrorCode.ITEM_CONFLICT,
         f"{current['key']} kept changing while the step wrote it",
     )
 
@@ -2305,7 +2306,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915 - older than the rule
                     )
                 )
             except StaleItemError as exc:
-                raise RunLimitError("item_conflict", str(exc)) from exc  # noqa: EM101 - older than the rule
+                raise RunLimitError(ErrorCode.ITEM_CONFLICT, str(exc)) from exc
         else:
             item = dict(sink.add_item(artifact_id, kind, content, ref=draft.ref))
         known[str(draft.ref)] = item
@@ -2581,7 +2582,7 @@ def write_or_update(  # noqa: PLR0913 - the sink, the artifact, the kind, the wo
             )
         )
     except StaleItemError as exc:
-        raise RunLimitError("item_conflict", str(exc)) from exc  # noqa: EM101 - older than the rule
+        raise RunLimitError(ErrorCode.ITEM_CONFLICT, str(exc)) from exc
 
 
 def _close_resolved(

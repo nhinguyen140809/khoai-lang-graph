@@ -11,27 +11,25 @@ from anyio import to_thread
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.api.errors import ApiError
+from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.artifacts import service as artifact_service
 from khoailanggraph.features.exports import renderers, schemas
+from khoailanggraph.features.exports.messages import (
+    EXPORT_FILE_GONE,
+    EXPORT_NOT_FOUND,
+    FORMAT_NOT_AVAILABLE,
+    NO_DOCUMENT_FOR_TEMPLATE,
+    NOT_A_TEMPLATE,
+)
 from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
-
-
-def _problem(field: str, message: str) -> ApiError:
-    return ApiError(
-        422,
-        "validation_failed",
-        "Validation failed",
-        "The request has a field that is not valid.",
-        errors=[{"field": field, "message": message}],
-    )
 
 
 def export_view(row: ExportRow) -> schemas.Export:
@@ -44,7 +42,7 @@ def export_view(row: ExportRow) -> schemas.Export:
         status=row.status,
         file_name=row.file_name,
         size_bytes=row.size_bytes,
-        download_url=f"/api/v1/exports/{row.id}/file" if row.status == "ready" else None,  # noqa: PLR2004 - older than the rule
+        download_url=f"/api/v1/exports/{row.id}/file" if row.status == ExportStatus.READY else None,
         requested_by=str(row.requested_by),
         included_artifacts=[
             schemas.ArtifactRef.model_validate(ref)
@@ -60,11 +58,12 @@ def check_request(body: schemas.ExportBody) -> dict[str, Any]:
     templates = {str(entry["key"]): entry for entry in wf.DEFINITION["export_templates"]}
     template = templates.get(body.template)
     if template is None:
-        raise _problem("template", "Not an export template of the workflow.")  # noqa: EM101 - older than the rule
+        raise field_invalid(field="template", message=NOT_A_TEMPLATE)
     if body.format not in template["formats"]:
-        raise _problem("format", f"This template is exported as {', '.join(template['formats'])}.")  # noqa: EM101 - older than the rule
+        msg = f"This template is exported as {', '.join(template['formats'])}."
+        raise field_invalid(field="format", message=msg)
     if body.format not in renderers.SUPPORTED_FORMATS:
-        raise _problem("format", "This format is not available yet.")  # noqa: EM101 - older than the rule
+        raise field_invalid(field="format", message=FORMAT_NOT_AVAILABLE)
     return dict(template)
 
 
@@ -118,7 +117,7 @@ async def _gather(
         kept = [
             item.model_dump(mode="json")
             for item in items
-            if item.review_status != "superseded"  # noqa: PLR2004 - older than the rule
+            if item.review_status != ReviewStatus.SUPERSEDED
         ]
         documents.append(
             renderers.Document(
@@ -150,12 +149,7 @@ async def create_export(
     template = check_request(body)
     data = await _gather(session, project, template)
     if not data.documents:
-        raise ApiError(
-            409,
-            "invalid_state",
-            "Invalid state",
-            "The project has no document for this template yet.",
-        )
+        raise invalid_state(NO_DOCUMENT_FOR_TEMPLATE)
     content = renderers.render(body.template, body.format, data)
     storage_key = f"{uuid4()}.bin"
 
@@ -170,7 +164,7 @@ async def create_export(
         requested_by=UUID(str(user.id)),
         template=body.template,
         format=body.format,
-        status="ready",
+        status=ExportStatus.READY,
         included_artifacts_json=json.dumps(
             [
                 {
@@ -216,17 +210,17 @@ async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID)
     row = await session.get(ExportRow, export_id)
     project = None if row is None else await session.get(ProjectRow, row.project_id)
     if row is None or project is None or project.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The export does not exist.")
+        raise not_found(EXPORT_NOT_FOUND)
     if project.owner_id != owner_id:
-        raise ApiError(404, "not_found", "Not found", "The export does not exist.")
+        raise not_found(EXPORT_NOT_FOUND)
     return row
 
 
 def file_path(store: Path, row: ExportRow) -> Path:
     """Where the file of a ready export is; 404 when it is not ready or is gone."""
     path = None if row.storage_key is None else store / row.storage_key
-    if row.status != "ready" or path is None or not path.is_file():  # noqa: PLR2004 - older than the rule
-        raise ApiError(404, "not_found", "Not found", "The file of this export is not available.")
+    if row.status != ExportStatus.READY or path is None or not path.is_file():
+        raise not_found(EXPORT_FILE_GONE)
     return path
 
 

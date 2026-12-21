@@ -146,3 +146,4 @@ async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient
     assert first.status_code == again.status_code == 202
     assert again.json() == first.json()
     assert changed.status_code == 422
+    assert changed.json()["code"] == "idempotency_conflict"

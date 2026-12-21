@@ -14,15 +14,24 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as workflow
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.api import deps
-from khoailanggraph.api.errors import ApiError
 from khoailanggraph.api.schemas import MAX_LIMIT, Cursor, Page
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts import editing, schemas, service
+from khoailanggraph.features.artifacts.messages import (
+    ARTIFACT_NOT_FOUND,
+    CONTENT_INVALID,
+    ITEM_NOT_FOUND,
+    LINK_NOT_FOUND,
+    WORKFLOW_NOT_FOUND,
+    WORKFLOW_VERSION_NOT_FOUND,
+)
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.origin import Origin
+from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
 
 router = APIRouter()
 
@@ -260,10 +269,10 @@ async def get_workflow_definition(
     """
     chosen = workflows.workflow_named(name or workflow.WORKFLOW_NAME)
     if chosen is None:
-        raise ApiError(404, "not_found", "Not found", "The workflow does not exist.")
+        raise not_found(WORKFLOW_NOT_FOUND)
     raw = chosen.definition_bytes_for(version)
     if raw is None:
-        raise ApiError(404, "not_found", "Not found", "The workflow version does not exist.")
+        raise not_found(WORKFLOW_VERSION_NOT_FOUND)
     headers = {"Cache-Control": cache} if version is not None else {}
     return JSONResponse(content=jsonlib.loads(raw.decode("utf-8")), headers=headers)
 
@@ -328,28 +337,18 @@ async def patch_item(
     await editing.ensure_editable(db, await _artifact_of(db, row, user))
     wanted = (if_match or "").strip('"')
     if if_match is not None and wanted not in {str(current.version), f'"v{current.version}"'}:
-        raise ApiError(
-            409,
-            "version_conflict",
-            "Version conflict",
-            f"The item is at version {current.version}.",
-        )
+        msg = f"The item is at version {current.version}."
+        raise version_conflict(msg)
     merged = {**current.content, **(body.content or {})}
     if body.content is not None:
         plan_values = await service.plan_values_of(db, UUID(str(row.project_id)))
         errors = service.validate_item_content(str(row.kind), merged, plan_values)
         if errors:
-            raise ApiError(
-                422,
-                "validation_failed",
-                "Validation failed",
-                "The item content fails its schema or the plan vocabulary.",
-                errors=errors,
-            )
+            raise validation_failed(CONTENT_INVALID, errors)
     by = Origin.of_user(UUID(str(user.id)))
     row.content_json = jsonlib.dumps(merged, ensure_ascii=False).encode("utf-8")
     if body.review_status is not None:
-        row.review_status = body.review_status
+        row.review_status = ReviewStatus(body.review_status)
     row.version += 1
     origins.write(row, "updated", by)
     row.updated_at = utcnow()
@@ -366,7 +365,7 @@ async def _owned_artifact(db: deps.DbSession, artifact_id: UUID, user: Any) -> A
     """The artifact of this owner; another user's artifact answers like a missing one."""
     row = await db.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The artifact does not exist.")
+        raise not_found(ARTIFACT_NOT_FOUND)
     await get_project_row(db, row.project_id, UUID(str(user.id)))
     return row
 
@@ -381,7 +380,7 @@ async def _owned_item(
     """The item of this owner; `deleted` reads a soft-deleted item at an old version."""
     row = await db.get(ArtifactItemRow, item_id)
     if row is None or (row.deleted_at is not None and not deleted):
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     await get_project_row(db, row.project_id, UUID(str(user.id)))
     return row
 
@@ -562,7 +561,7 @@ async def create_trace_link(
     await get_project_row(db, project_id, UUID(str(user.id)))
     source = await _owned_item(db, body.source_item_id, user)
     if source.project_id != project_id:
-        raise ApiError(404, "not_found", "Not found", "The item does not exist.")
+        raise not_found(ITEM_NOT_FOUND)
     await editing.ensure_editable(db, await _artifact_of(db, source, user))
     link = await db.run_sync(
         lambda session: editing.create_link(
@@ -590,7 +589,7 @@ async def delete_trace_link(
     """Remove a link; it keeps its row, so earlier steps can show it again."""
     link = await db.get(TraceLinkRow, link_id)
     if link is None or link.deleted_at is not None:
-        raise ApiError(404, "not_found", "Not found", "The link does not exist.")
+        raise not_found(LINK_NOT_FOUND)
     await get_project_row(db, link.project_id, UUID(str(user.id)))
     source = await db.get(ArtifactItemRow, link.source_item_id)
     if source is not None:

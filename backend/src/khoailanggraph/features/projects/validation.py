@@ -17,14 +17,13 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.features.projects.schemas import RunDefaults
+    from khoailanggraph.shared.types.errors import FieldProblem
 
-Problem = dict[str, str]
 
-
-def run_defaults_problems(prefix: str, defaults: RunDefaults) -> list[Problem]:  # noqa: C901 - older than the rule
+def run_defaults_problems(prefix: str, defaults: RunDefaults) -> list[FieldProblem]:  # noqa: C901 - older than the rule
     """The problems of run settings: the reviews are checkpoints of the workflow, the limits are
     in range, and each parameter is one of the workflow and fits its schema."""
-    problems: list[Problem] = []
+    problems: list[FieldProblem] = []
     checkpoints = set(wf.checkpoint_nodes())
     if defaults.review_checkpoints is not None:
         seen: set[str] = set()
@@ -52,10 +51,10 @@ def run_defaults_problems(prefix: str, defaults: RunDefaults) -> list[Problem]: 
     return problems
 
 
-def model_problems(prefix: str, choices: Mapping[str, Any]) -> list[Problem]:
+def model_problems(prefix: str, choices: Mapping[str, Any]) -> list[FieldProblem]:
     """The problems of a map of agent role to model: the role is one of the workflow and the
     model is in the catalog and may serve the role."""
-    problems: list[Problem] = []
+    problems: list[FieldProblem] = []
     roles = list(wf.agent_roles())
     catalog = {entry.model_id: entry for entry in default_registry().catalog(roles)}
     for role, model in choices.items():

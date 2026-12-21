@@ -39,6 +39,14 @@ from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
+from khoailanggraph.domain.statuses import (
+    UNFINISHED_RUN_STATUSES,
+    InterruptStatus,
+    MessageAuthor,
+    MessageDelivery,
+    RunStatus,
+    StepStatus,
+)
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import SqlArtifactSink
 from khoailanggraph.features.documents.service import sync_latest_texts
@@ -48,7 +56,6 @@ from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.models import (
-    UNFINISHED_RUN_STATUSES,
     DirectiveRow,
     HumanDecisionRow,
     InterruptRow,
@@ -65,6 +72,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -105,6 +113,14 @@ def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
 
 def _loads(blob: bytes | None) -> Any:  # noqa: ANN401 - older than the rule
     return json.loads((blob or b"null").decode("utf-8"))
+
+
+def _error_code(value: object) -> ErrorCode:
+    """The code a step failed with; a value that is not a known code counts as a node failure."""
+    try:
+        return ErrorCode(str(value))
+    except ValueError:
+        return ErrorCode.NODE_FAILED
 
 
 class RunExecutor:
@@ -190,7 +206,7 @@ class UsageGate:
         limit_seconds = get_settings().node_timeout_seconds
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = f"The step took longer than {limit_seconds:g} seconds."
-            raise RunLimitError("timeout", msg)  # noqa: EM101 - older than the rule
+            raise RunLimitError(ErrorCode.TIMEOUT, msg)
         # What the node wrote so far is saved before the wait for the model, so the stream shows
         # it and no write lock is held while the model works.
         walker.commit()
@@ -198,11 +214,11 @@ class UsageGate:
         limit = walker.config.get("max_cost_usd")
         if limit is not None and spent >= float(limit):
             msg = f"The run reached its cost limit of {limit} US dollars."
-            raise RunLimitError("cost_limit_exceeded", msg)  # noqa: EM101 - older than the rule
+            raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
         budget = walker.month_budget
         if budget is not None and walker.month_before + spent >= budget:
             msg = f"The monthly budget of {budget} US dollars is spent."
-            raise RunLimitError("budget_exceeded", msg)  # noqa: EM101 - older than the rule
+            raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)
 
     def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.walker.buffer_text(text)
@@ -241,7 +257,7 @@ class RunWalker:
     month_before: float = 0.0
     month_budget: float | None = None
     paused: bool = False
-    failure: tuple[str, str] | None = None
+    failure: tuple[ErrorCode, str] | None = None
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
     step_started: float = 0.0
     text_buffer: list[str] = field(default_factory=list)
@@ -256,7 +272,7 @@ class RunWalker:
         with factory() as session:
             self.session = session
             run = session.get(RunRow, self.run_id)
-            if run is None or run.status not in {"queued", "running"}:
+            if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
             self.run = run
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
@@ -266,7 +282,7 @@ class RunWalker:
             self._load_budget()
             self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
             self.sink.bind(session)
-            run.status = "running"
+            run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
             try:
                 state = self._entry(resume_interrupt)
@@ -305,7 +321,7 @@ class RunWalker:
         return list(
             self.session.scalars(
                 select(MessageRow)
-                .where(MessageRow.author == "user", *where)  # noqa: PLR2004 - older than the rule
+                .where(MessageRow.author == MessageAuthor.USER, *where)
                 .order_by(MessageRow.sequence)
             ).all()
         )
@@ -492,9 +508,9 @@ class RunWalker:
             lambda sequence: MessageRow(
                 thread_id=self.thread.id,
                 sequence=sequence,
-                author="user",
+                author=MessageAuthor.USER,
                 content=text,
-                delivery="pending",
+                delivery=MessageDelivery.PENDING,
             ),
         )
         self.thread.last_message_at = utcnow()
@@ -642,7 +658,11 @@ class RunWalker:
         for row in reversed(rows):
             if str(row.id) in waiting:
                 continue
-            who = "user" if row.author == "user" else f"agent ({row.agent_role or 'workflow'})"  # noqa: PLR2004 - older than the rule
+            who = (
+                MessageAuthor.USER
+                if row.author == MessageAuthor.USER
+                else f"agent ({row.agent_role or 'workflow'})"
+            )
             lines.append(f"{who}: {' '.join(row.content.split())[:HISTORY_LINE_LENGTH]}")
         return lines[-HISTORY_MESSAGES:]
 
@@ -699,7 +719,7 @@ class RunWalker:
                 return future.result(timeout=limit)
             except FutureTimeout:
                 msg = f"The tool {name} took longer than {limit:g} seconds."
-                raise RunLimitError("timeout", msg) from None  # noqa: EM101 - older than the rule
+                raise RunLimitError(ErrorCode.TIMEOUT, msg) from None
             finally:
                 pool.shutdown(wait=False)
 
@@ -707,7 +727,7 @@ class RunWalker:
 
     def _cancelled(self) -> bool:
         self.session.refresh(self.run, attribute_names=["status"])
-        return self.run.status == "cancelled"  # noqa: PLR2004 - older than the rule
+        return self.run.status == RunStatus.CANCELLED
 
     def _pending_messages(self) -> list[MessageRow]:
         return list(
@@ -715,8 +735,8 @@ class RunWalker:
                 select(MessageRow)
                 .where(
                     MessageRow.thread_id == self.thread.id,
-                    MessageRow.author == "user",  # noqa: PLR2004 - older than the rule
-                    MessageRow.delivery == "pending",  # noqa: PLR2004 - older than the rule
+                    MessageRow.author == MessageAuthor.USER,
+                    MessageRow.delivery == MessageDelivery.PENDING,
                 )
                 .order_by(MessageRow.sequence)
             ).all()
@@ -731,7 +751,7 @@ class RunWalker:
             return "router"
         if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
             self.failure = (
-                "step_limit_exceeded",
+                ErrorCode.STEP_LIMIT_EXCEEDED,
                 f"The run reached its limit of {self.config.get('max_steps')} steps.",
             )
             return "stop"
@@ -753,7 +773,7 @@ class RunWalker:
             node=node,
             agent_role=spec.get("agent_role"),
             stage=str(spec.get("stage") or self.run.current_stage),
-            status="running",
+            status=StepStatus.RUNNING,
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=UUID(str(subject["item_id"])) if subject else None,
             started_at=utcnow(),
@@ -806,7 +826,7 @@ class RunWalker:
         """The messages that wait are delivered to the intent router in this step."""
         waiting = self._pending_messages()
         for message in waiting:
-            message.delivery = "delivered"
+            message.delivery = MessageDelivery.DELIVERED
             message.delivered_in_step_id = step.id
             self.sink.emit(
                 "message_delivered",
@@ -823,7 +843,7 @@ class RunWalker:
         if step is None or state is None:
             return False
         failed = str(self.chunk.get("status", "")) == "failed"  # noqa: PLR2004 - older than the rule
-        step.status = "failed" if failed else "succeeded"
+        step.status = StepStatus.FAILED if failed else StepStatus.SUCCEEDED
         step.finished_at = utcnow()
         step.usage_json = _dumps(self.step_usage)
         step.llm_calls = self.step_calls
@@ -833,7 +853,7 @@ class RunWalker:
         if failed:
             error = dict(self.chunk.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
-            self.failure = (str(error.get("code") or "node_failed"), step.error)
+            self.failure = (_error_code(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
         self.run.usage_json = _dumps(self.run_usage)
@@ -895,7 +915,7 @@ class RunWalker:
                     "review_artifacts": [],
                 },
             )
-            row.status = "resolved"
+            row.status = InterruptStatus.RESOLVED
             row.resolved_at = utcnow()
             self.session.add(row)
             self.session.flush()
@@ -939,10 +959,10 @@ class RunWalker:
         if self.step is not None:
             step = self.session.get(RunStepRow, self.step.id)
             if step is not None:
-                step.status = "failed"
+                step.status = StepStatus.FAILED
                 step.error = str(exc)
                 step.finished_at = utcnow()
-        self.failure = ("provider_error", f"run executor: {exc}")
+        self.failure = (ErrorCode.PROVIDER_ERROR, f"run executor: {exc}")
 
     def _finish(self) -> UUID | None:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
@@ -953,12 +973,12 @@ class RunWalker:
             return None
         self.run = run
         session.refresh(run)
-        if run.status == "cancelled":  # noqa: PLR2004 - older than the rule
+        if run.status == RunStatus.CANCELLED:
             self._end_thread()
             session.commit()
             return None
         if self.paused:
-            run.status = "interrupted"
+            run.status = RunStatus.INTERRUPTED
             self.commit()
             return None
         current = cast("dict[str, Any]", self.state or {})
@@ -967,10 +987,10 @@ class RunWalker:
         if failed and self.failure is None:
             error = dict(current.get("error") or {})
             self.failure = (
-                str(error.get("code") or "node_failed"),
+                _error_code(error.get("code")),
                 str(error.get("message") or "the workflow failed"),
             )
-        run.status = "failed" if failed else "succeeded"
+        run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
         run.finished_at = utcnow()
         run.usage_json = _dumps(self.run_usage)
         sink = self.sink
@@ -984,8 +1004,8 @@ class RunWalker:
             )
         sink.emit("done", {"status": run.status})
         self._end_thread()
-        follow_up = self._start_follow_up() if run.status == "succeeded" else None  # noqa: PLR2004 - older than the rule
-        if run.status == "failed":  # noqa: PLR2004 - older than the rule
+        follow_up = self._start_follow_up() if run.status == RunStatus.SUCCEEDED else None
+        if run.status == RunStatus.FAILED:
             self._undeliver_pending()
         self.commit()
         return follow_up
@@ -995,7 +1015,7 @@ class RunWalker:
 
     def _undeliver_pending(self) -> None:
         for message in self._pending_messages():
-            message.delivery = "undelivered"
+            message.delivery = MessageDelivery.UNDELIVERED
 
     def _start_follow_up(self) -> UUID | None:
         """Messages left pending by a run that succeeded start the next run together.
@@ -1019,7 +1039,7 @@ class RunWalker:
                 started_by=self.run.started_by,
                 workflow_name=self.run.workflow_name,
                 workflow_version=self.run.workflow_version,
-                status="queued",
+                status=RunStatus.QUEUED,
                 current_stage="intent_routing",
                 run_config_json=self.run.run_config_json,
                 input_json=_dumps(
@@ -1046,7 +1066,7 @@ class RunWalker:
                     return None
                 continue
             for message in waiting:
-                message.delivery = "started_run"
+                message.delivery = MessageDelivery.STARTED_RUN
                 message.run_id = run.id
             return run.id
         return None
@@ -1069,23 +1089,23 @@ def recover_runs(engine: Engine) -> list[UUID]:
     queued: list[UUID] = []
     with make_sync_session_factory(engine)() as session:
         for run in session.scalars(
-            select(RunRow).where(RunRow.status.in_(("queued", "running")))
+            select(RunRow).where(RunRow.status.in_((RunStatus.QUEUED, RunStatus.RUNNING)))
         ).all():
-            if run.status == "queued":  # noqa: PLR2004 - older than the rule
+            if run.status == RunStatus.QUEUED:
                 queued.append(run.id)
                 continue
-            run.status = "failed"
-            run.error_code = "server_restarted"
+            run.status = RunStatus.FAILED
+            run.error_code = ErrorCode.SERVER_RESTARTED
             run.error_message = "The server restarted while the run was working."
             run.error_stage = run.current_stage
             run.finished_at = utcnow()
             for step in session.scalars(
                 select(RunStepRow).where(
                     RunStepRow.run_id == run.id,
-                    RunStepRow.status == "running",  # noqa: PLR2004 - older than the rule
+                    RunStepRow.status == StepStatus.RUNNING,
                 )
             ).all():
-                step.status = "failed"
+                step.status = StepStatus.FAILED
                 step.error = run.error_message
                 step.finished_at = utcnow()
                 # The walk commits before each call to the model, so the lost step may have left
@@ -1099,6 +1119,6 @@ def recover_runs(engine: Engine) -> list[UUID]:
                 "error",
                 {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},
             )
-            run.last_event_id = sink.emit("done", {"status": "failed"})
+            run.last_event_id = sink.emit("done", {"status": RunStatus.FAILED})
         session.commit()
     return queued

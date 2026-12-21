@@ -15,10 +15,12 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select, update
 
-from khoailanggraph.api.errors import ApiError
+from khoailanggraph.domain.statuses import UserStatus
 from khoailanggraph.features.me import hashing, schemas
+from khoailanggraph.features.me.messages import EMAIL_TAKEN
 from khoailanggraph.features.me.models import SessionRow, UserRow, UserSettingsRow
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,12 +46,7 @@ async def register(
     """Create an account (no session); the email must be new."""
     statement = select(UserRow).where(UserRow.email == body.email.lower())
     if await session.scalar(statement) is not None:
-        raise ApiError(
-            422,
-            "validation_failed",
-            "Validation failed",
-            errors=[{"field": "email", "message": "An account with this email exists."}],
-        )
+        raise field_invalid(field="email", message=EMAIL_TAKEN)
     user = UserRow(
         id=uuid4(),
         email=body.email.lower(),
@@ -114,7 +111,7 @@ async def user_by_session_token(
     if session_row is None:
         return None
     user = await session.get(UserRow, session_row.user_id)
-    if user is None or user.deleted_at is not None or user.status != "active":  # noqa: PLR2004 - older than the rule
+    if user is None or user.deleted_at is not None or user.status != UserStatus.ACTIVE:
         return None
     session_row.last_seen_at = utcnow()
     return user, session_row

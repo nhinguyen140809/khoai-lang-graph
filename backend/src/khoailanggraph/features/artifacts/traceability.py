@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.domain.statuses import ReviewStatus
 
 DERIVATION = "derived_from"
 EVIDENCE = "evidenced_by"
@@ -221,7 +222,7 @@ def matrix(graph: Graph, chain: Chain) -> dict[str, Any]:
 
 
 def _isout_of_date(edge: Edge, target: Node) -> bool:
-    return edge.target_version < target.version or target.review_status == "superseded"  # noqa: PLR2004 - older than the rule
+    return edge.target_version < target.version or target.review_status == ReviewStatus.SUPERSEDED
 
 
 def coverage(graph: Graph, chain: Chain) -> dict[str, Any]:
