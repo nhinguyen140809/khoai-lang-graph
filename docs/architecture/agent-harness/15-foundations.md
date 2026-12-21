@@ -147,12 +147,7 @@ Bổ sung sau khi soát các luật Ruff chưa bật:
 | `PLC2701` (preview) | Import tên bắt đầu bằng `_` từ module khác | Tên `_` là nội bộ của module; nơi khác cần thì tên đó phải public |
 | `FURB118`, `RUF052` (preview) | Lambda viết lại operator; biến `_x` vẫn được dùng | |
 
-Chưa bật, sẽ bật sau:
-
-| Luật | Số vi phạm khi soát | Việc cần làm trước khi bật |
-|---|---|---|
-| `RUF029` (preview): hàm `async` không `await` | 17 | Phần lớn là hàm phải `async` để khớp interface: exception handler của Starlette, handler của command và tool của assistant. Cần tách các chỗ đó khỏi các hàm thật sự nên là hàm thường |
-| `PLR6301` (preview): method không dùng `self` | 21 | Nhiều method phải có để khớp một Protocol; cần xét từng chỗ xem nên là hàm của module hay giữ là method |
+Các luật Ruff chưa bật nằm ở mục 4.5.
 
 Ngưỡng của Pylint trong Ruff, đặt rõ thay vì mặc định:
 
@@ -165,8 +160,6 @@ Ngưỡng của Pylint trong Ruff, đặt rõ thay vì mặc định:
 | `max-public-methods` | 12 | Cho `PLR0904` |
 
 mypy thêm `warn_unreachable = true` và `enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]`. Package `khoailanggraph` bật thêm `disallow_any_explicit`; các module đang viết `Any` lúc bật luật nằm trong một override riêng, và một test bắt bỏ module khỏi override khi nó không còn `Any`. Test không bật luật này vì fake và fixture mô phỏng dữ liệu lỏng.
-
-Hiện CONTRIBUTING ghi "Ruff `T20` enforces this" nhưng `T20` chưa có trong `select`; PR G3 sửa chỗ lệch này.
 
 Ngoài lint, CI kiểm tra thêm hai việc. `scripts/audit_dependencies.sh` (`just audit`) tra các dependency trong `uv.lock` với cơ sở dữ liệu lỗ hổng bằng `uv audit`; một lỗ hổng chưa có bản vá được ghi trong script và chỉ được bỏ qua tới khi có bản vá. Model và migration lệch nhau được `tests/test_migrations.py` bắt: test so schema sau `upgrade head` với model bằng `compare_metadata`, trên SQLite và PostgreSQL, nên không cần thêm `alembic check`.
 
@@ -226,6 +219,37 @@ Thói quen để các danh sách thật sự giảm:
 
 - PR sửa một module thì gỡ các dấu `# noqa: ... - older than the rule` của các dòng PR đó sửa và hạ con số của module trong `LOOSE_TYPES` (checklist ở [migration plan](08-migration-plan.md#15-checklist-cho-mỗi-pr)).
 - Cuối mỗi giai đoạn, ghi ba con số vào `02-current-state-gap.md`: số entry của `BARE_STR_FIELDS`, tổng `LOOSE_TYPES`, số dấu `older than the rule`. Lúc bật luật (2026-12-17) là 201, 455 và 555; sau khi chuyển trạng thái sang enum là 187, 455 và 504.
+
+### 4.5 Luật sẽ bật sau
+
+Các luật dưới đây chưa bật vì code hiện tại còn vi phạm nhiều, hoặc vì phần code mà luật kiểm tra chưa có. Mỗi dòng ghi cách kiểm tra và việc phải xong trước khi bật. Khi bật một luật, chuyển dòng của nó lên bảng của mục 4.1, 4.2 hoặc 4.3.
+
+Ruff (số vi phạm đo trên `main` lúc soát):
+
+| Luật | Số vi phạm khi soát | Việc cần làm trước khi bật |
+|---|---|---|
+| `RUF029` (preview): hàm `async` không `await` | 17 | Phần lớn là hàm phải `async` để khớp interface: exception handler của Starlette, handler của command và tool của assistant. Cần tách các chỗ đó khỏi các hàm thật sự nên là hàm thường |
+| `PLR6301` (preview): method không dùng `self` | 21 | Nhiều method phải có để khớp một Protocol; cần xét từng chỗ xem nên là hàm của module hay giữ là method |
+
+Test trong `tests/architecture/`:
+
+| Luật | Cách kiểm tra | Việc phải xong trước khi bật |
+|---|---|---|
+| Đánh số qua `platform/numbering.py` | Không có `select(func.max(...))` của cột số thứ tự ngoài module đánh số | Event của run còn được đánh số tại chỗ ở `features/runs/router.py`, `features/runs/executor.py` và `features/artifacts/service.py`. Code ghi event thay đổi khi run chạy trong worker, nên chuyển các chỗ này sang `next_number` sau khi phần worker vào nhánh chính |
+| Phân trang qua `platform/paging.py` | Route trả `Page` dựng page bằng hàm của `platform/paging.py` | Chưa có cách nhận ra bằng AST một route tự cắt page. Cần ghi quy ước vào CONTRIBUTING trước, rồi test kiểm tra quy ước đó |
+| File test không import file test khác, baseline về 0 | `TEST_IMPORTS` rỗng | Chuyển helper dùng chung của `test_api_executor.py` và `test_workflow.py` vào `tests/support/`. Làm sau khi các nhánh tính năng đã rebase, vì chúng thêm import giữa file test |
+| Đọc setting và state qua chỗ được cấp | `settings_access` đếm thêm settings dựng tại chỗ, chỗ đọc state của request, chỗ đọc config của graph và lời gọi registry model của process | Làm cùng bước chuẩn bị container DI (0.6): node và request nhận những gì chúng cần qua tham số, rồi đếm phần còn lại |
+| Snapshot request gửi model | Mỗi loại request gửi model có một file snapshot; đổi prompt hay context thì snapshot đổi trong cùng PR | Cần một chỗ duy nhất gọi model để chụp request (bước 0.5 của [migration plan](08-migration-plan.md)) |
+| Catalog `ItemKind` | Không gọi thẳng `ItemKind(...)` ngoài catalog | Giai đoạn 7, xem mục 4.4 |
+
+import-linter:
+
+| Contract | Việc phải xong trước khi bật |
+|---|---|
+| Layers trong module, độc lập giữa module, `shared` không import module | Code chia theo module (giai đoạn 8) |
+| Chỉ adapter observability import `opentelemetry`, `mlflow` | Có `shared/observability/` (giai đoạn 1) |
+
+Các mục của `backend/CONTRIBUTING.md` đánh dấu `(not in place yet)` hay `(not checked yet)` có test khi phần code của chúng được viết: routing, review và limit không đọc text không tin cậy; role chỉ ghi các kind trong `output` của nó; quote có trong nguồn đúng từng chữ; tool mạng chỉ nhận tham số có cấu trúc; run giữ version của definition lúc bắt đầu; definition mới khai báo `migrations`; state đổi field thì có upcaster.
 
 ## 5. Naming
 
