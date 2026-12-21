@@ -103,7 +103,7 @@ Lỗi do model gây ra không làm bước thất bại: tham số sai schema, t
 
 Ví dụ analyst: model trả `AnalystOutput` chứa mọi item mới và mọi item đổi; node gọi `ArtifactSink.add_item`, `supersede`, `add_link` cho từng phần; trước đó 5 hàm `_normalize_*` sửa enum, topic và link. Trên run demo, mỗi lần gọi analyst sinh khoảng 8.450 token output.
 
-**Đã làm.** `ChangeSet` nằm trong `domain/change_set.py`. Node vẫn gọi `ArtifactSink`, nhưng `StepArtifactSink` chỉ ghi vào change set, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Node chưa trả `StepResult`, và `ArtifactSink` vẫn còn các thao tác ghi. Các tool ghi ở mục 4.3 và `check_complete` chưa có.
+**Đã làm.** `ChangeSet` nằm trong `domain/change_set.py`, các loại thay đổi nằm trong `domain/changes.py`, và luật của từng loại thay đổi nằm trong `domain/entry_rules.py`. Node vẫn gọi `ArtifactSink`, nhưng `StepArtifactSink` chỉ ghi vào change set, và `RunWalker` lưu change set khi bước thành công. Bước thất bại không để lại item, link hay report. Node chưa trả `StepResult`, và `ArtifactSink` vẫn còn các thao tác ghi. Các tool ghi ở mục 4.3 và `check_complete` chưa có.
 
 ### 4.2 Thiết kế
 
@@ -126,8 +126,22 @@ class ChangeSet:
     def check_complete(self, rules: CompletenessRules) -> list[Violation]
 ```
 
+Các thao tác đang có trong code:
+
+| Thao tác | Kết quả |
+|---|---|
+| `create_artifact`, `change_artifact`, `summarize_artifact`, `approve_artifact` | Tạo artifact, đổi nội dung, đổi summary, duyệt artifact cùng các item còn `draft` |
+| `add_item` | Item mới, ở cuối hoặc ở vị trí được chỉ định trong parent |
+| `change_item` | Đổi trường lifecycle, item giữ nguyên key. Trường khác bị từ chối |
+| `rewrite_item` | Nhận toàn bộ nội dung. Nội dung giống hệt thì không có thay đổi; chỉ khác trường lifecycle thì đổi tại chỗ; khác nội dung thì tạo item mới, đứng ở chỗ của item cũ và supersede item cũ |
+| `move_item` | Đổi parent hoặc vị trí; các item bên trong đi theo. Vị trí chỉ tính các item hiện hành; item đã bị thay giữ chỗ cũ. Chưa có agent nào dùng, mới có endpoint di chuyển item dùng |
+| `supersede_item` | Bỏ item mà không có item thay. Bị từ chối khi item còn chứa item khác |
+| `add_link` | Link mới. Link `supersedes` đồng thời đánh dấu item đích là `superseded` và chuyển các item bên trong nó sang item nguồn |
+
+Một thao tác vi phạm luật bị bỏ toàn bộ, kể cả khi nó gồm nhiều thay đổi như `rewrite_item`. Key do `ItemKeys` cấp: change set không biết cách đánh số, còn `SchemaItemKeys` đọc cách đánh số từ content schema.
+
 - `Violation` là kiểu lỗi đã có trong `domain/rules.py`. Mỗi method chạy luật cục bộ ngay bằng các hàm đã có (`validate_content`, `check_link`, `check_quote`, `link_pair_allowed`, `has_cycle`): schema của kind, giá trị trong value list, link type hợp lệ giữa hai kind, key đích tồn tại (trong project hoặc trong change set), trích dẫn khớp nguyên văn với nội dung đích.
-- `check_complete` chạy luật toàn cục khi model gọi `step_submit`: ví dụ mọi raw requirement có ít nhất một bằng chứng, không vòng `derived_from`, mọi item bị supersede có item thay.
+- `check_complete` chạy luật toàn cục khi model gọi `step_submit`: ví dụ mọi raw requirement có ít nhất một bằng chứng, không vòng `derived_from`.
 - Để kiểm tra key đích và trích dẫn, `ChangeSet` nhận một `EntryLookup` (interface đọc). Hiện tại, `SqlEntryLookup` đọc thẳng từ database mỗi khi được hỏi, và `StagedEntryLookup` đặt các thay đổi của bước lên trên. Cách này giữ khoảng thời gian mà dữ liệu có thể cũ ngắn như trước. Khi bước dừng giữa loop và chạy lại ([20](20-agent-loop.md) mục 5.2), lookup cần đổi sang snapshot đọc lúc bắt đầu bước để áp lại cùng các call cho cùng kết quả.
 - Step execution lưu change set trong một transaction khi bước kết thúc. Nếu lúc lưu một item đích đã đổi version (người dùng sửa trong lúc chạy), `StaleItemError` được ném, không thay đổi nào của bước được lưu và run kết thúc với mã `item_conflict`.
 - Số của key được lấy từ bộ đếm của project ngay khi item được thêm vào change set. Bước thất bại vì vậy để lại khoảng trống trong dãy số; số đã cấp không được dùng lại.

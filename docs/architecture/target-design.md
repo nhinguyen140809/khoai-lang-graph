@@ -394,7 +394,7 @@ là trách nhiệm đã có chỗ khác trong thiết kế, không chuyển hàm
 | `_configurable`, `sink_of`, `_directive_sink`, `_run_id`, `_language` | dữ liệu của `StepContext` và interface nhận qua constructor của role | bỏ |
 | `_invoke`, `_chat_turn`, `_reply_tail` | `ModelClient` và các decorator của nó | chuyển |
 | `safe_node`, `_agent_role_of_node` | `StepExecution` | chuyển |
-| `_key_of`, `_quotes_of`, `_held_quote`, `_add_link`, `_link_each`, `_evidence_links`, `_supersede_each`, `write_or_update`, `_close_resolved` | thao tác và rule của `ChangeSet` (`domain` của Artifacts) | thay thế |
+| `_key_of`, `_quotes_of`, `_held_quote`, `_add_link`, `_link_each`, `_evidence_links`, `DraftWriter`, `_close_resolved` | thao tác và rule của `ChangeSet` (`domain` của Artifacts) | thay thế |
 | `_directive_for`, `_decisions_of`, `validation_directive` | `TaskBriefBuilder` | thay thế |
 | `match_plan_value`, `_plan_term`, `_content_words`, `_group_name`, `_plan_types_only`, `kind_of_source` | `Vocabulary` và các check riêng, theo [tools design](agent-harness/03-tools-design.md) mục 4.7 | thay thế |
 | `_normalize_*`, `_keep_valid`, `_normalized_check`, `_fail_on_untestable`, `_salvage_observations` | adapter `single` của role đó, rồi xóa khi role dùng loop | tạm giữ, rồi bỏ |

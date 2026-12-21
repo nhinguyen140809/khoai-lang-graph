@@ -226,7 +226,7 @@ Thiết kế chi tiết ở [tools design](03-tools-design.md) mục 4 đến 6,
 
 | PR | Nội dung | Đổi hành vi | Xong khi |
 |---|---|---|---|
-| 6.1 ChangeSet | `domain/change_set.py`: `ChangeSet`, `EntryLookup`; dùng `validate_content`, `check_link`, `check_quote`, `has_cycle` | Không | Test unit, dùng lại `quote_cases.py`. Đã làm; test ở `test_change_set.py`, chưa dùng `quote_cases.py` |
+| 6.1 ChangeSet | `domain/change_set.py`: `ChangeSet`, `EntryLookup`; dùng `validate_content`, `check_link`, `check_quote`, `has_cycle` | Không | Test unit, dùng lại `quote_cases.py`. Đã làm, gồm cả di chuyển item, viết lại item bằng item mới và luật chỉ đổi trường lifecycle tại chỗ; test ở `test_change_set.py`, `test_change_set_places.py` và `test_change_set_links.py`, file cuối dùng lại `quote_cases.py` |
 | 6.2 đường lưu mới | Đường lưu mới: node trả `StepResult` có change set; `RunWalker` lưu change set cùng state trong một transaction; adapter `single` cho từng role đổi output thành change set. `ArtifactSink` chỉ còn phần đọc (role chỉ đọc thì không nhận interface có thao tác ghi) | Không | Test workflow qua không đổi; trace `save` có số item. Đã làm phần lưu trong một transaction và trace `save`. Chưa làm: node trả `StepResult`, `ArtifactSink` chỉ còn phần đọc |
 | 6.3 analyst dạng loop | Pilot: analyst dạng `loop` với tool của [tools design](03-tools-design.md) mục 6; xóa 5 hàm `_normalize_*` của analyst | Có | Eval `dev` và `rework` so với baseline; quyết định D-T1 |
 | 6.4 engineer dạng loop | requirement_engineer dạng loop; xóa `_normalize_engineer_*` | Có | Như 6.3 |
@@ -338,7 +338,7 @@ T7 (chặn vòng link) đã gộp vào T1 (f); mã T7 không dùng lại.
 | Giữ thay đổi tay của người dùng (`hand.py`, 11 case) | Dựa trên sửa trực tiếp, trái #148 | Đổi thành "thay đổi do input của người dùng được giữ" sau khi #148 xong |
 | Rút requirement (`withdrawal.py`, 7 case) | Report chương 5: agent không xóa entry | Mô hình bằng trường lifecycle hoặc `supersedes` (`10-test-audit.md` mục 7, M3) |
 | Bỏ quote và link sai rồi báo, thay vì làm hỏng bước (commit `41636b695`) | Theo target design (A2), hệ thống trả lỗi cho model để sửa | PR #151 đã đưa cách "bỏ và báo" vào `main`; giai đoạn 6 thay bằng lỗi trả về model |
-| Ghi requirement lần hai trong một bước không làm hỏng run | Hệ quả của việc agent cập nhật item tại chỗ, trái report chương 5 (M2) | Giải quyết bằng `supersedes` trong change set |
+| Ghi requirement lần hai trong một bước không làm hỏng run | Hệ quả của việc agent cập nhật item tại chỗ, trái report chương 5 (M2) | Đã giải quyết: agent viết lại item bằng item mới và `supersedes` trong change set |
 | Kích thước research do người dùng đặt (`scale.py`, 12 case) | Report không có yêu cầu | Đề xuất thành FR mới nếu nhóm muốn |
 | Prompt v3, v4, v5 của 7 role | Đổi nhiều biến cùng lúc | Mỗi role một PR có bảng eval (giai đoạn 2 trước) |
 

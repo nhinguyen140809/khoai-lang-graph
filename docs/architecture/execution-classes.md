@@ -62,7 +62,7 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 14 | MeteredModelClient | `executor.UsageGate`, `_load_budget`, the retry of `nodes._invoke`, `nodes._chat_turn`, `features/runs/usage.py` |
 | 15 | ModelFactory, providers, UsageHandler | `llm/factory.py` (`ModelFactory`, `ServedModel`), `llm/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `llm/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `llm/registry.py` |
 | 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`; DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |
-| 17 | StepResult and its save | `domain/rules.py` (`validate_content`, `check_link`, `check_quote`), `ChangeSet`, and `save_changes`, called once at the end of the step |
+| 17 | StepResult and its save | `domain/rules.py` (`validate_content`, `check_link`, `check_quote`), `EntryRules`, `ChangeSet`, and `save_changes`, called once at the end of the step |
 | 18 | AssistantRole | `features/assistant/service.decide`, `recorder.py`, `tools/reads.py` |
 
 ## 5. Open points

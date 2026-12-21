@@ -128,8 +128,8 @@ Luật "No cycle" của `DATA_SHAPE.md` và NFR `no-cycles` áp dụng cho mọi
 
 | Hàm | Test | Target component giữ case | Giai đoạn |
 |---|---|---|---|
-| `nodes.write_or_update` | 4 test bản nháp ở `test_workflow.py` | `ChangeSet` (`change_create`, `change_supersede`) | 6 |
-| `nodes._link_each`, `nodes._add_link`, `nodes._supersede_each` | 4 test link ở `test_workflow.py` | `ChangeSet.add_link`, `ChangeSet.supersede` | 6 |
+| `rework.DraftWriter` | `test_rework.py` | `ChangeSet` (`change_create`, `change_supersede`) | 6 |
+| `nodes._link_each`, `nodes._add_link` | 3 test link ở `test_workflow.py` | `ChangeSet.add_link`, `ChangeSet.supersede` | 6 |
 | `nodes._invoke` | `test_invoke_retries_a_degenerate_generation` | `TransientRetryDecorator` và loop của role | 3 |
 | `nodes._normalized_check`, `kind_of_source` | 2 test ở `test_new_fields.py` | validate của change set | 6 |
 | Hàm của review trong `nodes.py` | 4 chỗ ở `test_review.py` | `ReviewRole` (`execution-classes.md` mục 2) | 6 |
