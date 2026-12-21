@@ -19,12 +19,12 @@
 
 | Công cụ | Cấu hình hiện tại | Đủ cho target design không |
 |---|---|---|
-| Ruff | `E`, `F`, `W`, `I`, `N`, `UP`, `B`, `SIM`, `RUF`, `ASYNC`, `S`, `PL`, `PT`, `TC`; dòng 100 ký tự | Thiếu luật về độ phức tạp, truy cập private, tham số boolean, code bị comment |
-| mypy | `strict`, plugin Pydantic | Đủ; thêm `warn_unreachable` |
+| Ruff | `E`, `F`, `W`, `I`, `N`, `UP`, `B`, `SIM`, `RUF`, `ASYNC`, `S`, `PL`, `PT`, `TC` và các luật ở mục 4.1; dòng 100 ký tự | Đủ |
+| mypy | `strict`, plugin Pydantic, `warn_unreachable` và các mã lỗi ở mục 4.1 | Đủ |
 | import-linter | Contract layers, và mỗi thư viện ngoài có một contract nêu package được import nó, gồm `langgraph` và provider | Chưa có contract theo target module (`domain`, `application`, `infrastructure`), vì code chưa chia theo module |
 | pytest | CI chạy toàn bộ | Đủ; thêm test layout ([test strategy](09-test-strategy.md)), snapshot của prompt, property test |
-| Kích thước file | Không kiểm tra | `nodes.py` 3.450 dòng, `artifacts/service.py` 1.565 dòng, `executor.py` 1.095 dòng |
-| ADR | `CONTRIBUTING.md` đã quy định `docs/adr/NNNN-title.md` theo mẫu `docs/adr/0000-template.md`, nhưng thư mục chưa có; quyết định đang nằm trong bảng của [target architecture](07-target-architecture.md) mục 16 | Cần tạo thư mục và một file cho mỗi quyết định |
+| Kích thước file | Test ở `tests/architecture/` giới hạn mỗi module 400 dòng | Đủ; các file đang vượt, như `nodes.py`, `artifacts/service.py` và `executor.py`, nằm trong baseline và chỉ được giảm |
+| ADR | `CONTRIBUTING.md` đã quy định `docs/adr/NNNN-title.md` theo mẫu `docs/adr/0000-template.md`; thư mục mới chỉ có file mẫu, quyết định đang nằm trong bảng của [target architecture](07-target-architecture.md) mục 16 | Cần một file cho mỗi quyết định |
 
 ## 2. Thứ tự setup
 
@@ -34,11 +34,11 @@ Thứ tự dựa trên hai điều kiện. Trước khi đổi cấu trúc, nhó
 |---|---|---|---|
 | 1 | Test infrastructure: `as_params`, `test_layout.py`, case table, pending xfail | Mọi PR sau dùng | [migration plan](08-migration-plan.md) PR 0.4 (đã làm phần lớn trong đợt này) |
 | 2 | Snapshot của request gửi model cho từng role, với dữ liệu mẫu cố định | Snapshot không giữ hành vi cũ, vì hành vi cũ có thể sai; nó làm cho mọi thay đổi của prompt và context hiện ra trong diff. PR refactor phải giữ snapshot không đổi; PR đổi hành vi đổi snapshot có chủ đích và được đánh giá bằng test của target behavior và eval ([migration plan](08-migration-plan.md) nguyên tắc 8) | Mới: PR 0.5 |
-| 3 | Ratchet: contract import theo target module ở chế độ có danh sách ngoại lệ, test kích thước file có danh sách ngoại lệ, luật Ruff mới đánh dấu vi phạm cũ trên từng dòng | Code mới không đi sai hướng trong lúc migrate | [migration plan](08-migration-plan.md) PR 0.2, thêm phần của mục 4 |
+| 3 | Ratchet: contract import theo target module ở chế độ có danh sách ngoại lệ, test kích thước file có danh sách ngoại lệ, luật Ruff mới đánh dấu vi phạm cũ trên từng dòng | Code mới không đi sai hướng trong lúc migrate | [migration plan](08-migration-plan.md) PR 0.2, thêm phần của mục 4. Đã làm |
 | 4 | Container DI và cách inject (mục 3) | Mọi interface mới (tracer, model client, runtime, checkpoint store) cần chỗ wiring | Mới: PR 0.6 |
-| 5 | MLflow setup | Có nơi nhận trace trước khi backend ghi span | [migration plan](08-migration-plan.md) PR 1.0 |
-| 6 | ADR: mỗi quyết định A1 đến A6, M, P, D một file MADR | Quyết định có trạng thái, ngày, lý do và bị thay thế bởi ADR nào; A3 vừa đổi là ví dụ | Mới: PR 0.7 |
-| 7 | Tracing, rồi eval baseline | Đo trước khi đổi hành vi | [migration plan](08-migration-plan.md) giai đoạn 1, 2 |
+| 5 | MLflow setup | Có nơi nhận trace trước khi backend ghi span | [migration plan](08-migration-plan.md) PR 1.0. Đã làm |
+| 6 | ADR: mỗi quyết định A1 đến A6, M, P, D một file MADR | Quyết định có trạng thái, ngày, lý do và bị thay thế bởi ADR nào; A3 vừa đổi là ví dụ | Mới: PR 0.7. Đã có file mẫu |
+| 7 | Tracing, rồi eval baseline | Đo trước khi đổi hành vi | [migration plan](08-migration-plan.md) giai đoạn 1, 2. Tracing đã làm, trừ PR 1.5; baseline chưa có |
 
 ## 3. Dependency injection
 
@@ -206,7 +206,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Provider | Chỉ `llm.infrastructure` import `langchain_openai`, `langchain_anthropic` |
 | Observability | Chỉ `observability` adapter import `opentelemetry`, `mlflow` |
 
-Contract LangGraph và Provider đã có, viết theo đường dẫn module hiện tại. Contract trong module và giữa các module được thêm khi code chia theo module (giai đoạn 8).
+Contract LangGraph, Provider và Observability đã có, viết theo đường dẫn module hiện tại. Contract trong module và giữa các module được thêm khi code chia theo module (giai đoạn 8).
 
 ### 4.4 Kiểu có tên: hiện trạng và các bước tiếp
 
@@ -326,7 +326,7 @@ Bổ sung cho naming của CONTRIBUTING (snake_case, PascalCase, UPPER_SNAKE_CAS
 ## 8. Checklist
 
 - [ ] Snapshot request của mọi role có trước giai đoạn 4.
-- [ ] Ratchet: contract, kích thước file, luật Ruff mới; mỗi loại có danh sách ngoại lệ chỉ được giảm.
+- [x] Ratchet: contract, kích thước file, luật Ruff mới; mỗi loại có danh sách ngoại lệ chỉ được giảm.
 - [ ] Composition root theo scope app, run, step; không đọc setting ngoài composition root.
 - [ ] ADR cho từng quyết định.
 - [x] `backend/CONTRIBUTING.md` tách từ `CONTRIBUTING.md` gốc, có naming, DI, lint, prompt injection, version, mã lỗi.

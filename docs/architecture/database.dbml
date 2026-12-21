@@ -432,7 +432,6 @@ Table runs {
   cache_write_tokens bigint [not null, default: 0]
   cost_usd numeric [not null, default: 0]
   duration_ms bigint [not null, default: 0]
-  trace_id text
   started_at timestamptz
   finished_at timestamptz
   created_at timestamptz [not null]
