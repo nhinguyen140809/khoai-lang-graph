@@ -41,6 +41,7 @@ RULES = [
     shared_helpers.JSON_RULE,
     shared_helpers.NUMBERING_RULE,
     shared_helpers.PAGING_RULE,
+    shared_helpers.RUN_LIMITS_RULE,
 ]
 
 

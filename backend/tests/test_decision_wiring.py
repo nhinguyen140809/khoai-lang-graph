@@ -1,10 +1,9 @@
 """The decision-layer wiring: the three gate points of the workflow call it,
 and its graded answers replace the LLM's only when the confidence policy
-allows (decisions.py — Jev / mock via DECISION_PROVIDER, off by default)."""
+allows (decisions.py: Jev or mock, as the decision settings of the run name it, off by default)."""
 
 from __future__ import annotations
 
-import os
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -20,33 +19,16 @@ from khoailanggraph.agents.requirements_engineering.definition import agent_role
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.llm import reset_model_cache
+from khoailanggraph.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
-from support.fake_search import demo_research_search
-from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+from support.in_memory_sinks import InMemoryArtifactSink
+from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
     from collections.abc import Generator
 
-    from langchain_core.runnables import RunnableConfig
-
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink
 
 ROLES = sorted(agent_roles())
-
-
-def _config(sink: ArtifactSink, directives: InMemoryDirectiveSink) -> RunnableConfig:
-    return {
-        "configurable": {
-            "run_id": "run-1",
-            "artifact_sink": sink,
-            "directive_sink": directives,
-            "models": dict.fromkeys(ROLES, "fake:demo"),
-            "research_search": demo_research_search,
-            "project_documents": lambda _project_id: [],
-            "pending_messages": [{"id": "m0", "content": DEMO_INTENT}],
-            "max_interview_messages": 8,
-        }
-    }
 
 
 def _state() -> REState:
@@ -104,14 +86,17 @@ def test_gate_points_call_the_decision_layer() -> None:
     calls: list[str] = []
 
     def _run(
-        decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+        _settings: DecisionSettings,
+        decision_id: str,
+        context: dict[str, Any],
+        specs: list[DecisionSpec],
     ) -> DecisionResult:
         calls.append(decision_id)
         return _result(decision_id, specs, 0.95)
 
     sink = InMemoryArtifactSink()
     with patch.object(nodes, "run_decision", _run):
-        final = build_re_graph().invoke(_state(), config=_config(sink, InMemoryDirectiveSink()))
+        final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
     assert set(calls) >= {
@@ -128,14 +113,17 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
     """Auto-graded answers replace the engineer's type/priority values."""
 
     def _run(
-        decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+        _settings: DecisionSettings,
+        decision_id: str,
+        context: dict[str, Any],
+        specs: list[DecisionSpec],
     ) -> DecisionResult:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.95, override)
 
     sink = InMemoryArtifactSink()
     with patch.object(nodes, "run_decision", _run):
-        final = build_re_graph().invoke(_state(), config=_config(sink, InMemoryDirectiveSink()))
+        final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
     specs_written = [e for e in sink.items if e["kind"] == "spec_requirement"]
@@ -147,14 +135,17 @@ def test_low_confidence_keeps_the_llm_values() -> None:
     """Between the two thresholds the engineer's own values stay."""
 
     def _run(
-        decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+        _settings: DecisionSettings,
+        decision_id: str,
+        context: dict[str, Any],
+        specs: list[DecisionSpec],
     ) -> DecisionResult:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.5, override)
 
     sink = InMemoryArtifactSink()
     with patch.object(nodes, "run_decision", _run):
-        final = build_re_graph().invoke(_state(), config=_config(sink, InMemoryDirectiveSink()))
+        final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
     specs_written = [e for e in sink.items if e["kind"] == "spec_requirement"]
@@ -162,17 +153,12 @@ def test_low_confidence_keeps_the_llm_values() -> None:
     assert all(str(e["content"].get("priority")) != "could" for e in specs_written)
 
 
-def test_env_mock_provider_flows_through_the_real_path() -> None:
-    """DECISION_PROVIDER=mock (the real env knob, unpatched) drives the whole
-    workflow through run_decision; mock echoes the LLM defaults, so the
-    scripted flow stays identical."""
-    os.environ["DECISION_PROVIDER"] = "mock"
-    try:
-        sink = InMemoryArtifactSink()
-        final = build_re_graph().invoke(_state(), config=_config(sink, InMemoryDirectiveSink()))
-    finally:
-        # restore, not pop: an absent var would fall back to backend/.env
-        os.environ["DECISION_PROVIDER"] = "off"
+def test_the_mock_provider_flows_through_the_real_path() -> None:
+    """The mock provider (unpatched) drives the whole workflow through run_decision; mock echoes
+    the LLM defaults, so the scripted flow stays identical."""
+    sink = InMemoryArtifactSink()
+    mock = DecisionSettings(decision_provider=DecisionProvider.MOCK)
+    final = build_re_graph().invoke(_state(), context=fake_run_context(sink, decisions=mock))
 
     assert final["status"] == "succeeded", final.get("error")
     messages = [e for e in sink.items if e["kind"] == "interview_message"]

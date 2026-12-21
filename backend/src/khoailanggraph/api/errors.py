@@ -14,8 +14,9 @@ import structlog
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.api.request_context import REQUEST_ID_HEADER, request_id_of
+from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.platform.app_state import settings_of
+from khoailanggraph.platform.http.request_state import request_id_of
 from khoailanggraph.shared.types.errors import (
     ERRORS,
     AppError,

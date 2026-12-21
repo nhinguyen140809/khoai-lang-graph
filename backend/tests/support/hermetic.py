@@ -53,4 +53,4 @@ def install_fake_provider() -> None:
         # model in a test, so that no test reaches a provider.
         "assistant": FAKE_MODEL_ID,
     }
-    service_seam.make_research_search = lambda _settings: demo_research_search
+    service_seam.make_research_search = lambda *_: demo_research_search

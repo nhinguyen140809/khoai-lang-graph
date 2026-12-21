@@ -1,9 +1,9 @@
 """The single entry point every agent uses to obtain its chat model.
 
-`get_chat_model(role, config)` resolves the role to a `provider:model` string
+`get_chat_model(role, models)` resolves the role to a `provider:model` string
 (run override > project > user > the role's models.yaml default; the run's
-frozen map arrives as `config["configurable"]["models"]`) and builds — or
-reuses — the chat model for it. Every model id resolves through the provider
+frozen map arrives as `models`) and builds, or
+reuses, the chat model for it. Every model id resolves through the provider
 registry (models.yaml) — production always uses a real provider.
 
 A node never hard-codes a model and never builds a chat model itself
@@ -12,13 +12,14 @@ A node never hard-codes a model and never builds a chat model itself
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.llm.registry import default_registry, llm_settings, use_settings
 from khoailanggraph.settings import env_value
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from langchain_core.language_models.chat_models import BaseChatModel
 
     from khoailanggraph.llm.registry import ModelProfile
@@ -33,12 +34,11 @@ def configure_models(settings: LlmSettings) -> None:
     reset_model_cache()
 
 
-def resolve_model_id(role: str, config: Mapping[str, Any] | None = None) -> str:
-    """The `provider:model` a role uses for this run, per the resolution order."""
-    configurable = dict(config or {}).get("configurable", {})
-    overrides = configurable.get("models") if isinstance(configurable, Mapping) else None
-    if overrides and role in overrides:
-        return str(overrides[role])
+def resolve_model_id(role: str, models: Mapping[str, str] | None = None) -> str:
+    """The `provider:model` a role uses for this run, per the resolution order: the model that
+    the run chose for the role, else the default of the role."""
+    if models and role in models:
+        return models[role]
     return default_registry().model_for_role(role)
 
 
@@ -112,9 +112,9 @@ def build_chat_model(model_id: str, temperature: float | None = None) -> BaseCha
     raise ValueError(msg)
 
 
-def get_chat_model(role: str, config: Mapping[str, Any] | None = None) -> BaseChatModel:
-    """The chat model a node with `role` uses for the run of `config`."""
-    model_id = resolve_model_id(role, config)
+def get_chat_model(role: str, models: Mapping[str, str] | None = None) -> BaseChatModel:
+    """The chat model a node with `role` uses for a run that chose `models`."""
+    model_id = resolve_model_id(role, models)
     temperature = default_registry().default_temperature
     key = (model_id, temperature)
     if key not in _model_cache:

@@ -1,7 +1,8 @@
 """What the shared code already does is not written again in a module: a text that is too long is
 cut by `shared.text`, a column that holds JSON is read and written through `platform.json_bytes`,
-the next number of a list comes from `platform.numbering`, and a list is paged by
-`platform.paging`."""
+the next number of a list comes from `platform.numbering`, a list is paged by
+`platform.paging`, and the limits of a run are read through `ExecutionConfig` of
+`domain.run_config`."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from architecture.baseline.shared_helpers import (
     HAND_NUMBERING,
     HAND_PAGING,
     JSON_COLUMN_CODECS,
+    RUN_LIMIT_READS,
     TEXT_CUTS,
 )
 from architecture.ratchet import Rule
@@ -26,6 +28,9 @@ NUMBERING_MODULE = "khoailanggraph.platform.numbering"
 PAGING_MODULE = "khoailanggraph.platform.paging"
 # The name of the position where a page starts, as the routes take it.
 CURSOR_NAME = "cursor"
+RUN_CONFIG_MODULE = "khoailanggraph.domain.run_config"
+# The keys of the config of a run that `ExecutionConfig` reads with their types and defaults.
+RUN_LIMIT_KEYS = frozenset({"max_steps", "max_cost_usd"})
 # The functions of the numbering module that a caller gives the query of the last number.
 NUMBERING_FUNCTIONS = frozenset({"next_number", "insert_numbered"})
 JSON_ALIASES = frozenset({"json", "jsonlib"})
@@ -176,6 +181,32 @@ def hand_paging_in(tree: ast.Module) -> int:
     return offsets + slices
 
 
+def _names_a_run_limit(node: ast.AST) -> bool:
+    return isinstance(node, ast.Constant) and node.value in RUN_LIMIT_KEYS
+
+
+def run_limit_reads_in(tree: ast.Module) -> int:
+    """How many times a module reads a limit of a run from a dict by its key, with `.get` or a
+    subscript, instead of reading the typed config."""
+    gets = sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == "get"
+        and node.args
+        and _names_a_run_limit(node.args[0])
+    )
+    subscripts = sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Subscript)
+        and isinstance(node.ctx, ast.Load)
+        and _names_a_run_limit(node.slice)
+    )
+    return gets + subscripts
+
+
 def _outside(module: str, count: Callable[[ast.Module], int]) -> dict[str, int]:
     """The count of each module but `module`, for the modules where it is not zero."""
     found = {
@@ -198,6 +229,10 @@ def hand_numbering() -> dict[str, int]:
 
 def hand_paging() -> dict[str, int]:
     return _outside(PAGING_MODULE, hand_paging_in)
+
+
+def run_limit_reads() -> dict[str, int]:
+    return _outside(RUN_CONFIG_MODULE, run_limit_reads_in)
 
 
 TEXT_RULE = Rule(
@@ -230,4 +265,12 @@ PAGING_RULE = Rule(
     baseline_name="HAND_PAGING",
     find=hand_paging,
     baseline=HAND_PAGING,
+)
+
+RUN_LIMITS_RULE = Rule(
+    name="the limits of a run are read through its typed config",
+    advice="validate the config with ExecutionConfig and read its fields",
+    baseline_name="RUN_LIMIT_READS",
+    find=run_limit_reads,
+    baseline=RUN_LIMIT_READS,
 )

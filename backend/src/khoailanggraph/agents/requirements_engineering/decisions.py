@@ -167,10 +167,10 @@ def _render_state_for_llm(context: dict[str, Any]) -> str:
     return rendered[:_STATE_RENDER_LIMIT]
 
 
-def _decision_model_id() -> str:
+def _decision_model_id(settings: DecisionSettings) -> str:
     """The model the llm provider decides with: DECISION_MODEL, else the default model of the
     model profiles."""
-    configured = decision_settings().decision_model
+    configured = settings.decision_model
     if configured:
         return configured.strip()
     return default_registry().default_model
@@ -186,6 +186,9 @@ class LLMDecisionModel:
 
     provider_name = "llm"
     calibrated = False
+
+    def __init__(self, settings: DecisionSettings) -> None:
+        self._settings = settings
 
     def decide(  # noqa: D102 - older than the rule
         self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
@@ -222,7 +225,7 @@ class LLMDecisionModel:
                 lines.append(f"- `{spec.name}`: choose one of [{rendered}]")
         lines.append("INPUT STATE (JSON):\n" + _render_state_for_llm(context))
 
-        model = llm_factory.build_chat_model(_decision_model_id())
+        model = llm_factory.build_chat_model(_decision_model_id(self._settings))
         outcome = model.with_structured_output(prompt_schema).invoke(
             [("system", lines[0]), ("human", "\n".join(lines[1:]))]
         )
@@ -271,6 +274,9 @@ class JevDecisionModel:  # noqa: D101 - older than the rule
     provider_name = "jev"
     calibrated = True
 
+    def __init__(self, settings: DecisionSettings) -> None:
+        self._settings = settings
+
     def decide(  # noqa: D102 - older than the rule
         self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
     ) -> DecisionResult:
@@ -300,9 +306,7 @@ class JevDecisionModel:  # noqa: D101 - older than the rule
                     },
                 }
 
-        # The key reaches the SDK either way — real env var first (tests),
-        # backend/.env through Settings second (the committed-free path).
-        settings = decision_settings()
+        settings = self._settings
         api_key = settings.typesafe_api_key
         base_url = settings.typesafe_base_url
         credentials: dict[str, Any] = {}
@@ -338,47 +342,42 @@ class JevDecisionModel:  # noqa: D101 - older than the rule
 # ---------------------------------------------------------------------------
 
 
-def decision_settings() -> DecisionSettings:
-    """The settings of the decision layer, read again on every call so that a change of the
-    environment (a test, a script) takes effect without a restart."""
-    return DecisionSettings()
-
-
-def policy_from_environment() -> ConfidencePolicy:  # noqa: D103 - older than the rule
-    settings = decision_settings()
+def confidence_policy(settings: DecisionSettings) -> ConfidencePolicy:
+    """How sure an answer must be to be applied, or to skip the review."""
     return ConfidencePolicy(
         auto=settings.decision_apply_confidence, review=settings.decision_skip_review_confidence
     )
 
 
-def get_decision_model() -> DecisionModel | None:
-    """The decision model the DECISION_PROVIDER env names; None when off."""
-    match decision_settings().decision_provider:
+def get_decision_model(settings: DecisionSettings) -> DecisionModel | None:
+    """The decision model that the settings name; None when off."""
+    match settings.decision_provider:
         case DecisionProvider.OFF:
             return None
         case DecisionProvider.MOCK:
             return MockDecisionModel()
         case DecisionProvider.LLM:
-            return LLMDecisionModel()
+            return LLMDecisionModel(settings)
         case DecisionProvider.JEV:
-            return JevDecisionModel()
+            return JevDecisionModel(settings)
         case unknown:
             assert_never(unknown)
 
 
 def run_decision(
+    settings: DecisionSettings,
     decision_id: str,
     context: dict[str, Any],
     specs: list[DecisionSpec],
 ) -> DecisionResult | None:
-    """Call the provider; on error, fall back (mock by default)."""
-    model = get_decision_model()
+    """Call the provider that the settings name; on error, fall back (mock by default)."""
+    model = get_decision_model(settings)
     if model is None:
         return None
     try:
         return model.decide(decision_id, context, specs)
     except DecisionProviderError:
-        if decision_settings().decision_fallback != DecisionFallback.MOCK:
+        if settings.decision_fallback != DecisionFallback.MOCK:
             return None
         fallback_model: DecisionModel = MockDecisionModel()
         result = fallback_model.decide(decision_id, context, specs)
@@ -427,7 +426,7 @@ __all__ = [
     "LLMDecisionModel",
     "MockDecisionModel",
     "apply_confidence_policy",
+    "confidence_policy",
     "new_decision_id",
-    "policy_from_environment",
     "run_decision",
 ]

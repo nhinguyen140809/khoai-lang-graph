@@ -15,6 +15,7 @@ from architecture.shared_helpers import (
     hand_numbering_in,
     hand_paging_in,
     json_column_codecs_in,
+    run_limit_reads_in,
     text_cuts_in,
 )
 from architecture.sources import SourceFile
@@ -199,3 +200,18 @@ def test_a_number_taken_by_hand_is_found(code: str, count: int) -> None:
 )
 def test_a_page_cut_by_hand_is_found(code: str, count: int) -> None:
     assert hand_paging_in(ast.parse(code)) == count
+
+
+@pytest.mark.parametrize(
+    ("code", "count"),
+    [
+        ('limit = config.get("max_steps", 50)', 1),
+        ('cost = config["max_cost_usd"]', 1),
+        ('steps = int(self.config.get("max_steps", DEFAULT_MAX_STEPS)) * 2', 1),
+        ("limit = ExecutionConfig.model_validate(config).max_steps", 0),
+        ('config["max_steps"] = 10', 0),
+        ('models = chosen.get("models")', 0),
+    ],
+)
+def test_a_limit_of_a_run_read_from_a_dict_is_found(code: str, count: int) -> None:
+    assert run_limit_reads_in(ast.parse(code)) == count

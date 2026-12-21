@@ -32,13 +32,13 @@ import structlog
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
+from khoailanggraph.agents.requirements_engineering import RunContext, review, routing
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering import review, routing
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.domain.errors import NotNumberedError
-from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
+from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.domain.statuses import (
     InterruptStatus,
     MessageAuthor,
@@ -63,6 +63,7 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
 from khoailanggraph.llm import reset_model_cache
@@ -81,7 +82,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
-    from khoailanggraph.agents.requirements_engineering.ports import DirectiveItem
 
 # The state fields that hold the items of a kind, and the state fields that hold an artifact.
 ITEM_FIELDS = {
@@ -102,6 +102,10 @@ ARTIFACT_FIELDS = {
     "validation_report": "validation_report",
 }
 PROJECT_NAME_LENGTH = 60
+# The graph counts its own supersteps, which may be more than the steps that the run counts; the
+# limit of the graph leaves room for them, so that the run reaches its own limit first.
+SUPERSTEPS_PER_STEP = 2
+MIN_RECURSION_LIMIT = 50
 TOKEN_GROUP_SECONDS = 0.2
 ENTRY_NODES = {"planner", "intent_router"}
 
@@ -141,54 +145,6 @@ class RunExecutor:
             thread.join(timeout)
 
 
-class DirectiveSink:
-    """Records the directives that the nodes issue, with the step that issued them."""
-
-    def __init__(self, session: Session, step_id: Callable[[], UUID | None]) -> None:
-        self.session = session
-        self.step_id = step_id
-
-    def create_directive(  # noqa: PLR0913 - older than the rule
-        self,
-        run_id: str,
-        kind: str,
-        *,
-        target_node: str,
-        iteration: int,
-        instruction: str,
-        items: list[DirectiveItem],
-    ) -> str:
-        """Store a directive issued by the current step and return its id."""
-        row = DirectiveRow(
-            id=new_id(),
-            run_id=UUID(run_id),
-            kind=kind,
-            issued_by_step_id=self.step_id(),
-            target_node=target_node,
-            iteration=iteration,
-            instruction=instruction,
-            items_json=_dumps(items),
-            details_json=_dumps({}),
-        )
-        self.session.add(row)
-        self.session.flush()
-        return str(row.id)
-
-    def read_directive(self, directive_id: str) -> Any:  # noqa: ANN401 - older than the rule
-        """The directive with this id as the nodes read it, or None when there is none."""
-        row = self.session.get(DirectiveRow, UUID(directive_id))
-        if row is None:
-            return None
-        return {
-            "id": str(row.id),
-            "kind": row.kind,
-            "target_node": row.target_node,
-            "iteration": row.iteration,
-            "instruction": row.instruction,
-            "item_ids": [str(entry["item_id"]) for entry in read_list(row.items_json)],
-        }
-
-
 class UsageGate:
     """Around every call to a model: the limits before it, the usage after it."""
 
@@ -208,8 +164,8 @@ class UsageGate:
         # it and no write lock is held while the model works.
         walker.commit()
         spent = walker.run_usage["cost_usd"]
-        limit = walker.config.get("max_cost_usd")
-        if limit is not None and spent >= float(limit):
+        limit = walker.limits.max_cost_usd
+        if limit is not None and spent >= limit:
             msg = messages.RUN_COST_LIMIT.format(limit=limit)
             raise RunLimitError(ErrorCode.COST_LIMIT_EXCEEDED, msg)
         budget = walker.month_budget
@@ -245,6 +201,7 @@ class RunWalker:
     project: ProjectRow = field(init=False)
     sink: SqlArtifactSink = field(init=False)
     config: dict[str, Any] = field(default_factory=dict)
+    limits: ExecutionConfig = field(default_factory=ExecutionConfig)
     state: REState | None = None
     step: RunStepRow | None = None
     chunk: dict[str, Any] = field(default_factory=dict)
@@ -276,6 +233,7 @@ class RunWalker:
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
             self.project = cast("ProjectRow", session.get(ProjectRow, run.project_id))
             self.config = read_object(run.run_config_json)
+            self.limits = ExecutionConfig.model_validate(self.config)
             self.run_usage = run_usage_totals.usage_of(run.usage_json)
             self._load_budget()
             self.sink = SqlArtifactSink(self.engine, run_id=run.id, thread_id=self.thread.id)
@@ -581,14 +539,15 @@ class RunWalker:
     # — the walk —
     def _walk(self, state: REState) -> None:  # noqa: C901, PLR0912 - older than the rule
         graph = build_re_graph()
-        sink_config = self._graph_config()
+        context = self._run_context()
         while True:
             restart = False
             self.state = state
             for mode, payload in cast("Any", graph).stream(
                 state,
                 stream_mode=["tasks", "updates", "values"],
-                config=sink_config,
+                config={"recursion_limit": self._recursion_limit()},
+                context=context,
             ):
                 if mode == "tasks":  # noqa: PLR2004 - older than the rule
                     task = cast("dict[str, Any]", payload)
@@ -612,36 +571,38 @@ class RunWalker:
             state = cast("REState", dict(self.state or state))  # type: ignore[unreachable]
             state["start_at"] = "intent_router"
 
-    def _graph_config(self) -> dict[str, Any]:
-        engine = self.engine
-        return {
-            "recursion_limit": max(int(self.config.get("max_steps", DEFAULT_MAX_STEPS)) * 2, 50),
-            "configurable": {
-                "run_id": str(self.run.id),
-                "artifact_sink": self.sink,
-                "directive_sink": DirectiveSink(
-                    self.session, lambda: self.step.id if self.step is not None else None
+    def _recursion_limit(self) -> int:
+        return max(self.limits.max_steps * SUPERSTEPS_PER_STEP, MIN_RECURSION_LIMIT)
+
+    def _run_context(self) -> RunContext:
+        return RunContext(
+            run_id=str(self.run.id),
+            artifact_sink=self.sink,
+            directive_sink=DirectiveSink(
+                self.session, lambda: self.step.id if self.step is not None else None
+            ),
+            llm_gate=UsageGate(self),
+            models=self.limits.models,
+            pending_messages=self.pending_for_router,
+            message_history=self._message_history(),
+            max_interview_messages=self.settings.runs.history_max_interview_messages,
+            decisions=self.settings.decisions,
+            research_search=self.tool(
+                "research_search",
+                service.make_research_search(
+                    self.settings.research, self.settings.runs.tool_timeout
                 ),
-                "llm_gate": UsageGate(self),
-                "models": self.config.get("models", {}),
-                "pending_messages": self.pending_for_router,
-                "message_history": self._message_history(),
-                "max_interview_messages": self.settings.runs.history_max_interview_messages,
-                "research_search": self.tool(
-                    "research_search",
-                    service.make_research_search(self.settings),
-                    lambda queries, options=None: {
-                        "queries": list(queries),
-                        **({"options": dict(options)} if options else {}),
-                    },
-                ),
-                "project_documents": self.tool(
-                    "project_documents",
-                    lambda project_id: sync_latest_texts(engine, UUID(str(project_id))),
-                    lambda project_id: {"project_id": str(project_id)},
-                ),
-            },
-        }
+                lambda queries, options=None: {
+                    "queries": list(queries),
+                    **({"options": dict(options)} if options else {}),
+                },
+            ),
+            project_documents=self.tool(
+                "project_documents",
+                lambda project_id: sync_latest_texts(self.engine, UUID(str(project_id))),
+                lambda project_id: {"project_id": str(project_id)},
+            ),
+        )
 
     def _message_history(self) -> list[str]:
         """The last messages of the thread before the ones the router reads now, oldest first."""
@@ -737,10 +698,10 @@ class RunWalker:
             return "stop"
         if node != "intent_router" and self._pending_messages():  # noqa: PLR2004 - older than the rule
             return "router"
-        if self.run.step_count >= int(self.config.get("max_steps", DEFAULT_MAX_STEPS)):
+        if self.run.step_count >= self.limits.max_steps:
             self.failure = (
                 ErrorCode.STEP_LIMIT_EXCEEDED,
-                f"The run reached its limit of {self.config.get('max_steps')} steps.",
+                f"The run reached its limit of {self.limits.max_steps} steps.",
             )
             return "stop"
         self._begin_step(node)

@@ -398,7 +398,7 @@ async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
         time.sleep(0.5)
         return []
 
-    monkeypatch.setattr(runs_service, "make_research_search", lambda _settings: slow)
+    monkeypatch.setattr(runs_service, "make_research_search", lambda *_: slow)
 
     run = (await send_task(client, await open_thread(client), []))["run"]
 

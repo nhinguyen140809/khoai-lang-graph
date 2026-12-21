@@ -238,7 +238,3 @@ async def usage_of_month(
         total=_totals(total),
         groups=[schemas.UsageGroup(key=key, usage=_totals(usage)) for key, usage in ordered],
     )
-
-
-def current_session_id(value: object) -> UUID | None:  # noqa: D103 - older than the rule
-    return value if isinstance(value, UUID) else None

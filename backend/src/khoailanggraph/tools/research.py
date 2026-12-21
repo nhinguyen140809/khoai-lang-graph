@@ -2,8 +2,8 @@
 # and https URLs.
 """Research document search for the corpus builder node (MAJ-EVAL corpus step).
 
-One callable per run, injected through the run's LangGraph configurable as
-`research_search` — the same pattern as `artifact_sink`. It takes the search
+One callable per run, handed to the nodes in the context of the run as
+`research_search`, like `artifact_sink`. It takes the search
 queries the node built from the plan and returns raw search hits:
 
     [{"title": ..., "url": ..., "publisher": ..., "year": ..., "text": ...}]
@@ -34,7 +34,9 @@ from khoailanggraph.tools.academic import search_academic
 from khoailanggraph.tools.sources import search_time, sources_of
 
 if TYPE_CHECKING:
-    from khoailanggraph.settings import Settings
+    from datetime import timedelta
+
+    from khoailanggraph.settings import ResearchSettings
     from khoailanggraph.tools.sources import (
         ApiSource,
         DuckDuckGoSource,
@@ -135,8 +137,9 @@ def search_tavily(
     return hits
 
 
-def make_research_search(settings: Settings) -> ResearchSearch:
-    """The run's search tool: the web part plus the academic part.
+def make_research_search(research: ResearchSettings, call_limit: timedelta) -> ResearchSearch:
+    """The run's search tool: the web part plus the academic part, within the time a run gives one
+    call.
 
     The web part is Tavily with a key (`TAVILY_API_KEY` of .env), else the
     keyless DuckDuckGo HTML endpoint with Wikipedia behind it. Unless
@@ -145,21 +148,21 @@ def make_research_search(settings: Settings) -> ResearchSearch:
     the safe node turns into a failed run (an honest error, never a fabricated
     corpus).
     """
-    sources = sources_of(settings.research)
+    sources = sources_of(research)
     web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: search_keyless(  # noqa: ARG005, E731 - older than the rule
         queries, sources=sources.keyless
     )
-    if settings.research.tavily_api_key:
-        tavily_key = settings.research.tavily_api_key
+    if research.tavily_api_key:
+        tavily_key = research.tavily_api_key
         web = lambda queries, options=None: search_tavily(  # noqa: E731
             queries, api_key=tavily_key, source=sources.tavily, options=options
         )
-    if not settings.research.academic_search_enabled:
+    if not research.academic_search_enabled:
         return _filtered(web)
-    openalex_key = settings.research.openalex_api_key
+    openalex_key = research.openalex_api_key
     # The run refuses a tool call that outlasts its limit, so the sources work side by side and
     # the academic ones stop asking once their share of that limit is spent.
-    limits = search_time(settings.runs.tool_timeout, settings.research)
+    limits = search_time(call_limit, research)
 
     def search(
         queries: Sequence[str], options: Mapping[str, Any] | None = None
@@ -424,15 +427,6 @@ def search_keyless(queries: Sequence[str], *, sources: KeylessSources) -> list[d
     if hits:
         return hits
     return search_duckduckgo(queries, source=sources.duckduckgo)
-
-
-def research_search_of(config: Mapping[str, Any]) -> ResearchSearch:
-    """The tool the run injected through its configurable — fail loudly if absent."""
-    tool = (dict(config).get("configurable") or {}).get("research_search")
-    if tool is None:
-        msg = "no research_search tool in the run's configurable"
-        raise RuntimeError(msg)
-    return tool  # type: ignore[no-any-return]
 
 
 def _head_keywords(sentence: str, limit: int = 4) -> str:

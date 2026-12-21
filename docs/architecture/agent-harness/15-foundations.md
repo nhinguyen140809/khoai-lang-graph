@@ -46,7 +46,7 @@ Thứ tự dựa trên hai điều kiện. Trước khi đổi cấu trúc, nhó
 
 Hệ thống cần dependency injection theo nghĩa sau: class nhận dependency qua constructor dưới dạng interface, không tự tạo và không đọc global. Target design đã có nhiều interface (`ModelClient`, `WorkflowWalker`, `CheckpointStore`, `ToolRegistry`, các port của Artifacts), và mỗi interface có ít nhất hai implementation (thật, in-memory cho test hoặc eval). Nếu không inject, code không thay được implementation thật bằng implementation khác.
 
-Hiện tại dependency đi qua `config["configurable"]` của LangGraph (`executor.py` `_graph_config`): một dict không có kiểu, mỗi node tự lấy. Trong target design, role nhận interface qua constructor ([target architecture](07-target-architecture.md) mục 12.1) và chỉ `GraphWalker` biết `configurable`.
+Hiện tại executor tạo một `RunContext` có kiểu cho mỗi run và truyền vào graph qua runtime context của LangGraph (`context_schema`); node nhận `RunContext` làm tham số, không đọc `config["configurable"]`. Trong target design, role nhận interface qua constructor ([target architecture](07-target-architecture.md) mục 12.1) và chỉ `GraphWalker` biết runtime context của LangGraph.
 
 ### 3.2 Phương án
 
@@ -85,7 +85,7 @@ Bốn luật đi kèm:
 - Không đọc `get_settings()` ngoài container; class nhận phần setting nó cần.
 - Không gọi constructor của implementation hạ tầng ngoài container và test.
 - Registry là `Singleton` của `AppContainer`, không singleton của module ([target architecture](07-target-architecture.md) mục 15A).
-- `config["configurable"]` chỉ được `GraphWalker` đọc.
+- Runtime context của LangGraph chỉ được `GraphWalker` tạo; không code nào đọc `config["configurable"]`.
 
 ### 3.4 Trước khi có container
 
@@ -96,9 +96,16 @@ Phần API không cần đợi container để theo luật trên. Phần này đ
 | Đọc `app.state` | Chỉ `platform/app_state.py` đọc và trả về giá trị có kiểu | Đọc `AppContainer` |
 | Tạo service cho route | File `dependencies.py` của từng feature tạo service với phần setting nó cần; route chỉ khai báo service | Hàm trong `dependencies.py` lấy service từ container |
 | Setting của model | Process gọi `configure_models` một lần khi khởi động; `llm/` không đọc `get_settings()` | Registry và model client là `Singleton` của `AppContainer` |
-| Kiểm tra luật | Test `settings_access` trong `tests/architecture/`; danh sách vi phạm cũ chỉ được giảm | Giữ nguyên |
+| Dependency của node | Executor tạo `RunContext` có kiểu (sink, gate, model của run, setting của decision layer) và truyền qua runtime context của LangGraph | `RunContainer` tạo `RunContext` |
+| State của request | Chỉ `platform/http/request_state.py` ghi và đọc `request.state` | Giữ nguyên |
+| Kiểm tra luật | Test `settings_access` trong `tests/architecture/` đếm lần gọi `get_settings()`, lần tạo class setting tại chỗ, lần đọc `request.state` và chuỗi `configurable` ngoài chỗ được phép; danh sách vi phạm cũ chỉ được giảm và hiện còn `runs/answering.py`, `runs/background.py` | Giữ nguyên |
 
 Run executor vẫn nhận cả `Settings` cho tới khi được tách thành `RunExecution` và `StepExecution`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
+
+Hai chỗ còn đọc giá trị toàn cục của process:
+
+- **Registry của model.** `llm/registry.py` giữ `ModelAccess` ở cấp module; `llm/factory`, `llm/usage`, decision layer, route `/models` và phần kiểm tra model của project gọi `default_registry()` hoặc `llm_settings()`. Test `settings_access` đếm các lần gọi này ngoài `llm/registry.py`, và danh sách chỉ được giảm. Khi có container, registry là `Singleton` của `AppContainer`.
+- **Workflow definition.** `definition.py` nạp definition mới nhất lúc import, và node đọc luật (`agent_roles`, `question_rules`) từ bản đó. Run lưu `workflow_version` nhưng node không đọc definition theo version này, nên một run được resume sau khi definition đổi sẽ chạy theo luật mới. Cần sửa khi có `RunContainer`: container nạp definition theo version của run và đưa vào `RunContext`.
 
 ## 4. Lint và kiểm tra tự động
 
@@ -177,6 +184,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
+| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` hay `llm_settings()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 7 module, chỉ được giảm |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
 | Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
 | Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |
@@ -185,6 +193,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Cột JSON đọc và ghi qua hàm dùng chung | Không gán `json.dumps(...)` vào cột `*_json`, không `json.loads` một cột `*_json`, ngoài `platform/json_bytes.py` | `JSON_COLUMN_CODECS`: 1 chỗ (response lưu lại của idempotency, có thể là object hoặc list) |
 | Đánh số qua hàm dùng chung | Hàm lấy `func.max` của một cột rồi cộng 1 thì phải đưa query đó cho `next_number` hoặc `insert_numbered` của `platform/numbering.py` | `HAND_NUMBERING`: 3 chỗ, đều là số thứ tự (event của run trong `features/runs/router.py` và `features/artifacts/service.py`, vị trí của item). Code ghi event thay đổi khi run chạy trong worker, nên các chỗ này chuyển sang hàm dùng chung sau phần đó |
 | Phân trang qua hàm dùng chung | Không gọi `.offset(...)` cho query và không cắt list từ `cursor` ngoài `platform/paging.py`; query dùng `fetch_page`, list đã có trong bộ nhớ dùng `page_of` | `HAND_PAGING` rỗng |
+| Giới hạn của run đọc qua config có kiểu | Không đọc `max_steps`, `max_cost_usd` từ dict bằng `.get` hay subscript ngoài `domain/run_config.py`; đọc qua `ExecutionConfig` | `RUN_LIMIT_READS` rỗng |
 
 ### 4.3 import-linter: contract theo target design
 
@@ -230,7 +239,6 @@ Test trong `tests/architecture/`:
 
 | Luật | Cách kiểm tra | Việc phải xong trước khi bật |
 |---|---|---|
-| Đọc setting và state qua chỗ được cấp | `settings_access` đếm thêm settings dựng tại chỗ, chỗ đọc state của request, chỗ đọc config của graph và lời gọi registry model của process | Làm cùng bước chuẩn bị container DI (0.6): node và request nhận những gì chúng cần qua tham số, rồi đếm phần còn lại |
 | Snapshot request gửi model | Mỗi loại request gửi model có một file snapshot; đổi prompt hay context thì snapshot đổi trong cùng PR | Cần một chỗ duy nhất gọi model để chụp request (bước 0.5 của [migration plan](08-migration-plan.md)) |
 | Catalog `ItemKind` | Không gọi thẳng `ItemKind(...)` ngoài catalog | Giai đoạn 7, xem mục 4.4 |
 

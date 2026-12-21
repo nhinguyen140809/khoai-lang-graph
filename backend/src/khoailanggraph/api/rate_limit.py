@@ -11,7 +11,9 @@ from collections import defaultdict, deque
 from typing import TYPE_CHECKING
 
 from khoailanggraph.api.errors import problem_response
+from khoailanggraph.features.me import UserRow
 from khoailanggraph.platform.app_state import settings_of
+from khoailanggraph.platform.http.request_state import user_of
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
@@ -54,8 +56,8 @@ def install(app: FastAPI) -> None:
         if request.method == "POST" and path in AUTH_PATHS:  # noqa: PLR2004 - older than the rule
             address = request.client.host if request.client else "unknown"
             wait = windows.hit(f"ip:{address}", settings.auth_attempts_per_minute)
-        elif path.startswith("/api/v1/") and getattr(request.state, "user", None) is not None:
-            wait = windows.hit(f"user:{request.state.user.id}", settings.requests_per_minute)
+        elif path.startswith("/api/v1/") and (user := user_of(request, UserRow)) is not None:
+            wait = windows.hit(f"user:{user.id}", settings.requests_per_minute)
         if wait is not None:
             response = problem_response(
                 AppError(ErrorCode.RATE_LIMITED, "Too many requests; try again soon."), request

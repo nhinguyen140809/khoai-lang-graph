@@ -12,10 +12,12 @@ from khoailanggraph.api import messages
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
+from khoailanggraph.features.me import UserRow
 from khoailanggraph.features.me.account_router import router as account_router
 from khoailanggraph.features.me.router import router as me_router
 from khoailanggraph.features.projects.router import router as projects_router
 from khoailanggraph.features.runs.router import router as runs_router
+from khoailanggraph.platform.http.request_state import user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
 api_router = APIRouter(prefix="/api/v1")
@@ -35,7 +37,6 @@ api_router.include_router(exports_router)
 )
 async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001, RUF029 - older than the rule
     """Auth guard of §3 for every endpoint this build has not defined."""
-    user = getattr(request.state, "user", None)
-    if user is None:
+    if user_of(request, UserRow) is None:
         raise unauthenticated()
     raise not_found(messages.PAGE_NOT_FOUND)

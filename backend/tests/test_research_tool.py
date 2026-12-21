@@ -15,6 +15,8 @@ from support.settings import make_settings
 if TYPE_CHECKING:
     import pytest
 
+    from khoailanggraph.settings import Settings
+
 _DDGL_PAGE = """
 <div class="result results_links results_links_deep web-result ">
   <h2 class="result__heading">
@@ -34,6 +36,11 @@ _DDGL_PAGE = """
   <a rel="nofollow" class="result__a" href="https://duckduckgo.com/internal">Internal page</a>
 </div>
 """
+
+
+def _search_of(settings: Settings) -> research.ResearchSearch:
+    """The search a run of these settings uses."""
+    return research.make_research_search(settings.research, settings.runs.tool_timeout)
 
 
 def test_parse_duckduckgo_html_keeps_real_rows_only() -> None:
@@ -71,11 +78,11 @@ def test_live_mode_prefers_tavily_then_the_keyless_chain(monkeypatch: pytest.Mon
     monkeypatch.setattr(research, "search_keyless", lambda queries, **_: [])
     monkeypatch.setattr(research, "search_academic", lambda queries, **_: [])
 
-    research.make_research_search(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
+    _search_of(make_settings(app_env="test", tavily_api_key="test-key"))(["q"])
     assert web_calls == ["test-key"]
 
     web_only = make_settings(app_env="test", tavily_api_key=None, academic_search_enabled=False)
-    assert research.make_research_search(web_only)(["q"]) == []
+    assert _search_of(web_only)(["q"]) == []
 
 
 def test_academic_hits_join_the_web_hits_without_duplicate_urls(
@@ -111,7 +118,7 @@ def test_academic_hits_join_the_web_hits_without_duplicate_urls(
     monkeypatch.setattr(research, "search_academic", fake_academic)
 
     settings = make_settings(app_env="test", tavily_api_key=None, openalex_api_key="oa-key")
-    hits = research.make_research_search(settings)(["q"])
+    hits = _search_of(settings)(["q"])
 
     assert [hit["url"] for hit in hits] == ["https://a.test/x", "https://doi.org/1"]
     assert seen_keys == ["oa-key"]
