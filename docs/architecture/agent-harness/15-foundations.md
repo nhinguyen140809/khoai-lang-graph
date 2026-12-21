@@ -183,6 +183,9 @@ Thêm vào `test_layout.py` (một chỗ cho mọi luật về cấu trúc mà c
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
+| Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
+| Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |
+| File test không import file test khác | Helper, fixture và fake dùng chung nằm ở `tests/support/` | `TEST_IMPORTS`: 3 chỗ, chỉ được giảm |
 
 ### 4.3 import-linter: contract theo target design
 

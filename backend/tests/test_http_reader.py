@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 URL = "https://example.test/search"
 
 
-class _Answer:
+class _FakeAnswer:
     def __init__(self, body: bytes) -> None:
         self.body = body
 
@@ -45,13 +45,13 @@ def answers(monkeypatch: pytest.MonkeyPatch) -> Iterator[list[object]]:
     """What each request is answered with, in order: an exception is raised, bytes are read."""
     queue: list[object] = []
 
-    def urlopen(_request: urllib.request.Request, timeout: float) -> _Answer:
+    def urlopen(_request: urllib.request.Request, timeout: float) -> _FakeAnswer:
         assert timeout > 0
         answer = queue.pop(0)
         if isinstance(answer, BaseException):
             raise answer
         assert isinstance(answer, bytes)
-        return _Answer(answer)
+        return _FakeAnswer(answer)
 
     monkeypatch.setattr(urllib.request, "urlopen", urlopen)
     yield queue

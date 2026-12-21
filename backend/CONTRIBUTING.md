@@ -84,9 +84,9 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 
 | Kind | Rule | Examples |
 |---|---|---|
-| Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix | `CheckpointStore`, `Tracer`, `ModelClient` |
+| Interface (`Protocol`) | A noun for the role; no `Port` suffix, no `I` prefix (`tests/architecture/interface_names.py` checks it) | `CheckpointStore`, `Tracer`, `ModelClient` |
 | Implementation | The technology or the way it works first, the interface last | `LangGraphCheckpointStore`, `SqlEntryRepository`, `OtelTracer` |
-| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior | `InMemoryCheckpointStore`, `FakeWorkflowWalker` |
+| In-memory or fake implementation | `InMemory*` when it really stores in memory; `Fake*` when it scripts behavior. A class of the tests that implements an interface of the application is one of the two (`tests/architecture/suite_layout.py` checks it) | `InMemoryCheckpointStore`, `FakeWorkflowWalker` |
 | Decorator | What it adds, then `Decorator` | `BudgetDecorator`, `TransientRetryDecorator` |
 | Use case in `application` | Verb and object | `StartRun`, `AnswerReview`, `RestoreItem` |
 | Command of a `ChangeSet` | Verb and object, no suffix | `AddEntry`, `Supersede` |
@@ -227,6 +227,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - `pytest`. Unit tests use fake LLMs; tests are deterministic and free.
 - Tests that call real LLMs are marked `@pytest.mark.llm` and left out of the default CI run.
 - Cases that share one flow and differ only in data are one parametrized test over a case table (`tests/support/params.py`); a large table lives in `<subject>_cases.py`.
+- A test file imports no other test file: what two test files share (helpers, fixtures, fakes) lives in `tests/support/`. `tests/architecture/suite_layout.py` checks it; the imports of today are in its baseline, which only shrinks.
 - A behavior that is planned but not built yet is a test marked `xfail(strict=True)` with the reason, written before the code ([test strategy](../docs/architecture/agent-harness/09-test-strategy.md)).
 - The request sent to the model by each role has a snapshot test (not in place yet). A refactor keeps the snapshots unchanged; a change of agent behavior updates them in the same pull request, together with the tests of the new behavior and the eval comparison.
 - Coverage target: at least 80% for `features/*/service.py`, `agents/` and `tools/`.

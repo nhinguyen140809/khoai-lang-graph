@@ -7,10 +7,12 @@ import pytest
 from architecture import (
     any_overrides,
     closed_sets,
+    interface_names,
     message_imports,
     module_boundaries,
     module_size,
     settings_access,
+    suite_layout,
     typed_domain,
     unchecked_types,
 )
@@ -25,6 +27,9 @@ RULES = [
     any_overrides.RULE,
     settings_access.RULE,
     message_imports.RULE,
+    interface_names.RULE,
+    suite_layout.IMPORTS_RULE,
+    suite_layout.DOUBLES_RULE,
 ]
 
 
