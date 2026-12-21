@@ -128,19 +128,9 @@ jobs:
         if: >-
           github.event_name == 'pull_request' && needs.changes.outputs.source == 'true' &&
           github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # Updates the comment of an earlier run instead of adding one for each push.
-          comments="repos/$GITHUB_REPOSITORY/issues"
-          id=$(gh api --paginate "$comments/$PR_NUMBER/comments" \
-            --jq '.[] | select(.body | startswith("<!-- coverage-report -->")) | .id' | head -n 1)
-          if [ -n "$id" ]; then
-            gh api --method PATCH "$comments/comments/$id" -F body=@"$RUNNER_TEMP/coverage.md" > /dev/null
-          else
-            gh api --method POST "$comments/$PR_NUMBER/comments" -F body=@"$RUNNER_TEMP/coverage.md" > /dev/null
-          fi
+        uses: ./.github/actions/pull-request-comment
+        with:
+          file: ${{ runner.temp }}/coverage.md
 
   # The production build, beside the checks, so that it neither waits for the unit tests nor shares
   # their time limit.
