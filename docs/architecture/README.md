@@ -106,7 +106,8 @@ This section describes the code as it is. The target structure (modules cut by f
 | `integrations/` | Empty |
 | `platform/` | Database engine and session, idempotency storage, the origin of an edit, serialization helpers |
 | `domain/` | Business rules that need no infrastructure: content schemas of the artifact kinds and item kinds, integrity rules of artifacts, items and trace links, key format, domain errors. Imports no other module |
-| `settings/` | Application settings and logging setup |
+| `shared/` | Code that knows no business: `types/` (the error of the API and the media types) and `observability/` (the setup of logging) |
+| `settings/` | Application settings, one class per concern |
 
 The evaluation harness (`research/`) is designed in [Experiments](experiments.md) and not built yet; `notebooks/` holds the notebooks of the demonstration and of a benchmark run.
 

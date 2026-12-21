@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID, uuid4
 
+import structlog
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
@@ -1074,9 +1075,13 @@ class RunWalker:
 
 def run_job(engine: Engine, run_id: UUID, *, resume_interrupt: UUID | None = None) -> None:
     """The job of a run: walk it, then walk the run that its pending messages started, and so on."""
-    next_run = RunWalker(engine, run_id).execute(resume_interrupt)
-    while next_run is not None:
-        next_run = RunWalker(engine, next_run).execute()
+    current: UUID | None = run_id
+    resume = resume_interrupt
+    while current is not None:
+        # Every line logged while the run walks carries its id.
+        with structlog.contextvars.bound_contextvars(run_id=str(current)):
+            current = RunWalker(engine, current).execute(resume)
+        resume = None
 
 
 __all__ = ["RunExecutor", "RunWalker", "UsageGate", "run_job"]

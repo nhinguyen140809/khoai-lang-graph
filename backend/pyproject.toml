@@ -111,7 +111,7 @@ convention = "google"
 "os.environ".msg = "Read configuration through Settings."
 "datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.platform.clock."
 "datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.platform.clock, the one source of time."
-"logging.getLogger".msg = "Log through structlog.get_logger(); settings/logging.py configures logging."
+"logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
 # Tests use assertions and broad fixtures by design.
@@ -120,6 +120,8 @@ convention = "google"
 "tests/**" = ["S101", "S106", "PLR2004", "D1", "ARG", "TID251", "ANN401"]
 # Settings is the one place that reads the environment.
 "src/khoailanggraph/settings/**" = ["TID251"]
+# The one place that configures the standard logging behind structlog.
+"src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
 # The one source of the current time.
 "src/khoailanggraph/platform/clock.py" = ["TID251"]
 # These signatures follow the documented store protocols (docs/DATA_SHAPE §8
@@ -185,7 +187,6 @@ module = [
     "khoailanggraph.agents.requirements_engineering.state",
     "khoailanggraph.agents.requirements_engineering.views",
     "khoailanggraph.agents.shared.catalogs",
-    "khoailanggraph.api.deps",
     "khoailanggraph.api.errors",
     "khoailanggraph.api.idempotency",
     "khoailanggraph.domain.faces.catalog",
@@ -208,7 +209,6 @@ module = [
     "khoailanggraph.features.me.account",
     "khoailanggraph.features.projects.router",
     "khoailanggraph.features.projects.validation",
-    "khoailanggraph.features.runs.background",
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
     "khoailanggraph.features.runs.resume",
@@ -219,7 +219,6 @@ module = [
     "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
-    "khoailanggraph.main",
     "khoailanggraph.platform.origin",
     "khoailanggraph.tools.research",
 ]
@@ -238,7 +237,7 @@ addopts = "-q"
 
 [tool.coverage.run]
 source = ["src/khoailanggraph"]
-omit = ["src/khoailanggraph/settings/logging.py"]
+omit = ["src/khoailanggraph/shared/observability/logging.py"]
 
 [tool.importlinter]
 root_packages = ["khoailanggraph"]

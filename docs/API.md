@@ -70,6 +70,7 @@ All endpoints live under `/api/v1`. A breaking change goes to `/api/v2`. Adding 
 | Naming items | A response that refers to an item gives an `ItemRef` with `kind` and `title`, never a key alone or a list of keys. Text that agents write for the user comes with `mentions`, the ItemRefs of the keys cited in it, so that a client names each item by its kind and title. See [Data shape: naming an item to the user](DATA_SHAPE.md#identifiers) |
 | Timestamps | ISO 8601 in UTC, for example `2026-10-02T08:30:00Z` |
 | Null | An optional field with no value is present with `null`, not omitted |
+| Request id | Every response has an `X-Request-ID` header. A request may send its own id in that header, 1 to 128 letters, digits, `.`, `_` or `-`; another value is replaced by a new id. Every log line written while the request is served carries the id, so a client can quote it in a bug report |
 | Enums | Lower-case strings with the exact values in [Data shape](DATA_SHAPE.md) |
 | Secrets | A field marked `server-only` in the [data shape](DATA_SHAPE.md#field-notation) never appears in a response: the password hash, the session token hash, the encrypted provider key and the id of its encryption key, and the storage keys. The session token itself is sent only in the cookie |
 
@@ -236,7 +237,7 @@ All paths are relative to `/api/v1`. The Phase column uses the phases of the dat
 | `GET /me` | The signed-in user | MVP |
 | `PATCH /me` | Change `display_name`, `avatar_url`; each is optional, and a field left out keeps its value. `display_name` is a text that is not empty once trimmed, of at most 100 characters; `avatar_url` is null or an `http` or `https` address; no other field; otherwise `422 validation_failed` at the field. Returns `200` with the user | MVP |
 | `POST /me/password` | Change the password; body `current_password`, `new_password`. A wrong `current_password` answers `422 validation_failed` at `current_password`; `new_password` has at least 8 characters and differs from the current password, otherwise `422` at `new_password`. Returns `204`; the session of the request stays, and every other session of the user is revoked | MVP |
-| `GET /me/sessions` | The sessions of the user that are not revoked and not expired, ordered by `last_seen_at` descending. Each has the fields of [Session](DATA_SHAPE.md#session-mvp) that are not `server-only`, and `current`, true for the session of the request | MVP |
+| `GET /me/sessions` | The sessions of the user that are not revoked and not expired, ordered by `last_seen_at` descending; `last_seen_at` is written at most once per configured interval (five minutes by default), so it may be up to that long behind the last request. Each has the fields of [Session](DATA_SHAPE.md#session-mvp) that are not `server-only`, and `current`, true for the session of the request | MVP |
 | `DELETE /me/sessions/{session_id}` | Revoke one session; `204`. Revoking the session of the request signs the user out, as `POST /auth/logout`. A session that is revoked, expired or of another user answers `404` | MVP |
 
 Login and register answer the same way for a wrong password and an unknown email, and are rate limited per IP address.

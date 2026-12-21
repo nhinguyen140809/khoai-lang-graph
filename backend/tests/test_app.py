@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from typing import TYPE_CHECKING
 
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph import main
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import AppEnv
 from support.settings import make_settings
 
 if TYPE_CHECKING:
+    import pytest
     from fastapi import FastAPI
 
 
@@ -80,3 +83,50 @@ async def test_docs_served_in_production_when_enabled() -> None:
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         assert (await http.get("/docs")).status_code == 200
+
+
+async def test_the_origin_check_reads_the_origins_of_the_app() -> None:
+    app = create_app(
+        make_settings(
+            database_url="sqlite+aiosqlite:///:memory:",
+            csrf_allowed_origins=("https://web.example",),
+        )
+    )
+    transport = ASGITransport(app=app)
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=transport, base_url="http://test") as http,
+    ):
+        allowed = await http.post(
+            "/api/v1/auth/login", json={}, headers={"Origin": "https://web.example"}
+        )
+        refused = await http.post(
+            "/api/v1/auth/login", json={}, headers={"Origin": "http://localhost:3000"}
+        )
+
+    assert allowed.status_code == 422
+    assert refused.status_code == 403
+
+
+async def test_a_failed_recovery_of_the_runs_is_logged_and_the_app_still_starts(
+    app: FastAPI, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fail(_engine: object) -> None:
+        msg = "the store is broken"
+        raise RuntimeError(msg)
+
+    monkeypatch.setattr(main, "recover_runs", fail)
+    transport = ASGITransport(app=app)
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=transport, base_url="http://test") as http,
+    ):
+        response = await http.get("/health")
+
+    assert response.status_code == 200
+    lines = [json.loads(line) for line in capsys.readouterr().out.splitlines()]
+    errors = [line for line in lines if line["level"] == "error"]
+    assert [line["event"] for line in errors] == [
+        "the runs left by the last stop were not recovered"
+    ]
+    assert "the store is broken" in errors[0]["exception"]

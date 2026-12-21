@@ -179,7 +179,8 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - `structlog` only (`logger = get_logger(__name__)`). No `print()`.
 - Log events with context, not sentences: `logger.info("tool_called", tool=name, thread_id=tid, latency_ms=ms)`.
 - Levels: `DEBUG` (dev detail), `INFO` (business events), `WARNING` (recoverable), `ERROR` (failed operation), `CRITICAL` (service down).
-- Bind `request_id` and `thread_id` in middleware so all logs of one request are correlated.
+- Every log line carries the id of the work it belongs to. The API middleware binds `request_id`: the value of the `X-Request-ID` header when it is 1 to 128 letters, digits, `.`, `_` or `-`, else a new id; the response sends it back in the same header. The run executor binds `run_id` while it walks a run. To add context, use `structlog.contextvars.bound_contextvars` instead of passing the id to each call.
+- `LOG_LEVEL` and `LOG_FORMAT` (`console` or `json`) set the lines; `shared/observability/logging.py` configures logging once when a process starts.
 - Never log API keys, tokens, passwords, or full user content in production.
 - LLM calls and agent steps are traced apart from application logs ([tracing design](../docs/architecture/agent-harness/05-tracing-design.md)).
 
