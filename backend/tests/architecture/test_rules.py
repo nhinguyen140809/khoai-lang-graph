@@ -15,6 +15,7 @@ from architecture import (
     module_size,
     policy_constants,
     settings_access,
+    shared_helpers,
     suite_layout,
     typed_domain,
     unchecked_types,
@@ -36,6 +37,8 @@ RULES = [
     interface_names.RULE,
     suite_layout.IMPORTS_RULE,
     suite_layout.DOUBLES_RULE,
+    shared_helpers.TEXT_RULE,
+    shared_helpers.JSON_RULE,
 ]
 
 

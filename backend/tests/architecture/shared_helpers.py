@@ -1,0 +1,124 @@
+"""What the shared code already does is not written again in a module: a text that is too long is
+cut by `shared.text`, and a column that holds JSON is read and written through
+`platform.json_bytes`."""
+
+from __future__ import annotations
+
+import ast
+from typing import TYPE_CHECKING
+
+from architecture.baseline.shared_helpers import JSON_COLUMN_CODECS, TEXT_CUTS
+from architecture.ratchet import Rule
+from architecture.sources import source_files
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+TEXT_MODULE = "khoailanggraph.shared.text"
+JSON_MODULE = "khoailanggraph.platform.json_bytes"
+JSON_ALIASES = frozenset({"json", "jsonlib"})
+# The marks that end a text which was cut.
+CUT_MARKS = ("...", "\u2026")
+# How the name of a column that holds JSON ends.
+JSON_COLUMN_SUFFIX = "_json"
+
+
+def _has_slice(node: ast.expr) -> bool:
+    return any(
+        isinstance(part, ast.Subscript) and isinstance(part.slice, ast.Slice)
+        for part in ast.walk(node)
+    )
+
+
+def _ends_with_cut_mark(node: ast.expr) -> bool:
+    return (
+        isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and node.value.strip().endswith(CUT_MARKS)
+    )
+
+
+def text_cuts_in(tree: ast.Module) -> int:
+    """How many times a module cuts a text itself: a slice followed by a mark of the cut."""
+    return sum(
+        1
+        for node in ast.walk(tree)
+        if isinstance(node, ast.BinOp)
+        and isinstance(node.op, ast.Add)
+        and _has_slice(node.left)
+        and _ends_with_cut_mark(node.right)
+    )
+
+
+def _json_call(node: ast.AST, name: str) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Attribute)
+        and node.func.attr == name
+        and isinstance(node.func.value, ast.Name)
+        and node.func.value.id in JSON_ALIASES
+    )
+
+
+def _names_a_json_column(node: ast.AST) -> bool:
+    return any(
+        isinstance(part, ast.Attribute) and part.attr.endswith(JSON_COLUMN_SUFFIX)
+        for part in ast.walk(node)
+    )
+
+
+def _holds_json_dumps(node: ast.AST) -> bool:
+    return any(_json_call(part, "dumps") for part in ast.walk(node))
+
+
+def json_column_codecs_in(tree: ast.Module) -> int:
+    """How many times a module writes JSON to a column, or reads a JSON column, by itself."""
+    writes = sum(
+        _holds_json_dumps(node.value)
+        for node in ast.walk(tree)
+        if (
+            isinstance(node, ast.Assign)
+            and any(
+                isinstance(target, ast.Attribute) and target.attr.endswith(JSON_COLUMN_SUFFIX)
+                for target in node.targets
+            )
+        )
+        or (isinstance(node, ast.keyword) and (node.arg or "").endswith(JSON_COLUMN_SUFFIX))
+    )
+    reads = sum(
+        1 for node in ast.walk(tree) if _json_call(node, "loads") and _names_a_json_column(node)
+    )
+    return writes + reads
+
+
+def _outside(module: str, count: Callable[[ast.Module], int]) -> dict[str, int]:
+    """The count of each module but `module`, for the modules where it is not zero."""
+    found = {
+        source.name: count(source.tree) for source in source_files() if not source.is_in(module)
+    }
+    return {name: size for name, size in found.items() if size}
+
+
+def text_cuts() -> dict[str, int]:
+    return _outside(TEXT_MODULE, text_cuts_in)
+
+
+def json_column_codecs() -> dict[str, int]:
+    return _outside(JSON_MODULE, json_column_codecs_in)
+
+
+TEXT_RULE = Rule(
+    name="a text is cut in one shared place",
+    advice="cut the text with truncate or shorten of shared.text",
+    baseline_name="TEXT_CUTS",
+    find=text_cuts,
+    baseline=TEXT_CUTS,
+)
+
+JSON_RULE = Rule(
+    name="a JSON column is read and written in one shared place",
+    advice="read the column with read_object or read_list, and write it with json_bytes",
+    baseline_name="JSON_COLUMN_CODECS",
+    find=json_column_codecs,
+    baseline=JSON_COLUMN_CODECS,
+)

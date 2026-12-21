@@ -11,6 +11,7 @@ import pytest
 from architecture.implementation_names import misnamed_in
 from architecture.model_text import model_texts_in
 from architecture.policy_constants import policy_constants_in
+from architecture.shared_helpers import json_column_codecs_in, text_cuts_in
 from architecture.sources import SourceFile
 
 if TYPE_CHECKING:
@@ -112,3 +113,34 @@ def test_a_class_without_the_attributes_of_an_interface_does_not_implement_it() 
     file = "class File:\n    def __init__(self):\n        self.name = ''\n    def read(self): ...\n"
 
     assert misnamed_in({"one": ast.parse(interface + reader + file)}) == {"one.File -> Upload"}
+
+
+@pytest.mark.parametrize(
+    ("code", "count"),
+    [
+        ('short = text[:80] + "..."', 1),
+        ('short = text[:80].rstrip() + " \u2026"', 1),
+        ('short = text[: text.rfind(" ")] + "..."', 1),
+        ('line = text[:80] + "\\n"', 0),
+        ('label = name + "..."', 0),
+        ("short = truncate(text, 80)", 0),
+    ],
+)
+def test_a_text_cut_by_hand_is_found(code: str, count: int) -> None:
+    assert text_cuts_in(ast.parse(code)) == count
+
+
+@pytest.mark.parametrize(
+    ("code", "count"),
+    [
+        ('row.usage_json = json.dumps(usage).encode("utf-8")', 1),
+        ('EventRow(data_json=jsonlib.dumps({"a": 1}).encode())', 1),
+        ("config = json.loads(row.run_config_json)", 1),
+        ('config = json.loads((row.run_config_json or b"{}").decode("utf-8"))', 1),
+        ("row.usage_json = json_bytes(usage)", 0),
+        ("cursor = json.dumps({'s': 1}).encode()", 0),
+        ("payload = json.loads(response.body)", 0),
+    ],
+)
+def test_a_json_column_written_or_read_by_hand_is_found(code: str, count: int) -> None:
+    assert json_column_codecs_in(ast.parse(code)) == count

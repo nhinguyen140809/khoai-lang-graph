@@ -188,6 +188,8 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
 | Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |
 | File test không import file test khác | Helper, fixture và fake dùng chung nằm ở `tests/support/` | `TEST_IMPORTS`: 3 chỗ, chỉ được giảm |
+| Cắt text qua hàm dùng chung | Không cắt text bằng slice rồi nối `...` ngoài `shared/text.py` | `TEXT_CUTS`: 1 chỗ (cắt ở từ cuối trong `nodes.py`) |
+| Cột JSON đọc và ghi qua hàm dùng chung | Không gán `json.dumps(...)` vào cột `*_json`, không `json.loads` một cột `*_json`, ngoài `platform/json_bytes.py` | `JSON_COLUMN_CODECS`: 1 chỗ (response lưu lại của idempotency, có thể là object hoặc list) |
 
 ### 4.3 import-linter: contract theo target design
 
