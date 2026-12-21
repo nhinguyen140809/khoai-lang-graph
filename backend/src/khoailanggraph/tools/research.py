@@ -34,7 +34,9 @@ from khoailanggraph.tools.academic import search_academic
 from khoailanggraph.tools.sources import search_time, sources_of
 
 if TYPE_CHECKING:
-    from khoailanggraph.settings import Settings
+    from datetime import timedelta
+
+    from khoailanggraph.settings import ResearchSettings
     from khoailanggraph.tools.sources import (
         ApiSource,
         DuckDuckGoSource,
@@ -135,8 +137,9 @@ def search_tavily(
     return hits
 
 
-def make_research_search(settings: Settings) -> ResearchSearch:
-    """The run's search tool: the web part plus the academic part.
+def make_research_search(research: ResearchSettings, call_limit: timedelta) -> ResearchSearch:
+    """The run's search tool: the web part plus the academic part, within the time a run gives one
+    call.
 
     The web part is Tavily with a key (`TAVILY_API_KEY` of .env), else the
     keyless DuckDuckGo HTML endpoint with Wikipedia behind it. Unless
@@ -145,21 +148,21 @@ def make_research_search(settings: Settings) -> ResearchSearch:
     the safe node turns into a failed run (an honest error, never a fabricated
     corpus).
     """
-    sources = sources_of(settings.research)
+    sources = sources_of(research)
     web: Callable[..., list[dict[str, Any]]] = lambda queries, options=None: search_keyless(  # noqa: ARG005, E731 - older than the rule
         queries, sources=sources.keyless
     )
-    if settings.research.tavily_api_key:
-        tavily_key = settings.research.tavily_api_key
+    if research.tavily_api_key:
+        tavily_key = research.tavily_api_key
         web = lambda queries, options=None: search_tavily(  # noqa: E731
             queries, api_key=tavily_key, source=sources.tavily, options=options
         )
-    if not settings.research.academic_search_enabled:
+    if not research.academic_search_enabled:
         return _filtered(web)
-    openalex_key = settings.research.openalex_api_key
+    openalex_key = research.openalex_api_key
     # The run refuses a tool call that outlasts its limit, so the sources work side by side and
     # the academic ones stop asking once their share of that limit is spent.
-    limits = search_time(settings.runs.tool_timeout, settings.research)
+    limits = search_time(call_limit, research)
 
     def search(
         queries: Sequence[str], options: Mapping[str, Any] | None = None
