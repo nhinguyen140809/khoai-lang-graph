@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
 import {
+  backendLogFile,
   backendPort,
   backendUrl,
   databaseFile,
@@ -14,6 +15,11 @@ const env = process.env as { NODE_ENV?: string }
 env.NODE_ENV ||= 'development'
 
 const uv = 'uv run python'
+
+/** On CI the tests stop after this many failures: a backend that is stuck fails all the others too. */
+const maxFailuresOnCi = 5
+/** How often the log of the backend tells what each thread is doing. */
+const secondsBetweenStacks = 10
 
 /**
  * The tests of the pages against the real backend: it starts the backend on a database made from
@@ -30,6 +36,7 @@ export default defineConfig({
   workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
+  maxFailures: process.env.CI ? maxFailuresOnCi : 0,
   reporter: process.env.CI ? 'github' : 'list',
   timeout: 60_000,
   expect: { timeout: 20_000 },
@@ -42,13 +49,15 @@ export default defineConfig({
   webServer: [
     {
       // The seed replays the scripted storyline once, then the API serves it.
-      command: `sh -c "${uv} scripts/seed_demo.py --reset && ${uv} scripts/serve_demo.py --port ${String(backendPort)}"`,
+      command: `sh -c "${uv} scripts/seed_demo.py --reset && ${uv} scripts/serve_demo.py --port ${String(backendPort)} --stacks-every ${String(secondsBetweenStacks)} > '${backendLogFile}'"`,
       cwd: '../backend',
       url: `${backendUrl}/health`,
       // The database is made again at each start, so a server that is up already is not reused.
       reuseExistingServer: false,
       timeout: 120_000,
       env: {
+        // The log is written line by line, so that it is whole when the server is stopped.
+        PYTHONUNBUFFERED: '1',
         DATABASE_URL: `sqlite:///${databaseFile}`,
         CSRF_ALLOWED_ORIGINS: JSON.stringify([frontendUrl]),
         // All the specs act as one user, who reads many lists and starts many runs a minute. The

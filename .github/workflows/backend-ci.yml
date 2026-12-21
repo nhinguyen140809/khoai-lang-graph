@@ -129,7 +129,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -145,12 +145,16 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium
       # Starts the backend on a database made from the demo seed, and the app proxied to it.
       - run: pnpm e2e:backend
-      # The CI reporter writes no HTML report; the traces of retried tests are in test-results.
-      - if: failure()
+      # The CI reporter writes no HTML report; the traces of retried tests are in test-results. The
+      # log of the backend also holds the stack of every thread, written every few seconds. A job
+      # that reaches its time limit counts as cancelled.
+      - if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: e2e-backend-test-results
-          path: frontend/test-results
+          path: |
+            frontend/test-results
+            backend/data/e2e.log
           retention-days: 7
 
   # The only required check of the backend: it fails when a job above failed or was cancelled, and
