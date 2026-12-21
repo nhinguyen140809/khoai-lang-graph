@@ -95,7 +95,7 @@ Phần API không cần đợi container để theo luật trên. Phần này đ
 |---|---|---|
 | Đọc `app.state` | Chỉ `platform/app_state.py` đọc và trả về giá trị có kiểu | Đọc `AppContainer` |
 | Tạo service cho route | File `dependencies.py` của từng feature tạo service với phần setting nó cần; route chỉ khai báo service | Hàm trong `dependencies.py` lấy service từ container |
-| Setting của model | Process gọi `configure_models` một lần khi khởi động; `llm/` không đọc `get_settings()` | Registry và model client là `Singleton` của `AppContainer` |
+| Setting của model | `ModelClients(settings)` nhận setting qua constructor; `llm/` không đọc `get_settings()` | Registry và model client là `Singleton` của `AppContainer` |
 | Dependency của node | Executor tạo `RunContext` có kiểu (sink, gate, model của run, setting của decision layer) và truyền qua runtime context của LangGraph | `RunContainer` tạo `RunContext` |
 | State của request | Chỉ `platform/http/request_state.py` ghi và đọc `request.state` | Giữ nguyên |
 | Kiểm tra luật | Test `settings_access` trong `tests/architecture/` đếm lần gọi `get_settings()`, lần tạo class setting tại chỗ, lần đọc `request.state` và chuỗi `configurable` ngoài chỗ được phép; danh sách vi phạm cũ chỉ được giảm và hiện còn `runs/answering.py`, `runs/background.py` | Giữ nguyên |
@@ -104,7 +104,7 @@ Run executor vẫn nhận cả `Settings` cho tới khi được tách thành `R
 
 Hai chỗ còn đọc giá trị toàn cục của process:
 
-- **Registry của model.** `llm/registry.py` giữ `ModelAccess` ở cấp module; `llm/factory`, `llm/usage`, decision layer, route `/models` và phần kiểm tra model của project gọi `default_registry()` hoặc `llm_settings()`. Test `settings_access` đếm các lần gọi này ngoài `llm/registry.py`, và danh sách chỉ được giảm. Khi có container, registry là `Singleton` của `AppContainer`.
+- **Registry của model.** `ModelFactory` nhận registry và setting qua constructor, và `cost_of` nhận giá của model. `ModelClients` giữ factory này; mỗi run và mỗi message của assistant có một `ModelClients` riêng. `llm/registry.py` còn giữ `ModelAccess` ở cấp module cho danh mục model: route `/models` và phần kiểm tra model của project gọi `default_registry()`. Test `settings_access` đếm các lần gọi này ngoài `llm/registry.py`, và danh sách chỉ được giảm. Khi có container, registry là `Singleton` của `AppContainer`.
 - **Workflow definition.** `definition.py` nạp definition mới nhất lúc import, và node đọc luật (`agent_roles`, `question_rules`) từ bản đó. Run lưu `workflow_version` nhưng node không đọc definition theo version này, nên một run được resume sau khi definition đổi sẽ chạy theo luật mới. Cần sửa khi có `RunContainer`: container nạp definition theo version của run và đưa vào `RunContext`.
 
 ## 4. Lint và kiểm tra tự động
@@ -179,12 +179,12 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Luật | Ngưỡng | Ngoại lệ |
 |---|---|---|
 | Kích thước module | 400 dòng | Danh sách file hiện vượt, chỉ được giảm |
-| Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | `POLICY_CONSTANTS`: 13 hằng số, gồm cả của assistant. Chỉ tính giá trị là số viết trong code |
-| Không có chỉ dẫn gửi cho model trong Python | Chuỗi trong message gửi model, viết ngoài file prompt | `MODEL_TEXTS`: 4 chỗ. Không bắt được chuỗi do một hàm khác trả về; mô tả field của output không tính, vì thuộc schema |
+| Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | `POLICY_CONSTANTS`: không còn hằng số nào; các giới hạn nằm trong `config/app.yaml`. Chỉ tính giá trị là số viết trong code |
+| Không có chỉ dẫn gửi cho model trong Python | Chuỗi trong message gửi model, viết ngoài file prompt | `MODEL_TEXTS`: không còn chỗ nào. Không bắt được chuỗi do một hàm khác trả về, như kết quả của một tool; mô tả field của output không tính, vì thuộc schema |
 | Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
-| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` hay `llm_settings()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 5 module, chỉ được giảm |
+| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 2 module, chỉ được giảm |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
 | Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
 | Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |

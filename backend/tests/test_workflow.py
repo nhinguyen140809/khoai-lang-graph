@@ -27,8 +27,6 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
 )
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
     from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
     from khoailanggraph.agents.requirements_engineering.run_context import RunContext
     from khoailanggraph.agents.requirements_engineering.state import REState
@@ -47,7 +45,6 @@ from khoailanggraph.agents.requirements_engineering.ports import RunLimitError, 
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.llm import reset_model_cache
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -60,13 +57,6 @@ from support.fake_llm import FakeChatModel
 from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
 from support.run_context import fake_run_context
 from support.scripted_run import finished_run, run_state
-
-
-@pytest.fixture(autouse=True)
-def fresh_models() -> Generator[None]:
-    reset_model_cache()
-    yield
-    reset_model_cache()
 
 
 def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915, PLR0914 - older than the rule
@@ -323,13 +313,11 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
     ]
     for dataset_class, node_prefix, needle in cases:
         with patch.object(llm_factory, "make_demo_data", lambda _name, cls=dataset_class: cls()):
-            reset_model_cache()
             graph = build_re_graph()
             final = graph.invoke(
                 run_state(),
                 context=fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()),
             )
-        reset_model_cache()
         assert final["status"] == "failed", (dataset_class.__name__, final)
         message = str(final["error"]["message"])
         assert message.startswith(node_prefix), message
@@ -481,11 +469,9 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
 
     sink = InMemoryArtifactSink()
     with patch.object(llm_factory, "make_demo_data", lambda _name: SilentOpeningData()):
-        reset_model_cache()
         final = build_re_graph().invoke(
             run_state(), context=fake_run_context(sink, InMemoryDirectiveSink())
         )
-    reset_model_cache()
 
     assert final["status"] == "succeeded", final.get("error")
     transcripts = [a for a in sink.artifacts if a["kind"] == "interview_transcript"]
@@ -666,11 +652,9 @@ def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_pla
     sink = InMemoryArtifactSink()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        reset_model_cache()
         update = nodes.planner_node(
             _state_asking_before_the_plan(), fake_run_context(sink, InMemoryDirectiveSink())
         )
-    reset_model_cache()
 
     (question,) = update["review_briefs"]["checkpoint_plan"]["questions"]
     assert question["key"] == "login"
@@ -692,9 +676,7 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
     sink = InMemoryArtifactSink()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        reset_model_cache()
         update = nodes.planner_node(state, fake_run_context(sink, InMemoryDirectiveSink()))
-    reset_model_cache()
 
     assert "elicitation_plan" in update
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
@@ -849,11 +831,9 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
 
     state = run_state()
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
-        reset_model_cache()
         build_re_graph().invoke(
             state, context=fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
         )
-    reset_model_cache()
 
     budget = nodes.run_config_of(state).parameters.max_turns
     assert seen
@@ -921,11 +901,9 @@ def _router_state(*, asks_on: bool) -> REState:
 
 def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the_answers() -> None:
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        reset_model_cache()
         update = nodes.intent_router_node(
             _router_state(asks_on=True), _router_context("Change the limit")
         )
-    reset_model_cache()
 
     brief = update["review_briefs"]["ask_message"]
     assert [question["key"] for question in brief["questions"]] == ["limit"]
@@ -949,10 +927,8 @@ def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() 
     }
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        reset_model_cache()
         context = fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
         update = nodes.intent_router_node(state, context)
-    reset_model_cache()
 
     assert update["routed_target"] == "requirement_engineer"
     assert update["review_briefs"]["ask_message"] == {}, "the next message starts clean"
@@ -971,11 +947,9 @@ def test_the_directive_of_the_first_message_is_not_a_rework_instruction() -> Non
 
 def test_a_router_whose_ask_is_off_acts_on_its_best_guess() -> None:
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        reset_model_cache()
         update = nodes.intent_router_node(
             _router_state(asks_on=False), _router_context("Change it")
         )
-    reset_model_cache()
 
     assert update["routed_target"] == "requirement_engineer"
 
@@ -996,7 +970,6 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
     context = fake_run_context(sink, directives)
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingPlannerData()):
-        reset_model_cache()
         nodes.planner_node(run_state(), context)
         later = run_state()
         later["first_run"] = False
@@ -1011,7 +984,6 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
             )
         ]
         nodes.planner_node(later, context)
-    reset_model_cache()
 
     assert "(none yet)" in seen[0]
     assert "Include the faculty among the stakeholders." in seen[1]
@@ -1031,9 +1003,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
         directives = InMemoryDirectiveSink()
         context = fake_run_context(InMemoryArtifactSink(), directives)
         with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-            reset_model_cache()
             update = nodes.intent_router_node(state, context)
-        reset_model_cache()
         return update, directives
 
     # The model wants the requirement engineer, and a new project holds no document at all.

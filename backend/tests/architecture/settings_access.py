@@ -26,10 +26,10 @@ SETTINGS_PACKAGE = "settings"
 ASSEMBLY = ("main", "worker", "api.", "platform.app_state", "platform.http.", "settings")
 ASSEMBLY_MODULE = ".dependencies"
 SETTINGS_READERS = frozenset({"get_settings", "settings_of", "app_settings", "CurrentSettings"})
-# The registry of the models and the settings of the models, kept for the whole process by the one
-# module that owns them until a container holds them.
+# The registry of the models, kept for the whole process by the one module that owns it until a
+# container holds it.
 MODEL_ACCESS_OWNER = "llm.registry"
-MODEL_ACCESS_READERS = frozenset({"default_registry", "llm_settings"})
+MODEL_ACCESS_READERS = frozenset({"default_registry"})
 
 
 def _is_state_of_app(node: ast.AST) -> bool:

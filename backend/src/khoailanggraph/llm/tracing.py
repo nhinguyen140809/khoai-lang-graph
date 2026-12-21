@@ -24,6 +24,7 @@ if TYPE_CHECKING:
     from langchain_core.messages import BaseMessage
     from langchain_core.outputs import LLMResult
 
+    from khoailanggraph.llm.registry import ModelFacts
     from khoailanggraph.shared.observability.genai import Message, ModelCallSpan
 
 # The names of the roles of a message in the semantic conventions; the others are the same.
@@ -36,17 +37,20 @@ def turn_off_langsmith() -> None:
     langsmith.configure(enabled=False)
 
 
-def with_trace(model: BaseChatModel, model_id: str) -> BaseChatModel:
-    """The model, with a span for each call to it."""
-    model.callbacks = [ModelCallTracer(model_id)]
+def with_trace(
+    model: BaseChatModel, model_id: str, prices: ModelFacts | None = None
+) -> BaseChatModel:
+    """The model, with a span for each call to it, which states the cost at `prices`."""
+    model.callbacks = [ModelCallTracer(model_id, prices)]
     return model
 
 
 class ModelCallTracer(BaseCallbackHandler):
     """Opens a span when a call to the model starts and ends it with the answer or the error."""
 
-    def __init__(self, model_id: str) -> None:
+    def __init__(self, model_id: str, prices: ModelFacts | None) -> None:
         self._model_id = model_id
+        self._prices = prices
         self._open: dict[UUID, ModelCallSpan] = {}
 
     def on_chat_model_start(
@@ -83,7 +87,7 @@ class ModelCallTracer(BaseCallbackHandler):
                 counted.cache_write_tokens,
             ),
         )
-        span.set({"khoai.cost_usd": counted.usage(self._model_id, 0)["cost_usd"]})
+        span.set({"khoai.cost_usd": counted.usage(self._prices, 0)["cost_usd"]})
         span.end()
 
     def on_llm_error(

@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
-from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution
@@ -113,7 +112,6 @@ def _tokens(stored: bytes) -> int:
 async def test_the_request_leaves_the_answer_to_a_worker(client: AsyncClient, app: FastAPI) -> None:
     thread_id = await open_thread(client)
     with assistant_answers(**ANSWERED):
-        reset_model_cache()
         sent = (await send(client, thread_id, QUESTION)).json()
         assert sent["run"]["status"] == "running"
         assert SEEN == [], "the process of the API called no model"
@@ -131,7 +129,6 @@ async def test_a_worker_that_stops_at_any_commit_leaves_one_answer_with_its_whol
     thread_id = await open_thread(client)
     with assistant_answers(**ANSWERED):
         _script_a_read()
-        reset_model_cache()
         await send(client, thread_id, QUESTION)
         if not await _stop_at_commit(app, commit):
             pytest.skip("the answer has fewer commits")
@@ -159,7 +156,6 @@ async def test_a_worker_that_stops_at_any_commit_starts_the_work_once(
     thread_id = await open_thread(client)
     with assistant_answers(**ABOUT_THE_WORK):
         _script_a_read()
-        reset_model_cache()
         await send(client, thread_id, "Build a mentoring platform.")
         if not await _stop_at_commit(app, commit):
             pytest.skip("the answer has fewer commits")
@@ -179,7 +175,6 @@ async def test_a_message_that_comes_while_the_last_one_goes_to_the_work_is_answe
     thread_id = await open_thread(client)
     claimed = None
     with assistant_answers(**ABOUT_THE_WORK):
-        reset_model_cache()
         OPEN.clear()
         try:
             await send(client, thread_id, "Build a mentoring platform.")
@@ -205,7 +200,6 @@ async def test_an_answer_that_is_cancelled_while_the_assistant_decides_starts_no
 ) -> None:
     thread_id = await open_thread(client)
     with assistant_answers(**decision):
-        reset_model_cache()
         OPEN.clear()
         try:
             await send(client, thread_id, "Build a mentoring platform.")
@@ -229,7 +223,6 @@ async def test_an_answer_that_is_given_up_fails_and_the_next_message_is_answered
 ) -> None:
     thread_id = await open_thread(client)
     with assistant_answers(**ANSWERED):
-        reset_model_cache()
         await send(client, thread_id, QUESTION)
         await send(client, thread_id, "And after that one?")
         claim = claim_assistant_turn(app)
@@ -245,7 +238,6 @@ async def test_a_worker_that_lost_the_answer_writes_nothing_more(
 ) -> None:
     thread_id = await open_thread(client)
     with assistant_answers(**ANSWERED):
-        reset_model_cache()
         await send(client, thread_id, QUESTION)
         former = claim_assistant_turn(app, NO_LEASE)
         assert former is not None

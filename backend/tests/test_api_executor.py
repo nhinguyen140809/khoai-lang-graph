@@ -17,7 +17,6 @@ from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
-from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.shared.search.contract import SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (
@@ -477,7 +476,6 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
 
     thread_id = await open_thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=AskingPlannerData: cls()):
-        reset_model_cache()
         run = (await send_task(client, thread_id, ["checkpoint_plan"]))["run"]
 
         assert run["status"] == "interrupted"
@@ -499,7 +497,6 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
             ask,
             answers={"login": {"choice_keys": ["own"], "text": None, "number": None}},
         )
-    reset_model_cache()
 
     assert accepted.status_code == 202
     finished = (await client.get(f"{API}/runs/{run['id']}")).json()
@@ -588,7 +585,6 @@ async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_a
 
     thread_id = await open_thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
-        reset_model_cache()
         run = (await send_task(client, thread_id, ["ask_personas", "checkpoint_personas"]))["run"]
         ask = await pending_interrupt(client, run["id"])
         written_before_the_answers = list(seen_by_the_generator)
@@ -599,7 +595,6 @@ async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_a
             answers={"focus": {"choice_keys": ["mentors"], "text": None, "number": None}},
         )
         review = await pending_interrupt(client, run["id"])
-    reset_model_cache()
 
     assert ask["node"] == "ask_personas"
     assert written_before_the_answers == [], "no persona is written before the answers"
@@ -638,14 +633,12 @@ async def test_an_agent_with_nothing_to_ask_is_not_asked_again_when_it_writes_ag
 
     thread_id = await open_thread(client)
     with patch.object(llm_factory, "make_demo_data", lambda _name, cls=RecordingData: cls()):
-        reset_model_cache()
         run = (await send_task(client, thread_id, ["ask_spec", "checkpoint_spec"]))["run"]
         review = await pending_interrupt(client, run["id"])
         answered = await resume_run(
             client, run["id"], review, option="not_ok", feedback="Name the booking window."
         )
         again = await pending_interrupt(client, run["id"])
-    reset_model_cache()
 
     assert answered.status_code == 202
     assert (review["node"], again["node"]) == ("checkpoint_spec", "checkpoint_spec")

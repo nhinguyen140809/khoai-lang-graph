@@ -23,8 +23,9 @@ dependencies = [
     # Imported directly by the code, so declared even though other packages pull them in.
     "anyio>=4.0",
     "python-dotenv>=1.0",
-    # The model providers of llm/factory.py.
+    # The model providers of llm/providers/.
     "langchain-openai>=1.0",
+    "openai>=2.0",
     "langchain-anthropic>=1.0",
     "tenacity>=9.1",
     "pwdlib[argon2]>=0.3",
@@ -236,7 +237,6 @@ module = [
     "khoailanggraph.features.runs.schemas",
     "khoailanggraph.features.runs.service",
     "khoailanggraph.features.runs.usage",
-    "khoailanggraph.llm.factory",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
     "khoailanggraph.platform.http.idempotency",
@@ -315,14 +315,21 @@ ignore_imports = [
 ]
 
 [[tool.importlinter.contracts]]
-name = "Only the model factory imports a model provider"
+name = "Only the adapter of a model provider imports its library"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
-forbidden_modules = ["langchain_openai", "langchain_anthropic", "typesafe_sdk"]
+forbidden_modules = [
+    "langchain_openai",
+    "openai",
+    "langchain_anthropic",
+    "anthropic",
+    "typesafe_sdk",
+]
 allow_indirect_imports = true
 ignore_imports = [
-    "khoailanggraph.llm.factory -> langchain_openai",
-    "khoailanggraph.llm.factory -> langchain_anthropic",
+    "khoailanggraph.llm.providers.openai -> langchain_openai",
+    "khoailanggraph.llm.providers.openai -> openai",
+    "khoailanggraph.llm.providers.anthropic -> langchain_anthropic",
     # The optional provider of the decision layer, created where the decision is taken.
     "khoailanggraph.agents.requirements_engineering.decisions -> typesafe_sdk",
 ]
@@ -338,7 +345,7 @@ source_modules = [
     "khoailanggraph.main",
     "khoailanggraph.worker",
 ]
-forbidden_modules = ["khoailanggraph.llm.factory"]
+forbidden_modules = ["khoailanggraph.llm.factory", "khoailanggraph.llm.providers"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]

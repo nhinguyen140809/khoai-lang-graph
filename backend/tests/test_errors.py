@@ -165,6 +165,21 @@ async def test_an_error_nobody_caught_is_an_internal_error_with_no_detail() -> N
     }
 
 
+async def test_a_code_that_only_a_run_has_is_an_internal_error_of_a_request() -> None:
+    app = create_app(make_settings(database_url="sqlite+aiosqlite:///:memory:"))
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise AppError(ErrorCode.REFUSED, "The model refused to answer.")
+
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with AsyncClient(transport=transport, base_url="http://test") as http:
+        response = await http.get("/boom")
+
+    assert (response.status_code, response.json()["code"]) == (500, "internal_error")
+    assert "detail" not in response.json()
+
+
 def test_no_module_writes_an_error_code_by_hand() -> None:
     found = [
         f"{path.relative_to(SRC)}:{number}"

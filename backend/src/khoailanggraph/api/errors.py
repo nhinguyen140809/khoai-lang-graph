@@ -78,10 +78,13 @@ def problem_response(error: AppError, request: Request) -> JSONResponse:
     )
 
 
-async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:  # noqa: RUF029 - Starlette runs a sync handler in a thread
+async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Any error that carries a code, the errors of the domain among them."""
     if not isinstance(exc, AppError):
         raise exc
+    if exc.spec.http_status is None:
+        # The code belongs to a run, so it means nothing to the sender of a request.
+        return await unhandled_error_handler(request, exc)
     return problem_response(exc, request)
 
 

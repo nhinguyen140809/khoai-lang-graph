@@ -137,11 +137,11 @@ from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.llm import ModelClient, options_without_reasoning, resolve_model_id
+from khoailanggraph.llm import ModelClient
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
-from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
 
@@ -390,7 +390,7 @@ def safe_node(fn: NodeFn) -> NodeFn:
         except Exception as exc:  # noqa: BLE001 - older than the rule
             return {
                 "error": {
-                    "code": exc.code if isinstance(exc, RunLimitError) else ErrorCode.NODE_FAILED,
+                    "code": run_code_of(exc),
                     "message": f"{fn.__name__}: {exc}",
                     "stage": str(state.get("current_stage", "")),
                 },
@@ -725,14 +725,12 @@ def _search_for_corpus(
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, as the brief says."""
     idea = str(state["initial_intent"])
-    quick = options_without_reasoning(resolve_model_id("corpus_builder", context.models))
-
     client = context.client_of("corpus_builder")
 
     def chat_with(tool: type[BaseModel], **options: str) -> page_grading.Chat:
         return lambda messages: client.turn(messages, [tool], options)
 
-    grade_with = chat_with(page_grading.PageLabels, **quick)
+    grade_with = chat_with(page_grading.PageLabels, **client.options_without_reasoning)
 
     def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
         return page_grading.voices_of(grade_with, idea, query, pages, context.limits)

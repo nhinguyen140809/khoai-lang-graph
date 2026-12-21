@@ -97,10 +97,8 @@ class _Reading(DemoData):
 @pytest.fixture
 def reading() -> Iterator[_Reading]:
     data = _Reading()
-    llm_factory.reset_model_cache()
     with patch.object(llm_factory, "make_demo_data", lambda _name: data):
         yield data
-    llm_factory.reset_model_cache()
 
 
 async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_routed_to(

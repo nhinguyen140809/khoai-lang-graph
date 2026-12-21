@@ -7,8 +7,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-import pytest
-
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.agents.requirements_engineering.decisions import (
     DecisionAnswer,
@@ -18,15 +16,12 @@ from khoailanggraph.agents.requirements_engineering.decisions import (
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
-from khoailanggraph.llm import reset_model_cache
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryArtifactSink
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
-    from collections.abc import Generator
-
     from khoailanggraph.llm import ModelClients
 
 
@@ -53,13 +48,6 @@ def _state() -> REState:
         },
         first_run=True,
     )
-
-
-@pytest.fixture(autouse=True)
-def _fresh_models() -> Generator[None]:
-    reset_model_cache()
-    yield
-    reset_model_cache()
 
 
 def _result(

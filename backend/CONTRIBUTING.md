@@ -60,7 +60,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | Library | Imported only by |
 |---|---|
 | `langgraph` | The graph walker; today `agents/requirements_engineering/graph.py` and `routing.py` |
-| `langchain_openai`, `langchain_anthropic`, `typesafe_sdk` | `llm/factory.py`; `typesafe_sdk` by the decision layer |
+| `langchain_openai`, `openai`, `langchain_anthropic`, `anthropic`, `typesafe_sdk` | The adapter of the provider in `llm/providers/`; `typesafe_sdk` by the decision layer |
 | `langchain_core` | `agents/` and `llm/` |
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
@@ -163,7 +163,7 @@ Until the containers exist, the same rule holds with plain functions:
 
 - The state of the app is read in `platform/app_state.py` only, which gives each part its type.
 - A feature builds what its routes need in its `dependencies.py`: `DocumentUploads` with the directory and the size limit of an upload, `RunPolicy` with the user and the run settings. The route names the part it needs and never sees the settings.
-- A process hands the settings of the models over once when it starts, with `configure_models`.
+- Code that calls a model is given `ModelClients`, which gets the settings of the models through its constructor and builds its own models. Each run and each message for the assistant has its own. `configure_models`, called once when a process starts, serves only the catalog of models that a user picks from.
 - `tests/architecture/settings_access.py` checks this. The modules of the run executor are still in its baseline, which only shrinks.
 
 The run executor hands a graph one typed `RunContext` (`run_context.py` of the graph), which LangGraph passes to every node as the context of the run. What a node needs besides the state is a field of it, with its type; nothing is looked up by name in `config["configurable"]`.

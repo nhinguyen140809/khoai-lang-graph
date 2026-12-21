@@ -5,9 +5,14 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any, cast
 
 import pytest
+from openai import LengthFinishReasonError
+from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
 from khoailanggraph.llm.client import Choices, ModelClient
+from khoailanggraph.llm.factory import ServedModel
+from khoailanggraph.llm.failures import ProviderCallError
+from khoailanggraph.llm.providers import OpenAIModelProvider
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
 from khoailanggraph.shared.types.vocabulary import Vocabulary
@@ -70,7 +75,8 @@ class FakeMeter:
 
 
 def _client(model: ScriptedModel, meter: FakeMeter | None = None) -> ModelClient:
-    return ModelClient(cast("BaseChatModel", model), "fake:one", meter, max_attempts=3)
+    served = ServedModel("fake:one", cast("BaseChatModel", model), OpenAIModelProvider(), None)
+    return ModelClient(served, meter, max_attempts=3)
 
 
 def test_an_answer_that_breaks_the_schema_goes_back_with_the_reason() -> None:
@@ -94,10 +100,12 @@ def test_a_lost_connection_is_tried_again_without_blaming_the_model() -> None:
 
 
 def test_an_answer_cut_at_the_length_limit_is_asked_for_shorter() -> None:
-    class TooLongError(Exception):
-        completion = "the cut reply"
-
-    model = ScriptedModel(TooLongError(), {"text": "a", "bin": "paper"})
+    cut = LengthFinishReasonError(
+        completion=ChatCompletion(
+            id="1", choices=[], created=0, model="one", object="chat.completion"
+        )
+    )
+    model = ScriptedModel(cut, {"text": "a", "bin": "paper"})
 
     _client(model).structured(ASKED, Sorted, BINS)
 
@@ -132,7 +140,7 @@ def test_the_attempts_cover_writing_and_choosing_together() -> None:
 def test_the_last_error_is_raised_when_no_attempt_is_left() -> None:
     with pytest.raises(InvalidOutputError, match="does not follow the schema"):
         _client(ScriptedModel(None, None, None)).structured(ASKED, Sorted, SCHEMA_SAYS_ALL)
-    with pytest.raises(ConnectionError):
+    with pytest.raises(ProviderCallError, match="ConnectionError"):
         _client(ScriptedModel(*[ConnectionError()] * 3)).structured(ASKED, Sorted, SCHEMA_SAYS_ALL)
 
 

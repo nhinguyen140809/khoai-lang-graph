@@ -13,6 +13,7 @@
   - [3.2 URI theo mã](#32-uri-theo-mã)
   - [3.3 Tên luật của `Violation`](#33-tên-luật-của-violation)
   - [3.4 Một chỗ render](#34-một-chỗ-render)
+  - [3.5 Nơi khai báo mã](#35-nơi-khai-báo-mã)
 - [4. Bảng mã](#4-bảng-mã)
 - [5. Lỗi trả cho model qua tool](#5-lỗi-trả-cho-model-qua-tool)
 - [6. Phân loại lỗi của lời gọi model](#6-phân-loại-lỗi-của-lời-gọi-model)
@@ -124,6 +125,18 @@ Mã chỉ được tạo ở một chỗ dùng thẳng `AppError(ErrorCode.X, de
 | `RequestValidationError` của framework | `validation_failed`, một field problem cho mỗi lỗi |
 | Mọi exception khác | `internal_error`, không có `detail`; lỗi được ghi log |
 
+### 3.5 Nơi khai báo mã
+
+Hiện tại mọi mã nằm chung trong `shared/types/errors.py`, kể cả mã mang nghĩa nghiệp vụ như `item_conflict`, `run_already_active` và `assistant_failed`. Việc này trái luật shared code không nhắc đến đối tượng nghiệp vụ. Khi code chia theo module ([migration plan](08-migration-plan.md) PR 8.1), mã được chia như sau:
+
+| Nơi | Giữ gì |
+|---|---|
+| `shared/types/` | `AppError`, `ErrorSpec`, `Layer`, `FieldProblem` và các mã chung của HTTP: `unauthenticated`, `forbidden`, `not_found`, `conflict`, `version_conflict`, `invalid_state`, `idempotency_conflict`, `validation_failed`, `rate_limited`, `internal_error` |
+| `domain` của từng module | Mã của module đó và `ErrorSpec` của mã, ví dụ Runs giữ các mã của run và hàm `run_code_of`, Model access giữ `provider_error`, `output_invalid`, `refused`, `context_overflow` |
+| Composition root | Ghép các bảng thành một registry; hai module khai báo cùng một mã là lỗi khi khởi động |
+
+`ErrorCode` đang là một enum duy nhất nên chưa chia được ngay: mỗi module có enum riêng, và cột `runs.error_code` nhận giá trị của registry đã ghép. Mã trả cho client không đổi. Đây là đề xuất, chưa được nhóm duyệt.
+
 ## 4. Bảng mã
 
 Cột "Thử lại" có bốn giá trị: `không`, `ngay` (gửi lại cùng request), `sau` (chờ `Retry-After`), `người dùng` (cần người dùng quyết, ví dụ retry run).
@@ -151,11 +164,11 @@ Giữ các mã của `API.md`, sửa và thêm:
 | `server_restarted` | Process dừng khi run đang ở một bước | người dùng; tự động khi có commit idempotent ([migration plan](08-migration-plan.md) PR 8.2a) | Có |
 | `item_conflict` | Ghi item xung đột với run khác sau số lần thử lại | người dùng | Có trong `runtime.md` |
 | `assistant_failed` | Lượt của assistant thất bại | người dùng | Có trong code |
-| `output_invalid` | Output của model sai schema sau số lần thử parse | người dùng | Mới, tách khỏi `node_failed` |
-| `context_overflow` | Context vượt cửa sổ sau mọi chiến lược overflow ([context design](04-context-design.md)) | người dùng | Mới |
+| `output_invalid` | Output của model sai schema sau số lần thử parse | người dùng | Có, tách khỏi `node_failed` |
+| `context_overflow` | Context vượt cửa sổ sau mọi chiến lược overflow ([context design](04-context-design.md)) | người dùng | Có |
 | `definition_unsupported` | Version definition của run ngoài cửa sổ hỗ trợ ([version changes](17-version-changes.md)) | không; người dùng hủy run và bắt đầu run mới | Mới |
 | `state_incompatible` | Checkpoint không upcast được | không | Mới |
-| `refused` | Model từ chối trả lời và không có fallback | người dùng | Mới |
+| `refused` | Model từ chối trả lời và không có fallback | người dùng | Có |
 
 `cancelled` là trạng thái của run, không phải mã lỗi.
 
@@ -181,7 +194,12 @@ Tool result lỗi có dạng `{ "error": { "code": "...", "message": "...", "hin
 
 ## 6. Phân loại lỗi của lời gọi model
 
-`ModelClient` ([migration plan](08-migration-plan.md) giai đoạn 3) phân loại lỗi để decorator biết xử lý:
+Việc đổi lỗi gồm hai phần, để thêm provider mà không sửa phần phân loại:
+
+- **Adapter của provider** (`llm/providers/`): mỗi provider là một class implement `ModelProvider`. Class này tạo client và cho biết câu trả lời kết thúc sớm vì lý do nào (`EarlyFinish`: bị từ chối hoặc bị cắt), đọc từ lỗi riêng của thư viện hoặc từ metadata của câu trả lời. Provider dùng giao thức của OpenAI ở địa chỉ riêng dùng chung một adapter.
+- **Phần phân loại** (`llm/failures.py`): đổi lỗi chung của `langchain_core` và `EarlyFinish` thành lỗi có mã. `ModelClient` dựa vào kết quả để quyết định có thử lại hay không.
+
+Đã làm: cả bốn mã ở cột cuối dành cho lỗi của lời gọi, và việc không thử lại khi lỗi chắc chắn lặp lại (từ chối, quá dài, sai key, sai model). Chưa làm: fallback sang model khác, chiến lược overflow, và nhận ra câu trả lời kết thúc sớm trong lượt hội thoại có tool (`ModelClient.turn`), nơi câu trả lời đó vẫn được trả về như bình thường. Với provider dùng giao thức của OpenAI, lỗi quá dài được thư viện nhận ra qua nội dung thông báo; thông báo viết khác thành `provider_error`.
 
 | Loại | Ví dụ | Xử lý | Mã khi hết cách |
 |---|---|---|---|
@@ -207,6 +225,6 @@ Tool result lỗi có dạng `{ "error": { "code": "...", "message": "...", "hin
 | Việc | PR gom ([migration plan](08-migration-plan.md) mục 2A) |
 |---|---|
 | Registry, `AppError`, `FieldProblem`, helper theo mã, URI theo mã, `RuleName`, ba handler; thay mọi chỗ tạo `ApiError`; bỏ ngoại lệ `features.* -> api.errors` của contract layers; test so tài liệu; sửa `API.md` và `runtime.md` cho khớp | G4 shared kernel. Đã làm |
-| Phân loại lỗi của model, `output_invalid`, `refused`, `context_overflow` | G10 model gateway |
+| Phân loại lỗi của model, `output_invalid`, `refused`, `context_overflow` | G10 model gateway. Đã làm phần mã và phân loại; fallback và chiến lược overflow chưa làm |
 | Lỗi tool có mã | G16 agent loop |
 | `definition_unsupported`, `state_incompatible` | Theo [version changes](17-version-changes.md) |

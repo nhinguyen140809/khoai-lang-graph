@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.llm import factory as llm_factory
+from khoailanggraph.llm import configure_models
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import get_settings
 from support.app import open_app
@@ -19,7 +19,7 @@ from support.settings import make_settings
 from support.snapshots import UPDATE_OPTION
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator, Iterator
+    from collections.abc import AsyncIterator
 
     from fastapi import FastAPI
 
@@ -38,7 +38,7 @@ os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = ""
 os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"
 get_settings.cache_clear()
-llm_factory.configure_models(get_settings().llm)
+configure_models(get_settings().llm)
 install_fake_provider()
 # Tests that run at the same time (`-n`) keep their files apart: a temporary folder for each worker.
 if worker := os.environ.get("PYTEST_XDIST_WORKER"):
@@ -51,14 +51,6 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         UPDATE_OPTION, action="store_true", help="write the snapshots instead of comparing them"
     )
-
-
-@pytest.fixture(autouse=True)
-def fresh_models() -> Iterator[None]:
-    """Each test starts with fresh scripted models (fresh call counters)."""
-    llm_factory.configure_models(get_settings().llm)
-    yield
-    llm_factory.reset_model_cache()
 
 
 @pytest.fixture

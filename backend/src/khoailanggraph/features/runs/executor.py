@@ -69,7 +69,7 @@ from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
-from khoailanggraph.llm import ModelClients, reset_model_cache
+from khoailanggraph.llm import ModelClients
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
@@ -78,7 +78,7 @@ from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import RunExecution, Settings
-from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -232,7 +232,6 @@ class RunWalker:
     def execute(self, resume_interrupt: UUID | None = None) -> UUID | None:
         """Walk the run to its end or to the next review; returns the run that the pending
         messages of the thread started when this one succeeded, if any."""
-        reset_model_cache()
         factory = make_sync_session_factory(self.engine)
         with factory() as session:
             self.session = session
@@ -936,7 +935,7 @@ class RunWalker:
                 step.status = StepStatus.FAILED
                 step.error = str(exc)
                 step.finished_at = utcnow()
-        self.failure = (ErrorCode.PROVIDER_ERROR, f"run executor: {exc}")
+        self.failure = (run_code_of(exc), f"run executor: {exc}")
 
     def _finish(self) -> UUID | None:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
