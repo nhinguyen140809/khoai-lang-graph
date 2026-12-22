@@ -9,7 +9,7 @@ from unittest.mock import patch
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from support.fake_data import DemoData
-from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.run_context import fake_run_context
 from support.scripted_run import run_state
 
@@ -60,8 +60,8 @@ def _spoiled(answer: dict[str, Any], entries: str) -> dict[str, Any]:
     return {**answer, entries: [{**first, field: value}, *others]}
 
 
-def _run(model: _Careless) -> tuple[dict[str, Any], InMemoryArtifactSink]:
-    sink = InMemoryArtifactSink()
+def _run(model: _Careless) -> tuple[dict[str, Any], InMemoryStepResults]:
+    sink = InMemoryStepResults()
     with patch.object(llm_factory, "make_demo_data", lambda _name: model):
         final = build_re_graph().invoke(
             run_state(), context=fake_run_context(sink, InMemoryDirectiveSink())
@@ -69,11 +69,11 @@ def _run(model: _Careless) -> tuple[dict[str, Any], InMemoryArtifactSink]:
     return final, sink
 
 
-def _values(sink: InMemoryArtifactSink, kind: str, field: str) -> list[object]:
+def _values(sink: InMemoryStepResults, kind: str, field: str) -> list[object]:
     return [item["content"].get(field) for item in sink.items if item["kind"] == kind]
 
 
-def _check_results(sink: InMemoryArtifactSink) -> list[str]:
+def _check_results(sink: InMemoryStepResults) -> list[str]:
     reports = [entry for entry in sink.artifacts if entry["kind"] == "validation_report"]
     return [check["result"] for check in reports[-1]["content"]["checks"]]
 

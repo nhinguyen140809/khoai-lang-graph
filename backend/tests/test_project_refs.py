@@ -7,13 +7,11 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import StepArtifactSink
 from khoailanggraph.domain.entries import ArtifactKind
 from khoailanggraph.features.artifacts import change_set_of
 from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.projects.models import ProjectRow
-from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.project_refs import ITEM_FIELDS, project_refs
 from khoailanggraph.platform.db import make_sync_session_factory
 from support.api_runs import app, client, open_thread, send_task
@@ -33,9 +31,7 @@ async def test_every_kind_of_item_that_the_project_holds_is_referred_to(
     with make_sync_session_factory(app.state.sync_engine)() as session:
         project = session.scalars(select(ProjectRow)).one()
         held = set(session.scalars(select(ArtifactItemRow.kind).distinct()))
-        artifacts = StepArtifactSink(change_set_of(session), RunJournal(session))
-
-        refs = project_refs(session, artifacts, project.id)
+        refs = project_refs(session, change_set_of(session).entries, project.id)
 
     assert "raw_requirement" in held
     missing = [name for name, (_, kind) in ITEM_FIELDS.items() if kind in held and not refs[name]]

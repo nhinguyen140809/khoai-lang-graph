@@ -2,8 +2,8 @@
 prototype's interview orchestrator, close to unchanged).
 
 The graph has no `advance_persona` node: the cursor lives in state, and the
-interviewer node is its only writer. The store (an `ArtifactSink`) is passed
-by the callers — nodes get it from the run's LangGraph config — because
+interviewer node is its only writer. The store (an `EntryReader`) is passed
+by the callers, which get it from their step, because
 `run_config` never carries live objects (it is a plain, frozen record).
 Transcripts stay in the artifact store; rework re-opens a completed cycle and
 the transcripts are kept (a new interview round appends fresh,
@@ -14,11 +14,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
     from khoailanggraph.agents.requirements_engineering.state import REState
 
 
-def active_persona(state: REState, sink: ArtifactSink) -> ItemRecord:
+def active_persona(state: REState, entries: EntryReader) -> ItemRecord:
     """The persona the cursor points at, with its record from the store.
 
     Raises IndexError when the cursor is out of range: a node must never ask
@@ -29,7 +29,7 @@ def active_persona(state: REState, sink: ArtifactSink) -> ItemRecord:
     if not 0 <= index < len(personas):
         msg = f"the persona cursor {index} is out of range ({len(personas)} persona(s))"
         raise IndexError(msg)
-    return sink.read_item(personas[index]["item_id"])
+    return entries.read_item(personas[index]["item_id"])
 
 
 def interviews_complete(state: REState) -> bool:

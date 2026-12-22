@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, cast
 
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.state import make_initial_state
 from support.fake_data import DEMO_INTENT
-from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.run_context import SCRIPTED_MODELS, fake_run_context
 
 if TYPE_CHECKING:
@@ -37,11 +37,20 @@ def run_state(max_turns: int = 6) -> REState:
     )
 
 
-def finished_run(max_turns: int = 6) -> InMemoryArtifactSink:
+def finished_run(max_turns: int = 6) -> InMemoryStepResults:
     """What a whole run of the demo idea wrote; the run must succeed."""
-    sink = InMemoryArtifactSink()
-    final = build_re_graph().invoke(
-        run_state(max_turns), context=fake_run_context(sink, InMemoryDirectiveSink())
-    )
+    sink = InMemoryStepResults()
+    final: dict[str, Any] = {}
+    for mode, chunk in build_re_graph().stream(
+        run_state(max_turns),
+        context=fake_run_context(sink, InMemoryDirectiveSink()),
+        stream_mode=["updates", "values"],
+    ):
+        # The node of each update names the result that its step handed back just before.
+        if mode == "updates":
+            for node in chunk:
+                sink.name_last(node)
+        else:
+            final = cast("dict[str, Any]", chunk)
     assert final["status"] == "succeeded", final.get("error")
     return sink

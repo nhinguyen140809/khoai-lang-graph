@@ -74,9 +74,10 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
     analyst still leaves no raw requirement, and the restart fails the run."""
     thread_id = await open_thread(client)
 
-    def crash(sink: Any, *_args: Any, **_kwargs: Any) -> None:
-        # The process dies after a commit of the walk and before the step ends.
-        sink._journal.session.commit()  # noqa: SLF001 - the session of the walk
+    def crash(step: Any, *_args: Any, **_kwargs: Any) -> None:
+        # The process dies after a commit of the walk and before the step ends. The notes of the
+        # step go to the journal of the walk, which holds its session.
+        step._stream.__self__.session.commit()  # noqa: SLF001 - the session of the walk
         raise _Crash
 
     crashed = False

@@ -8,14 +8,14 @@ from khoailanggraph.agents.requirements_engineering import definition as wf
 from support.scripted_run import finished_run
 
 if TYPE_CHECKING:
-    from support.in_memory_sinks import InMemoryArtifactSink
+    from support.in_memory_sinks import InMemoryStepResults
 
 
-def _contents(sink: InMemoryArtifactSink, kind: str) -> list[dict[str, Any]]:
+def _contents(sink: InMemoryStepResults, kind: str) -> list[dict[str, Any]]:
     return [entry["content"] for entry in sink.items if entry["kind"] == kind]
 
 
-def _artifacts(sink: InMemoryArtifactSink, kind: str) -> list[dict[str, Any]]:
+def _artifacts(sink: InMemoryStepResults, kind: str) -> list[dict[str, Any]]:
     return [entry["content"] for entry in sink.artifacts if entry["kind"] == kind]
 
 

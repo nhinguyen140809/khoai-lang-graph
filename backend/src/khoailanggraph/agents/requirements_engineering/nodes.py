@@ -14,18 +14,17 @@ decides whether the stakeholders are interviewed again; the validator ends a
 still-failing run at the iteration limit instead of failing the run.
 
 Every agent node calls its model through `_invoke`, never a hard-coded
-model, and returns a structured output model, never prose. Every
-artifact and link goes through the `ArtifactSink` of the run, which enforces
-the domain rules; the state keeps references only. A node failure becomes an
-error update that drains the run to the graph exit (the safe_node pattern of
-the prototype); LangGraph control flow (a checkpoint's `interrupt`) passes
-through untouched. Nothing here imports FastAPI or the features layer.
+model, and returns a structured output model, never prose. A node reads
+the project through the entries of its step and writes each artifact and
+link to the changes of its step, which enforce the domain rules; the state
+keeps references only. A node failure becomes an error update that drains
+the run to the graph exit (`step.safe_node`). Nothing here imports FastAPI
+or the features layer.
 """
 
 import json
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from functools import wraps
 from typing import Any, cast
 
 import structlog
@@ -35,6 +34,7 @@ from pydantic import BaseModel
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import (
     corpus_search,
+    kinds,
     orchestrator,
     page_grading,
     plan_queries,
@@ -106,9 +106,9 @@ from khoailanggraph.agents.requirements_engineering.personas import (
     persona_content,
 )
 from khoailanggraph.agents.requirements_engineering.ports import (
-    ArtifactSink,
     DirectiveItem,
     DirectiveSink,
+    EntryReader,
     ItemRecord,
     RunLimitError,
 )
@@ -127,6 +127,12 @@ from khoailanggraph.agents.requirements_engineering.rework import DraftWriter
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 from khoailanggraph.agents.requirements_engineering.single_artifacts import write_single_artifact
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef, REState
+from khoailanggraph.agents.requirements_engineering.step import (
+    ReadingStep,
+    StepContext,
+    safe_node,
+    safe_reading_node,
+)
 from khoailanggraph.agents.requirements_engineering.views import (
     prompt_view,
     prompt_views,
@@ -134,7 +140,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.entries import ItemKind
+from khoailanggraph.domain.entries import ItemKind, LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
@@ -143,13 +149,11 @@ from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedFi
 from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
-from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
+from khoailanggraph.shared.types.errors import ErrorCode
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
 
 logger = structlog.get_logger(__name__)
-
-NodeFn = Callable[..., dict[str, Any]]
 
 ItemRefDict = dict[str, Any]
 Known = dict[str, ItemRef]
@@ -231,7 +235,11 @@ class AskRound:
 
 
 def _ask_before_writing(
-    state: REState, context: RunContext, asks: AskFirst, inputs: Mapping[str, str]
+    state: REState,
+    context: RunContext,
+    step: ReadingStep,
+    asks: AskFirst,
+    inputs: Mapping[str, str],
 ) -> AskRound:
     """Let the agent ask before it writes its draft. With questions, the update sends them to the
     checkpoint of the agent; with none, it records that there was nothing to ask, and the agent
@@ -244,7 +252,7 @@ def _ask_before_writing(
     asked: Any = _invoke(
         asks.role, context, asks.schema, {**inputs, "task": asks.task}, SCHEMA_SAYS_ALL
     )
-    _tell_user(context, asked)
+    _tell_user(context, step, asked)
     if not asked.questions:
         nothing = review.unasked_outcome(asks.ask_node)
         return AskRound({"checkpoint_outcomes": [nothing]}, waits=False)
@@ -280,7 +288,7 @@ def _decisions_of(state: REState, checkpoint: str) -> str:
     return _instruction(latest, "\n".join(lines))
 
 
-def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
+def validation_directive(entries: EntryReader, state: Mapping[str, Any]) -> str:
     """What the last validation pass found wrong, as the instruction of a rework.
 
     A rework that follows a failed validation has no human feedback and no directive row behind it.
@@ -292,7 +300,7 @@ def validation_directive(sink: ArtifactSink, state: Mapping[str, Any]) -> str:
         return ""
     issues = [
         item
-        for item in sink.read_items(str(ref["artifact_id"]))
+        for item in entries.read_items(str(ref["artifact_id"]))
         if str(item["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
     ]
     return "\n".join(
@@ -307,10 +315,10 @@ def _instruction(*parts: str) -> str:
     return "\n\n".join(dict.fromkeys(part for part in parts if part))
 
 
-def _tell_user(context: RunContext, output: Any) -> None:  # noqa: ANN401 - older than the rule
+def _tell_user(context: RunContext, step: ReadingStep, output: Any) -> None:  # noqa: ANN401 - older than the rule
     """What the node tells the user: its notes while it worked, then its report as a message."""
-    context.artifact_sink.add_notes(output.first_notes(context.limits.max_notes_per_answer))
-    context.artifact_sink.add_report(output.report)
+    step.add_notes(output.first_notes(context.limits.max_notes_per_answer))
+    step.add_report(output.report)
 
 
 def _directive_sink(context: RunContext) -> DirectiveSink:
@@ -366,63 +374,26 @@ def _ask[T: BaseModel](
 
 
 # ---------------------------------------------------------------------------
-# The safe_node wrapper (kept from the prototype)
-
-
-def _agent_role_of_node(name: str) -> str | None:
-    """The agent role of a node by the name of its function (`analyst_node`, or the node id)."""
-    node = definition_nodes().get(name.removesuffix("_node"))
-    role = None if node is None else node.get("agent_role")
-    return None if role is None else str(role)
-
-
-def safe_node(fn: NodeFn) -> NodeFn:
-    """Turn any node failure into an error update instead of a crash.
-
-    Any exception becomes `error` + `status: failed`, so the conditional
-    edges drain the run to the graph exit. LangGraph control flow (a
-    checkpoint's `interrupt`) is re-raised untouched.
-    """
-
-    @wraps(fn)
-    def wrapper(state: REState, context: RunContext) -> dict[str, Any]:
-        context.artifact_sink.begin_node(_agent_role_of_node(fn.__name__))
-        try:
-            return fn(state, context)
-        except Exception as exc:  # noqa: BLE001 - older than the rule
-            return {
-                "error": {
-                    "code": run_code_of(exc),
-                    "message": f"{fn.__name__}: {exc}",
-                    "stage": str(state.get("current_stage", "")),
-                },
-                "status": "failed",
-            }
-
-    return wrapper
-
-
-# ---------------------------------------------------------------------------
 # Shared helpers: known items, links, superseding
 
 
-def _known_of(sink: ArtifactSink, state: REState) -> Known:
+def _known_of(entries: EntryReader, state: REState) -> Known:
     """Every persona and interview message by key, for link resolution."""
     known: Known = {}
     for ref in state["personas"]:
-        persona = sink.read_item(ref["item_id"])
+        persona = entries.read_item(ref["item_id"])
         known[persona["key"]] = {
             "item_id": persona["item_id"],
             "kind": persona["kind"],
             "key": persona["key"],
             "version": persona["version"],
         }
-        record = sink.read_artifact(
-            state["project_id"], "interview_transcript", subject_id=persona["item_id"]
+        record = entries.read_artifact(
+            state["project_id"], kinds.INTERVIEW_TRANSCRIPT, subject_id=persona["item_id"]
         )
         if record is None:
             continue
-        for message in sink.read_items(record["artifact_id"]):
+        for message in entries.read_items(record["artifact_id"]):
             known[message["key"]] = {
                 "item_id": message["item_id"],
                 "kind": message["kind"],
@@ -454,21 +425,21 @@ def _quotes_of(reference: LinkRef | MessageLink) -> tuple[str | None, str | None
     return reference.source_quote, reference.target_quote
 
 
-def _report_dropped(sink: ArtifactSink, text: str, **fields: object) -> None:
+def _report_dropped(step: StepContext, text: str, **fields: object) -> None:
     """Tell the run log, and the user, that part of an agent's output was not kept.
 
     A link or a quote that does not hold is dropped instead of failing the step: the rest of the
     output is still good, and the reader sees what was left out instead of a run that stopped."""
     logger.warning("agent output dropped", note=text, **fields)
-    sink.add_notes([{"kind": "finding", "text": text}])
+    step.add_notes([{"kind": "finding", "text": text}])
 
 
 def _held_quote(
-    sink: ArtifactSink,
+    step: StepContext,
     side: str,
     quote: str | None,
     *,
-    link_type: str,
+    link_type: LinkType,
     item_id: str,
 ) -> str | None:
     """The quote when the quote rules accept it; None, reported, when they do not.
@@ -479,7 +450,7 @@ def _held_quote(
     """
     if quote is None:
         return None
-    item = sink.read_item(item_id)
+    item = step.entries.read_item(item_id)
     violations = domain_rules.check_quote(
         side,
         quote,
@@ -491,7 +462,7 @@ def _held_quote(
     if not violations:
         return quote
     _report_dropped(
-        sink,
+        step,
         f"A {link_type} link of {item['key']} is kept without its {side} quote "
         f'({violations[0].message}): "{quote[:80]}".',
         link_type=link_type,
@@ -502,25 +473,27 @@ def _held_quote(
     return None
 
 
-def _add_link(sink: ArtifactSink, **link: Any) -> None:  # noqa: ANN401 - older than the rule
+def _add_link(step: StepContext, **link: Any) -> None:  # noqa: ANN401 - older than the rule
     """Write a link an agent asked for, or leave it out and say so when it breaks a rule of the
     definition, such as a link of an item to itself: one link is not worth the work of the step."""
     try:
-        sink.add_link(**link)
+        step.changes.add_link(**link)
     except IntegrityError as exc:
-        source, target = (sink.read_item(link[end])["key"] for end in ("source_id", "target_id"))
+        source, target = (
+            step.entries.read_item(link[end])["key"] for end in ("source_id", "target_id")
+        )
         rules = ", ".join(sorted({violation.rule for violation in exc.violations}))
         _report_dropped(
-            sink,
+            step,
             f"The {link['link_type']} link from {source} to {target} was left out ({rules}).",
             link_type=link["link_type"],
         )
 
 
 def _link_each(
-    sink: ArtifactSink,
+    step: StepContext,
     source_id: str,
-    link_type: str,
+    link_type: LinkType,
     known: Known,
     references: Sequence[LinkRef | MessageLink],
 ) -> None:
@@ -531,7 +504,7 @@ def _link_each(
         target = known.get(key)
         if target is None:
             _report_dropped(
-                sink,
+                step,
                 f"A {link_type} link to {key} was left out: no item has that key.",
                 link_type=link_type,
                 key=key,
@@ -539,20 +512,20 @@ def _link_each(
             continue
         source_quote, target_quote = _quotes_of(reference)
         _add_link(
-            sink,
+            step,
             source_id=source_id,
             target_id=target["item_id"],
             link_type=link_type,
             source_quote=_held_quote(
-                sink, "source", source_quote, link_type=link_type, item_id=source_id
+                step, "source", source_quote, link_type=link_type, item_id=source_id
             ),
             target_quote=_held_quote(
-                sink, "target", target_quote, link_type=link_type, item_id=target["item_id"]
+                step, "target", target_quote, link_type=link_type, item_id=target["item_id"]
             ),
         )
 
 
-def _answer_to(sink: ArtifactSink, known: Known, key: str) -> str:
+def _answer_to(entries: EntryReader, known: Known, key: str) -> str:
     """The key of the answer to `key` when `key` names a question, else `key` itself.
 
     A question holds nothing that the person said, so it is evidence of nothing."""
@@ -561,13 +534,13 @@ def _answer_to(sink: ArtifactSink, known: Known, key: str) -> str:
     if key not in known or reply not in known:
         return key
     speakers = [
-        sink.read_item(known[name]["item_id"])["content"]["speaker"] for name in (key, reply)
+        entries.read_item(known[name]["item_id"])["content"]["speaker"] for name in (key, reply)
     ]
     return reply if speakers[0] == INTERVIEWER_KEY != speakers[1] else key
 
 
 def _evidence_links(
-    sink: ArtifactSink,
+    step: StepContext,
     source_id: str,
     known: Known,
     evidence: list[Any],
@@ -575,12 +548,12 @@ def _evidence_links(
     """One `evidenced_by` link per answer, with the words of the answer that it quotes."""
     seen: set[str] = set()
     for entry in evidence:
-        message = _answer_to(sink, known, entry.message)
+        message = _answer_to(step.entries, known, entry.message)
         if message in seen:
             continue
         seen.add(message)
         link = entry.as_link().model_copy(update={"message": message})
-        _link_each(sink, source_id, "evidenced_by", known, [link])
+        _link_each(step, source_id, kinds.EVIDENCED_BY, known, [link])
 
 
 def _directive_for(
@@ -594,9 +567,9 @@ def _directive_for(
     the feedback of an old review does not hide a directive that came after it."""
     lines: list[str] = []
     if state["rework_directives"]:
-        sink = _directive_sink(context)
+        directives = _directive_sink(context)
         for directive_id in state["rework_directives"]:
-            directive = sink.read_directive(directive_id)
+            directive = directives.read_directive(directive_id)
             instruction = str(directive["instruction"]) if directive is not None else ""
             if instruction and instruction not in lines:
                 lines.append(instruction)
@@ -612,10 +585,11 @@ def _directive_for(
 # The elicitation nodes
 
 
-@safe_node
+@safe_node("planner")
 def planner_node(
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     """Plan the elicitation, in one or two rounds.
 
@@ -624,9 +598,9 @@ def planner_node(
     the round ends there: the checkpoint asks them and the planner comes back, with the answers
     as a part of the idea, to write the plan. With none, or when that checkpoint is off, the plan
     is written at once."""
-    sink = context.artifact_sink
-    known = _planner_context(state, context, sink)
-    asked = _ask_before_writing(state, context, PLANNER_ASKS, known)
+    entries = step.entries
+    known = _planner_context(state, context, entries)
+    asked = _ask_before_writing(state, context, step, PLANNER_ASKS, known)
     if asked.waits:
         return {**asked.update, "current_stage": "planning"}
     plan: PlannerOutput = _invoke(
@@ -637,14 +611,14 @@ def planner_node(
         SCHEMA_SAYS_ALL,
     )
     created = write_single_artifact(
-        sink,
+        step,
         state["project_id"],
-        "elicitation_plan",
+        kinds.ELICITATION_PLAN,
         title="Interview plan",
         content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
         summary=plan.summary,
     )
-    _tell_user(context, plan)
+    _tell_user(context, step, plan)
     # Nothing waits to be asked any more: a later planning round must not ask what is settled.
     return {
         **asked.update,
@@ -659,10 +633,10 @@ PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
 PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
 
 
-def _planner_context(state: REState, context: RunContext, sink: ArtifactSink) -> dict[str, str]:
+def _planner_context(state: REState, context: RunContext, entries: EntryReader) -> dict[str, str]:
     """What the planner reads in every round: the idea, what the user asked to change when the
     plan is made again, and the plan that exists."""
-    record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     return {
         "output_language": _language(run_config_of(state)),
         "intent": state["initial_intent"],
@@ -674,11 +648,11 @@ def _planner_context(state: REState, context: RunContext, sink: ArtifactSink) ->
 
 
 def _plan_terms(
-    sink: ArtifactSink,
+    entries: EntryReader,
     state: REState,
 ) -> tuple[dict[str, Any] | None, list[str], list[str]]:
     """The plan record with its topics and stakeholder types, if the plan exists."""
-    plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    plan_record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     if plan_record is None:
         return None, [], []
     plan_content = cast("dict[str, list[str]]", plan_record["content"])
@@ -704,6 +678,7 @@ def stop_prior_failure(state: REState) -> bool:
 def _search_for_corpus(
     state: REState,
     context: RunContext,
+    step: ReadingStep,
     search: corpus_search.Search,
     brief: list[BaseMessage],
 ) -> list[dict[str, Any]]:
@@ -722,17 +697,18 @@ def _search_for_corpus(
     setup = corpus_search.SearchSetup(
         search,
         context.limits,
-        on_search=lambda note: context.artifact_sink.add_notes([note]),
+        on_search=lambda note: step.add_notes([note]),
         grade=grade,
     )
     search_with = chat_with(corpus_search.search_tool(context.limits))
     return corpus_search.run_search_loop(search_with, setup, brief)
 
 
-@safe_node
+@safe_node("corpus_builder")
 def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
@@ -742,10 +718,10 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    plan_record, topics, stakeholder_types = _plan_terms(sink, state)
-    corpus_record = sink.read_artifact(state["project_id"], "research_corpus")
-    held = of_kind(live_items(sink, corpus_record), "source_document")
+    entries = step.entries
+    plan_record, topics, stakeholder_types = _plan_terms(entries, state)
+    corpus_record = entries.read_artifact(state["project_id"], kinds.RESEARCH_CORPUS)
+    held = of_kind(live_items(entries, corpus_record), kinds.SOURCE_DOCUMENT)
     directive = _directive_for(state, context, "checkpoint_plan")
     wanted = int(run_config.parameters.target_sources_num)
 
@@ -762,7 +738,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     brief = corpus_search.task_messages(
         str(state["initial_intent"]), plan_json, wanted, held=held_lines, request=directive
     )
-    found = _search_for_corpus(state, context, search, brief)
+    found = _search_for_corpus(state, context, step, search, brief)
     if not found and not held:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
@@ -810,9 +786,9 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         raise ValueError(msg)
 
     corpus = write_single_artifact(
-        sink,
+        step,
         state["project_id"],
-        "research_corpus",
+        kinds.RESEARCH_CORPUS,
         title="Research corpus",
         content={"selection_rationale": draft.selection_rationale},
         summary=f"{len(held) + len(draft.sources)} documents",
@@ -820,8 +796,8 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     for source in draft.sources:
         content = source.model_dump(mode="json", exclude={"ref"})
         content["origin"] = origin_of(source.url)
-        sink.add_item(corpus["artifact_id"], "source_document", content, ref=source.ref)
-    _tell_user(context, draft)
+        step.changes.add_item(corpus["artifact_id"], kinds.SOURCE_DOCUMENT, content)
+    _tell_user(context, step, draft)
     return {
         "research_corpus": dict(corpus),
         "current_stage": "research",
@@ -833,16 +809,15 @@ SALVAGE_SENTENCE_MAX = 400
 
 
 def _salvage_observations(
-    sink: ArtifactSink,
+    step: StepContext,
     artifact_id: str,
     source_records: Sequence[Mapping[str, Any]],
     observations: list[dict[str, Any]],
-    ref_number: int,
-) -> int:
+) -> None:
     """Keep one verbatim sentence per document when the model quoted loosely on every source.
 
     The corpus stays mineable and every quote stays in its source; the warning records that this
-    was a salvage path. Returns the last observation number used."""
+    was a salvage path."""
     for record in source_records:
         sentence = next(
             (
@@ -854,10 +829,9 @@ def _salvage_observations(
         )
         if not sentence:
             continue
-        ref_number += 1
-        item = sink.add_item(
+        item = step.changes.add_item(
             artifact_id,
-            "stakeholder_observation",
+            kinds.STAKEHOLDER_OBSERVATION,
             {
                 "stakeholder_name": "Document",
                 "description": "Context stated by the source document.",
@@ -865,16 +839,14 @@ def _salvage_observations(
                 "evidence": sentence,
                 "source": str(record["key"]),
             },
-            ref=f"O{ref_number}",
         )
-        sink.add_link(
+        step.changes.add_link(
             source_id=item["item_id"],
             target_id=record["item_id"],
-            link_type="evidenced_by",
+            link_type=kinds.EVIDENCED_BY,
         )
         observations.append(dict(item))
         logger.warning("miner salvaged a sentence", source=str(record["key"]))
-    return ref_number
 
 
 def _reading_report(readings: Sequence[tuple[str, str]]) -> str:
@@ -902,36 +874,38 @@ def group_name(name: str, known: list[str]) -> str:
     )
 
 
-@safe_node
-def stakeholder_miner_node(  # noqa: PLR0914 - older than the rule
+@safe_node("stakeholder_miner")
+def stakeholder_miner_node(
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     """The mining step (MAJ-EVAL): stakeholder tuples with verbatim evidence.
 
     One structured call per source document; every observation must quote the
     document word for word and name the document's key, or the node fails —
     a fabricated quote never enters the store. Refs are renumbered across the
-    whole node response, unique per response as the sink contract demands. A document that was
+    whole node response, unique per response as the entries contract demands. A document that was
     read in an earlier round is not read again: its observations are kept.
     """
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
-    sink = context.artifact_sink
+    entries = step.entries
     corpus = state.get("research_corpus")
     if corpus is None:
         msg = "no research corpus to mine; run the corpus builder first"
         raise ValueError(msg)
-    items = live_items(sink, sink.read_artifact(state["project_id"], "research_corpus"))
-    read_before = of_kind(items, "stakeholder_observation")
+    items = live_items(entries, entries.read_artifact(state["project_id"], kinds.RESEARCH_CORPUS))
+    read_before = of_kind(items, kinds.STAKEHOLDER_OBSERVATION)
     mined_sources = {str(entry["content"]["source"]) for entry in read_before}
     source_records = [
-        record for record in of_kind(items, "source_document") if record["key"] not in mined_sources
+        record
+        for record in of_kind(items, kinds.SOURCE_DOCUMENT)
+        if record["key"] not in mined_sources
     ]
 
     observations: list[ItemRefDict] = [dict(item_ref(entry)) for entry in read_before]
-    ref_number = 0
     readings: list[tuple[str, str]] = []
     known_groups = list(
         dict.fromkeys(str(entry["content"]["stakeholder_name"]) for entry in read_before)
@@ -975,46 +949,43 @@ def stakeholder_miner_node(  # noqa: PLR0914 - older than the rule
             mined.stakeholder_name = group_name(str(mined.stakeholder_name), known_groups)
             if mined.stakeholder_name not in known_groups:
                 known_groups.append(mined.stakeholder_name)
-            ref_number += 1
-            item = sink.add_item(
+            item = step.changes.add_item(
                 corpus["artifact_id"],
-                "stakeholder_observation",
+                kinds.STAKEHOLDER_OBSERVATION,
                 mined.model_dump(mode="json", exclude={"ref"}),
-                ref=f"O{ref_number}",
             )
             _add_link(
-                sink,
+                step,
                 source_id=item["item_id"],
                 target_id=record["item_id"],
-                link_type="evidenced_by",
+                link_type=kinds.EVIDENCED_BY,
                 target_quote=_held_quote(
-                    sink,
+                    step,
                     "target",
                     str(mined.evidence),
-                    link_type="evidenced_by",
+                    link_type=kinds.EVIDENCED_BY,
                     item_id=record["item_id"],
                 ),
             )
             observations.append(dict(item))
-        sink.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
+        step.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
         readings.append((str(record["content"].get("title", "")), draft.report))
     if not observations:
-        ref_number = _salvage_observations(
-            sink, corpus["artifact_id"], source_records, observations, ref_number
-        )
+        _salvage_observations(step, corpus["artifact_id"], source_records, observations)
 
     if readings:
-        sink.add_report(_reading_report(readings))
+        step.add_report(_reading_report(readings))
     return {
         "observations": observations,
         "current_stage": "research",
     }
 
 
-@safe_node
+@safe_node("persona_generator")
 def persona_generator_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     """The persona step (MAJ-EVAL step 2): ground every persona in evidence. When the project has
     personas, only those that the request touches are written again or removed.
@@ -1027,11 +998,11 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     if stop_prior_failure(state):
         return {}
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    plan_record, _topics, stakeholder_types = _plan_terms(sink, state)
+    entries = step.entries
+    plan_record, _topics, stakeholder_types = _plan_terms(entries, state)
 
     observation_records: list[ItemRecord] = [
-        sink.read_item(reference["item_id"]) for reference in state.get("observations", [])
+        entries.read_item(reference["item_id"]) for reference in state.get("observations", [])
     ]
     known_observations = {record["key"]: record for record in observation_records}
     observations_lines = (
@@ -1041,8 +1012,8 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     aspects = persona_aspect_list(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
-    catalog_record = sink.read_artifact(state["project_id"], "persona_catalog")
-    current = of_kind(live_items(sink, catalog_record), "persona")
+    catalog_record = entries.read_artifact(state["project_id"], kinds.PERSONA_CATALOG)
+    current = of_kind(live_items(entries, catalog_record), kinds.PERSONA)
     inputs = {
         "output_language": _language(run_config),
         "intent": state["initial_intent"],
@@ -1062,7 +1033,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         )
         or "(none)",
     }
-    asked = _ask_before_writing(state, context, PERSONAS_ASK, inputs)
+    asked = _ask_before_writing(state, context, step, PERSONAS_ASK, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "persona_generation"}
     current_keys = [item["key"] for item in current]
@@ -1082,9 +1053,9 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
 
     removes = draft.removes if isinstance(draft, PersonaRevisionOutput) else []
     catalog = write_single_artifact(
-        sink,
+        step,
         state["project_id"],
-        "persona_catalog",
+        kinds.PERSONA_CATALOG,
         title="Interviewees",
         content={
             "selection_rationale": draft.selection_rationale,
@@ -1094,7 +1065,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
             "uncovered_stakeholder_types": draft.uncovered_stakeholder_types,
         },
     )
-    drafts = DraftWriter(sink, catalog["artifact_id"], current, {})
+    drafts = DraftWriter(step.changes, catalog["artifact_id"], current, {})
     personas: list[ItemRef] = []
     gone = set(removes)
     for persona_draft in draft.personas:
@@ -1103,29 +1074,29 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         content = persona_content(persona_draft, aspects)
         replaced = persona_draft.supersedes if isinstance(persona_draft, RevisedPersona) else []
         gone.update(replaced)
-        item = drafts.add(ItemKind("persona"), content, ref=persona_draft.ref, supersedes=replaced)
+        item = drafts.add(kinds.PERSONA, content, ref=persona_draft.ref, supersedes=replaced)
         personas.append(item)
         for key in persona_draft.grounded_in:
-            sink.add_link(
+            step.changes.add_link(
                 source_id=item["item_id"],
                 target_id=known_observations[key]["item_id"],
-                link_type="grounded_in",
+                link_type=kinds.GROUNDED_IN,
             )
     for entry in current:
         if entry["key"] in removes:
-            sink.mark_item_superseded(entry["item_id"])
-    _tell_user(context, draft)
+            step.changes.mark_item_superseded(entry["item_id"])
+    _tell_user(context, step, draft)
     kept = [entry for entry in current if entry["key"] not in gone]
     if not kept and not personas:
         msg = "no persona is left: each has a type outside the plan or cites unknown observations"
         raise ValueError(msg)
-    sink.set_artifact_summary(
+    step.changes.set_artifact_summary(
         catalog["artifact_id"],
         f"{len(kept) + len(personas)} personas, "
         f"grounded in {len(observation_records)} observations",
     )
     return {
-        **interviews_to_hold(sink, state["project_id"], kept, personas),
+        **interviews_to_hold(entries, state["project_id"], kept, personas),
         "current_stage": "persona_generation",
         **asked.update,
         **_review_for(state, "checkpoint_personas", draft),
@@ -1152,27 +1123,27 @@ def _role_of(transcript: dict[str, Any], message: ItemRecord) -> str:
     return "persona"
 
 
-def _set_interview_status(sink: ArtifactSink, persona_id: str, status: str) -> None:
+def _set_interview_status(step: StepContext, persona_id: str, status: str) -> None:
     """Where the interview of a persona stands, written on the persona when it changes."""
-    if sink.read_item(persona_id)["content"].get("interview_status") == status:
+    if step.entries.read_item(persona_id)["content"].get("interview_status") == status:
         return
-    sink.update_item_content(persona_id, {"interview_status": status}, reason="generated")
+    step.changes.update_item_content(persona_id, {"interview_status": status}, reason="generated")
 
 
 def _transcript_of(
     state: REState,
-    sink: ArtifactSink,
+    step: StepContext,
     persona: ItemRecord,
 ) -> tuple[dict[str, Any], list[ItemRecord]]:
     """The interview transcript of one persona, created on the first question."""
-    record = sink.read_artifact(
-        state["project_id"], "interview_transcript", subject_id=persona["item_id"]
+    record = step.entries.read_artifact(
+        state["project_id"], kinds.INTERVIEW_TRANSCRIPT, subject_id=persona["item_id"]
     )
     if record is not None:
-        return dict(record), sink.read_items(record["artifact_id"])
-    created = sink.create_artifact(
+        return dict(record), step.entries.read_items(record["artifact_id"])
+    created = step.changes.create_artifact(
         state["project_id"],
-        "interview_transcript",
+        kinds.INTERVIEW_TRANSCRIPT,
         title=f"Interview with {persona['content'].get('name', persona['key'])}",
         content={
             "participants": [
@@ -1198,32 +1169,32 @@ def _transcript_of(
         },
         subject_id=persona["item_id"],
     )
-    _set_interview_status(sink, str(persona["item_id"]), "in_progress")
+    _set_interview_status(step, str(persona["item_id"]), "in_progress")
     # The reference of a new artifact has no content; the record that is read back does.
-    record = sink.read_artifact(
-        state["project_id"], "interview_transcript", subject_id=persona["item_id"]
+    record = step.entries.read_artifact(
+        state["project_id"], kinds.INTERVIEW_TRANSCRIPT, subject_id=persona["item_id"]
     )
     return dict(record or created), []
 
 
-def _set_summary(sink: ArtifactSink, artifact_id: str, summary: str | None) -> None:
+def _set_summary(step: StepContext, artifact_id: str, summary: str | None) -> None:
     """The overview of an artifact that a pass updated, when the agent wrote a new one."""
     if summary:
-        sink.set_artifact_summary(artifact_id, summary)
+        step.changes.set_artifact_summary(artifact_id, summary)
 
 
-def _opening_question(sink: ArtifactSink, state: REState) -> str:
+def _opening_question(entries: EntryReader, state: REState) -> str:
     """The first opening question of the elicitation plan; empty when there is none."""
-    record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     if record is None:
         return ""
     questions = cast("dict[str, list[str]]", record["content"]).get("opening_questions", [])
     return str(questions[0]) if questions else ""
 
 
-def _plan_topics(sink: ArtifactSink, state: REState) -> list[str]:
+def _plan_topics(entries: EntryReader, state: REState) -> list[str]:
     """The topics of the elicitation plan; none when the project has no plan."""
-    record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     if record is None:
         return []
     topics = cast("dict[str, list[str]]", record["content"]).get("topics", [])
@@ -1235,11 +1206,19 @@ def _recent_messages(context: RunContext, messages: list[ItemRecord]) -> list[It
     return messages[-context.max_interview_messages :]
 
 
+@dataclass(frozen=True)
+class _Interview:
+    """The persona that is interviewed, and the messages of the interview so far."""
+
+    persona: ItemRecord
+    messages: list[ItemRecord]
+
+
 def _ask_interviewer(
     state: REState,
     context: RunContext,
-    persona: ItemRecord,
-    messages: list[ItemRecord],
+    entries: EntryReader,
+    interview: _Interview,
     *,
     limit_reached: bool,
 ) -> InterviewerTurnOutput:
@@ -1247,8 +1226,8 @@ def _ask_interviewer(
     interview. With `limit_reached` the turn limit ended the interview: the interviewer writes
     the summary and asks nothing."""
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    persona, messages = interview.persona, interview.messages
+    plan_record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     plan_lines = "(no plan)"
     plan = cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     if plan is not None:
@@ -1279,43 +1258,43 @@ def _ask_interviewer(
                 _decisions_of(state, "checkpoint_personas"),
                 _directive_for(state, context, "checkpoint_analysis"),
             ),
-            "open_assumptions": open_assumptions_lines(sink, state),
+            "open_assumptions": open_assumptions_lines(entries, state),
         },
         SCHEMA_SAYS_ALL,
     )
     return turn
 
 
-def open_assumptions_lines(sink: ArtifactSink, state: REState) -> str:
+def open_assumptions_lines(entries: EntryReader, state: REState) -> str:
     """The assumptions the analysis took as true and nobody confirmed, one line each.
 
     The interviewer reads them, so that a round of interviews closes an assumption with the
     person who could settle it instead of leaving it unconfirmed for the whole project.
     """
-    analysis = sink.read_artifact(state["project_id"], "requirements_analysis")
+    analysis = entries.read_artifact(state["project_id"], kinds.REQUIREMENTS_ANALYSIS)
     if analysis is None:
         return ""
     lines = [
         f"{entry['key']} {entry['content'].get('statement', '')} "
         f"To confirm: {entry['content'].get('validation_plan', '')}"
-        for entry in live_items(sink, analysis)
-        if entry["kind"] == "assumption"  # noqa: PLR2004 - older than the rule
+        for entry in live_items(entries, analysis)
+        if entry["kind"] == kinds.ASSUMPTION
         and str(entry["content"].get("validation_status")) == "unverified"  # noqa: PLR2004 - older than the rule
         and str(entry["content"].get("validation_plan", "")).strip()
     ]
     return "\n".join(lines)
 
 
-def data_items_of(state: REState, sink: ArtifactSink) -> list[str]:
+def data_items_of(state: REState, entries: EntryReader) -> list[str]:
     """The items of data that the plan of the project asks the interviews to bring back."""
-    plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    plan_record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     return plan_data_items(
         cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     )
 
 
 def _close_interview(
-    sink: ArtifactSink,
+    step: StepContext,
     transcript: dict[str, Any],
     stop_reason: str,
     turn: InterviewerTurnOutput,
@@ -1324,7 +1303,7 @@ def _close_interview(
     """End the interview of a persona: the transcript is completed, and the sentence that the
     interviewer wrote about what the persona said becomes its summary. What the interviewer
     tells the user about the interview is the report, a message of the chat."""
-    closed = sink.update_artifact_content(
+    closed = step.changes.update_artifact_content(
         transcript["artifact_id"],
         dict(transcript["content"])
         | {
@@ -1337,13 +1316,13 @@ def _close_interview(
     )
     for participant in transcript["content"]["participants"]:
         if participant["role"] == "persona":  # noqa: PLR2004 - older than the rule
-            _set_interview_status(sink, str(participant["item_id"]), "completed")
+            _set_interview_status(step, str(participant["item_id"]), "completed")
     if turn.summary:
-        sink.set_artifact_summary(transcript["artifact_id"], turn.summary)
+        step.changes.set_artifact_summary(transcript["artifact_id"], turn.summary)
     else:
         logger.warning("interview closed without a summary", artifact=transcript["artifact_id"])
     if turn.report:
-        sink.add_report(turn.report)
+        step.add_report(turn.report)
     return closed
 
 
@@ -1367,13 +1346,14 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 # The interview loop
 
 
-@safe_node
+@safe_node("interviewer")
 def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     max_turns = run_config_of(state).parameters.max_turns
-    sink = context.artifact_sink
+    entries = step.entries
     # Cursor changes survive this invocation: they all go into one update dict.
     cursor: dict[str, Any] = {}
     if orchestrator.interviews_complete(state):
@@ -1382,16 +1362,17 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
 
     while True:
         if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
-            persona = orchestrator.active_persona(state, sink)
-            transcript, messages = _transcript_of(state, sink, persona)
-            last = _ask_interviewer(state, context, persona, messages, limit_reached=True)
-            _record_what_the_last_answer_gave(sink, messages, last)
+            persona = orchestrator.active_persona(state, entries)
+            transcript, messages = _transcript_of(state, step, persona)
+            interview = _Interview(persona, messages)
+            last = _ask_interviewer(state, context, entries, interview, limit_reached=True)
+            _record_what_the_last_answer_gave(step, messages, last)
             closed = _close_interview(
-                sink,
+                step,
                 transcript,
                 "max_turns",
                 last,
-                _coverage_of(data_items_of(state, sink), messages, last.covered_by_last_answer),
+                _coverage_of(data_items_of(state, entries), messages, last.covered_by_last_answer),
             )
             if int(state["active_persona_index"]) + 1 >= len(state["personas"]):
                 return {
@@ -1404,10 +1385,11 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
             state = _merged(state, cursor)
             continue
 
-        persona = orchestrator.active_persona(state, sink)
-        transcript, messages = _transcript_of(state, sink, persona)
+        persona = orchestrator.active_persona(state, entries)
+        transcript, messages = _transcript_of(state, step, persona)
         turn_no = int(state["interview_turn"]) + 1
-        turn = _ask_interviewer(state, context, persona, messages, limit_reached=False)
+        interview = _Interview(persona, messages)
+        turn = _ask_interviewer(state, context, entries, interview, limit_reached=False)
 
         # Gate point 1/3 (interview_turn_policy): the decision layer of the run, when on, may
         # stop an interview earlier than the interviewer's own `stop`, never later.
@@ -1438,7 +1420,7 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
                     }
                     for entry in _recent_messages(context, messages)
                 ],
-                "plan_topics": _plan_topics(sink, state),
+                "plan_topics": _plan_topics(entries, state),
                 "turn": turn_no,
                 "max_turns": max_turns,
                 "llm_stop": turn.stop,
@@ -1465,19 +1447,19 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
         # An interview does not end before its first question: when the interviewer wrote none,
         # the one that the plan opens with is asked.
         if not messages:
-            question = turn.question.strip() or _opening_question(sink, state)
+            question = turn.question.strip() or _opening_question(entries, state)
             if question:
                 turn = turn.model_copy(update={"question": question})
                 stop = False
 
-        _record_what_the_last_answer_gave(sink, messages, turn)
+        _record_what_the_last_answer_gave(step, messages, turn)
         if stop:
             closed = _close_interview(
-                sink,
+                step,
                 transcript,
                 "interviewer_stopped",
                 turn,
-                _coverage_of(data_items_of(state, sink), messages, turn.covered_by_last_answer),
+                _coverage_of(data_items_of(state, entries), messages, turn.covered_by_last_answer),
             )
             if int(state["active_persona_index"]) + 1 >= len(state["personas"]):
                 return {
@@ -1490,9 +1472,9 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
             state = _merged(state, cursor)
             continue
 
-        sink.add_item(
+        step.changes.add_item(
             transcript["artifact_id"],
-            "interview_message",
+            kinds.INTERVIEW_MESSAGE,
             {
                 "turn": turn_no,
                 "speaker": INTERVIEWER_KEY,
@@ -1547,7 +1529,7 @@ ITEM_WRITE_ATTEMPTS = 3
 
 
 def _record_what_the_last_answer_gave(
-    sink: ArtifactSink, messages: Sequence[ItemRecord], turn: InterviewerTurnOutput
+    step: StepContext, messages: Sequence[ItemRecord], turn: InterviewerTurnOutput
 ) -> None:
     """The interviewer judged what the last answer of the persona told: it is written on that
     message, which the persona never reads.
@@ -1561,9 +1543,9 @@ def _record_what_the_last_answer_gave(
     answer_id = str(messages[-1]["item_id"])
     current = messages[-1]
     for attempt in range(ITEM_WRITE_ATTEMPTS):
-        current = sink.read_item(answer_id)
+        current = step.entries.read_item(answer_id)
         try:
-            sink.update_item_content(
+            step.changes.update_item_content(
                 answer_id,
                 {"covers": list(turn.covered_by_last_answer)},
                 reason="generated",
@@ -1618,15 +1600,16 @@ def aspect_lines(aspects: Sequence[Mapping[str, str]]) -> str:
     )
 
 
-@safe_node
+@safe_node("persona_agent")
 def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    persona = orchestrator.active_persona(state, sink)
-    transcript, messages = _transcript_of(state, sink, persona)
+    entries = step.entries
+    persona = orchestrator.active_persona(state, entries)
+    transcript, messages = _transcript_of(state, step, persona)
     turn_no = int(state["interview_turn"]) + 1
 
     question = next(
@@ -1649,16 +1632,16 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "output_language": _language(run_config),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "knowledge": persona_knowledge(state, sink, persona, context.limits),
+            "knowledge": persona_knowledge(state, entries, persona, context.limits),
             "question": question,
             "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
         SCHEMA_SAYS_ALL,
     )
 
-    sink.add_item(
+    step.changes.add_item(
         transcript["artifact_id"],
-        "interview_message",
+        kinds.INTERVIEW_MESSAGE,
         {
             "turn": turn_no,
             "speaker": str(persona["key"]),
@@ -1670,7 +1653,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             "covers": [],
         },
     )
-    closed = sink.update_artifact_content(
+    closed = step.changes.update_artifact_content(
         transcript["artifact_id"],
         dict(transcript["content"]) | {"turn_count": turn_no},
     )
@@ -1685,10 +1668,10 @@ def persona_agent_node(  # noqa: D103 - older than the rule
 
 
 # Valid target kinds per link field, from definition.v2.json link_types.
-_PERSONA = frozenset({"persona"})
-_MSG = frozenset({"interview_message"})
-_REQ_LEVEL = frozenset({"raw_requirement", "analyzed_requirement", "spec_requirement"})
-_AR_OR_RAW = frozenset({"raw_requirement", "latent_need"})
+_PERSONA = frozenset({kinds.PERSONA})
+_MSG = frozenset({kinds.INTERVIEW_MESSAGE})
+_REQ_LEVEL = frozenset({kinds.RAW_REQUIREMENT, kinds.ANALYZED_REQUIREMENT, kinds.SPEC_REQUIREMENT})
+_AR_OR_RAW = frozenset({kinds.RAW_REQUIREMENT, kinds.LATENT_NEED})
 
 
 def _normalize_analyst_links(analysis: AnalystOutput, known: Known) -> None:
@@ -1730,28 +1713,29 @@ def _keep_valid[RefT: str | ItemLink](
     return kept
 
 
-@safe_node
+@safe_node("analyst")
 def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    known = _known_of(sink, state)
+    entries = step.entries
+    known = _known_of(entries, state)
 
-    personas = [sink.read_item(entry["item_id"]) for entry in state["personas"]]
+    personas = [entries.read_item(entry["item_id"]) for entry in state["personas"]]
     transcript_rendered = (
         "\n".join(
             line
             for persona in personas
             for line in transcript_lines(
                 persona["key"],
-                sink.read_items(_transcript_of(state, sink, persona)[0]["artifact_id"]),
+                entries.read_items(_transcript_of(state, step, persona)[0]["artifact_id"]),
             )
         )
         or "(no interviews yet)"
     )
-    plan_record = sink.read_artifact(state["project_id"], "elicitation_plan")
+    plan_record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     topics = ""
     plan_topic_values: list[str] = []
     if plan_record is not None:
@@ -1759,8 +1743,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         plan_topic_values = list(plan_topics)
         topics = "\n".join(plan_topics)
 
-    analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
-    current_items = live_items(sink, analysis_record)
+    analysis_record = entries.read_artifact(state["project_id"], kinds.REQUIREMENTS_ANALYSIS)
+    current_items = live_items(entries, analysis_record)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     analysis: AnalystOutput = _invoke(
@@ -1782,7 +1766,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     )
 
     if analysis_record is not None:
-        analysis_ref = sink.update_artifact_content(
+        analysis_ref = step.changes.update_artifact_content(
             analysis_record["artifact_id"],
             {
                 "key_findings": analysis.key_findings,
@@ -1790,11 +1774,11 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             },
         )
         artifact_id: str = str(analysis_ref["artifact_id"])
-        _set_summary(sink, artifact_id, analysis.summary)
+        _set_summary(step, artifact_id, analysis.summary)
     else:
-        created = sink.create_artifact(
+        created = step.changes.create_artifact(
             state["project_id"],
-            "requirements_analysis",
+            kinds.REQUIREMENTS_ANALYSIS,
             title="Requirements analysis",
             content={
                 "key_findings": analysis.key_findings,
@@ -1804,7 +1788,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         artifact_id = str(created["artifact_id"])
 
-    drafts = DraftWriter(sink, artifact_id, current_items, known)
+    drafts = DraftWriter(step.changes, artifact_id, current_items, known)
     refs: dict[str, list[ItemRef]] = {
         "raw_requirements": [],
         "analyzed_requirements": [],
@@ -1815,15 +1799,13 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     }
 
     def write(
-        kind: str,
+        kind: ItemKind,
         draft: Any,  # noqa: ANN401 - older than the rule
         content: dict[str, Any],
         slot: str,
     ) -> ItemRef:
         """Write one item of the response, or write one the analysis already holds again."""
-        item = drafts.write(
-            ItemKind(kind), content, ref=str(draft.ref), supersedes=draft.supersedes
-        )
+        item = drafts.write(kind, content, ref=str(draft.ref), supersedes=draft.supersedes)
         refs[slot].append(item)
         return item
 
@@ -1831,27 +1813,27 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
 
     for draft in analysis.raw_requirements:
         item = write(
-            "raw_requirement",
+            kinds.RAW_REQUIREMENT,
             draft,
             draft.model_dump(
                 mode="json", exclude={"ref", "supersedes", "stated_by", "evidenced_by"}
             ),
             "raw_requirements",
         )
-        _link_each(sink, item["item_id"], "stated_by", known, [draft.stated_by])
-        _evidence_links(sink, item["item_id"], known, draft.evidenced_by)
+        _link_each(step, item["item_id"], kinds.STATED_BY, known, [draft.stated_by])
+        _evidence_links(step, item["item_id"], known, draft.evidenced_by)
 
     for latent in analysis.latent_needs:
         item = write(
-            "latent_need",
+            kinds.LATENT_NEED,
             latent,
             latent.model_dump(
                 mode="json", exclude={"ref", "supersedes", "evidenced_by", "involves"}
             ),
             "latent_needs",
         )
-        _evidence_links(sink, item["item_id"], known, latent.evidenced_by)
-        _link_each(sink, item["item_id"], "involves", known, latent.involves)
+        _evidence_links(step, item["item_id"], known, latent.evidenced_by)
+        _link_each(step, item["item_id"], kinds.INVOLVES, known, latent.involves)
 
     # AR derived_from is normalized here — after RAW items are in `known`:
     # the model may cite a latent_need it promoted; the trace law only
@@ -1862,52 +1844,52 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
 
     for analyzed_draft in analysis.analyzed_requirements:
         item = write(
-            "analyzed_requirement",
+            kinds.ANALYZED_REQUIREMENT,
             analyzed_draft,
             analyzed_draft.model_dump(
                 mode="json", exclude={"ref", "supersedes", "derived_from", "involves"}
             ),
             "analyzed_requirements",
         )
-        _link_each(sink, item["item_id"], "derived_from", known, analyzed_draft.derived_from)
-        _link_each(sink, item["item_id"], "involves", known, analyzed_draft.involves)
+        _link_each(step, item["item_id"], kinds.DERIVED_FROM, known, analyzed_draft.derived_from)
+        _link_each(step, item["item_id"], kinds.INVOLVES, known, analyzed_draft.involves)
 
     _keep_valid_concerns(analysis, known)
 
     for assumption in analysis.assumptions:
         item = write(
-            "assumption",
+            kinds.ASSUMPTION,
             assumption,
             assumption.model_dump(mode="json", exclude={"ref", "supersedes", "concerns"}),
             "assumptions",
         )
-        _link_each(sink, item["item_id"], "concerns", known, assumption.concerns)
+        _link_each(step, item["item_id"], kinds.CONCERNS, known, assumption.concerns)
 
     for ambiguity in analysis.ambiguity_issues:
         content = ambiguity.model_dump(
             mode="json", exclude={"ref", "supersedes", "concerns", "resolved_by"}
         )
-        item = write("ambiguity_issue", ambiguity, content, "ambiguities")
-        _link_each(sink, item["item_id"], "concerns", known, ambiguity.concerns)
+        item = write(kinds.AMBIGUITY_ISSUE, ambiguity, content, "ambiguities")
+        _link_each(step, item["item_id"], kinds.CONCERNS, known, ambiguity.concerns)
         if ambiguity.resolved_by is not None:
-            _link_each(sink, item["item_id"], "resolved_by", known, [ambiguity.resolved_by])
+            _link_each(step, item["item_id"], kinds.RESOLVED_BY, known, [ambiguity.resolved_by])
 
     for conflict in analysis.conflicts:
         content = conflict.model_dump(
             mode="json", exclude={"ref", "supersedes", "concerns", "involves", "resolved_by"}
         )
-        item = write("conflict", conflict, content, "conflicts")
-        _link_each(sink, item["item_id"], "concerns", known, conflict.concerns)
-        _link_each(sink, item["item_id"], "involves", known, conflict.involves)
+        item = write(kinds.CONFLICT, conflict, content, "conflicts")
+        _link_each(step, item["item_id"], kinds.CONCERNS, known, conflict.concerns)
+        _link_each(step, item["item_id"], kinds.INVOLVES, known, conflict.involves)
         if conflict.resolved_by is not None:
-            _link_each(sink, item["item_id"], "resolved_by", known, [conflict.resolved_by])
+            _link_each(step, item["item_id"], kinds.RESOLVED_BY, known, [conflict.resolved_by])
 
     unresolved = [
         issue
         for issue in analysis.conflicts
         if issue.status == "open" and not issue.proposed_resolutions  # noqa: PLR2004 - older than the rule
     ]
-    _tell_user(context, analysis)
+    _tell_user(context, step, analysis)
     return {
         **refs,
         "response_analyst_status": "needs_interviews" if unresolved else "ok",
@@ -1917,22 +1899,22 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
 
 
 def _rework_items(
-    sink: ArtifactSink, state: REState, open_issues: list[dict[str, Any]]
+    entries: EntryReader, state: REState, open_issues: list[dict[str, Any]]
 ) -> list[DirectiveItem]:
     """The items a rework directive refers to: the open issues that caused it (`about`) and the
     personas that those issues involve, to interview again (`addressed_to`)."""
     items: list[DirectiveItem] = [
         {"item_id": str(issue["item_id"]), "role": "about"} for issue in open_issues
     ]
-    catalog = sink.read_artifact(state["project_id"], "persona_catalog")
+    catalog = entries.read_artifact(state["project_id"], kinds.PERSONA_CATALOG)
     if catalog is None:
         return items
-    personas = {entry["key"]: str(entry["item_id"]) for entry in live_items(sink, catalog)}
+    personas = {entry["key"]: str(entry["item_id"]) for entry in live_items(entries, catalog)}
     involved = dict.fromkeys(
         key
         for issue in open_issues
         for link in issue["links"]
-        if link["link_type"] == "involves"  # noqa: PLR2004 - older than the rule
+        if link["link_type"] == kinds.INVOLVES
         for key in link["targets"]
     )
     items += [
@@ -1941,10 +1923,11 @@ def _rework_items(
     return items
 
 
-@safe_node
+@safe_reading_node("rework_elicitation")
 def rework_elicitation_node(
     state: REState,
     context: RunContext,
+    step: ReadingStep,
 ) -> dict[str, Any]:
     """The control node behind `analyst --not OK-->` (mapping §2.1).
 
@@ -1952,13 +1935,13 @@ def rework_elicitation_node(
     directive for the interviewer; every later round of the interview appends
     to the same artifacts (the state gains the directive id only).
     """
-    sink = context.artifact_sink
-    analysis = sink.read_artifact(state["project_id"], "requirements_analysis")
+    entries = step.entries
+    analysis = entries.read_artifact(state["project_id"], kinds.REQUIREMENTS_ANALYSIS)
     open_issues: list[dict[str, Any]] = []
     if analysis is not None:
         open_issues = [
             dict(entry)
-            for entry in live_items(sink, analysis)
+            for entry in live_items(entries, analysis)
             if str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
         ]
 
@@ -1975,7 +1958,7 @@ def rework_elicitation_node(
         target_node="interviewer",
         iteration=int(state["iteration_count"]),
         instruction=instruction,
-        items=_rework_items(sink, state, open_issues),
+        items=_rework_items(entries, state, open_issues),
     )
     return {"rework_directives": [directive_id], "current_stage": "rework_planning"}
 
@@ -1993,7 +1976,7 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
         lawful = [
             ref
             for ref in spec_draft.derived_from
-            if _kind_of(known, ref) == "analyzed_requirement"  # noqa: PLR2004 - older than the rule
+            if _kind_of(known, ref) == kinds.ANALYZED_REQUIREMENT
         ]
         dropped = [_key_of(ref) for ref in spec_draft.derived_from if ref not in lawful]
         if dropped:
@@ -2007,7 +1990,7 @@ def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> Non
 
 
 def _close_resolved(
-    sink: ArtifactSink,
+    step: StepContext,
     analysis_items: Sequence[ItemRecord],
     resolutions: Sequence[ResolutionDraft],
 ) -> None:
@@ -2021,7 +2004,7 @@ def _close_resolved(
     open_questions: dict[str, ItemRecord] = {
         str(entry["key"]): entry
         for entry in analysis_items
-        if entry["kind"] in {"ambiguity_issue", "conflict"}
+        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
         and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
     }
     for resolution in resolutions:
@@ -2033,7 +2016,7 @@ def _close_resolved(
             )
             continue
         try:
-            sink.update_item_content(
+            step.changes.update_item_content(
                 str(entry["item_id"]),
                 {"status": "resolved", "resolution": str(resolution.resolution)},
                 reason="generated",
@@ -2053,19 +2036,20 @@ SPEC_ASKS = AskFirst(
 )
 
 
-@safe_node
+@safe_node("requirement_engineer")
 def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    known = _known_of(sink, state)
+    entries = step.entries
+    known = _known_of(entries, state)
 
     analysis_items: list[ItemRecord] = []
-    analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
+    analysis_record = entries.read_artifact(state["project_id"], kinds.REQUIREMENTS_ANALYSIS)
     if analysis_record is not None:
-        analysis_items = live_items(sink, analysis_record)
+        analysis_items = live_items(entries, analysis_record)
     for entry in analysis_items:
         known[entry["key"]] = {
             "item_id": entry["item_id"],
@@ -2074,8 +2058,8 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             "version": entry["version"],
         }
 
-    spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
-    current_items = live_items(sink, spec_record)
+    spec_record = entries.read_artifact(state["project_id"], kinds.REQUIREMENT_SPECIFICATION)
+    current_items = live_items(entries, spec_record)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     # Only verified analysis flows back into the law the way analyst.v1 demands.
@@ -2088,19 +2072,20 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == "latent_need" and entry["content"].get("disposition") == "open"  # noqa: PLR2004 - older than the rule
+                if entry["kind"] == kinds.LATENT_NEED
+                and entry["content"].get("disposition") == "open"  # noqa: PLR2004 - older than the rule
             ]
         )
         or "(none)",
         "assumptions": prompt_views(
-            [entry for entry in analysis_items if entry["kind"] == "assumption"]  # noqa: PLR2004 - older than the rule
+            [entry for entry in analysis_items if entry["kind"] == kinds.ASSUMPTION]
         )
         or "(none)",
         "conflicts": prompt_views(
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == "conflict" and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
+                if entry["kind"] == kinds.CONFLICT and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
             ]
         )
         or "(none)",
@@ -2108,7 +2093,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] in {"ambiguity_issue", "conflict"}
+                if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
                 and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
             ]
         )
@@ -2118,10 +2103,10 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             _decisions_of(state, "checkpoint_analysis"),
             _decisions_of(state, "checkpoint_spec"),
             _directive_for(state, context, "checkpoint_spec"),
-            validation_directive(sink, state),
+            validation_directive(entries, state),
         ),
     }
-    asked = _ask_before_writing(state, context, SPEC_ASKS, inputs)
+    asked = _ask_before_writing(state, context, step, SPEC_ASKS, inputs)
     if asked.waits:
         return {**asked.update, "current_stage": "specification"}
     draft: EngineerOutput = _invoke(
@@ -2216,7 +2201,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     _normalize_engineer_derived_from(draft, known)
 
     if spec_record is not None:
-        ref = sink.update_artifact_content(
+        ref = step.changes.update_artifact_content(
             spec_record["artifact_id"],
             {
                 "purpose": draft.purpose,
@@ -2226,11 +2211,11 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             },
         )
         artifact_id: str = str(ref["artifact_id"])
-        _set_summary(sink, artifact_id, draft.summary)
+        _set_summary(step, artifact_id, draft.summary)
     else:
-        created = sink.create_artifact(
+        created = step.changes.create_artifact(
             state["project_id"],
-            "requirement_specification",
+            kinds.REQUIREMENT_SPECIFICATION,
             title="Requirement specification",
             content={
                 "purpose": draft.purpose,
@@ -2243,26 +2228,26 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         artifact_id = str(created["artifact_id"])
 
     written: list[ItemRef] = []
-    drafts = DraftWriter(sink, artifact_id, current_items, known)
+    drafts = DraftWriter(step.changes, artifact_id, current_items, known)
     for spec_draft in draft.requirements:
         content = spec_draft.model_dump(
             mode="json",
             exclude={"ref", "supersedes", "derived_from", "depends_on"},
         )
         item = drafts.write(
-            ItemKind("spec_requirement"),
+            kinds.SPEC_REQUIREMENT,
             content,
             ref=str(spec_draft.ref),
             supersedes=spec_draft.supersedes,
         )
         written.append(item)
-        _link_each(sink, str(item["item_id"]), "derived_from", known, spec_draft.derived_from)
+        _link_each(step, str(item["item_id"]), kinds.DERIVED_FROM, known, spec_draft.derived_from)
     # depends_on links need every ref → key mapping: attach them after all writes.
     for spec_draft, item in zip(draft.requirements, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", known, spec_draft.depends_on)
+        _link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, spec_draft.depends_on)
 
-    _close_resolved(sink, analysis_items, draft.resolutions)
-    _tell_user(context, draft)
+    _close_resolved(step, analysis_items, draft.resolutions)
+    _tell_user(context, step, draft)
     return {
         "requirement_specification": written,
         "current_stage": "specification",
@@ -2271,19 +2256,20 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     }
 
 
-@safe_node
+@safe_node("backlog_manager")
 def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = context.artifact_sink
-    spec_record = sink.read_artifact(state["project_id"], "requirement_specification")
-    spec_items = live_items(sink, spec_record)
+    entries = step.entries
+    spec_record = entries.read_artifact(state["project_id"], kinds.REQUIREMENT_SPECIFICATION)
+    spec_items = live_items(entries, spec_record)
     spec_lines = prompt_views(spec_items) if spec_items else "(none)"
 
-    backlog_record = sink.read_artifact(state["project_id"], "product_backlog")
-    current_items = live_items(sink, backlog_record)
+    backlog_record = entries.read_artifact(state["project_id"], kinds.PRODUCT_BACKLOG)
+    current_items = live_items(entries, backlog_record)
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     draft: BacklogOutput = _invoke(
@@ -2297,7 +2283,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             "directive": _instruction(
                 _decisions_of(state, "checkpoint_spec"),
                 _directive_for(state, context, "checkpoint_spec"),
-                validation_directive(sink, state),
+                validation_directive(entries, state),
             ),
         },
         SCHEMA_SAYS_ALL,
@@ -2314,7 +2300,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     }
 
     if backlog_record is not None:
-        ref = sink.update_artifact_content(
+        ref = step.changes.update_artifact_content(
             backlog_record["artifact_id"],
             dict(backlog_record["content"])
             | {
@@ -2324,11 +2310,11 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             },
         )
         artifact_id: str = str(ref["artifact_id"])
-        _set_summary(sink, artifact_id, draft.summary)
+        _set_summary(step, artifact_id, draft.summary)
     else:
-        created = sink.create_artifact(
+        created = step.changes.create_artifact(
             state["project_id"],
-            "product_backlog",
+            kinds.PRODUCT_BACKLOG,
             title="User stories",
             content={
                 "product_goal": draft.product_goal,
@@ -2340,14 +2326,14 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         artifact_id = str(created["artifact_id"])
 
     written: list[ItemRef] = []
-    drafts = DraftWriter(sink, artifact_id, current_items, known)
+    drafts = DraftWriter(step.changes, artifact_id, current_items, known)
     for draft_item in draft.items:
         content = draft_item.model_dump(
             mode="json",
             exclude={"ref", "supersedes", "derived_from", "depends_on"},
         )
         existing = drafts.written_again(
-            ItemKind("backlog_item"), str(draft_item.ref), draft_item.title, draft_item.supersedes
+            kinds.BACKLOG_ITEM, str(draft_item.ref), draft_item.title, draft_item.supersedes
         )
         # A story already in flight keeps the state it reached: a rework changes its words, not
         # how far the team has got with it.
@@ -2357,17 +2343,17 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             else "todo"
         )
         item = drafts.write(
-            ItemKind("backlog_item"),
+            kinds.BACKLOG_ITEM,
             content,
             ref=str(draft_item.ref),
             supersedes=draft_item.supersedes,
         )
         written.append(item)
-        _link_each(sink, str(item["item_id"]), "derived_from", known, draft_item.derived_from)
+        _link_each(step, str(item["item_id"]), kinds.DERIVED_FROM, known, draft_item.derived_from)
     for draft_item, item in zip(draft.items, written, strict=True):
-        _link_each(sink, str(item["item_id"]), "depends_on", known, draft_item.depends_on)
+        _link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, draft_item.depends_on)
 
-    _tell_user(context, draft)
+    _tell_user(context, step, draft)
     return {"product_backlog": written, "current_stage": "backlog"}
 
 
@@ -2420,26 +2406,29 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
     return issues
 
 
-@safe_node
+@safe_node("validator")
 def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
+    step: StepContext,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = context.artifact_sink
+    entries = step.entries
 
     spec_items = live_items(
-        sink, sink.read_artifact(state["project_id"], "requirement_specification")
+        entries, entries.read_artifact(state["project_id"], kinds.REQUIREMENT_SPECIFICATION)
     )
-    backlog_items = live_items(sink, sink.read_artifact(state["project_id"], "product_backlog"))
+    backlog_items = live_items(
+        entries, entries.read_artifact(state["project_id"], kinds.PRODUCT_BACKLOG)
+    )
     analysis_items: list[ItemRecord] = []
-    analysis_record = sink.read_artifact(state["project_id"], "requirements_analysis")
+    analysis_record = entries.read_artifact(state["project_id"], kinds.REQUIREMENTS_ANALYSIS)
     if analysis_record is not None:
-        analysis_items = live_items(sink, analysis_record)
+        analysis_items = live_items(entries, analysis_record)
     open_issues = [
         entry
         for entry in analysis_items
-        if entry["kind"] in {"ambiguity_issue", "conflict"}
+        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
         and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
     ]
 
@@ -2535,9 +2524,9 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         }
         for entry in spec_items + backlog_items
     }
-    report = sink.create_artifact(
+    report = step.changes.create_artifact(
         state["project_id"],
-        "validation_report",
+        kinds.VALIDATION_REPORT,
         title=f"Verification report, iteration {iteration}",
         content={
             "iteration": iteration,
@@ -2549,11 +2538,10 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     for issue in draft.issues:
         content = issue.model_dump(mode="json", exclude={"ref", "flags"})
         content["status"] = "open"  # the schema's readOnly lifecycle field (§2.3)
-        item_ref = sink.add_item(
+        item_ref = step.changes.add_item(
             report["artifact_id"],
-            "validation_issue",
+            kinds.VALIDATION_ISSUE,
             content,
-            ref=issue.ref,
         )
         item = dict(item_ref)
         # flags cite item keys: a model word that isn't a key is dropped
@@ -2567,7 +2555,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 issue_ref=str(issue.ref),
                 dropped=dropped_flags,
             )
-        _link_each(sink, str(item["item_id"]), "flags", known, valid_flags)
+        _link_each(step, str(item["item_id"]), kinds.FLAGS, known, valid_flags)
 
     updates: dict[str, Any] = {
         "validation_report": dict(report),
@@ -2582,7 +2570,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         updates["current_stage"] = "done"
     else:
         updates["current_stage"] = "validation"
-    _tell_user(context, draft)
+    _tell_user(context, step, draft)
     return {**updates, "response_validator_status": final_status}
 
 
@@ -2638,24 +2626,25 @@ def ask_router(
     )
 
 
-def _unread_uploads(state: REState, context: RunContext, sink: ArtifactSink) -> list[str]:
+def _unread_uploads(state: REState, context: RunContext, entries: EntryReader) -> list[str]:
     """The titles of the uploaded documents that are not in the corpus. Without a corpus there is
     nothing to tell: the first research reads every upload."""
     documents_tool = context.project_documents
-    corpus = sink.read_artifact(state["project_id"], "research_corpus")
+    corpus = entries.read_artifact(state["project_id"], kinds.RESEARCH_CORPUS)
     if documents_tool is None or corpus is None:
         return []
-    held = of_kind(live_items(sink, corpus), "source_document")
+    held = of_kind(live_items(entries, corpus), kinds.SOURCE_DOCUMENT)
     return [str(page["title"]) for page in new_pages(documents_tool(state["project_id"]), held)]
 
 
-@safe_node
+@safe_reading_node("intent_router")
 def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
+    step: ReadingStep,
 ) -> dict[str, Any]:
     run_config = run_config_of(state)
-    sink = context.artifact_sink
+    entries = step.entries
     pending = [dict(entry) for entry in context.pending_messages]
     # What the user answered when the router asked about a message: the message with the answers,
     # which stands in for the pending ones this once.
@@ -2672,10 +2661,10 @@ def intent_router_node(  # noqa: D103 - older than the rule
         f"{index}. {entry['content']}" for index, entry in enumerate(pending, start=1)
     )
     project = read_project(
-        sink,
+        entries,
         state["project_id"],
         stage=StageKey(state.get("current_stage") or ""),
-        unread_uploads=_unread_uploads(state, context, sink),
+        unread_uploads=_unread_uploads(state, context, entries),
     )
     directive = ask_router(
         context.client_of("intent_router"),
@@ -2695,7 +2684,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         and "ask_message" in run_config.review_checkpoints  # noqa: PLR2004 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
-        _tell_user(context, directive)
+        _tell_user(context, step, directive)
         briefs = {
             **state.get("review_briefs", {}),
             "ask_message": {
@@ -2720,7 +2709,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
             if key in project.item_ids
         ],
     )
-    _tell_user(context, directive)
+    _tell_user(context, step, directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},

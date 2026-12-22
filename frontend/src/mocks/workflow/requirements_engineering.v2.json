@@ -12,67 +12,112 @@
       "key": "planner",
       "label": "Planner",
       "description": "Turns the intent into an elicitation plan.",
-      "prompt_version": 3
+      "prompt_version": 3,
+      "reads": ["elicitation_plan"],
+      "writes": ["elicitation_plan"]
     },
     {
       "key": "corpus_builder",
       "label": "Corpus builder",
       "description": "Chooses the documents that the interviewees are based on.",
-      "prompt_version": 4
+      "prompt_version": 4,
+      "reads": ["elicitation_plan", "research_corpus"],
+      "writes": ["research_corpus"]
     },
     {
       "key": "stakeholder_miner",
       "label": "Stakeholder miner",
       "description": "Finds what each kind of stakeholder cares about in those documents.",
-      "prompt_version": 4
+      "prompt_version": 4,
+      "reads": ["research_corpus"],
+      "writes": ["research_corpus"]
     },
     {
       "key": "persona_generator",
       "label": "Interviewee builder",
       "description": "Creates the interviewees from the evidence found in those documents.",
-      "prompt_version": 6
+      "prompt_version": 6,
+      "reads": ["elicitation_plan", "research_corpus", "persona_catalog", "interview_transcript"],
+      "writes": ["persona_catalog"]
     },
     {
       "key": "interviewer",
       "label": "Interviewer",
       "description": "Asks interview questions.",
-      "prompt_version": 4
+      "prompt_version": 4,
+      "reads": [
+        "elicitation_plan",
+        "persona_catalog",
+        "interview_transcript",
+        "requirements_analysis"
+      ],
+      "writes": ["persona_catalog", "interview_transcript"]
     },
     {
       "key": "persona_agent",
       "label": "Interviewee",
       "description": "Answers as one persona.",
-      "prompt_version": 4
+      "prompt_version": 4,
+      "reads": ["research_corpus", "persona_catalog", "interview_transcript"],
+      "writes": ["interview_transcript"]
     },
     {
       "key": "analyst",
       "label": "Analyst",
       "description": "Extracts and analyzes requirements.",
-      "prompt_version": 3
+      "prompt_version": 3,
+      "reads": [
+        "elicitation_plan",
+        "persona_catalog",
+        "interview_transcript",
+        "requirements_analysis"
+      ],
+      "writes": ["requirements_analysis"]
     },
     {
       "key": "requirement_engineer",
       "label": "Requirement engineer",
       "description": "Writes the requirement specification.",
-      "prompt_version": 3
+      "prompt_version": 3,
+      "reads": [
+        "persona_catalog",
+        "interview_transcript",
+        "requirements_analysis",
+        "requirement_specification",
+        "validation_report"
+      ],
+      "writes": ["requirements_analysis", "requirement_specification"]
     },
     {
       "key": "backlog_manager",
       "label": "Backlog manager",
       "description": "Writes the product backlog.",
-      "prompt_version": 3
+      "prompt_version": 3,
+      "reads": ["requirement_specification", "product_backlog", "validation_report"],
+      "writes": ["product_backlog"]
     },
     {
       "key": "validator",
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
-      "prompt_version": 3
+      "prompt_version": 3,
+      "reads": ["requirements_analysis", "requirement_specification", "product_backlog"],
+      "writes": ["validation_report"]
     },
     {
       "key": "intent_router",
       "label": "Request coordinator",
       "description": "Takes a request or a question you send after the first run and hands it to the step that should deal with it.",
-      "prompt_version": 5
+      "prompt_version": 5,
+      "reads": [
+        "elicitation_plan",
+        "research_corpus",
+        "persona_catalog",
+        "requirements_analysis",
+        "requirement_specification",
+        "product_backlog"
+      ],
+      "writes": []
     }
   ],
   "stages": [

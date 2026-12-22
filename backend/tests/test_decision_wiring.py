@@ -18,7 +18,7 @@ from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
-from support.in_memory_sinks import InMemoryArtifactSink
+from support.in_memory_sinks import InMemoryStepResults
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
@@ -85,7 +85,7 @@ def test_gate_points_call_the_decision_layer() -> None:
         calls.append(decision_id)
         return _result(decision_id, specs, 0.95)
 
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     with patch.object(nodes, "run_decision", _run):
         final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
@@ -113,7 +113,7 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.95, override)
 
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     with patch.object(nodes, "run_decision", _run):
         final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
@@ -136,7 +136,7 @@ def test_low_confidence_keeps_the_llm_values() -> None:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.5, override)
 
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     with patch.object(nodes, "run_decision", _run):
         final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
@@ -149,7 +149,7 @@ def test_low_confidence_keeps_the_llm_values() -> None:
 def test_the_mock_provider_flows_through_the_real_path() -> None:
     """The mock provider (unpatched) drives the whole workflow through run_decision; mock echoes
     the LLM defaults, so the scripted flow stays identical."""
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     mock = DecisionSettings(decision_provider=DecisionProvider.MOCK)
     final = build_re_graph().invoke(_state(), context=fake_run_context(sink, decisions=mock))
 

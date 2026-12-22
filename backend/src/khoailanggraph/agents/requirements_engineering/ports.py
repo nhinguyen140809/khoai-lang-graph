@@ -1,10 +1,10 @@
 """The ports the graph needs from the world outside it (ports.py of the docs).
 
-`ArtifactSink` and `DirectiveSink` are Protocols: the graph declares what it
-needs and never imports a feature. The product wires the database-backed
-implementations of the artifacts feature at run start; the research harness
-and the tests wire in-memory ones. The same domain rules govern both, so what
-an agent produces and what the API validates cannot disagree.
+`EntryReader` and `DirectiveSink` are Protocols: the graph declares what it
+needs and never imports a feature. What a node writes to the artifacts goes to
+the change set of its step, which the same domain rules govern as the edits
+of the API, so what an agent produces and what the API validates cannot
+disagree.
 """
 
 from __future__ import annotations
@@ -14,9 +14,7 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-
-    from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
+    from khoailanggraph.domain.entries import ArtifactKind
     from khoailanggraph.llm.usage import Usage
 
 
@@ -72,52 +70,13 @@ class ArtifactDirectiveRecord(TypedDict):
     item_ids: list[str]
 
 
-@runtime_checkable  # noqa: PLR0904 - older than the rule
-class ArtifactSink(Protocol):
-    """Everything the workflow writes into, or reads from, the artifact store.
-
-    Implementations validate every write through `domain.rules` and reject it
-    with `domain.errors.IntegrityError` when a rule fails; keys are assigned
-    from the project counters and never reused; every write produces a
-    revision. `ref`s are unique per node response and are resolved by
-    `add_item`, so an agent never sees a generated key before it exists.
-
-    A node announces itself with `begin_node` before it runs: the sink credits the writes of the
-    node to its agent role, and `add_report` posts the report of the node as a message of the
-    chat, with the artifacts and the items written since `begin_node` as its refs.
-    """
-
-    def begin_node(self, agent_role: str | None) -> None:
-        """The node about to run, by its agent role (none for a node that is no agent)."""
-        ...
-
-    def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
-        """The short notes of the node to the user, each with a `kind` and a `text`, in the
-        order written: they are kept with the step and sent to the stream as they come."""
-        ...
-
-    def add_report(self, content: str) -> None:
-        """The report of the node, for the user: a message of the chat that refers to the
-        artifacts and the items the node wrote."""
-        ...
-
-    def create_artifact(  # noqa: PLR0913 - older than the rule
-        self,
-        project_id: str,
-        kind: str,
-        *,
-        title: str,
-        content: dict[str, object],
-        summary: str | None = None,
-        subject_id: str | None = None,
-    ) -> ArtifactRef:
-        """A new artifact of `kind` (one artifact for a `one-per-project` kind)."""
-        ...
+class EntryReader(Protocol):
+    """The artifacts and the items of a project, as a node reads them."""
 
     def read_artifact(
         self,
         project_id: str,
-        kind: str,
+        kind: ArtifactKind,
         *,
         subject_id: str | None = None,
     ) -> ArtifactRecord | None:
@@ -130,82 +89,6 @@ class ArtifactSink(Protocol):
 
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         """All items of one artifact, in outline order."""
-        ...
-
-    def update_artifact_content(
-        self,
-        artifact_id: str,
-        content: dict[str, object],
-    ) -> ArtifactRef:
-        """Replace writable content fields of an artifact (a new version)."""
-        ...
-
-    def add_item(  # noqa: PLR0913 - older than the rule
-        self,
-        artifact_id: str,
-        kind: str,
-        content: dict[str, object],
-        *,
-        ref: str | None = None,
-        subject_id: str | None = None,
-        parent_id: str | None = None,
-        in_place_of: str | None = None,
-    ) -> ItemRef:
-        """A new item inside `artifact_id`; `ref` becomes its response ref. It goes last under its
-        parent, or where the item `in_place_of` stands, which it is about to supersede."""
-        ...
-
-    def mark_item_superseded(self, item_id: str) -> ItemRef:
-        """Drop an item that nothing takes the place of. A `supersedes` link does it by itself."""
-        ...
-
-    def update_item_content(
-        self,
-        item_id: str,
-        content: dict[str, object],
-        *,
-        reason: str,
-        expected_version: int | None = None,
-    ) -> ItemRef:
-        """Give lifecycle fields of an item new values: what happened to it, not what it says.
-
-        `reason` is the change reason of the revision. `expected_version` is the version the caller
-        read: when the stored version differs, the write raises `StaleItemError` and the caller
-        reads the item again. Values that the item already has change nothing.
-        """
-        ...
-
-    def rewrite_item(
-        self,
-        item_id: str,
-        content: dict[str, object],
-        *,
-        reason: str,
-        expected_version: int | None = None,
-    ) -> ItemRef:
-        """The item that says `content` in place of an item: the same one when only lifecycle
-        fields are new, or else a new item that supersedes it and has no links yet."""
-        ...
-
-    def add_link(  # noqa: PLR0913 - older than the rule
-        self,
-        *,
-        source_id: str,
-        target_id: str,
-        link_type: str,
-        source_quote: str | None = None,
-        target_quote: str | None = None,
-        note: str | None = None,
-    ) -> None:
-        """One trace link, checked against the pairs of the definition in use."""
-        ...
-
-    def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
-        """The short overview shown at the top of an artifact."""
-        ...
-
-    def approve_artifact(self, artifact_id: str) -> ArtifactRef:
-        """Set an artifact and its draft items to approved (approve option)."""
         ...
 
 

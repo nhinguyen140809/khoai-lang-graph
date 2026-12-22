@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from khoailanggraph.agents.requirements_engineering import StagedEntryReader
+from khoailanggraph.domain.entries import ArtifactKind
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts.models import ArtifactRow
 
@@ -14,7 +16,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.agents.requirements_engineering import StepArtifactSink
+    from khoailanggraph.domain.staged_entries import StagedEntryLookup
 
 # The state fields that hold the items of a kind, and the state fields that hold an artifact.
 ITEM_FIELDS = {
@@ -34,13 +36,15 @@ TRANSCRIPT = "interview_transcript"
 
 
 def project_refs(
-    session: Session, artifacts: StepArtifactSink, project_id: UUID
+    session: Session, entries: StagedEntryLookup, project_id: UUID
 ) -> dict[str, object]:
-    """The state fields that refer to the documents the project holds now."""
+    """The state fields that refer to the documents the project holds now, as `entries` reads
+    them."""
+    reader = StagedEntryReader(entries)
     refs: dict[str, object] = {}
     project = str(project_id)
     for kind in ARTIFACT_FIELDS:
-        artifact = artifacts.read_artifact(project, kind)
+        artifact = reader.read_artifact(project, ArtifactKind(kind))
         if artifact is not None:
             refs[kind] = {
                 "artifact_id": artifact["artifact_id"],
@@ -49,7 +53,7 @@ def project_refs(
                 "version": artifact["version"],
             }
     for name, (artifact_kind, item_kind) in ITEM_FIELDS.items():
-        holder = artifacts.read_artifact(project, artifact_kind)
+        holder = reader.read_artifact(project, ArtifactKind(artifact_kind))
         if holder is None:
             continue
         refs[name] = [

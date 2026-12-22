@@ -12,18 +12,16 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.agents.requirements_engineering import review
 from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
 from khoailanggraph.agents.requirements_engineering.definition import questions_key
-from khoailanggraph.agents.requirements_engineering.nodes import (
-    NodeFn,
-    run_config_of,
-    safe_node,
-    stop_prior_failure,
-)
+from khoailanggraph.agents.requirements_engineering.nodes import run_config_of, stop_prior_failure
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
+from khoailanggraph.agents.requirements_engineering.step import StepContext, safe_node
+from khoailanggraph.domain.entries import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.agents.requirements_engineering.run_context import RunContext
+    from khoailanggraph.agents.requirements_engineering.step import NodeFn
 
 
 def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str, Any]]:
@@ -56,21 +54,22 @@ def make_checkpoint(
     stage = str(spec.get("stage", ""))
     options = list(spec.get("options", []))
 
-    @safe_node
+    @safe_node(node_id)
     def node(
         state: REState,
-        context: RunContext,
+        _context: RunContext,
+        step: StepContext,
     ) -> dict[str, Any]:
         # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
         # planner), so a failure earlier in the chain must not become a wait for the user.
         if stop_prior_failure(state):
             return {}
-        sink = context.artifact_sink
         run_config = run_config_of(state)
         records = [
             record
             for kind in spec.get("review_artifact_kinds", [artifact_kind])
-            if (record := sink.read_artifact(state["project_id"], str(kind))) is not None
+            if (record := step.entries.read_artifact(state["project_id"], ArtifactKind(kind)))
+            is not None
         ]
         review_artifacts = [
             ArtifactRef(
@@ -113,10 +112,9 @@ def make_checkpoint(
         }
         if bool(chosen.get("approves")):
             for record in records:
-                sink.approve_artifact(record["artifact_id"])
+                step.changes.approve_artifact(record["artifact_id"])
         return {"checkpoint_outcomes": [outcome], "current_stage": stage}
 
-    node.__name__ = node_id  # safe_node logs the wrapper under the node id
     return node
 
 

@@ -1,0 +1,169 @@
+"""What a node writes in its step: changes of the change set of the step, which are saved only when
+the step succeeded."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from khoailanggraph.agents.requirements_engineering.entry_access import ANY_KIND
+from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef
+from khoailanggraph.domain.entries import LinkEntry
+
+if TYPE_CHECKING:
+    from khoailanggraph.agents.requirements_engineering.entry_access import EntryAccess
+    from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.domain.entries import (
+        ArtifactEntry,
+        ArtifactKind,
+        ItemEntry,
+        ItemKind,
+        LinkType,
+    )
+
+
+class StepChanges:
+    """The changes of one step, in the words of the nodes.
+
+    Each method makes one change of the change set, which checks it at once, and gives back the
+    reference that the state keeps of what it wrote. A change of an artifact of a kind that the
+    step may not write raises `KindNotDeclaredError` and is not made.
+    """
+
+    def __init__(self, changes: ChangeSet, access: EntryAccess = ANY_KIND) -> None:
+        self._changes = changes
+        self._access = access
+
+    # - artifacts -
+    def create_artifact(  # noqa: PLR0913 - the fields of an artifact
+        self,
+        project_id: str,
+        kind: ArtifactKind,
+        *,
+        title: str,
+        content: dict[str, object],
+        summary: str | None = None,
+        subject_id: str | None = None,
+    ) -> ArtifactRef:
+        """A new artifact of `kind`, about the item `subject_id` when its kind is about one."""
+        self._access.check_write(kind)
+        return _artifact_ref(
+            self._changes.create_artifact(
+                project_id,
+                kind,
+                title=title,
+                content=content,
+                summary=summary,
+                subject_id=subject_id,
+            )
+        )
+
+    def update_artifact_content(self, artifact_id: str, content: dict[str, object]) -> ArtifactRef:
+        """Give some content fields of an artifact new values."""
+        self._may_write_artifact(artifact_id)
+        return _artifact_ref(self._changes.change_artifact(artifact_id, content))
+
+    def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
+        """The short overview shown at the top of an artifact."""
+        self._may_write_artifact(artifact_id)
+        return _artifact_ref(self._changes.summarize_artifact(artifact_id, summary))
+
+    def approve_artifact(self, artifact_id: str) -> ArtifactRef:
+        """Approve an artifact and its draft items."""
+        self._may_write_artifact(artifact_id)
+        return _artifact_ref(self._changes.approve_artifact(artifact_id))
+
+    # - items -
+    def add_item(
+        self,
+        artifact_id: str,
+        kind: ItemKind,
+        content: dict[str, object],
+        *,
+        parent_id: str | None = None,
+        in_place_of: str | None = None,
+    ) -> ItemRef:
+        """A new item inside an artifact: last under its parent, or where the item `in_place_of`
+        stands, which it is about to take the place of."""
+        self._may_write_artifact(artifact_id)
+        position = None
+        if in_place_of is not None:
+            replaced = self._changes.entries.item(in_place_of)
+            parent_id, position = replaced.parent_id, replaced.position
+        return _item_ref(self._changes.add_item(artifact_id, kind, content, parent_id, position))
+
+    def update_item_content(
+        self,
+        item_id: str,
+        content: dict[str, object],
+        *,
+        reason: str,
+        expected_version: int | None = None,
+    ) -> ItemRef:
+        """Give lifecycle fields of an item new values: what happened to it, not what it says.
+
+        `reason` is the change reason of the new version. `expected_version` is the version the
+        caller read: when the item has another one, `StaleItemError` is raised.
+        """
+        self._may_write_item(item_id)
+        return _item_ref(
+            self._changes.change_item(
+                item_id, content, reason=reason, expected_version=expected_version
+            )
+        )
+
+    def rewrite_item(
+        self,
+        item_id: str,
+        content: dict[str, object],
+        *,
+        reason: str,
+        expected_version: int | None = None,
+    ) -> ItemRef:
+        """The item that says `content` in place of an item: the same one when only lifecycle
+        fields are new, or else a new item that takes its place and has no links yet."""
+        self._may_write_item(item_id)
+        return _item_ref(
+            self._changes.rewrite_item(
+                item_id, content, reason=reason, expected_version=expected_version
+            )
+        )
+
+    def mark_item_superseded(self, item_id: str) -> ItemRef:
+        """Drop an item that nothing takes the place of. A `supersedes` link does it by itself."""
+        self._may_write_item(item_id)
+        return _item_ref(self._changes.supersede_item(item_id))
+
+    def add_link(  # noqa: PLR0913 - the fields of a link
+        self,
+        *,
+        source_id: str,
+        target_id: str,
+        link_type: LinkType,
+        source_quote: str | None = None,
+        target_quote: str | None = None,
+        note: str | None = None,
+    ) -> None:
+        """One trace link from an item of the step, in place of the one that it repeats, if any."""
+        self._may_write_item(source_id)
+        self._changes.add_link(
+            LinkEntry(link_type, source_id, target_id, source_quote, target_quote, note)
+        )
+
+    def _may_write_artifact(self, artifact_id: str) -> None:
+        self._access.check_write(self._changes.entries.artifact(artifact_id).kind)
+
+    def _may_write_item(self, item_id: str) -> None:
+        self._may_write_artifact(self._changes.entries.item(item_id).artifact_id)
+
+
+def _artifact_ref(artifact: ArtifactEntry) -> ArtifactRef:
+    return ArtifactRef(
+        artifact_id=artifact.id, kind=artifact.kind, title=artifact.title, version=artifact.version
+    )
+
+
+def _item_ref(item: ItemEntry) -> ItemRef:
+    return ItemRef(item_id=item.id, kind=item.kind, key=item.key, version=item.version)
+
+
+__all__ = ["StepChanges"]

@@ -31,12 +31,7 @@ import structlog
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
-from khoailanggraph.agents.requirements_engineering import (
-    RunContext,
-    StepArtifactSink,
-    review,
-    routing,
-)
+from khoailanggraph.agents.requirements_engineering import RunContext, StepResult, review, routing
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
@@ -69,6 +64,7 @@ from khoailanggraph.features.runs.models import (
 )
 from khoailanggraph.features.runs.project_refs import project_refs
 from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
+from khoailanggraph.features.runs.step_results import forget_results, save_results
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
@@ -90,6 +86,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
+    from khoailanggraph.domain.change_set import ChangeSet
 
 PROJECT_NAME_LENGTH = 60
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
@@ -191,7 +188,8 @@ class RunWalker:
     thread: ThreadRow = field(init=False)
     project: ProjectRow = field(init=False)
     journal: RunJournal = field(init=False)
-    artifacts: StepArtifactSink = field(init=False)
+    changes: ChangeSet = field(init=False)
+    results: list[StepResult] = field(default_factory=list)
     trace: WalkTrace = field(init=False)
     config: dict[str, Any] = field(default_factory=dict)
     limits: ExecutionConfig = field(default_factory=ExecutionConfig)
@@ -236,7 +234,7 @@ class RunWalker:
             self.run_usage = usage_of(run.usage_json)
             self._load_budget()
             self.journal = RunJournal(session, run_id=run.id, thread_id=self.thread.id)
-            self.artifacts = StepArtifactSink(change_set_of(session), self.journal)
+            self.changes = change_set_of(session)
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
             with walk_trace(run, is_resumed=resume_interrupt is not None) as self.trace:
@@ -305,7 +303,7 @@ class RunWalker:
         self._give_to_router(sent)
         if not first_run:
             cast("dict[str, Any]", state).update(
-                project_refs(self.session, self.artifacts, self.project.id)
+                project_refs(self.session, self.changes.entries, self.project.id)
             )
             state["current_stage"] = self.run.current_stage
             state["start_at"] = "intent_router"
@@ -354,8 +352,8 @@ class RunWalker:
         self.journal.user_id = decision.decided_by
         if chosen.get("approves"):
             for ref in read_list(interrupt.artifacts_json):
-                self.artifacts.approve_artifact(str(ref["artifact_id"]))
-            save_changes(self.session, self.artifacts.changes, self.journal)
+                self.changes.approve_artifact(str(ref["artifact_id"]))
+            save_changes(self.session, self.changes, self.journal)
         target = routing.next_after_checkpoint(interrupt.node, state)
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
         if option == routing.OTHER_OPTION:
@@ -546,7 +544,9 @@ class RunWalker:
         settings = self.settings
         return RunContext(
             run_id=str(self.run.id),
-            artifact_sink=self.artifacts,
+            changes=self.changes,
+            keep_result=self.results.append,
+            note_stream=self.journal.add_notes,
             directive_sink=DirectiveSink(
                 self.session, lambda: self.step.id if self.step is not None else None
             ),
@@ -698,7 +698,7 @@ class RunWalker:
         self.step_usage = zero_usage()
         self.step_calls = 0
         self.step_model = None
-        self.journal.step_id = step.id
+        self.journal.begin_node(step.id, step.agent_role)
         self.journal.tell(
             "node_start",
             {
@@ -752,7 +752,9 @@ class RunWalker:
         step.status = StepStatus.FAILED if failed else StepStatus.SUCCEEDED
         step.finished_at = utcnow()
         self.store_usage()
-        self._keep_or_discard(is_kept=not failed)
+        if not failed:
+            save_results(self.session, self.results, self.journal, self.trace)
+        forget_results(self.results)
         step.produced_json = _dumps(self.journal.produced())
         step.state_json = _dumps(state)
         if failed:
@@ -776,15 +778,6 @@ class RunWalker:
         self.journal.step_id = None
         self.commit()
         return self.paused or failed or self._cancelled()
-
-    def _keep_or_discard(self, *, is_kept: bool) -> None:
-        """Save what the step wrote, with its report, or leave the project as it was before."""
-        if is_kept:
-            self.trace.save(self.artifacts.changes.changes)
-            save_changes(self.session, self.artifacts.changes, self.journal)
-            for report in self.artifacts.reports:
-                self.journal.add_report(report)
-        self.artifacts.discard()
 
     def _record_checkpoint(self, step: RunStepRow) -> None:
         """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""

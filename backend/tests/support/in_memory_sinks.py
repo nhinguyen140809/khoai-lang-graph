@@ -5,59 +5,68 @@ from __future__ import annotations
 from itertools import count
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import StepArtifactSink, definition_rules
+from khoailanggraph.agents.requirements_engineering import definition_rules
+from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
+from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
     DirectiveItem,
 )
+from khoailanggraph.agents.requirements_engineering.step import StepContext
+from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
 from khoailanggraph.domain.keys import SchemaItemKeys
+from khoailanggraph.domain.statuses import StepStatus
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping, Sequence
-
+    from khoailanggraph.agents.requirements_engineering.step import StepResult
     from khoailanggraph.domain.entries import LinkEntry
 
 
-class InMemoryStepJournal:
-    """Keeps who works and the notes."""
+class InMemoryStepResults:
+    """The results of the steps of a run over a project that starts empty, with the rules of the
+    app.
 
-    def __init__(self) -> None:
-        self.agent_role: str | None = None
-        self.notes: list[dict[str, Any]] = []
-
-    def begin_node(self, agent_role: str | None) -> None:
-        self.agent_role = agent_role
-
-    def add_notes(self, notes: Sequence[Mapping[str, str]]) -> None:
-        self.notes.extend({"agent_role": self.agent_role, **note} for note in notes)
-
-
-class InMemoryArtifactSink(StepArtifactSink):
-    """The sink of the app over a project that starts empty, with the rules of the app.
-
-    Nothing is saved: a whole run is one change set. `artifacts`, `items`, `links` and
-    `reports_by_role` show what the run wrote."""
+    Nothing is saved: a whole run is one change set, which every step reads and writes.
+    `artifacts`, `items` and `links` show what the run wrote, and `results` what each step handed
+    back."""
 
     def __init__(self) -> None:
         numbers = count(1)
-        self.journal = InMemoryStepJournal()
-        self.reports_by_role: list[dict[str, Any]] = []
-        super().__init__(
-            ChangeSet(
-                InMemoryEntryLookup(),
-                definition_rules(),
-                SchemaItemKeys(InMemoryKeyNumbers()),
-                lambda: f"entry-{next(numbers):04d}",
-            ),
-            self.journal,
+        self.changes = ChangeSet(
+            InMemoryEntryLookup(),
+            definition_rules(),
+            SchemaItemKeys(InMemoryKeyNumbers()),
+            lambda: f"entry-{next(numbers):04d}",
         )
+        self.results: list[StepResult] = []
+        # The node of each result, when the walk of the graph names it.
+        self.nodes: list[str] = []
+        self.entries = StagedEntryReader(self.changes.entries)
 
-    def add_report(self, content: str) -> None:
-        super().add_report(content)
-        self.reports_by_role.append({"agent_role": self.journal.agent_role, "content": content})
+    def keep(self, result: StepResult) -> None:
+        self.results.append(result)
+
+    def name_last(self, node: str) -> None:
+        """The node that the last result is of."""
+        self.nodes.append(node)
+
+    def step(self) -> StepContext:
+        """A step over the changes of the run, for a test that calls a helper of a node."""
+        return StepContext(self.entries, None, StepChanges(self.changes))
+
+    @property
+    def reports_by_role(self) -> list[dict[str, Any]]:
+        """The reports of the steps that succeeded, with the agent role of their node."""
+        roles = {name: spec.get("agent_role") for name, spec in definition_nodes().items()}
+        return [
+            {"agent_role": roles.get(node), "content": report}
+            for node, result in zip(self.nodes, self.results, strict=True)
+            if result.status == StepStatus.SUCCEEDED
+            for report in result.reports
+        ]
 
     @property
     def artifacts(self) -> list[dict[str, Any]]:
