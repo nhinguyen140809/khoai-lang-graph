@@ -21,6 +21,7 @@ from sqlalchemy import select
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents import workflows
+from khoailanggraph.agents.assistance import ASSISTANT_RECIPE
 from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.features import threads
 from khoailanggraph.features.assistant.commands import command_lines, kept_commands
@@ -48,6 +49,7 @@ from khoailanggraph.features.threads.sequence import add_message
 from khoailanggraph.llm.usage import Usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.shared.agents.context import ContextBuilder
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -186,25 +188,25 @@ async def decide(  # noqa: PLR0914 - older than the rule
     """
     project, thread, content, user = asked.project, asked.thread, asked.content, asked.user
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, "assistant", ASSISTANT_PROMPT_VERSION)
-    messages: list[Any] = list(
-        prompt_loader.assemble_prompt(
-            prompt,
-            {
-                "output_language": _language(project),
-                "project": await _project_lines(session, project),
-                "history": await _history(session, thread, asked.settings),
-                "tools": catalog_of(READ_TOOLS, asked.limits),
-                "commands": command_lines(),
-                "max_reads": str(assistance.max_reads()),
-                "message": content,
-            },
-        )
-    )
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
     meter = MessageMeter()
     model = asked.clients.of_role("assistant", models, meter)
+    sections = ASSISTANT_RECIPE.sections_of(
+        {
+            "output_language": _language(project),
+            "project": await _project_lines(session, project),
+            "history": await _history(session, thread, asked.settings),
+            "tools": catalog_of(READ_TOOLS, asked.limits),
+            "commands": command_lines(),
+            "max_reads": str(assistance.max_reads()),
+            "message": content,
+        }
+    )
+    built = ContextBuilder(model.token_estimator).build(sections, ASSISTANT_RECIPE.name)
+    built.check_order(prompt.system + prompt.user)
+    messages: list[Any] = list(prompt_loader.assemble_prompt(prompt, built.texts))
     budget = asked.settings.default_monthly_budget_usd
     context = ToolContext(session, project, user, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()

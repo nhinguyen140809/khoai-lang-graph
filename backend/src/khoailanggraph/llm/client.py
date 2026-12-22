@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
+    from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 type Message = BaseMessage | tuple[str, str]
 
@@ -101,6 +102,11 @@ class ModelClient:
     def model_id(self) -> str:
         """The `provider:model` id of the model."""
         return self._model.model_id
+
+    @property
+    def token_estimator(self) -> TokenEstimator:
+        """Counts the tokens of a text for the model, before it is called."""
+        return self._model.estimator
 
     @property
     def options_without_reasoning(self) -> Mapping[str, str]:
