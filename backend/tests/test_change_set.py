@@ -8,8 +8,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, ItemChanged
-from khoailanggraph.domain.entries import ArtifactKind, ItemKind
+from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkEntry
 from khoailanggraph.domain.errors import IntegrityError, RuleName, StaleItemError
+from khoailanggraph.domain.links import SUPERSEDES
 from khoailanggraph.domain.statuses import ReviewStatus
 from support.change_sets import (
     ANALYSIS,
@@ -349,3 +350,34 @@ def test_cleared_changes_leave_what_is_saved(saved: SavedProject, changes: Chang
 
     assert changes.changes == ()
     assert changes.entries.items_of(ANALYSIS) == saved.items_of(ANALYSIS)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [section_content("How a member books"), {"title": "Booking", "introduction": "The rules."}],
+)
+def test_a_section_written_again_keeps_its_key_and_the_items_inside_it(
+    changes: ChangeSet, content: dict[str, object]
+) -> None:
+    """A section has no trace link or quote that a new item would have to keep apart."""
+    section = changes.add_item(ANALYSIS, SECTION, section_content("Booking"))
+    inside = changes.add_item(ANALYSIS, RAW, raw_content("third"), section.id)
+
+    rewritten = changes.rewrite_item(section.id, content, reason="rework")
+
+    assert (rewritten.id, rewritten.key) == (section.id, section.key)
+    assert rewritten.content == content
+    assert changes.entries.item(inside.id).parent_id == section.id
+
+
+def test_a_section_is_never_superseded_and_the_refusal_says_what_to_do(
+    changes: ChangeSet,
+) -> None:
+    old = changes.add_item(ANALYSIS, SECTION, section_content("Booking"))
+    new = changes.add_item(ANALYSIS, SECTION, section_content("Bookings"))
+
+    with pytest.raises(IntegrityError) as refused:
+        changes.add_link(LinkEntry(SUPERSEDES, new.id, old.id))
+
+    assert RuleName.LINK_ENDPOINTS in _rules_of(refused)
+    assert "change its introduction or title in place instead" in str(refused.value)
