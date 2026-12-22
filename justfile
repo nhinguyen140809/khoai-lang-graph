@@ -42,6 +42,10 @@ lint-frontend:
 audit:
     backend/scripts/audit_dependencies.sh
 
+# The schema of the API, written to frontend/openapi.json to look at; the file is not committed yet.
+openapi:
+    cd backend && uv run python scripts/export_openapi.py
+
 # A new migration of the database, from the difference between the models and the schema.
 db-revision message:
     cd backend && uv run alembic revision --autogenerate -m "{{message}}"
