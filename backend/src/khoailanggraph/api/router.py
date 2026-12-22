@@ -1,7 +1,7 @@
 """The router of version 1 of the API: every feature router mounts under here.
 
-The catch-all comes last (§3): an unknown path answers 401 without a
-session, 404 with one — ids stay unprobeable either way.
+The catch-all comes last: an unknown path answers 401 without a session and 404 with one, so
+nobody learns from the answer which ids exist.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ v1_router.include_router(exports_router)
     include_in_schema=False,
 )
 async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001, RUF029 - older than the rule
-    """Auth guard of §3 for every endpoint this build has not defined."""
+    """The answer to a path that no route serves: 401 without a session, 404 with one."""
     if user_of(request, UserRow) is None:
         raise unauthenticated()
     raise not_found(messages.PAGE_NOT_FOUND)

@@ -26,12 +26,11 @@ async def get_workflow_definition(
     version: Annotated[int | None, Query()] = None,
     name: Annotated[str | None, Query()] = None,
 ) -> JSONResponse:
-    """The definition JSON of a workflow (the requirements workflow without `?name=`); a
-    client may keep the one that ?version= pins (§5).
+    """The definition JSON of a workflow, the requirements workflow without `?name=`.
 
-    API.md: a past run is shown with the definition it ran with — the
-    pinned version serves that definition's own file, 404 when the workflow or the version
-    was never published.
+    A past run is shown with the definition it ran with: `?version=` serves the file of that
+    version, which a client may keep, and 404 when the workflow or the version was never
+    published.
     """
     chosen = workflows.workflow_named(name or workflow.WORKFLOW_NAME)
     if chosen is None:
