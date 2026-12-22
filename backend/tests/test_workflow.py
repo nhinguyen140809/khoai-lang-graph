@@ -59,6 +59,7 @@ from khoailanggraph.agents.requirements_engineering.views import transcript_line
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.domain.statuses import DirectiveSource
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -962,6 +963,7 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
                 "run-1",
                 "intent",
                 target_node="planner",
+                source=DirectiveSource.MESSAGE,
                 iteration=0,
                 instruction="Include the faculty among the stakeholders.",
                 items=[],
@@ -1213,57 +1215,6 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
     )
 
     assert sink.closed == []
-
-
-class _ReportSink:
-    """The report the validator wrote, as the rework reads it back."""
-
-    def __init__(self, items: list[dict[str, Any]]) -> None:
-        self.items = items
-
-    def read_items(self, artifact_id: str) -> list[dict[str, Any]]:
-        return self.items
-
-
-def _issue(key: str, status: str, title: str) -> dict[str, Any]:
-    return {
-        "item_id": f"i-{key}",
-        "kind": "validation_issue",
-        "key": key,
-        "version": 1,
-        "review_status": "open",
-        "content": {
-            "status": status,
-            "category": "specification",
-            "title": title,
-            "description": "Write the criterion a tester can run.",
-        },
-        "links": [],
-    }
-
-
-def test_the_rework_is_told_what_the_last_validation_found() -> None:
-    sink = _ReportSink(
-        [
-            _issue("VAL-001", "open", "REQ-004 cannot be tested"),
-            _issue("VAL-002", "resolved", "Done"),
-        ]
-    )
-
-    text = nodes.validation_directive(
-        _reader_of(sink),
-        {"validation_report": {"artifact_id": "report-1"}},
-    )
-
-    assert "REQ-004 cannot be tested" in text
-    assert "specification" in text
-    assert "Done" not in text
-
-
-def test_a_pass_without_a_validation_report_is_told_nothing() -> None:
-    sink = _ReportSink([])
-
-    assert nodes.validation_directive(_reader_of(sink), {"validation_report": None}) == ""
 
 
 def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:

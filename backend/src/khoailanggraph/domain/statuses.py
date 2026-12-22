@@ -104,3 +104,12 @@ class MessageDelivery(StrEnum):
     PENDING = "pending"
     DELIVERED = "delivered"
     UNDELIVERED = "undelivered"
+
+
+class DirectiveSource(StrEnum):
+    """Where the instruction of a directive came from."""
+
+    MESSAGE = "message"
+    REVIEW_FEEDBACK = "review_feedback"
+    REWORK = "rework"
+    VALIDATION = "validation"

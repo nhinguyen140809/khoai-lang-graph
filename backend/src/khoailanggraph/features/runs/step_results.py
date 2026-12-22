@@ -5,6 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.features.artifacts import save_changes
+from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.platform.ids import UUID
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -19,12 +21,17 @@ if TYPE_CHECKING:
 def save_results(
     session: Session, results: Sequence[StepResult], journal: RunJournal, trace: WalkTrace
 ) -> None:
-    """A step succeeded: save what it wrote and post its reports."""
+    """A step succeeded: save what it wrote, post its reports, and record that it received its
+    directives, so that no later step of its node receives them as new."""
     for result in results:
         trace.save(result.changes.changes)
         save_changes(session, result.changes, journal)
         for report in result.reports:
             journal.add_report(report)
+        for directive_id in result.directives:
+            directive = session.get(DirectiveRow, UUID(directive_id))
+            if directive is not None and directive.consumed_by_step_id is None:
+                directive.consumed_by_step_id = journal.step_id
 
 
 def forget_results(results: list[StepResult]) -> None:

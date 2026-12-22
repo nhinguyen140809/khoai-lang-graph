@@ -17,7 +17,7 @@ from khoailanggraph.agents.requirements_engineering.step_changes import StepChan
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
 from khoailanggraph.domain.keys import SchemaItemKeys
-from khoailanggraph.domain.statuses import StepStatus
+from khoailanggraph.domain.statuses import DirectiveSource, StepStatus
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
 if TYPE_CHECKING:
@@ -149,6 +149,7 @@ class InMemoryDirectiveSink:
         kind: str,
         *,
         target_node: str,
+        source: DirectiveSource,
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
@@ -160,6 +161,8 @@ class InMemoryDirectiveSink:
                 "run_id": run_id,
                 "kind": kind,
                 "target_node": target_node,
+                "source": source,
+                "consumed_by_step_id": None,
                 "iteration": iteration,
                 "instruction": instruction,
                 "items": [dict(item) for item in items],
@@ -175,8 +178,10 @@ class InMemoryDirectiveSink:
         return ArtifactDirectiveRecord(
             id=str(row["id"]),
             kind=str(row["kind"]),
+            source=DirectiveSource(row["source"]),
             target_node=str(row["target_node"]),
             instruction=str(row["instruction"]),
             iteration=int(row["iteration"]),
             item_ids=[str(entry) for entry in row["item_ids"]],
+            consumed=row["consumed_by_step_id"] is not None,
         )

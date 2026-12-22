@@ -65,7 +65,6 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     agent_roles as definition_agent_roles,
 )
 from khoailanggraph.agents.requirements_engineering.definition import link_types as get_link_types
-from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
 from khoailanggraph.agents.requirements_engineering.definition import (
     persona_aspects as definition_persona_aspects,
 )
@@ -148,6 +147,7 @@ from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
+from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.llm import ModelClient
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.loop import Chat
@@ -262,61 +262,6 @@ def _ask_before_writing(
         return AskRound({"checkpoint_outcomes": [nothing]}, waits=False)
     briefs = _with_questions(state, asks.ask_node, asked.questions)
     return AskRound({"review_briefs": briefs}, waits=True)
-
-
-def _decisions_of(state: REState, checkpoint: str) -> str:
-    """What the user decided before `checkpoint` goes on, when they answered questions of the
-    agent: the lines that the agents after it read as part of their instruction.
-
-    Those are what the user answered at the latest review of `checkpoint`, and what they answered
-    to the questions that were asked before it (the node with `asks_before` of `checkpoint`), in
-    every round of the run, each line once: an agent that comes back after a rework reads what the
-    user already said, so that it does not ask it again."""
-    asks = {
-        node_id
-        for node_id, spec in definition_nodes().items()
-        if spec.get("asks_before") == checkpoint
-    }
-    lines: list[str] = []
-    for outcome in state["checkpoint_outcomes"]:
-        if outcome["node"] not in asks or outcome.get("automatic"):
-            continue
-        for line in outcome["feedback"].splitlines():
-            if line and line not in lines:
-                lines.append(line)
-    latest = ""
-    for outcome in reversed(state["checkpoint_outcomes"]):
-        if outcome["node"] == checkpoint:
-            latest = outcome["feedback"] if not outcome.get("automatic") else ""
-            break
-    return _instruction(latest, "\n".join(lines))
-
-
-def validation_directive(entries: EntryReader, state: Mapping[str, Any]) -> str:
-    """What the last validation pass found wrong, as the instruction of a rework.
-
-    A rework that follows a failed validation has no human feedback and no directive row behind it.
-    Without this the model is asked to write the document again with no word about what failed, and
-    writing all of it again is what it then does.
-    """
-    ref = state.get("validation_report")
-    if not ref:
-        return ""
-    issues = [
-        item
-        for item in entries.read_items(str(ref["artifact_id"]))
-        if str(item["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
-    ]
-    return "\n".join(
-        f"- [{item['content'].get('category')}] {item['content'].get('title')}: "
-        f"{item['content'].get('description')}"
-        for item in issues
-    )
-
-
-def _instruction(*parts: str) -> str:
-    """The parts that are not empty, one after the other, each once."""
-    return "\n\n".join(dict.fromkeys(part for part in parts if part))
 
 
 def _tell_user(context: RunContext, step: ReadingStep, output: Any) -> None:  # noqa: ANN401 - older than the rule
@@ -559,31 +504,6 @@ def _evidence_links(
         _link_each(step, source_id, kinds.EVIDENCED_BY, known, [link])
 
 
-def _directive_for(
-    state: REState,
-    context: RunContext,
-    checkpoint: str,
-) -> str:
-    """The rework instruction of a re-entering stage, empty on a first pass: every directive of
-    the run in the order it was given, then the feedback of the latest review of `checkpoint` when
-    no directive already says it. A later directive does not take the place of an earlier one, and
-    the feedback of an old review does not hide a directive that came after it."""
-    lines: list[str] = []
-    if state["rework_directives"]:
-        directives = _directive_sink(context)
-        for directive_id in state["rework_directives"]:
-            directive = directives.read_directive(directive_id)
-            instruction = str(directive["instruction"]) if directive is not None else ""
-            if instruction and instruction not in lines:
-                lines.append(instruction)
-    for outcome in reversed(state["checkpoint_outcomes"]):
-        if outcome["node"] == checkpoint and outcome["feedback"]:
-            if outcome["feedback"] not in lines:
-                lines.append(outcome["feedback"])
-            break
-    return _instruction(*lines)
-
-
 # ---------------------------------------------------------------------------
 # The elicitation nodes
 
@@ -601,8 +521,7 @@ def planner_node(
     the round ends there: the checkpoint asks them and the planner comes back, with the answers
     as a part of the idea, to write the plan. With none, or when that checkpoint is off, the plan
     is written at once."""
-    entries = step.entries
-    known = _planner_context(state, context, entries)
+    known = _planner_context(state, step)
     asked = _ask_before_writing(state, context, step, PLANNER_ASKS, known)
     if asked.waits:
         return {**asked.update, "current_stage": "planning"}
@@ -636,14 +555,14 @@ PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
 PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
 
 
-def _planner_context(state: REState, context: RunContext, entries: EntryReader) -> dict[str, str]:
+def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
     """What the planner reads in every round: the idea, what the user asked to change when the
     plan is made again, and the plan that exists."""
-    record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
+    record = step.entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     return {
         "output_language": _language(run_config_of(state)),
         "intent": state["initial_intent"],
-        "directive": _directive_for(state, context, "checkpoint_plan"),
+        "directive": step.brief.instruction(step.brief.feedback("checkpoint_plan")),
         "current_plan": "(none yet)"
         if record is None
         else json.dumps(record["content"], ensure_ascii=False),
@@ -725,7 +644,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     plan_record, topics, stakeholder_types = _plan_terms(entries, state)
     corpus_record = entries.read_artifact(state["project_id"], kinds.RESEARCH_CORPUS)
     held = of_kind(live_items(entries, corpus_record), kinds.SOURCE_DOCUMENT)
-    directive = _directive_for(state, context, "checkpoint_plan")
+    directive = step.brief.instruction(step.brief.feedback("checkpoint_plan"))
     wanted = int(run_config.parameters.target_sources_num)
 
     search = context.research_search
@@ -1027,10 +946,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         "faces": "\n".join(catalog_view_lines()),
         "target_personas_num": str(run_config.parameters.target_personas_num),
         "current_personas": prompt_views(current) or "(none yet)",
-        "decisions": _instruction(
-            _decisions_of(state, "checkpoint_personas"),
-            _directive_for(state, context, "checkpoint_personas"),
-        )
+        "decisions": step.brief.instruction(step.brief.decisions("checkpoint_personas"))
         or "(none)",
     }
     asked = _ask_before_writing(state, context, step, PERSONAS_ASK, inputs)
@@ -1217,7 +1133,7 @@ class _Interview:
 def _ask_interviewer(
     state: REState,
     context: RunContext,
-    entries: EntryReader,
+    step: StepContext,
     interview: _Interview,
     *,
     limit_reached: bool,
@@ -1227,7 +1143,7 @@ def _ask_interviewer(
     the summary and asks nothing."""
     run_config = run_config_of(state)
     persona, messages = interview.persona, interview.messages
-    plan_record = entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
+    plan_record = step.entries.read_artifact(state["project_id"], kinds.ELICITATION_PLAN)
     plan_lines = "(no plan)"
     plan = cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
     if plan is not None:
@@ -1254,11 +1170,11 @@ def _ask_interviewer(
             # Said either way: an empty tag was read as a reached limit, and the interviewer
             # ended interviews before their first question (5 of 6 replays of a real turn).
             "limit_reached": "yes" if limit_reached else "no",
-            "directive": _instruction(
-                _decisions_of(state, "checkpoint_personas"),
-                _directive_for(state, context, "checkpoint_analysis"),
+            "directive": step.brief.instruction(
+                step.brief.decisions("checkpoint_personas"),
+                step.brief.feedback("checkpoint_analysis"),
             ),
-            "open_assumptions": open_assumptions_lines(entries, state),
+            "open_assumptions": open_assumptions_lines(step.entries, state),
         },
         SCHEMA_SAYS_ALL,
     )
@@ -1366,7 +1282,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
             transcript, messages = _transcript_of(state, step, persona)
             interview = _Interview(persona, messages)
-            last = _ask_interviewer(state, context, entries, interview, limit_reached=True)
+            last = _ask_interviewer(state, context, step, interview, limit_reached=True)
             _record_what_the_last_answer_gave(step, messages, last)
             closed = _close_interview(
                 step,
@@ -1383,7 +1299,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         transcript, messages = _transcript_of(state, step, persona)
         turn_no = int(state["interview_turn"]) + 1
         interview = _Interview(persona, messages)
-        turn = _ask_interviewer(state, context, entries, interview, limit_reached=False)
+        turn = _ask_interviewer(state, context, step, interview, limit_reached=False)
 
         # Gate point 1/3 (interview_turn_policy): the decision layer of the run, when on, may
         # stop an interview earlier than the interviewer's own `stop`, never later.
@@ -1751,10 +1667,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),
             "current_analysis": current_lines,
-            "directive": _instruction(
-                _decisions_of(state, "checkpoint_analysis"),
-                _directive_for(state, context, "checkpoint_analysis"),
-            ),
+            "directive": step.brief.instruction(step.brief.decisions("checkpoint_analysis")),
         },
         analysis_fields(plan_topic_values),
     )
@@ -1934,6 +1847,7 @@ def rework_elicitation_node(
         context.run_id,
         "rework",
         target_node="interviewer",
+        source=DirectiveSource.REWORK,
         iteration=int(state["iteration_count"]),
         instruction=instruction,
         items=_rework_items(entries, state, open_issues),
@@ -2077,11 +1991,8 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         )
         or "(none)",
         "current_specification": current_lines,
-        "directive": _instruction(
-            _decisions_of(state, "checkpoint_analysis"),
-            _decisions_of(state, "checkpoint_spec"),
-            _directive_for(state, context, "checkpoint_spec"),
-            validation_directive(entries, state),
+        "directive": step.brief.instruction(
+            step.brief.decisions("checkpoint_analysis"), step.brief.decisions("checkpoint_spec")
         ),
     }
     asked = _ask_before_writing(state, context, step, SPEC_ASKS, inputs)
@@ -2257,11 +2168,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             "output_language": _language(run_config),
             "specification": spec_lines,
             "current_backlog": current_lines,
-            "directive": _instruction(
-                _decisions_of(state, "checkpoint_spec"),
-                _directive_for(state, context, "checkpoint_spec"),
-                validation_directive(entries, state),
-            ),
+            "directive": step.brief.instruction(step.brief.decisions("checkpoint_spec")),
         },
         SCHEMA_SAYS_ALL,
     )
@@ -2547,8 +2454,31 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         updates["current_stage"] = "done"
     else:
         updates["current_stage"] = "validation"
+        updates["rework_directives"] = _validation_directives(context, iteration, draft)
     _tell_user(context, step, draft)
     return {**updates, "response_validator_status": final_status}
+
+
+def _validation_directives(
+    context: RunContext, iteration: int, draft: ValidatorOutput
+) -> list[str]:
+    """What a failed validation found, for each step that writes again what it checked: without
+    it the step is asked to write its document again with no word about what failed."""
+    found = "\n".join(
+        f"- [{issue.category}] {issue.title}: {issue.description}" for issue in draft.issues
+    )
+    return [
+        _directive_sink(context).create_directive(
+            context.run_id,
+            "rework",
+            target_node=node,
+            source=DirectiveSource.VALIDATION,
+            iteration=iteration,
+            instruction=found,
+            items=[],
+        )
+        for node in ("requirement_engineer", "backlog_manager")
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -2688,6 +2618,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         context.run_id,
         "intent",
         target_node=target,
+        source=DirectiveSource.MESSAGE,
         iteration=int(state["iteration_count"]),
         instruction=directive.instruction,
         items=[

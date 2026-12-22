@@ -15,6 +15,7 @@ from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.entries import ArtifactKind
+    from khoailanggraph.domain.statuses import DirectiveSource
     from khoailanggraph.llm.usage import Usage
 
 
@@ -64,10 +65,13 @@ class ArtifactDirectiveRecord(TypedDict):
 
     id: str
     kind: str
+    source: DirectiveSource
     target_node: str
     instruction: str
     iteration: int
     item_ids: list[str]
+    # A step of the node it is for received it, in this run or the run that this one retries.
+    consumed: bool
 
 
 class EntryReader(Protocol):
@@ -109,6 +113,7 @@ class DirectiveSink(Protocol):
         kind: str,
         *,
         target_node: str,
+        source: DirectiveSource,
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],

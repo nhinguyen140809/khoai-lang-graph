@@ -39,6 +39,7 @@ from khoailanggraph.agents.requirements_engineering.state import REState, make_i
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.domain.statuses import (
+    DirectiveSource,
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
@@ -55,7 +56,6 @@ from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.models import (
-    DirectiveRow,
     HumanDecisionRow,
     InterruptRow,
     RunEventRow,
@@ -361,25 +361,20 @@ class RunWalker:
             # intent router, and the router writes the directive for the step that does the work.
             self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
-            directive = DirectiveRow(
-                id=new_id(),
-                run_id=self.run.id,
-                kind="rework",
-                human_decision_id=decision.id,
+            directive = DirectiveSink(self.session, lambda: None).create_directive(
+                str(self.run.id),
+                "rework",
                 target_node=target,
+                source=DirectiveSource.REVIEW_FEEDBACK,
                 iteration=int(state["iteration_count"]),
                 instruction=feedback or str(chosen.get("label", option)),
-                items_json=_dumps(
-                    [
-                        {"item_id": str(entry["item_id"]), "role": "edited"}
-                        for entry in read_list(decision.modified_items_json)
-                    ]
-                ),
-                details_json=_dumps({}),
+                items=[
+                    {"item_id": str(entry["item_id"]), "role": "edited"}
+                    for entry in read_list(decision.modified_items_json)
+                ],
+                decision_id=decision.id,
             )
-            self.session.add(directive)
-            self.session.flush()
-            state["rework_directives"] = [*state["rework_directives"], str(directive.id)]
+            state["rework_directives"] = [*state["rework_directives"], directive]
         state["start_at"] = target
         self.run.current_stage = str(state["current_stage"])
         # A walk that begins again after this step, or a retry from the next one, finds the answer.

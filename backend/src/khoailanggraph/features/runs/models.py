@@ -17,6 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.statuses import (
     UNFINISHED_RUN_STATUSES,
+    DirectiveSource,
     InterruptStatus,
     RunStatus,
     StepStatus,
@@ -172,6 +173,9 @@ class DirectiveRow(Base):  # noqa: D101 - older than the rule
     issued_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     human_decision_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     target_node: Mapped[str] = mapped_column(String, nullable=False)
+    source: Mapped[DirectiveSource] = mapped_column(StrEnumType(DirectiveSource), nullable=False)
+    # The step that received the directive; none before a step that read it was saved.
+    consumed_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     instruction: Mapped[str] = mapped_column(Text, nullable=False)
     items_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)

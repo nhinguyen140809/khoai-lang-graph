@@ -15,6 +15,8 @@ from khoailanggraph.agents.requirements_engineering.review import (
     checkpoint_review,
     describe_answers,
 )
+from khoailanggraph.agents.requirements_engineering.state import CheckpointOutcome
+from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
@@ -229,8 +231,8 @@ def test_an_ask_without_a_brief_has_no_question() -> None:
     assert checkpoints._questions_to_ask(wf.nodes()["ask_personas"], {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
 
 
-def _outcome(node: str, feedback: str, *, automatic: bool = False) -> dict[str, Any]:
-    return {"node": node, "option": "", "feedback": feedback, "automatic": automatic}
+def _outcome(node: str, feedback: str, *, automatic: bool = False) -> CheckpointOutcome:
+    return CheckpointOutcome(node=node, option="", feedback=feedback, automatic=automatic)
 
 
 def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_it() -> None:
@@ -244,7 +246,7 @@ def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_i
         ]
     }
 
-    decided = nodes._decisions_of(state, "checkpoint_spec")  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
+    decided = TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions("checkpoint_spec")
 
     assert decided.splitlines().count("- How long until a room is released? Fifteen minutes") == 1
     assert "- How many steps on a phone? Five steps" in decided
@@ -259,7 +261,7 @@ def test_questions_that_were_not_answered_are_not_read_as_decisions() -> None:
         ]
     }
 
-    assert nodes._decisions_of(state, "checkpoint_spec") == ""  # type: ignore[arg-type]  # noqa: SLF001 - older than the rule
+    assert TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions("checkpoint_spec") == ""
 
 
 def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:

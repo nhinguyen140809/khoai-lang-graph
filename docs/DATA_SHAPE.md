@@ -675,6 +675,8 @@ An instruction that one part of the workflow gives to another, for example to in
 | `issued_by_step_id` | ref\<RunStep\>? | The step that issued it, when an agent node did |
 | `human_decision_id` | ref\<HumanDecision\>? | The decision that issued it, when the user did |
 | `target_node` | string | The node that acts on it, for example `interviewer` |
+| `source` | enum | Where its instruction came from: `message` (the router, for a message of the user), `review_feedback` (the answer at a review that sends the work back), `rework` (a step that asks for the work again, for example the analyst for more interviews), `validation` (what a failed validation found) |
+| `consumed_by_step_id` | ref\<RunStep\>? | The first step of `target_node` that received it. A later step of the node still reads it, apart from what is new, as asked before and already done |
 | `iteration` | int | The loop this directive starts |
 | `instruction` | string | For example "Clarify CONF-001: would a layered design work?" |
 | `items` | DirectiveItem[] | Items the directive refers to |

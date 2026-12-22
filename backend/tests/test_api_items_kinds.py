@@ -12,6 +12,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.features.runs.models import DirectiveRow
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.api_helpers import open_review
@@ -829,6 +830,8 @@ async def test_the_directives_of_a_run_explain_why_it_looped(client: AsyncClient
             "issued_by_step_id",
             "human_decision_id",
             "target_node",
+            "source",
+            "consumed_by_step_id",
             "iteration",
             "instruction",
             "items",
@@ -836,6 +839,7 @@ async def test_the_directives_of_a_run_explain_why_it_looped(client: AsyncClient
             "created_at",
         }
         assert directive["kind"] in {"rework", "intent"}
+        assert directive["source"] in {"message", "review_feedback", "rework", "validation"}
         for entry in directive["items"]:
             assert set(entry["item"]) == {"item_id", "kind", "key", "version"}
             assert entry["role"] in {"about", "addressed_to"}
@@ -860,6 +864,7 @@ async def test_a_directive_lists_the_items_it_refers_to_with_their_roles(
                     run_id=UUID(run_id),
                     kind=kind,
                     target_node="interviewer",
+                    source=DirectiveSource.MESSAGE,
                     iteration=iteration,
                     instruction=f"Directive {iteration}",
                     items_json=json.dumps(
