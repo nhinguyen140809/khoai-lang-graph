@@ -1,4 +1,4 @@
-"""Export routes of docs/API.md §5."""
+"""The routes of the exports of a project: start one, read it and download its file."""
 
 from __future__ import annotations
 

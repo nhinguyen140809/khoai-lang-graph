@@ -48,7 +48,7 @@ async def list_messages(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Message]:
     """The chat messages of a thread in the order they were sent: what the user wrote and the
-    report of each step of the agents, with the artifacts and the items it refers to (§5)."""
+    report of each step of the agents, with the artifacts and the items it refers to."""
     statement = (
         select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
@@ -156,7 +156,7 @@ async def send_message(
 ) -> Any:  # noqa: ANN401 - older than the rule
     """201 {message, run}: the run of the assistant that answers the message while it works, which
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
-    run that is unfinished, as the job of the assistant decides (§5)."""
+    run that is unfinished, as the job of the assistant decides."""
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed

@@ -1,4 +1,4 @@
-"""Project routes of docs/API.md §5, shape-locked to frontend Zod."""
+"""The routes of the projects of the user."""
 
 from __future__ import annotations
 
@@ -38,7 +38,7 @@ async def list_projects(
 ) -> Page[schemas.ProjectSummary]:
     """The projects of the user with one status, the latest activity first. `rollup_run_status`
     may be given several times (`none` matches a project without a run); `last_activity_after`
-    keeps the projects with activity after a time (§3/§5)."""
+    keeps the projects with activity after a time."""
     unknown = [value for value in rollup_run_status or [] if value not in ROLLUP_FILTERS]
     if unknown:
         msg = f"rollup_run_status must be one of {', '.join(ROLLUP_FILTERS)}."
@@ -63,7 +63,7 @@ async def create_project(
     idempotent: Idempotent,
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a project. The name is optional: without it, the first run names the project from
-    its initial intent. A language left out is the default language of the user (§5). A repeated
+    its initial intent. A language left out is the default language of the user. A repeated
     request with the same `Idempotency-Key` gives the first answer and creates nothing."""
     replayed = await idempotent.replay()
     if replayed is not None:

@@ -26,7 +26,7 @@ async def list_threads(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.ThreadSummary]:
-    """The conversation of the project, newest message first (§5)."""
+    """The conversation of the project, newest message first."""
     views, next_cursor = await service.list_threads(
         db,
         project_id=project_id,
@@ -45,7 +45,7 @@ async def create_thread(
     db: deps.DbSession,
     response: Response,
 ) -> schemas.ThreadSummary:
-    """Create the empty conversation; 201 + Location (§5)."""
+    """Create the empty conversation; 201 + Location."""
     row = await service.create_thread(
         db,
         project_id=project_id,
@@ -65,7 +65,7 @@ async def list_user_threads(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.ThreadSummary]:
     """The threads of the user across their projects, `?project_id=` keeps one project's;
-    newest message first (§5)."""
+    newest message first."""
     views, next_cursor = await service.list_user_threads(
         db, owner_id=UUID(str(user.id)), project_id=project_id, cursor=cursor, limit=limit
     )

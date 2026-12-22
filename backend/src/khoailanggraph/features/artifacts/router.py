@@ -53,8 +53,8 @@ async def search_items(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Item]:
-    """Search the items of a project by key or text, with the filters of
-    docs/API.md §5: `kind`, `review_status` and `run_id` (the items that run created or changed)."""
+    """Search the items of a project by key or text, with the filters `kind`, `review_status` and
+    `run_id` (the items that run created or changed)."""
     items, next_cursor = await service.search_project_items(
         db,
         project_id,
@@ -78,7 +78,7 @@ async def list_project_artifacts(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Artifact]:
-    """The artifacts of the project (§5), filtered by kind and review status."""
+    """The artifacts of the project, filtered by kind and review status."""
     artifacts, next_cursor = await service.list_project_artifacts(
         db, project_id, kind=kind, review_status=review_status, limit=limit, cursor=cursor
     )
@@ -115,7 +115,7 @@ async def traceability_matrix(
     db: deps.DbSession,
 ) -> schemas.Matrix:
     """Rows of `derived_from` chains from the top of the derivation down to the interview;
-    the columns come from the workflow definition (API.md)."""
+    the columns come from the workflow definition."""
     return await service.traceability_matrix(db, project_id)
 
 
@@ -128,7 +128,7 @@ async def traceability_coverage(
     project_id: UUID,
     db: deps.DbSession,
 ) -> schemas.Coverage:
-    """The items that need attention (API.md): requirements with no user story, requirements
+    """The items that need attention: requirements with no user story, requirements
     with no source, and items whose links to a changed target need a check."""
     return await service.traceability_coverage(db, project_id)
 
@@ -183,7 +183,7 @@ async def list_artifact_items(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 200,
 ) -> Page[schemas.NestedOutlineItem] | Page[schemas.OutlineItem]:
     """The items of one artifact in outline order; `?shape=tree` nests each item under its
-    parent (API.md §5)."""
+    parent."""
     items, next_cursor = await service.list_artifact_items(
         db,
         artifact_id,
@@ -205,7 +205,7 @@ async def get_artifact(
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Artifact:
-    """One artifact; `?version=` reads any stored version (§5)."""
+    """One artifact; `?version=` reads any stored version."""
     return await service.get_artifact(db, artifact_id, version)
 
 
@@ -224,7 +224,7 @@ async def get_item(
 
 @router.get("/artifact-kinds")
 async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
-    """The kinds + schemas of the version-1 definition (mock parity)."""
+    """The kinds of artifacts and items of the workflow definition, with their content schemas."""
     return service.artifact_kinds_response(workflow)
 
 
@@ -240,7 +240,7 @@ async def get_content_schema(
 
 
 class PatchItemBody(BaseModel):
-    """PATCH /items/{id}: content fields and/or review_status (§5)."""
+    """PATCH /items/{id}: content fields and/or review_status."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -257,7 +257,7 @@ async def patch_item(
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Item:
-    """Edit an item (§5): `If-Match` with another version answers 409; an item takes changes
+    """Edit an item: `If-Match` with another version answers 409; an item takes changes
     only while a review that allows edits waits for the user (409 invalid_state)."""
     current = await service.get_item(db, item_id)
     await editing.ensure_editable(db, await access.artifact_of(db, row, user))

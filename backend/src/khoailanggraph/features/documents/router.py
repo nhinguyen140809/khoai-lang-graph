@@ -1,4 +1,4 @@
-"""Document routes: upload, list, read, soft delete (docs/API.md §5)."""
+"""Document routes: upload, list, read, soft delete."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ async def upload_document(
     title: Annotated[str | None, Form()] = None,
     first_version_id: Annotated[UUID | None, Form()] = None,
 ) -> JSONResponse:
-    """Upload one source document (§5 Source documents).
+    """Upload one source document.
 
     The bytes land on the configured store; the response carries the parsed
     metadata and the server-extracted text, never the raw bytes, with a
@@ -56,7 +56,7 @@ async def list_documents(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Document]:
-    """Documents of the project, newest first (API.md envelope)."""
+    """The documents of the project, newest first, one page at a time."""
     documents, next_cursor = await service.list_documents(
         db, project_id, limit=limit, cursor=cursor
     )
@@ -78,6 +78,6 @@ async def delete_document(
     document_id: UUID,
     db: deps.DbSession,
 ) -> Response:
-    """Soft delete (§5): the lists leave it, the versions stay readable."""
+    """Soft delete: the lists leave it, the versions stay readable."""
     await service.delete_document(db, document_id)
     return Response(status_code=204)

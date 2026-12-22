@@ -56,7 +56,7 @@ async def list_interrupts(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Interrupt]:
     """The interrupts of a run, the oldest first, each with the decision that resolved it;
-    `?status=pending` gives the one the user must answer (§5)."""
+    `?status=pending` gives the one the user must answer."""
     statement = select(InterruptRow).where(InterruptRow.run_id == run_id)
     if status is not None:
         statement = statement.where(InterruptRow.status == status)
@@ -82,7 +82,7 @@ class ModifiedItem(BaseModel):
 
 
 class ResumeBody(BaseModel):
-    """POST /runs/{id}/resume (§5): the answer to the pending interrupt."""
+    """POST /runs/{id}/resume: the answer to the pending interrupt."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -145,7 +145,7 @@ async def resume_run(
     request: Request,
     body: ResumeBody,
 ) -> Any:  # noqa: ANN401 - older than the rule
-    """Answer the pending interrupt; the run continues along the edge of the option (§5).
+    """Answer the pending interrupt; the run continues along the edge of the option.
 
     A run that is not waiting at this interrupt answers 409 invalid_state.
     """

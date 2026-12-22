@@ -77,7 +77,7 @@ async def list_runs(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
     workflow: Annotated[str | None, Query()] = None,
 ) -> Page[schemas.Run]:
-    """The runs of one thread, newest first (§5): every run, or only those of the workflow that
+    """The runs of one thread, newest first: every run, or only those of the workflow that
     `?workflow=` names."""
     statement = (
         select(RunRow)
@@ -104,7 +104,7 @@ async def get_run_steps(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.RunStep]:
-    """Run steps in order, with usage and produced ItemRefs (§5)."""
+    """Run steps in order, with usage and produced ItemRefs."""
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     return Page(items=[service.run_step_output(row) for row in rows], next_cursor=next_cursor)
@@ -117,7 +117,7 @@ async def stream_run_events(
     db: deps.DbSession,
     after: Annotated[int | None, Query(ge=0)] = None,
 ) -> StreamingResponse:
-    """SSE (§6): the run event log, live and replayable.
+    """SSE: the run event log, live and replayable.
 
     `id:` = the event sequence, so `Last-Event-ID` (or `?after=`) resumes
     exactly where a dropped connection left; a comment `: ping` keeps the
@@ -206,7 +206,7 @@ async def get_run_state(
     run: OwnedRun,
     db: deps.DbSession,
 ) -> schemas.RunState:
-    """The workflow state after the latest step that saved one (§5)."""
+    """The workflow state after the latest step that saved one."""
     step = await db.scalar(
         select(RunStepRow)
         .where(RunStepRow.run_id == run_id, RunStepRow.state_json.is_not(None))
@@ -253,7 +253,7 @@ async def retry_run(
     request: Request,
     body: RetryBody,
 ) -> Any:  # noqa: ANN401 - older than the rule
-    """Create a new run that starts from a step of this run (§5). The new run resolves its
+    """Create a new run that starts from a step of this run. The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
     user_id = UUID(str(policy.user.id))
@@ -309,7 +309,7 @@ async def cancel_run(
     user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Run:
-    """Stop an unfinished run (§5): the run becomes cancelled, a pending interrupt is cancelled
+    """Stop an unfinished run: the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
     already written stay. A finished run answers 409. Takes the turn of the thread first."""
     row = await take_turn(db, run_id)

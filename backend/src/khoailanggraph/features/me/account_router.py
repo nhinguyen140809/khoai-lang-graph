@@ -1,4 +1,4 @@
-"""The account routes beyond the profile: password, sessions, model settings and usage (§5)."""
+"""The account routes beyond the profile: password, sessions, model settings and usage."""
 
 from __future__ import annotations
 
