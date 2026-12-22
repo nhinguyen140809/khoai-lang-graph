@@ -1,5 +1,5 @@
 """The counting of the rate limits of the API: what is counted, for whom, and how many fit in a
-minute. A count over its limit raises `RateLimitedError`, which the API answers with 429."""
+minute. A count over its limit raises `RateLimitedError`, which the API responds to with 429."""
 
 from __future__ import annotations
 
@@ -93,4 +93,11 @@ async def count_run_request(request: Request, user_id: object) -> None:
         Counted.RUN_REQUEST_OF_USER,
         str(user_id),
         limits_of(request).rate_limit_max_run_requests,
+    )
+
+
+async def count_request(request: Request, user_id: object) -> None:
+    """Count one request of a user, whatever it asks for."""
+    await count(
+        request, Counted.REQUEST_OF_USER, str(user_id), limits_of(request).rate_limit_max_requests
     )

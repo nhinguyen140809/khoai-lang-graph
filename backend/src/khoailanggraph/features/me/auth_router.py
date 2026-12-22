@@ -12,6 +12,8 @@ from khoailanggraph.features.me.dependencies import (
     SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
 from khoailanggraph.platform.http import deps, rate_limit
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["auth"])
 
@@ -31,6 +33,7 @@ async def register(
 
 
 @router.post("/auth/login", status_code=204, dependencies=[rate_limit.AuthAttempt])
+@raises(ErrorCode.UNAUTHENTICATED)
 async def login(
     request: Request,
     response: Response,

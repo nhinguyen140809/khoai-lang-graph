@@ -16,8 +16,10 @@ from khoailanggraph.features.me.dependencies import (
     SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import Page
 from khoailanggraph.platform.http.request_state import session_id_of
+from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["account"])
 
@@ -45,6 +47,7 @@ async def list_sessions(
 
 
 @router.delete("/me/sessions/{session_id}", status_code=204)
+@raises(ErrorCode.NOT_FOUND)
 async def revoke_session(
     session_id: UUID,
     request: Request,
@@ -79,6 +82,7 @@ async def put_model_settings(
 
 
 @router.get("/me/usage")
+@raises(ErrorCode.INVALID_REQUEST)
 async def get_usage(
     user: CurrentUser,
     db: deps.DbSession,

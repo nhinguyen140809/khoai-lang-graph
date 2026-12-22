@@ -16,9 +16,11 @@ from khoailanggraph.features.exports.dependencies import (
 )
 from khoailanggraph.features.projects import OwnedProject, OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -32,6 +34,7 @@ def _file_url(request: Request) -> Callable[[UUID], str]:
 
 
 @router.post("/projects/{project_id}/exports", status_code=201, response_model=schemas.Export)
+@raises(ErrorCode.INVALID_STATE)
 async def create_export(
     project: OwnedProject,
     body: schemas.ExportBody,

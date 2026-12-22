@@ -10,10 +10,12 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api import errors
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import get_settings
 from support.app import open_app
+from support.documented_errors import check_documented
 from support.hermetic import install_fake_provider
 from support.settings import make_settings
 from support.snapshots import UPDATE_OPTION
@@ -21,7 +23,10 @@ from support.snapshots import UPDATE_OPTION
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-    from fastapi import FastAPI
+    from fastapi import FastAPI, Request
+    from fastapi.responses import JSONResponse
+
+    from khoailanggraph.shared.types.errors import AppError
 
 # Hermetic suite: no gateway reads whatever the developer's backend/.env
 # contains (real env vars outrank the dotenv file), and the scripted
@@ -50,6 +55,18 @@ def pytest_addoption(parser: pytest.Parser) -> None:
     parser.addoption(
         UPDATE_OPTION, action="store_true", help="write the snapshots instead of comparing them"
     )
+
+
+@pytest.fixture(autouse=True)
+def _errors_are_documented(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every error that a test sees the API send is listed for its operation in the schema."""
+    send = errors.problem_response
+
+    def checked(error: AppError, request: Request) -> JSONResponse:
+        check_documented(error, request)
+        return send(error, request)
+
+    monkeypatch.setattr(errors, "problem_response", checked)
 
 
 @pytest.fixture

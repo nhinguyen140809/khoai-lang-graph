@@ -15,8 +15,10 @@ from khoailanggraph.features.documents.dependencies import (
 )
 from khoailanggraph.features.projects import OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["documents"])
 
@@ -27,6 +29,7 @@ router = APIRouter(tags=["documents"])
     response_model=schemas.DocumentDetail,
     dependencies=[OwnsProject],
 )
+@raises(ErrorCode.TOO_LARGE, ErrorCode.UNSUPPORTED_FORMAT)
 async def upload_document(
     project_id: UUID,
     request: Request,

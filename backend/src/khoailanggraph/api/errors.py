@@ -73,7 +73,7 @@ def problem_body(error: AppError, base_url: str | None = None) -> dict[str, Any]
 
 
 def _headers(error: AppError) -> dict[str, str]:
-    """What the answer to an error says outside its body."""
+    """What the response to an error says outside its body."""
     return {"Retry-After": str(error.retry_after)} if isinstance(error, RateLimitedError) else {}
 
 
@@ -121,7 +121,7 @@ async def request_validation_handler(request: Request, exc: Exception) -> JSONRe
 async def unhandled_error_handler(request: Request, exc: Exception) -> JSONResponse:  # noqa: RUF029 - Starlette runs a sync handler in a thread
     """Anything else: `500 internal_error`, with no detail; the error goes to the log."""
     # This handler runs outside the middleware that binds the id of the request to the log and
-    # writes it to the answer, so it does both itself.
+    # writes it to the response, so it does both itself.
     request_id = request_id_of(request)
     logger.error(
         "unhandled error",
