@@ -174,6 +174,67 @@ async def test_another_answer_at_the_review_of_the_personas_changes_only_what_it
     assert live == {"PER-002", "PER-003", "PER-004"}
 
 
+async def _edit_at_the_review(client: AsyncClient, thread_id: str) -> None:
+    """Delete the last persona and add one by hand, while the review of the personas waits."""
+    personas = await _personas(client, thread_id)
+    gone = await client.delete(f"{API}/items/{personas['PER-003']['id']}")
+    assert gone.status_code == 204, gone.text
+    first = personas["PER-001"]
+    content = {
+        **first["content"],
+        "name": "Lan, evening student",
+        "interview_status": "not_started",
+    }
+    added = await client.post(
+        f"{API}/artifacts/{first['artifact_id']}/items",
+        json={"kind": "persona", "content": content},
+    )
+    assert added.status_code == 201, added.text
+
+
+async def test_the_interviews_after_the_review_hear_the_personas_that_exist_then(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
+    review = await pending_interrupt(client, run["id"])
+    await _edit_at_the_review(client, thread_id)
+
+    answered = await resume_run(client, run["id"], review, option="approve")
+
+    assert answered.status_code == 202, answered.text
+    assert answered.json()["status"] == "succeeded", answered.json()
+    personas = await _personas(client, thread_id)
+    assert "PER-003" not in personas
+    heard = {
+        key for key, row in personas.items() if row["content"]["interview_status"] == "completed"
+    }
+    assert heard == {"PER-001", "PER-002", "PER-004"}
+
+
+async def test_a_retry_after_the_review_reads_the_personas_that_exist(
+    client: AsyncClient, model: _Revising
+) -> None:
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
+    review = await pending_interrupt(client, run["id"])
+    await _edit_at_the_review(client, thread_id)
+    await resume_run(client, run["id"], review, option="approve")
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    interviewer = next(step for step in steps["items"] if step["node"] == "interviewer")
+
+    retried = await client.post(
+        f"{API}/runs/{run['id']}/retry", json={"from_step_id": interviewer["id"]}
+    )
+
+    assert retried.json()["status"] == "succeeded", retried.json()
+    retried_steps = await client.get(
+        f"{API}/runs/{retried.json()['id']}/steps", params={"limit": 200}
+    )
+    asked = [step for step in retried_steps.json()["items"] if step["node"] == "persona_agent"]
+    assert asked, "the retry interviews again"
+
+
 async def _corpus(client: AsyncClient, thread_id: str) -> dict[str, Any]:
     thread = (await client.get(f"{API}/threads/{thread_id}")).json()
     listed = await client.get(f"{API}/projects/{thread['project_id']}/artifacts")
