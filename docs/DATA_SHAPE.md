@@ -1140,7 +1140,7 @@ ValidationIssue:
 | Field | Type | Notes |
 |---|---|---|
 | `title` | string | A short name of at most 60 characters. For example "REQ-005 lacks acceptance criteria" |
-| `category` | string | From the value list `validation_category`; version 1: `elicitation`, `analysis`, `specification`, `backlog`, `traceability` |
+| `category` | string | From the value list `validation_category`: the stage of the work where the problem arose. Version 1: `elicitation`, `analysis`, `specification`, `backlog`, `traceability`; version 2 adds `other`, which the validator is given when the model files an issue under no stage even after it is asked to choose again |
 | `severity` | enum | `low`, `medium`, `high` |
 | `description` | string | |
 | `suggestion` | string? | |

@@ -46,10 +46,16 @@ def specification_fields() -> tuple[ClosedField, ...]:
     return (ClosedField("requirements.quality_category", quality, NoneFits.LEAVE_EMPTY),)
 
 
+# The category of an issue that arose at none of the stages of the work.
+NO_STAGE = "other"
+
+
 def validation_fields() -> tuple[ClosedField, ...]:
     """How a check came out, and the part of the work that an issue is about."""
     return (
         # A check whose result nobody can read did not pass.
         ClosedField("checks.result", _value_list("check_result"), last_resort="failed"),
-        ClosedField("issues.category", _value_list("validation_category")),
+        # An issue that the model files under no stage of the work is kept, under the value for
+        # none of them, so that one wrong word does not stop the run.
+        ClosedField("issues.category", _value_list("validation_category"), last_resort=NO_STAGE),
     )
