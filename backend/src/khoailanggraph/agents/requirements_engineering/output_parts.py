@@ -52,6 +52,18 @@ def keys_of(list_name: str) -> str:
     return ", ".join(f"`{key}`" for key in keys)
 
 
+def value_lines(list_name: str) -> str:
+    """The values of a value list of the definition, one line each: its key, title and
+    description."""
+    values = workflow_definition.DEFINITION.get("value_lists", [])
+    return "\n".join(
+        f"- `{value['key']}` ({value['title']}): {value['description']}"
+        for entry in values
+        if entry["key"] == list_name
+        for value in entry["values"]
+    )
+
+
 # The report of a node: what the user reads in the chat about what the node did.
 Report = Annotated[
     str,

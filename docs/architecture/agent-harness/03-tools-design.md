@@ -238,7 +238,7 @@ type Check[T] = Callable[[T], Sequence[ValidationIssue]]
 |---|---|---|
 | Chủ đề, loại stakeholder | danh sách từ plan | field optional thì để trống và ghi event `repair`; field bắt buộc thì bước thất bại |
 | Tên nhóm stakeholder | tên các nhóm đã có; tên không khớp là nhóm mới, không phải lỗi | không áp dụng |
-| Field có value list (priority, loại mâu thuẫn, kết quả check, loại nguồn) | value list của definition; bỏ các bảng từ đồng nghĩa và giá trị mặc định trong `nodes.py` | như hàng đầu |
+| Field có value list (priority, loại mâu thuẫn, kết quả check, loại nguồn) | value list của definition; bỏ các bảng từ đồng nghĩa và giá trị mặc định trong `nodes.py` | như hàng đầu, trừ field khai báo giá trị dự phòng (`last_resort` của `ClosedField`, đặt cạnh nơi khai báo field): field đó nhận giá trị dự phòng, ghi warning vào log và event vào span. Mặc định vẫn là lỗi. Hiện có hai field: kết quả check (`failed`) và category của issue validation (`other`) |
 | Key của item trong link | key của item đang có và item trong change set; `form` riêng, vì `RR-3` và `RR-003` cùng một key. Kind của đích do `link_pair_allowed` kiểm tra | bỏ link đó và ghi event `repair`; bước thất bại nếu thiếu link bắt buộc |
 | Trích dẫn | `check_quote` của Artifacts, không dùng `Vocabulary` vì trích dẫn phải khớp với văn bản | như hàng trên |
 | Tham số của tool | schema của tool | model nhận lỗi và tự quyết định; giới hạn của loop áp dụng |

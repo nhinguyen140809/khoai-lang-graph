@@ -82,7 +82,13 @@ Say whether the specification and the backlog, taken together, are good enough t
 2. Check the backlog: every requirement is implemented by at least one story, every story implements at least one requirement, and the acceptance criteria of a story make its requirement's criteria measurable.
 3. Check the words: every term a requirement or a story rests on (a catalogue, a series, a booking window) is defined in the specification, and two items do not use the same word for different things.
 4. Check the open issues: name the artifacts they concern, and whether they block a build.
-5. Classify each problem into exactly one category of the validation value list.
+5. File each problem under exactly one category: the stage of the work where the problem arose, not the kind of problem it is. An open issue or a conflict of the analysis is a kind of problem: file it under the stage that left it open. Choose the category for none of the stages only when the problem arose at none of them. The categories are:
+- `elicitation` (Elicitation): Information missing from the interviews, or taken from them wrongly.
+- `analysis` (Analysing the interviews): An error in the analyzed requirements, the issues or the assumptions.
+- `specification` (Writing the specification): A specified requirement that is unclear, cannot be tested, or contradicts another.
+- `backlog` (Writing the user stories): A backlog item that does not match its requirement.
+- `traceability` (Traceability): A trace link that is missing or wrong.
+- `other` (Other): A problem that arose at none of the stages above.
 6. Give each issue a severity, a description, and a concrete suggestion. Flag the items the problem lives in.
 
 ## Rules

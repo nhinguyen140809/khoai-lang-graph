@@ -6,7 +6,10 @@ import re
 from typing import Any
 from unittest.mock import patch
 
+from structlog.testing import capture_logs
+
 import khoailanggraph.llm.factory as llm_factory
+from khoailanggraph.agents.requirements_engineering.closed_fields import NO_STAGE
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from support.fake_data import DemoData
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
@@ -60,7 +63,7 @@ def _spoiled(answer: dict[str, Any], entries: str) -> dict[str, Any]:
     return {**answer, entries: [{**first, field: value}, *others]}
 
 
-def _run(model: _Careless) -> tuple[dict[str, Any], InMemoryStepResults]:
+def _run(model: DemoData) -> tuple[dict[str, Any], InMemoryStepResults]:
     sink = InMemoryStepResults()
     with patch.object(llm_factory, "make_demo_data", lambda _name: model):
         final = build_re_graph().invoke(
@@ -116,3 +119,45 @@ def test_a_value_the_agent_never_settles_stops_the_run_and_says_which() -> None:
     assert final["status"] == "failed"
     assert final["error"]["code"] == "output_invalid"
     assert "sources[0].source_type" in final["error"]["message"]
+
+
+class _KindForStage(DemoData):
+    """The scripted model, which files the issue of the validation under a kind of problem instead
+    of a stage of the work, and does it again when it is asked to choose."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.asked = 0
+
+    def ValidatorOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        answer = dict(DemoData.ValidatorOutput(system, user, call_number))
+        return {
+            **answer,
+            "issues": [{**issue, "category": "open_issue"} for issue in answer["issues"]],
+        }
+
+    def Choices(self, _system: str, user: str, _call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.asked += 1
+        numbers = re.findall(r"^(\d+)\. `[^`]*\.category`", user, re.MULTILINE)
+        return {"choices": [{"number": int(number), "value": "open_issue"} for number in numbers]}
+
+
+def test_an_issue_under_no_stage_of_the_work_is_kept_under_the_value_for_none() -> None:
+    model = _KindForStage()
+
+    with capture_logs() as logs:
+        final, sink = _run(model)
+
+    assert final["status"] == "succeeded", final.get("error")
+    assert model.asked, "the model was asked to choose again first"
+    # The first issue is the model's; the code adds one of its own after it.
+    assert _values(sink, "validation_issue", "category")[0] == NO_STAGE
+    settled = [entry for entry in logs if entry["event"] == "answer settled without the model"]
+    assert [entry["given"] for entry in settled] == ["open_issue"]
+
+
+def test_a_category_of_the_list_is_kept_as_the_model_wrote_it() -> None:
+    final, sink = _run(DemoData())
+
+    assert final["status"] == "succeeded", final.get("error")
+    assert _values(sink, "validation_issue", "category")[0] == "backlog"

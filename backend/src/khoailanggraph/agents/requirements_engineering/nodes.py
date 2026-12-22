@@ -78,6 +78,7 @@ from khoailanggraph.agents.requirements_engineering.live_items import (
     of_kind,
     project_items,
 )
+from khoailanggraph.agents.requirements_engineering.output_parts import value_lines
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     BacklogOutput,
@@ -2313,6 +2314,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         ValidatorOutput,
         {
             "output_language": _language(run_config),
+            "categories": value_lines("validation_category"),
             "specification": prompt_views(spec_items) if spec_items else "(none)",
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",
             "open_issues": prompt_views(open_issues) if open_issues else "(empty)",
@@ -2431,10 +2433,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             )
         _link_each(step, str(item["item_id"]), kinds.FLAGS, known, valid_flags)
 
-    updates: dict[str, Any] = {
-        "validation_report": dict(report),
-        "iteration_count": iteration,
-    }
+    updates: dict[str, Any] = {"validation_report": dict(report), "iteration_count": iteration}
     if final_status == "pass":  # noqa: PLR2004 - older than the rule
         updates["status"] = "succeeded"
         updates["current_stage"] = "done"

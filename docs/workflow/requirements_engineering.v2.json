@@ -90,7 +90,7 @@
       "key": "validator",
       "label": "Validator",
       "description": "Checks the outputs and reports issues.",
-      "prompt_version": 3,
+      "prompt_version": 4,
       "reads": ["requirements_analysis", "requirement_specification", "product_backlog"],
       "writes": ["validation_report"]
     },
@@ -1085,6 +1085,11 @@
           "key": "traceability",
           "title": "Traceability",
           "description": "A trace link that is missing or wrong."
+        },
+        {
+          "key": "other",
+          "title": "Other",
+          "description": "A problem that arose at none of the stages above."
         }
       ]
     }
