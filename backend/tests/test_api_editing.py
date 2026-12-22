@@ -87,7 +87,6 @@ async def _two_new_requirements(
 async def _changes(client: AsyncClient, project_id: str, spec: dict[str, Any]) -> dict[str, Any]:
     """Every change a user may make, as a method, a path and a body."""
     items = await _items(client, spec["id"])
-    links = (await client.get(f"/projects/{project_id}/trace-links")).json()["items"]
     return {
         "patch item": ("PATCH", f"/items/{items[0]['id']}", {"review_status": "approved"}),
         "patch artifact": ("PATCH", f"/artifacts/{spec['id']}", {"summary": "New"}),
@@ -109,16 +108,6 @@ async def _changes(client: AsyncClient, project_id: str, spec: dict[str, Any]) -
         ),
         "restore item": ("POST", f"/items/{items[0]['id']}/restore", {"version": 1}),
         "restore artifact": ("POST", f"/artifacts/{spec['id']}/restore", {"version": 1}),
-        "create link": (
-            "POST",
-            f"/projects/{project_id}/trace-links",
-            {
-                "source_item_id": items[0]["id"],
-                "target_item_id": items[1]["id"],
-                "link_type": "depends_on",
-            },
-        ),
-        "delete link": ("DELETE", f"/trace-links/{links[0]['id']}", None),
     }
 
 
@@ -131,8 +120,6 @@ CHANGES = [
     "move item",
     "restore item",
     "restore artifact",
-    "create link",
-    "delete link",
 ]
 
 
@@ -574,115 +561,15 @@ async def test_an_artifact_goes_back_to_an_earlier_version_with_its_items(
 # - trace links -
 
 
-async def test_a_link_can_be_made_by_hand_and_removed(app: FastAPI, client: AsyncClient) -> None:
+async def test_a_user_neither_makes_nor_removes_a_link(app: FastAPI, client: AsyncClient) -> None:
     project_id, spec = await _edited_project(app, client)
-    first, second = await _two_new_requirements(client, spec)
-    items = [first, second]
-    body = {
-        "source_item_id": items[0]["id"],
-        "target_item_id": items[1]["id"],
-        "link_type": "depends_on",
-        "note": "Book before pay",
-    }
-
-    created = await client.post(f"/projects/{project_id}/trace-links", json=body)
-
-    link = created.json()
-    assert created.status_code == 201
-    assert created.headers["location"] == f"{V1_PREFIX}/trace-links/{link['id']}"
-    assert (link["source_item_id"], link["target_item_id"]) == (items[0]["id"], items[1]["id"])
-    assert link["target_version"] == items[1]["version"]
-    assert link["note"] == "Book before pay"
+    items = await _items(client, spec["id"])
     path = f"/projects/{project_id}/trace-links"
-    listed = (await client.get(path, params={"source_item_id": first["id"]})).json()["items"]
-    assert [entry["id"] for entry in listed] == [link["id"]]
-    removed = await client.delete(f"/trace-links/{link['id']}")
-    assert removed.status_code == 204
-    assert (await client.get(path, params={"source_item_id": first["id"]})).json()["items"] == []
-    assert (await client.delete(f"/trace-links/{link['id']}")).status_code == 404
+    links = (await client.get(path)).json()["items"]
+    body = {"source_item_id": items[0]["id"], "target_item_id": items[1]["id"], "link_type": "x"}
 
+    made = await client.post(path, json=body)
+    removed = await client.delete(f"/trace-links/{links[0]['id']}")
 
-async def test_a_link_that_breaks_a_rule_is_refused(app: FastAPI, client: AsyncClient) -> None:
-    project_id, spec = await _edited_project(app, client)
-    first, second = await _two_new_requirements(client, spec)
-
-    def make(**changes: object) -> dict[str, object]:
-        return {
-            "source_item_id": first["id"],
-            "target_item_id": second["id"],
-            "link_type": "depends_on",
-            **changes,
-        }
-
-    path = f"/projects/{project_id}/trace-links"
-    agents_only = await client.post(path, json=make(link_type="supersedes"))
-    unknown_type = await client.post(path, json=make(link_type="likes"))
-    wrong_pair = await client.post(path, json=make(link_type="derived_from"))
-    to_itself = await client.post(path, json=make(target_item_id=first["id"]))
-    missing = await client.post(path, json=make(target_item_id=str(uuid4())))
-    quote_not_allowed = await client.post(path, json=make(target_quote="anything"))
-    assert (await client.post(path, json=make())).status_code == 201
-    again = await client.post(path, json=make())
-    loops_back = await client.post(
-        path, json=make(source_item_id=second["id"], target_item_id=first["id"])
-    )
-
-    assert agents_only.status_code == 422
-    assert agents_only.json()["errors"][0]["field"] == "link_type"
-    assert unknown_type.status_code == 422
-    assert wrong_pair.status_code == 422
-    assert to_itself.status_code == 422
-    assert missing.status_code == 404
-    assert quote_not_allowed.status_code == 422
-    assert quote_not_allowed.json()["errors"][0]["field"] == "target_quote"
-    assert again.status_code == 409
-    assert loops_back.status_code == 422
-
-
-async def test_a_link_can_quote_words_of_both_items(app: FastAPI, client: AsyncClient) -> None:
-    project_id, _spec_artifact = await _edited_project(app, client)
-    links = (
-        await client.get(
-            f"/projects/{project_id}/trace-links", params={"link_type": "derived_from"}
-        )
-    ).json()["items"]
-    spec_to_analysis = None
-    for link in links:
-        source = (await client.get(f"/items/{link['source_item_id']}")).json()
-        if source["kind"] == "spec_requirement":
-            spec_to_analysis = (
-                link,
-                source,
-                (await client.get(f"/items/{link['target_item_id']}")).json(),
-            )
-            break
-    assert spec_to_analysis is not None
-    link, source, target = spec_to_analysis
-    await client.delete(f"/trace-links/{link['id']}")
-    words_of_source = str(source["content"]["statement"])[:20]
-    words_of_target = str(target["content"]["statement"])[:20]
-
-    created = await client.post(
-        f"/projects/{project_id}/trace-links",
-        json={
-            "source_item_id": source["id"],
-            "target_item_id": target["id"],
-            "link_type": "derived_from",
-            "source_quote": words_of_source,
-            "target_quote": words_of_target,
-        },
-    )
-    invented = await client.post(
-        f"/projects/{project_id}/trace-links",
-        json={
-            "source_item_id": source["id"],
-            "target_item_id": target["id"],
-            "link_type": "derived_from",
-            "source_quote": "words that are nowhere",
-        },
-    )
-
-    assert created.status_code == 201
-    assert created.json()["source_quote"] == words_of_source
-    assert created.json()["target_quote"] == words_of_target
-    assert invented.status_code in {409, 422}
+    assert (made.status_code, removed.status_code) == (404, 404)
+    assert (await client.get(path)).json()["items"] == links

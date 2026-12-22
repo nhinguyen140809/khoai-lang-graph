@@ -27,8 +27,8 @@ from khoailanggraph.features.artifacts.dependencies import (
     OwnsArtifact,
     OwnsItemOrDeleted,
 )
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
-from khoailanggraph.features.projects import OwnsProject, get_project_row
+from khoailanggraph.features.artifacts.models import ArtifactRow
+from khoailanggraph.features.projects import OwnsProject
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
@@ -435,52 +435,3 @@ async def restore_item(
     by = _by(user)
     await db.run_sync(lambda session: editing.restore_item(session, item_id, body.version, by))
     return await service.get_item(db, item_id)
-
-
-@router.post("/projects/{project_id}/trace-links", status_code=201, dependencies=[OwnsProject])
-async def create_trace_link(
-    project_id: UUID,
-    body: schemas.CreateLinkBody,
-    request: Request,
-    user: me.CurrentUser,
-    db: deps.DbSession,
-    response: Response,
-) -> schemas.TraceLink:
-    """Create a link by hand. A link is a statement about its source, so it is made only while
-    the document of the source takes changes."""
-    source = await access.owned_item(db, body.source_item_id, user)
-    if source.project_id != project_id:
-        raise not_found(messages.ITEM_NOT_FOUND)
-    await editing.ensure_editable(db, await access.artifact_of(db, source, user))
-    link = await db.run_sync(
-        lambda session: editing.create_link(
-            session,
-            project_id,
-            source_item_id=body.source_item_id,
-            target_item_id=body.target_item_id,
-            link_type=body.link_type,
-            note=body.note,
-            source_quote=body.source_quote,
-            target_quote=body.target_quote,
-        )
-    )
-    response.headers["Location"] = path_to(request, delete_trace_link, link_id=link.id)
-    return service.link_view(link)
-
-
-@router.delete("/trace-links/{link_id}", status_code=204)
-async def delete_trace_link(
-    link_id: UUID,
-    user: me.CurrentUser,
-    db: deps.DbSession,
-) -> Response:
-    """Remove a link; it keeps its row, so earlier steps can show it again."""
-    link = await db.get(TraceLinkRow, link_id)
-    if link is None or link.deleted_at is not None:
-        raise not_found(messages.LINK_NOT_FOUND)
-    await get_project_row(db, link.project_id, UUID(str(user.id)))
-    source = await db.get(ArtifactItemRow, link.source_item_id)
-    if source is not None:
-        await editing.ensure_editable(db, await access.artifact_of(db, source, user))
-    await db.run_sync(lambda session: editing.delete_link(session, link_id))
-    return Response(status_code=204)

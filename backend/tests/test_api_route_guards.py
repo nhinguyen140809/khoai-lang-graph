@@ -128,7 +128,7 @@ OWNED_BY_ID: dict[str, set[Callable[..., Awaitable[object]]]] = {
     "document_id": {owned_document},
     "export_id": {owned_export},
 }
-CHECKED_BY_THE_ROUTE = {"step_id", "session_id", "link_id"}
+CHECKED_BY_THE_ROUTE = {"step_id", "session_id"}
 
 
 def _routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:

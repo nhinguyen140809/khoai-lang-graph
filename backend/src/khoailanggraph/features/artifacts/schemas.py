@@ -236,14 +236,3 @@ class RestoreBody(BaseModel):  # noqa: D101 - older than the rule
     model_config = ConfigDict(extra="forbid")
 
     version: int = Field(ge=1)
-
-
-class CreateLinkBody(BaseModel):  # noqa: D101 - older than the rule
-    model_config = ConfigDict(extra="forbid")
-
-    source_item_id: UUID
-    target_item_id: UUID
-    link_type: str
-    note: str | None = None
-    source_quote: str | None = None
-    target_quote: str | None = None
