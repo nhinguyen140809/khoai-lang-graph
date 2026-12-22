@@ -6,12 +6,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.platform.serialization import IsoDatetime
 
 InterruptStatus = Literal["pending", "resolved", "cancelled"]
 RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]
-DirectiveSource = Literal["message", "review_feedback", "rework", "validation"]
 
 
 class Usage(BaseModel):  # noqa: D101 - older than the rule
