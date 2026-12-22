@@ -272,7 +272,7 @@ Vị trí chính xác của từng class trong ba package của module được 
 
 | Class | Trách nhiệm |
 |---|---|
-| `ModelProfiles` | đọc models.yaml, profile của model id (giữ default_registry) |
+| `ModelProfiles` | đọc models.yaml, profile của model id; là `Singleton` của container của process |
 | `ProviderRegistry` | map provider -> hàm dựng client; `register("openai", ...)`; thêm provider = đăng ký, không sửa if/elif (sửa OCP) |
 | `ChatClient` | implement Model client; cache model theo role, lazy import provider, kiểm tra giới hạn chi phí và budget trước mỗi call, trả usage của call (từ UsageGate + _chat_turn) |
 
@@ -379,6 +379,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
 | `features/artifacts/service.py` (SqlArtifactSink + views + validate) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository` + `ContentValidator`; adapter của interface workflow nằm ở `modules/execution` |
 | `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
+| `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | Module được import cả Model access và `domain` của Workflow; `modules/llm` chỉ giữ registry, không biết role nào tồn tại |
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu |
 | `settings/` | `shared/settings` |

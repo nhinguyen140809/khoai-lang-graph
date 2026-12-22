@@ -17,6 +17,7 @@ from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
+from khoailanggraph.main import container_of
 from khoailanggraph.shared.search.contract import SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (
@@ -171,7 +172,7 @@ async def test_rejecting_with_feedback_sends_the_run_back_with_a_directive(
     assert again["status"] == "interrupted"  # the analyst ran again and the review waits again
     second = await pending_interrupt(client, run["id"])
     assert second["id"] != interrupt["id"]
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         directives = (
             await session.scalars(
                 select(DirectiveRow).where(DirectiveRow.run_id == UUID(run["id"]))
@@ -192,7 +193,7 @@ async def test_a_run_is_cancelled_while_it_waits(client: AsyncClient, app: FastA
     assert response.json()["status"] == "cancelled"
     interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
     assert [entry["status"] for entry in interrupts] == ["cancelled"]
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         done = (
             await session.scalars(
                 select(RunEventRow).where(
@@ -226,7 +227,7 @@ async def test_the_step_limit_fails_the_run(client: AsyncClient) -> None:
 
 async def test_a_spent_budget_refuses_new_work(client: AsyncClient, app: FastAPI) -> None:
     thread_id = await open_thread(client)
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         user = (await session.scalars(select(UserRow))).one()
         user.monthly_budget_usd = 0.0
         await session.commit()
@@ -326,7 +327,7 @@ async def test_a_user_edits_while_the_run_waits_and_the_run_goes_on_with_the_edi
 
 
 async def _events(app: FastAPI, run_id: str, kind: str) -> list[RunEventRow]:
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         return list(
             (
                 await session.scalars(
@@ -361,8 +362,10 @@ async def test_the_text_a_node_generates_and_the_tools_it_calls_are_events(
 
 
 def _set_runs(app: FastAPI, **values: timedelta) -> None:
-    runs = app.state.settings.runs.model_copy(update=values)
-    app.state.settings = app.state.settings.model_copy(update={"runs": runs})
+    runs = container_of(app).settings().runs.model_copy(update=values)
+    container_of(app).settings.override(
+        container_of(app).settings().model_copy(update={"runs": runs})
+    )
 
 
 async def test_a_step_that_runs_too_long_fails_the_run_with_timeout(
@@ -559,7 +562,7 @@ async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
     ask = next(item for item in interrupts if item["node"] == "ask_personas")
     assert ask["decision"]["answers"] == whole
 
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         stored = (
             await session.scalars(
                 select(HumanDecisionRow).where(HumanDecisionRow.interrupt_id == UUID(ask["id"]))

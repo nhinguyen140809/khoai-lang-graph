@@ -10,7 +10,6 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.llm import configure_models
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import get_settings
 from support.app import open_app
@@ -38,7 +37,6 @@ os.environ["OTEL_EXPORTER_OTLP_ENDPOINT"] = ""
 os.environ["RUN_EXECUTION"] = "inline"
 os.environ["DEFAULT_REVIEW_CHECKPOINTS"] = "[]"
 get_settings.cache_clear()
-configure_models(get_settings().llm)
 install_fake_provider()
 # Tests that run at the same time (`-n`) keep their files apart: a temporary folder for each worker.
 if worker := os.environ.get("PYTEST_XDIST_WORKER"):

@@ -7,7 +7,7 @@ from enum import StrEnum
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
-from khoailanggraph.platform.app_state import part_of, settings_of
+from khoailanggraph.platform.app_state import settings_of, state_of
 from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore
 from khoailanggraph.settings import RateLimitStoreKind
 from khoailanggraph.shared.rate_limit import MemoryRateLimitStore, RateLimit, RateLimiter
@@ -45,7 +45,7 @@ def limits_of(request: Request) -> RateLimitSettings:
 
 async def count(request: Request, counted: Counted, subject: str, max_requests: int) -> None:
     """Count one request of the subject; `RateLimitedError` when it is over its limit."""
-    limiter = part_of(request.app, "rate_limiter", RateLimiter)
+    limiter = state_of(request.app, "rate_limiter", RateLimiter)
     limit = RateLimit(max_requests, limits_of(request).rate_limit_period)
     wait = await limiter.retry_after(f"{counted}:{subject}", limit)
     if wait is not None:

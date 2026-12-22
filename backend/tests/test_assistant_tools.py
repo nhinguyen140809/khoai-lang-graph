@@ -26,6 +26,7 @@ from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
+from khoailanggraph.main import container_of
 from khoailanggraph.settings import AssistantSettings
 from support.api_helpers import REGISTER
 from support.app import open_app
@@ -72,7 +73,7 @@ async def seeded(
         project_id = (await client.post(f"{API}/projects", json={"name": "Mentors"})).json()["id"]
         thread_id = (await client.post(f"{API}/projects/{project_id}/threads")).json()["id"]
 
-    factory: async_sessionmaker[AsyncSession] = app.state.session_factory
+    factory: async_sessionmaker[AsyncSession] = container_of(app).session_factory()
     async with factory() as session:
         project = await session.get(ProjectRow, UUID(project_id))
         assert project is not None

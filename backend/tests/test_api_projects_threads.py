@@ -14,6 +14,7 @@ from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import ThreadRow
+from khoailanggraph.main import container_of
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.app import open_app
 from support.settings import make_settings
@@ -255,7 +256,7 @@ async def _create(signed_in: AsyncClient, **body: object) -> str:
 
 async def _add_run(app: FastAPI, project_id: str, thread_id: str, status: str) -> None:
     """A run of a thread in a status, written straight into the database."""
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         thread = await session.get(ThreadRow, UUID(thread_id))
         assert thread is not None
         session.add(

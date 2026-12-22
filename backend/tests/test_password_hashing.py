@@ -10,6 +10,7 @@ import sqlalchemy as sa
 
 from khoailanggraph.features.me import hashing
 from khoailanggraph.features.me.models import UserRow
+from khoailanggraph.main import container_of
 from support.api_helpers import REGISTER
 
 if TYPE_CHECKING:
@@ -57,13 +58,13 @@ async def test_a_sign_in_replaces_the_hash_of_an_older_account(
     app: FastAPI, client: AsyncClient
 ) -> None:
     await client.post("/api/v1/auth/register", json=REGISTER, headers=ORIGIN)
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         await session.execute(sa.update(UserRow).values(password_hash=_older_hash(PASSWORD)))
         await session.commit()
     credentials = {"email": REGISTER["email"], "password": PASSWORD}
 
     first = await client.post("/api/v1/auth/login", json=credentials, headers=ORIGIN)
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         stored = await session.scalar(sa.select(UserRow.password_hash))
     second = await client.post("/api/v1/auth/login", json=credentials, headers=ORIGIN)
 

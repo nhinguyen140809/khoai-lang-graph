@@ -13,6 +13,7 @@ from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.project_refs import ARTIFACT_FIELDS, project_refs
+from khoailanggraph.main import container_of
 from khoailanggraph.platform.db import make_sync_session_factory
 from support.api_runs import app, client, open_thread, send_task
 
@@ -28,7 +29,7 @@ async def test_every_document_that_the_project_holds_is_referred_to(
 ) -> None:
     await send_task(client, await open_thread(client), [])
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         project = session.scalars(select(ProjectRow)).one()
         refs = project_refs(session, change_set_of(session).entries, project.id)
 
@@ -42,7 +43,7 @@ async def test_the_newest_report_is_read_and_not_the_one_with_the_most_versions(
     await send_task(client, await open_thread(client), [])
     kind = ArtifactKind("validation_report")
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         newest = session.scalars(
             select(ArtifactRow)
             .where(ArtifactRow.kind == kind)

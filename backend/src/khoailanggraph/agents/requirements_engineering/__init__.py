@@ -4,6 +4,7 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     DEFINITION,
     WORKFLOW_NAME,
     WORKFLOW_VERSION,
+    agent_roles,
     definition_rules,
 )
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
@@ -34,6 +35,7 @@ __all__ = [
     "RunLimitError",
     "StagedEntryReader",
     "StepResult",
+    "agent_roles",
     "definition_rules",
     "next_persona",
 ]

@@ -7,6 +7,7 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
+from khoailanggraph.features import model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.me import account
 from khoailanggraph.features.me import account_schemas as schemas
 from khoailanggraph.features.me.current_user import SESSION_COOKIE, CurrentUser
@@ -71,10 +72,13 @@ async def put_model_settings(
     body: schemas.ModelSettingsBody,
     user: CurrentUser,
     db: deps.DbSession,
+    models: model_catalog.ServedModels,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Page[schemas.ModelSetting]:
     """Replace the model settings of the user."""
-    return Page(items=await account.replace_model_settings(db, user, body), next_cursor=None)
+    return Page(
+        items=await account.replace_model_settings(db, user, body, models), next_cursor=None
+    )
 
 
 @router.get("/me/usage")

@@ -18,7 +18,6 @@ from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annota
 from khoailanggraph.features.artifacts import change_store, editing, messages, schemas, service
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.projects.service import get_project_row
-from khoailanggraph.llm.registry import ModelCatalogEntry, default_registry
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
@@ -290,18 +289,6 @@ async def get_act_catalog(user: me.CurrentUser) -> Any:  # noqa: ANN401, ARG001 
             for tool in workflow.DEFINITION.get("tools", [])
         },
     }
-
-
-@router.get("/models")
-async def list_models(
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
-    cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
-) -> Page[ModelCatalogEntry]:
-    """The models a user may pick, ordered by `model_id` (§5)."""
-    catalog = default_registry().catalog(list(workflow.agent_roles()))
-    window, next_cursor = page_of(catalog, cursor=cursor, limit=limit)
-    return Page(items=window, next_cursor=next_cursor)
 
 
 class PatchItemBody(BaseModel):

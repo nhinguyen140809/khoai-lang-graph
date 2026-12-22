@@ -26,7 +26,7 @@ from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Iterator
 
     from sqlalchemy.engine import Dialect
     from sqlalchemy.engine.interfaces import DBAPIConnection
@@ -177,6 +177,15 @@ def make_sync_engine(settings: DatabaseSettings) -> Engine:
     if _is_sqlite(settings):
         _prepare_sqlite(engine)
     return engine
+
+
+def open_sync_engine(settings: DatabaseSettings) -> Iterator[Engine]:
+    """A sync engine for as long as a process runs, disposed when the process closes it."""
+    engine = make_sync_engine(settings)
+    try:
+        yield engine
+    finally:
+        engine.dispose()
 
 
 def make_sync_session_factory(engine: Engine) -> sessionmaker[Session]:

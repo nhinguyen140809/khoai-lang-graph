@@ -8,6 +8,7 @@ schema of a dev database, the recovery of interrupted runs — waits for the lif
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from functools import partial
 from typing import TYPE_CHECKING
 
 import structlog
@@ -17,6 +18,7 @@ from sqlalchemy import text
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.api import rate_limit
+from khoailanggraph.api.container import AppContainer
 from khoailanggraph.api.errors import (
     app_error_handler,
     request_validation_handler,
@@ -26,10 +28,11 @@ from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs import recover_runs
-from khoailanggraph.features.runs.executor import RunExecutor, run_job
-from khoailanggraph.llm import configure_models, load_registry, turn_off_langsmith
+from khoailanggraph.features.runs.executor import run_job
+from khoailanggraph.llm import load_registry, turn_off_langsmith
 from khoailanggraph.platform.app_state import (
     has_started,
+    mark_started,
     session_factory_of,
     settings_of,
     sync_engine_of,
@@ -38,11 +41,7 @@ from khoailanggraph.platform.db import (
     creates_schema_at_start,
     ensure_schema,
     loggable_database_url,
-    make_async_engine,
-    make_session_factory,
-    make_sync_engine,
 )
-from khoailanggraph.platform.http.rate_limit import make_limiter
 from khoailanggraph.settings import (
     SCHEMA_ON_START,
     AppEnv,
@@ -68,27 +67,28 @@ def readiness_check(settings: Settings) -> None:
     load_registry(settings.llm)
 
 
+def container_of(app: FastAPI) -> AppContainer:
+    """The container of the parts of the app."""
+    container: AppContainer = app.state.container
+    return container
+
+
 @asynccontextmanager
 async def app_resources(app: FastAPI) -> AsyncIterator[None]:
-    """Open what the requests and the runs of the app share, from its settings: the access to the
-    models, the engines, the session factory and the run executor; dispose the engines at the
-    end."""
+    """Open the engines that the requests and the runs of the app share, from its settings, and
+    dispose them at the end."""
     settings = settings_of(app)
-    configure_models(settings.llm)
-    engine = make_async_engine(settings.database)
-    sync_engine = make_sync_engine(settings.database)
-    if settings.app.app_env in SCHEMA_ON_START and creates_schema_at_start(settings.database):
-        await ensure_schema(engine)
-    app.state.sync_engine = sync_engine
-    app.state.session_factory = make_session_factory(engine)
-    app.state.rate_limiter = make_limiter(settings.rate_limits, app.state.session_factory)
-    app.state.executor = RunExecutor(settings.runs.run_execution)
-    app.state.answers = set()
+    container = container_of(app)
+    engine = container.async_engine()
+    container.init_resources()
     try:
+        if settings.app.app_env in SCHEMA_ON_START and creates_schema_at_start(settings.database):
+            await ensure_schema(engine)
+        mark_started(app)
         yield
     finally:
         await engine.dispose()
-        sync_engine.dispose()
+        container.shutdown_resources()
 
 
 @asynccontextmanager
@@ -111,7 +111,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         try:
             yield
         finally:
-            app.state.executor.wait()
+            container_of(app).executor().wait()
             stop_tracing()
             logger.info("khoailanggraph backend stopped")
 
@@ -127,8 +127,9 @@ async def start_pending_runs(app: FastAPI) -> None:
     except Exception:
         logger.exception("the runs left by the last stop were not recovered")
         return
+    executor = container_of(app).executor()
     for run_id in queued:
-        await app.state.executor.submit(lambda run_id=run_id: run_job(engine, run_id, settings))
+        await executor.submit(partial(run_job, engine, run_id, settings))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -147,7 +148,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if docs_on else None,
         openapi_url="/openapi.json" if docs_on else None,
     )
-    app.state.settings = resolved
+    app.state.container = AppContainer(settings=resolved)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

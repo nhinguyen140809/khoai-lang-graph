@@ -11,11 +11,12 @@ import signal
 from typing import TYPE_CHECKING
 
 import structlog
+from dependency_injector import containers, providers
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.features.runs import ASSISTANT_TURN_JOB, RUN_JOB, job_handlers
-from khoailanggraph.llm import configure_models, load_registry, turn_off_langsmith
-from khoailanggraph.platform.db import loggable_database_url, make_sync_engine
+from khoailanggraph.llm import load_registry, turn_off_langsmith
+from khoailanggraph.platform.db import loggable_database_url, open_sync_engine
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.settings import RunExecution, Settings, get_settings
 from khoailanggraph.shared.observability.logging import configure_logging
@@ -50,6 +51,14 @@ def build_worker(engine: Engine, settings: Settings) -> Worker:
     )
 
 
+class WorkerContainer(containers.DeclarativeContainer):
+    """The parts of the worker process, built from its settings."""
+
+    settings = providers.Dependency(instance_of=Settings)
+    sync_engine = providers.Resource(open_sync_engine, settings.provided.database)
+    worker = providers.Singleton(build_worker, sync_engine, settings)
+
+
 def main() -> None:
     """Work until the process is told to stop (SIGTERM or Ctrl+C)."""
     settings = get_settings()
@@ -57,11 +66,11 @@ def main() -> None:
     turn_off_langsmith()
     stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())
     load_registry(settings.llm)  # refuses to start on a models config that is not valid
-    configure_models(settings.llm)
     if settings.runs.run_execution != RunExecution.WORKER:
         logger.warning("the API walks the runs itself", run_execution=settings.runs.run_execution)
-    engine = make_sync_engine(settings.database)
-    worker = build_worker(engine, settings)
+    container = WorkerContainer(settings=settings)
+    container.init_resources()
+    worker = container.worker()
     for signal_number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(signal_number, lambda _number, _frame: worker.stop())
     logger.info("worker database", database=loggable_database_url(settings.database))
@@ -69,7 +78,7 @@ def main() -> None:
         worker.run()
     finally:
         stop_tracing()
-        engine.dispose()
+        container.shutdown_resources()
 
 
 if __name__ == "__main__":

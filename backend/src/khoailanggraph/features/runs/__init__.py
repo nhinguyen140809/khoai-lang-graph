@@ -12,12 +12,19 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
+    from khoailanggraph.features.runs.executor import RunExecutor
     from khoailanggraph.platform.jobs import JobHandler, JobKind
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.settings import RunExecution, Settings
 
-__all__ = ["ASSISTANT_TURN_JOB", "RUN_JOB", "job_handlers", "recover_runs"]
+__all__ = [
+    "ASSISTANT_TURN_JOB",
+    "RUN_JOB",
+    "job_handlers",
+    "recover_runs",
+    "run_executor",
+]
 
-# The two functions load what they need when they are called: the features that the walk of a run
+# The functions below load what they need when they are called: the features that the walk of a run
 # writes with import the models of this one, and would find it half loaded.
 
 
@@ -37,3 +44,10 @@ def recover_runs(engine: Engine) -> list[UUID]:
     from khoailanggraph.features.runs import recovery  # noqa: PLC0415
 
     return recovery.recover_runs(engine)
+
+
+def run_executor(run_execution: RunExecution) -> RunExecutor:
+    """What walks the runs of an API process, in the way the settings name."""
+    from khoailanggraph.features.runs.executor import RunExecutor  # noqa: PLC0415
+
+    return RunExecutor(run_execution)

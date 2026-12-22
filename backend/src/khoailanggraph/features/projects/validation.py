@@ -11,11 +11,12 @@ from typing import TYPE_CHECKING, Any, Protocol
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.llm.registry import default_registry
+from khoailanggraph.llm import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from khoailanggraph.llm import ModelRegistry
     from khoailanggraph.shared.types.errors import FieldProblem
 
 
@@ -59,18 +60,20 @@ def run_defaults_problems(prefix: str, defaults: RunDefaultsLike) -> list[FieldP
     return problems
 
 
-def model_problems(prefix: str, choices: Mapping[str, Any]) -> list[FieldProblem]:
+def model_problems(
+    prefix: str, choices: Mapping[str, Any], registry: ModelRegistry
+) -> list[FieldProblem]:
     """The problems of a map of agent role to model: the role is one of the workflow and the
-    model is in the catalog and may serve the role."""
+    model is in the registry and may serve the role."""
     problems: list[FieldProblem] = []
-    roles = list(wf.agent_roles())
-    catalog = {entry.model_id: entry for entry in default_registry().catalog(roles)}
+    roles = wf.agent_roles()
     for role, model in choices.items():
         field = f"{prefix}.{role}"
+        profile = registry.profile(model) if isinstance(model, str) else None
         if role not in roles:
             problems.append({"field": field, "message": "Not an agent role of the workflow."})
-        elif not isinstance(model, str) or model not in catalog:
+        elif profile is None:
             problems.append({"field": field, "message": "Not a model of the catalog."})
-        elif role not in catalog[model].allowed_roles:
+        elif not profile.serves(AgentRole(role)):
             problems.append({"field": field, "message": "This model does not serve the role."})
     return problems

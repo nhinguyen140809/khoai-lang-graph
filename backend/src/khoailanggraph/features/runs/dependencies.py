@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.runs.background import RunDispatcher
 from khoailanggraph.features.runs.config import RunPolicy
 from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.platform.app_state import (
-    part_of,
     session_factory_of,
     settings_of,
+    state_of,
     sync_engine_of,
 )
 from khoailanggraph.platform.http import (
@@ -26,10 +26,13 @@ if TYPE_CHECKING:
 
 
 def run_policy(
-    db: deps.DbSession, user: me.CurrentUser, settings: deps.CurrentSettings
+    db: deps.DbSession,
+    user: me.CurrentUser,
+    settings: deps.CurrentSettings,
+    models: model_catalog.ServedModels,
 ) -> RunPolicy:
-    """The policy for the signed-in user, by the run settings."""
-    return RunPolicy(db, user, settings.runs)
+    """The policy for the signed-in user, by the run settings and the models the app serves."""
+    return RunPolicy(db, user, settings.runs, models)
 
 
 Policy = Annotated[RunPolicy, Depends(run_policy)]
@@ -50,6 +53,6 @@ def run_dispatcher(app: FastAPI) -> RunDispatcher:
         settings_of(app),
         sync_engine_of(app),
         session_factory_of(app),
-        part_of(app, "executor", RunExecutor),
-        part_of(app, "answers", set),
+        state_of(app, "executor", RunExecutor),
+        state_of(app, "answers", set),
     )

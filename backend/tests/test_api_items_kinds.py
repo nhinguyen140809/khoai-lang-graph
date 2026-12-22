@@ -14,6 +14,7 @@ from httpx import ASGITransport, AsyncClient
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.main import container_of
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.api_helpers import open_review
 from support.app import open_app
@@ -368,7 +369,7 @@ async def test_the_local_environment_asks_again_for_a_workflow_definition(
     app: FastAPI, client: AsyncClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await seeded_run(client)
-    monkeypatch.setattr(app.state.settings.app, "app_env", "local")
+    monkeypatch.setattr(container_of(app).settings().app, "app_env", "local")
 
     pinned = await client.get("/api/v1/workflow/definition", params={"version": 1})
 
@@ -857,7 +858,7 @@ async def test_a_directive_lists_the_items_it_refers_to_with_their_roles(
     issue = (
         await client.get(f"/api/v1/projects/{project_id}/items", params={"kind": "raw_requirement"})
     ).json()["items"][0]
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         for iteration, kind in ((2, "intent"), (1, "rework")):
             session.add(
                 DirectiveRow(

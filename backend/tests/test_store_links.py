@@ -17,6 +17,7 @@ from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.features.runs.journal import RunJournal
+from khoailanggraph.main import container_of
 from support.api_helpers import seeded_run
 from support.params import as_params
 
@@ -43,7 +44,7 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
     case: LoopCase, file_app: FastAPI, file_client: AsyncClient
 ) -> None:
     project_id, _thread_id = await seeded_run(file_client)
-    with Session(file_app.state.sync_engine) as session:
+    with Session(container_of(file_app).sync_engine()) as session:
         requirements = session.scalars(
             select(ArtifactItemRow.id).where(
                 ArtifactItemRow.project_id == UUID(project_id),

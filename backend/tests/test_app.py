@@ -9,7 +9,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph import main
-from khoailanggraph.main import create_app
+from khoailanggraph.main import container_of, create_app
 from khoailanggraph.settings import AppEnv
 from support.settings import make_settings
 
@@ -34,14 +34,14 @@ async def test_ready_answers_when_config_is_loaded(client: AsyncClient) -> None:
 
 
 async def test_create_app_has_no_side_effects_between_calls(app: FastAPI) -> None:
-    other = create_app(app.state.settings)
+    other = create_app(container_of(app).settings())
 
     assert other.title == app.title
-    assert other.state.settings is app.state.settings
+    assert container_of(other).settings() is container_of(app).settings()
 
 
 async def test_docs_served_outside_production(app: FastAPI, client: AsyncClient) -> None:
-    assert app.state.settings.app.app_env != AppEnv.PRODUCTION
+    assert container_of(app).settings().app.app_env != AppEnv.PRODUCTION
 
     docs = await client.get("/docs")
     schema = await client.get("/openapi.json")

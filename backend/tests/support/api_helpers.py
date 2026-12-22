@@ -8,8 +8,10 @@ from uuid import UUID
 
 from sqlalchemy import select
 
+from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
+from khoailanggraph.main import container_of
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -42,12 +44,12 @@ async def open_review(
 ) -> None:
     """Put the run of the project at a review: the pending interrupt lists the given artifacts
     (every artifact of the project by default)."""
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         run = (
             await session.scalars(select(RunRow).where(RunRow.project_id == UUID(project_id)))
         ).first()
         assert run is not None
-        run.status = status
+        run.status = RunStatus(status)
         listed = artifact_ids or [
             str(artifact)
             for artifact in (
