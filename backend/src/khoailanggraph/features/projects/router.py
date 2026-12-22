@@ -11,7 +11,9 @@ from fastapi import APIRouter, Query, Request, Response
 from khoailanggraph.domain.statuses import ProjectStatus
 from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects import messages, schemas, service
+from khoailanggraph.features.projects.dependencies import OwnedProject, OwnsProject
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
+from khoailanggraph.features.threads import OwnedThread
 from khoailanggraph.features.threads import schemas as thread_schemas
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.platform.http import deps, idempotency
@@ -90,42 +92,36 @@ async def create_project(
 
 @router.get("/projects/{project_id}")
 async def get_project(
-    project_id: UUID,
-    user: me.CurrentUser,
+    row: OwnedProject,
     db: deps.DbSession,
 ) -> schemas.ProjectSummary:
     """One project with the derived counts the project list shows."""
-    row = await service.get_project_row(db, project_id, UUID(str(user.id)))
     return await service.project_view(db, row)
 
 
 @router.patch("/projects/{project_id}")
 async def update_project(
-    project_id: UUID,
+    row: OwnedProject,
     body: schemas.ProjectPatch,
-    user: me.CurrentUser,
     db: deps.DbSession,
     models: model_catalog.ServedModels,
 ) -> schemas.ProjectSummary:
     """Change the name, description, status, run settings or model overrides of a project."""
-    row = await service.get_project_row(db, project_id, UUID(str(user.id)))
     await service.update_project(db, row, body, models)
     return await service.project_view(db, row)
 
 
 @router.delete("/projects/{project_id}", status_code=204)
 async def delete_project(
-    project_id: UUID,
-    user: me.CurrentUser,
+    row: OwnedProject,
     db: deps.DbSession,
 ) -> Response:
     """Soft delete a project; one with an unfinished run answers 409."""
-    row = await service.get_project_row(db, project_id, UUID(str(user.id)))
     await service.delete_project(db, row)
     return Response(status_code=204)
 
 
-@router.get("/projects/{project_id}/threads")
+@router.get("/projects/{project_id}/threads", dependencies=[OwnsProject])
 async def list_threads(
     project_id: UUID,
     user: me.CurrentUser,
@@ -144,7 +140,7 @@ async def list_threads(
     return Page(items=views, next_cursor=next_cursor)
 
 
-@router.post("/projects/{project_id}/threads", status_code=201)
+@router.post("/projects/{project_id}/threads", status_code=201, dependencies=[OwnsProject])
 async def create_thread(
     project_id: UUID,
     request: Request,
@@ -181,35 +177,29 @@ async def list_user_threads(
 
 @router.patch("/threads/{thread_id}")
 async def update_thread(
-    thread_id: UUID,
+    row: OwnedThread,
     body: thread_schemas.ThreadPatch,
-    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> thread_schemas.ThreadSummary:
     """Change the title or the status of a thread."""
-    row = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     await thread_service.update_thread(db, row, body)
     return await thread_service.thread_view(db, row)
 
 
 @router.delete("/threads/{thread_id}", status_code=204)
 async def delete_thread(
-    thread_id: UUID,
-    user: me.CurrentUser,
+    row: OwnedThread,
     db: deps.DbSession,
 ) -> Response:
     """Soft delete a thread; one with an unfinished run answers 409."""
-    row = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     await thread_service.delete_thread(db, row)
     return Response(status_code=204)
 
 
 @router.get("/threads/{thread_id}")
 async def get_thread(
-    thread_id: UUID,
-    user: me.CurrentUser,
+    row: OwnedThread,
     db: deps.DbSession,
 ) -> thread_schemas.ThreadSummary:
     """One thread, with its unfinished run and the status of its latest run."""
-    row = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     return await thread_service.thread_view(db, row)

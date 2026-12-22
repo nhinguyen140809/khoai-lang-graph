@@ -26,7 +26,13 @@ from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import answering, events, messages, schemas, service
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import resume as resume_rules
-from khoailanggraph.features.runs.dependencies import Policy, RunRequestLimit, run_dispatcher
+from khoailanggraph.features.runs.dependencies import (
+    OwnedRun,
+    OwnsRun,
+    Policy,
+    RunRequestLimit,
+    run_dispatcher,
+)
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
     HumanDecisionRow,
@@ -35,7 +41,8 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.features.runs.turn import own_run_in_turn
+from khoailanggraph.features.runs.turn import take_turn
+from khoailanggraph.features.threads import OwnedThread, OwnsThread
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
@@ -64,17 +71,15 @@ if TYPE_CHECKING:
 router = APIRouter()
 
 
-@router.get("/threads/{thread_id}/messages")
+@router.get("/threads/{thread_id}/messages", dependencies=[OwnsThread])
 async def list_messages(
     thread_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Message]:
     """The chat messages of a thread in the order they were sent: what the user wrote and the
     report of each step of the agents, with the artifacts and the items it refers to (§5)."""
-    await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     statement = (
         select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
@@ -168,7 +173,7 @@ async def _send(
 
 @router.post("/threads/{thread_id}/messages", status_code=201, dependencies=[RunRequestLimit])
 async def send_message(
-    thread_id: UUID,
+    thread: OwnedThread,
     policy: Policy,
     db: deps.DbSession,
     request: Request,
@@ -178,7 +183,6 @@ async def send_message(
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
     run that is unfinished, as the job of the assistant decides (§5)."""
     user_id = UUID(str(policy.user.id))
-    thread = await thread_service.get_thread_row(db, thread_id, user_id)
     keyed = await idempotency.keyed(request)
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
@@ -198,24 +202,22 @@ class CreateRunShim(BaseModel):
 
 @router.post("/threads/{thread_id}/runs", dependencies=[RunRequestLimit])
 async def create_run_shim(
-    thread_id: UUID,
+    thread: OwnedThread,
     policy: Policy,
     db: deps.DbSession,
     request: Request,
     body: CreateRunShim,
 ) -> dict[str, str]:
     """Compat shim: {input} -> {run_id}, the wire the chat reads today."""
-    thread = await thread_service.get_thread_row(db, thread_id, UUID(str(policy.user.id)))
     result = await _send(
         run_dispatcher(request.app), db, policy, thread, MessageBody(content=body.input)
     )
     return {"run_id": str(result["run"]["id"])}
 
 
-@router.get("/threads/{thread_id}/runs")
+@router.get("/threads/{thread_id}/runs", dependencies=[OwnsThread])
 async def list_runs(
     thread_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -223,7 +225,6 @@ async def list_runs(
 ) -> Page[schemas.Run]:
     """The runs of one thread, newest first (§5): every run, or only those of the workflow that
     `?workflow=` names."""
-    await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
     statement = (
         select(RunRow)
         .where(RunRow.thread_id == thread_id)
@@ -237,33 +238,27 @@ async def list_runs(
 
 @router.get("/runs/{run_id}")
 async def get_run(  # noqa: D103 - older than the rule
-    run_id: UUID,
-    user: me.CurrentUser,
-    db: deps.DbSession,
+    row: OwnedRun,
 ) -> schemas.Run:
-    row = await service.get_run_row(db, run_id, UUID(str(user.id)))
     return service.runs_output(row)
 
 
-@router.get("/runs/{run_id}/steps")
+@router.get("/runs/{run_id}/steps", dependencies=[OwnsRun])
 async def get_run_steps(
     run_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.RunStep]:
     """Run steps in order, with usage and produced ItemRefs (§5)."""
-    await service.get_run_row(db, run_id, UUID(str(user.id)))
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     return Page(items=[service.run_step_output(row) for row in rows], next_cursor=next_cursor)
 
 
-@router.get("/runs/{run_id}/stream")
+@router.get("/runs/{run_id}/stream", dependencies=[OwnsRun])
 async def stream_run_events(
     run_id: UUID,
-    user: me.CurrentUser,
     request: Request,
     db: deps.DbSession,
     after: Annotated[int | None, Query(ge=0)] = None,
@@ -275,7 +270,6 @@ async def stream_run_events(
     connection warm every 15 s; the stream closes itself after `done` and
     stays open (heartbeats only) while the run waits at an interrupt.
     """
-    await service.get_run_row(db, run_id, UUID(str(user.id)))
     # The stream reads with sessions of its own. This one goes back to the pool now, so that a
     # stream that is cancelled does not keep a connection checked out.
     await db.close()
@@ -334,16 +328,14 @@ async def stream_run_events(
     )
 
 
-@router.get("/runs/{run_id}/directives")
+@router.get("/runs/{run_id}/directives", dependencies=[OwnsRun])
 async def list_directives(
     run_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Directive]:
     """The directives of a run with their items, ordered by iteration: why the run looped."""
-    await service.get_run_row(db, run_id, UUID(str(user.id)))
     statement = (
         select(DirectiveRow)
         .where(DirectiveRow.run_id == run_id)
@@ -357,11 +349,10 @@ async def list_directives(
 @router.get("/runs/{run_id}/state")
 async def get_run_state(
     run_id: UUID,
-    user: me.CurrentUser,
+    run: OwnedRun,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state after the latest step that saved one (§5)."""
-    run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     step = await db.scalar(
         select(RunStepRow)
         .where(RunStepRow.run_id == run_id, RunStepRow.state_json.is_not(None))
@@ -374,22 +365,20 @@ async def get_run_state(
 @router.get("/runs/{run_id}/steps/{step_id}/state")
 async def get_step_state(
     run_id: UUID,
+    run: OwnedRun,
     step_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state saved after one step: the starting point of a retry from the next."""
-    run = await service.get_run_row(db, run_id, UUID(str(user.id)))
     step = await db.get(RunStepRow, step_id)
     if step is None or step.run_id != run_id or step.state_json is None:
         raise not_found(messages.STEP_STATE_MISSING)
     return service.run_state_output(run, step)
 
 
-@router.get("/runs/{run_id}/interrupts")
+@router.get("/runs/{run_id}/interrupts", dependencies=[OwnsRun])
 async def list_interrupts(
     run_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
     cursor: Cursor = 0,
@@ -397,7 +386,6 @@ async def list_interrupts(
 ) -> Page[schemas.Interrupt]:
     """The interrupts of a run, the oldest first, each with the decision that resolved it;
     `?status=pending` gives the one the user must answer (§5)."""
-    await service.get_run_row(db, run_id, UUID(str(user.id)))
     statement = select(InterruptRow).where(InterruptRow.run_id == run_id)
     if status is not None:
         statement = statement.where(InterruptRow.status == status)
@@ -472,7 +460,7 @@ async def _modified_item_problems(
     return problems, refs
 
 
-@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[RunRequestLimit])
+@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[RunRequestLimit, OwnsRun])
 async def resume_run(
     run_id: UUID,
     policy: Policy,
@@ -489,7 +477,7 @@ async def resume_run(
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
-    run = await own_run_in_turn(db, run_id, user_id)
+    run = await take_turn(db, run_id)
     if run.status != RunStatus.INTERRUPTED:
         raise invalid_state(messages.RUN_NOT_IN_REVIEW)
     try:
@@ -544,6 +532,7 @@ class RetryBody(BaseModel):
 @router.post("/runs/{run_id}/retry", status_code=202, dependencies=[RunRequestLimit])
 async def retry_run(
     run_id: UUID,
+    run: OwnedRun,
     policy: Policy,
     db: deps.DbSession,
     request: Request,
@@ -557,7 +546,6 @@ async def retry_run(
     stored = await idempotency.find_response(db, user_id, keyed)
     if stored is not None:
         return JSONResponse(status_code=stored[0], content=stored[1])
-    run = await service.get_run_row(db, run_id, user_id)
     if await service.project_has_active_run(db, run.project_id):
         raise run_already_active(messages.RUN_ALREADY_ACTIVE)
     step = await db.get(RunStepRow, body.from_step_id)
@@ -602,7 +590,7 @@ async def retry_run(
     return JSONResponse(status_code=202, content=result)
 
 
-@router.post("/runs/{run_id}/cancel", status_code=202)
+@router.post("/runs/{run_id}/cancel", status_code=202, dependencies=[OwnsRun])
 async def cancel_run(
     run_id: UUID,
     user: me.CurrentUser,
@@ -611,7 +599,7 @@ async def cancel_run(
     """Stop an unfinished run (§5): the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
     already written stay. A finished run answers 409. Takes the turn of the thread first."""
-    row = await own_run_in_turn(db, run_id, UUID(str(user.id)))
+    row = await take_turn(db, run_id)
     thread = await db.get_one(ThreadRow, row.thread_id)
     if row.status in FINISHED_RUN_STATUSES:
         msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)

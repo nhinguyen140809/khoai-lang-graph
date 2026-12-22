@@ -12,8 +12,9 @@ from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annota
 from khoailanggraph.features.exports import renderers, schemas, service
 from khoailanggraph.features.exports.dependencies import (
     ExportFiles,  # noqa: TC001 - FastAPI reads the annotation at run time
+    OwnedExport,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.features.projects.service import get_project_row
+from khoailanggraph.features.projects import OwnedProject, OwnsProject
 from khoailanggraph.platform.http import deps, idempotency
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
@@ -31,7 +32,7 @@ def _file_url(request: Request) -> Callable[[UUID], str]:
 
 @router.post("/projects/{project_id}/exports", status_code=201)
 async def create_export(
-    project_id: UUID,
+    project: OwnedProject,
     body: schemas.ExportBody,
     request: Request,
     files: ExportFiles,
@@ -46,7 +47,6 @@ async def create_export(
     replayed = await idempotency.replay(request, db, UUID(str(user.id)))
     if replayed is not None:
         return replayed
-    project = await get_project_row(db, project_id, UUID(str(user.id)))
     row = await service.create_export(
         db,
         store=files,
@@ -64,17 +64,15 @@ async def create_export(
     )
 
 
-@router.get("/projects/{project_id}/exports")
+@router.get("/projects/{project_id}/exports", dependencies=[OwnsProject])
 async def list_exports(
     project_id: UUID,
     request: Request,
-    user: me.CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Export]:
     """The exports of a project, newest first."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
     items, next_cursor = await service.list_exports(
         db, project_id, cursor=cursor, limit=limit, file_url=_file_url(request)
     )
@@ -83,25 +81,19 @@ async def list_exports(
 
 @router.get("/exports/{export_id}")
 async def get_export(
-    export_id: UUID,
+    row: OwnedExport,
     request: Request,
-    user: me.CurrentUser,
-    db: deps.DbSession,
 ) -> schemas.Export:
     """The status of an export; a ready one carries the address of its file."""
-    row = await service.get_export_row(db, export_id, UUID(str(user.id)))
     return service.export_view(row, _file_url(request))
 
 
 @router.get("/exports/{export_id}/file")
 async def download_export(
-    export_id: UUID,
+    row: OwnedExport,
     files: ExportFiles,
-    user: me.CurrentUser,
-    db: deps.DbSession,
 ) -> FileResponse:
     """The file of a ready export, as a download."""
-    row = await service.get_export_row(db, export_id, UUID(str(user.id)))
     path = service.file_path(files, row)
     return FileResponse(
         path,

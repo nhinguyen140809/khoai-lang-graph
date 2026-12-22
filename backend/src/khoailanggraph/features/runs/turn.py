@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs import messages, service
+from khoailanggraph.features.runs import messages
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.shared.types.errors import not_found
@@ -26,9 +26,8 @@ def run_in_turn(session: Session, run_id: UUID) -> RunRow | None:
     return session.get(RunRow, run_id, populate_existing=True)
 
 
-async def own_run_in_turn(session: AsyncSession, run_id: UUID, user_id: UUID) -> RunRow:
-    """`run_in_turn` for a run of this user; another user's run answers like a missing one."""
-    await service.get_run_row(session, run_id, user_id)
+async def take_turn(session: AsyncSession, run_id: UUID) -> RunRow:
+    """`run_in_turn` for a run that the route found the user owns; a run gone since answers 404."""
     run = await session.run_sync(run_in_turn, run_id)
     if run is None:
         raise not_found(messages.RUN_NOT_FOUND)

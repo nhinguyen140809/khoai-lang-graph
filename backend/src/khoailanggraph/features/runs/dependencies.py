@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
+from uuid import UUID
 
 from fastapi import Depends, Request
 
 from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.runs import RUN_DISPATCHER
+from khoailanggraph.features.runs import RUN_DISPATCHER, service
 from khoailanggraph.features.runs.config import RunPolicy
+from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.app_state import state_of
 from khoailanggraph.platform.http import (
     deps,
@@ -46,3 +48,13 @@ RunRequestLimit = Depends(count_run_request)
 def run_dispatcher(app: FastAPI) -> RunDispatcher:
     """What starts the runs and the answers of the app."""
     return state_of(app, RUN_DISPATCHER)
+
+
+async def owned_run(run_id: UUID, user: me.CurrentUser, db: deps.DbSession) -> RunRow:
+    """The run of the path in a project of the signed-in user; any other id answers 404."""
+    return await service.get_run_row(db, run_id, UUID(str(user.id)))
+
+
+# A type for a route that reads the row, a mark for one that only needs the check.
+OwnedRun = Annotated[RunRow, Depends(owned_run)]
+OwnsRun = Depends(owned_run)

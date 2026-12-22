@@ -11,24 +11,39 @@ import re
 from typing import TYPE_CHECKING
 
 import pytest
+from fastapi import APIRouter
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.router import v1_router
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features import me
+from khoailanggraph.features.artifacts.dependencies import (
+    owned_artifact,
+    owned_item,
+    owned_item_or_deleted,
+)
+from khoailanggraph.features.documents.dependencies import owned_document
+from khoailanggraph.features.exports.dependencies import owned_export
+from khoailanggraph.features.projects.dependencies import owned_project
+from khoailanggraph.features.runs.dependencies import owned_run
+from khoailanggraph.features.threads.dependencies import owned_thread
 from support.app import open_app
 from support.settings import make_settings
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
     from pathlib import Path
 
     from fastapi import FastAPI
+    from fastapi.dependencies.models import Dependant
+    from starlette.routing import BaseRoute
 
 ORIGIN = {"Origin": "http://localhost:3000"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 ANY_ID = "00000000-0000-0000-0000-000000000000"
 PATH_PARAMETER = re.compile(r"\{[^}]+\}")
+PATH_PARAMETER_NAME = re.compile(r"\{(\w+)(?::[^}]*)?\}")
 
 
 @pytest.fixture
@@ -98,3 +113,45 @@ async def test_an_unknown_path_answers_by_the_session_whatever_its_origin(app: F
         answer = await client.post(f"{V1_PREFIX}/no-such-path")
 
     assert answer.status_code == 401
+
+
+# Each id of the path that names a resource of a user, and the dependencies that find it for its
+# owner only. An id of a part of a resource (`step_id`, `session_id`) is checked by its route.
+OWNED_BY_ID: dict[str, set[Callable[..., Awaitable[object]]]] = {
+    "project_id": {owned_project},
+    "thread_id": {owned_thread},
+    "run_id": {owned_run},
+    "artifact_id": {owned_artifact},
+    "item_id": {owned_item, owned_item_or_deleted},
+    "document_id": {owned_document},
+    "export_id": {owned_export},
+}
+CHECKED_BY_THE_ROUTE = {"step_id", "session_id", "link_id"}
+
+
+def _routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield route
+        elif isinstance(original := getattr(route, "original_router", None), APIRouter):
+            yield from _routes(original.routes)
+
+
+def _calls(dependant: Dependant) -> set[object]:
+    found: set[object] = {dependant.call}
+    for dependency in dependant.dependencies:
+        found |= _calls(dependency)
+    return found
+
+
+def test_every_id_of_a_resource_in_a_path_is_found_for_its_owner_only() -> None:
+    missing = []
+    for route in _routes(v1_router.routes):
+        calls = _calls(route.dependant)
+        for name in PATH_PARAMETER_NAME.findall(route.path):
+            if not name.endswith("_id") or name in CHECKED_BY_THE_ROUTE:
+                continue
+            if not OWNED_BY_ID.get(name, set()) & calls:
+                missing.append(f"{sorted(route.methods or ())} {route.path}: {name}")
+
+    assert missing == []

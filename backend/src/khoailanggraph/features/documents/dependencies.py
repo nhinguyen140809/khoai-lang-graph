@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends
 
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.features.documents import messages
+from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.documents.uploads import DocumentUploads
+from khoailanggraph.features.projects import get_project_row
 from khoailanggraph.platform.file_store import FileStore
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.types.errors import not_found
 
 
 def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> DocumentUploads:
@@ -23,3 +29,20 @@ def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> Docu
 
 
 Uploads = Annotated[DocumentUploads, Depends(document_uploads)]
+
+
+async def owned_document(
+    document_id: UUID, user: me.CurrentUser, db: deps.DbSession
+) -> SourceDocumentRow:
+    """The live document of the path in a project of the signed-in user; any other id answers
+    404."""
+    document = await db.get(SourceDocumentRow, document_id)
+    if document is None or document.deleted_at is not None:
+        raise not_found(messages.DOCUMENT_NOT_FOUND)
+    await get_project_row(db, document.project_id, UUID(str(user.id)))
+    return document
+
+
+# A type for a route that reads the row, a mark for one that only needs the check.
+OwnedDocument = Annotated[SourceDocumentRow, Depends(owned_document)]
+OwnsDocument = Depends(owned_document)

@@ -138,7 +138,7 @@ async def test_the_requests_that_make_a_model_work_have_a_lower_limit(app: FastA
 
     answers = [await client.post(path, json={}) for path in paths]
 
-    assert [answer.status_code for answer in answers[:2]] == [422, 422]
+    assert [answer.status_code for answer in answers[:2]] == [404, 404]
     _assert_limited(answers[2])
     assert (await client.get("/projects")).status_code == 200
 
