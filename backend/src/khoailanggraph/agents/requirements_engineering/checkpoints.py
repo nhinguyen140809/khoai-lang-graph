@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING, Any
 from khoailanggraph.agents.requirements_engineering import review
 from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
 from khoailanggraph.agents.requirements_engineering.definition import questions_key
-from khoailanggraph.agents.requirements_engineering.nodes import run_config_of, stop_prior_failure
+from khoailanggraph.agents.requirements_engineering.nodes import stop_prior_failure
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.agents.requirements_engineering.step import StepContext, safe_node
 from khoailanggraph.domain.entries import ArtifactKind
@@ -64,11 +64,11 @@ def make_checkpoint(
         # planner), so a failure earlier in the chain must not become a wait for the user.
         if stop_prior_failure(state):
             return {}
-        run_config = run_config_of(state)
+        run_config = step.run_config
         records = [
             record
             for kind in spec.get("review_artifact_kinds", [artifact_kind])
-            if (record := step.entries.read_artifact(state["project_id"], ArtifactKind(kind)))
+            if (record := step.entries.read_artifact(step.project_id, ArtifactKind(kind)))
             is not None
         ]
         review_artifacts = [

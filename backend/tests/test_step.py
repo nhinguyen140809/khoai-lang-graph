@@ -7,7 +7,9 @@ from dataclasses import replace
 from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering import nodes
+from khoailanggraph.agents.requirements_engineering.entry_access import writers_of
 from khoailanggraph.agents.requirements_engineering.kinds import RESEARCH_CORPUS, VALIDATION_REPORT
+from khoailanggraph.agents.requirements_engineering.nodes import REWRITTEN_AFTER_VALIDATION
 from khoailanggraph.agents.requirements_engineering.step import (
     ReadingStep,
     StepContext,
@@ -129,3 +131,7 @@ def test_a_step_that_reads_a_kind_its_role_does_not_declare_fails() -> None:
 
     assert steps.results[0].status == StepStatus.FAILED
     assert "intent_router reads validation_report" in str(update["error"])
+
+
+def test_a_failed_validation_goes_to_the_steps_that_write_what_it_checked() -> None:
+    assert writers_of(REWRITTEN_AFTER_VALIDATION) == ["requirement_engineer", "backlog_manager"]

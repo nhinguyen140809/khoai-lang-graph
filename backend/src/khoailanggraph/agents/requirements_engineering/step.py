@@ -10,11 +10,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import wraps
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.agents.requirements_engineering.entry_access import access_of
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
+from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief, brief_of
+from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.shared.types.errors import run_code_of
 
@@ -48,13 +50,24 @@ class StepResult:
     changes: ChangeSet
     reports: Sequence[str]
     notes: Sequence[Note]
+    # The directives that the step was the first of its node to receive.
+    directives: Sequence[str] = ()
 
 
 class ReadingStep:
-    """What a node that writes no entry is handed: the entries of the project as they are now,
-    and where it tells the user what it did."""
+    """What a node that writes no entry is handed: the project and the settings of its run, the
+    entries of the project as they are now, and where it tells the user what it did."""
 
-    def __init__(self, entries: EntryReader, stream: NoteStream | None) -> None:
+    def __init__(
+        self,
+        entries: EntryReader,
+        stream: NoteStream | None,
+        *,
+        project_id: str,
+        run_config: RunConfig,
+    ) -> None:
+        self.project_id = project_id
+        self.run_config = run_config
         self.entries = entries
         self.notes: list[Note] = []
         self.reports: list[str] = []
@@ -72,13 +85,21 @@ class ReadingStep:
 
 
 class StepContext(ReadingStep):
-    """What a node that writes is handed: also the changes of its step."""
+    """What a node that writes is handed: also the changes of its step, and its task brief."""
 
-    def __init__(
-        self, entries: EntryReader, stream: NoteStream | None, changes: StepChanges
+    def __init__(  # noqa: PLR0913 - what a step is handed
+        self,
+        entries: EntryReader,
+        stream: NoteStream | None,
+        changes: StepChanges,
+        brief: TaskBrief | None = None,
+        *,
+        project_id: str,
+        run_config: RunConfig,
     ) -> None:
-        super().__init__(entries, stream)
+        super().__init__(entries, stream, project_id=project_id, run_config=run_config)
         self.changes = changes
+        self.brief = brief or TaskBrief()
 
 
 type WritingNode = Callable[[REState, RunContext, StepContext], dict[str, object]]
@@ -93,10 +114,12 @@ def safe_node(node_id: str) -> Callable[[WritingNode], NodeFn]:
     def guard(fn: WritingNode) -> NodeFn:
         return _guarded(
             fn,
-            lambda context: StepContext(
+            lambda state, context: StepContext(
                 StagedEntryReader(context.changes.entries, access),
                 context.note_stream,
                 StepChanges(context.changes, access),
+                brief_of(node_id, state, context.directive_sink),
+                **_run_of(state),
             ),
         )
 
@@ -111,16 +134,31 @@ def safe_reading_node(node_id: str) -> Callable[[ReadingNode], NodeFn]:
     def guard(fn: ReadingNode) -> NodeFn:
         return _guarded(
             fn,
-            lambda context: ReadingStep(
-                StagedEntryReader(context.changes.entries, access), context.note_stream
+            lambda state, context: ReadingStep(
+                StagedEntryReader(context.changes.entries, access),
+                context.note_stream,
+                **_run_of(state),
             ),
         )
 
     return guard
 
 
+class _Run(TypedDict):
+    project_id: str
+    run_config: RunConfig
+
+
+def _run_of(state: REState) -> _Run:
+    """The project of the run and its settings, which a step reads instead of the state."""
+    return _Run(
+        project_id=state["project_id"], run_config=RunConfig.model_validate(state["run_config"])
+    )
+
+
 def _guarded[S: ReadingStep](
-    fn: Callable[[REState, RunContext, S], dict[str, object]], step_of: Callable[[RunContext], S]
+    fn: Callable[[REState, RunContext, S], dict[str, object]],
+    step_of: Callable[[REState, RunContext], S],
 ) -> NodeFn:
     """Run the node in its step, and hand its result to the run.
 
@@ -130,7 +168,7 @@ def _guarded[S: ReadingStep](
 
     @wraps(fn)
     def run(state: REState, context: RunContext) -> dict[str, object]:
-        step = step_of(context)
+        step = step_of(state, context)
         status = StepStatus.SUCCEEDED
         try:
             update = fn(state, context, step)
@@ -144,8 +182,14 @@ def _guarded[S: ReadingStep](
                 },
                 "status": "failed",
             }
+        given: tuple[str, ...] = ()
+        # A step that only reads is no step that a directive is for.
+        if status == StepStatus.SUCCEEDED and isinstance(step, StepContext):
+            given = tuple(step.brief.given)
         context.keep_result(
-            StepResult(status, update, context.changes, tuple(step.reports), tuple(step.notes))
+            StepResult(
+                status, update, context.changes, tuple(step.reports), tuple(step.notes), given
+            )
         )
         return update
 

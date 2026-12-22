@@ -18,16 +18,19 @@ if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.state import REState
 
 
-def personas_of(state: REState, entries: EntryReader) -> list[ItemRecord]:
+def personas_of(entries: EntryReader, project_id: str) -> list[ItemRecord]:
     """The personas of the project as they are now, in the order of the catalog."""
-    return project_items(entries, state["project_id"], PERSONA_CATALOG, PERSONA)
+    return project_items(entries, project_id, PERSONA_CATALOG, PERSONA)
 
 
 def next_persona(state: REState, entries: EntryReader) -> ItemRecord | None:
     """The first persona of the project that this round has not heard, or None when every one
     was. A state saved before the cursor held keys has none heard."""
     heard = set(state.get("heard_personas", []))
-    return next((entry for entry in personas_of(state, entries) if entry["key"] not in heard), None)
+    return next(
+        (entry for entry in personas_of(entries, state["project_id"]) if entry["key"] not in heard),
+        None,
+    )
 
 
 def active_persona(state: REState, entries: EntryReader) -> ItemRecord:

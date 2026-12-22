@@ -17,6 +17,7 @@ if TYPE_CHECKING:
         ArtifactDirectiveRecord,
         DirectiveItem,
     )
+    from khoailanggraph.domain.statuses import DirectiveSource
 
 
 class DirectiveSink:
@@ -32,17 +33,22 @@ class DirectiveSink:
         kind: str,
         *,
         target_node: str,
+        source: DirectiveSource,
         iteration: int,
         instruction: str,
         items: list[DirectiveItem],
+        decision_id: UUID | None = None,
     ) -> str:
-        """Store a directive issued by the current step and return its id."""
+        """Store a directive issued by the current step, or by the user with `decision_id`, and
+        return its id."""
         row = DirectiveRow(
             id=new_id(),
             run_id=UUID(run_id),
             kind=kind,
             issued_by_step_id=self.step_id(),
+            human_decision_id=decision_id,
             target_node=target_node,
+            source=source,
             iteration=iteration,
             instruction=instruction,
             items_json=json_bytes(items),
@@ -60,8 +66,10 @@ class DirectiveSink:
         return {
             "id": str(row.id),
             "kind": row.kind,
+            "source": row.source,
             "target_node": row.target_node,
             "iteration": row.iteration,
             "instruction": row.instruction,
             "item_ids": [str(entry["item_id"]) for entry in read_list(row.items_json)],
+            "consumed": row.consumed_by_step_id is not None,
         }

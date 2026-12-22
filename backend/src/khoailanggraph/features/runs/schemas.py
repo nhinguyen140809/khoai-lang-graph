@@ -6,6 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
+from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.platform.serialization import IsoDatetime
 
@@ -184,6 +185,9 @@ class Directive(BaseModel):
     issued_by_step_id: str | None
     human_decision_id: str | None
     target_node: str
+    source: DirectiveSource
+    # The step of the target node that received it; none while no step of the node has.
+    consumed_by_step_id: str | None
     iteration: int
     instruction: str
     items: list[DirectiveItem]

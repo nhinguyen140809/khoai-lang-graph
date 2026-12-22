@@ -106,6 +106,14 @@ Mọi nơi tạo chỉ thị (router khi định tuyến message, executor khi n
 
 Khi bước lưu thành công, step execution gán `consumed_by_step_id` cho các chỉ thị đã đưa vào brief, trong cùng transaction. Bước chạy lại sau đó không nhận lại chỉ thị cũ. Nếu một chỉ thị cần áp dụng tiếp, nơi tạo chỉ thị phải tạo một chỉ thị mới.
 
+**Phần đã có trong code** (`agents/requirements_engineering/task_brief.py`, PR 4.1). Khác với bảng trên ở ba điểm:
+
+- Chỉ thị bước đã nhận trước đó trong run vẫn được đưa, nhưng ở một phần riêng sau các chỉ thị mới, ghi là đã làm, để bước giữ những gì nó đã đổi và không làm lại. Phần này là tạm; nhật ký bước của PR 4.8 ([agent memory](13-agent-memory.md) mục 4) sẽ thay nó.
+- Danh sách chỉ thị của run là các id trong `rework_directives` của state, không phải mọi bản ghi của bảng `directives`. Vì vậy chỉ thị của message đầu tiên (chính là ý tưởng) không đến planner như một chỉ thị, và lần retry từ một state đã lưu thấy đúng các chỉ thị của run lúc đó.
+- Quyết định của người dùng vẫn đọc từ `checkpoint_outcomes` của state như `_decisions_of` trước đây, vì sổ quyết định của project chưa có. Phần này gồm cả feedback khi người dùng duyệt, vì feedback đó không tạo chỉ thị.
+
+`source` hiện có bốn giá trị: `message`, `review_feedback`, `rework`, `validation`. Validator thất bại tạo hai chỉ thị, cho `requirement_engineer` và `backlog_manager`, thay cho `validation_directive` đọc report trong state. `comment` được thêm cùng PR CM.4.
+
 Cách làm này có các tác dụng sau:
 
 - #136: message mới tạo một chỉ thị mới; feedback review cũ đã được tiêu thụ ở lần trước nên không xuất hiện.

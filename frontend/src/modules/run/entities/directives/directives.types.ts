@@ -26,6 +26,10 @@ export const directiveSchema = z.object({
   human_decision_id: z.string().nullable(),
   /** The node that acts on it. */
   target_node: z.string(),
+  /** Where its instruction came from. */
+  source: z.enum(['message', 'review_feedback', 'rework', 'validation']),
+  /** The first step of `target_node` that received it; null until such a step was saved. */
+  consumed_by_step_id: z.string().nullable(),
   /** The loop it starts. */
   iteration: z.number().int(),
   instruction: z.string(),

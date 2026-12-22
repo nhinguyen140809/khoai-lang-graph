@@ -542,6 +542,8 @@ Table directives {
   issued_by_step_id uuid [ref: >? run_steps.id, note: 'Set when an agent node issued it']
   human_decision_id uuid [ref: >? human_decisions.id, note: 'Set when the user issued it']
   target_node text [not null]
+  source text [not null, note: 'message, review_feedback, rework or validation']
+  consumed_by_step_id uuid [ref: >? run_steps.id, note: 'The first step of target_node that received it']
   iteration int [not null]
   instruction text [not null]
   details jsonb [not null, note: 'Further fields of the kind; validated against its schema']

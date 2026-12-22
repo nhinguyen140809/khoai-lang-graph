@@ -519,7 +519,7 @@ Steps of a run, `GET /runs/5f2d.../steps`, ordered by `sequence`. The example sh
 }
 ```
 
-Directives of a run, `GET /runs/5f2d.../directives`, ordered by `iteration`. The first was issued by the decision of the user at a checkpoint, the second by a step; each `items` entry is an item reference with the `role` that the kind allows. Exactly one of `issued_by_step_id` and `human_decision_id` is set, the other is null:
+Directives of a run, `GET /runs/5f2d.../directives`, ordered by `iteration`. The first was issued by the decision of the user at a checkpoint, the second by a step; each `items` entry is an item reference with the `role` that the kind allows. Exactly one of `issued_by_step_id` and `human_decision_id` is set, the other is null. `source` says where the instruction came from, and `consumed_by_step_id` is the first step of `target_node` that received it, null until such a step was saved:
 
 ```json
 {
@@ -527,7 +527,7 @@ Directives of a run, `GET /runs/5f2d.../directives`, ordered by `iteration`. The
     {
       "id": "3b7c...", "run_id": "5f2d...", "kind": "rework",
       "issued_by_step_id": null, "human_decision_id": "a41e...",
-      "target_node": "interviewer", "iteration": 1,
+      "target_node": "interviewer", "source": "review_feedback", "consumed_by_step_id": "e1b0...", "iteration": 1,
       "instruction": "Clarify CONF-001: would a layered design work?",
       "items": [
         { "item": { "item_id": "8c20...", "kind": "persona", "key": "PER-001", "version": 1 }, "role": "addressed_to" },
@@ -539,7 +539,7 @@ Directives of a run, `GET /runs/5f2d.../directives`, ordered by `iteration`. The
     {
       "id": "3b7d...", "run_id": "5f2d...", "kind": "intent",
       "issued_by_step_id": "e1b4...", "human_decision_id": null,
-      "target_node": "analyst", "iteration": 2,
+      "target_node": "analyst", "source": "message", "consumed_by_step_id": null, "iteration": 2,
       "instruction": "Check the login requirement again.",
       "items": [
         { "item": { "item_id": "6d02...", "kind": "analyzed_requirement", "key": "REQ-004", "version": 1 }, "role": "about" }

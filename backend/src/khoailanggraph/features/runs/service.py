@@ -284,6 +284,8 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
         issued_by_step_id=str(row.issued_by_step_id) if row.issued_by_step_id else None,
         human_decision_id=str(row.human_decision_id) if row.human_decision_id else None,
         target_node=row.target_node,
+        source=row.source,
+        consumed_by_step_id=str(row.consumed_by_step_id) if row.consumed_by_step_id else None,
         iteration=row.iteration,
         instruction=row.instruction,
         items=items,
