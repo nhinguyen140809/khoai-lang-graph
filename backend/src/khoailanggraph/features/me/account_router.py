@@ -1,4 +1,4 @@
-"""The account routes beyond the profile: password, sessions, model settings and usage (§5)."""
+"""The account routes beyond the profile: password, sessions, model settings and usage."""
 
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the
 from khoailanggraph.platform.http.pages import Page
 from khoailanggraph.platform.http.request_state import session_id_of
 
-router = APIRouter()
+router = APIRouter(tags=["account"])
 
 
 @router.post("/me/password", status_code=204)

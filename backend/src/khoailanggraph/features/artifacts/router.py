@@ -12,9 +12,23 @@ from pydantic import BaseModel, ConfigDict
 from khoailanggraph.agents.requirements_engineering import definition as workflow
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.artifacts import change_store, editing, messages, schemas, service
+from khoailanggraph.features.artifacts import (
+    access,
+    change_store,
+    editing,
+    messages,
+    schemas,
+    service,
+)
+from khoailanggraph.features.artifacts.dependencies import (
+    OwnedArtifact,
+    OwnedItem,
+    OwnedItemOrDeleted,
+    OwnsArtifact,
+    OwnsItemOrDeleted,
+)
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
-from khoailanggraph.features.projects.service import get_project_row
+from khoailanggraph.features.projects import OwnsProject, get_project_row
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
@@ -24,13 +38,12 @@ from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
 
-router = APIRouter()
+router = APIRouter(tags=["artifacts"])
 
 
-@router.get("/projects/{project_id}/items")
+@router.get("/projects/{project_id}/items", dependencies=[OwnsProject])
 async def search_items(
     project_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     q: Annotated[str, Query()] = "",
@@ -40,9 +53,8 @@ async def search_items(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Item]:
-    """Search the items of a project by key or text, with the filters of
-    docs/API.md §5: `kind`, `review_status` and `run_id` (the items that run created or changed)."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
+    """Search the items of a project by key or text, with the filters `kind`, `review_status` and
+    `run_id` (the items that run created or changed)."""
     items, next_cursor = await service.search_project_items(
         db,
         project_id,
@@ -56,10 +68,9 @@ async def search_items(
     return Page(items=items, next_cursor=next_cursor)
 
 
-@router.get("/projects/{project_id}/artifacts")
+@router.get("/projects/{project_id}/artifacts", dependencies=[OwnsProject])
 async def list_project_artifacts(
     project_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     kind: Annotated[str | None, Query()] = None,
@@ -67,18 +78,16 @@ async def list_project_artifacts(
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
 ) -> Page[schemas.Artifact]:
-    """The artifacts of the project (§5), filtered by kind and review status."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
+    """The artifacts of the project, filtered by kind and review status."""
     artifacts, next_cursor = await service.list_project_artifacts(
         db, project_id, kind=kind, review_status=review_status, limit=limit, cursor=cursor
     )
     return Page(items=artifacts, next_cursor=next_cursor)
 
 
-@router.get("/projects/{project_id}/trace-links")
+@router.get("/projects/{project_id}/trace-links", dependencies=[OwnsProject])
 async def list_project_trace_links(
     project_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     link_type: Annotated[str | None, Query()] = None,
@@ -89,7 +98,6 @@ async def list_project_trace_links(
 ) -> Page[schemas.TraceLink]:
     """Current links of the project, both ends resolved (API.md §5); the
     optional filters keep one link type or one link end."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
     links = await service.list_project_links(db, project_id)
     if link_type is not None:
         links = [link for link in links if link.link_type == link_type]
@@ -101,46 +109,43 @@ async def list_project_trace_links(
     return Page(items=window, next_cursor=next_cursor)
 
 
-@router.get("/projects/{project_id}/traceability/matrix")
+@router.get("/projects/{project_id}/traceability/matrix", dependencies=[OwnsProject])
 async def traceability_matrix(
     project_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Matrix:
     """Rows of `derived_from` chains from the top of the derivation down to the interview;
-    the columns come from the workflow definition (API.md)."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
+    the columns come from the workflow definition."""
     return await service.traceability_matrix(db, project_id)
 
 
-@router.get("/projects/{project_id}/traceability/coverage", response_model_exclude_none=True)
+@router.get(
+    "/projects/{project_id}/traceability/coverage",
+    response_model_exclude_none=True,
+    dependencies=[OwnsProject],
+)
 async def traceability_coverage(
     project_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Coverage:
-    """The items that need attention (API.md): requirements with no user story, requirements
+    """The items that need attention: requirements with no user story, requirements
     with no source, and items whose links to a changed target need a check."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
     return await service.traceability_coverage(db, project_id)
 
 
-@router.get("/items/{item_id}/revisions")
+@router.get("/items/{item_id}/revisions", dependencies=[OwnsItemOrDeleted])
 async def item_revisions(
     item_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> Page[schemas.ItemRevision]:
     """Version history of the item, newest first (the TIMELINE view)."""
-    await _owned_item(db, item_id, user, deleted=True)
     revisions = await service.item_revisions(db, item_id)
     return Page(items=revisions, next_cursor=None)
 
 
-@router.get("/items/{item_id}/trace")
+@router.get("/items/{item_id}/trace", dependencies=[OwnsItemOrDeleted])
 async def item_trace(
     item_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     direction: Annotated[str, Query()] = "both",
@@ -148,14 +153,12 @@ async def item_trace(
 ) -> schemas.Trace:
     """The chain of one item: the items found and the links between them, walked `depth`
     links backward (where it came from), forward (what was built from it) or both."""
-    await _owned_item(db, item_id, user, deleted=True)
     return await service.item_trace(db, item_id, direction=direction, depth=depth)
 
 
-@router.get("/artifacts/{artifact_id}/trace")
+@router.get("/artifacts/{artifact_id}/trace", dependencies=[OwnsArtifact])
 async def artifact_trace(
     artifact_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     direction: Annotated[str, Query()] = "both",
@@ -163,14 +166,12 @@ async def artifact_trace(
 ) -> schemas.Trace:
     """The chains of all the items of one artifact, from the interview to the backlog, in one
     answer; without `depth` a chain goes to its end."""
-    await _owned_artifact(db, artifact_id, user)
     return await service.artifact_trace(db, artifact_id, direction=direction, depth=depth)
 
 
-@router.get("/artifacts/{artifact_id}/items")
+@router.get("/artifacts/{artifact_id}/items", dependencies=[OwnsArtifact])
 async def list_artifact_items(
     artifact_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     *,
     kind: Annotated[str | None, Query()] = None,
@@ -182,8 +183,7 @@ async def list_artifact_items(
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 200,
 ) -> Page[schemas.NestedOutlineItem] | Page[schemas.OutlineItem]:
     """The items of one artifact in outline order; `?shape=tree` nests each item under its
-    parent (API.md §5)."""
-    await _owned_artifact(db, artifact_id, user)
+    parent."""
     items, next_cursor = await service.list_artifact_items(
         db,
         artifact_id,
@@ -199,33 +199,32 @@ async def list_artifact_items(
     return Page(items=items, next_cursor=next_cursor)
 
 
-@router.get("/artifacts/{artifact_id}")
+@router.get("/artifacts/{artifact_id}", dependencies=[OwnsArtifact])
 async def get_artifact(
     artifact_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Artifact:
-    """One artifact; `?version=` reads any stored version (§5)."""
-    await _owned_artifact(db, artifact_id, user)
+    """One artifact; `?version=` reads any stored version."""
     return await service.get_artifact(db, artifact_id, version)
 
 
 @router.get("/items/{item_id}")
 async def get_item(
     item_id: UUID,
-    user: me.CurrentUser,
+    item: OwnedItemOrDeleted,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Item:
-    """One item; `?version=` reads any stored version (§5)."""
-    await _owned_item(db, item_id, user, deleted=version is not None)
+    """One item; `?version=` reads any stored version, also of a deleted item."""
+    if version is None and item.deleted_at is not None:
+        raise not_found(messages.ITEM_NOT_FOUND)
     return await service.get_item(db, item_id, version)
 
 
 @router.get("/artifact-kinds")
 async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
-    """The kinds + schemas of the version-1 definition (mock parity)."""
+    """The kinds of artifacts and items of the workflow definition, with their content schemas."""
     return service.artifact_kinds_response(workflow)
 
 
@@ -241,7 +240,7 @@ async def get_content_schema(
 
 
 class PatchItemBody(BaseModel):
-    """PATCH /items/{id}: content fields and/or review_status (§5)."""
+    """PATCH /items/{id}: content fields and/or review_status."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -252,16 +251,16 @@ class PatchItemBody(BaseModel):
 @router.patch("/items/{item_id}")
 async def patch_item(
     item_id: UUID,
+    row: OwnedItem,
     user: me.CurrentUser,
     db: deps.DbSession,
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Item:
-    """Edit an item (§5): `If-Match` with another version answers 409; an item takes changes
+    """Edit an item: `If-Match` with another version answers 409; an item takes changes
     only while a review that allows edits waits for the user (409 invalid_state)."""
     current = await service.get_item(db, item_id)
-    row = await _owned_item(db, item_id, user)
-    await editing.ensure_editable(db, await _artifact_of(db, row, user))
+    await editing.ensure_editable(db, await access.artifact_of(db, row, user))
     wanted = (if_match or "").strip('"')
     if if_match is not None and wanted not in {str(current.version), f'"v{current.version}"'}:
         msg = messages.AT_VERSION.format(what="item", version=current.version)
@@ -288,34 +287,6 @@ async def patch_item(
     return await service.get_item(db, item_id)
 
 
-async def _owned_artifact(db: deps.DbSession, artifact_id: UUID, user: Any) -> ArtifactRow:  # noqa: ANN401 - older than the rule
-    """The artifact of this owner; another user's artifact answers like a missing one."""
-    row = await db.get(ArtifactRow, artifact_id)
-    if row is None or row.deleted_at is not None:
-        raise not_found(messages.ARTIFACT_NOT_FOUND)
-    await get_project_row(db, row.project_id, UUID(str(user.id)))
-    return row
-
-
-async def _owned_item(
-    db: deps.DbSession,
-    item_id: UUID,
-    user: Any,  # noqa: ANN401 - older than the rule
-    *,
-    deleted: bool = False,
-) -> ArtifactItemRow:
-    """The item of this owner; `deleted` reads a soft-deleted item at an old version."""
-    row = await db.get(ArtifactItemRow, item_id)
-    if row is None or (row.deleted_at is not None and not deleted):
-        raise not_found(messages.ITEM_NOT_FOUND)
-    await get_project_row(db, row.project_id, UUID(str(user.id)))
-    return row
-
-
-async def _artifact_of(db: deps.DbSession, item: ArtifactItemRow, user: Any) -> ArtifactRow:  # noqa: ANN401 - older than the rule
-    return await _owned_artifact(db, item.artifact_id, user)
-
-
 def _by(user: Any) -> origins.Origin:  # noqa: ANN401 - older than the rule
     return origins.Origin.of_user(UUID(str(user.id)))
 
@@ -323,13 +294,13 @@ def _by(user: Any) -> origins.Origin:  # noqa: ANN401 - older than the rule
 @router.patch("/artifacts/{artifact_id}")
 async def patch_artifact(
     artifact_id: UUID,
+    artifact: OwnedArtifact,
     body: schemas.ArtifactPatch,
     user: me.CurrentUser,
     db: deps.DbSession,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Artifact:
     """Change the title, summary, content or review status of an artifact."""
-    artifact = await _owned_artifact(db, artifact_id, user)
     await editing.ensure_editable(db, artifact)
     fields = {key: getattr(body, key) for key in body.model_fields_set}
     by = _by(user)
@@ -341,26 +312,24 @@ async def patch_artifact(
     return await service.get_artifact(db, artifact_id)
 
 
-@router.get("/artifacts/{artifact_id}/revisions")
+@router.get("/artifacts/{artifact_id}/revisions", dependencies=[OwnsArtifact])
 async def list_artifact_revisions(
     artifact_id: UUID,
-    user: me.CurrentUser,
     db: deps.DbSession,
 ) -> Page[schemas.ArtifactRevision]:
     """The versions of an artifact, newest first, each with its content."""
-    await _owned_artifact(db, artifact_id, user)
     return Page(items=await service.artifact_revisions(db, artifact_id), next_cursor=None)
 
 
 @router.post("/artifacts/{artifact_id}/restore")
 async def restore_artifact(
     artifact_id: UUID,
+    artifact: OwnedArtifact,
     body: schemas.RestoreBody,
     user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Artifact:
     """Make an old version of the artifact and of its items current again, as new versions."""
-    artifact = await _owned_artifact(db, artifact_id, user)
     await editing.ensure_editable(db, artifact)
     by = _by(user)
     await db.run_sync(
@@ -372,6 +341,7 @@ async def restore_artifact(
 @router.post("/artifacts/{artifact_id}/items", status_code=201)
 async def create_item(
     artifact_id: UUID,
+    artifact: OwnedArtifact,
     body: schemas.CreateItemBody,
     request: Request,
     user: me.CurrentUser,
@@ -380,7 +350,6 @@ async def create_item(
 ) -> schemas.Item:
     """Create an item or a section by hand; the server gives it its key and puts it last under
     its parent."""
-    artifact = await _owned_artifact(db, artifact_id, user)
     await editing.ensure_editable(db, artifact)
     by = _by(user)
     row = await db.run_sync(
@@ -400,12 +369,12 @@ async def create_item(
 @router.post("/artifacts/{artifact_id}/items/reorder", status_code=204)
 async def reorder_items(
     artifact_id: UUID,
+    artifact: OwnedArtifact,
     body: schemas.ReorderBody,
     user: me.CurrentUser,
     db: deps.DbSession,
 ) -> Response:
     """Change the order of the items under one parent."""
-    artifact = await _owned_artifact(db, artifact_id, user)
     await editing.ensure_editable(db, artifact)
     by = _by(user)
     await db.run_sync(
@@ -419,12 +388,12 @@ async def reorder_items(
 @router.delete("/items/{item_id}", status_code=204)
 async def delete_item(
     item_id: UUID,
+    item: OwnedItem,
     user: me.CurrentUser,
     db: deps.DbSession,
 ) -> Response:
     """Soft delete an item: it leaves the lists and its versions stay readable."""
-    item = await _owned_item(db, item_id, user)
-    await editing.ensure_editable(db, await _artifact_of(db, item, user))
+    await editing.ensure_editable(db, await access.artifact_of(db, item, user))
     by = _by(user)
     await db.run_sync(lambda session: editing.delete_item(session, item_id, by))
     return Response(status_code=204)
@@ -433,13 +402,13 @@ async def delete_item(
 @router.post("/items/{item_id}/move")
 async def move_item(
     item_id: UUID,
+    item: OwnedItem,
     body: schemas.MoveBody,
     user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Item:
     """Move an item, with everything inside it, under another parent of the same artifact."""
-    item = await _owned_item(db, item_id, user)
-    await editing.ensure_editable(db, await _artifact_of(db, item, user))
+    await editing.ensure_editable(db, await access.artifact_of(db, item, user))
     by = _by(user)
     await db.run_sync(
         lambda session: editing.move_item(
@@ -456,19 +425,19 @@ async def move_item(
 @router.post("/items/{item_id}/restore")
 async def restore_item(
     item_id: UUID,
+    item: OwnedItemOrDeleted,
     body: schemas.RestoreBody,
     user: me.CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Item:
     """Make an old version of an item current again; it also brings back a deleted item."""
-    item = await _owned_item(db, item_id, user, deleted=True)
-    await editing.ensure_editable(db, await _artifact_of(db, item, user))
+    await editing.ensure_editable(db, await access.artifact_of(db, item, user))
     by = _by(user)
     await db.run_sync(lambda session: editing.restore_item(session, item_id, body.version, by))
     return await service.get_item(db, item_id)
 
 
-@router.post("/projects/{project_id}/trace-links", status_code=201)
+@router.post("/projects/{project_id}/trace-links", status_code=201, dependencies=[OwnsProject])
 async def create_trace_link(
     project_id: UUID,
     body: schemas.CreateLinkBody,
@@ -479,11 +448,10 @@ async def create_trace_link(
 ) -> schemas.TraceLink:
     """Create a link by hand. A link is a statement about its source, so it is made only while
     the document of the source takes changes."""
-    await get_project_row(db, project_id, UUID(str(user.id)))
-    source = await _owned_item(db, body.source_item_id, user)
+    source = await access.owned_item(db, body.source_item_id, user)
     if source.project_id != project_id:
         raise not_found(messages.ITEM_NOT_FOUND)
-    await editing.ensure_editable(db, await _artifact_of(db, source, user))
+    await editing.ensure_editable(db, await access.artifact_of(db, source, user))
     link = await db.run_sync(
         lambda session: editing.create_link(
             session,
@@ -513,6 +481,6 @@ async def delete_trace_link(
     await get_project_row(db, link.project_id, UUID(str(user.id)))
     source = await db.get(ArtifactItemRow, link.source_item_id)
     if source is not None:
-        await editing.ensure_editable(db, await _artifact_of(db, source, user))
+        await editing.ensure_editable(db, await access.artifact_of(db, source, user))
     await db.run_sync(lambda session: editing.delete_link(session, link_id))
     return Response(status_code=204)

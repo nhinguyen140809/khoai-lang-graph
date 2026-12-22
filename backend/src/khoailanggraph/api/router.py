@@ -11,11 +11,13 @@ so the origin check never answers for it first.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features import me, model_catalog, workflow_definition
+from khoailanggraph.features import me, model_catalog, threads, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
@@ -28,13 +30,28 @@ from khoailanggraph.platform.http.deps import OriginCheck
 from khoailanggraph.platform.http.request_state import user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
-v1_router = APIRouter(prefix=V1_PREFIX, dependencies=[OriginCheck])
+if TYPE_CHECKING:
+    from fastapi.routing import APIRoute
+
+
+def operation_id(route: APIRoute) -> str:
+    """The id of an operation in the schema: its tag and the name of its function. It stays the
+    same when the path changes, and a client generated from the schema names its call after it."""
+    return "_".join([*(str(tag) for tag in route.tags[:1]), route.name])
+
+
+v1_router = APIRouter(
+    prefix=V1_PREFIX,
+    dependencies=[OriginCheck],
+    generate_unique_id_function=operation_id,
+)
 v1_router.include_router(me.auth_router)
 
 signed_in_router = APIRouter(dependencies=[me.SignedIn])
 signed_in_router.include_router(me_router)
 signed_in_router.include_router(account_router)
 signed_in_router.include_router(projects_router)
+signed_in_router.include_router(threads.router)
 signed_in_router.include_router(model_catalog.router)
 signed_in_router.include_router(runs_router)
 signed_in_router.include_router(artifacts_router)

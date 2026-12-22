@@ -168,7 +168,7 @@ convention = "google"
 
 # Shapes that a framework sets.
 # A FastAPI endpoint takes each dependency and each part of the request as a parameter.
-"src/khoailanggraph/features/*/router.py" = ["PLR0913", "PLR0917"]
+"src/khoailanggraph/features/*/*router.py" = ["PLR0913", "PLR0917"]
 
 [tool.deptry.per_rule_ignores]
 # Used without an import: uvicorn serves the app, FastAPI needs python-multipart for form
@@ -235,6 +235,8 @@ module = [
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
     "khoailanggraph.features.runs.resume",
+    "khoailanggraph.features.runs.message_router",
+    "khoailanggraph.features.runs.review_router",
     "khoailanggraph.features.runs.router",
     "khoailanggraph.features.runs.schemas",
     "khoailanggraph.features.runs.service",
@@ -389,6 +391,8 @@ ignore_imports = [
     "khoailanggraph.features.*.dependencies -> fastapi",
     "khoailanggraph.features.me.account_router -> fastapi",
     "khoailanggraph.features.me.auth_router -> fastapi",
+    "khoailanggraph.features.runs.message_router -> fastapi",
+    "khoailanggraph.features.runs.review_router -> fastapi",
     "khoailanggraph.features.me.current_user -> fastapi",
     "khoailanggraph.platform.http.** -> fastapi",
     "khoailanggraph.platform.app_state -> fastapi",

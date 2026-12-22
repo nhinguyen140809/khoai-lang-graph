@@ -1,0 +1,164 @@
+"""The routes of the messages of a thread: a message starts the run that answers it."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Annotated, Any
+
+from fastapi import APIRouter, Query, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from khoailanggraph.domain.statuses import (
+    MessageDelivery,
+)
+from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.features.assistant import recorder as assistant_recorder
+from khoailanggraph.features.projects import service as projects_service
+from khoailanggraph.features.projects.schemas import RunDefaults
+from khoailanggraph.features.runs import answering, schemas, service
+from khoailanggraph.features.runs import config as run_config
+from khoailanggraph.features.runs.dependencies import (
+    Policy,
+    RunRequestLimit,
+    run_dispatcher,
+)
+from khoailanggraph.features.runs.models import (
+    RunRow,
+)
+from khoailanggraph.features.threads import MessageRow, OwnedThread, OwnsThread, ThreadRow
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.ids import UUID
+from khoailanggraph.platform.paging import fetch_page
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.features.runs.background import RunDispatcher
+
+router = APIRouter()
+
+
+@router.get("/threads/{thread_id}/messages", dependencies=[OwnsThread])
+async def list_messages(
+    thread_id: UUID,
+    db: deps.DbSession,
+    cursor: Cursor = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+) -> Page[schemas.Message]:
+    """The chat messages of a thread in the order they were sent: what the user wrote and the
+    report of each step of the agents, with the artifacts and the items it refers to."""
+    statement = (
+        select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
+    )
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    return Page(items=[service.message_output(row) for row in rows], next_cursor=next_cursor)
+
+
+class MessageBody(BaseModel):
+    """POST /threads/{id}/messages: the text, and the settings a run started by it uses."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    content: str
+    run_config: RunDefaults | None = None
+    models: dict[str, str] | None = None
+
+
+async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> dict[str, Any]:
+    """The answer for a message that waits in the run of its thread that is unfinished."""
+    message.delivery = MessageDelivery.PENDING
+    await db.flush()
+    return {
+        "message": service.message_output(message).model_dump(mode="json"),
+        "run": service.runs_output(run).model_dump(mode="json"),
+    }
+
+
+async def _start_answer_or_wait(
+    db: AsyncSession, user: me.UserRow, thread: ThreadRow, message: MessageRow
+) -> RunRow | dict[str, Any]:
+    """The run of the assistant that answers the message, or the response of a message that waits.
+
+    The assistant answers one message of a thread at a time. A message that comes while it answers
+    another waits for that run, and the job of that run answers it when it ends. This request
+    has the turn of the thread since it numbered the message, and a run of the assistant ends in its
+    own turn: it ends after the wait is committed, and sees the message.
+    """
+    try:
+        return await assistant_recorder.start_answer(db, user, thread, message)
+    except service.RunConflictError as conflict:
+        message.run_id = conflict.existing.id
+        return await _wait_for_run(db, message, conflict.existing)
+
+
+async def _send(
+    dispatcher: RunDispatcher,
+    db: AsyncSession,
+    policy: run_config.RunPolicy,
+    thread: ThreadRow,
+    body: MessageBody,
+) -> dict[str, Any]:
+    """Store a message of the user and hand it to what answers it.
+
+    The assistant decides first whether the message belongs to the workflow or to the application.
+    A message about the application is answered and stored, with no run; every other message starts
+    a run, or waits as pending in the run that is unfinished, exactly as before.
+    """
+    choices = run_config.RunChoices(run_config=body.run_config, models=body.models)
+    await policy.check_message(body.content, choices)
+    user, user_id = policy.user, UUID(str(policy.user.id))
+    # The thread may name any id; only the project of the caller is read, and a thread of another
+    # user answers as missing.
+    await projects_service.own_project_row(db, thread.project_id, user)
+
+    # The message is stored and the assistant answers it as a job of the server: the request ends
+    # here, and the run that answers is the run that the response names.
+    message = await service.append_message(
+        db, thread=thread, content=body.content, delivery=MessageDelivery.DELIVERED
+    )
+    run = await _start_answer_or_wait(db, user, thread, message)
+    if isinstance(run, dict):
+        return run
+    await dispatcher.commit_and_answer(
+        db,
+        answering.Answer(
+            user_id=user_id,
+            message_id=message.id,
+            run_id=run.id,
+            choices=choices,
+        ),
+    )
+    # What the job wrote, when it was waited for: a message that went to the work of the project
+    # names the run of the work, and the run of the assistant is gone.
+    await db.refresh(message)
+    run = await db.get(RunRow, message.run_id or run.id, populate_existing=True) or run
+    return {
+        "message": service.message_output(message).model_dump(mode="json"),
+        "run": service.runs_output(run).model_dump(mode="json"),
+    }
+
+
+@router.post(
+    "/threads/{thread_id}/messages",
+    status_code=201,
+    response_model=schemas.SendMessageResponse,
+    dependencies=[RunRequestLimit],
+)
+async def send_message(
+    thread: OwnedThread,
+    policy: Policy,
+    db: deps.DbSession,
+    idempotent: Idempotent,
+    request: Request,
+    body: MessageBody,
+) -> Any:  # noqa: ANN401 - older than the rule
+    """201 {message, run}: the run of the assistant that answers the message while it works, which
+    the stream follows. A message about the work then starts a run, or waits as `pending` in the
+    run that is unfinished, as the job of the assistant decides."""
+    replayed = await idempotent.replay()
+    if replayed is not None:
+        return replayed
+    result = await _send(run_dispatcher(request.app), db, policy, thread, body)
+    return await idempotent.remember(201, result)

@@ -15,7 +15,7 @@ from khoailanggraph.features.workflow_definition import messages
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import not_found
 
-router = APIRouter()
+router = APIRouter(tags=["workflow"])
 
 
 @router.get("/workflow/definition")

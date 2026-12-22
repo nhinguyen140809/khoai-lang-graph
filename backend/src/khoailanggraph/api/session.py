@@ -34,6 +34,6 @@ async def session_middleware(
             )
             if resolved is not None:
                 user, live = resolved
-                set_signed_in(request, user, live.id)
+                set_signed_in(request, user, live.id, live.user_id)
                 await session.commit()
     return await call_next(request)

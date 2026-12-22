@@ -11,24 +11,41 @@ import re
 from typing import TYPE_CHECKING
 
 import pytest
+from fastapi import APIRouter
 from fastapi.routing import APIRoute
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.router import v1_router
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features import me
+from khoailanggraph.features.artifacts.dependencies import (
+    owned_artifact,
+    owned_item,
+    owned_item_or_deleted,
+)
+from khoailanggraph.features.documents.dependencies import owned_document
+from khoailanggraph.features.exports.dependencies import owned_export
+from khoailanggraph.features.projects.dependencies import owned_project
+from khoailanggraph.features.runs.dependencies import owned_run
+from khoailanggraph.features.threads.dependencies import owned_thread
+from khoailanggraph.shared.types.media_types import MediaType
 from support.app import open_app
 from support.settings import make_settings
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
     from pathlib import Path
 
     from fastapi import FastAPI
+    from fastapi.dependencies.models import Dependant
+    from starlette.routing import BaseRoute
 
 ORIGIN = {"Origin": "http://localhost:3000"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 ANY_ID = "00000000-0000-0000-0000-000000000000"
+PROBLEM_SCHEMA = "#/components/schemas/Problem"
 PATH_PARAMETER = re.compile(r"\{[^}]+\}")
+PATH_PARAMETER_NAME = re.compile(r"\{(\w+)(?::[^}]*)?\}")
 
 
 @pytest.fixture
@@ -98,3 +115,151 @@ async def test_an_unknown_path_answers_by_the_session_whatever_its_origin(app: F
         answer = await client.post(f"{V1_PREFIX}/no-such-path")
 
     assert answer.status_code == 401
+
+
+# Each id of the path that names a resource of a user, and the dependencies that find it for its
+# owner only. An id of a part of a resource (`step_id`, `session_id`) is checked by its route.
+OWNED_BY_ID: dict[str, set[Callable[..., Awaitable[object]]]] = {
+    "project_id": {owned_project},
+    "thread_id": {owned_thread},
+    "run_id": {owned_run},
+    "artifact_id": {owned_artifact},
+    "item_id": {owned_item, owned_item_or_deleted},
+    "document_id": {owned_document},
+    "export_id": {owned_export},
+}
+CHECKED_BY_THE_ROUTE = {"step_id", "session_id", "link_id"}
+
+
+def _routes(routes: Iterable[BaseRoute]) -> Iterator[APIRoute]:
+    for route in routes:
+        if isinstance(route, APIRoute):
+            yield route
+        elif isinstance(original := getattr(route, "original_router", None), APIRouter):
+            yield from _routes(original.routes)
+
+
+def _calls(dependant: Dependant) -> set[object]:
+    found: set[object] = {dependant.call}
+    for dependency in dependant.dependencies:
+        found |= _calls(dependency)
+    return found
+
+
+def test_every_id_of_a_resource_in_a_path_is_found_for_its_owner_only() -> None:
+    missing = []
+    for route in _routes(v1_router.routes):
+        calls = _calls(route.dependant)
+        for name in PATH_PARAMETER_NAME.findall(route.path):
+            if not name.endswith("_id") or name in CHECKED_BY_THE_ROUTE:
+                continue
+            if not OWNED_BY_ID.get(name, set()) & calls:
+                missing.append(f"{sorted(route.methods or ())} {route.path}: {name}")
+
+    assert missing == []
+
+
+def test_every_operation_of_the_version_router_is_grouped_under_one_tag(app: FastAPI) -> None:
+    paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
+    untagged = []
+    for path, operations in paths.items():
+        for method, operation in operations.items():
+            tags = operation.get("tags")
+            if path.startswith(V1_PREFIX) and not (isinstance(tags, list) and len(tags) == 1):
+                untagged.append(f"{method.upper()} {path}")
+
+    assert untagged == []
+
+
+def test_every_operation_of_the_version_router_has_an_id_of_its_own(app: FastAPI) -> None:
+    paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
+    ids = [
+        str(operation["operationId"])
+        for path, operations in paths.items()
+        if path.startswith(V1_PREFIX)
+        for operation in operations.values()
+    ]
+
+    assert sorted(ids) == sorted(set(ids))
+
+
+# The answers whose body has no fixed shape: a stream of events, a file, and documents that are
+# themselves schemas of the workflow.
+FREE_FORM_ANSWERS = {
+    "runs_stream_run_events",
+    "exports_download_export",
+    "artifacts_get_content_schema",
+    "workflow_get_workflow_definition",
+}
+
+
+def _schema_in(answer: dict[str, object], media_type: str) -> object:
+    content = answer.get("content")
+    body = content.get(media_type) if isinstance(content, dict) else None
+    return body.get("schema") if isinstance(body, dict) else None
+
+
+def _answers(app: FastAPI, method: str, path: str) -> dict[str, dict[str, object]]:
+    paths: dict[str, dict[str, dict[str, dict[str, dict[str, object]]]]] = app.openapi()["paths"]
+    return paths[path][method.lower()]["responses"]
+
+
+def test_every_answer_with_a_body_states_its_schema_and_every_error_is_a_problem(
+    app: FastAPI,
+) -> None:
+    paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
+    unstated, other_errors = [], []
+    for method, path in _v1_operations(app):
+        name = str(paths[path][method.lower()]["operationId"])
+        for status, answer in _answers(app, method, path).items():
+            if status == "204":
+                continue
+            if status.startswith("2"):
+                if not _schema_in(answer, "application/json") and name not in FREE_FORM_ANSWERS:
+                    unstated.append(f"{name} {status}")
+            elif _schema_in(answer, MediaType.PROBLEM_JSON) != {"$ref": PROBLEM_SCHEMA}:
+                other_errors.append(f"{name} {status}")
+
+    assert (unstated, other_errors) == ([], [])
+
+
+def _errors(app: FastAPI, method: str, path: str) -> set[str]:
+    return {status for status in _answers(app, method, path) if status.startswith("4")}
+
+
+def test_the_errors_of_each_operation_follow_the_guards_of_its_routers(app: FastAPI) -> None:
+    open_paths = _open_paths()
+    wrong = []
+    for method, path in _v1_operations(app):
+        errors = _errors(app, method, path)
+        signed_in = path not in open_paths
+        changing = method not in SAFE_METHODS
+        if ("401" in errors) != signed_in or ("403" in errors) != changing:
+            wrong.append(f"{method} {path}: {sorted(errors)}")
+
+    assert wrong == []
+
+
+def test_an_operation_that_finds_a_resource_for_its_owner_lists_not_found(app: FastAPI) -> None:
+    owned = set().union(*OWNED_BY_ID.values())
+    missing = [
+        f"{method} {route.path}"
+        for route in _routes(v1_router.routes)
+        if owned & _calls(route.dependant)
+        for method in route.methods or ()
+        if "404" not in _errors(app, method, V1_PREFIX + route.path)
+    ]
+
+    assert missing == []
+
+
+def test_an_operation_lists_only_the_errors_it_can_answer_with(app: FastAPI) -> None:
+    assert _errors(app, "GET", f"{V1_PREFIX}/me") == {"401"}
+    assert _errors(app, "GET", f"{V1_PREFIX}/projects/{{project_id}}") == {"401", "404", "422"}
+    assert _errors(app, "POST", f"{V1_PREFIX}/runs/{{run_id}}/resume") == {
+        "401",
+        "403",
+        "404",
+        "422",
+        "429",
+    }

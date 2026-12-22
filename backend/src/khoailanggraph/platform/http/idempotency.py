@@ -11,22 +11,26 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
+from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 
 from khoailanggraph.platform.app_state import settings_of
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.platform.http.request_state import user_id_of
 from khoailanggraph.platform.idempotency import IdempotencyKeyRow
 from khoailanggraph.platform.json_bytes import json_bytes
-from khoailanggraph.shared.types.errors import idempotency_conflict
+from khoailanggraph.shared.types.errors import ErrorCode, idempotency_conflict, unauthenticated
 
 if TYPE_CHECKING:
     import uuid
     from datetime import timedelta
 
-    from fastapi import Request
     from sqlalchemy.ext.asyncio import AsyncSession
+
 
 OTHER_REQUEST = "The key was used for another request."
 OTHER_BODY = "The key was used with another body."
@@ -84,7 +88,7 @@ async def store_response(
     user_id: uuid.UUID,
     request: KeyedRequest,
     status: int,
-    body: Any,  # noqa: ANN401 - older than the rule
+    body: object,
 ) -> None:
     """Remember the response of a request that carried a key."""
     if not request.key:
@@ -102,22 +106,36 @@ async def store_response(
     await session.flush()
 
 
-async def replay(
-    request: Request, session: AsyncSession, user_id: uuid.UUID
-) -> JSONResponse | None:
-    """The stored response when the request repeats one that carried the same key."""
-    stored = await find_response(session, user_id, await keyed(request))
-    return None if stored is None else JSONResponse(status_code=stored[0], content=stored[1])
+@dataclass(frozen=True)
+class IdempotentRequest:
+    """A request that starts work, for the signed-in user, with the key it may carry."""
+
+    keyed: KeyedRequest
+    session: AsyncSession
+    user_id: uuid.UUID
+
+    async def replay(self) -> JSONResponse | None:
+        """The stored response when the request repeats one that carried the same key."""
+        stored = await find_response(self.session, self.user_id, self.keyed)
+        return None if stored is None else JSONResponse(status_code=stored[0], content=stored[1])
+
+    async def remember(
+        self, status: int, body: object, headers: dict[str, str] | None = None
+    ) -> JSONResponse:
+        """Store the response when the request carries a key, and send it."""
+        await store_response(self.session, self.user_id, self.keyed, status, body)
+        return JSONResponse(status_code=status, content=body, headers=headers)
 
 
-async def remember(  # noqa: PLR0913, PLR0917
-    request: Request,
-    session: AsyncSession,
-    user_id: uuid.UUID,
-    status: int,
-    body: Any,  # noqa: ANN401 - older than the rule
-    headers: dict[str, str] | None = None,
-) -> JSONResponse:
-    """Store the response of a request that carries a key and send it."""
-    await store_response(session, user_id, await keyed(request), status, body)
-    return JSONResponse(status_code=status, content=body, headers=headers)
+@raises(ErrorCode.IDEMPOTENCY_CONFLICT)
+async def idempotent_request(request: Request, db: deps.DbSession) -> IdempotentRequest:
+    """The request of the signed-in user as its key is checked."""
+    user_id = user_id_of(request)
+    if user_id is None:
+        raise unauthenticated()
+    return IdempotentRequest(await keyed(request), db, user_id)
+
+
+# A route whose request can be repeated safely takes `Idempotent`: it answers a repeat with
+# `replay()` and keeps its answer with `remember()`, in the transaction of its work.
+Idempotent = Annotated[IdempotentRequest, Depends(idempotent_request)]
