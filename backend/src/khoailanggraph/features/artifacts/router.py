@@ -1,8 +1,7 @@
-"""Artifact routes: items search, kinds, definition, models (§5, mock parity)."""
+"""Artifact routes: the items, the artifacts, their trace links and the kinds of content."""
 
 from __future__ import annotations
 
-import json as jsonlib
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
@@ -10,9 +9,7 @@ from fastapi import APIRouter, Depends, Header, Query, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as workflow
-from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.artifacts import change_store, editing, messages, schemas, service
@@ -243,52 +240,6 @@ async def get_content_schema(
     stored with an older version. It never changes, so it can be cached for ever."""
     schema = service.content_schema_at(workflow, kind, schema_version)
     return JSONResponse(content=schema, headers={"Cache-Control": deps.KEPT_FOREVER})
-
-
-@router.get("/workflow/definition")
-async def get_workflow_definition(
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
-    cache: deps.PublishedFileCache,
-    version: Annotated[int | None, Query()] = None,
-    name: Annotated[str | None, Query()] = None,
-) -> Any:  # noqa: ANN401 - older than the rule
-    """The definition JSON of a workflow (the requirements workflow without `?name=`); a
-    client may keep the one that ?version= pins (§5).
-
-    API.md: a past run is shown with the definition it ran with — the
-    pinned version serves that definition's own file, 404 when the workflow or the version
-    was never published.
-    """
-    chosen = workflows.workflow_named(name or workflow.WORKFLOW_NAME)
-    if chosen is None:
-        raise not_found(messages.WORKFLOW_NOT_FOUND)
-    raw = chosen.definition_bytes_for(version)
-    if raw is None:
-        raise not_found(messages.WORKFLOW_VERSION_NOT_FOUND)
-    headers = {"Cache-Control": cache} if version is not None else {}
-    return JSONResponse(content=jsonlib.loads(raw.decode("utf-8")), headers=headers)
-
-
-@router.get("/workflow/acts")
-async def get_act_catalog(user: me.CurrentUser) -> Any:  # noqa: ANN401, ARG001 - older than the rule
-    """The acts a client may show around the face of an agent while it works.
-
-    A stage and a tool name acts by key in their `acts`, so the catalog belongs to the same
-    contract as the definition and is served with it, instead of shipping a copy that drifts.
-    """
-    catalog = catalogs.act_catalog()
-    return {
-        "acts": list(catalog.values()),
-        "keys_by_stage": {
-            str(stage["key"]): list(stage.get("acts", []))
-            for stage in workflow.DEFINITION["stages"]
-            if stage.get("acts")
-        },
-        "keys_by_tool": {
-            str(tool["key"]): list(tool.get("acts", []))
-            for tool in workflow.DEFINITION.get("tools", [])
-        },
-    }
 
 
 class PatchItemBody(BaseModel):

@@ -9,7 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
-from khoailanggraph.features import model_catalog
+from khoailanggraph.features import model_catalog, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
@@ -28,6 +28,7 @@ api_router.include_router(projects_router)
 api_router.include_router(model_catalog.router)
 api_router.include_router(runs_router)
 api_router.include_router(artifacts_router)
+api_router.include_router(workflow_definition.router)
 api_router.include_router(documents_router)
 api_router.include_router(exports_router)
 
