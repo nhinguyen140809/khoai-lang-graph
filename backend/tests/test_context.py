@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from khoailanggraph.shared.agents.context import (
@@ -17,7 +19,9 @@ from khoailanggraph.shared.agents.context import (
     Stability,
 )
 from khoailanggraph.shared.agents.tokens import TokenEstimator
+from khoailanggraph.shared.observability.tracing import OpenSpan, span
 from khoailanggraph.shared.types.errors import ErrorCode
+from support.traces import kept_spans, named
 
 # One character is one token, so that a budget can be read off the text.
 ONE_TO_ONE = TokenEstimator(1)
@@ -163,3 +167,23 @@ def test_a_template_that_keeps_what_changes_less_first_is_accepted(template: str
 def test_a_template_that_places_a_changing_section_first_is_refused() -> None:
     with pytest.raises(ValueError, match="places 'turn' \\(TURN\\) before 'fixed'"):
         _built().check_order("{{ turn }} then {{ fixed }}")
+
+
+def test_the_open_span_records_what_each_section_became() -> None:
+    sections = [_section("aaaa", "bbbb", "cccc", budget=12), _section("f", name="fixed")]
+
+    with kept_spans() as spans:
+        with span("step", {}, span_type=OpenSpan):
+            ContextBuilder(ONE_TO_ONE).build(sections, "reader")
+        event = named(spans, "step")[0].events[0]
+
+    attributes = dict(event.attributes or {})
+    assert event.name == "context"
+    assert attributes["khoai.context.name"] == "reader"
+    assert attributes["khoai.context.truncated"] is True
+    records = json.loads(str(attributes["khoai.context.sections"]))
+    assert [(record["name"], record["left_out"]) for record in records] == [
+        ("notes", 1),
+        ("fixed", 0),
+    ]
+    assert records[0]["source_keys"] == ["K2", "K3"]

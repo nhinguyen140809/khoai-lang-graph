@@ -13,12 +13,11 @@ from typing import TYPE_CHECKING, Any
 
 import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.state import make_initial_state
 from support import snapshots
 from support.api_helpers import seeded_run
-from support.fake_data import DEMO_INTENT, DemoData
 from support.fake_llm import FakeChatModel
-from support.run_context import SCRIPTED_MODELS, fake_run_context
+from support.run_context import fake_run_context
+from support.whole_run import AsksNothing, whole_run_state
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -27,36 +26,9 @@ if TYPE_CHECKING:
     from httpx import AsyncClient
     from langchain_core.messages import BaseMessage
 
-    from khoailanggraph.agents.requirements_engineering.state import REState
 
 FOLDER = Path(__file__).parent / "model_requests"
-# Where an agent may ask the user before it writes.
-ASKS = ["checkpoint_plan", "ask_personas", "ask_spec"]
 ASSISTANT = "AssistantStep"
-
-
-class _AsksNothing(DemoData):
-    """Every agent that may ask is asked for its questions and has none, so that no step waits."""
-
-    PersonaQuestionsOutput = staticmethod(DemoData.PlannerQuestionsOutput)
-
-
-def _state() -> REState:
-    config = {
-        "models": SCRIPTED_MODELS,
-        "review_checkpoints": ASKS,
-        "output_language": "en",
-        "max_steps": 200,
-        "max_cost_usd": None,
-        "parameters": {
-            "target_sources_num": 3,
-            "target_personas_num": 3,
-            "max_personas": 3,
-            "max_turns": 6,
-            "max_iterations": 2,
-        },
-    }
-    return make_initial_state("project-1", DEMO_INTENT, config, first_run=True)
 
 
 def _text_of(messages: Sequence[BaseMessage], schema: dict[str, Any]) -> str:
@@ -96,10 +68,10 @@ def _check(folder: Path, requests: dict[str, str], request: pytest.FixtureReques
 def test_what_the_workflow_sends_to_the_model_changes_only_on_purpose(
     monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
 ) -> None:
-    monkeypatch.setattr(llm_factory, "make_demo_data", lambda _name: _AsksNothing())
+    monkeypatch.setattr(llm_factory, "make_demo_data", lambda _name: AsksNothing())
     requests = _record(monkeypatch)
 
-    final = build_re_graph().invoke(_state(), context=fake_run_context())
+    final = build_re_graph().invoke(whole_run_state(), context=fake_run_context())
 
     assert final["status"] == "succeeded", final.get("error")
     _check(FOLDER / "requirements_engineering", requests, request)
