@@ -1,0 +1,131 @@
+"""A node in its step: what it is handed, and the result that it hands back to the run."""
+
+from __future__ import annotations
+
+import inspect
+from dataclasses import replace
+from typing import TYPE_CHECKING
+
+from khoailanggraph.agents.requirements_engineering import nodes
+from khoailanggraph.agents.requirements_engineering.kinds import RESEARCH_CORPUS, VALIDATION_REPORT
+from khoailanggraph.agents.requirements_engineering.step import (
+    ReadingStep,
+    StepContext,
+    safe_node,
+    safe_reading_node,
+)
+from khoailanggraph.domain.changes import ArtifactCreated
+from khoailanggraph.domain.statuses import StepStatus
+from support.in_memory_sinks import InMemoryStepResults
+from support.run_context import fake_run_context
+from support.scripted_run import run_state
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from khoailanggraph.agents.requirements_engineering.run_context import RunContext
+    from khoailanggraph.agents.requirements_engineering.state import REState
+    from khoailanggraph.agents.requirements_engineering.step import Note
+
+NOTE = {"kind": "finding", "text": "The plan has two topics."}
+
+
+def test_a_node_that_only_reads_is_given_no_way_to_write() -> None:
+    given: list[ReadingStep] = []
+
+    @safe_reading_node("intent_router")
+    def reads(state: REState, context: RunContext, step: ReadingStep) -> dict[str, object]:
+        given.append(step)
+        return {}
+
+    reads(run_state(), fake_run_context())
+
+    (step,) = given
+    assert not isinstance(step, StepContext)
+    assert not hasattr(step, "changes")
+
+
+def test_the_nodes_that_write_no_document_are_given_a_step_that_only_reads() -> None:
+    for node in (nodes.intent_router_node, nodes.rework_elicitation_node):
+        step = inspect.signature(inspect.unwrap(node)).parameters["step"]
+        assert step.annotation is ReadingStep, node.__name__
+
+
+def test_a_step_hands_back_what_it_wrote_and_said_and_sends_its_notes_at_once() -> None:
+    steps = InMemoryStepResults()
+    sent: list[Sequence[Note]] = []
+
+    @safe_node("corpus_builder")
+    def writes(state: REState, context: RunContext, step: StepContext) -> dict[str, object]:
+        step.add_notes([NOTE])
+        assert sent == [[NOTE]], "a note is sent before the step ends"
+        step.changes.create_artifact(
+            str(state["project_id"]),
+            RESEARCH_CORPUS,
+            title="Research corpus",
+            content={"selection_rationale": "The two guides of the library."},
+        )
+        step.add_report("I gathered the documents.")
+        return {"current_stage": "planning"}
+
+    update = writes(run_state(), replace(fake_run_context(steps), note_stream=sent.append))
+
+    (result,) = steps.results
+    assert result.status == StepStatus.SUCCEEDED, update
+    assert result.state_update == update == {"current_stage": "planning"}
+    assert [type(change) for change in result.changes.changes] == [ArtifactCreated]
+    assert result.reports == ("I gathered the documents.",)
+    assert result.notes == (NOTE,)
+
+
+def test_a_step_that_fails_hands_back_a_failure_and_its_update_drains_the_run() -> None:
+    steps = InMemoryStepResults()
+
+    @safe_node("planner")
+    def breaks(state: REState, context: RunContext, step: StepContext) -> dict[str, object]:
+        step.add_report("I am about to fail.")
+        msg = "no model answered"
+        raise RuntimeError(msg)
+
+    update = breaks(run_state(), fake_run_context(steps))
+
+    (result,) = steps.results
+    assert result.status == StepStatus.FAILED
+    assert update["status"] == "failed"
+    assert result.state_update == update
+    assert result.reports == ("I am about to fail.",), "the run drops it with the changes"
+
+
+def test_a_step_that_writes_a_kind_its_role_does_not_declare_fails() -> None:
+    steps = InMemoryStepResults()
+
+    @safe_node("planner")
+    def strays(state: REState, context: RunContext, step: StepContext) -> dict[str, object]:
+        step.changes.create_artifact(
+            str(state["project_id"]),
+            RESEARCH_CORPUS,
+            title="Research corpus",
+            content={"selection_rationale": "The planner gathers no documents."},
+        )
+        return {}
+
+    update = strays(run_state(), fake_run_context(steps))
+
+    (result,) = steps.results
+    assert result.status == StepStatus.FAILED
+    assert "planner writes research_corpus" in str(update["error"])
+    assert result.changes.changes == (), "the change was not made"
+
+
+def test_a_step_that_reads_a_kind_its_role_does_not_declare_fails() -> None:
+    steps = InMemoryStepResults()
+
+    @safe_reading_node("intent_router")
+    def peeks(state: REState, context: RunContext, step: ReadingStep) -> dict[str, object]:
+        step.entries.read_artifact(str(state["project_id"]), VALIDATION_REPORT)
+        return {}
+
+    update = peeks(run_state(), fake_run_context(steps))
+
+    assert steps.results[0].status == StepStatus.FAILED
+    assert "intent_router reads validation_report" in str(update["error"])
