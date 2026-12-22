@@ -1,4 +1,4 @@
-"""Runs routes of docs/API.md §5 §6 with the compat shim for today's chat."""
+"""The routes of the messages of a thread and of its runs."""
 
 from __future__ import annotations
 
@@ -189,29 +189,6 @@ async def send_message(
         return replayed
     result = await _send(run_dispatcher(request.app), db, policy, thread, body)
     return await idempotent.remember(201, result)
-
-
-class CreateRunShim(BaseModel):
-    """The chat's current wire: {input} -> {run_id}."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    input: str
-
-
-@router.post("/threads/{thread_id}/runs", dependencies=[RunRequestLimit])
-async def create_run_shim(
-    thread: OwnedThread,
-    policy: Policy,
-    db: deps.DbSession,
-    request: Request,
-    body: CreateRunShim,
-) -> dict[str, str]:
-    """Compat shim: {input} -> {run_id}, the wire the chat reads today."""
-    result = await _send(
-        run_dispatcher(request.app), db, policy, thread, MessageBody(content=body.input)
-    )
-    return {"run_id": str(result["run"]["id"])}
 
 
 @router.get("/threads/{thread_id}/runs", dependencies=[OwnsThread])

@@ -428,7 +428,6 @@ Response `201`:
 | Method and path | Purpose | Phase |
 |---|---|---|
 | `GET /threads/{thread_id}/runs` | Runs of a thread; ordered by `created_at` descending. `?workflow=` lists only the runs of the workflow it names, such as `requirements_engineering` for the work of the project and `assistance` for the runs that answered one message | MVP |
-| `POST /threads/{thread_id}/runs` | **Compatibility shim**, not part of this contract: body `{ "input": "..." }`, answer `{ "run_id": "..." }`. It starts a run from the text exactly as `POST /threads/{thread_id}/messages` does, for a client that still speaks the older wire. New clients use the messages endpoint | — |
 | `GET /runs/{run_id}` | Number in the thread, status, stage, iteration, step count, usage, error, `workflow_name`, `workflow_version`, `last_event_id`. The status transitions are listed in [Runtime: lifecycle](architecture/runtime.md#3-lifecycle) | MVP |
 | `GET /runs/{run_id}/steps` | Run steps; ordered by `sequence`. A step also carries its `notes` ([StepNote](DATA_SHAPE.md#stepnote-mvp)) and its `journal` ([StepJournal](DATA_SHAPE.md#stepjournal-mvp)) | MVP |
 | `GET /runs/{run_id}/state` | The current workflow state of the run, see [workflow state](#workflow-state) | MVP |

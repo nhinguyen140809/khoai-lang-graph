@@ -127,19 +127,6 @@ async def test_runs_read_endpoints_serve_the_walk(
     assert missing.json()["detail"] == "The run does not exist."
 
 
-async def test_shim_match_runs_wire(client: AsyncClient) -> None:
-    """The compat shim: {input} -> {run_id}, the shape today's chat reads."""
-    _project_id, thread_id = await _setup(client)
-    response = await client.post(f"/threads/{thread_id}/runs", json={"input": TASK})
-
-    assert response.status_code == 200
-    assert set(response.json()) == {"run_id"}  # contract of mocks/runs.handlers.ts
-    run_id = response.json()["run_id"]
-
-    run = await client.get(f"/runs/{run_id}")
-    assert run.json()["status"] == "succeeded"
-
-
 async def test_message_validation_problem(client: AsyncClient) -> None:
     _project_id, thread_id = await _setup(client)
     response = await client.post(f"/threads/{thread_id}/messages", json={"content": "   "})
