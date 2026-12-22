@@ -62,7 +62,7 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.features.runs.project_refs import project_refs
+from khoailanggraph.features.runs.project_refs import heard_persona, project_refs
 from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
 from khoailanggraph.features.runs.step_results import forget_results, save_results
 from khoailanggraph.features.runs.tool_calls import call_tool
@@ -669,11 +669,9 @@ class RunWalker:
     def _begin_step(self, node: str) -> None:
         spec = workflow_definition.nodes().get(node, {})
         state = self.state
-        subject: dict[str, Any] | None = None
+        subject = None
         if state is not None and node in {"interviewer", "persona_agent"}:
-            personas = state.get("personas", [])
-            index = int(state.get("active_persona_index", 0))
-            subject = cast("dict[str, Any]", personas[index]) if index < len(personas) else None
+            subject = heard_persona(state, self.changes.entries)
         step = RunStepRow(
             id=new_id(),
             run_id=self.run.id,

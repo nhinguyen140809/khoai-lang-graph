@@ -318,13 +318,9 @@ Rules:
   "workflow_version": 2,
   "values": {
     "current_stage": "interviewing",
-    "active_persona_index": 1,
+    "heard_personas": ["PER-001"],
     "interview_turn": 3,
     "iteration_count": 0,
-    "personas": [
-      { "item_id": "8c20...", "kind": "persona", "key": "PER-001", "version": 1 },
-      { "item_id": "8c21...", "kind": "persona", "key": "PER-002", "version": 2 }
-    ],
     "interview_transcripts": [
       { "artifact_id": "b1f0...", "kind": "interview_transcript", "title": "Interview with the student", "version": 7 },
       { "artifact_id": "b1f1...", "kind": "interview_transcript", "title": "Interview with the mentor", "version": 2 }
@@ -334,7 +330,7 @@ Rules:
 ```
 
 - `values` follows the `state_schema` of the run's definition version, so the web app shows it as a generic tree, whatever fields an experiment adds.
-- The state holds references, not copies: an artifact or an item appears as a reference with the version the step used, as in [Data shape: workflow state to entities](DATA_SHAPE.md#workflow-state-to-entities). Its content is read with `GET /artifacts/{artifact_id}?version=` or `GET /items/{item_id}?version=`, which answer also for an artifact or item deleted since.
+- The state holds references, not copies: an artifact appears as a reference with the version the step used, as in [Data shape: workflow state to entities](DATA_SHAPE.md#workflow-state-to-entities). Its content is read with `GET /artifacts/{artifact_id}?version=`, which answers also for an artifact deleted since. The state lists no items: a step reads them from the project when it runs.
 - Provider keys and other secrets never appear in the state.
 - Only members of the project can read the state of its runs.
 

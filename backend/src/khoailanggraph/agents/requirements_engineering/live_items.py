@@ -12,7 +12,7 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-    from khoailanggraph.domain.entries import ItemKind
+    from khoailanggraph.domain.entries import ArtifactKind, ItemKind
 
 SUPERSEDED = "superseded"
 
@@ -39,3 +39,11 @@ def live_items(entries: EntryReader, record: ArtifactRecord | None) -> list[Item
 def of_kind(items: Iterable[ItemRecord], kind: ItemKind) -> list[ItemRecord]:
     """The items of one kind."""
     return [item for item in items if item["kind"] == kind]
+
+
+def project_items(
+    entries: EntryReader, project_id: str, artifact: ArtifactKind, kind: ItemKind
+) -> list[ItemRecord]:
+    """The items of one kind that the artifact of the project holds now, in outline order: what a
+    step reads in place of a list kept from an earlier step, which an edit since has made old."""
+    return of_kind(live_items(entries, entries.read_artifact(project_id, artifact)), kind)

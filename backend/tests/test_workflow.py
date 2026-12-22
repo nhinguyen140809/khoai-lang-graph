@@ -38,6 +38,7 @@ from khoailanggraph.agents.requirements_engineering.corpus_sources import with_e
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.kinds import (
+    ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
     EVIDENCED_BY,
     PERSONA_CATALOG,
@@ -866,26 +867,19 @@ class _UnclearMessageData(DemoData):
     )
 
 
-def _router_context(message: str) -> RunContext:
+def _router_context(message: str, project: InMemoryStepResults | None = None) -> RunContext:
+    """A message to `project`, by default one that holds every document, so that any step can read
+    what it needs."""
     return replace(
-        fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()),
+        fake_run_context(project or finished_run(), InMemoryDirectiveSink()),
         pending_messages=[{"id": "m1", "content": message}],
     )
 
 
 def _router_state(*, asks_on: bool) -> REState:
-    """A project that holds every document, so that any step can read what it needs."""
     state = run_state()
     state["first_run"] = False
     state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
-    ref = [{"item_id": "i1", "key": "K-1", "version": 1}]
-    for name in (
-        "personas",
-        "interview_transcripts",
-        "analyzed_requirements",
-        "requirement_specification",
-    ):
-        state[name] = ref  # type: ignore[typeddict-item]
     return state
 
 
@@ -917,7 +911,7 @@ def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() 
     }
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        context = fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
+        context = fake_run_context(finished_run(), InMemoryDirectiveSink())
         update: dict[str, Any] = nodes.intent_router_node(state, context)
 
     assert update["routed_target"] == "requirement_engineer"
@@ -929,7 +923,7 @@ def test_the_directive_of_the_first_message_is_not_a_rework_instruction() -> Non
     state = run_state()
     state["first_run"] = True
 
-    update = nodes.intent_router_node(state, _router_context(DEMO_INTENT))
+    update = nodes.intent_router_node(state, _router_context(DEMO_INTENT, InMemoryStepResults()))
 
     assert update["routed_target"] == "planner"
     assert "rework_directives" not in update, "the steps after the plan would read it as rework"
@@ -987,11 +981,11 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     planner, and the router needs no rule about first messages."""
 
     def routed(
-        state: REState, *, asks_on: bool = True
+        state: REState, *, asks_on: bool = True, steps: InMemoryStepResults | None = None
     ) -> tuple[dict[str, Any], InMemoryDirectiveSink]:
         state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
         directives = InMemoryDirectiveSink()
-        context = fake_run_context(InMemoryStepResults(), directives)
+        context = fake_run_context(steps or InMemoryStepResults(), directives)
         with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
             update = nodes.intent_router_node(state, context)
         return update, directives
@@ -1004,10 +998,11 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     assert routing.route_start(run_state()) == "intent_router"
 
     # Interviews are held but nothing was analyzed: the analyst comes first.
-    held = run_state()
-    for name in ("personas", "interview_transcripts"):
-        held[name] = [{"item_id": "i1", "key": "K-1", "version": 1}]  # type: ignore[typeddict-item]
-    update, _ = routed(held, asks_on=False)
+    held = finished_run()
+    for item in held.items:
+        if item["kind"] == ANALYZED_REQUIREMENT:
+            held.step().changes.mark_item_superseded(str(item["item_id"]))
+    update, _ = routed(run_state(), asks_on=False, steps=held)
     assert update["routed_target"] == "analyst"
 
 

@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.agents.requirements_engineering.kinds import (
+    RESEARCH_CORPUS,
+    STAKEHOLDER_OBSERVATION,
+)
+from khoailanggraph.agents.requirements_engineering.live_items import project_items
+
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
     from khoailanggraph.agents.requirements_engineering.state import REState
@@ -17,9 +23,7 @@ def persona_knowledge(
     is built from said in the research documents, one line for each observation. The observations
     the persona is grounded in come first. Without mined observations the persona has only its
     profile."""
-    records = [
-        entries.read_item(reference["item_id"]) for reference in state.get("observations", [])
-    ]
+    records = project_items(entries, state["project_id"], RESEARCH_CORPUS, STAKEHOLDER_OBSERVATION)
     if not records:
         return "(none)"
     grounded_in = persona["content"].get("grounded_in")

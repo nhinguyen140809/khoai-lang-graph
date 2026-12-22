@@ -40,7 +40,7 @@ LOOSE_TYPES: dict[str, int] = {
     "features.projects.service": 1,
     "features.projects.validation": 1,
     "features.runs.config": 7,
-    "features.runs.executor": 26,
+    "features.runs.executor": 24,
     "features.runs.resume": 6,
     "features.runs.router": 10,
     "features.runs.schemas": 5,
