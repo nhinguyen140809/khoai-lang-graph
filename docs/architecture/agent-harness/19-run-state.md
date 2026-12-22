@@ -83,8 +83,8 @@ Phần còn thiếu trong tài liệu: danh sách trường của state theo lo�
 | Loại | Trường | Nơi lưu | Còn ở run sau |
 |---|---|---|---|
 | Đầu vào cố định của run | `project_id`, `run_config`, `first_run`, `initial_intent` (chỉ message đầu, không ghép thêm) | State | Không; dựng lại từ project |
-| Tham chiếu tài liệu | `elicitation_plan`, `personas`, ..., `validation_report` | State | Dựng lại từ phiên bản hiện hành của các tài liệu trong project |
-| Điều khiển của run | `start_at`, `routed_target`, `response_*_status`, `interrupt_payload`, `active_persona_index`, `interview_turn`, `interviewer_stop`, `iteration_count`, `current_stage`, `status`, `error` | State | Không |
+| Tham chiếu tài liệu | `elicitation_plan`, `research_corpus`, `interview_transcripts`, `validation_report` | State | Dựng lại từ phiên bản hiện hành của các tài liệu trong project. State không giữ danh sách item: bước đọc item của project khi chạy |
+| Điều khiển của run | `start_at`, `routed_target`, `response_*_status`, `interrupt_payload`, `heard_personas`, `interview_turn`, `interviewer_stop`, `iteration_count`, `current_stage`, `status`, `error` | State | Không |
 | Bản ghi review của run | `checkpoint_outcomes` (option và id của quyết định), `review_briefs` | State | Không; nội dung nằm trong database |
 | Quyết định của người dùng | Câu hỏi, câu trả lời, ai hỏi, khi nào | Database (mục 6) | Có |
 | Chỉ thị | `Directive` | Database ([04](04-context-design.md#3-task-brief-một-nguồn-cho-chỉ-thị-của-bước)) | Có đến khi được tiêu thụ |
