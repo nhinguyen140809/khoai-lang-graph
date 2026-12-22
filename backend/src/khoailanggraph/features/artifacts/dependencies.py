@@ -11,8 +11,11 @@ from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annota
 from khoailanggraph.features.artifacts import access
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode
 
 
+@raises(ErrorCode.NOT_FOUND)
 async def owned_artifact(
     artifact_id: UUID, user: me.CurrentUser, db: deps.DbSession
 ) -> ArtifactRow:
@@ -20,11 +23,13 @@ async def owned_artifact(
     return await access.owned_artifact(db, artifact_id, user)
 
 
+@raises(ErrorCode.NOT_FOUND)
 async def owned_item(item_id: UUID, user: me.CurrentUser, db: deps.DbSession) -> ArtifactItemRow:
     """The live item of the path in a project of the signed-in user."""
     return await access.owned_item(db, item_id, user)
 
 
+@raises(ErrorCode.NOT_FOUND)
 async def owned_item_or_deleted(
     item_id: UUID, user: me.CurrentUser, db: deps.DbSession
 ) -> ArtifactItemRow:

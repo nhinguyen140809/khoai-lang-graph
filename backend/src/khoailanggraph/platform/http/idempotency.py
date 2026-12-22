@@ -19,10 +19,11 @@ from fastapi.responses import JSONResponse
 from khoailanggraph.platform.app_state import settings_of
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.request_state import user_id_of
 from khoailanggraph.platform.idempotency import IdempotencyKeyRow
 from khoailanggraph.platform.json_bytes import json_bytes
-from khoailanggraph.shared.types.errors import idempotency_conflict, unauthenticated
+from khoailanggraph.shared.types.errors import ErrorCode, idempotency_conflict, unauthenticated
 
 if TYPE_CHECKING:
     import uuid
@@ -126,6 +127,7 @@ class IdempotentRequest:
         return JSONResponse(status_code=status, content=body, headers=headers)
 
 
+@raises(ErrorCode.IDEMPOTENCY_CONFLICT)
 async def idempotent_request(request: Request, db: deps.DbSession) -> IdempotentRequest:
     """The request of the signed-in user as its key is checked."""
     user_id = user_id_of(request)

@@ -238,7 +238,12 @@ class RetryBody(BaseModel):
     from_step_id: UUID
 
 
-@router.post("/runs/{run_id}/retry", status_code=202, dependencies=[RunRequestLimit])
+@router.post(
+    "/runs/{run_id}/retry",
+    status_code=202,
+    response_model=schemas.Run,
+    dependencies=[RunRequestLimit],
+)
 async def retry_run(
     run_id: UUID,
     run: OwnedRun,

@@ -14,8 +14,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.platform.app_state import session_factory_of, settings_of
 from khoailanggraph.platform.http import messages
+from khoailanggraph.platform.http.guard_errors import SAFE_METHODS, UNSAFE_METHODS, raises
 from khoailanggraph.settings import AppEnv
-from khoailanggraph.shared.types.errors import forbidden
+from khoailanggraph.shared.types.errors import ErrorCode, forbidden
 
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
@@ -52,6 +53,7 @@ async def db_session(request: Request) -> AsyncGenerator[AsyncSession]:
 DbSession = Annotated[AsyncSession, Depends(db_session, scope="function")]
 
 
+@raises(ErrorCode.FORBIDDEN, methods=UNSAFE_METHODS)
 def check_origin(
     request: Request,
     origin: Annotated[str | None, Header()] = None,
@@ -63,7 +65,7 @@ def check_origin(
     A request with a method other than GET or HEAD must carry the header: a missing `Origin` is a
     403, not a pass.
     """
-    if request.method in {"GET", "HEAD", "OPTIONS"}:
+    if request.method in SAFE_METHODS:
         return
     if origin is None:
         raise forbidden(messages.ORIGIN_CHECK_FAILED)

@@ -41,7 +41,9 @@ def operation_id(route: APIRoute) -> str:
 
 
 v1_router = APIRouter(
-    prefix=V1_PREFIX, dependencies=[OriginCheck], generate_unique_id_function=operation_id
+    prefix=V1_PREFIX,
+    dependencies=[OriginCheck],
+    generate_unique_id_function=operation_id,
 )
 v1_router.include_router(me.auth_router)
 

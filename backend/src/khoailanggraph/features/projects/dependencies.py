@@ -10,8 +10,11 @@ from fastapi import Depends
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode
 
 
+@raises(ErrorCode.NOT_FOUND)
 async def owned_project(project_id: UUID, user: me.CurrentUser, db: deps.DbSession) -> ProjectRow:
     """The project of the path when the signed-in user owns it; any other id answers 404."""
     # Imported here: the projects service reads the features that take this dependency.

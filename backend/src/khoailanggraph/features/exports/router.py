@@ -31,7 +31,7 @@ def _file_url(request: Request) -> Callable[[UUID], str]:
     return lambda export_id: path_to(request, download_export, export_id=export_id)
 
 
-@router.post("/projects/{project_id}/exports", status_code=201)
+@router.post("/projects/{project_id}/exports", status_code=201, response_model=schemas.Export)
 async def create_export(
     project: OwnedProject,
     body: schemas.ExportBody,

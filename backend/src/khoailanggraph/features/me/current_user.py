@@ -7,12 +7,14 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from khoailanggraph.features.me.models import UserRow
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.request_state import user_of
-from khoailanggraph.shared.types.errors import unauthenticated
+from khoailanggraph.shared.types.errors import ErrorCode, unauthenticated
 
 SESSION_COOKIE = "khoailanggraph_session"
 
 
+@raises(ErrorCode.UNAUTHENTICATED)
 async def require_user(request: Request) -> UserRow:  # noqa: RUF029 - FastAPI runs a sync one in a thread
     """The signed-in user that the session middleware found; 401 without one."""
     user = user_of(request, UserRow)

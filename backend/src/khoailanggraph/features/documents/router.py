@@ -21,7 +21,12 @@ from khoailanggraph.platform.http.paths import path_to
 router = APIRouter(tags=["documents"])
 
 
-@router.post("/projects/{project_id}/documents", status_code=201, dependencies=[OwnsProject])
+@router.post(
+    "/projects/{project_id}/documents",
+    status_code=201,
+    response_model=schemas.DocumentDetail,
+    dependencies=[OwnsProject],
+)
 async def upload_document(
     project_id: UUID,
     request: Request,

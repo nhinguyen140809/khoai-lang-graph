@@ -16,6 +16,8 @@ from khoailanggraph.platform.http import (
     deps,
     rate_limit,
 )
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -36,6 +38,7 @@ def run_policy(
 Policy = Annotated[RunPolicy, Depends(run_policy)]
 
 
+@raises(ErrorCode.RATE_LIMITED)
 async def count_run_request(request: Request, user: me.CurrentUser) -> None:
     """Refuse a user who started work of a model, or let it go on, too often lately."""
     await rate_limit.count_run_request(request, user.id)
@@ -50,6 +53,7 @@ def run_dispatcher(app: FastAPI) -> RunDispatcher:
     return state_of(app, RUN_DISPATCHER)
 
 
+@raises(ErrorCode.NOT_FOUND)
 async def owned_run(run_id: UUID, user: me.CurrentUser, db: deps.DbSession) -> RunRow:
     """The run of the path in a project of the signed-in user; any other id answers 404."""
     return await service.get_run_row(db, run_id, UUID(str(user.id)))

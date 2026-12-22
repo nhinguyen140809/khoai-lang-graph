@@ -140,7 +140,12 @@ async def _send(
     }
 
 
-@router.post("/threads/{thread_id}/messages", status_code=201, dependencies=[RunRequestLimit])
+@router.post(
+    "/threads/{thread_id}/messages",
+    status_code=201,
+    response_model=schemas.SendMessageResponse,
+    dependencies=[RunRequestLimit],
+)
 async def send_message(
     thread: OwnedThread,
     policy: Policy,

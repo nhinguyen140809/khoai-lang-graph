@@ -12,7 +12,6 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 import structlog
-from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
@@ -24,6 +23,7 @@ from khoailanggraph.api.errors import (
     request_validation_handler,
     unhandled_error_handler,
 )
+from khoailanggraph.api.openapi import ErrorDocumentingApp
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.api.session import session_middleware
@@ -54,6 +54,8 @@ from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
+
+    from fastapi import FastAPI
 
 logger = structlog.get_logger(__name__)
 
@@ -134,7 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     docs_on = resolved.http.api_docs_enabled
     if docs_on is None:
         docs_on = resolved.app.app_env != AppEnv.PRODUCTION
-    app = FastAPI(
+    app = ErrorDocumentingApp(
         title="Khoailanggraph API",
         version="0.1.0",
         lifespan=lifespan,
@@ -145,7 +147,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     keep_container(app, AppContainer(settings=resolved))
 
     @app.get("/health")
-    async def health() -> dict[str, str]:
+    async def health() -> dict[str, str]:  # noqa: RUF029 - FastAPI runs a sync one in a thread
         return {"status": "ok"}
 
     @app.get("/ready")

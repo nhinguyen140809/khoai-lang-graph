@@ -8,11 +8,12 @@ code.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, NewType
 
 import structlog
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.platform.app_state import settings_of
@@ -34,6 +35,20 @@ if TYPE_CHECKING:
 BLANK_PROBLEM_TYPE = "about:blank"
 
 logger = structlog.get_logger(__name__)
+
+# The URI of the type of a problem: a page of its own, or `about:blank`.
+ProblemType = NewType("ProblemType", str)
+
+
+class Problem(BaseModel):
+    """The body of every error, as the schema of the API describes it."""
+
+    type: ProblemType
+    title: str
+    status: int
+    code: ErrorCode
+    detail: str | None = None
+    errors: list[FieldProblem] | None = None
 
 
 def problem_type(code: ErrorCode, base_url: str | None) -> str:

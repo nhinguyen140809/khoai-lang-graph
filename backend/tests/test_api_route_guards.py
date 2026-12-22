@@ -28,6 +28,7 @@ from khoailanggraph.features.exports.dependencies import owned_export
 from khoailanggraph.features.projects.dependencies import owned_project
 from khoailanggraph.features.runs.dependencies import owned_run
 from khoailanggraph.features.threads.dependencies import owned_thread
+from khoailanggraph.shared.types.media_types import MediaType
 from support.app import open_app
 from support.settings import make_settings
 
@@ -42,6 +43,7 @@ if TYPE_CHECKING:
 ORIGIN = {"Origin": "http://localhost:3000"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 ANY_ID = "00000000-0000-0000-0000-000000000000"
+PROBLEM_SCHEMA = "#/components/schemas/Problem"
 PATH_PARAMETER = re.compile(r"\{[^}]+\}")
 PATH_PARAMETER_NAME = re.compile(r"\{(\w+)(?::[^}]*)?\}")
 
@@ -179,3 +181,85 @@ def test_every_operation_of_the_version_router_has_an_id_of_its_own(app: FastAPI
     ]
 
     assert sorted(ids) == sorted(set(ids))
+
+
+# The answers whose body has no fixed shape: a stream of events, a file, and documents that are
+# themselves schemas of the workflow.
+FREE_FORM_ANSWERS = {
+    "runs_stream_run_events",
+    "exports_download_export",
+    "artifacts_get_content_schema",
+    "workflow_get_workflow_definition",
+}
+
+
+def _schema_in(answer: dict[str, object], media_type: str) -> object:
+    content = answer.get("content")
+    body = content.get(media_type) if isinstance(content, dict) else None
+    return body.get("schema") if isinstance(body, dict) else None
+
+
+def _answers(app: FastAPI, method: str, path: str) -> dict[str, dict[str, object]]:
+    paths: dict[str, dict[str, dict[str, dict[str, dict[str, object]]]]] = app.openapi()["paths"]
+    return paths[path][method.lower()]["responses"]
+
+
+def test_every_answer_with_a_body_states_its_schema_and_every_error_is_a_problem(
+    app: FastAPI,
+) -> None:
+    paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
+    unstated, other_errors = [], []
+    for method, path in _v1_operations(app):
+        name = str(paths[path][method.lower()]["operationId"])
+        for status, answer in _answers(app, method, path).items():
+            if status == "204":
+                continue
+            if status.startswith("2"):
+                if not _schema_in(answer, "application/json") and name not in FREE_FORM_ANSWERS:
+                    unstated.append(f"{name} {status}")
+            elif _schema_in(answer, MediaType.PROBLEM_JSON) != {"$ref": PROBLEM_SCHEMA}:
+                other_errors.append(f"{name} {status}")
+
+    assert (unstated, other_errors) == ([], [])
+
+
+def _errors(app: FastAPI, method: str, path: str) -> set[str]:
+    return {status for status in _answers(app, method, path) if status.startswith("4")}
+
+
+def test_the_errors_of_each_operation_follow_the_guards_of_its_routers(app: FastAPI) -> None:
+    open_paths = _open_paths()
+    wrong = []
+    for method, path in _v1_operations(app):
+        errors = _errors(app, method, path)
+        signed_in = path not in open_paths
+        changing = method not in SAFE_METHODS
+        if ("401" in errors) != signed_in or ("403" in errors) != changing:
+            wrong.append(f"{method} {path}: {sorted(errors)}")
+
+    assert wrong == []
+
+
+def test_an_operation_that_finds_a_resource_for_its_owner_lists_not_found(app: FastAPI) -> None:
+    owned = set().union(*OWNED_BY_ID.values())
+    missing = [
+        f"{method} {route.path}"
+        for route in _routes(v1_router.routes)
+        if owned & _calls(route.dependant)
+        for method in route.methods or ()
+        if "404" not in _errors(app, method, V1_PREFIX + route.path)
+    ]
+
+    assert missing == []
+
+
+def test_an_operation_lists_only_the_errors_it_can_answer_with(app: FastAPI) -> None:
+    assert _errors(app, "GET", f"{V1_PREFIX}/me") == {"401"}
+    assert _errors(app, "GET", f"{V1_PREFIX}/projects/{{project_id}}") == {"401", "404", "422"}
+    assert _errors(app, "POST", f"{V1_PREFIX}/runs/{{run_id}}/resume") == {
+        "401",
+        "403",
+        "404",
+        "422",
+        "429",
+    }

@@ -14,7 +14,8 @@ from khoailanggraph.features.documents.uploads import DocumentUploads
 from khoailanggraph.features.projects import get_project_row
 from khoailanggraph.platform.file_store import FileStore
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.types.errors import not_found
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode, not_found
 
 
 def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> DocumentUploads:
@@ -31,6 +32,7 @@ def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> Docu
 Uploads = Annotated[DocumentUploads, Depends(document_uploads)]
 
 
+@raises(ErrorCode.NOT_FOUND)
 async def owned_document(
     document_id: UUID, user: me.CurrentUser, db: deps.DbSession
 ) -> SourceDocumentRow:

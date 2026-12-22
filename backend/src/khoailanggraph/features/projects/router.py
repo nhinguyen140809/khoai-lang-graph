@@ -54,7 +54,7 @@ async def list_projects(
     return Page(items=views, next_cursor=next_cursor)
 
 
-@router.post("/projects", status_code=201)
+@router.post("/projects", status_code=201, response_model=schemas.ProjectSummary)
 async def create_project(
     body: schemas.ProjectBody,
     request: Request,

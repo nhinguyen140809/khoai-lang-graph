@@ -131,7 +131,12 @@ async def _modified_item_problems(
     return problems, refs
 
 
-@router.post("/runs/{run_id}/resume", status_code=202, dependencies=[RunRequestLimit, OwnsRun])
+@router.post(
+    "/runs/{run_id}/resume",
+    status_code=202,
+    response_model=schemas.Run,
+    dependencies=[RunRequestLimit, OwnsRun],
+)
 async def resume_run(
     run_id: UUID,
     policy: Policy,
