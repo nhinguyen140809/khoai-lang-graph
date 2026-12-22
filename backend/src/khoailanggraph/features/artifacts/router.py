@@ -38,7 +38,7 @@ from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
 
-router = APIRouter()
+router = APIRouter(tags=["artifacts"])
 
 
 @router.get("/projects/{project_id}/items", dependencies=[OwnsProject])

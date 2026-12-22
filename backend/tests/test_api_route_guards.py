@@ -155,3 +155,15 @@ def test_every_id_of_a_resource_in_a_path_is_found_for_its_owner_only() -> None:
                 missing.append(f"{sorted(route.methods or ())} {route.path}: {name}")
 
     assert missing == []
+
+
+def test_every_operation_of_the_version_router_is_grouped_under_one_tag(app: FastAPI) -> None:
+    paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
+    untagged = []
+    for path, operations in paths.items():
+        for method, operation in operations.items():
+            tags = operation.get("tags")
+            if path.startswith(V1_PREFIX) and not (isinstance(tags, list) and len(tags) == 1):
+                untagged.append(f"{method.upper()} {path}")
+
+    assert untagged == []

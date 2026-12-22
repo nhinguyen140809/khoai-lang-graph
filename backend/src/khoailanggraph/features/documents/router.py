@@ -18,7 +18,7 @@ from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
 
-router = APIRouter()
+router = APIRouter(tags=["documents"])
 
 
 @router.post("/projects/{project_id}/documents", status_code=201, dependencies=[OwnsProject])

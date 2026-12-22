@@ -8,7 +8,7 @@ from khoailanggraph.features.me import account, schemas, service
 from khoailanggraph.features.me.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 
-router = APIRouter()
+router = APIRouter(tags=["account"])
 
 
 @router.get("/me")

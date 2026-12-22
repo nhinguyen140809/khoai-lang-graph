@@ -68,7 +68,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.runs.background import RunDispatcher
 
-router = APIRouter()
+router = APIRouter(tags=["runs"])
 
 
 @router.get("/threads/{thread_id}/messages", dependencies=[OwnsThread])

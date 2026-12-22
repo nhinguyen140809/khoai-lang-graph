@@ -22,7 +22,7 @@ from khoailanggraph.platform.http.paths import path_to
 if TYPE_CHECKING:
     from collections.abc import Callable
 
-router = APIRouter()
+router = APIRouter(tags=["exports"])
 
 
 def _file_url(request: Request) -> Callable[[UUID], str]:

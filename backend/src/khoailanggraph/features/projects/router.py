@@ -24,7 +24,7 @@ from khoailanggraph.shared.types.errors import field_invalid, invalid_request
 # The values a project list may be filtered by: the rollup statuses and "none" for no run yet.
 ROLLUP_FILTERS = ("none", *ROLLUP_ORDER)
 
-router = APIRouter()
+router = APIRouter(tags=["projects"])
 
 
 @router.get("/projects")

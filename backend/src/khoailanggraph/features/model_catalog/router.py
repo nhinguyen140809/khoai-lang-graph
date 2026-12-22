@@ -12,7 +12,7 @@ from khoailanggraph.features.model_catalog.schemas import ModelCatalogEntry  # n
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.paging import page_of
 
-router = APIRouter()
+router = APIRouter(tags=["models"])
 
 
 @router.get("/models")

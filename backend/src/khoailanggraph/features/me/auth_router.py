@@ -13,7 +13,7 @@ from khoailanggraph.features.me.dependencies import (
 )
 from khoailanggraph.platform.http import deps, rate_limit
 
-router = APIRouter()
+router = APIRouter(tags=["auth"])
 
 
 @router.post(
