@@ -7,6 +7,7 @@ reads and approves the kinds that it shows. A node of another kind is not limite
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering.definition import (
     agent_roles,
@@ -14,6 +15,9 @@ from khoailanggraph.agents.requirements_engineering.definition import (
 )
 from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
 from khoailanggraph.domain.entries import ArtifactKind
+
+if TYPE_CHECKING:
+    from collections.abc import Collection
 
 
 class KindNotDeclaredError(Exception):
@@ -58,10 +62,21 @@ def access_of(node_id: str) -> EntryAccess:
     return EntryAccess(node_id)
 
 
+def writers_of(kinds: Collection[ArtifactKind]) -> list[str]:
+    """The agent nodes whose step writes one of `kinds`, in the order of the definition."""
+    return [
+        node_id
+        for node_id in definition_nodes()
+        if (writes := access_of(node_id).writes) is not None
+        and node_id not in checkpoint_nodes()
+        and writes & set(kinds)
+    ]
+
+
 def _kinds(names: object) -> frozenset[ArtifactKind] | None:
     if not isinstance(names, list):
         return None
     return frozenset(ArtifactKind(str(name)) for name in names)
 
 
-__all__ = ["ANY_KIND", "EntryAccess", "KindNotDeclaredError", "access_of"]
+__all__ = ["ANY_KIND", "EntryAccess", "KindNotDeclaredError", "access_of", "writers_of"]

@@ -10,12 +10,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from functools import wraps
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.agents.requirements_engineering.entry_access import access_of
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief, brief_of
+from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.shared.types.errors import run_code_of
 
@@ -54,10 +55,19 @@ class StepResult:
 
 
 class ReadingStep:
-    """What a node that writes no entry is handed: the entries of the project as they are now,
-    and where it tells the user what it did."""
+    """What a node that writes no entry is handed: the project and the settings of its run, the
+    entries of the project as they are now, and where it tells the user what it did."""
 
-    def __init__(self, entries: EntryReader, stream: NoteStream | None) -> None:
+    def __init__(
+        self,
+        entries: EntryReader,
+        stream: NoteStream | None,
+        *,
+        project_id: str,
+        run_config: RunConfig,
+    ) -> None:
+        self.project_id = project_id
+        self.run_config = run_config
         self.entries = entries
         self.notes: list[Note] = []
         self.reports: list[str] = []
@@ -77,14 +87,17 @@ class ReadingStep:
 class StepContext(ReadingStep):
     """What a node that writes is handed: also the changes of its step, and its task brief."""
 
-    def __init__(
+    def __init__(  # noqa: PLR0913 - what a step is handed
         self,
         entries: EntryReader,
         stream: NoteStream | None,
         changes: StepChanges,
         brief: TaskBrief | None = None,
+        *,
+        project_id: str,
+        run_config: RunConfig,
     ) -> None:
-        super().__init__(entries, stream)
+        super().__init__(entries, stream, project_id=project_id, run_config=run_config)
         self.changes = changes
         self.brief = brief or TaskBrief()
 
@@ -106,6 +119,7 @@ def safe_node(node_id: str) -> Callable[[WritingNode], NodeFn]:
                 context.note_stream,
                 StepChanges(context.changes, access),
                 brief_of(node_id, state, context.directive_sink),
+                **_run_of(state),
             ),
         )
 
@@ -120,12 +134,26 @@ def safe_reading_node(node_id: str) -> Callable[[ReadingNode], NodeFn]:
     def guard(fn: ReadingNode) -> NodeFn:
         return _guarded(
             fn,
-            lambda _state, context: ReadingStep(
-                StagedEntryReader(context.changes.entries, access), context.note_stream
+            lambda state, context: ReadingStep(
+                StagedEntryReader(context.changes.entries, access),
+                context.note_stream,
+                **_run_of(state),
             ),
         )
 
     return guard
+
+
+class _Run(TypedDict):
+    project_id: str
+    run_config: RunConfig
+
+
+def _run_of(state: REState) -> _Run:
+    """The project of the run and its settings, which a step reads instead of the state."""
+    return _Run(
+        project_id=state["project_id"], run_config=RunConfig.model_validate(state["run_config"])
+    )
 
 
 def _guarded[S: ReadingStep](

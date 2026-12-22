@@ -59,6 +59,7 @@ from khoailanggraph.agents.requirements_engineering.views import transcript_line
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import DirectiveSource
 from support.fake_data import (
     DEMO_INTENT,
@@ -755,7 +756,7 @@ def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_a
     ]
     assert conflicts, "the scripted analysis records a conflict between personas"
 
-    items = nodes._rework_items(sink.entries, run_state(), conflicts)  # noqa: SLF001 - older than the rule
+    items = nodes._rework_items(sink.step(), conflicts)  # noqa: SLF001 - older than the rule
 
     about = [item for item in items if item["role"] == "about"]
     addressed = [item for item in items if item["role"] == "addressed_to"]
@@ -827,7 +828,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
             state, context=fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
         )
 
-    budget = nodes.run_config_of(state).parameters.max_turns
+    budget = RunConfig.model_validate(state["run_config"]).parameters.max_turns
     assert seen
     assert all(f"<max_turns>\n{budget}\n</max_turns>" in user for user in seen)
     assert "<limit_reached>\nno\n" in seen[0]
@@ -1015,7 +1016,13 @@ def _reader_of(fake: object) -> EntryReader:
 
 def _step_over(fake: object) -> StepContext:
     """A step whose reads and writes both go to a fake that records them."""
-    return StepContext(_reader_of(fake), None, cast("StepChanges", fake))
+    return StepContext(
+        _reader_of(fake),
+        None,
+        cast("StepChanges", fake),
+        project_id="project-1",
+        run_config=RunConfig(models={}, review_checkpoints=[]),
+    )
 
 
 class _AnswerThatKeepsMoving:

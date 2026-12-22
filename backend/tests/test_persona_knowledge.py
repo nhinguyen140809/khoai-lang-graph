@@ -2,13 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import Any, cast
 
 from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
 from support.run_context import AGENT_LIMITS
-
-if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.state import REState
 
 
 class _Corpus:
@@ -52,9 +49,8 @@ PERSONA: Any = {"key": "PER-001", "content": {"grounded_in": ["OBS-001"]}}
 
 
 def _knowledge(observations: list[str], persona: Any = PERSONA) -> str:
-    state = cast("REState", {"project_id": "project-1"})
     corpus = _Corpus([RECORDS[item] for item in observations])
-    return persona_knowledge(state, cast("Any", corpus), persona, AGENT_LIMITS)
+    return persona_knowledge(cast("Any", corpus), "project-1", persona, AGENT_LIMITS)
 
 
 def test_a_persona_knows_what_its_group_said_and_nothing_of_the_other_groups() -> None:

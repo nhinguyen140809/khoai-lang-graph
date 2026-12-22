@@ -17,6 +17,7 @@ from khoailanggraph.agents.requirements_engineering.step_changes import StepChan
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
 from khoailanggraph.domain.keys import SchemaItemKeys
+from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import DirectiveSource, StepStatus
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
@@ -55,7 +56,13 @@ class InMemoryStepResults:
 
     def step(self) -> StepContext:
         """A step over the changes of the run, for a test that calls a helper of a node."""
-        return StepContext(self.entries, None, StepChanges(self.changes))
+        return StepContext(
+            self.entries,
+            None,
+            StepChanges(self.changes),
+            project_id="project-1",
+            run_config=RunConfig(models={}, review_checkpoints=[]),
+        )
 
     @property
     def reports_by_role(self) -> list[dict[str, Any]]:
