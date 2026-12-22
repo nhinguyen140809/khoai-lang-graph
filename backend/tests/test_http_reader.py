@@ -92,13 +92,13 @@ def test_a_timeout_or_a_lost_connection_is_tried_again(
     assert _reader([]).read(urllib.request.Request(URL)) == b"ok"
 
 
-def test_a_compressed_answer_is_unpacked(answers: list[object]) -> None:
+def test_a_compressed_response_is_unpacked(answers: list[object]) -> None:
     answers.append(gzip.compress(b"ok"))
 
     assert _reader([]).read(urllib.request.Request(URL)) == b"ok"
 
 
-def test_an_answer_that_will_not_change_is_not_tried_again(answers: list[object]) -> None:
+def test_a_response_that_will_not_change_is_not_tried_again(answers: list[object]) -> None:
     answers.append(_error(404))
     waits: list[float] = []
 
@@ -124,7 +124,7 @@ def test_the_wait_is_at_least_what_retry_after_asks(answers: list[object]) -> No
 
 
 @pytest.mark.parametrize("asked", ["3600", "inf"])
-def test_an_answer_that_asks_for_a_long_wait_is_not_tried_again(
+def test_a_response_that_asks_for_a_long_wait_is_not_tried_again(
     answers: list[object], asked: str
 ) -> None:
     answers.append(_error(429, retry_after=asked))

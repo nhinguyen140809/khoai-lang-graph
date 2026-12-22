@@ -53,10 +53,11 @@ class AssistantData(DemoData):
         return {"tool_calls": [], "answer": dict(ANSWER)}
 
 
-def assistant_answers(**answer: Any) -> Any:
-    """Answer the next messages with this decision, from a model that nothing else reaches."""
+def assistant_replies(**reply: Any) -> Any:
+    """Reply to the next messages with this decision, from a model that nothing else reaches. The
+    decision fills the field `answer` of the output of the assistant model."""
     ANSWER.clear()
-    ANSWER.update({"kind": "workflow", "text": "", "commands": [], **answer})
+    ANSWER.update({"kind": "workflow", "text": "", "commands": [], **reply})
     STEPS.clear()
     SEEN.clear()
     WORDS.clear()

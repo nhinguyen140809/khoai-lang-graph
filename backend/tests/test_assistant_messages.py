@@ -60,7 +60,7 @@ def test_the_sample_project_uses_the_fields_of_the_documents() -> None:
 
 
 @pytest.mark.parametrize("message", ANSWERED, ids=_named)
-async def test_the_tools_find_what_the_answer_is_to_say(sample: Any, message: Any) -> None:
+async def test_the_tools_find_what_the_reply_is_to_say(sample: Any, message: Any) -> None:
     async with sample.sessions() as session:
         project = await session.get_one(ProjectRow, sample.project_id)
         context = ToolContext(
@@ -78,7 +78,7 @@ async def test_the_tools_find_what_the_answer_is_to_say(sample: Any, message: An
         assert re.search(pattern, known, re.IGNORECASE), f"nothing read says {pattern}"
 
 
-async def test_a_message_is_answered_from_the_sample_project(sample: Any) -> None:
+async def test_a_message_gets_a_reply_from_the_sample_project(sample: Any) -> None:
     """With the scripted model: the script asks the real assistant, tools and all."""
     message = next(message for message in MESSAGES if message.key == "known_key")
 
@@ -110,7 +110,7 @@ GOOD = {
         ({"commands": ("open_item", "open_settings")}, ["commands"]),
     ],
 )
-def test_an_answer_is_judged_part_by_part(changed: dict[str, Any], wrong: list[str]) -> None:
+def test_a_reply_is_judged_part_by_part(changed: dict[str, Any], wrong: list[str]) -> None:
     message = script.Message(
         key="k",
         message="Open REQ-099.",

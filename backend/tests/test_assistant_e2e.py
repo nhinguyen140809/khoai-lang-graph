@@ -112,7 +112,7 @@ async def _specification_id(app: FastAPI, project_id: str) -> str:
     return str(found)
 
 
-async def test_a_question_about_an_item_is_answered_from_a_read_of_it(
+async def test_a_question_about_an_item_gets_a_reply_from_a_read_of_it(
     app: FastAPI, client: AsyncClient, worked_project: tuple[str, str]
 ) -> None:
     project_id, thread_id = worked_project
@@ -202,7 +202,7 @@ async def test_a_message_about_the_work_still_starts_a_run_of_the_requirements_w
     assert runs == [], "the assistant answered nothing"
 
 
-async def test_a_question_is_answered_while_the_requirements_run_waits_at_a_review(
+async def test_a_question_gets_a_reply_while_the_requirements_run_waits_at_a_review(
     app: FastAPI, client: AsyncClient, worked_project: tuple[str, str]
 ) -> None:
     project_id, thread_id = worked_project

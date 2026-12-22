@@ -153,7 +153,7 @@ def _told(search: FakeScriptedSearch) -> str:
     return str(result.content)
 
 
-def test_the_agent_reads_which_sources_did_not_answer() -> None:
+def test_the_agent_reads_which_sources_did_not_respond() -> None:
     text = _told(FakeScriptedSearch([PAGE], failed=("Tavily",)))
 
     assert "did not answer: Tavily" in text

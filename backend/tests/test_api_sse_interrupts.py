@@ -145,7 +145,7 @@ async def test_a_run_without_reviews_records_the_defaults_it_took(client: AsyncC
     ] == []
 
 
-async def test_resume_answers_409_when_not_interrupted(client: AsyncClient) -> None:
+async def test_resume_responds_409_when_not_interrupted(client: AsyncClient) -> None:
     run_id = await _run_once(client)
     response = await client.post(
         f"/runs/{run_id}/resume",
@@ -156,7 +156,7 @@ async def test_resume_answers_409_when_not_interrupted(client: AsyncClient) -> N
     assert response.json()["code"] == "invalid_state"
 
 
-async def test_cancel_finished_run_answers_409(client: AsyncClient) -> None:
+async def test_cancel_finished_run_responds_409(client: AsyncClient) -> None:
     run_id = await _run_once(client)
     response = await client.post(f"/runs/{run_id}/cancel")
 

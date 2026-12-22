@@ -198,7 +198,7 @@ def test_a_turn_with_tools_fails_with_a_code_too() -> None:
         ),
     ],
 )
-def test_an_answer_that_ended_early_is_not_used(
+def test_an_output_that_ended_early_is_not_used(
     provider: ModelProvider, metadata: dict[str, str], code: ErrorCode, calls: int
 ) -> None:
     model = AnsweringModel(metadata)
@@ -213,7 +213,7 @@ def test_an_answer_that_ended_early_is_not_used(
     ("provider", "metadata"),
     [(OPENAI, {"finish_reason": "stop"}), (ANTHROPIC, {"stop_reason": "tool_use"}), (OPENAI, {})],
 )
-def test_a_complete_answer_is_used(provider: ModelProvider, metadata: dict[str, str]) -> None:
+def test_a_complete_output_is_used(provider: ModelProvider, metadata: dict[str, str]) -> None:
     client = _client(AnsweringModel(metadata), provider)
 
     answer = client.structured([("human", "Write.")], Answer, SCHEMA_SAYS_ALL)

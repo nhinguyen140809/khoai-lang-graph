@@ -110,10 +110,11 @@ A word names one concept in the code, and a concept has one word, in names, para
 | Meaning | Word | Examples |
 |---|---|---|
 | The assistant writes a message back to a message of the user | reply | `reply_to_message`, `ReplyJob`, `ReplyCostRow`, `features/runs/replying.py` |
-| The user, a persona or a model responds to a question: a review, an interview, a search | answer | the `answers` of a resume, `DecisionAnswer`, `PersonaAnswerOutput` |
+| The user, a persona or a model responds to a question: a review, an interview, a search, the task of an agent loop | answer | the `answers` of a resume, `DecisionAnswer`, `PersonaAnswerOutput`, `StopReason.ANSWERED` |
 | A transaction holds the row of a thread, so that the writes of a thread happen one at a time | lock | `lock_thread`, `lock_run`, `lock_owned_run` |
-| What the server sends back to an HTTP request | response | `problem_response`, "a missing run responds 404" |
-| One utterance of the interviewer or of a persona in an interview | turn | `interview_turn`, `max_turns` |
+| What a server sends back to an HTTP request, this one or another (a search engine, a web page) | response | `problem_response`, "a missing run responds 404" |
+| What a model returns for one call | output | `OutputModel`, `InvalidOutputError`, "an output cut at the length limit" |
+| One message of a conversation: of the interviewer or of a persona in an interview, or one call of the model in an agent loop | turn | `interview_turn`, `max_turns`, `LoopOutcome.turns` |
 
 - A name that is part of a contract keeps its old word until a change of its own migrates it: the table `assistant_turns`, the job kind `assistant_turn`, the settings `worker_max_assistant_turns` and `llm_answer_max_attempts` (their environment variables are their names), the error code `assistant_failed`, and the field `answer` of the output of the assistant model.
 - A vague word names no concept: `part`, `parts`, `info`, `data`, `manager`, `helper`, `util`, `misc`, `stuff`, `thing`, `share`. Name what the value is, with the term of the field: `AppState` and `RunJobDependencies`, not `AppParts` and `WalkParts`.

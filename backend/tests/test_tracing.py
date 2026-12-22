@@ -77,7 +77,7 @@ def test_an_exception_marks_the_span_and_goes_on() -> None:
     }
 
 
-def test_a_viewer_that_does_not_answer_holds_the_stop_only_so_long(
+def test_a_viewer_that_does_not_respond_holds_the_stop_only_so_long(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     class Silent(SpanProcessor):

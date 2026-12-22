@@ -21,14 +21,14 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 
-async def test_health_answers_without_auth(site_client: AsyncClient) -> None:
+async def test_health_responds_without_auth(site_client: AsyncClient) -> None:
     response = await site_client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
-async def test_ready_answers_when_config_is_loaded(site_client: AsyncClient) -> None:
+async def test_ready_responds_when_config_is_loaded(site_client: AsyncClient) -> None:
     response = await site_client.get("/ready")
 
     assert response.status_code == 200

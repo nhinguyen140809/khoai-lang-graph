@@ -70,7 +70,7 @@ SETTINGS_BODY = {
 }
 
 
-async def test_register_answers_201_with_the_user(client: AsyncClient) -> None:
+async def test_register_responds_201_with_the_user(client: AsyncClient) -> None:
     response = await client.post("/auth/register", json=REGISTER)
 
     assert response.status_code == 201
@@ -83,7 +83,7 @@ async def test_register_answers_201_with_the_user(client: AsyncClient) -> None:
     assert "password_hash" not in body
 
 
-async def test_register_twice_answers_422_field_problem(
+async def test_register_twice_responds_422_field_problem(
     client: AsyncClient,
 ) -> None:
     await client.post("/auth/register", json=REGISTER)
