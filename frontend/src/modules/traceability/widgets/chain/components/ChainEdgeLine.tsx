@@ -5,11 +5,7 @@ import { cn } from 'cn'
 import { HistoryIcon, QuoteIcon } from 'lucide-react'
 import type { ComponentProps } from 'react'
 
-import { useEditLockReason } from '@/modules/documents/entities'
-import { useProjectId } from '@/modules/project/entities'
 import type { ChainEdgeData } from '@/modules/trace/entities'
-import { useUnlinkAction } from '@/modules/trace/features/remove-link'
-import { ContextMenuSeparator } from '@/shared/components/ui/context-menu'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,7 +13,6 @@ import {
   DropdownMenuTrigger,
 } from '@/shared/components/ui/dropdown-menu'
 import { Edge } from '@/shared/components/ui/edge'
-import { DropdownActionItem } from '@/shared/components/ui/menu-action'
 import { smoothEdgePath } from '@/shared/lib/graph'
 import { type Tone, toneClasses } from '@/shared/lib/tone'
 
@@ -29,7 +24,6 @@ const fallbackEdge: ChainEdgeView = {
   id: 'edge',
   source: '',
   target: '',
-  sourceArtifactId: '',
   linkType: '',
   linkTitle: '',
   attention: 'none',
@@ -134,28 +128,15 @@ function EdgeTitleButton({
   )
 }
 
-/** The menu of an edge: showing the words its link quotes, and removing the link. */
+/** The menu of an edge: showing the words its link quotes. */
 function EdgeMenuContent({ edge, onSelect }: { edge: ChainEdgeData; onSelect: () => void }) {
-  const lockedReason = useEditLockReason(useProjectId(), edge.sourceArtifactId)
-  const remove = useUnlinkAction({ id: edge.id, source_item_id: edge.source }, lockedReason)
-
   return (
-    <>
-      <DropdownMenuItem
-        disabled={edge.sourceQuote === null && edge.targetQuote === null}
-        onSelect={onSelect}
-      >
-        <QuoteIcon aria-hidden />
-        {itemTraceMessages.menu.showQuotes}
-      </DropdownMenuItem>
-      <ContextMenuSeparator />
-      <DropdownActionItem
-        icon={remove.icon}
-        label={remove.label}
-        disabledReason={remove.disabledReason}
-        tone={remove.tone}
-        onSelect={remove.run}
-      />
-    </>
+    <DropdownMenuItem
+      disabled={edge.sourceQuote === null && edge.targetQuote === null}
+      onSelect={onSelect}
+    >
+      <QuoteIcon aria-hidden />
+      {itemTraceMessages.menu.showQuotes}
+    </DropdownMenuItem>
   )
 }

@@ -48,8 +48,6 @@ export interface ChainEdgeData {
   id: string
   source: string
   target: string
-  /** The artifact that holds the source item, which says whether the link may change. */
-  sourceArtifactId: string
   linkType: string
   linkTitle: string
   attention: AttentionLevel

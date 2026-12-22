@@ -1,9 +1,9 @@
 'use client'
 
 import { TriangleAlertIcon } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { useState } from 'react'
 
-import type { ItemLinksResult, TraceLink } from '@/modules/trace/entities/@x/documents'
+import type { ItemLinksResult } from '@/modules/trace/entities/@x/documents'
 import {
   linkedItemMessages,
   LinkedItemsPopover,
@@ -17,8 +17,6 @@ interface ItemLinkLineProps {
   projectId: string
   /** The links of the item, from `useItemLinks`. */
   links: ItemLinksResult
-  /** What the card of an outgoing chip offers besides its sentence, such as removing the link; none when the link line only reads. */
-  renderMenu?: ((link: TraceLink) => ReactNode) | undefined
 }
 
 /**
@@ -27,7 +25,7 @@ interface ItemLinkLineProps {
  * "this item". A chip opens the card of the items at the other end, which says the sentence of the
  * link. Five chips of a group show, "N more" the rest.
  */
-export function ItemLinkLine({ projectId, links, renderMenu }: ItemLinkLineProps) {
+export function ItemLinkLine({ projectId, links }: ItemLinkLineProps) {
   const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
   const isExpanded = (group: string) => expandedGroups.has(group)
 
@@ -53,7 +51,6 @@ export function ItemLinkLine({ projectId, links, renderMenu }: ItemLinkLineProps
             madeFromVersion: row.isOutOfDate ? row.link.target_version : null,
           },
         ]}
-        renderMenu={isOutgoing && renderMenu !== undefined ? () => renderMenu(row.link) : undefined}
       >
         <Button
           type="button"

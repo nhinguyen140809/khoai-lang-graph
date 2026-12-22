@@ -171,7 +171,7 @@ The screens have two kinds of reader. The developer view uses the words of the s
 
 The labels of the stages, of the options of a checkpoint and of the artifact and item kinds come from the workflow definition and the content schemas, not from the web app.
 
-An item names itself by its kind and its title, with its key optional and always last (`RecordName` and `RecordNameTooltip` of `shared/components/ui/record-name.tsx`): the key is shown only where it helps, such as the search results where a user may type one, the key line of the item page and the tooltip of a node of the chain graph. A link is a link in both views: "Link to another item", "Remove this link", "See its trace".
+An item names itself by its kind and its title, with its key optional and always last (`RecordName` and `RecordNameTooltip` of `shared/components/ui/record-name.tsx`): the key is shown only where it helps, such as the search results where a user may type one, the key line of the item page and the tooltip of a node of the chain graph. A link is a link in both views: "See its trace", "Open in a new tab".
 
 ## Rules
 

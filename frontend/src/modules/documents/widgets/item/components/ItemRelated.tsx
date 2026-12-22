@@ -25,7 +25,7 @@ export function ItemRelated() {
         resetKeys={[record.id]}
         fallbackRender={({ resetErrorBoundary }) => <LinkLineError onRetry={resetErrorBoundary} />}
       >
-        <ItemLinkLineBlock projectId={projectId} links={links} lockedReason={page.lockedReason} />
+        <ItemLinkLineBlock projectId={projectId} links={links} />
       </ErrorBoundary>
     </FoldedLinks>
   )

@@ -1,9 +1,8 @@
-import { screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, it } from 'vitest'
 
 import type { ItemLinksResult } from '@/modules/trace/entities'
 import { renderWithProviders } from '@/test/render'
-import { expectAttribute, expectRole, pressButton } from '@/test/steps'
+import { expectNoRole, pressButton } from '@/test/steps'
 
 import { ItemLinkLineBlock } from '../ItemLinks'
 
@@ -48,32 +47,11 @@ const links = {
 } satisfies ItemLinksResult
 
 describe('ItemLinkLineBlock', () => {
-  it('offers to remove an outgoing link in the menu of its chip', async () => {
-    renderWithProviders(<ItemLinkLineBlock projectId="p1" links={links} lockedReason={null} />)
+  it('shows a link of the item with no action on it', async () => {
+    renderWithProviders(<ItemLinkLineBlock projectId="p1" links={links} />)
 
     await pressButton('Analysed requirement, Requirement 1')
-    await pressButton('More actions')
 
-    await expectRole('menuitem', 'Remove this link')
-    expect(screen.getByRole('menuitem', { name: 'Remove this link' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    )
-  })
-
-  it('sits the removal disabled while the document cannot change', async () => {
-    renderWithProviders(
-      <ItemLinkLineBlock
-        projectId="p1"
-        links={links}
-        lockedReason="Documents cannot change while the agents work."
-      />,
-    )
-
-    await pressButton('Analysed requirement, Requirement 1')
-    await pressButton('More actions')
-
-    await expectRole('menuitem', 'Remove this link')
-    expectAttribute('menuitem', 'Remove this link', 'aria-disabled', 'true')
+    expectNoRole('button', 'More actions')
   })
 })

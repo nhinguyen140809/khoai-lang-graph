@@ -7,7 +7,6 @@ import { ProjectCommands } from '@/modules/project/widgets/commands'
 import { ProjectDialogs } from '@/modules/project/widgets/dialogs'
 import { ProjectSwitcher } from '@/modules/project/widgets/menu'
 import { ProjectRunStatusItem } from '@/modules/project/widgets/status'
-import { TraceDialogs } from '@/modules/trace/widgets/dialogs'
 import { TraceCommands } from '@/modules/traceability/widgets/commands'
 import { traceDestination } from '@/modules/traceability/widgets/panel'
 import { TraceStreams } from '@/modules/traceability/widgets/streams'
@@ -32,7 +31,6 @@ function projectContributions(projectId: string) {
       <ProjectDialogs />
       <ActivityDialogs />
       <DocumentDialogs />
-      <TraceDialogs projectId={projectId} />
       <TraceCommands projectId={projectId} />
       <TraceStreams projectId={projectId} />
       <ProjectRunStatusItem projectId={projectId} />

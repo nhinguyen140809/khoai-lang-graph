@@ -29,8 +29,7 @@ export function relationSentence(
   otherTitle: string,
   titleOf: (linkType: string) => string,
 ): string {
-  const wordsOf = (linkType: string) =>
-    (linkTypeWords[linkType] ?? hasALinkTo(titleOf(linkType))).now
+  const wordsOf = (linkType: string) => linkTypeWords[linkType] ?? hasALinkTo(titleOf(linkType))
   switch (relation.direction) {
     case 'outgoing':
       return `${linkedItemMessages.thisItem} ${wordsOf(relation.linkType)} ${otherTitle}.`
@@ -48,14 +47,11 @@ function LinkedEntryBlock({
   entry,
   hrefOf,
   linkTitleOf,
-  menu,
 }: {
   entry: LinkedEntry
   hrefOf: ReturnType<typeof useItemHref>
   /** The title of the type of a link, as the definition of the workflow names it. */
   linkTitleOf: (linkType: string) => string
-  /** The entries of the menu of this entry, what the caller offers to do with its link, such as removing it. */
-  menu: ReactNode
 }) {
   const schemas = useContentSchemas()
   const titleOf = useItemTitleOf()
@@ -77,7 +73,6 @@ function LinkedEntryBlock({
             color={entry.quoteColor}
           />
         }
-        menu={menu}
       />
       <p className="text-xs">{relationSentence(entry.relation, title, linkTitleOf)}</p>
       {entry.isOutOfDate && entry.madeFromVersion !== null && (
@@ -93,19 +88,15 @@ function LinkedEntryBlock({
 
 /**
  * A card that opens on a click of its trigger, with the items at the other end of a link: each one
- * a card of its own that opens its page, with the menu of its link at its end, the sentence of the
- * relation under it, and the words the link quotes at its other end, in the color of that end.
+ * a card of its own that opens its page, with the sentence of the relation under it, and the words the link quotes at its other end, in the color of that end.
  */
 export function LinkedItemsPopover({
   projectId,
   entries,
-  renderMenu,
   children,
 }: {
   projectId: string
   entries: readonly LinkedEntry[]
-  /** Draws the entries of the menu of the card of each entry, what it offers to do with its link; no menu by default. */
-  renderMenu?: ((entry: LinkedEntry) => ReactNode) | undefined
   children: ReactNode
 }) {
   const hrefOf = useItemHref(projectId)
@@ -118,12 +109,7 @@ export function LinkedItemsPopover({
         {entries.map((entry, index) => (
           <div key={entry.item.id} className="space-y-3">
             {index > 0 && <Separator />}
-            <LinkedEntryBlock
-              entry={entry}
-              hrefOf={hrefOf}
-              linkTitleOf={linkTitleOf}
-              menu={renderMenu?.(entry)}
-            />
+            <LinkedEntryBlock entry={entry} hrefOf={hrefOf} linkTitleOf={linkTitleOf} />
           </div>
         ))}
       </PopoverContent>

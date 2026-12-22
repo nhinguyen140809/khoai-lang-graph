@@ -62,7 +62,6 @@ export const apiEndpoints = {
   itemTrace: apiEndpoint('/items/:itemId/trace'),
 
   projectTraceLinks: apiEndpoint('/projects/:projectId/trace-links'),
-  traceLink: apiEndpoint('/trace-links/:linkId'),
   traceabilityMatrix: apiEndpoint('/projects/:projectId/traceability/matrix'),
   traceabilityCoverage: apiEndpoint('/projects/:projectId/traceability/coverage'),
 

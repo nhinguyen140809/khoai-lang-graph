@@ -1,21 +1,5 @@
 import type { ArtifactItem } from '@/modules/artifact/entities'
 import type { ChangedTarget, ItemSummary, TraceLink } from '@/modules/trace/entities'
-import type { LinkType } from '@/modules/workflow/entities'
-import type { FieldProblem } from '@/shared/api/error'
-
-/** The link that the body of a request to make a link describes, before it has an id. */
-export interface NewTraceLinkRecord {
-  sourceItemId: string
-  targetItemId: string
-  linkType: string
-  /** The version of the target now. */
-  targetVersion: number
-  /** The words of the target that the link is about; null when it is about the whole target. */
-  targetQuote: string | null
-  /** The words of the source that the link is about; null when it is about the whole source. */
-  sourceQuote: string | null
-  note: string | null
-}
 
 /** A link as the fixtures write it: the keys of its two items, which the builder turns into ids. */
 export interface LinkSpec {
@@ -51,22 +35,4 @@ export interface GapRule {
   itemsIn: (project: ProjectLinks) => ArtifactItem[]
   /** What the answer carries for each item: the targets that changed under its links, if the gap is about them. */
   changedTargetsOf?: (item: ArtifactItem, project: ProjectLinks) => ChangedTarget[]
-}
-
-/** A link that a request asks for, with the project it is for, the items at its two ends and its type. */
-export interface CandidateLink {
-  /** The project the request is for. */
-  projectId: string
-  source: ArtifactItem
-  target: ArtifactItem
-  linkType: LinkType
-  /** The words of the target that the link is about; null when it is about the whole target. */
-  targetQuote: string | null
-  /** The words of the source that the link is about; null when it is about the whole source. */
-  sourceQuote: string | null
-}
-
-/** One rule that a link between two items of a project must keep: the problem when it does not. */
-export interface LinkRule {
-  check: (candidate: CandidateLink) => FieldProblem | null
 }

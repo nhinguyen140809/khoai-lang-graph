@@ -70,7 +70,7 @@ function ItemKeyLineBlock() {
 /** The link line, with its own error state. */
 function ItemLinkLines() {
   const context = useItemPageContext()
-  const { projectId, record, page, links } = context
+  const { projectId, record, links } = context
 
   if (!isReading(context)) return null
   return (
@@ -78,7 +78,7 @@ function ItemLinkLines() {
       resetKeys={[record.id]}
       fallbackRender={({ resetErrorBoundary }) => <LinkLineError onRetry={resetErrorBoundary} />}
     >
-      <ItemLinkLineBlock projectId={projectId} links={links} lockedReason={page.lockedReason} />
+      <ItemLinkLineBlock projectId={projectId} links={links} />
     </ErrorBoundary>
   )
 }

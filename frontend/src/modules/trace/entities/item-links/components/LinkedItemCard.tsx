@@ -25,7 +25,7 @@ interface LinkedItemCardProps {
   title: string
   /** What the card says in place of the kind over the title, such as the title with quoted words marked. */
   body?: ReactNode | undefined
-  /** The entries of the menu at the end of the card, such as removing the link; no menu without them. */
+  /** The entries of the menu at the end of the card, such as restoring a version; no menu without them. */
   menu?: ReactNode | undefined
   className?: string | undefined
 }

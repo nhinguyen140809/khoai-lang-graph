@@ -13,7 +13,7 @@ const outOfDateTitle = String(outOfDateItem.content.title)
 const noLinkItem = itemFixtureByKey(projectIds.mentor, 'ASM-001')
 const noLinkTitle = String(noLinkItem.content.title)
 
-// The item whose document takes changes, whose menu can open the Add link dialog.
+// An item of the analysis, whose page shows its menu of actions.
 const analysisItem = itemFixtureByKey(projectIds.mentor, 'AR-003')
 
 screenshots('Trace', (shot) => {
@@ -220,26 +220,6 @@ screenshots('Trace', (shot) => {
   shot('a chain while it loads', async ({ page, shoot }) => {
     await page.goto(`${chain}?mock-traces=loading`)
     await page.getByText('Loading the trace').waitFor()
-
-    await shoot()
-  })
-
-  shot('the add link dialog with a preview', async ({ page, user, shoot }) => {
-    await page.goto(`${project}/items/${analysisItem.id}`)
-    await user.expectRole('button', 'More actions')
-    await user.pressButton('More actions')
-    await user.pressMenuItem('Link to another item')
-
-    // A search of the other item, then its choice: the sentence of the link reads under the fields.
-    const search = page.getByRole('combobox', { name: 'Other item' })
-    await search.click()
-    await search.fill('Minh')
-    // An option of the search, not the title of a document of the panel beside it, which also
-    // says "Minh" and sits under the overlay of the dialog.
-    const persona = page.getByRole('option', { name: 'Minh' })
-    await persona.waitFor()
-    await persona.click()
-    await user.expectText('Search with free hours will involve Minh.')
 
     await shoot()
   })

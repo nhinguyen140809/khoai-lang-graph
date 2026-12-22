@@ -1,9 +1,7 @@
 import { screen } from '@testing-library/react'
-import { Trash2Icon } from 'lucide-react'
 import { describe, expect, it } from 'vitest'
 
 import type { ItemLinksResult } from '@/modules/trace/entities'
-import { DropdownActionItem } from '@/shared/components/ui/menu-action'
 import { renderWithProviders } from '@/test/render'
 import {
   expectNoAccessibilityViolations,
@@ -11,7 +9,6 @@ import {
   expectRole,
   expectText,
   pressButton,
-  pressEscape,
 } from '@/test/steps'
 
 import { ItemLinkLine } from '../ItemLinkLine'
@@ -87,20 +84,7 @@ const links = {
 } satisfies ItemLinksResult
 
 function renderLine() {
-  return renderWithProviders(
-    <ItemLinkLine
-      projectId="p1"
-      links={links}
-      renderMenu={() => (
-        <DropdownActionItem
-          icon={Trash2Icon}
-          label="Remove this link"
-          disabledReason={null}
-          onSelect={() => undefined}
-        />
-      )}
-    />,
-  )
+  return renderWithProviders(<ItemLinkLine projectId="p1" links={links} />)
 }
 
 describe('ItemLinkLine', () => {
@@ -135,17 +119,11 @@ describe('ItemLinkLine', () => {
     await expectRole('link', 'Analysed requirement, Requirement 1')
   })
 
-  it('offers to remove the link in the menu of the card of an outgoing chip, not of an incoming one', async () => {
+  it('opens the card of a chip with no menu on its link', async () => {
     renderLine()
 
     await pressButton('Analysed requirement, Requirement 1')
-    await pressButton('More actions')
-    await expectRole('menuitem', 'Remove this link')
-
-    await pressEscape()
-    await pressEscape()
-    await pressButton('Point to clarify, Fast has no number')
-    await expectText(/applies to this item/)
+    await expectRole('link', 'Analysed requirement, Requirement 1')
     expectNoRole('button', 'More actions')
   })
 
