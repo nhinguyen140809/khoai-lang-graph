@@ -166,7 +166,7 @@ Hai event sau không có dòng log tương ứng, nên chúng được ghi trự
 
 | Event | Attribute | Khi nào |
 |---|---|---|
-| `context` | tên section, số token ước lượng, `truncated` | `ContextBuilder` dựng xong messages |
+| `context` | `khoai.context.name` (tên công thức), `khoai.context.tokens`, `khoai.context.truncated`, `khoai.context.sections` (JSON: tên, độ ổn định, số token ước lượng, `left_out`, `is_cut`, `source_keys` của từng section) | `ContextBuilder` dựng xong messages |
 | `save` | `items_created`, `items_superseded`, `links_created`, `violations` (chưa có) | change set được lưu |
 
 ## 4. Phần dùng chung và cách tách khỏi business code
@@ -230,7 +230,7 @@ Span `step` được mở bên ngoài graph của LangGraph, tại thời điể
 | agent | Agent loop | chưa có agent loop |
 | llm | Model access, một span cho mỗi lần gọi | `ModelFactory`, qua một callback gắn vào model |
 | tool | `AgentLoop` | nơi chạy tool của run, và `run_tool` của assistant |
-| `context` | `ContextBuilder.build` | chưa có |
+| `context` | `ContextBuilder.build` | `ContextBuilder.build`, ghi vào span đang mở (PR 4.4) |
 | `save` | Step execution | `RunWalker`, ngay trước khi lưu change set. Chưa có `violations` |
 
 Mọi nơi trong backend đều lấy model từ factory của Model access. Vì vậy factory gắn sẵn một callback vào model, và callback này mở span cho mỗi lần gọi. Các node và assistant không phải sửa. Khi `ModelClient` được tách ra, callback này được thay bằng `TracingDecorator`.
