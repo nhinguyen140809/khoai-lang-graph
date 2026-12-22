@@ -21,7 +21,6 @@ from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, 
 from khoailanggraph.shared.search.contract import SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (
-    API,
     app,
     client,
     open_thread,
@@ -49,7 +48,7 @@ async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClie
     assert interrupt["allow_edits"] is True
     assert [ref["kind"] for ref in interrupt["review_artifacts"]] == ["persona_catalog"]
     assert [option["key"] for option in interrupt["options"]] == ["approve", "other"]
-    thread = (await client.get(f"{API}/threads/{thread_id}")).json()
+    thread = (await client.get(f"/threads/{thread_id}")).json()
     assert thread["active_run_id"] == run["id"]
 
 
@@ -57,14 +56,16 @@ async def _listen(app: FastAPI, client: AsyncClient, path: str, seconds: float) 
     """What the SSE route sends in `seconds`, read at the ASGI level: a transport of the test
     client waits for the end of a response, which a stream that stays open never has."""
     cookies = "; ".join(f"{cookie.name}={cookie.value}" for cookie in client.cookies.jar)
+    # The path is one of the API, as the client would send it under its base URL.
+    full_path = client.base_url.path.rstrip("/") + path
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
         "http_version": "1.1",
         "method": "GET",
         "scheme": "http",
-        "path": path,
-        "raw_path": path.encode(),
+        "path": full_path,
+        "raw_path": full_path.encode(),
         "query_string": b"",
         "headers": [(b"host", b"testserver"), (b"cookie", cookies.encode())],
         "client": ("127.0.0.1", 1),
@@ -95,7 +96,7 @@ async def test_the_stream_of_a_paused_run_sends_each_event_once_and_stays_open(
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
 
-    text = await _listen(app, client, f"{API}/runs/{run['id']}/stream", 1.5)
+    text = await _listen(app, client, f"/runs/{run['id']}/stream", 1.5)
 
     ids = [line[4:] for line in text.splitlines() if line.startswith("id: ")]
     assert ids
@@ -112,11 +113,11 @@ async def test_the_answer_continues_the_run_from_the_chosen_option(client: Async
     response = await resume_run(client, run["id"], interrupt, option="approve")
 
     assert response.status_code == 202
-    finished = (await client.get(f"{API}/runs/{run['id']}")).json()
+    finished = (await client.get(f"/runs/{run['id']}")).json()
     assert finished["status"] == "succeeded"
     resolved = next(
         entry
-        for entry in (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+        for entry in (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
         if entry["node"] == "checkpoint_personas"
     )
     assert resolved["status"] == "resolved"
@@ -124,11 +125,11 @@ async def test_the_answer_continues_the_run_from_the_chosen_option(client: Async
     assert resolved["decision"]["decided_by"] is not None
     catalog = next(
         a
-        for a in (await client.get(f"{API}/projects/{run['project_id']}/artifacts")).json()["items"]
+        for a in (await client.get(f"/projects/{run['project_id']}/artifacts")).json()["items"]
         if a["kind"] == "persona_catalog"
     )
     assert catalog["review_status"] == "approved"
-    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
     assert max(step["usage"]["output_tokens"] for step in steps["items"]) > 0
     assert finished["usage"]["output_tokens"] > 0
 
@@ -142,7 +143,7 @@ async def test_a_bad_answer_is_refused_and_a_second_answer_conflicts(client: Asy
     assert wrong_option.status_code == 422
     assert wrong_option.json()["errors"][0]["field"] == "option"
     unknown = await client.post(
-        f"{API}/runs/{run['id']}/resume", json={"interrupt_id": str(uuid4()), "option": "approve"}
+        f"/runs/{run['id']}/resume", json={"interrupt_id": str(uuid4()), "option": "approve"}
     )
     assert unknown.status_code == 404
 
@@ -168,7 +169,7 @@ async def test_rejecting_with_feedback_sends_the_run_back_with_a_directive(
     )
 
     assert response.status_code == 202
-    again = (await client.get(f"{API}/runs/{run['id']}")).json()
+    again = (await client.get(f"/runs/{run['id']}")).json()
     assert again["status"] == "interrupted"  # the analyst ran again and the review waits again
     second = await pending_interrupt(client, run["id"])
     assert second["id"] != interrupt["id"]
@@ -187,11 +188,11 @@ async def test_a_run_is_cancelled_while_it_waits(client: AsyncClient, app: FastA
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
 
-    response = await client.post(f"{API}/runs/{run['id']}/cancel")
+    response = await client.post(f"/runs/{run['id']}/cancel")
 
     assert response.status_code == 202
     assert response.json()["status"] == "cancelled"
-    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
     assert [entry["status"] for entry in interrupts] == ["cancelled"]
     async with container_of(app).session_factory()() as session:
         done = (
@@ -202,7 +203,7 @@ async def test_a_run_is_cancelled_while_it_waits(client: AsyncClient, app: FastA
             )
         ).all()
     assert len(done) == 1
-    thread = (await client.get(f"{API}/threads/{thread_id}")).json()
+    thread = (await client.get(f"/threads/{thread_id}")).json()
     assert thread["active_run_id"] is None
 
 
@@ -210,12 +211,12 @@ async def test_the_step_limit_fails_the_run(client: AsyncClient) -> None:
     thread_id = await open_thread(client)
     body = await send_task(client, thread_id, [])
     assert body["run"]["status"] == "succeeded"
-    second_thread = (
-        await client.post(f"{API}/projects/{body['run']['project_id']}/threads")
-    ).json()["id"]
+    second_thread = (await client.post(f"/projects/{body['run']['project_id']}/threads")).json()[
+        "id"
+    ]
 
     response = await client.post(
-        f"{API}/threads/{second_thread}/messages",
+        f"/threads/{second_thread}/messages",
         json={"content": "More", "run_config": {"max_steps": 2, "review_checkpoints": []}},
     )
 
@@ -232,7 +233,7 @@ async def test_a_spent_budget_refuses_new_work(client: AsyncClient, app: FastAPI
         user.monthly_budget_usd = 0.0
         await session.commit()
 
-    response = await client.post(f"{API}/threads/{thread_id}/messages", json={"content": TASK})
+    response = await client.post(f"/threads/{thread_id}/messages", json={"content": TASK})
 
     assert response.status_code == 429
     assert response.json()["code"] == "budget_exceeded"
@@ -244,22 +245,22 @@ async def test_a_repeated_request_with_the_same_key_gives_the_first_answer(
     thread_id = await open_thread(client)
     headers = {"Idempotency-Key": "key-1"}
     first = await client.post(
-        f"{API}/threads/{thread_id}/messages",
+        f"/threads/{thread_id}/messages",
         json={"content": TASK, "run_config": {"review_checkpoints": []}},
         headers=headers,
     )
     second = await client.post(
-        f"{API}/threads/{thread_id}/messages",
+        f"/threads/{thread_id}/messages",
         json={"content": TASK, "run_config": {"review_checkpoints": []}},
         headers=headers,
     )
 
     assert first.status_code == second.status_code == 201
     assert first.json() == second.json()
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     assert len(runs) == 1
     other = await client.post(
-        f"{API}/projects", json={"name": "x"}, headers=headers
+        "/projects", json={"name": "x"}, headers=headers
     )  # same key, another request
     assert other.status_code == 422
 
@@ -271,13 +272,13 @@ async def test_a_later_message_starts_a_run_at_the_intent_router(client: AsyncCl
 
     second = (
         await client.post(
-            f"{API}/threads/{thread_id}/messages",
+            f"/threads/{thread_id}/messages",
             json={"content": "Also support alumni.", "run_config": {"review_checkpoints": []}},
         )
     ).json()["run"]
 
     assert second["number"] == 2
-    steps = (await client.get(f"{API}/runs/{second['id']}/steps", params={"limit": 200})).json()
+    steps = (await client.get(f"/runs/{second['id']}/steps", params={"limit": 200})).json()
     assert steps["items"][0]["node"] == "intent_router"
 
 
@@ -288,11 +289,11 @@ async def test_a_user_edits_while_the_run_waits_and_the_run_goes_on_with_the_edi
     run = (await send_task(client, thread_id, ["checkpoint_analysis"]))["run"]
     interrupt = await pending_interrupt(client, run["id"])
     analysis = interrupt["review_artifacts"][0]
-    items = (await client.get(f"{API}/artifacts/{analysis['artifact_id']}/items")).json()["items"]
+    items = (await client.get(f"/artifacts/{analysis['artifact_id']}/items")).json()["items"]
     target = next(item for item in items if item["kind"] == "analyzed_requirement")
 
     edited = await client.patch(
-        f"{API}/items/{target['id']}",
+        f"/items/{target['id']}",
         json={"content": {**target["content"], "statement": "Edited."}},
     )
     assert edited.status_code == 200, edited.text
@@ -315,13 +316,13 @@ async def test_a_user_edits_while_the_run_waits_and_the_run_goes_on_with_the_edi
     )
 
     assert response.status_code == 202
-    assert (await client.get(f"{API}/runs/{run['id']}")).json()["status"] == "succeeded"
-    decision = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    assert (await client.get(f"/runs/{run['id']}")).json()["status"] == "succeeded"
+    decision = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
     resolved = next(entry for entry in decision if entry["id"] == interrupt["id"])
     assert resolved["decision"]["option"] == "accept"
     # Once the run has moved on, the review is over: edits are refused again.
     late = await client.patch(
-        f"{API}/items/{target['id']}", json={"content": {**target["content"], "statement": "Late."}}
+        f"/items/{target['id']}", json={"content": {**target["content"], "statement": "Late."}}
     )
     assert late.status_code == 409
 
@@ -404,9 +405,9 @@ async def test_a_step_keeps_the_notes_it_wrote_and_the_stream_sends_each_one(
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
 
-    steps = (await client.get(f"{API}/runs/{run['id']}/steps")).json()["items"]
+    steps = (await client.get(f"/runs/{run['id']}/steps")).json()["items"]
     planner = next(step for step in steps if step["node"] == "planner")
-    text = await _listen(app, client, f"{API}/runs/{run['id']}/stream", 1.5)
+    text = await _listen(app, client, f"/runs/{run['id']}/stream", 1.5)
 
     assert [(note["kind"], note["text"]) for note in planner["notes"]] == [
         ("doing", "I am listing who the idea affects."),
@@ -502,11 +503,11 @@ async def test_the_planner_asks_before_the_plan_and_writes_it_from_the_answers(
         )
 
     assert accepted.status_code == 202
-    finished = (await client.get(f"{API}/runs/{run['id']}")).json()
+    finished = (await client.get(f"/runs/{run['id']}")).json()
     assert finished["status"] == "succeeded"
     # The planner comes back with the answers as a part of the idea and writes the plan.
     assert "How do students sign in?: own" in seen_by_the_plan[0]
-    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
     assert [step["node"] for step in steps["items"]][:5] == [
         "intent_router",
         "planner",
@@ -538,7 +539,7 @@ async def test_the_answers_to_the_questions_of_the_agent_are_checked_and_continu
 
     assert refused.status_code == 422
     assert accepted.status_code == 202
-    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
     ask = next(item for item in interrupts if item["node"] == "ask_personas")
     assert ask["decision"]["answers"]["focus"]["choice_keys"] == ["mentors"]
 
@@ -558,7 +559,7 @@ async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
 
     assert accepted.status_code == 202
     whole = {"focus": {"choice_keys": ["mentors"], "text": None, "number": None}}
-    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
     ask = next(item for item in interrupts if item["node"] == "ask_personas")
     assert ask["decision"]["answers"] == whole
 
@@ -570,7 +571,7 @@ async def test_an_answer_sent_with_fields_left_out_is_returned_with_all_of_them(
         ).one()
         stored.answers_json = b'{"focus": {"choice_keys": ["mentors"]}}'
         await session.commit()
-    interrupts = (await client.get(f"{API}/runs/{run['id']}/interrupts")).json()["items"]
+    interrupts = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
     ask = next(item for item in interrupts if item["node"] == "ask_personas")
     assert ask["decision"]["answers"] == whole
 
@@ -605,7 +606,7 @@ async def test_the_persona_generator_asks_before_it_writes_and_writes_from_the_a
     assert review["node"] == "checkpoint_personas"
     (written,) = seen_by_the_generator
     assert "Whom should the interviews focus on? The mentors" in written
-    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
     walked = [step["node"] for step in steps["items"]]
     start = walked.index("persona_generator")
     assert walked[start : start + 4] == [
@@ -669,12 +670,12 @@ async def test_something_else_needs_words_and_goes_to_the_intent_router_as_a_mes
     assert other["approves"] is False
     assert refused.status_code == 422
     assert accepted.status_code == 202
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     said = [message for message in messages if message["content"] == "Also interview a librarian."]
     assert [message["author"] for message in said] == ["user"]
     deadline = time.monotonic() + 30
     while time.monotonic() < deadline:
-        steps = (await client.get(f"{API}/runs/{run['id']}/steps")).json()["items"]
+        steps = (await client.get(f"/runs/{run['id']}/steps")).json()["items"]
         if any(step["node"] == "intent_router" for step in steps):
             break
         await asyncio.sleep(0.5)

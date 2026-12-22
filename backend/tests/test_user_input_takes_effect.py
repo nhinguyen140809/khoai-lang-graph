@@ -16,7 +16,6 @@ import khoailanggraph.llm.factory as llm_factory
 from khoailanggraph.features.runs.executor import RunWalker
 from support.api_helpers import TASK
 from support.api_runs import (
-    API,
     app,
     client,
     open_thread,
@@ -119,7 +118,7 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
     assert answered.status_code == 202
     second = await pending_interrupt(client, run["id"])
     sent = await client.post(
-        f"{API}/threads/{thread_id}/messages", json={"content": "Also work offline."}
+        f"/threads/{thread_id}/messages", json={"content": "Also work offline."}
     )
     assert sent.json()["message"]["delivery"] == "pending"
 
@@ -139,15 +138,15 @@ async def test_what_a_step_received_before_comes_after_what_is_new_and_as_done(
     first = await pending_interrupt(client, run["id"])
     await resume_run(client, run["id"], first, option="not_ok", feedback="Name the booking window.")
     second = await pending_interrupt(client, run["id"])
-    await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Also work offline."})
+    await client.post(f"/threads/{thread_id}/messages", json={"content": "Also work offline."})
 
     await resume_run(client, run["id"], second, option="ok")
 
     after_the_message = reading.read["engineer"][-1]
     done = after_the_message.index("Asked before in this run and already done")
     assert after_the_message.index(_ROUTED) < done < after_the_message.index("Name the booking")
-    directives = (await client.get(f"{API}/runs/{run['id']}/directives")).json()["items"]
-    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    directives = (await client.get(f"/runs/{run['id']}/directives")).json()["items"]
+    steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
     node_of = {step["id"]: step["node"] for step in steps["items"]}
     feedback = next(entry for entry in directives if entry["source"] == "review_feedback")
     assert node_of[feedback["consumed_by_step_id"]] == "requirement_engineer"
@@ -164,7 +163,7 @@ async def test_what_a_failed_validation_found_reaches_both_steps_that_write_agai
     found = "No user story inherits measurable acceptance criteria"
     assert found in reading.read["engineer"][-1]
     assert found in reading.read["backlog"][-1]
-    directives = (await client.get(f"{API}/runs/{run['id']}/directives")).json()["items"]
+    directives = (await client.get(f"/runs/{run['id']}/directives")).json()["items"]
     told = sorted(entry["target_node"] for entry in directives if entry["source"] == "validation")
     assert told == ["backlog_manager", "requirement_engineer"]
 
@@ -216,10 +215,10 @@ async def test_a_second_message_does_not_take_the_place_of_the_first(
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
     first = await pending_interrupt(client, run["id"])
-    await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Offline."})
+    await client.post(f"/threads/{thread_id}/messages", json={"content": "Offline."})
     await resume_run(client, run["id"], first, option="ok")
     second = await pending_interrupt(client, run["id"])
-    await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Dark mode."})
+    await client.post(f"/threads/{thread_id}/messages", json={"content": "Dark mode."})
 
     assert (await resume_run(client, run["id"], second, option="ok")).status_code == 202
 
@@ -242,11 +241,11 @@ async def test_messages_left_by_a_run_are_all_read_by_the_run_they_start(
     run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
     review = await pending_interrupt(client, run["id"])
     for content in ("Work offline.", "Add a dark mode."):
-        await client.post(f"{API}/threads/{thread_id}/messages", json={"content": content})
+        await client.post(f"/threads/{thread_id}/messages", json={"content": content})
 
     with patch.object(RunWalker, "_pending_messages", only_when_the_run_is_over):
         # The rework after the validation is reviewed too: answer until the run is over.
-        while (await client.get(f"{API}/runs/{run['id']}")).json()["status"] == "interrupted":
+        while (await client.get(f"/runs/{run['id']}")).json()["status"] == "interrupted":
             review = await pending_interrupt(client, run["id"])
             assert (await resume_run(client, run["id"], review, option="ok")).status_code == 202
 
@@ -260,16 +259,16 @@ async def test_a_retry_of_the_step_that_reads_messages_reads_them_again(
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
     review = await pending_interrupt(client, run["id"])
-    await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Work offline."})
+    await client.post(f"/threads/{thread_id}/messages", json={"content": "Work offline."})
     reading.router_failures = 3  # every attempt of the step
     await resume_run(client, run["id"], review, option="ok")
-    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    steps = (await client.get(f"/runs/{run['id']}/steps", params={"limit": 200})).json()
     failed = steps["items"][-1]
     assert (failed["node"], failed["status"]) == ("intent_router", "failed")
 
     reading.routed.clear()
 
-    retry = await client.post(f"{API}/runs/{run['id']}/retry", json={"from_step_id": failed["id"]})
+    retry = await client.post(f"/runs/{run['id']}/retry", json={"from_step_id": failed["id"]})
 
     assert retry.status_code == 202, retry.text
     assert reading.routed == ["1. Work offline."], retry.json()

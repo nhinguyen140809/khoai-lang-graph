@@ -15,13 +15,14 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution
-from support.api_runs import API, open_thread
+from support.api_runs import open_thread
 from support.app import open_app
 from support.assistant_turns import assistant_turn_handler, claim_assistant_turn, do_assistant_turns
 from support.scripted_assistant import OPEN, SEEN, STEPS, assistant_answers
@@ -59,7 +60,7 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(
         transport=ASGITransport(app=app),
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -73,12 +74,12 @@ def session(app: FastAPI) -> Iterator[Session]:
 
 async def _runs(client: AsyncClient, thread_id: str) -> list[dict[str, Any]]:
     """The runs of a thread, oldest first."""
-    items = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    items = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     return sorted(items, key=lambda run: int(run["number"]))
 
 
 async def _messages(client: AsyncClient, thread_id: str) -> list[dict[str, Any]]:
-    return list((await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"])
+    return list((await client.get(f"/threads/{thread_id}/messages")).json()["items"])
 
 
 async def _stop_at_commit(app: FastAPI, number: int) -> bool:
@@ -209,7 +210,7 @@ async def test_an_answer_that_is_cancelled_while_the_assistant_decides_starts_no
             job = asyncio.create_task(asyncio.to_thread(assistant_turn_handler(app).run, claimed))
             await asyncio.sleep(0.5)  # the model has its only prompt and is held
             [run] = await _runs(client, thread_id)
-            cancel = await client.post(f"{API}/runs/{run['id']}/cancel")
+            cancel = await client.post(f"/runs/{run['id']}/cancel")
             assert cancel.status_code == 202, cancel.text
         finally:
             OPEN.set()

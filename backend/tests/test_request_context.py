@@ -41,10 +41,12 @@ CASES = [
 
 
 @pytest.mark.parametrize("case", as_params(CASES))
-async def test_the_answer_carries_the_id_of_the_request(client: AsyncClient, case: IdCase) -> None:
+async def test_the_answer_carries_the_id_of_the_request(
+    site_client: AsyncClient, case: IdCase
+) -> None:
     headers = {REQUEST_ID_HEADER: case.sent} if case.sent is not None else {}
 
-    response = await client.get("/health", headers=headers)
+    response = await site_client.get("/health", headers=headers)
 
     answered = response.headers[REQUEST_ID_HEADER]
     assert (answered == case.sent) is case.kept
@@ -52,7 +54,7 @@ async def test_the_answer_carries_the_id_of_the_request(client: AsyncClient, cas
 
 
 async def test_a_line_logged_while_serving_carries_the_id(
-    app: FastAPI, client: AsyncClient
+    app: FastAPI, site_client: AsyncClient
 ) -> None:
     @app.get("/logs-a-line")
     async def logs_a_line() -> dict[str, str]:
@@ -60,7 +62,7 @@ async def test_a_line_logged_while_serving_carries_the_id(
         return {}
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
-        response = await client.get("/logs-a-line", headers={REQUEST_ID_HEADER: "req-1"})
+        response = await site_client.get("/logs-a-line", headers={REQUEST_ID_HEADER: "req-1"})
 
     assert response.status_code == 200
     assert [line.get("request_id") for line in lines if line["event"] == "served"] == ["req-1"]

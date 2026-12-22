@@ -23,14 +23,12 @@ TASK = "I want to build an online platform for university students to find mento
 
 async def seeded_run(client: AsyncClient) -> tuple[str, str]:
     """Sign in, create a project and run the workflow once; returns the project and thread ids."""
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    project = await client.post(
-        "/api/v1/projects", json={"name": "Mentors", "output_language": "en"}
-    )
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    project = await client.post("/projects", json={"name": "Mentors", "output_language": "en"})
     project_id = project.json()["id"]
-    thread = await client.post(f"/api/v1/projects/{project_id}/threads")
-    await client.post(f"/api/v1/threads/{thread.json()['id']}/messages", json={"content": TASK})
+    thread = await client.post(f"/projects/{project_id}/threads")
+    await client.post(f"/threads/{thread.json()['id']}/messages", json={"content": TASK})
     return project_id, thread.json()["id"]
 
 

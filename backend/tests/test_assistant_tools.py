@@ -16,6 +16,7 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.shared.catalogs import guide_page
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.domain.run_config import RunConfig, RunParameters
 from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
@@ -39,7 +40,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-tools.db"
-API = "/api/v1"
 
 
 @pytest.fixture
@@ -63,15 +63,13 @@ async def seeded(
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as client:
-        await client.post(f"{API}/auth/register", json=REGISTER)
-        await client.post(
-            f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"}
-        )
-        project_id = (await client.post(f"{API}/projects", json={"name": "Mentors"})).json()["id"]
-        thread_id = (await client.post(f"{API}/projects/{project_id}/threads")).json()["id"]
+        await client.post("/auth/register", json=REGISTER)
+        await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+        project_id = (await client.post("/projects", json={"name": "Mentors"})).json()["id"]
+        thread_id = (await client.post(f"/projects/{project_id}/threads")).json()["id"]
 
     factory: async_sessionmaker[AsyncSession] = container_of(app).session_factory()
     async with factory() as session:

@@ -57,16 +57,16 @@ def test_a_hash_that_cannot_be_read_matches_no_password(stored: str) -> None:
 async def test_a_sign_in_replaces_the_hash_of_an_older_account(
     app: FastAPI, client: AsyncClient
 ) -> None:
-    await client.post("/api/v1/auth/register", json=REGISTER, headers=ORIGIN)
+    await client.post("/auth/register", json=REGISTER, headers=ORIGIN)
     async with container_of(app).session_factory()() as session:
         await session.execute(sa.update(UserRow).values(password_hash=_older_hash(PASSWORD)))
         await session.commit()
     credentials = {"email": REGISTER["email"], "password": PASSWORD}
 
-    first = await client.post("/api/v1/auth/login", json=credentials, headers=ORIGIN)
+    first = await client.post("/auth/login", json=credentials, headers=ORIGIN)
     async with container_of(app).session_factory()() as session:
         stored = await session.scalar(sa.select(UserRow.password_hash))
-    second = await client.post("/api/v1/auth/login", json=credentials, headers=ORIGIN)
+    second = await client.post("/auth/login", json=credentials, headers=ORIGIN)
 
     assert (first.status_code, second.status_code) == (204, 204)
     assert stored is not None

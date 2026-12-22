@@ -84,7 +84,7 @@ async def test_what_the_assistant_sends_to_the_model_changes_only_on_purpose(
     requests = _record(monkeypatch)
 
     sent = await file_client.post(
-        f"/api/v1/threads/{thread_id}/messages", json={"content": "What does REQ-001 say?"}
+        f"/threads/{thread_id}/messages", json={"content": "What does REQ-001 say?"}
     )
 
     assert sent.status_code == 201, sent.text

@@ -8,12 +8,11 @@ from unittest.mock import patch
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from khoailanggraph.api.versions import V1_PREFIX
 from support.api_helpers import REGISTER
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-
-API = "/api/v1"
 
 
 async def test_a_write_is_committed_before_the_response_is_sent(app: FastAPI) -> None:
@@ -36,12 +35,12 @@ async def test_a_write_is_committed_before_the_response_is_sent(app: FastAPI) ->
         app.router.lifespan_context(app),
         AsyncClient(
             transport=ASGITransport(app=noting_app),
-            base_url="http://test",
+            base_url=f"http://test{V1_PREFIX}",
             headers={"Origin": "http://localhost:3000"},
         ) as http,
     ):
         with patch.object(AsyncSession, "commit", noting_commit):
-            response = await http.post(f"{API}/auth/register", json=REGISTER)
+            response = await http.post("/auth/register", json=REGISTER)
 
     assert response.status_code == 201, response.text
     assert order[-1] == "response"

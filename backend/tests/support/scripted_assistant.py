@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 import khoailanggraph.llm.factory as llm_factory
-from support.api_runs import API
 from support.fake_data import DemoData
 
 if TYPE_CHECKING:
@@ -70,5 +69,5 @@ async def send_message(
 ) -> Response:
     """Send a message to the thread, with these headers."""
     return await client.post(
-        f"{API}/threads/{thread_id}/messages", json={"content": content}, headers=headers
+        f"/threads/{thread_id}/messages", json={"content": content}, headers=headers
     )

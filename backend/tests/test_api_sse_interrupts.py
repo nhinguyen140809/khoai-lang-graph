@@ -13,6 +13,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow
 from support.app import open_app
 from support.settings import make_settings
@@ -46,7 +47,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -54,14 +55,12 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 async def _run_once(client: AsyncClient) -> str:
     """Register, sign in, and run the workflow once; returns the run id."""
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    project = await client.post("/api/v1/projects", json=PROJECT_BODY)
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    project = await client.post("/projects", json=PROJECT_BODY)
     project_id = project.json()["id"]
-    thread = await client.post(f"/api/v1/projects/{project_id}/threads")
-    response = await client.post(
-        f"/api/v1/threads/{thread.json()['id']}/messages", json={"content": TASK}
-    )
+    thread = await client.post(f"/projects/{project_id}/threads")
+    response = await client.post(f"/threads/{thread.json()['id']}/messages", json={"content": TASK})
     return str(response.json()["run"]["id"])
 
 
@@ -70,7 +69,7 @@ async def _read_stream(client: AsyncClient, run_id: str, after: int = 0) -> list
     lines: list[str] = []
     async with client.stream(
         "GET",
-        f"/api/v1/runs/{run_id}/stream",
+        f"/runs/{run_id}/stream",
         params={"after": after},
         timeout=10.0,
     ) as response:
@@ -129,7 +128,7 @@ async def test_a_run_without_reviews_records_the_defaults_it_took(client: AsyncC
     interrupt resolved at once, with a decision that has no user, except a checkpoint with nothing
     under review."""
     run_id = await _run_once(client)
-    response = await client.get(f"/api/v1/runs/{run_id}/interrupts")
+    response = await client.get(f"/runs/{run_id}/interrupts")
 
     assert response.status_code == 200
     items = response.json()["items"]
@@ -141,15 +140,15 @@ async def test_a_run_without_reviews_records_the_defaults_it_took(client: AsyncC
     ]
     assert {entry["status"] for entry in items} == {"resolved"}
     assert all(entry["decision"]["decided_by"] is None for entry in items)
-    assert (
-        await client.get(f"/api/v1/runs/{run_id}/interrupts", params={"status": "pending"})
-    ).json()["items"] == []
+    assert (await client.get(f"/runs/{run_id}/interrupts", params={"status": "pending"})).json()[
+        "items"
+    ] == []
 
 
 async def test_resume_answers_409_when_not_interrupted(client: AsyncClient) -> None:
     run_id = await _run_once(client)
     response = await client.post(
-        f"/api/v1/runs/{run_id}/resume",
+        f"/runs/{run_id}/resume",
         json={"interrupt_id": str(uuid4()), "option": "accept"},
     )
 
@@ -159,7 +158,7 @@ async def test_resume_answers_409_when_not_interrupted(client: AsyncClient) -> N
 
 async def test_cancel_finished_run_answers_409(client: AsyncClient) -> None:
     run_id = await _run_once(client)
-    response = await client.post(f"/api/v1/runs/{run_id}/cancel")
+    response = await client.post(f"/runs/{run_id}/cancel")
 
     assert response.status_code == 409
     assert response.json()["code"] == "invalid_state"
@@ -211,10 +210,10 @@ async def test_interrupts_come_oldest_first_with_the_decision_of_a_resolved_one(
         await session.commit()
 
     # The run took its default at its own checkpoints; the two rows above are the oldest.
-    everything = (await client.get(f"/api/v1/runs/{run_id}/interrupts")).json()["items"][:2]
-    waiting = (
-        await client.get(f"/api/v1/runs/{run_id}/interrupts", params={"status": "pending"})
-    ).json()["items"]
+    everything = (await client.get(f"/runs/{run_id}/interrupts")).json()["items"][:2]
+    waiting = (await client.get(f"/runs/{run_id}/interrupts", params={"status": "pending"})).json()[
+        "items"
+    ]
 
     assert [entry["node"] for entry in everything] == ["checkpoint_personas", "checkpoint_analysis"]
     assert everything[0]["decision"] == {
@@ -233,6 +232,6 @@ async def test_interrupts_come_oldest_first_with_the_decision_of_a_resolved_one(
 async def test_a_status_that_no_interrupt_has_is_refused(client: AsyncClient) -> None:
     run_id = await _run_once(client)
 
-    response = await client.get(f"/api/v1/runs/{run_id}/interrupts", params={"status": "open"})
+    response = await client.get(f"/runs/{run_id}/interrupts", params={"status": "open"})
 
     assert response.status_code == 422

@@ -15,6 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.statuses import RunStatus, StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant.models import AssistantTurnRow
@@ -31,7 +32,7 @@ from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution
 from support import fake_data
-from support.api_runs import API, open_thread, pending_interrupt, resume_run
+from support.api_runs import open_thread, pending_interrupt, resume_run
 from support.api_runs import send_task as send
 from support.app import job_handlers_of, open_app
 from support.assistant_turns import do_assistant_turns
@@ -71,7 +72,7 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     async with AsyncClient(
         transport=ASGITransport(app=app),
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -93,7 +94,7 @@ async def _send(
     """Send a message about the work, have the assistant hand it on, and return the run of it."""
     await send(client, thread_id, reviews)
     assert await do_assistant_turns(app) == 1
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     return dict(next(run for run in runs if run["workflow_name"] != "assistance"))
 
 
@@ -213,7 +214,7 @@ def _documents(session: Session) -> dict[str, int]:
 
 
 async def _run(client: AsyncClient, run_id: str) -> dict[str, Any]:
-    return dict((await client.get(f"{API}/runs/{run_id}")).json())
+    return dict((await client.get(f"/runs/{run_id}")).json())
 
 
 async def test_a_run_waits_for_a_worker_which_walks_it_to_its_end(
@@ -252,8 +253,8 @@ async def test_a_worker_that_stops_at_any_commit_is_followed_by_one_that_ends_th
     _work(app)
     expected_documents = _documents(session)
     expected_nodes = [node for node, _status in _steps(session, whole["id"])]
-    project = await client.post(f"{API}/projects", json={"name": "Again"})
-    thread = await client.post(f"{API}/projects/{project.json()['id']}/threads")
+    project = await client.post("/projects", json={"name": "Again"})
+    thread = await client.post(f"/projects/{project.json()['id']}/threads")
 
     run = await _send(client, app, str(thread.json()["id"]), [])
     script = DemoCalls()
@@ -317,7 +318,7 @@ async def test_a_message_that_a_lost_step_took_in_is_read_again(
     _stop_in(app, "intent_router")
     _work(app)
 
-    sent = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    sent = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     assert {m["delivery"] for m in sent if m["author"] == "user"} <= {"delivered", "started_run"}
 
 

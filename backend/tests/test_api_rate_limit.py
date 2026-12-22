@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from pydantic import ValidationError
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.settings import RateLimitSettings, RateLimitStoreKind
 from support.app import open_app
 from support.settings import make_settings
@@ -20,7 +21,6 @@ if TYPE_CHECKING:
 
     from fastapi import FastAPI
 
-API = "/api/v1"
 ORIGIN = {"Origin": "http://testserver"}
 EMAIL = "ada@example.com"
 PASSWORD = "long enough"  # noqa: S105 - of a test account
@@ -47,17 +47,19 @@ async def app(request: pytest.FixtureRequest, tmp_path: Path) -> AsyncIterator[F
 
 def _client(app: FastAPI, address: str = "203.0.113.1") -> AsyncClient:
     transport = ASGITransport(app=app, client=(address, 1234))
-    return AsyncClient(transport=transport, base_url="http://testserver", headers=ORIGIN)
+    return AsyncClient(
+        transport=transport, base_url=f"http://testserver{V1_PREFIX}", headers=ORIGIN
+    )
 
 
 async def _login(client: AsyncClient, email: str = EMAIL, password: str = PASSWORD) -> Response:
-    return await client.post(f"{API}/auth/login", json={"email": email, "password": password})
+    return await client.post("/auth/login", json={"email": email, "password": password})
 
 
 async def _signed_in(app: FastAPI) -> AsyncClient:
     client = _client(app)
     body = {"email": EMAIL, "password": PASSWORD, "display_name": "Ada"}
-    assert (await client.post(f"{API}/auth/register", json=body)).status_code == 201
+    assert (await client.post("/auth/register", json=body)).status_code == 201
     assert (await _login(client)).status_code == 204
     return client
 
@@ -102,7 +104,7 @@ async def test_attempts_of_one_address_are_counted_over_all_accounts(app: FastAP
 async def test_attempts_with_a_body_that_is_refused_are_counted_too(app: FastAPI) -> None:
     client = _client(app)
 
-    answers = [await client.post(f"{API}/auth/login", json={}) for _ in range(7)]
+    answers = [await client.post("/auth/login", json={}) for _ in range(7)]
 
     assert {answer.status_code for answer in answers[:6]} == {422}
     _assert_limited(answers[6])
@@ -112,12 +114,12 @@ async def test_people_behind_a_trusted_proxy_are_told_apart(app: FastAPI) -> Non
     proxied = ProxyHeadersMiddleware(app, trusted_hosts="10.0.0.1")  # type: ignore[arg-type]
     transport = ASGITransport(app=proxied, client=("10.0.0.1", 1))  # type: ignore[arg-type]
     async with AsyncClient(
-        transport=transport, base_url="http://testserver", headers=ORIGIN
+        transport=transport, base_url=f"http://testserver{V1_PREFIX}", headers=ORIGIN
     ) as http:
 
         async def attempt(number: int, address: str) -> Response:
             return await http.post(
-                f"{API}/auth/login",
+                "/auth/login",
                 json={"email": f"user{number}@example.com", "password": "a guess"},
                 headers={"X-Forwarded-For": address},
             )
@@ -134,17 +136,17 @@ async def test_the_requests_that_make_a_model_work_have_a_lower_limit(app: FastA
     missing = "00000000-0000-4000-8000-000000000000"
     paths = [f"/threads/{missing}/messages", f"/runs/{missing}/resume", f"/runs/{missing}/retry"]
 
-    answers = [await client.post(f"{API}{path}", json={}) for path in paths]
+    answers = [await client.post(path, json={}) for path in paths]
 
     assert [answer.status_code for answer in answers[:2]] == [422, 422]
     _assert_limited(answers[2])
-    assert (await client.get(f"{API}/projects")).status_code == 200
+    assert (await client.get("/projects")).status_code == 200
 
 
 async def test_all_requests_of_a_user_are_counted(app: FastAPI) -> None:
     client = await _signed_in(app)
 
-    answers = [await client.get(f"{API}/projects") for _ in range(9)]
+    answers = [await client.get("/projects") for _ in range(9)]
 
     assert {answer.status_code for answer in answers[:8]} == {200}
     _assert_limited(answers[8])

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.settings import get_settings
 from support.app import open_app
 from support.settings import make_settings
@@ -43,7 +44,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -51,10 +52,10 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 async def project_id(client: AsyncClient) -> str:
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
     created = await client.post(
-        "/api/v1/projects",
+        "/projects",
         json={"name": "Mentor platform", "description": None, "output_language": "en"},
     )
     return str(created.json()["id"])
@@ -65,7 +66,7 @@ async def upload(
 ) -> Response:
     payload = content.encode("utf-8") if isinstance(content, str) else content
     files = {"file": (name, payload, "text/plain")}
-    return await client.post(f"/api/v1/projects/{project}/documents", files=files, data=fields)
+    return await client.post(f"/projects/{project}/documents", files=files, data=fields)
 
 
 async def test_upload_txt_round_trip(client: AsyncClient, project_id: str) -> None:
@@ -73,13 +74,13 @@ async def test_upload_txt_round_trip(client: AsyncClient, project_id: str) -> No
     response = await upload(client, project_id, "survey.txt", text, title="Student survey")
     assert response.status_code == 201, response.text
     body = response.json()
-    assert response.headers["location"] == f"/api/v1/documents/{body['id']}"
+    assert response.headers["location"] == f"{V1_PREFIX}/documents/{body['id']}"
     assert body["format"] == "txt"
     assert body["latest_version"] == 1
     assert body["text"] == text
     assert "storage_key" not in body
 
-    detail = await client.get(f"/api/v1/documents/{body['id']}")
+    detail = await client.get(f"/documents/{body['id']}")
     assert detail.status_code == 200
     assert detail.json()["text"] == text
     assert [v["version"] for v in detail.json()["versions"]] == [1]
@@ -122,7 +123,7 @@ async def test_new_version_appends_and_old_text_stays(client: AsyncClient, proje
     assert second.json()["text"] == "second words"
     assert [v["version"] for v in second.json()["versions"]] == [1, 2]
 
-    pinned = await client.get(f"/api/v1/documents/{first['id']}", params={"version": 1})
+    pinned = await client.get(f"/documents/{first['id']}", params={"version": 1})
     assert pinned.json()["text"] == "first words"
 
 
@@ -130,17 +131,17 @@ async def test_list_is_newest_first_and_soft_delete(client: AsyncClient, project
     first = (await upload(client, project_id, "a.txt", "one")).json()
     await upload(client, project_id, "b.txt", "two")
 
-    listed = await client.get(f"/api/v1/projects/{project_id}/documents")
+    listed = await client.get(f"/projects/{project_id}/documents")
     body = listed.json()
     assert listed.status_code == 200
     assert [doc["filename"] for doc in body["items"]] == ["b.txt", "a.txt"]
     assert body["next_cursor"] is None
 
-    gone = await client.delete(f"/api/v1/documents/{first['id']}")
+    gone = await client.delete(f"/documents/{first['id']}")
     assert gone.status_code == 204
-    missing = await client.get(f"/api/v1/documents/{first['id']}")
+    missing = await client.get(f"/documents/{first['id']}")
     assert missing.status_code == 404
-    after_delete = await client.get(f"/api/v1/projects/{project_id}/documents")
+    after_delete = await client.get(f"/projects/{project_id}/documents")
     assert [doc["filename"] for doc in after_delete.json()["items"]] == ["b.txt"]
 
 
