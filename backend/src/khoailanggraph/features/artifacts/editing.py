@@ -23,13 +23,11 @@ from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus, RunStatus
 from khoailanggraph.features.artifacts import messages
 from khoailanggraph.features.artifacts.change_store import EditJournal, change_set_of, save_changes
-from khoailanggraph.features.artifacts.loops import closes_loop
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
     ArtifactRevisionRow,
     ArtifactRow,
     ItemRevisionRow,
-    TraceLinkRow,
 )
 from khoailanggraph.features.artifacts.service import (
     bump_artifact,
@@ -40,8 +38,6 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.shared.types.errors import (
-    AppError,
-    ErrorCode,
     invalid_state,
     not_found,
     version_conflict,
@@ -313,97 +309,3 @@ def restore_item(session: Session, item_id: UUID, version: int, by: Origin) -> A
     _changed_item(row, "restored", by, session)
     bump_artifact(session, artifact, "restored", by)
     return row
-
-
-# - the trace links of the project -
-
-
-def create_link(  # noqa: PLR0913 - older than the rule
-    session: Session,
-    project_id: UUID,
-    *,
-    source_item_id: UUID,
-    target_item_id: UUID,
-    link_type: str,
-    note: str | None,
-    source_quote: str | None,
-    target_quote: str | None,
-) -> TraceLinkRow:
-    """Create a link by hand. The link type is one of the definition that is not only for the
-    agents, the pair of kinds is one the link type allows, and a quote follows the quote rules."""
-    types = wf.link_types()
-    source = _item(session, source_item_id)
-    target = _item(session, target_item_id)
-    if source.project_id != project_id or target.project_id != project_id:
-        raise not_found(messages.ITEM_NOT_FOUND)
-    if link_type not in types:
-        raise _refuse(RuleName.LINK_TYPE, messages.NOT_A_LINK_TYPE, "link_type")
-    if types[link_type].get("agent_only"):
-        raise _refuse(RuleName.LINK_TYPE, messages.LINK_TYPE_AGENTS_ONLY, "link_type")
-    problems = domain_rules.check_link(
-        domain_rules.LinkCandidate(
-            link_type=link_type,
-            source_id=str(source.id),
-            source_kind=str(source.kind),
-            target_id=str(target.id),
-            target_kind=str(target.kind),
-        ),
-        link_types=types,
-    )
-    for side, quote, item in (("source", source_quote, source), ("target", target_quote, target)):
-        if quote is not None:
-            problems += [
-                Violation(violation.rule, violation.message, f"{side}_quote")
-                for violation in domain_rules.check_quote(
-                    side,
-                    quote,
-                    link_type=link_type,
-                    link_type_definition=types[link_type],
-                    kind=str(item.kind),
-                    content=read_object(item.content_json),
-                )
-            ]
-    existing = list(
-        session.scalars(
-            select(TraceLinkRow).where(
-                TraceLinkRow.project_id == project_id, TraceLinkRow.deleted_at.is_(None)
-            )
-        )
-    )
-    if not problems and closes_loop(
-        session, project_id, (str(source.id), str(target.id), link_type)
-    ):
-        problems.append(
-            Violation(RuleName.NO_CYCLE, f"{link_type} would loop back", "target_item_id")
-        )
-    if problems:
-        raise IntegrityError(problems)
-    if any(
-        row.source_item_id == source.id
-        and row.target_item_id == target.id
-        and row.link_type == link_type
-        for row in existing
-    ):
-        raise AppError(ErrorCode.CONFLICT, messages.ALREADY_LINKED)
-    link = TraceLinkRow(
-        project_id=project_id,
-        link_type=link_type,
-        source_item_id=source.id,
-        target_item_id=target.id,
-        target_version=target.version,
-        source_quote=source_quote,
-        target_quote=target_quote,
-        note=note,
-    )
-    session.add(link)
-    session.flush()
-    return link
-
-
-def delete_link(session: Session, link_id: UUID) -> None:
-    """Remove a link: it keeps its row with `deleted_at` set, so earlier steps can show it."""
-    link = session.get(TraceLinkRow, link_id)
-    if link is None or link.deleted_at is not None:
-        raise not_found(messages.LINK_NOT_FOUND)
-    link.deleted_at = utcnow()
-    session.flush()

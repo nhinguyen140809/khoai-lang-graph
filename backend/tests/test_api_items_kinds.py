@@ -125,6 +125,23 @@ async def test_list_project_artifacts_tree(client: AsyncClient) -> None:
     assert len(artifact_ids) > 1
 
 
+async def test_project_links_come_in_pages_and_keep_one_source(client: AsyncClient) -> None:
+    project_id, _thread_id = await seeded_run(client)
+    path = f"/projects/{project_id}/trace-links"
+    every = (await client.get(path, params={"limit": 200})).json()["items"]
+    assert len(every) > 1, "the workflow writes trace links"
+
+    first = (await client.get(path, params={"limit": 1})).json()
+    second = (await client.get(path, params={"limit": 1, "cursor": first["next_cursor"]})).json()
+    source = every[0]["source_item_id"]
+    of_source = (await client.get(path, params={"source_item_id": source, "limit": 200})).json()
+
+    assert [first["items"][0]["id"], second["items"][0]["id"]] == [link["id"] for link in every[:2]]
+    assert [link["id"] for link in of_source["items"]] == [
+        link["id"] for link in every if link["source_item_id"] == source
+    ]
+
+
 async def test_list_project_links_gives_the_ids_of_both_ends(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
