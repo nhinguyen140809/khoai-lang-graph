@@ -7,7 +7,7 @@ import json as jsonlib
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
 from fastapi import APIRouter, Query, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -46,7 +46,8 @@ from khoailanggraph.features.threads import OwnedThread, OwnsThread
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
@@ -176,20 +177,18 @@ async def send_message(
     thread: OwnedThread,
     policy: Policy,
     db: deps.DbSession,
+    idempotent: Idempotent,
     request: Request,
     body: MessageBody,
 ) -> Any:  # noqa: ANN401 - older than the rule
     """201 {message, run}: the run of the assistant that answers the message while it works, which
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
     run that is unfinished, as the job of the assistant decides (§5)."""
-    user_id = UUID(str(policy.user.id))
-    keyed = await idempotency.keyed(request)
-    stored = await idempotency.find_response(db, user_id, keyed)
-    if stored is not None:
-        return JSONResponse(status_code=stored[0], content=stored[1])
+    replayed = await idempotent.replay()
+    if replayed is not None:
+        return replayed
     result = await _send(run_dispatcher(request.app), db, policy, thread, body)
-    await idempotency.store_response(db, user_id, keyed, 201, result)
-    return JSONResponse(status_code=201, content=result)
+    return await idempotent.remember(201, result)
 
 
 class CreateRunShim(BaseModel):
@@ -465,6 +464,7 @@ async def resume_run(
     run_id: UUID,
     policy: Policy,
     db: deps.DbSession,
+    idempotent: Idempotent,
     request: Request,
     body: ResumeBody,
 ) -> Any:  # noqa: ANN401 - older than the rule
@@ -473,10 +473,9 @@ async def resume_run(
     A run that is not waiting at this interrupt answers 409 invalid_state.
     """
     user_id = UUID(str(policy.user.id))
-    keyed = await idempotency.keyed(request)
-    stored = await idempotency.find_response(db, user_id, keyed)
-    if stored is not None:
-        return JSONResponse(status_code=stored[0], content=stored[1])
+    replayed = await idempotent.replay()
+    if replayed is not None:
+        return replayed
     run = await take_turn(db, run_id)
     if run.status != RunStatus.INTERRUPTED:
         raise invalid_state(messages.RUN_NOT_IN_REVIEW)
@@ -517,8 +516,7 @@ async def resume_run(
     await run_dispatcher(request.app).commit_and_start(db, run_id, interrupt.id)
     await db.refresh(run)
     result = service.runs_output(run).model_dump(mode="json")
-    await idempotency.store_response(db, user_id, keyed, 202, result)
-    return JSONResponse(status_code=202, content=result)
+    return await idempotent.remember(202, result)
 
 
 class RetryBody(BaseModel):
@@ -535,6 +533,7 @@ async def retry_run(
     run: OwnedRun,
     policy: Policy,
     db: deps.DbSession,
+    idempotent: Idempotent,
     request: Request,
     body: RetryBody,
 ) -> Any:  # noqa: ANN401 - older than the rule
@@ -542,10 +541,9 @@ async def retry_run(
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
     user_id = UUID(str(policy.user.id))
-    keyed = await idempotency.keyed(request)
-    stored = await idempotency.find_response(db, user_id, keyed)
-    if stored is not None:
-        return JSONResponse(status_code=stored[0], content=stored[1])
+    replayed = await idempotent.replay()
+    if replayed is not None:
+        return replayed
     if await service.project_has_active_run(db, run.project_id):
         raise run_already_active(messages.RUN_ALREADY_ACTIVE)
     step = await db.get(RunStepRow, body.from_step_id)
@@ -586,8 +584,7 @@ async def retry_run(
     await run_dispatcher(request.app).commit_and_start(db, retry.id)
     await db.refresh(retry)
     result = service.runs_output(retry).model_dump(mode="json")
-    await idempotency.store_response(db, user_id, keyed, 202, result)
-    return JSONResponse(status_code=202, content=result)
+    return await idempotent.remember(202, result)
 
 
 @router.post("/runs/{run_id}/cancel", status_code=202, dependencies=[OwnsRun])

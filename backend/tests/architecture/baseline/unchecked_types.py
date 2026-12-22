@@ -49,7 +49,7 @@ LOOSE_TYPES: dict[str, int] = {
     "features.threads.service": 1,
     "llm.registry": 1,
     "llm.usage": 3,
-    "platform.http.idempotency": 3,
+    "platform.http.idempotency": 1,
     "platform.json_bytes": 2,
     "platform.origin": 2,
 }

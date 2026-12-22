@@ -13,6 +13,7 @@ from khoailanggraph.platform.http.request_state import (
     session_id_of,
     set_request_id,
     set_signed_in,
+    user_id_of,
     user_of,
 )
 
@@ -61,3 +62,14 @@ def test_a_user_of_another_kind_is_refused() -> None:
     set_signed_in(request, _OtherUser("an"))
     with pytest.raises(TypeError, match="_User"):
         user_of(request, _User)
+
+
+def test_the_id_of_the_signed_in_user_is_read_without_its_kind() -> None:
+    request = _request()
+    user_id = uuid4()
+
+    set_signed_in(request, _User("an"), uuid4(), user_id)
+    signed_in = user_id_of(request)
+    set_signed_in(request, None)
+
+    assert (signed_in, user_id_of(request)) == (user_id, None)

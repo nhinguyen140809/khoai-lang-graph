@@ -23,10 +23,17 @@ def request_id_of(request: Request) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def set_signed_in(request: Request, user: object | None, session_id: UUID | None = None) -> None:
-    """Keep the user of the session of the request and the id of that session, or no user."""
+def set_signed_in(
+    request: Request,
+    user: object | None,
+    session_id: UUID | None = None,
+    user_id: UUID | None = None,
+) -> None:
+    """Keep the user of the session of the request, the id of that session and the id of the user,
+    or no user."""
     request.state.user = user
     request.state.session_id = session_id
+    request.state.user_id = user_id
 
 
 def user_of[T](request: Request, kind: type[T]) -> T | None:
@@ -43,4 +50,11 @@ def user_of[T](request: Request, kind: type[T]) -> T | None:
 def session_id_of(request: Request) -> UUID | None:
     """The id of the session that the request was signed in with; None without one."""
     value = getattr(request.state, "session_id", None)
+    return value if isinstance(value, UUID) else None
+
+
+def user_id_of(request: Request) -> UUID | None:
+    """The id of the signed-in user of the request, for code that does not know the kind of a
+    user; None without one."""
+    value = getattr(request.state, "user_id", None)
     return value if isinstance(value, UUID) else None

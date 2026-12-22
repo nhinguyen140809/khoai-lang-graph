@@ -16,7 +16,8 @@ from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.threads import OwnedThread
 from khoailanggraph.features.threads import schemas as thread_schemas
 from khoailanggraph.features.threads import service as thread_service
-from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.shared.types.errors import field_invalid, invalid_request
@@ -62,11 +63,12 @@ async def create_project(
     request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
+    idempotent: Idempotent,
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a project. The name is optional: without it, the first run names the project from
     its initial intent. A language left out is the default language of the user (§5). A repeated
     request with the same `Idempotency-Key` gives the first answer and creates nothing."""
-    replayed = await idempotency.replay(request, db, UUID(str(user.id)))
+    replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
     name = None if body.name is None else body.name.strip()
@@ -80,10 +82,7 @@ async def create_project(
         ),
     )
     view = await service.project_view(db, row)
-    return await idempotency.remember(
-        request,
-        db,
-        UUID(str(user.id)),
+    return await idempotent.remember(
         201,
         view.model_dump(mode="json"),
         {"Location": path_to(request, get_project, project_id=row.id)},

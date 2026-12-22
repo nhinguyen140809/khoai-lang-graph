@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated, Any
-from uuid import UUID
+from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse
@@ -15,7 +15,8 @@ from khoailanggraph.features.exports.dependencies import (
     OwnedExport,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
 from khoailanggraph.features.projects import OwnedProject, OwnsProject
-from khoailanggraph.platform.http import deps, idempotency
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
 
@@ -38,13 +39,14 @@ async def create_export(
     files: ExportFiles,
     user: me.CurrentUser,
     db: deps.DbSession,
+    idempotent: Idempotent,
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a document: a template of the workflow and one of its formats. The file is rendered
     from the current versions of the documents **during this request**, so the answer is `201`
     with an export that is already `ready`; `included_artifacts` names the exact versions it holds.
     A repeated request with the same `Idempotency-Key` gives the first answer and makes no second
     export."""
-    replayed = await idempotency.replay(request, db, UUID(str(user.id)))
+    replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
     row = await service.create_export(
@@ -54,10 +56,7 @@ async def create_export(
         user=user,
         body=body,
     )
-    return await idempotency.remember(
-        request,
-        db,
-        UUID(str(user.id)),
+    return await idempotent.remember(
         201,
         service.export_view(row, _file_url(request)).model_dump(mode="json"),
         {"Location": path_to(request, get_export, export_id=row.id)},
