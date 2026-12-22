@@ -1,0 +1,38 @@
+"""What every process builds from its settings: the models it serves, the engine its jobs write
+with, and the dependencies of a run job and of a reply job.
+
+The container of the API and the container of the worker extend this one; nothing else reads it.
+"""
+
+from __future__ import annotations
+
+from dependency_injector import containers, providers
+
+from khoailanggraph.features import runs
+from khoailanggraph.llm import load_registry
+from khoailanggraph.platform.db import open_sync_engine
+from khoailanggraph.settings import Settings
+
+
+class ProcessContainer(containers.DeclarativeContainer):
+    """What the API and the worker share, built once per process."""
+
+    settings = providers.Dependency(instance_of=Settings)
+    model_registry = providers.Singleton(load_registry, settings.provided.llm)
+    sync_engine = providers.Resource(open_sync_engine, settings.provided.database)
+    run_job_dependencies = providers.Singleton(
+        runs.RunJobDependencies,
+        runs=settings.provided.runs,
+        agents=settings.provided.agents,
+        decisions=settings.provided.decisions,
+        research=settings.provided.research,
+        llm=settings.provided.llm,
+        registry=model_registry,
+    )
+    reply_job_dependencies = providers.Singleton(
+        runs.ReplyJobDependencies,
+        runs=settings.provided.runs,
+        assistant=settings.provided.assistant,
+        llm=settings.provided.llm,
+        registry=model_registry,
+    )

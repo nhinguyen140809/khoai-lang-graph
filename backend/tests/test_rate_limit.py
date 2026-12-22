@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy import func, select
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore, RateLimitRow
 from khoailanggraph.shared.rate_limit import MemoryRateLimitStore, RateLimit, RateLimiter
@@ -45,7 +46,7 @@ class Clock:
 async def sessions(tmp_path: Path) -> AsyncIterator[async_sessionmaker[AsyncSession]]:
     settings = make_settings(database_url=f"sqlite:///{tmp_path / 'limits.db'}")
     async with open_app(settings) as app:
-        yield app.state.session_factory
+        yield container_of(app).session_factory()
 
 
 @pytest.fixture(params=["memory", "database"])

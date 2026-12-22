@@ -40,7 +40,7 @@ from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.llm import ModelClients, configure_models
+from khoailanggraph.llm import ModelClients, load_registry
 from khoailanggraph.platform.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -248,7 +248,7 @@ async def ask(sample: SampleProject, message: Message) -> Answer:
                 user=await session.get_one(UserRow, project.owner_id),
                 settings=settings.runs,
                 limits=settings.assistant,
-                clients=ModelClients(settings.llm),
+                clients=ModelClients(load_registry(settings.llm), settings.llm),
                 run_config=RunConfig(models={}, review_checkpoints=[]),
             ),
         )
@@ -312,7 +312,6 @@ def main() -> None:
     keys = [message.key for message in read_file()[1]]
     parser.add_argument("--only", nargs="+", choices=keys, metavar="KEY", help="these messages")
     options = parser.parse_args()
-    configure_models(get_settings().llm)
     with capture_logs() as logs:
         results = asyncio.run(measure(options.trials, options.only))
     report(results)

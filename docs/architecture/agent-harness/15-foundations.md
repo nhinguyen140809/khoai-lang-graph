@@ -87,24 +87,23 @@ Bốn luật đi kèm:
 - Registry là `Singleton` của `AppContainer`, không singleton của module ([target architecture](07-target-architecture.md) mục 15A).
 - Runtime context của LangGraph chỉ được `GraphWalker` tạo; không code nào đọc `config["configurable"]`.
 
-### 3.4 Trước khi có container
+### 3.4 Container của process và phần còn lại
 
-Phần API không cần đợi container để theo luật trên. Phần này đã có trong code:
+`ProcessContainer` (`process_container.py`), `AppContainer` (`api/container.py`) và `WorkerContainer` (`worker.py`) đã có; hai container sau kế thừa `ProcessContainer`. `RunContainer` và `StepContainer` chưa có. Bảng dưới ghi cách làm hiện tại và việc còn lại:
 
-| Việc | Cách làm hiện tại | Khi có container |
+| Việc | Cách làm hiện tại | Khi có `RunContainer` |
 |---|---|---|
-| Đọc `app.state` | Chỉ `platform/app_state.py` đọc và trả về giá trị có kiểu | Đọc `AppContainer` |
-| Tạo service cho route | File `dependencies.py` của từng feature tạo service với phần setting nó cần; route chỉ khai báo service | Hàm trong `dependencies.py` lấy service từ container |
-| Setting của model | `ModelClients(settings)` nhận setting qua constructor; `llm/` không đọc `get_settings()` | Registry và model client là `Singleton` của `AppContainer` |
+| Đọc `app.state` | `app.state` chỉ giữ các phần của app; `platform/app_state.py` lấy từng phần theo `AppKey` có kiểu, và `keep_container` gán provider của container cho từng key | Giữ nguyên |
+| Tạo service cho route | File `dependencies.py` của từng feature tạo service từ phần của container mà nó cần; route chỉ khai báo service | Giữ nguyên |
+| Setting của model | Registry của model là `Singleton` của `ProcessContainer`, được đọc một lần cho mỗi process, và không biết workflow có những role nào; route nhận registry qua `model_catalog.ServedModels`. Luật model nào phục vụ role nào của workflow nằm ở `features/model_catalog` và phần kiểm tra model của project, account, run. `ModelClients` nhận registry và setting qua constructor; `llm/` không đọc `get_settings()` | Model client của run do `RunContainer` tạo |
 | Dependency của node | Executor tạo `RunContext` có kiểu (sink, gate, model của run, setting của decision layer) và truyền qua runtime context của LangGraph | `RunContainer` tạo `RunContext` |
 | State của request | Chỉ `platform/http/request_state.py` ghi và đọc `request.state` | Giữ nguyên |
-| Kiểm tra luật | Test `settings_access` trong `tests/architecture/` đếm lần gọi `get_settings()`, lần tạo class setting tại chỗ, lần đọc `request.state` và chuỗi `configurable` ngoài chỗ được phép; danh sách vi phạm cũ chỉ được giảm và hiện còn `runs/answering.py`, `runs/background.py` | Giữ nguyên |
+| Kiểm tra luật | Test `settings_access` trong `tests/architecture/` đếm lần gọi `get_settings()`, lần tạo class setting tại chỗ, lần đọc `request.state` và chuỗi `configurable` ngoài chỗ được phép; danh sách vi phạm cũ không còn module nào | Giữ nguyên |
 
-Run executor vẫn nhận cả `Settings` cho tới khi được tách thành `RunExecution` và `StepExecution`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
+Run job nhận `RunJobDependencies` và reply job của assistant nhận `ReplyJobDependencies`, gồm đúng các nhóm setting chúng đọc và registry của model, không nhận cả `Settings`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
 
-Hai chỗ còn đọc giá trị toàn cục của process:
+Một chỗ còn đọc giá trị toàn cục của process:
 
-- **Registry của model.** `ModelFactory` nhận registry và setting qua constructor, và `cost_of` nhận giá của model. `ModelClients` giữ factory này; mỗi run và mỗi message của assistant có một `ModelClients` riêng. `llm/registry.py` còn giữ `ModelAccess` ở cấp module cho danh mục model: route `/models` và phần kiểm tra model của project gọi `default_registry()`. Test `settings_access` đếm các lần gọi này ngoài `llm/registry.py`, và danh sách chỉ được giảm. Khi có container, registry là `Singleton` của `AppContainer`.
 - **Workflow definition.** `definition.py` nạp definition mới nhất lúc import, và node đọc luật (`agent_roles`, `question_rules`) từ bản đó. Run lưu `workflow_version` nhưng node không đọc definition theo version này, nên một run được resume sau khi definition đổi sẽ chạy theo luật mới. Cần sửa khi có `RunContainer`: container nạp definition theo version của run và đưa vào `RunContext`.
 
 ## 4. Lint và kiểm tra tự động
@@ -184,7 +183,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
-| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable`, không gọi `default_registry()` ngoài `llm/registry.py` (mục 3.3) | `AMBIENT_READS`: 2 module, chỉ được giảm |
+| Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable` | `AMBIENT_READS`: không còn module nào |
 | Message lỗi đọc qua module | Import module `messages` và viết `messages.NAME`, không import từng hằng | Không có vi phạm |
 | Tên interface | `Protocol` không có hậu tố `Port` hay tiền tố `I` (mục 5) | Không có vi phạm |
 | Tên test double | Class trong test cài đặt một interface của ứng dụng (khai báo làm base hoặc có đủ method) bắt đầu bằng `Fake` hoặc `InMemory` (mục 5) | Không có vi phạm |

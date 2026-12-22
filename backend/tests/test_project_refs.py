@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import ArtifactKind
 from khoailanggraph.features.artifacts import change_set_of
 from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup
@@ -28,7 +29,7 @@ async def test_every_document_that_the_project_holds_is_referred_to(
 ) -> None:
     await send_task(client, await open_thread(client), [])
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         project = session.scalars(select(ProjectRow)).one()
         refs = project_refs(session, change_set_of(session).entries, project.id)
 
@@ -42,7 +43,7 @@ async def test_the_newest_report_is_read_and_not_the_one_with_the_most_versions(
     await send_task(client, await open_thread(client), [])
     kind = ArtifactKind("validation_report")
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         newest = session.scalars(
             select(ArtifactRow)
             .where(ArtifactRow.kind == kind)

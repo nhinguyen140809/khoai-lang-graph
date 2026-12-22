@@ -15,6 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from khoailanggraph.agents.shared.catalogs import guide_page
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.domain.run_config import RunConfig, RunParameters
 from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
@@ -72,7 +73,7 @@ async def seeded(
         project_id = (await client.post(f"{API}/projects", json={"name": "Mentors"})).json()["id"]
         thread_id = (await client.post(f"{API}/projects/{project_id}/threads")).json()["id"]
 
-    factory: async_sessionmaker[AsyncSession] = app.state.session_factory
+    factory: async_sessionmaker[AsyncSession] = container_of(app).session_factory()
     async with factory() as session:
         project = await session.get(ProjectRow, UUID(project_id))
         assert project is not None

@@ -32,9 +32,8 @@ from khoailanggraph.features.projects import models as project_models
 from khoailanggraph.features.runs import config as runs_config
 from khoailanggraph.features.runs import models as run_models
 from khoailanggraph.features.runs import service as runs_service
-from khoailanggraph.features.runs.executor import run_job
+from khoailanggraph.features.runs.jobs import run_job
 from khoailanggraph.features.threads import models as thread_models
-from khoailanggraph.llm import configure_models
 from khoailanggraph.platform.db import (
     Base,
     ensure_schema,
@@ -43,6 +42,7 @@ from khoailanggraph.platform.db import (
     make_sync_engine,
     make_sync_session_factory,
 )
+from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
 
 # The scripted storyline lives with the test doubles (the test suite is its
@@ -193,8 +193,7 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
             )
         )
         session.commit()
-    configure_models(settings.llm)
-    run_job(sync_engine, MENTOR_RUN_ID, settings)
+    run_job(sync_engine, MENTOR_RUN_ID, ProcessContainer(settings=settings).run_job_dependencies())
     sync_engine.dispose()
     print("seed complete: linh.pham@example.com / secret; run 1 for «Mentor platform»")
 

@@ -14,6 +14,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
@@ -66,7 +67,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 def session(app: FastAPI) -> Iterator[Session]:
-    with make_sync_session_factory(app.state.sync_engine)() as opened:
+    with make_sync_session_factory(container_of(app).sync_engine())() as opened:
         yield opened
 
 

@@ -27,7 +27,6 @@ from khoailanggraph.llm.failures import (
     early_finish_failure,
     failure_of,
 )
-from khoailanggraph.llm.registry import load_registry
 from khoailanggraph.llm.usage import UsageHandler
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.validation_issues import (
@@ -45,6 +44,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.llm.factory import ServedModel
     from khoailanggraph.llm.failures import CallFailure
+    from khoailanggraph.llm.registry import ModelRegistry
     from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
@@ -233,8 +233,8 @@ class ModelClients:
     """Gives the client of a model to the code that calls one. Each instance builds its own
     models, once each."""
 
-    def __init__(self, settings: LlmSettings) -> None:
-        self._factory = ModelFactory(load_registry(settings), settings)
+    def __init__(self, registry: ModelRegistry, settings: LlmSettings) -> None:
+        self._factory = ModelFactory(registry, settings)
         self._max_attempts = settings.llm_answer_max_attempts
 
     @property

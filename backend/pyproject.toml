@@ -34,6 +34,8 @@ dependencies = [
     "opentelemetry-exporter-otlp-proto-http>=1.30",
     "langsmith>=0.4",
     "trafilatura>=2.0",
+    # Pinned: a new version comes in a pull request of its own.
+    "dependency-injector==4.49.1",
 ]
 
 [dependency-groups]
@@ -300,6 +302,19 @@ forbidden_modules = [
     "khoailanggraph.llm",
     "khoailanggraph.tools",
     "khoailanggraph.domain",
+]
+
+[[tool.importlinter.contracts]]
+# A class takes its dependencies through its constructor and never asks a container for them.
+name = "Only the composition roots import the dependency injection library"
+type = "forbidden"
+source_modules = ["khoailanggraph"]
+forbidden_modules = ["dependency_injector"]
+allow_indirect_imports = true
+ignore_imports = [
+    "khoailanggraph.api.container -> dependency_injector",
+    "khoailanggraph.worker -> dependency_injector",
+    "khoailanggraph.process_container -> dependency_injector",
 ]
 
 [[tool.importlinter.contracts]]

@@ -12,7 +12,7 @@ from httpx import ASGITransport, AsyncClient
 from structlog.contextvars import merge_contextvars
 
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
-from khoailanggraph.features.runs import executor
+from khoailanggraph.features.runs import jobs
 from khoailanggraph.main import create_app
 from support.params import as_params
 from support.settings import make_settings
@@ -20,6 +20,8 @@ from support.settings import make_settings
 if TYPE_CHECKING:
     from fastapi import FastAPI
     from sqlalchemy import Engine
+
+    from khoailanggraph.features.runs import RunJobDependencies
 
 
 @dataclass(frozen=True)
@@ -87,16 +89,16 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     following = {first: second, second: None}
 
     class LoggingWalker:
-        def __init__(self, _engine: object, run_id: UUID, _settings: object) -> None:
+        def __init__(self, _engine: object, run_id: UUID, _dependencies: object) -> None:
             self.run_id = run_id
 
         def execute(self, _resume: UUID | None = None) -> UUID | None:
             structlog.get_logger("test").info("walked")
             return following[self.run_id]
 
-    monkeypatch.setattr(executor, "RunWalker", LoggingWalker)
+    monkeypatch.setattr(jobs, "RunWalker", LoggingWalker)
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
-        executor.run_job(cast("Engine", None), first, make_settings())
+        jobs.run_job(cast("Engine", None), first, cast("RunJobDependencies", None))
 
     assert [line.get("run_id") for line in lines] == [str(first), str(second)]

@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import nodes
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ReviewStatus
@@ -58,7 +59,7 @@ async def test_a_step_that_fails_midway_leaves_none_of_its_writes(
         run = (await send_task(client, thread_id, []))["run"]
 
     assert run["status"] == "failed"
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         failed = session.scalars(select(RunStepRow).order_by(RunStepRow.sequence.desc())).first()
         assert failed is not None
         assert (failed.node, failed.status) == ("analyst", "failed")
@@ -87,7 +88,7 @@ async def test_a_step_lost_at_a_restart_leaves_none_of_its_writes(
         except BaseException as exc:  # noqa: BLE001 - the crash is the point of the test
             crashed = "_Crash" in repr(exc) or isinstance(exc, _Crash)
     assert crashed
-    engine = app.state.sync_engine
+    engine = container_of(app).sync_engine()
     with make_sync_session_factory(engine)() as session:
         run = session.scalars(select(RunRow)).one()
         assert run.status == "running"
@@ -109,7 +110,7 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
     thread_id = await open_thread(client)
     await send_task(client, thread_id, [])
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         item = _items(session, "assumption")[0]
         words = item.content_json
         changes = change_set_of(session)
@@ -134,7 +135,7 @@ async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_versio
     thread_id = await open_thread(client)
     await send_task(client, thread_id, [])
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         item = _items(session, "assumption")[0]
         read = item.version
         changes = change_set_of(session)
@@ -157,7 +158,7 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
     thread_id = await open_thread(client)
     await send_task(client, thread_id, [])
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         first, second, third = _raw_requirements(session)[:3]
         assumption = _items(session, "assumption")[0]
         analysis_id = str(first.artifact_id)
@@ -202,7 +203,7 @@ async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(
     thread_id = await open_thread(client)
     await send_task(client, thread_id, [])
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         target, source = _items(session, "assumption")[0], _raw_requirements(session)[0]
         link = TraceLinkRow(
             id=new_id(),
@@ -232,7 +233,7 @@ async def test_every_link_an_agent_writes_names_its_step(client: AsyncClient, ap
     run = (await send_task(client, thread_id, []))["run"]
     assert run["status"] == "succeeded"
 
-    with make_sync_session_factory(app.state.sync_engine)() as session:
+    with make_sync_session_factory(container_of(app).sync_engine())() as session:
         links = session.scalars(
             select(TraceLinkRow).where(TraceLinkRow.created_by_run_id.is_not(None))
         ).all()
@@ -248,7 +249,7 @@ async def test_the_same_words_written_again_are_no_new_version(
     thread_id = await open_thread(client)
     run = (await send_task(client, thread_id, []))["run"]
     assert run["status"] == "succeeded"
-    engine = app.state.sync_engine
+    engine = container_of(app).sync_engine()
 
     with make_sync_session_factory(engine)() as session:
         item = session.scalars(
@@ -303,10 +304,14 @@ async def test_a_key_older_than_its_lifetime_starts_the_work_again(
     first = await client.post(f"{API}/projects", json=body, headers=headers)
     repeated = await client.post(f"{API}/projects", json=body, headers=headers)
 
-    http = app.state.settings.http.model_copy(
-        update={"idempotency_key_lifetime": timedelta(microseconds=1)}
+    http = (
+        container_of(app)
+        .settings()
+        .http.model_copy(update={"idempotency_key_lifetime": timedelta(microseconds=1)})
     )
-    app.state.settings = app.state.settings.model_copy(update={"http": http})
+    container_of(app).settings.override(
+        container_of(app).settings().model_copy(update={"http": http})
+    )
     late = await client.post(f"{API}/projects", json=body, headers=headers)
 
     assert repeated.json()["id"] == first.json()["id"]

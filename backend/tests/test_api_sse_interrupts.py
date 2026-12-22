@@ -12,6 +12,7 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow
 from support.app import open_app
 from support.settings import make_settings
@@ -178,7 +179,7 @@ async def test_interrupts_come_oldest_first_with_the_decision_of_a_resolved_one(
             "is_default": True,
         }
     ]
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         resolved = InterruptRow(
             run_id=UUID(run_id),
             node="checkpoint_personas",

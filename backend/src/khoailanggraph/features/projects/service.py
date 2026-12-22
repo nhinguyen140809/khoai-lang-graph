@@ -19,6 +19,8 @@ from sqlalchemy import func, select
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.llm import ModelRegistry
+
 from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
@@ -237,7 +239,7 @@ def _problems(*groups: list[FieldProblem]) -> None:
         raise fields_invalid(problems)
 
 
-def patch_problems(body: schemas.ProjectPatch) -> list[FieldProblem]:
+def patch_problems(body: schemas.ProjectPatch, registry: ModelRegistry) -> list[FieldProblem]:
     """The problems of a PATCH body: the name is a text with more than whitespace, the settings
     follow the rules of run settings, and each model override is a model of the catalog that
     serves its role."""
@@ -257,16 +259,16 @@ def patch_problems(body: schemas.ProjectPatch) -> list[FieldProblem]:
         problems += (
             [{"field": "model_overrides", "message": "Give the models."}]
             if body.model_overrides is None
-            else model_problems("model_overrides", body.model_overrides)
+            else model_problems("model_overrides", body.model_overrides, registry)
         )
     return problems
 
 
 async def update_project(
-    session: AsyncSession, row: ProjectRow, body: schemas.ProjectPatch
+    session: AsyncSession, row: ProjectRow, body: schemas.ProjectPatch, registry: ModelRegistry
 ) -> ProjectRow:
     """Change the fields of a project that the body names, after checking all of them."""
-    _problems(patch_problems(body))
+    _problems(patch_problems(body, registry))
     given = body.model_fields_set
     if "name" in given and body.name is not None:  # noqa: PLR2004 - older than the rule
         row.name = body.name.strip()

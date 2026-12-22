@@ -118,5 +118,5 @@ INTERNAL_IMPORTS: set[str] = {
     "features.threads.service -> features.projects.models",
     "features.threads.service -> features.projects.service",
     "features.threads.service -> features.runs.models",
-    "main -> features.runs.executor",
+    "main -> features.runs.jobs",
 }

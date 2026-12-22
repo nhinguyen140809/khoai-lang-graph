@@ -14,11 +14,12 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.statuses import RunStatus, StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.projects.models import ProjectKeyCounterRow
-from khoailanggraph.features.runs import RUN_JOB, job_handlers
+from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs import turn as run_turn
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
@@ -32,7 +33,7 @@ from khoailanggraph.settings import RunExecution
 from support import fake_data
 from support.api_runs import API, open_thread, pending_interrupt, resume_run
 from support.api_runs import send_task as send
-from support.app import open_app
+from support.app import job_handlers_of, open_app
 from support.assistant_turns import do_assistant_turns
 from support.fake_llm import DemoCalls
 from support.settings import make_settings
@@ -78,12 +79,12 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 @pytest.fixture
 def session(app: FastAPI) -> Iterator[Session]:
-    with make_sync_session_factory(app.state.sync_engine)() as opened:
+    with make_sync_session_factory(container_of(app).sync_engine())() as opened:
         yield opened
 
 
 def _handler(app: FastAPI) -> JobHandler:
-    return job_handlers(app.state.sync_engine, app.state.settings)[RUN_JOB]
+    return job_handlers_of(app)[RUN_JOB]
 
 
 async def _send(
@@ -97,7 +98,7 @@ async def _send(
 
 
 def _claim(app: FastAPI, lease: timedelta = LEASE) -> Claim | None:
-    return SqlJobQueue(app.state.sync_engine).claim([RUN_JOB], "worker", lease)
+    return SqlJobQueue(container_of(app).sync_engine()).claim([RUN_JOB], "worker", lease)
 
 
 def _work(app: FastAPI) -> int:
@@ -105,7 +106,7 @@ def _work(app: FastAPI) -> int:
     done = 0
     while (claim := _claim(app)) is not None:
         _handler(app).run(claim)
-        assert SqlJobQueue(app.state.sync_engine).complete(claim)
+        assert SqlJobQueue(container_of(app).sync_engine()).complete(claim)
         done += 1
     return done
 
@@ -157,7 +158,7 @@ def _key_counters(session: Session) -> dict[tuple[UUID, str], int]:
 def _number_again_from(app: FastAPI, keys: dict[tuple[UUID, str], int]) -> None:
     """Free the keys of the lost step for the step that is done again; the app never uses a key
     twice."""
-    with make_sync_session_factory(app.state.sync_engine).begin() as session:
+    with make_sync_session_factory(container_of(app).sync_engine()).begin() as session:
         for item in session.scalars(select(ArtifactItemRow)).all():
             # `AR-001`, or `IV-001#1` for a line of the interview with that key.
             prefix, _, number = str(item.key).partition("#")[0].rpartition("-")
@@ -390,7 +391,7 @@ async def test_the_run_that_waiting_messages_start_is_a_job_of_its_own(
         assert claim is not None
         await _send(client, app, thread_id)
         _handler(app).run(claim)
-    SqlJobQueue(app.state.sync_engine).complete(claim)
+    SqlJobQueue(container_of(app).sync_engine()).complete(claim)
 
     assert (await _run(client, first["id"]))["status"] == RunStatus.SUCCEEDED
     assert session.scalar(select(func.count()).select_from(JobRow)) == 1
@@ -426,7 +427,7 @@ def _cancelled_before_the_turn(app: FastAPI, run_id: str) -> Iterator[None]:
     """A cancel ends just before the next transaction gets the turn of the thread."""
 
     def cancelling(thread_id: UUID) -> Select[UUID]:
-        with make_sync_session_factory(app.state.sync_engine).begin() as session:
+        with make_sync_session_factory(container_of(app).sync_engine()).begin() as session:
             session.get_one(RunRow, UUID(run_id)).status = RunStatus.CANCELLED
         return thread_turn(thread_id)
 
@@ -440,7 +441,11 @@ async def test_a_walk_that_starts_does_not_bring_back_a_cancelled_run(
     run = await _send(client, app, await open_thread(client), [])
 
     with _cancelled_before_the_turn(app, run["id"]):
-        RunWalker(app.state.sync_engine, UUID(run["id"]), app.state.settings).execute()
+        RunWalker(
+            container_of(app).sync_engine(),
+            UUID(run["id"]),
+            container_of(app).run_job_dependencies(),
+        ).execute()
 
     assert (await _run(client, run["id"]))["status"] == RunStatus.CANCELLED
 

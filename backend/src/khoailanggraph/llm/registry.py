@@ -10,7 +10,7 @@ freezes the run config; this registry only reads the file.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal, NewType
 
 from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 DEFAULT_CHARS_PER_TOKEN = 2.5
 
 Capability = Literal["tool_calling", "structured_output", "streaming", "vision"]
+# The name of an agent role: the workflow defines the roles, the models file only names them.
+AgentRole = NewType("AgentRole", str)
 
 
 class ModelFacts(BaseModel):
@@ -53,8 +55,7 @@ class ModelProfile(ModelFacts):
     `priced_as` names the model in the published prices, so an entry repeats neither its prices
     nor its context window; a value the entry states itself wins over the published one.
 
-    `allowed_roles` names the agent roles the model may serve; left out, it serves every role
-    (the catalog lists the roles of the workflow definition in use).
+    `allowed_roles` names the agent roles the model may serve; left out, it serves every role.
 
     `base_url` and `api_key_env` say where the model is served. A model with a `base_url` is
     called through the OpenAI-compatible protocol, whatever the name before the colon of its id
@@ -69,7 +70,7 @@ class ModelProfile(ModelFacts):
     base_url: str | None = None
     api_key_env: str | None = None
     capabilities: list[Capability] = Field(default_factory=list)
-    allowed_roles: list[str] | None = None
+    allowed_roles: list[AgentRole] | None = None
     # The options of a call that make the model answer without its reasoning. Empty when it has none
     # or cannot leave it out.
     without_reasoning: dict[str, str] = Field(default_factory=dict)
@@ -85,20 +86,9 @@ class ModelProfile(ModelFacts):
             raise ValueError(msg)
         return self
 
-
-class ModelCatalogEntry(BaseModel):
-    """A model a user may pick (GET /models), as the API serves it."""
-
-    model_id: str
-    provider: str
-    display_name: str
-    capabilities: list[Capability]
-    context_window: int
-    input_price_per_mtok: float | None
-    output_price_per_mtok: float | None
-    cache_read_price_per_mtok: float | None
-    cache_write_price_per_mtok: float | None
-    allowed_roles: list[str]
+    def serves(self, role: AgentRole) -> bool:
+        """Whether the model may serve an agent role: any role, when it names none."""
+        return self.allowed_roles is None or role in self.allowed_roles
 
 
 class ModelRegistry(BaseModel):
@@ -110,25 +100,6 @@ class ModelRegistry(BaseModel):
     chars_per_token: PositiveFloat = DEFAULT_CHARS_PER_TOKEN
     roles: dict[str, str] = Field(default_factory=dict)
     allowlist: list[ModelProfile] = Field(default_factory=list)
-
-    def catalog(self, roles: list[str]) -> list[ModelCatalogEntry]:
-        """The models a user may pick, ordered by `model_id`; `roles` are the agent roles of the
-        workflow definition in use, which a model without a list of its own serves."""
-        return [
-            ModelCatalogEntry(
-                model_id=entry.id,
-                provider=entry.id.partition(":")[0],
-                display_name=entry.label,
-                capabilities=entry.capabilities,
-                context_window=entry.context_window,
-                input_price_per_mtok=entry.input_price_per_mtok,
-                output_price_per_mtok=entry.output_price_per_mtok,
-                cache_read_price_per_mtok=entry.cache_read_price_per_mtok,
-                cache_write_price_per_mtok=entry.cache_write_price_per_mtok,
-                allowed_roles=roles if entry.allowed_roles is None else entry.allowed_roles,
-            )
-            for entry in sorted(self.allowlist, key=lambda profile: profile.id)
-        ]
 
     def profile(self, model_id: str) -> ModelProfile | None:
         """The allowlist entry of a model id, None for a model that is not listed."""
@@ -184,35 +155,3 @@ def _parsed(path: Path, prices: Path) -> ModelRegistry:
         roles={str(key): str(value) for key, value in (raw.get("roles") or {}).items()},
         allowlist=allowlist,
     )
-
-
-class ModelAccess:
-    """The settings of the models that the process was given."""
-
-    def __init__(self) -> None:
-        self._settings: LlmSettings | None = None
-
-    def use(self, settings: LlmSettings) -> None:
-        """Take these settings from now on."""
-        self._settings = settings
-
-    @property
-    def registry(self) -> ModelRegistry:
-        """The model profiles of the settings; an error when the process was not given any."""
-        if self._settings is None:
-            msg = "call configure_models before the first use of the model catalog"
-            raise RuntimeError(msg)
-        return load_registry(self._settings)
-
-
-_access = ModelAccess()
-
-
-def configure_models(settings: LlmSettings) -> None:
-    """Serve the catalog of these settings. Every process does this once, when it starts."""
-    _access.use(settings)
-
-
-def default_registry() -> ModelRegistry:
-    """The model profiles of the process, for the catalog that a user picks from."""
-    return _access.registry

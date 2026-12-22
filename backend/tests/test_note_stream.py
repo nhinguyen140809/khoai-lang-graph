@@ -9,6 +9,7 @@ import pytest
 
 from khoailanggraph.features.runs.executor import UsageGate
 from khoailanggraph.llm.note_stream import NoteStream, fit_note
+from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
 from support.run_context import AGENT_LIMITS
 
@@ -92,7 +93,7 @@ class _Walker:
     """Stands in for the walk of a run: it keeps what the gate hands it."""
 
     def __init__(self) -> None:
-        self.settings = get_settings()
+        self.dependencies = ProcessContainer(settings=get_settings()).run_job_dependencies()
         self.text: list[str] = []
         self.notes: list[dict[str, str]] = []
 

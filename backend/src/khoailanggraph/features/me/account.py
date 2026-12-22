@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.schemas import UserSettingsPatch
+    from khoailanggraph.llm import ModelRegistry
 
 GROUPS = ("day", "project", "agent_role", "model")
 MONTH_PATTERN = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -151,10 +152,13 @@ async def model_settings(session: AsyncSession, user: UserRow) -> list[schemas.M
 
 
 async def replace_model_settings(
-    session: AsyncSession, user: UserRow, body: schemas.ModelSettingsBody
+    session: AsyncSession,
+    user: UserRow,
+    body: schemas.ModelSettingsBody,
+    registry: ModelRegistry,
 ) -> list[schemas.ModelSetting]:
     """Replace the model of each role the user chose; every role is a role of the workflow, given
-    once, with a model of the catalog that may serve it."""
+    once, with a model of the registry that may serve it."""
     roles = set(wf.agent_roles())
     problems: list[FieldProblem] = []
     seen: set[str] = set()
@@ -166,7 +170,7 @@ async def replace_model_settings(
             problems.append({"field": f"{prefix}.agent_role", "message": "Given more than once."})
         seen.add(item.agent_role)
         if item.agent_role in roles:
-            for problem in model_problems("models", {item.agent_role: item.model_id}):
+            for problem in model_problems("models", {item.agent_role: item.model_id}, registry):
                 problems.append({"field": f"{prefix}.model_id", "message": problem["message"]})  # noqa: PERF401 - older than the rule
         if item.temperature is not None and not 0 <= item.temperature <= 1:
             problems.append({"field": f"{prefix}.temperature", "message": "From 0 to 1."})

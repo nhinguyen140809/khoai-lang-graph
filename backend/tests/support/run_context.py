@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
-from khoailanggraph.llm import ModelClients
+from khoailanggraph.llm import ModelClients, load_registry
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
 from support.fake_data import DEMO_INTENT
 from support.fake_search import demo_research_search
@@ -41,7 +41,7 @@ def fake_run_context(
         keep_result=steps.keep,
         directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
         models=models,
-        clients=ModelClients(get_settings().llm),
+        clients=ModelClients(load_registry(get_settings().llm), get_settings().llm),
         research_search=demo_research_search,
         project_documents=lambda _project_id: [],
         pending_messages=[{"id": "m0", "content": DEMO_INTENT}],

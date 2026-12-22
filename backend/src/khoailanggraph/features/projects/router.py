@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from khoailanggraph.domain.statuses import ProjectStatus
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects import messages, schemas, service
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.threads import schemas as thread_schemas
@@ -105,11 +105,12 @@ async def update_project(
     body: schemas.ProjectPatch,
     user: me.CurrentUser,
     db: deps.DbSession,
+    models: model_catalog.ServedModels,
     _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.ProjectSummary:
     """Change the name, description, status, run settings or model overrides of a project."""
     row = await service.get_project_row(db, project_id, UUID(str(user.id)))
-    await service.update_project(db, row, body)
+    await service.update_project(db, row, body, models)
     return await service.project_view(db, row)
 
 

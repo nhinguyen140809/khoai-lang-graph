@@ -9,7 +9,6 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from khoailanggraph.llm import ModelClient, ModelClients
-from khoailanggraph.llm import registry as registry_module
 from khoailanggraph.llm.factory import ModelFactory, ServedModel
 from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
 from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_registry
@@ -84,7 +83,7 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
     file = tmp_path / "models.yaml"
     file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
     settings = LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
-    clients = ModelClients(settings)
+    clients = ModelClients(load_registry(settings), settings)
 
     assert clients.of_role("analyst").model_id == "openai:from-this-file"
     assert clients.of_role("analyst", {"analyst": "openai:chosen"}).model_id == "openai:chosen"
@@ -107,13 +106,6 @@ def test_a_factory_builds_a_model_once_and_shares_it_with_no_other() -> None:
 
     assert factory.of_model("openai:any") is first
     assert ModelFactory(LISTED, settings).of_model("openai:any") is not first
-
-
-def test_a_process_that_was_not_configured_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(registry_module, "_access", registry_module.ModelAccess())
-
-    with pytest.raises(RuntimeError, match="configure_models"):
-        registry_module.default_registry()
 
 
 def test_the_name_in_the_id_chooses_the_provider(monkeypatch: pytest.MonkeyPatch) -> None:

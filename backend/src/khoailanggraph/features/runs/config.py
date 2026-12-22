@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.llm import ModelRegistry
     from khoailanggraph.settings import RunSettings
 
 
@@ -50,13 +51,16 @@ def server_review_checkpoints(runs: RunSettings) -> list[str]:
     return list(wf.checkpoint_nodes()) if configured is None else list(configured)
 
 
-def request_problems(run_config: RunDefaults | None, models: Mapping[str, str] | None) -> None:
-    """Answer `422 validation_failed` for the settings in a message request that are not valid."""
+def request_problems(
+    run_config: RunDefaults | None, models: Mapping[str, str] | None, registry: ModelRegistry
+) -> None:
+    """Answer `422 validation_failed` for the settings in a message request that are not valid;
+    the models are checked against the registry."""
     problems: list[FieldProblem] = []
     if run_config is not None:
         problems += run_defaults_problems("run_config", run_config)
     if models is not None:
-        problems += model_problems("models", models)
+        problems += model_problems("models", models, registry)
     if problems:
         raise fields_invalid(problems)
 
@@ -141,16 +145,23 @@ async def resolve_run_config(
 class RunPolicy:
     """Checks the budget of one user and settles the settings of their new runs."""
 
-    def __init__(self, session: AsyncSession, user: UserRow, settings: RunSettings) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        user: UserRow,
+        settings: RunSettings,
+        registry: ModelRegistry,
+    ) -> None:
         self.user = user
         self._session = session
         self._settings = settings
+        self._registry = registry
 
     async def check_message(self, content: str, choices: RunChoices) -> None:
         """Refuse a message that is empty, chooses what does not exist or has no budget left."""
         if not content.strip():
             raise field_invalid(field="content", message=messages.CONTENT_EMPTY)
-        request_problems(choices.run_config, choices.models)
+        request_problems(choices.run_config, choices.models, self._registry)
         await self.ensure_budget()
 
     async def ensure_budget(self) -> None:

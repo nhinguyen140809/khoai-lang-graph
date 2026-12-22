@@ -2,20 +2,20 @@
 
 from khoailanggraph.llm.client import CallMeter, ModelClient, ModelClients
 from khoailanggraph.llm.registry import (
+    AgentRole,
     ModelProfile,
     ModelRegistry,
-    configure_models,
     load_registry,
 )
 from khoailanggraph.llm.tracing import turn_off_langsmith
 
 __all__ = [
+    "AgentRole",
     "CallMeter",
     "ModelClient",
     "ModelClients",
     "ModelProfile",
     "ModelRegistry",
-    "configure_models",
     "load_registry",
     "turn_off_langsmith",
 ]

@@ -19,6 +19,7 @@ import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from support.api_helpers import TASK, open_review, seeded_run
 from support.app import open_app
@@ -86,7 +87,7 @@ async def _steps(client: AsyncClient, run_id: str) -> list[dict[str, Any]]:
 
 
 async def _first_item_key(app: FastAPI, project_id: str) -> str:
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         key = await session.scalar(
             sa.select(ArtifactItemRow.key)
             .where(
@@ -100,7 +101,7 @@ async def _first_item_key(app: FastAPI, project_id: str) -> str:
 
 
 async def _specification_id(app: FastAPI, project_id: str) -> str:
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         found = await session.scalar(
             sa.select(ArtifactRow.id).where(
                 ArtifactRow.project_id == UUID(project_id),
@@ -144,7 +145,7 @@ async def test_asking_to_open_an_item_gives_the_command_with_the_id_that_the_rea
 
     commands = body["commands"]
     assert [command["command"] for command in commands] == ["open_item"]
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         item_id = await session.scalar(
             sa.select(ArtifactItemRow.id).where(
                 ArtifactItemRow.project_id == UUID(project_id), ArtifactItemRow.key == key

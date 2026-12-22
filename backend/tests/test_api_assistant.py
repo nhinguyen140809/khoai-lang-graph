@@ -10,10 +10,12 @@ from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
+from dependency_injector import providers
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant import DecisionKind
 from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
@@ -336,7 +338,7 @@ async def test_the_message_is_counted_where_the_budget_reads(
 
 async def _seed_item(app: FastAPI, project_id: str) -> str:
     """One specification with one item, as a finished run would leave behind."""
-    factory = app.state.session_factory
+    factory = container_of(app).session_factory()
     async with factory() as session:
         artifact = ArtifactRow(
             project_id=UUID(project_id),
@@ -398,7 +400,7 @@ async def _seed_run(
     app: FastAPI, project_id: str, thread_id: str, *, status: str, number: int = 1
 ) -> str:
     """A run of the requirements workflow that another request wrote."""
-    async with app.state.session_factory() as session:
+    async with container_of(app).session_factory()() as session:
         run = RunRow(
             thread_id=UUID(thread_id),
             project_id=UUID(project_id),
@@ -510,7 +512,7 @@ async def test_the_request_ends_while_the_assistant_works_and_the_run_follows_it
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
     OPEN.clear()
     try:
         with assistant_answers(kind="general", text="You can read the interviews first."):
@@ -540,7 +542,7 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
     OPEN.clear()
     ASKED.clear()
     try:
@@ -574,7 +576,7 @@ async def test_a_call_shows_in_the_run_before_the_answer_is_there(
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
-    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
     answer = {"kind": "general", "text": "REQ-003 shows the review round."}
     with assistant_answers(**answer):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
@@ -606,7 +608,7 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
-    app.state.executor = RunExecutor(RunExecution.BACKGROUND)
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
     with assistant_answers(kind="general", text="REQ-003 shows the review round, and so on."):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
         # The model is held in its first step while the second message comes.

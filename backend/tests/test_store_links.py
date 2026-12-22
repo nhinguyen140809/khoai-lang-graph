@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import LinkEntry, LinkType
 from khoailanggraph.domain.errors import IntegrityError
 from khoailanggraph.features.artifacts import change_set_of, save_changes
@@ -43,7 +44,7 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
     case: LoopCase, file_app: FastAPI, file_client: AsyncClient
 ) -> None:
     project_id, _thread_id = await seeded_run(file_client)
-    with Session(file_app.state.sync_engine) as session:
+    with Session(container_of(file_app).sync_engine()) as session:
         requirements = session.scalars(
             select(ArtifactItemRow.id).where(
                 ArtifactItemRow.project_id == UUID(project_id),
