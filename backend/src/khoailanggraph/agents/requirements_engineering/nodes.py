@@ -54,10 +54,10 @@ from khoailanggraph.agents.requirements_engineering.corpus_sources import (
     origin_of,
     with_every_upload,
 )
+from khoailanggraph.agents.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.agents.requirements_engineering.decisions import (
     AppliedDecision,
     DecisionResult,
-    DecisionSpec,
     apply_confidence_policy,
     confidence_policy,
     run_decision,

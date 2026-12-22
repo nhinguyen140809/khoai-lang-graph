@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.agents.requirements_engineering.run_context import RunContext
     from khoailanggraph.agents.requirements_engineering.state import REState
-    from khoailanggraph.agents.requirements_engineering.step import Note
+    from khoailanggraph.agents.requirements_engineering.step_result import Note
 
 NOTE = {"kind": "finding", "text": "The plan has two topics."}
 

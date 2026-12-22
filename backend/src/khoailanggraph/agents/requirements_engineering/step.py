@@ -8,50 +8,27 @@ when the step succeeded, and drops both when it failed.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from functools import wraps
 from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.agents.requirements_engineering.entry_access import access_of
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
+from khoailanggraph.agents.requirements_engineering.step_result import Note, NoteStream, StepResult
 from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief, brief_of
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.shared.types.errors import run_code_of
 
 if TYPE_CHECKING:
-    from collections.abc import Callable, Mapping, Sequence
+    from collections.abc import Callable, Sequence
 
     from khoailanggraph.agents.requirements_engineering.ports import EntryReader
     from khoailanggraph.agents.requirements_engineering.run_context import RunContext
     from khoailanggraph.agents.requirements_engineering.state import REState
-    from khoailanggraph.domain.change_set import ChangeSet
 
-# A short note of a step to the user, with a `kind` and a `text`.
-type Note = Mapping[str, str]
-# Sends notes at once, in the order written.
-type NoteStream = Callable[[Sequence[Note]], None]
 # A node as the graph calls it: the state and the context of the run, and the update of the state.
 type NodeFn = Callable[[REState, RunContext], dict[str, object]]
-
-
-@dataclass(frozen=True)
-class StepResult:
-    """What one step did.
-
-    `state_update` holds only what the graph needs to go on. The changes, the reports and the
-    notes are for whoever runs the step: it saves the changes and posts the reports when the step
-    succeeded. A step reports more than once when its agent asked something before it wrote.
-    """
-
-    status: StepStatus
-    state_update: Mapping[str, object]
-    changes: ChangeSet
-    reports: Sequence[str]
-    notes: Sequence[Note]
-    # The directives that the step was the first of its node to receive.
-    directives: Sequence[str] = ()
 
 
 class ReadingStep:
@@ -198,11 +175,8 @@ def _guarded[S: ReadingStep](
 
 __all__ = [
     "NodeFn",
-    "Note",
-    "NoteStream",
     "ReadingStep",
     "StepContext",
-    "StepResult",
     "safe_node",
     "safe_reading_node",
 ]

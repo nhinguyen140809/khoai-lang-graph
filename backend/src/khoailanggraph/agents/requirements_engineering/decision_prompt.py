@@ -10,7 +10,7 @@ from khoailanggraph.shared.prompt_files import fill, load_text
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.agents.requirements_engineering.decisions import DecisionSpec
+    from khoailanggraph.agents.requirements_engineering.decision_spec import DecisionSpec
 
 DECISION_TASK = load_text(__package__, "_decision_task", 1)
 DECISION_INPUT = load_text(__package__, "_decision_input", 1)

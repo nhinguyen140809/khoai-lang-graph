@@ -18,7 +18,7 @@ from khoailanggraph.agents.requirements_engineering.ports import (
 )
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef, REState
-from khoailanggraph.agents.requirements_engineering.step import StepResult
+from khoailanggraph.agents.requirements_engineering.step_result import StepResult
 
 __all__ = [
     "DEFINITION",

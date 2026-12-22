@@ -22,7 +22,7 @@ from khoailanggraph.domain.statuses import DirectiveSource, StepStatus
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.step import StepResult
+    from khoailanggraph.agents.requirements_engineering.step_result import StepResult
     from khoailanggraph.domain.entries import LinkEntry
 
 

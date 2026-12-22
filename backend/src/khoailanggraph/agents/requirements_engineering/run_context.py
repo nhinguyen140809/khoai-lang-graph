@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.corpus_search import Search
     from khoailanggraph.agents.requirements_engineering.ports import DirectiveSink, LlmGate
-    from khoailanggraph.agents.requirements_engineering.step import NoteStream, StepResult
+    from khoailanggraph.agents.requirements_engineering.step_result import NoteStream, StepResult
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.llm import ModelClient, ModelClients
     from khoailanggraph.llm.usage import Usage

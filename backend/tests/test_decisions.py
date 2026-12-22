@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
+from khoailanggraph.agents.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.agents.requirements_engineering.decisions import (
     ConfidencePolicy,
     DecisionAnswer,
     DecisionResult,
-    DecisionSpec,
     MockDecisionModel,
     apply_confidence_policy,
     get_decision_model,
