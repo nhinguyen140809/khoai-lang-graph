@@ -24,7 +24,8 @@
       "title": "Title",
       "type": "string",
       "description": "Heading text of at most 60 characters, without its number. The number, for example 3.2, is derived from the position of the section.",
-      "x-ui-widget": "text"
+      "x-ui-widget": "text",
+      "x-lifecycle": true
     },
     "introduction": {
       "title": "Introduction",
@@ -33,7 +34,8 @@
         "null"
       ],
       "description": "Short text shown under the heading. Null when the section has none.",
-      "x-ui-widget": "textarea"
+      "x-ui-widget": "textarea",
+      "x-lifecycle": true
     }
   },
   "required": [

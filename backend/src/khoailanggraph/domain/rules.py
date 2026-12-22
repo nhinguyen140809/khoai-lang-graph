@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.errors import RuleName, Violation
-from khoailanggraph.domain.links import SECTION_KIND, allowed_target_kinds
+from khoailanggraph.domain.links import SECTION_KIND, SUPERSEDES, allowed_target_kinds
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.shared.text import collapse_whitespace
 
@@ -229,6 +229,14 @@ class LinkCandidate:
     target_kind: str
 
 
+def _section_link_problem(link: LinkCandidate) -> str:
+    """Why a link with a section is refused, and for a `supersedes` link what to do instead."""
+    if link.link_type != SUPERSEDES:
+        return "a section is never linked"
+    fields = " or ".join(sorted(lifecycle_fields(SECTION_KIND)))
+    return f"a section is never superseded: change its {fields} in place instead"
+
+
 def check_link(
     link: LinkCandidate,
     *,
@@ -237,7 +245,7 @@ def check_link(
     """The per-link rules: no section endpoints, no self link, allowed pair."""
     violations: list[Violation] = []
     if SECTION_KIND in {link.source_kind, link.target_kind}:
-        violations.append(Violation(RuleName.LINK_ENDPOINTS, "a section is never linked"))
+        violations.append(Violation(RuleName.LINK_ENDPOINTS, _section_link_problem(link)))
     if link.source_id == link.target_id:
         violations.append(Violation(RuleName.NO_SELF_LINK, link.source_id))
     if link.target_kind not in allowed_target_kinds(

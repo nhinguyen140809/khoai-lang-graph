@@ -796,8 +796,9 @@ Lifecycle fields record what happened to an item, not what it says, so an agent 
 | `interview_message` | `covers`, the topics that an answer is judged to cover |
 | `spec_requirement` | `priority` |
 | `backlog_item` | `priority` |
+| `section` | `title`, `introduction` |
 
-`review_status`, a field of every item outside `content`, is a lifecycle field as well. `priority` is one because the agents may lower the priority of an item instead of removing it, as they never delete an item.
+`review_status`, a field of every item outside `content`, is a lifecycle field as well. `priority` is one because the agents may lower the priority of an item instead of removing it, as they never delete an item. Every field of a section is one, because a section has no trace link, quote or comment that a new item would have to keep apart: an agent that changes the words of a section changes the section in place, and the section keeps its key and the items inside it. A section is never superseded.
 
 #### Changes come from inputs of the user
 
