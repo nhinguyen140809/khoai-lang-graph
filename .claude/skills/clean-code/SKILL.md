@@ -241,9 +241,9 @@ void handle();            // Handle what?
 void doIt();              // Do what?
 User get();               // Get from where?
 
-// ✅ GOOD - Verb + noun, descriptive
-void processPayment();
-void handleLoginRequest();
+// ✅ GOOD - Verb + noun, the verb says what happens
+void chargePayment();
+void authenticateLogin();
 void sendWelcomeEmail();
 User findByEmail(String email);
 List<Order> fetchPendingOrders();
@@ -261,11 +261,17 @@ class Utils { }          // Static method dumping ground
 
 // ✅ GOOD - Noun, specific responsibility
 class User { }
-class OrderProcessor { }
+class PaymentAuthorizer { }
 class EmailValidator { }
 class PaymentGateway { }
 class ShippingCalculator { }
 ```
+
+### Choosing a name
+
+How to build a name, the vague words to avoid, the names of quantities, one word per meaning, names
+that stay in their bounded context and names that agree with behavior are in the skill `naming`;
+read it before naming anything. This section keeps only the casing conventions below.
 
 ### Naming Conventions Table
 
@@ -562,4 +568,4 @@ When reviewing code, check:
 
 ## Source
 
-Vendored from github.com/decebals/claude-code-java (skill: clean-code), commit 0490434, 2026-11-14. MIT license.
+Vendored from github.com/decebals/claude-code-java (skill: clean-code), commit 0490434, 2026-11-14. MIT license. The section "Choosing a name" is an addition of this repo, and the good method and class names `processPayment`, `handleLoginRequest` and `OrderProcessor` became `chargePayment`, `authenticateLogin` and `PaymentAuthorizer`, since the skill `naming` counts `process` and `handle` as vague verbs.

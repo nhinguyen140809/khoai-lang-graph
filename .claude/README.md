@@ -6,8 +6,8 @@ skill is a copy of a third-party or personal skill and keeps its own LICENSE.
 
 ## Contents
 
-- `.claude/skills/`: code review (`awesome-code-review`), readable code and
-  refactoring (`clean-code`, `fowler-refactor`), design
+- `.claude/skills/`: code review (`awesome-code-review`), readable code,
+  naming and refactoring (`clean-code`, `naming`, `fowler-refactor`), design
   (`solid-principles`, `design-patterns`, `architecture-review`), web app
   (`feature-sliced-design`, `react-foundation-review`,
   `vercel-react-best-practices`, `vercel-composition-patterns`,
