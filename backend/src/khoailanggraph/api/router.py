@@ -11,6 +11,8 @@ so the origin check never answers for it first.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
@@ -28,7 +30,19 @@ from khoailanggraph.platform.http.deps import OriginCheck
 from khoailanggraph.platform.http.request_state import user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
-v1_router = APIRouter(prefix=V1_PREFIX, dependencies=[OriginCheck])
+if TYPE_CHECKING:
+    from fastapi.routing import APIRoute
+
+
+def operation_id(route: APIRoute) -> str:
+    """The id of an operation in the schema: its tag and the name of its function. It stays the
+    same when the path changes, and a client generated from the schema names its call after it."""
+    return "_".join([*(str(tag) for tag in route.tags[:1]), route.name])
+
+
+v1_router = APIRouter(
+    prefix=V1_PREFIX, dependencies=[OriginCheck], generate_unique_id_function=operation_id
+)
 v1_router.include_router(me.auth_router)
 
 signed_in_router = APIRouter(dependencies=[me.SignedIn])

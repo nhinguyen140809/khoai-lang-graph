@@ -167,3 +167,15 @@ def test_every_operation_of_the_version_router_is_grouped_under_one_tag(app: Fas
                 untagged.append(f"{method.upper()} {path}")
 
     assert untagged == []
+
+
+def test_every_operation_of_the_version_router_has_an_id_of_its_own(app: FastAPI) -> None:
+    paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
+    ids = [
+        str(operation["operationId"])
+        for path, operations in paths.items()
+        if path.startswith(V1_PREFIX)
+        for operation in operations.values()
+    ]
+
+    assert sorted(ids) == sorted(set(ids))
