@@ -55,7 +55,9 @@ LOOP_WORDS = LoopWords(
 
 
 def _source_types() -> list[dict[str, Any]]:
-    return list(workflow_definition.value_lists().get("source_type", []))
+    return list(
+        workflow_definition.latest_definition().documents.value_lists().get("source_type", [])
+    )
 
 
 def _search_web_schema() -> type[BaseModel]:

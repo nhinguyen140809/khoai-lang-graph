@@ -62,17 +62,7 @@ from khoailanggraph.agents.requirements_engineering.decisions import (
     confidence_policy,
     run_decision,
 )
-from khoailanggraph.agents.requirements_engineering.definition import (
-    agent_roles as definition_agent_roles,
-)
-from khoailanggraph.agents.requirements_engineering.definition import link_types as get_link_types
-from khoailanggraph.agents.requirements_engineering.definition import (
-    persona_aspects as definition_persona_aspects,
-)
-from khoailanggraph.agents.requirements_engineering.definition import (
-    question_rules,
-    questions_key,
-)
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.entry_access import writers_of
 from khoailanggraph.agents.requirements_engineering.live_items import (
     live_items,
@@ -219,7 +209,10 @@ def _with_questions(
     """The review briefs with the questions that `ask_node` asks, replacing any left by an earlier
     round."""
     asked = {"questions": [question.model_dump(mode="json") for question in questions]}
-    return {**state.get("review_briefs", {}), questions_key(ask_node): asked}
+    return {
+        **state.get("review_briefs", {}),
+        latest_definition().graph.question_brief_key(ask_node): asked,
+    }
 
 
 @dataclass(frozen=True)
@@ -306,13 +299,17 @@ def _ask[T: BaseModel](
     """Write what the role reads by its recipe into the version of its prompt that the definition
     names, and ask the client for a checked answer. The limits of the questions come from the
     definition, so that the prompt, the output model and the check say the same numbers."""
-    entry = definition_agent_roles().get(role)
+    entry = latest_definition().roles.agent_roles().get(role)
     if entry is None:
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
         raise ValueError(msg)
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
     recipe = recipe_of(RoleName(role))
-    rules = {key: str(value) for key, value in question_rules().items() if key in recipe.sections}
+    rules = {
+        key: str(value)
+        for key, value in latest_definition().graph.question_rules().items()
+        if key in recipe.sections
+    }
     sections = recipe.sections_of({**rules, **prompt_values})
     built = ContextBuilder(client.token_estimator).build(sections, role)
     built.check_order(prompt.system + prompt.user)
@@ -401,7 +398,7 @@ def _held_quote(
         side,
         quote,
         link_type=link_type,
-        link_type_definition=get_link_types()[link_type],
+        link_type_definition=latest_definition().documents.link_types()[link_type],
         kind=item["kind"],
         content=item["content"],
     )
@@ -1485,7 +1482,9 @@ def plan_lines_of(plan: Mapping[str, Any]) -> str:
 def persona_aspect_list(plan: Mapping[str, Any] | None) -> list[dict[str, str]]:
     """The aspects every persona is scored on: the ones the system defines (the first tier), then
     the ones that the plan proposes for the project (the second tier), without a repeated key."""
-    aspects = [{**entry, "tier": "system"} for entry in definition_persona_aspects()]
+    aspects = [
+        {**entry, "tier": "system"} for entry in latest_definition().documents.persona_aspects()
+    ]
     taken = {entry["key"] for entry in aspects}
     for entry in [] if plan is None else plan.get("persona_aspects", []):
         if str(entry["key"]) not in taken:

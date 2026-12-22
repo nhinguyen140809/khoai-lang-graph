@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Literal, Protocol
 
 from sqlalchemy import select, update
 
-from khoailanggraph.agents.requirements_engineering import definition_rules
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import (
     ArtifactApproved,
@@ -93,7 +93,9 @@ class EditJournal:
 def change_set_of(session: Session) -> ChangeSet:
     """An empty change set over the entries that the session reads."""
     keys = SchemaItemKeys(SqlKeyNumbers(session))
-    return ChangeSet(SqlEntryLookup(session), definition_rules(), keys, lambda: str(new_id()))
+    return ChangeSet(
+        SqlEntryLookup(session), latest_definition().documents.rules(), keys, lambda: str(new_id())
+    )
 
 
 def offered_values(session: Session, item: ArtifactItemRow) -> dict[str, list[str]]:

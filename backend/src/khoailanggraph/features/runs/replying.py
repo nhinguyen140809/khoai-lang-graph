@@ -20,6 +20,7 @@ import structlog
 from sqlalchemy import and_, or_, select
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import (
     UNFINISHED_RUN_STATUSES,
@@ -121,8 +122,8 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
                 project_id=thread.project_id,
                 number=number,
                 started_by=user.id,
-                workflow_name=service.WF_NAME,
-                workflow_version=service.WF_VERSION,
+                workflow_name=latest_definition().name,
+                workflow_version=latest_definition().version,
                 status=RunStatus.QUEUED,
                 current_stage="intent_routing",
                 run_config_json=json_bytes(resolved),

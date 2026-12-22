@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents import requirements_engineering as workflow
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.model_catalog.schemas import ModelCatalogEntry
 from khoailanggraph.llm import AgentRole
 
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 def catalog_entries(registry: ModelRegistry) -> list[ModelCatalogEntry]:
     """The models of the registry, ordered by `model_id`; a model that names no roles serves every
     agent role of the workflow."""
-    roles = [AgentRole(role) for role in workflow.agent_roles()]
+    roles = [AgentRole(role) for role in latest_definition().roles.role_names()]
     return [
         ModelCatalogEntry(
             model_id=profile.id,

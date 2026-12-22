@@ -39,11 +39,11 @@ class RequirementsEngineeringWorkflow(Workflow):
 
     @property
     def name(self) -> str:  # noqa: D102 - older than the rule
-        return requirements_definition.WORKFLOW_NAME
+        return requirements_definition.latest_definition().name
 
     @property
     def version(self) -> int:  # noqa: D102 - older than the rule
-        return requirements_definition.WORKFLOW_VERSION
+        return requirements_definition.latest_definition().version
 
     def definition_bytes_for(self, version: int | None = None) -> bytes | None:  # noqa: D102 - older than the rule
         if version is None or version == self.version:

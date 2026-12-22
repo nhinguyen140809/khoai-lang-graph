@@ -15,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
@@ -74,7 +74,7 @@ class TaskBrief:
         already said, so that it does not ask it again."""
         asks = {
             node_id
-            for node_id, spec in definition_nodes().items()
+            for node_id, spec in latest_definition().graph.nodes().items()
             if spec.get("asks_before") == checkpoint
         }
         lines: list[str] = []

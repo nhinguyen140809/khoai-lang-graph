@@ -11,8 +11,8 @@ from typing import Any, get_args, get_type_hints
 import pytest
 from pydantic import BaseModel
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain import registry
+from support.workflow_document import DOCUMENT
 
 _JSON_TYPE_TO_PY = {"string": "str", "integer": "int", "array": "list", "object": "dict"}
 
@@ -79,7 +79,7 @@ def test_every_model_is_strict() -> None:
 
 
 def test_schema_versions_mirror_the_definition() -> None:
-    kinds = wf.DEFINITION["artifact_kinds"] + wf.DEFINITION["item_kinds"]
+    kinds = DOCUMENT["artifact_kinds"] + DOCUMENT["item_kinds"]
     for entry in kinds:
         kind = str(entry["kind"])
         version = int(entry["schema_version"])

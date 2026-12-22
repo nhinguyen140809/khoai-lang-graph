@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.agents.requirements_engineering.state import CheckpointOutcome
 
-_RULES = workflow_definition.question_rules()
+_RULES = workflow_definition.latest_definition().graph.question_rules()
 MAX_QUESTIONS = _RULES["max_questions"]
 MIN_CHOICES = _RULES["min_choices"]
 MAX_CHOICES = _RULES["max_choices"]
@@ -192,7 +192,7 @@ def answered_outcome(
 def unasked_outcome(node: str) -> CheckpointOutcome:
     """The outcome of a checkpoint that had nothing to ask: its default option, or none for a
     checkpoint that only asks, taken at once."""
-    options = workflow_definition.nodes()[node].get("options", [])
+    options = workflow_definition.latest_definition().graph.nodes()[node].get("options", [])
     default = next((option for option in options if option.get("is_default")), None)
     return {
         "node": node,

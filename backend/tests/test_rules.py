@@ -98,12 +98,12 @@ VALID_ASSUMPTION: dict[str, Any] = {
 
 @pytest.fixture
 def value_lists() -> dict[str, Any]:
-    return wf.value_lists()
+    return wf.latest_definition().documents.value_lists()
 
 
 @pytest.fixture
 def link_types() -> dict[str, Any]:
-    return wf.link_types()
+    return wf.latest_definition().documents.link_types()
 
 
 class TestValidateContent:
@@ -183,7 +183,7 @@ class TestValidateContent:
 
 class TestPlacementRules:
     def test_an_item_kind_outside_its_artifact_is_rejected(self) -> None:
-        artifacts = wf.artifact_kinds()
+        artifacts = wf.latest_definition().documents.artifact_kinds()
 
         assert check_item_in_artifact("spec_requirement", "requirements_analysis", artifacts) != []
         assert check_item_in_artifact("raw_requirement", "requirements_analysis", artifacts) == []

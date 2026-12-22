@@ -9,8 +9,9 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.agents.requirements_engineering import definition as workflow
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.artifacts import (
+    kind_schemas,
     messages,
     schemas,
     service,
@@ -192,7 +193,7 @@ async def get_item(
 @router.get("/artifact-kinds")
 async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
     """The kinds of artifacts and items of the workflow definition, with their content schemas."""
-    return service.artifact_kinds_response(workflow)
+    return kind_schemas.artifact_kinds_response(latest_definition())
 
 
 @router.get("/content-schemas/{kind}/{schema_version}")
@@ -203,5 +204,5 @@ async def get_content_schema(
 ) -> JSONResponse:
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
-    schema = service.content_schema_at(workflow, kind, schema_version)
+    schema = kind_schemas.content_schema_at(latest_definition(), kind, schema_version)
     return JSONResponse(content=schema, headers={"Cache-Control": deps.KEPT_FOREVER})

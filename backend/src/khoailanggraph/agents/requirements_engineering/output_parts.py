@@ -42,12 +42,11 @@ class OutputModel(BaseModel):  # noqa: D101 - older than the rule
 
 def keys_of(list_name: str) -> str:
     """The keys of a value list of the definition, as a phrase for a field description."""
-    values = workflow_definition.DEFINITION.get("value_lists", [])
     keys = [
         str(value["key"])
-        for entry in values
-        if entry["key"] == list_name
-        for value in entry["values"]
+        for value in workflow_definition.latest_definition()
+        .documents.value_lists()
+        .get(list_name, [])
     ]
     return ", ".join(f"`{key}`" for key in keys)
 
@@ -55,12 +54,11 @@ def keys_of(list_name: str) -> str:
 def value_lines(list_name: str) -> str:
     """The values of a value list of the definition, one line each: its key, title and
     description."""
-    values = workflow_definition.DEFINITION.get("value_lists", [])
     return "\n".join(
         f"- `{value['key']}` ({value['title']}): {value['description']}"
-        for entry in values
-        if entry["key"] == list_name
-        for value in entry["values"]
+        for value in workflow_definition.latest_definition()
+        .documents.value_lists()
+        .get(list_name, [])
     )
 
 

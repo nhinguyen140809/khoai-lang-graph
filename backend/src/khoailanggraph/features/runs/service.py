@@ -13,7 +13,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
 from khoailanggraph.features.runs import messages
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
@@ -46,10 +46,6 @@ from khoailanggraph.features.runs.models import (
 )
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.tools.document_search import make_document_search as make_document_search  # noqa: PLC0414 - the seam
-
-WF_NAME = "requirements_engineering"
-WF_VERSION = workflow_definition.WORKFLOW_VERSION
-
 
 ZERO_USAGE: dict[str, Any] = {
     "input_tokens": 0,
@@ -131,7 +127,7 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
         node=row.node,
         purpose=cast(
             "Literal['review', 'ask']",
-            workflow_definition.nodes().get(row.node, {}).get("purpose", "review"),
+            latest_definition().graph.nodes().get(row.node, {}).get("purpose", "review"),
         ),
         prompt=row.prompt,
         options=read_list(row.options_json),
@@ -208,7 +204,7 @@ async def append_message(
 def workflow_state_values(state: Mapping[str, Any]) -> dict[str, Any]:
     """The values of the workflow state that a run shows: the fields of the `state_schema` of
     the definition, as plain JSON. They hold references to artifacts and items, never copies."""
-    fields = workflow_definition.state_schema()["properties"]
+    fields = latest_definition().graph.state_schema()["properties"]
     return cast(
         "dict[str, Any]",
         json.loads(json.dumps({k: v for k, v in state.items() if k in fields}, default=str)),

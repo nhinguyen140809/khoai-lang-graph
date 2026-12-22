@@ -10,8 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.agents.requirements_engineering import review
-from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
-from khoailanggraph.agents.requirements_engineering.definition import questions_key
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.nodes import stop_prior_failure
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.agents.requirements_engineering.step import StepContext, safe_node
@@ -29,7 +28,9 @@ def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str,
 
     They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
     no review after it, in the brief written for the checkpoint itself."""
-    brief = state.get("review_briefs", {}).get(questions_key(str(spec["id"])))
+    brief = state.get("review_briefs", {}).get(
+        latest_definition().graph.question_brief_key(str(spec["id"]))
+    )
     questions: list[dict[str, Any]] = review.checkpoint_review(
         {**spec, "agent_questions": True}, brief
     )["questions"]
@@ -50,7 +51,7 @@ def make_checkpoint(
     workflow from the node that the chosen option leads to, so the state saved at this step is all
     a resume needs and no process has to stay alive while the user thinks.
     """
-    spec = definition_nodes()[node_id]
+    spec = latest_definition().graph.nodes()[node_id]
     stage = str(spec.get("stage", ""))
     options = list(spec.get("options", []))
 

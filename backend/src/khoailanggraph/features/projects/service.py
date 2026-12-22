@@ -22,12 +22,12 @@ if TYPE_CHECKING:
     from khoailanggraph.llm import ModelRegistry
 
 from khoailanggraph.agents import workflows
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects import messages, schemas
 from khoailanggraph.features.projects.models import ProjectRow
-from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
@@ -253,13 +253,17 @@ def patch_problems(body: schemas.ProjectPatch, registry: ModelRegistry) -> list[
         problems += (
             [{"field": "run_config", "message": "Give the settings."}]
             if body.run_config is None
-            else run_defaults_problems("run_config", body.run_config)
+            else latest_definition().run_defaults_rules.run_defaults_problems(
+                "run_config", body.run_config
+            )
         )
     if "model_overrides" in given:  # noqa: PLR2004 - older than the rule
         problems += (
             [{"field": "model_overrides", "message": "Give the models."}]
             if body.model_overrides is None
-            else model_problems("model_overrides", body.model_overrides, registry)
+            else latest_definition().roles.model_problems(
+                "model_overrides", body.model_overrides, registry
+            )
         )
     return problems
 

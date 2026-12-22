@@ -13,7 +13,7 @@ from collections.abc import Callable
 from langgraph.graph import END
 
 from khoailanggraph.agents.requirements_engineering import orchestrator
-from khoailanggraph.agents.requirements_engineering.definition import questions_key
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.state import REState
 
 
@@ -142,7 +142,7 @@ def _route_after_author(ask_node: str, written: str) -> Callable[[REState], str]
     """The route of an agent that asks before it writes: a round that left questions goes to the
     checkpoint that asks them, and the agent comes back to write; a round that wrote its document
     goes on to `written`."""
-    brief = questions_key(ask_node)
+    brief = latest_definition().graph.question_brief_key(ask_node)
 
     def route(state: REState) -> str:
         if route_error(state):

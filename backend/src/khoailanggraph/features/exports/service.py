@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.artifacts import service as artifact_service
 from khoailanggraph.features.exports import messages, renderers, schemas
@@ -52,7 +52,7 @@ def export_view(row: ExportRow, file_url: Callable[[UUID], str]) -> schemas.Expo
 def check_request(body: schemas.ExportBody) -> dict[str, Any]:
     """The template of the definition that the request names, when the format is one it lists
     and one that can be generated; otherwise `422 validation_failed` at the field."""
-    templates = {str(entry["key"]): entry for entry in wf.DEFINITION["export_templates"]}
+    templates = latest_definition().documents.export_templates()
     template = templates.get(body.template)
     if template is None:
         raise field_invalid(field="template", message=messages.NOT_A_TEMPLATE)

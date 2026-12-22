@@ -26,6 +26,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.me import hashing
 from khoailanggraph.features.me import models as me_models
 from khoailanggraph.features.projects import models as project_models
@@ -184,8 +185,8 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
                 project_id=PROJECT_IDS["mentor"],
                 number=1,
                 started_by=DEMO_USER_ID,
-                workflow_name=runs_service.WF_NAME,
-                workflow_version=runs_service.WF_VERSION,
+                workflow_name=latest_definition().name,
+                workflow_version=latest_definition().version,
                 status="queued",
                 current_stage="planning",
                 run_config_json=json.dumps(config).encode("utf-8"),

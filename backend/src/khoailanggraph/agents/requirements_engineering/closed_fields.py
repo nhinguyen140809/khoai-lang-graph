@@ -14,7 +14,12 @@ if TYPE_CHECKING:
 
 
 def _value_list(name: str) -> Vocabulary:
-    return Vocabulary(tuple(str(entry["key"]) for entry in definition.value_lists().get(name, [])))
+    return Vocabulary(
+        tuple(
+            str(entry["key"])
+            for entry in definition.latest_definition().documents.value_lists().get(name, [])
+        )
+    )
 
 
 def corpus_fields() -> tuple[ClosedField, ...]:

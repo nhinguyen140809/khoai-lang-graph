@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.registry import schema_dict, schema_dict_at
+from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.features.artifacts import messages, schemas, traceability
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
@@ -302,7 +302,10 @@ def validate_item_content(
     plan vocabulary — the same rules the agent writes go through, so what
     an agent produces and what the API accepts cannot disagree."""
     violations = domain_rules.validate_content(
-        kind, content, value_lists=wf.value_lists(), plan_values=plan_values
+        kind,
+        content,
+        value_lists=latest_definition().documents.value_lists(),
+        plan_values=plan_values,
     )
     return [
         {"field": violation.path or "content", "message": violation.message}
@@ -407,7 +410,9 @@ async def traceability_matrix(session: AsyncSession, project_id: UUID) -> schema
     columns come from the workflow definition."""
     graph, _rows = await _graph_of(session, project_id)
     return schemas.Matrix.model_validate(
-        traceability.matrix(graph, traceability.Chain.of(wf.link_types()))
+        traceability.matrix(
+            graph, traceability.Chain.of(latest_definition().documents.link_types())
+        )
     )
 
 
@@ -415,7 +420,9 @@ async def traceability_coverage(session: AsyncSession, project_id: UUID) -> sche
     """The items of a project that need attention, by the reason."""
     graph, _rows = await _graph_of(session, project_id)
     return schemas.Coverage.model_validate(
-        traceability.coverage(graph, traceability.Chain.of(wf.link_types()))
+        traceability.coverage(
+            graph, traceability.Chain.of(latest_definition().documents.link_types())
+        )
     )
 
 
@@ -679,69 +686,3 @@ async def get_artifact(
         **_changed_columns("updated", revision),
     )
     return artifact_view(then, len(read_list(revision.item_versions_json)))
-
-
-def _with_value_lists(
-    kind: str, value_lists: dict[str, Any], version: int | None = None
-) -> dict[str, Any]:
-    """The content schema of a kind (at `version`, else the current one), with the allowed values
-    of every field that names a value list filled in from the definition."""
-    source = schema_dict(kind) if version is None else schema_dict_at(kind, version)
-    output = json.loads(json.dumps(dict(source or {})))
-    for field_schema in output.get("properties", {}).values():
-        if isinstance(field_schema, dict) and "x-value-list" in field_schema:  # noqa: PLR2004 - older than the rule
-            name = str(field_schema["x-value-list"])
-            entry = value_lists.get(name)
-            if not entry:
-                continue
-            keys = [str(v.get("key")) for v in entry]
-            types = field_schema.get("type")
-            nullable = isinstance(types, list) and "null" in types  # noqa: PLR2004 - older than the rule
-            if keys:
-                field_schema["enum"] = [*keys, None] if nullable else keys
-            meanings = "; ".join(f"{v.get('key')}: {v.get('description', '')}" for v in entry)
-            if meanings:
-                field_schema["description"] = (
-                    f"{str(field_schema.get('description', '')).strip()} Values: {meanings}"
-                )
-    return cast("dict[str, Any]", output)
-
-
-def artifact_kinds_response(workflow: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
-    """The artifact-kinds of the definition, the shape mocks serve (§5)."""
-    value_lists = dict(workflow.value_lists().items())
-    item_versions = {
-        str(kind): int(entry.get("schema_version", 1))
-        for kind, entry in workflow.item_kinds().items()
-    }
-    artifact_kinds: list[dict[str, Any]] = []
-    for artifact in workflow.DEFINITION["artifact_kinds"]:
-        item_kinds = []
-        for item_kind in artifact.get("item_kinds", []):
-            item_kinds.append(  # noqa: PERF401 - older than the rule
-                {
-                    "kind": str(item_kind),
-                    "schema_version": item_versions[str(item_kind)],
-                    "schema": _with_value_lists(str(item_kind), value_lists),
-                }
-            )
-        artifact_kinds.append(
-            {
-                "kind": str(artifact.get("kind")),
-                "schema_version": int(artifact.get("schema_version", 1)),
-                "schema": _with_value_lists(str(artifact.get("kind")), value_lists),
-                "item_kinds": item_kinds,
-            }
-        )
-    return {
-        "workflow_version": int(workflow.DEFINITION["version"]),
-        "artifact_kinds": artifact_kinds,
-    }
-
-
-def content_schema_at(workflow: Any, kind: str, version: int) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
-    """The content schema of an artifact kind or an item kind at one version, as the client
-    shows what was stored with it; 404 when the kind or the version does not exist."""
-    if schema_dict_at(kind, version) is None:
-        raise not_found(messages.SCHEMA_NOT_FOUND)
-    return _with_value_lists(kind, workflow.value_lists(), version)

@@ -148,7 +148,7 @@ class ReviewOutput(ReviewBriefOutput):
 def _review_for(checkpoint: str, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:  # noqa: ANN401 - older than the rule
     """The review of one checkpoint: the key of each suggestion is one of the options that the
     checkpoint has, which the schema tells the model with what each one is."""
-    options = workflow_definition.nodes()[checkpoint]["options"]
+    options = workflow_definition.latest_definition().graph.nodes()[checkpoint]["options"]
     keys: Any = Literal[tuple(str(option["key"]) for option in options)]
     meaning = "; ".join(f'`{option["key"]}` is "{option["label"]}"' for option in options)
     option_model: Any = create_model(

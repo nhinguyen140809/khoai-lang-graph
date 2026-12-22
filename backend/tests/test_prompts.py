@@ -12,8 +12,9 @@ from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering import review, review_outputs
 from khoailanggraph.agents.requirements_engineering.nodes import PROMPTS_PACKAGE
 from khoailanggraph.features.assistant.service import PROMPTS_PACKAGE as ASSISTANT_PROMPTS
+from support.workflow_document import DOCUMENT
 
-ROLES = sorted(wf.agent_roles())
+ROLES = sorted(wf.latest_definition().roles.agent_roles())
 # The roles that speak in the voice of a stakeholder: they know only the person they play, so they
 # read none of the common settings, which are about the app and its team.
 IN_CHARACTER_ROLES = {"persona_agent"}
@@ -21,7 +22,7 @@ APP_ROLES = [role for role in ROLES if role not in IN_CHARACTER_ROLES]
 
 
 def _system_of(role: str) -> str:
-    entry = wf.agent_roles()[role]
+    entry = wf.latest_definition().roles.agent_roles()[role]
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
     values = {item.name: "X" for item in prompt.inputs}
     values["output_language"] = "Vietnamese"
@@ -152,9 +153,9 @@ def test_the_skills_come_after_the_goal_and_before_the_inputs_or_the_prompt_is_r
 
 @pytest.mark.parametrize("role", sorted(ASKING_ROLES))
 def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None:
-    entry = wf.agent_roles()[role]
+    entry = wf.latest_definition().roles.agent_roles()[role]
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
-    rules = wf.question_rules()
+    rules = wf.latest_definition().graph.question_rules()
     values = {item.name: "X" for item in prompt.inputs}
     values.update({key: str(value) for key, value in rules.items()})
     system = prompt_loader.assemble_prompt(prompt, values)[0][1]
@@ -165,7 +166,7 @@ def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None
 
 
 def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> None:
-    rules = wf.question_rules()
+    rules = wf.latest_definition().graph.question_rules()
     asked = review_outputs.SpecificationQuestionsOutput.model_fields["questions"].description
 
     assert (
@@ -179,7 +180,7 @@ def test_the_check_and_the_output_models_use_the_limits_of_the_definition() -> N
 
 @pytest.mark.parametrize(
     ("package", "definition"),
-    [(PROMPTS_PACKAGE, wf.DEFINITION), (ASSISTANT_PROMPTS, assistance.DEFINITION)],
+    [(PROMPTS_PACKAGE, DOCUMENT), (ASSISTANT_PROMPTS, assistance.DEFINITION)],
 )
 def test_a_workflow_keeps_the_prompts_of_its_own_roles_only(
     package: str, definition: dict[str, object]

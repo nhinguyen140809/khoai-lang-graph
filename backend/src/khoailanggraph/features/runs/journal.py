@@ -11,8 +11,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents.requirements_engineering import ArtifactRef, ItemRef
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import ArtifactRef, ItemRef, latest_definition
 from khoailanggraph.features.artifacts import SqlEntryLookup
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
@@ -46,7 +45,11 @@ def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
     if kind != "tool":  # noqa: PLR2004 - older than the rule
         return {"kind": kind, "text": text}
     tool = str(note.get("tool") or "")
-    return {"kind": kind, "tool": tool, "text": text} if tool in wf.tools() else None
+    return (
+        {"kind": kind, "tool": tool, "text": text}
+        if tool in latest_definition().agent_tools.tools()
+        else None
+    )
 
 
 class RunJournal:

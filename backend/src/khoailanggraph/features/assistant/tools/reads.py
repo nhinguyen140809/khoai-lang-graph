@@ -15,7 +15,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from yaml import safe_load
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.artifacts.service import (
     item_title,
@@ -154,7 +154,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
 
 async def step_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 - every tool is awaited
     """What a step of the workflow does, from the definition of the workflow."""
-    nodes = wf.nodes()
+    nodes = latest_definition().graph.nodes()
     if key is None or not key.strip():
         return "The steps are: " + ", ".join(sorted(nodes)) + "."
     name = key.strip()
@@ -178,7 +178,7 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG00
     cost = config.max_cost_usd
     reviews = [
         str(node["title"])
-        for name, node in wf.checkpoint_nodes().items()
+        for name, node in latest_definition().graph.checkpoint_nodes().items()
         if node["purpose"] == _REVIEW and name in config.review_checkpoints
     ]
     lines = [
