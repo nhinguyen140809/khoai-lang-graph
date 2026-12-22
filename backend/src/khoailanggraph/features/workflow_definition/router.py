@@ -11,7 +11,6 @@ from fastapi.responses import JSONResponse
 
 from khoailanggraph.agents import requirements_engineering as workflow
 from khoailanggraph.agents import shared, workflows
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.workflow_definition import messages
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import not_found
@@ -21,7 +20,6 @@ router = APIRouter()
 
 @router.get("/workflow/definition")
 async def get_workflow_definition(
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
     cache: deps.PublishedFileCache,
     version: Annotated[int | None, Query()] = None,
     name: Annotated[str | None, Query()] = None,
@@ -43,7 +41,7 @@ async def get_workflow_definition(
 
 
 @router.get("/workflow/acts")
-async def get_act_catalog(user: me.CurrentUser) -> dict[str, object]:  # noqa: ARG001 - older than the rule
+async def get_act_catalog() -> dict[str, object]:
     """The acts a client may show around the face of an agent while it works.
 
     A stage and a tool name acts by key in their `acts`, so the catalog belongs to the same

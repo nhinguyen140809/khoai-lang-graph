@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Query, Request, UploadFile
+from fastapi import APIRouter, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -15,7 +15,7 @@ from khoailanggraph.features.documents.dependencies import (
 )
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
-from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.shared.types.errors import not_found
@@ -33,7 +33,6 @@ async def upload_document(
     file: UploadFile,
     title: Annotated[str | None, Form()] = None,
     first_version_id: Annotated[UUID | None, Form()] = None,
-    _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> JSONResponse:
     """Upload one source document (§5 Source documents).
 
@@ -86,7 +85,6 @@ async def delete_document(
     document_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> Response:
     """Soft delete (§5): the lists leave it, the versions stay readable."""
     document = await db.get(SourceDocumentRow, document_id)

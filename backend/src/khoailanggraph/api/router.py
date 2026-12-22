@@ -1,7 +1,12 @@
 """The router of version 1 of the API: every feature router mounts under here.
 
-The catch-all comes last: an unknown path answers 401 without a session and 404 with one, so
-nobody learns from the answer which ids exist.
+The guards are declared once for a group of routes, not on each route. Every state-changing route
+checks the origin. The routes that open and close a session are open to everyone; every other route
+is open only to a signed-in user, so a new route is guarded unless it is added to the open group.
+
+A path that no route serves answers 401 without a session and 404 with one, so nobody learns from
+the answer which ids exist. Its router is mounted after the version router and outside its guards,
+so the origin check never answers for it first.
 """
 
 from __future__ import annotations
@@ -10,7 +15,7 @@ from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features import model_catalog, workflow_definition
+from khoailanggraph.features import me, model_catalog, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
@@ -19,22 +24,30 @@ from khoailanggraph.features.me.account_router import router as account_router
 from khoailanggraph.features.me.router import router as me_router
 from khoailanggraph.features.projects.router import router as projects_router
 from khoailanggraph.features.runs.router import router as runs_router
+from khoailanggraph.platform.http.deps import OriginCheck
 from khoailanggraph.platform.http.request_state import user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
-v1_router = APIRouter(prefix=V1_PREFIX)
-v1_router.include_router(me_router)
-v1_router.include_router(account_router)
-v1_router.include_router(projects_router)
-v1_router.include_router(model_catalog.router)
-v1_router.include_router(runs_router)
-v1_router.include_router(artifacts_router)
-v1_router.include_router(workflow_definition.router)
-v1_router.include_router(documents_router)
-v1_router.include_router(exports_router)
+v1_router = APIRouter(prefix=V1_PREFIX, dependencies=[OriginCheck])
+v1_router.include_router(me.auth_router)
+
+signed_in_router = APIRouter(dependencies=[me.SignedIn])
+signed_in_router.include_router(me_router)
+signed_in_router.include_router(account_router)
+signed_in_router.include_router(projects_router)
+signed_in_router.include_router(model_catalog.router)
+signed_in_router.include_router(runs_router)
+signed_in_router.include_router(artifacts_router)
+signed_in_router.include_router(workflow_definition.router)
+signed_in_router.include_router(documents_router)
+signed_in_router.include_router(exports_router)
+v1_router.include_router(signed_in_router)
 
 
-@v1_router.api_route(
+unmatched_router = APIRouter(prefix=V1_PREFIX)
+
+
+@unmatched_router.api_route(
     "/{rest:path}",
     methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     include_in_schema=False,

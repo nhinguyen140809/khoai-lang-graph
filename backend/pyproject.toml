@@ -388,6 +388,7 @@ ignore_imports = [
     "khoailanggraph.features.*.router -> fastapi",
     "khoailanggraph.features.*.dependencies -> fastapi",
     "khoailanggraph.features.me.account_router -> fastapi",
+    "khoailanggraph.features.me.auth_router -> fastapi",
     "khoailanggraph.features.me.current_user -> fastapi",
     "khoailanggraph.platform.http.** -> fastapi",
     "khoailanggraph.platform.app_state -> fastapi",

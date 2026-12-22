@@ -25,7 +25,7 @@ from khoailanggraph.api.errors import (
     unhandled_error_handler,
 )
 from khoailanggraph.api.request_context import request_context_middleware
-from khoailanggraph.api.router import v1_router
+from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs import recover_runs
 from khoailanggraph.features.runs.jobs import run_job
@@ -163,6 +163,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # Added last, so it runs first: every line logged while serving carries the request id.
     app.middleware("http")(request_context_middleware)
     app.include_router(v1_router)
+    app.include_router(unmatched_router)
 
     app.add_exception_handler(AppError, app_error_handler)
     app.add_exception_handler(RequestValidationError, request_validation_handler)

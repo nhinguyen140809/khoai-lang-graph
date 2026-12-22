@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse
 
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -37,7 +37,6 @@ async def create_export(
     files: ExportFiles,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a document: a template of the workflow and one of its formats. The file is rendered
     from the current versions of the documents **during this request**, so the answer is `201`

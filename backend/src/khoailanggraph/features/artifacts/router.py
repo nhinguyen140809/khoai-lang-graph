@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Request, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -224,9 +224,7 @@ async def get_item(
 
 
 @router.get("/artifact-kinds")
-async def list_artifact_kinds(
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
-) -> Any:  # noqa: ANN401 - older than the rule
+async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
     """The kinds + schemas of the version-1 definition (mock parity)."""
     return service.artifact_kinds_response(workflow)
 
@@ -235,7 +233,6 @@ async def list_artifact_kinds(
 async def get_content_schema(
     kind: str,
     schema_version: int,
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
 ) -> JSONResponse:
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
@@ -259,7 +256,6 @@ async def patch_item(
     db: deps.DbSession,
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
-    _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> schemas.Item:
     """Edit an item (§5): `If-Match` with another version answers 409; an item takes changes
     only while a review that allows edits waits for the user (409 invalid_state)."""
@@ -331,7 +327,6 @@ async def patch_artifact(
     user: me.CurrentUser,
     db: deps.DbSession,
     if_match: Annotated[str | None, Header()] = None,
-    _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> schemas.Artifact:
     """Change the title, summary, content or review status of an artifact."""
     artifact = await _owned_artifact(db, artifact_id, user)
@@ -363,7 +358,6 @@ async def restore_artifact(
     body: schemas.RestoreBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Artifact:
     """Make an old version of the artifact and of its items current again, as new versions."""
     artifact = await _owned_artifact(db, artifact_id, user)
@@ -383,7 +377,6 @@ async def create_item(
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
     """Create an item or a section by hand; the server gives it its key and puts it last under
     its parent."""
@@ -410,7 +403,6 @@ async def reorder_items(
     body: schemas.ReorderBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Change the order of the items under one parent."""
     artifact = await _owned_artifact(db, artifact_id, user)
@@ -429,7 +421,6 @@ async def delete_item(
     item_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Soft delete an item: it leaves the lists and its versions stay readable."""
     item = await _owned_item(db, item_id, user)
@@ -445,7 +436,6 @@ async def move_item(
     body: schemas.MoveBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
     """Move an item, with everything inside it, under another parent of the same artifact."""
     item = await _owned_item(db, item_id, user)
@@ -469,7 +459,6 @@ async def restore_item(
     body: schemas.RestoreBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
     """Make an old version of an item current again; it also brings back a deleted item."""
     item = await _owned_item(db, item_id, user, deleted=True)
@@ -487,7 +476,6 @@ async def create_trace_link(
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.TraceLink:
     """Create a link by hand. A link is a statement about its source, so it is made only while
     the document of the source takes changes."""
@@ -517,7 +505,6 @@ async def delete_trace_link(
     link_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Remove a link; it keeps its row, so earlier steps can show it again."""
     link = await db.get(TraceLinkRow, link_id)

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from khoailanggraph.features import model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.me import account
@@ -15,7 +15,7 @@ from khoailanggraph.features.me.dependencies import (
     DefaultMonthlyBudget,  # noqa: TC001 - FastAPI reads the annotation at run time
     SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import Page
 from khoailanggraph.platform.http.request_state import session_id_of
 
@@ -28,7 +28,6 @@ async def change_password(
     request: Request,
     user: CurrentUser,
     sign_in: SignIn,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Change the password; the session of the request stays and every other one is revoked."""
     current = session_id_of(request)
@@ -51,7 +50,6 @@ async def revoke_session(
     request: Request,
     user: CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Revoke one session; revoking the current one signs the user out."""
     await account.revoke_session(db, user, session_id)
@@ -73,7 +71,6 @@ async def put_model_settings(
     user: CurrentUser,
     db: deps.DbSession,
     models: model_catalog.ServedModels,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Page[schemas.ModelSetting]:
     """Replace the model settings of the user."""
     return Page(

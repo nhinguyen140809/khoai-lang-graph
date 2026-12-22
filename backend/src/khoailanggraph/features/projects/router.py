@@ -6,7 +6,7 @@ from datetime import datetime  # noqa: TC003 - FastAPI reads the annotation at r
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 
 from khoailanggraph.domain.statuses import ProjectStatus
 from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -60,7 +60,6 @@ async def create_project(
     request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a project. The name is optional: without it, the first run names the project from
     its initial intent. A language left out is the default language of the user (§5). A repeated
@@ -107,7 +106,6 @@ async def update_project(
     user: me.CurrentUser,
     db: deps.DbSession,
     models: model_catalog.ServedModels,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.ProjectSummary:
     """Change the name, description, status, run settings or model overrides of a project."""
     row = await service.get_project_row(db, project_id, UUID(str(user.id)))
@@ -120,7 +118,6 @@ async def delete_project(
     project_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Soft delete a project; one with an unfinished run answers 409."""
     row = await service.get_project_row(db, project_id, UUID(str(user.id)))
@@ -154,7 +151,6 @@ async def create_thread(
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> thread_schemas.ThreadSummary:
     """Create the empty conversation; 201 + Location (§5)."""
     row = await thread_service.create_thread(
@@ -189,7 +185,6 @@ async def update_thread(
     body: thread_schemas.ThreadPatch,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> thread_schemas.ThreadSummary:
     """Change the title or the status of a thread."""
     row = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
@@ -202,7 +197,6 @@ async def delete_thread(
     thread_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Soft delete a thread; one with an unfinished run answers 409."""
     row = await thread_service.get_thread_row(db, thread_id, UUID(str(user.id)))
