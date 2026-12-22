@@ -7,6 +7,8 @@ from enum import StrEnum
 from hashlib import sha256
 from typing import TYPE_CHECKING
 
+from fastapi import Depends, Request
+
 from khoailanggraph.platform.app_state import AppKey, settings_of, state_of
 from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore
 from khoailanggraph.settings import RateLimitStoreKind
@@ -14,10 +16,13 @@ from khoailanggraph.shared.rate_limit import MemoryRateLimitStore, RateLimit, Ra
 from khoailanggraph.shared.types.errors import RateLimitedError
 
 if TYPE_CHECKING:
-    from fastapi import Request
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
     from khoailanggraph.settings import RateLimitSettings
+
+
+# The address of a request whose client is not known.
+UNKNOWN_ADDRESS = "unknown"
 
 
 class Counted(StrEnum):
@@ -54,6 +59,20 @@ async def count(request: Request, counted: Counted, subject: str, max_requests: 
     wait = await limiter.retry_after(f"{counted}:{subject}", limit)
     if wait is not None:
         raise RateLimitedError(wait)
+
+
+async def count_auth_attempt(request: Request) -> None:
+    """Count one attempt to sign in or to register from the address of the request, whatever the
+    account. A route that takes such attempts depends on it, so it counts even when the body is
+    refused."""
+    address = request.client.host if request.client else UNKNOWN_ADDRESS
+    await count(
+        request, Counted.AUTH_OF_ADDRESS, address, limits_of(request).rate_limit_max_auth_attempts
+    )
+
+
+# The mark of a route that takes attempts to sign in: `dependencies=[AuthAttempt]`.
+AuthAttempt = Depends(count_auth_attempt)
 
 
 async def count_login(request: Request, email: str) -> None:

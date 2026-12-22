@@ -99,6 +99,15 @@ async def test_attempts_of_one_address_are_counted_over_all_accounts(app: FastAP
     _assert_limited(answers[6])
 
 
+async def test_attempts_with_a_body_that_is_refused_are_counted_too(app: FastAPI) -> None:
+    client = _client(app)
+
+    answers = [await client.post(f"{API}/auth/login", json={}) for _ in range(7)]
+
+    assert {answer.status_code for answer in answers[:6]} == {422}
+    _assert_limited(answers[6])
+
+
 async def test_people_behind_a_trusted_proxy_are_told_apart(app: FastAPI) -> None:
     proxied = ProxyHeadersMiddleware(app, trusted_hosts="10.0.0.1")  # type: ignore[arg-type]
     transport = ASGITransport(app=proxied, client=("10.0.0.1", 1))  # type: ignore[arg-type]

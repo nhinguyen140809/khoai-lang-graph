@@ -17,7 +17,11 @@ from khoailanggraph.platform.http import deps, rate_limit
 router = APIRouter()
 
 
-@router.post("/auth/register", status_code=201)
+@router.post(
+    "/auth/register",
+    status_code=201,
+    dependencies=[rate_limit.AuthAttempt],
+)
 async def register(
     body: schemas.RegisterBody,
     db: deps.DbSession,
@@ -28,7 +32,7 @@ async def register(
     return service.me_view(user)
 
 
-@router.post("/auth/login", status_code=204)
+@router.post("/auth/login", status_code=204, dependencies=[rate_limit.AuthAttempt])
 async def login(
     request: Request,
     response: Response,

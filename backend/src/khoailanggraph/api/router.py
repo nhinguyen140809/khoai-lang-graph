@@ -1,4 +1,4 @@
-"""The single v1 API router: every feature router mounts under here.
+"""The router of version 1 of the API: every feature router mounts under here.
 
 The catch-all comes last (§3): an unknown path answers 401 without a
 session, 404 with one — ids stay unprobeable either way.
@@ -9,6 +9,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features import model_catalog, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
@@ -21,19 +22,19 @@ from khoailanggraph.features.runs.router import router as runs_router
 from khoailanggraph.platform.http.request_state import user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
-api_router = APIRouter(prefix="/api/v1")
-api_router.include_router(me_router)
-api_router.include_router(account_router)
-api_router.include_router(projects_router)
-api_router.include_router(model_catalog.router)
-api_router.include_router(runs_router)
-api_router.include_router(artifacts_router)
-api_router.include_router(workflow_definition.router)
-api_router.include_router(documents_router)
-api_router.include_router(exports_router)
+v1_router = APIRouter(prefix=V1_PREFIX)
+v1_router.include_router(me_router)
+v1_router.include_router(account_router)
+v1_router.include_router(projects_router)
+v1_router.include_router(model_catalog.router)
+v1_router.include_router(runs_router)
+v1_router.include_router(artifacts_router)
+v1_router.include_router(workflow_definition.router)
+v1_router.include_router(documents_router)
+v1_router.include_router(exports_router)
 
 
-@api_router.api_route(
+@v1_router.api_route(
     "/{rest:path}",
     methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
     include_in_schema=False,
