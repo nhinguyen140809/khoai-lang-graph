@@ -6,9 +6,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import StagedEntryReader
+from khoailanggraph.agents.requirements_engineering import StagedEntryReader, next_persona
 from khoailanggraph.domain.entries import ArtifactKind
-from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts.models import ArtifactRow
 
 if TYPE_CHECKING:
@@ -16,21 +15,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.agents.requirements_engineering import ItemRecord, REState
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
 
-# The state fields that hold the items of a kind, and the state fields that hold an artifact.
-ITEM_FIELDS = {
-    "observations": ("research_corpus", "stakeholder_observation"),
-    "personas": ("persona_catalog", "persona"),
-    "raw_requirements": ("requirements_analysis", "raw_requirement"),
-    "analyzed_requirements": ("requirements_analysis", "analyzed_requirement"),
-    "latent_needs": ("requirements_analysis", "latent_need"),
-    "assumptions": ("requirements_analysis", "assumption"),
-    "ambiguities": ("requirements_analysis", "ambiguity_issue"),
-    "conflicts": ("requirements_analysis", "conflict"),
-    "requirement_specification": ("requirement_specification", "spec_requirement"),
-    "product_backlog": ("product_backlog", "backlog_item"),
-}
+# The state fields that hold an artifact. The items of an artifact are read when a step runs.
 ARTIFACT_FIELDS = ("elicitation_plan", "research_corpus", "validation_report")
 TRANSCRIPT = "interview_transcript"
 
@@ -52,20 +40,6 @@ def project_refs(
                 "title": artifact["title"],
                 "version": artifact["version"],
             }
-    for name, (artifact_kind, item_kind) in ITEM_FIELDS.items():
-        holder = reader.read_artifact(project, ArtifactKind(artifact_kind))
-        if holder is None:
-            continue
-        refs[name] = [
-            {
-                "item_id": item["item_id"],
-                "kind": item["kind"],
-                "key": item["key"],
-                "version": item["version"],
-            }
-            for item in holder["items"]
-            if item["kind"] == item_kind and item["review_status"] != ReviewStatus.SUPERSEDED
-        ]
     transcripts = session.scalars(
         select(ArtifactRow).where(
             ArtifactRow.project_id == project_id, ArtifactRow.kind == TRANSCRIPT
@@ -81,3 +55,8 @@ def project_refs(
         for row in transcripts
     ]
     return refs
+
+
+def heard_persona(state: REState, entries: StagedEntryLookup) -> ItemRecord | None:
+    """The persona that an interview step hears, as `entries` reads the project."""
+    return next_persona(state, StagedEntryReader(entries))

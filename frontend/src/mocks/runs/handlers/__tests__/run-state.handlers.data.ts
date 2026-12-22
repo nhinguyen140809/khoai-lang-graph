@@ -13,16 +13,16 @@ export const firstStepId = firstStep?.id ?? ''
 /** A stage of the run, the state after the step of that stage, and what the state lists. */
 export const stepStateCases = [
   {
-    name: 'the planning step: no personas yet',
+    name: 'the planning step: nobody heard yet',
     stepSequence: 1,
     stage: 'planning',
-    listed: { personas: 0 },
+    listed: { heard_personas: 0 },
   },
   {
-    name: 'a step of the interviews: the personas exist',
+    name: 'a step of the interviews: the first persona was heard',
     stepSequence: 10,
     stage: 'interviewing',
-    listed: { personas: 3 },
+    listed: { heard_personas: 1 },
   },
 ]
 

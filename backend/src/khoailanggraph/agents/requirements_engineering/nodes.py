@@ -73,7 +73,11 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     question_rules,
     questions_key,
 )
-from khoailanggraph.agents.requirements_engineering.live_items import live_items, of_kind
+from khoailanggraph.agents.requirements_engineering.live_items import (
+    live_items,
+    of_kind,
+    project_items,
+)
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     BacklogOutput,
@@ -140,7 +144,7 @@ from khoailanggraph.agents.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.entries import ItemKind, LinkType
+from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
@@ -380,8 +384,7 @@ def _ask[T: BaseModel](
 def _known_of(entries: EntryReader, state: REState) -> Known:
     """Every persona and interview message by key, for link resolution."""
     known: Known = {}
-    for ref in state["personas"]:
-        persona = entries.read_item(ref["item_id"])
+    for persona in orchestrator.personas_of(state, entries):
         known[persona["key"]] = {
             "item_id": persona["item_id"],
             "kind": persona["kind"],
@@ -975,10 +978,7 @@ def stakeholder_miner_node(
 
     if readings:
         step.add_report(_reading_report(readings))
-    return {
-        "observations": observations,
-        "current_stage": "research",
-    }
+    return {"current_stage": "research"}
 
 
 @safe_node("persona_generator")
@@ -1001,9 +1001,9 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     entries = step.entries
     plan_record, _topics, stakeholder_types = _plan_terms(entries, state)
 
-    observation_records: list[ItemRecord] = [
-        entries.read_item(reference["item_id"]) for reference in state.get("observations", [])
-    ]
+    observation_records = project_items(
+        entries, state["project_id"], kinds.RESEARCH_CORPUS, kinds.STAKEHOLDER_OBSERVATION
+    )
     known_observations = {record["key"]: record for record in observation_records}
     observations_lines = (
         prompt_views(observation_records) or "(none mined; fall back to the intent)"
@@ -1096,7 +1096,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         f"grounded in {len(observation_records)} observations",
     )
     return {
-        **interviews_to_hold(entries, state["project_id"], kept, personas),
+        **interviews_to_hold(entries, state["project_id"], kept, adds=bool(personas)),
         "current_stage": "persona_generation",
         **asked.update,
         **_review_for(state, "checkpoint_personas", draft),
@@ -1347,7 +1347,7 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 
 
 @safe_node("interviewer")
-def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rule
+def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
@@ -1359,10 +1359,11 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
     if orchestrator.interviews_complete(state):
         cursor.update(orchestrator.open_cycle_update())
         state = _merged(state, cursor)
+    # The interview closed last in this step, which the update hands on when nobody is left.
+    transcripts: Sequence[Mapping[str, object]] = state.get("interview_transcripts", [])
 
-    while True:
+    while (persona := orchestrator.next_persona(state, entries)) is not None:
         if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
-            persona = orchestrator.active_persona(state, entries)
             transcript, messages = _transcript_of(state, step, persona)
             interview = _Interview(persona, messages)
             last = _ask_interviewer(state, context, entries, interview, limit_reached=True)
@@ -1374,18 +1375,11 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
                 last,
                 _coverage_of(data_items_of(state, entries), messages, last.covered_by_last_answer),
             )
-            if int(state["active_persona_index"]) + 1 >= len(state["personas"]):
-                return {
-                    **cursor,
-                    "interviewer_stop": True,
-                    "interview_transcripts": _merge_transcripts(state, dict(closed)),
-                    "current_stage": "interviewing",
-                }
-            cursor.update(orchestrator.advance_update(state))
+            transcripts = _merge_transcripts(state, dict(closed))
+            cursor.update(orchestrator.advance_update(state, persona))
             state = _merged(state, cursor)
             continue
 
-        persona = orchestrator.active_persona(state, entries)
         transcript, messages = _transcript_of(state, step, persona)
         turn_no = int(state["interview_turn"]) + 1
         interview = _Interview(persona, messages)
@@ -1461,14 +1455,8 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
                 turn,
                 _coverage_of(data_items_of(state, entries), messages, turn.covered_by_last_answer),
             )
-            if int(state["active_persona_index"]) + 1 >= len(state["personas"]):
-                return {
-                    **cursor,
-                    "interviewer_stop": True,
-                    "interview_transcripts": _merge_transcripts(state, dict(closed)),
-                    "current_stage": "interviewing",
-                }
-            cursor.update(orchestrator.advance_update(state))
+            transcripts = _merge_transcripts(state, dict(closed))
+            cursor.update(orchestrator.advance_update(state, persona))
             state = _merged(state, cursor)
             continue
 
@@ -1491,6 +1479,12 @@ def interviewer_node(  # noqa: C901, D103, PLR0915, PLR0914 - older than the rul
             "interview_transcripts": _merge_transcripts(state, transcript),
             "current_stage": "interviewing",
         }
+    return {
+        **cursor,
+        "interviewer_stop": True,
+        "interview_transcripts": transcripts,
+        "current_stage": "interviewing",
+    }
 
 
 def plan_data_items(plan: Mapping[str, Any] | None) -> list[str]:
@@ -1723,7 +1717,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     entries = step.entries
     known = _known_of(entries, state)
 
-    personas = [entries.read_item(entry["item_id"]) for entry in state["personas"]]
+    personas = orchestrator.personas_of(state, entries)
     transcript_rendered = (
         "\n".join(
             line
@@ -1789,25 +1783,14 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         artifact_id = str(created["artifact_id"])
 
     drafts = DraftWriter(step.changes, artifact_id, current_items, known)
-    refs: dict[str, list[ItemRef]] = {
-        "raw_requirements": [],
-        "analyzed_requirements": [],
-        "latent_needs": [],
-        "assumptions": [],
-        "ambiguities": [],
-        "conflicts": [],
-    }
 
     def write(
         kind: ItemKind,
         draft: Any,  # noqa: ANN401 - older than the rule
         content: dict[str, Any],
-        slot: str,
     ) -> ItemRef:
         """Write one item of the response, or write one the analysis already holds again."""
-        item = drafts.write(kind, content, ref=str(draft.ref), supersedes=draft.supersedes)
-        refs[slot].append(item)
-        return item
+        return drafts.write(kind, content, ref=str(draft.ref), supersedes=draft.supersedes)
 
     _normalize_analyst_links(analysis, known)
 
@@ -1818,7 +1801,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             draft.model_dump(
                 mode="json", exclude={"ref", "supersedes", "stated_by", "evidenced_by"}
             ),
-            "raw_requirements",
         )
         _link_each(step, item["item_id"], kinds.STATED_BY, known, [draft.stated_by])
         _evidence_links(step, item["item_id"], known, draft.evidenced_by)
@@ -1830,7 +1812,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             latent.model_dump(
                 mode="json", exclude={"ref", "supersedes", "evidenced_by", "involves"}
             ),
-            "latent_needs",
         )
         _evidence_links(step, item["item_id"], known, latent.evidenced_by)
         _link_each(step, item["item_id"], kinds.INVOLVES, known, latent.involves)
@@ -1849,7 +1830,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             analyzed_draft.model_dump(
                 mode="json", exclude={"ref", "supersedes", "derived_from", "involves"}
             ),
-            "analyzed_requirements",
         )
         _link_each(step, item["item_id"], kinds.DERIVED_FROM, known, analyzed_draft.derived_from)
         _link_each(step, item["item_id"], kinds.INVOLVES, known, analyzed_draft.involves)
@@ -1861,7 +1841,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             kinds.ASSUMPTION,
             assumption,
             assumption.model_dump(mode="json", exclude={"ref", "supersedes", "concerns"}),
-            "assumptions",
         )
         _link_each(step, item["item_id"], kinds.CONCERNS, known, assumption.concerns)
 
@@ -1869,7 +1848,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         content = ambiguity.model_dump(
             mode="json", exclude={"ref", "supersedes", "concerns", "resolved_by"}
         )
-        item = write(kinds.AMBIGUITY_ISSUE, ambiguity, content, "ambiguities")
+        item = write(kinds.AMBIGUITY_ISSUE, ambiguity, content)
         _link_each(step, item["item_id"], kinds.CONCERNS, known, ambiguity.concerns)
         if ambiguity.resolved_by is not None:
             _link_each(step, item["item_id"], kinds.RESOLVED_BY, known, [ambiguity.resolved_by])
@@ -1878,7 +1857,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         content = conflict.model_dump(
             mode="json", exclude={"ref", "supersedes", "concerns", "involves", "resolved_by"}
         )
-        item = write(kinds.CONFLICT, conflict, content, "conflicts")
+        item = write(kinds.CONFLICT, conflict, content)
         _link_each(step, item["item_id"], kinds.CONCERNS, known, conflict.concerns)
         _link_each(step, item["item_id"], kinds.INVOLVES, known, conflict.involves)
         if conflict.resolved_by is not None:
@@ -1891,7 +1870,6 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     ]
     _tell_user(context, step, analysis)
     return {
-        **refs,
         "response_analyst_status": "needs_interviews" if unresolved else "ok",
         "current_stage": "analysis",
         **_review_for(state, "checkpoint_analysis", analysis),
@@ -2249,7 +2227,6 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     _close_resolved(step, analysis_items, draft.resolutions)
     _tell_user(context, step, draft)
     return {
-        "requirement_specification": written,
         "current_stage": "specification",
         **asked.update,
         **_review_for(state, "checkpoint_spec", draft),
@@ -2354,7 +2331,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         _link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, draft_item.depends_on)
 
     _tell_user(context, step, draft)
-    return {"product_backlog": written, "current_stage": "backlog"}
+    return {"current_stage": "backlog"}
 
 
 def _fail_on_untestable(draft: ValidatorOutput, spec_items: Sequence[ItemRecord]) -> None:
@@ -2578,19 +2555,20 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
 # The intent router and the state bookkeeping of later runs
 
 
-# The steps that can start a walk, in the order of the work, each with what it needs to read.
-_WORK_ORDER = (
+# The steps that can start a walk, in the order of the work, each with the artifact it reads and the
+# kind of item that the artifact must hold for it (none: the artifact itself is enough).
+_WORK_ORDER: tuple[tuple[str, tuple[ArtifactKind, ItemKind | None] | None], ...] = (
     ("planner", None),
-    ("corpus_builder", "elicitation_plan"),
-    ("persona_generator", "observations"),
-    ("interviewer", "personas"),
-    ("analyst", "interview_transcripts"),
-    ("requirement_engineer", "analyzed_requirements"),
-    ("backlog_manager", "requirement_specification"),
+    ("corpus_builder", (kinds.ELICITATION_PLAN, None)),
+    ("persona_generator", (kinds.RESEARCH_CORPUS, kinds.STAKEHOLDER_OBSERVATION)),
+    ("interviewer", (kinds.PERSONA_CATALOG, kinds.PERSONA)),
+    ("analyst", (kinds.INTERVIEW_TRANSCRIPT, None)),
+    ("requirement_engineer", (kinds.REQUIREMENTS_ANALYSIS, kinds.ANALYZED_REQUIREMENT)),
+    ("backlog_manager", (kinds.REQUIREMENT_SPECIFICATION, kinds.SPEC_REQUIREMENT)),
 )
 
 
-def _reachable_target(target: str, state: REState) -> str:
+def _reachable_target(target: str, entries: EntryReader, project_id: str) -> str:
     """The step the router sends the message to: the one it chose when the project holds what that
     step reads, and otherwise the nearest step before it that can make what is missing. A new
     project holds nothing, so any choice leads to the planner."""
@@ -2598,9 +2576,18 @@ def _reachable_target(target: str, state: REState) -> str:
     if target not in names:
         return target
     index = names.index(target)
-    while (needs := _WORK_ORDER[index][1]) is not None and not state.get(needs):
+    while (needs := _WORK_ORDER[index][1]) is not None and not _holds(entries, project_id, *needs):
         index -= 1
     return names[index]
+
+
+def _holds(
+    entries: EntryReader, project_id: str, artifact: ArtifactKind, kind: ItemKind | None
+) -> bool:
+    """The project has the artifact, with an item of `kind` in it when a kind is named."""
+    if kind is None:
+        return entries.read_artifact(project_id, artifact) is not None
+    return bool(project_items(entries, project_id, artifact, kind))
 
 
 def ask_router(
@@ -2673,7 +2660,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         history="\n".join(context.message_history),
         output_language=_language(run_config),
     )
-    target = _reachable_target(directive.target_node, state)
+    target = _reachable_target(directive.target_node, entries, state["project_id"])
     if target != directive.target_node:
         logger.warning("router target moved back", wanted=directive.target_node, to=target)
     # The planner asks its own questions about the idea: the router asks for the other steps.

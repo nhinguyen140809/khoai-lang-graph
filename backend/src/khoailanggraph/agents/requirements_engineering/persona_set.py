@@ -11,8 +11,8 @@ from typing import TYPE_CHECKING, TypedDict
 from khoailanggraph.agents.requirements_engineering.kinds import (
     INTERVIEW_TRANSCRIPT,
 )
-from khoailanggraph.agents.requirements_engineering.refs import artifact_ref, item_ref
-from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef  # noqa: TC001 - the fields of a typed dict
+from khoailanggraph.agents.requirements_engineering.refs import artifact_ref
+from khoailanggraph.agents.requirements_engineering.state import ArtifactRef  # noqa: TC001 - the fields of a typed dict
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,26 +25,25 @@ INTERVIEWED = "completed"
 class InterviewsToHold(TypedDict):
     """The fields of the state that say whom to interview, and where the interviews stand."""
 
-    personas: list[ItemRef]
+    heard_personas: list[str]
     interview_transcripts: list[ArtifactRef]
     interview_turn: int
-    active_persona_index: int
     interviewer_stop: bool
 
 
 def interviews_to_hold(
-    entries: EntryReader, project_id: str, kept: Sequence[ItemRecord], added: Sequence[ItemRef]
+    entries: EntryReader, project_id: str, kept: Sequence[ItemRecord], *, adds: bool
 ) -> InterviewsToHold:
-    """The state from which the interviews go on: the personas whose interview is finished come
-    first and the cursor stands after them, on the first persona who has not been heard."""
-    heard = [entry for entry in kept if entry["content"].get("interview_status") == INTERVIEWED]
-    waiting = [entry for entry in kept if entry not in heard]
+    """The state from which the interviews go on: the personas whose interview is finished count
+    as heard, and the interviews are over when no other persona is kept and none `adds`."""
+    heard = [
+        entry["key"] for entry in kept if entry["content"].get("interview_status") == INTERVIEWED
+    ]
     return InterviewsToHold(
-        personas=[*map(item_ref, [*heard, *waiting]), *added],
+        heard_personas=heard,
         interview_transcripts=_transcripts_of(entries, project_id, kept),
         interview_turn=0,
-        active_persona_index=len(heard),
-        interviewer_stop=False,
+        interviewer_stop=len(heard) == len(kept) and not adds,
     )
 
 

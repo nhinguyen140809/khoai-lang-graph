@@ -777,8 +777,9 @@ async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncCli
     assert body["workflow_version"] == wf.WORKFLOW_VERSION
     values = body["values"]
     assert values["current_stage"] == "done"
-    assert len(values["personas"]) == 3
-    assert set(values["personas"][0]) == {"item_id", "kind", "key", "version"}
+    assert values["heard_personas"] == ["PER-001", "PER-002", "PER-003"]
+    assert len(values["interview_transcripts"]) == 3
+    assert set(values["interview_transcripts"][0]) == {"artifact_id", "kind", "title", "version"}
     assert set(values["elicitation_plan"]) == {"artifact_id", "kind", "title", "version"}
     schema = (await client.get("/api/v1/workflow/definition")).json()["state_schema"]["properties"]
     assert set(values) <= set(schema), "the values follow the state schema of the definition"
@@ -801,7 +802,7 @@ async def test_the_state_after_an_earlier_step_does_not_hold_what_came_later(
     assert early.json()["step_id"] == planner["id"]
     assert early.json()["values"]["current_stage"] == "planning"
     assert early.json()["values"].get("elicitation_plan") is not None
-    assert not early.json()["values"].get("personas")
+    assert not early.json()["values"].get("interview_transcripts")
     assert last.json()["values"]["current_stage"] == "done"
     assert (await client.get(f"/api/v1/runs/{run_id}/steps/{uuid4()}/state")).status_code == 404
     assert (

@@ -30,7 +30,7 @@ describe('getRunStateAfterStep', () => {
     const state = await getRunStateAfterStep(runIds.mentorMain3, first?.id ?? '')
 
     expect(state.step_id).toBe(first?.id)
-    expect(state.values).toMatchObject({ current_stage: 'planning', personas: [] })
+    expect(state.values).toMatchObject({ current_stage: 'planning', heard_personas: [] })
   })
 
   it('throws for a step that does not exist', async () => {

@@ -44,7 +44,7 @@ describe('GET /runs/{run_id}/steps/{step_id}/state', () => {
       expect(body.step_id).toBe(step?.id)
       expect(body.values.current_stage).toBe(step?.stage)
       expect(body.values.current_stage).toBe(stage)
-      expect(body.values.personas).toHaveLength(listed.personas)
+      expect(body.values.heard_personas).toHaveLength(listed.heard_personas)
     },
   )
 })

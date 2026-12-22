@@ -1,48 +1,57 @@
-"""Pure-state helpers for the multi-persona interview loop (the port of the
-prototype's interview orchestrator, close to unchanged).
+"""The cursor of the interview loop: which persona the interviews hear now.
 
-The graph has no `advance_persona` node: the cursor lives in state, and the
-interviewer node is its only writer. The store (an `EntryReader`) is passed
-by the callers, which get it from their step, because
-`run_config` never carries live objects (it is a plain, frozen record).
-Transcripts stay in the artifact store; rework re-opens a completed cycle and
-the transcripts are kept (a new interview round appends fresh,
-iteration-marked messages)."""
+The graph has no `advance_persona` node: the cursor lives in state, and the interviewer node is its
+only writer. The cursor holds the keys of the personas heard in this round, not the list of
+personas: the list is read from the project when a step runs, so that a persona added or deleted at
+a review is heard or left out. Transcripts stay in the artifact store; rework re-opens a completed
+round and the transcripts are kept (a new round appends fresh, iteration-marked messages)."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+
+from khoailanggraph.agents.requirements_engineering.kinds import PERSONA, PERSONA_CATALOG
+from khoailanggraph.agents.requirements_engineering.live_items import project_items
 
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
     from khoailanggraph.agents.requirements_engineering.state import REState
 
 
-def active_persona(state: REState, entries: EntryReader) -> ItemRecord:
-    """The persona the cursor points at, with its record from the store.
+def personas_of(state: REState, entries: EntryReader) -> list[ItemRecord]:
+    """The personas of the project as they are now, in the order of the catalog."""
+    return project_items(entries, state["project_id"], PERSONA_CATALOG, PERSONA)
 
-    Raises IndexError when the cursor is out of range: a node must never ask
-    or answer on behalf of a persona that does not exist.
+
+def next_persona(state: REState, entries: EntryReader) -> ItemRecord | None:
+    """The first persona of the project that this round has not heard, or None when every one
+    was. A state saved before the cursor held keys has none heard."""
+    heard = set(state.get("heard_personas", []))
+    return next((entry for entry in personas_of(state, entries) if entry["key"] not in heard), None)
+
+
+def active_persona(state: REState, entries: EntryReader) -> ItemRecord:
+    """The persona the interview hears now.
+
+    Raises LookupError when every persona was heard: a node must never ask or answer on behalf of
+    a persona that does not exist.
     """
-    personas = state["personas"]
-    index = int(state["active_persona_index"])
-    if not 0 <= index < len(personas):
-        msg = f"the persona cursor {index} is out of range ({len(personas)} persona(s))"
-        raise IndexError(msg)
-    return entries.read_item(personas[index]["item_id"])
+    persona = next_persona(state, entries)
+    if persona is None:
+        msg = "every persona of the project was heard in this round"
+        raise LookupError(msg)
+    return persona
 
 
 def interviews_complete(state: REState) -> bool:
-    """Interviews are terminally complete: the stop flag is set, or no persona."""
-    return bool(state["interviewer_stop"]) or int(state["active_persona_index"]) >= len(
-        state["personas"]
-    )
+    """The interviews of the round are over: the interviewer found nobody left to hear."""
+    return bool(state["interviewer_stop"])
 
 
-def open_cycle_update() -> dict[str, int | bool]:
-    """Cursor writes that re-open a completed cycle at the first persona and
-    turn; transcripts are kept — the new round appends to them."""
-    return {"active_persona_index": 0, "interview_turn": 0, "interviewer_stop": False}
+def open_cycle_update() -> dict[str, object]:
+    """Cursor writes that re-open a completed round at its first persona and turn; transcripts are
+    kept, and the new round appends to them."""
+    return {"heard_personas": [], "interview_turn": 0, "interviewer_stop": False}
 
 
 def exceeded_max_turns(state: REState, *, turns_per_persona: int) -> bool:
@@ -50,10 +59,10 @@ def exceeded_max_turns(state: REState, *, turns_per_persona: int) -> bool:
     return int(state["interview_turn"]) >= turns_per_persona
 
 
-def advance_update(state: REState) -> dict[str, int | bool]:
-    """Cursor writes that move to the next persona, first turn."""
+def advance_update(state: REState, persona: ItemRecord) -> dict[str, object]:
+    """Cursor writes that count `persona` as heard and begin the next one at its first turn."""
     return {
-        "active_persona_index": int(state["active_persona_index"]) + 1,
+        "heard_personas": [*state.get("heard_personas", []), persona["key"]],
         "interview_turn": 0,
         "interviewer_stop": False,
     }

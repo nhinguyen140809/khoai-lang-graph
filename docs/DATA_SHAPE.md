@@ -1371,22 +1371,14 @@ Approving an item at a review, moving it and changing its lifecycle fields write
 
 ### Workflow state to entities
 
-The workflow state holds references, not copies. Each artifact or item in the state is an ArtifactRef or an ItemRef: its id and the version the step used. The content exists only in the entities and their revisions, and a revision is never changed or deleted, so a saved checkpoint stays readable after its items are changed or deleted, and the state of any step can be shown again by reading the versions it references.
+The workflow state holds references, not copies. Each artifact in the state is an ArtifactRef: its id and the version the step used. The content exists only in the entities and their revisions, and a revision is never changed or deleted, so a saved checkpoint stays readable after its items are changed or deleted, and the state of any step can be shown again by reading the versions it references. The state holds no list of items: a step reads the items of the project when it runs, so that an item that the user added, changed or deleted at a review is the one the next step reads. Version 2 of the definition dropped the item lists of the deck from the state for this reason.
 
 | State field in the deck | Held in the state as | Entity |
 |---|---|---|
 | `initial_intent` | string | `content` of the Message that `Project.initial_message_id` points to. A message never changes, so its text is copied |
 | `elicitation_plan` | ArtifactRef? | ElicitationPlan |
-| `personas` | ItemRef[] | Persona |
 | `interview_transcripts` | ArtifactRef[] | InterviewTranscript, with its InterviewMessage items |
-| `raw_requirements` | ItemRef[] | RawRequirement |
-| `analyzed_requirements` | ItemRef[] | AnalyzedRequirement |
-| `latent_needs` | ItemRef[] | LatentNeed |
-| `assumptions` | ItemRef[] | Assumption |
-| `ambiguities` | ItemRef[] | AmbiguityIssue |
-| `conflicts` | ItemRef[] | Conflict |
-| `requirement_specification` | ItemRef[] | SpecRequirement |
-| `product_backlog` | ItemRef[] | BacklogItem |
+| `personas`, `raw_requirements`, `analyzed_requirements`, `latent_needs`, `assumptions`, `ambiguities`, `conflicts`, `requirement_specification`, `product_backlog` | Not held | The items of the project, read when a step runs |
 | `validation_report` | ArtifactRef? | ValidationReport |
 | `human_feedback` | ref\<HumanDecision\>[] | HumanDecision |
 | `project_id` | ref\<Project\> | Project |
@@ -1396,7 +1388,7 @@ The workflow state holds references, not copies. Each artifact or item in the st
 | `current_stage` | Stage | Run.`current_stage` |
 | `status` | enum | Run.`status` |
 | `error` | RunError? | Run.`error` |
-| `active_persona_index`, `interview_turn`, `interviewer_stop` | int, int, bool | Not saved as entities. They are loop counters; the result is visible in InterviewTranscript.`turn_count` and `stop_reason` |
+| `heard_personas` (the deck's `active_persona_index`), `interview_turn`, `interviewer_stop` | string[], int, bool | Not saved as entities. They are the cursor of the interviews: the keys of the personas heard in this round, the turn, and whether nobody is left to hear. The result is visible in InterviewTranscript.`turn_count` and `stop_reason` |
 
 A node that needs the content of an item reads the version its state references and renders the prompt view of it. A node that writes items saves them through the artifact store and returns the references to the new versions as its state update.
 

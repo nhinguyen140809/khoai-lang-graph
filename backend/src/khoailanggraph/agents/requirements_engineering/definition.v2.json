@@ -103,6 +103,7 @@
         "elicitation_plan",
         "research_corpus",
         "persona_catalog",
+        "interview_transcript",
         "requirements_analysis",
         "requirement_specification",
         "product_backlog"
@@ -1242,36 +1243,9 @@
   },
   "state_schema": {
     "type": "object",
-    "description": "The workflow state holds references, not copies: artifacts and items appear at the version the step used.",
+    "description": "The workflow state holds the control of the run and references to artifacts, not copies: an artifact appears at the version the step used, and its items are read from the project when a step runs.",
     "additionalProperties": false,
     "$defs": {
-      "itemRef": {
-        "type": "object",
-        "additionalProperties": false,
-        "description": "An item at the version the step used.",
-        "properties": {
-          "item_id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "kind": {
-            "type": "string"
-          },
-          "key": {
-            "type": "string"
-          },
-          "version": {
-            "type": "integer",
-            "minimum": 1
-          }
-        },
-        "required": [
-          "item_id",
-          "kind",
-          "key",
-          "version"
-        ]
-      },
       "artifactRef": {
         "type": "object",
         "additionalProperties": false,
@@ -1326,9 +1300,12 @@
         "type": "integer",
         "description": "Number of rework loops so far."
       },
-      "active_persona_index": {
-        "type": "integer",
-        "description": "Position of the persona being interviewed."
+      "heard_personas": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "The keys of the personas heard in this round of interviews."
       },
       "interview_turn": {
         "type": "integer",
@@ -1363,82 +1340,12 @@
         ],
         "description": "The research corpus of curated documents."
       },
-      "observations": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Stakeholder observations mined from the corpus, each carrying verbatim evidence."
-      },
-      "personas": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "The personas."
-      },
       "interview_transcripts": {
         "type": "array",
         "items": {
           "$ref": "#/$defs/artifactRef"
         },
         "description": "One interview transcript per persona."
-      },
-      "raw_requirements": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Raw requirements."
-      },
-      "analyzed_requirements": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Analyzed requirements."
-      },
-      "latent_needs": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Latent needs."
-      },
-      "assumptions": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Assumptions."
-      },
-      "ambiguities": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Ambiguity issues."
-      },
-      "conflicts": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Conflicts."
-      },
-      "requirement_specification": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Requirements of the specification."
-      },
-      "product_backlog": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/itemRef"
-        },
-        "description": "Backlog items."
       },
       "validation_report": {
         "anyOf": [
