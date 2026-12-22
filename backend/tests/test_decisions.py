@@ -12,7 +12,7 @@ from khoailanggraph.agents.requirements_engineering.decisions import (
     get_decision_model,
     run_decision,
 )
-from khoailanggraph.llm import ModelClients
+from khoailanggraph.llm import ModelClients, load_registry
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, LlmSettings
 
 
@@ -80,16 +80,22 @@ def test_confidence_policy_kept_low() -> None:
     assert applied.needs_human is False
 
 
+def _clients() -> ModelClients:
+    """The clients of the models that the default settings name."""
+    settings = LlmSettings()
+    return ModelClients(load_registry(settings), settings)
+
+
 def test_a_provider_that_is_off_makes_no_decision() -> None:
     off = DecisionSettings(decision_provider=DecisionProvider.OFF)
-    assert get_decision_model(off, ModelClients(LlmSettings())) is None
-    assert run_decision(off, ModelClients(LlmSettings()), "t", {}, []) is None
+    assert get_decision_model(off, _clients()) is None
+    assert run_decision(off, _clients(), "t", {}, []) is None
 
 
 def test_the_mock_provider_answers() -> None:
     result = run_decision(
         DecisionSettings(decision_provider=DecisionProvider.MOCK),
-        ModelClients(LlmSettings()),
+        _clients(),
         "t",
         {},
         [

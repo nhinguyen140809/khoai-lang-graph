@@ -15,6 +15,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from khoailanggraph.agents.shared.catalogs import guide_page
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.domain.run_config import RunConfig, RunParameters
 from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
@@ -26,7 +27,6 @@ from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
-from khoailanggraph.main import container_of
 from khoailanggraph.settings import AssistantSettings
 from support.api_helpers import REGISTER
 from support.app import open_app

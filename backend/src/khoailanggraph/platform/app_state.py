@@ -1,35 +1,72 @@
-"""What an application keeps for as long as it runs, read with its type.
+"""What an application keeps for as long as it runs, read by a key that names the type of the value.
 
-The application keeps one container of its parts. Every other module asks for a part here, by the
-name of its provider in the container, and gets it checked to be of its kind.
+The composition root provides each value under its key once, when it builds the application; every
+other module reads a value by its key and gets it with the type the key names, so a value read
+under the wrong type fails the type check, not a request.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
-
-from sqlalchemy import Engine
-from sqlalchemy.ext.asyncio import async_sessionmaker
-
-from khoailanggraph.settings import Settings
+from weakref import WeakKeyDictionary
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from fastapi import FastAPI
-    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy import Engine
+    from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+    from khoailanggraph.settings import Settings
 
 
-def state_of[T](app: FastAPI, name: str, kind: type[T]) -> T:
-    """The part that the container of the application provides under this name."""
-    part: object = getattr(app.state.container, name)()
-    if not isinstance(part, kind):
-        msg = f"the container gives {name} that is not a {kind.__name__}"
-        raise TypeError(msg)
-    return part
+class AppState:
+    """The typed state of one application. Each key keeps the provider of its value for each
+    application that provides it, so a value comes back with the type of its key."""
+
+
+@dataclass(eq=False)
+class AppKey[T]:
+    """The key of one value of the state of an application; `T` is the type of the value."""
+
+    name: str
+    _providers: WeakKeyDictionary[AppState, Callable[[], T]] = field(
+        default_factory=WeakKeyDictionary, repr=False
+    )
+
+    def provide(self, state: AppState, provider: Callable[[], T]) -> None:
+        """Give the value of this key in an application by what builds it."""
+        self._providers[state] = provider
+
+    def of(self, state: AppState) -> T:
+        """The value of this key in an application; one never provided is a fault of the root."""
+        provider = self._providers.get(state)
+        if provider is None:
+            msg = f"the application provides no value under the key {self.name}"
+            raise LookupError(msg)
+        return provider()
+
+
+SETTINGS: AppKey[Settings] = AppKey("settings")
+SESSION_FACTORY: AppKey[async_sessionmaker[AsyncSession]] = AppKey("session_factory")
+SYNC_ENGINE: AppKey[Engine] = AppKey("sync_engine")
+
+
+def keep_state(app: FastAPI, state: AppState) -> None:
+    """Keep the typed state of the application for as long as it runs."""
+    app.state.typed = state
+
+
+def state_of[T](app: FastAPI, key: AppKey[T]) -> T:
+    """The value of the state of the application under this key."""
+    state: AppState = app.state.typed
+    return key.of(state)
 
 
 def settings_of(app: FastAPI) -> Settings:
     """The settings the application was created with."""
-    return state_of(app, "settings", Settings)
+    return state_of(app, SETTINGS)
 
 
 def mark_started(app: FastAPI) -> None:
@@ -44,10 +81,9 @@ def has_started(app: FastAPI) -> bool:
 
 def session_factory_of(app: FastAPI) -> async_sessionmaker[AsyncSession]:
     """What opens the database sessions of an application that has started."""
-    factory: async_sessionmaker[AsyncSession] = state_of(app, "session_factory", async_sessionmaker)
-    return factory
+    return state_of(app, SESSION_FACTORY)
 
 
 def sync_engine_of(app: FastAPI) -> Engine:
     """The engine that the jobs outside a request write with."""
-    return state_of(app, "sync_engine", Engine)
+    return state_of(app, SYNC_ENGINE)

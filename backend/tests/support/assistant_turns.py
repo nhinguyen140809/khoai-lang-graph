@@ -6,9 +6,10 @@ import asyncio
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs import ASSISTANT_TURN_JOB, job_handlers
-from khoailanggraph.main import container_of
+from khoailanggraph.api.container import container_of
+from khoailanggraph.features.runs import ASSISTANT_TURN_JOB
 from khoailanggraph.platform.jobs import SqlJobQueue
+from support.app import job_handlers_of
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -19,9 +20,7 @@ LEASE = timedelta(minutes=5)
 
 
 def assistant_turn_handler(app: FastAPI) -> JobHandler:
-    return job_handlers(container_of(app).sync_engine(), container_of(app).settings())[
-        ASSISTANT_TURN_JOB
-    ]
+    return job_handlers_of(app)[ASSISTANT_TURN_JOB]
 
 
 def claim_assistant_turn(app: FastAPI, lease: timedelta = LEASE) -> Claim | None:

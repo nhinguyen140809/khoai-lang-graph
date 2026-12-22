@@ -14,10 +14,10 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
-from khoailanggraph.main import container_of
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution

@@ -15,6 +15,7 @@ from dependency_injector import providers
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant import DecisionKind
 from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
@@ -25,7 +26,6 @@ from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.main import container_of
 from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK

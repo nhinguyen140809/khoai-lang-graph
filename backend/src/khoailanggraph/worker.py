@@ -11,19 +11,25 @@ import signal
 from typing import TYPE_CHECKING
 
 import structlog
-from dependency_injector import containers, providers
+from dependency_injector import providers
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.features.runs import ASSISTANT_TURN_JOB, RUN_JOB, job_handlers
-from khoailanggraph.llm import load_registry, turn_off_langsmith
-from khoailanggraph.platform.db import loggable_database_url, open_sync_engine
+from khoailanggraph.llm import turn_off_langsmith
+from khoailanggraph.platform.db import loggable_database_url
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
-from khoailanggraph.settings import RunExecution, Settings, get_settings
+from khoailanggraph.process_container import ProcessContainer
+from khoailanggraph.settings import RunExecution, get_settings
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.observability.tracing import configure_tracing
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sqlalchemy import Engine
+
+    from khoailanggraph.platform.jobs import JobHandler, JobKind
+    from khoailanggraph.settings.worker import WorkerSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -31,12 +37,13 @@ logger = structlog.get_logger(__name__)
 SERVICE_NAME = "khoai-worker"
 
 
-def build_worker(engine: Engine, settings: Settings) -> Worker:
-    """A worker with the handler of each kind of job."""
-    limits = settings.worker
+def build_worker(
+    engine: Engine, handlers: Mapping[JobKind, JobHandler], limits: WorkerSettings
+) -> Worker:
+    """A worker with the handler of each kind of job, within the limits of the settings."""
     return Worker(
         SqlJobQueue(engine),
-        job_handlers(engine, settings),
+        handlers,
         WorkerLimits(
             concurrency={
                 RUN_JOB: limits.worker_max_runs,
@@ -51,12 +58,22 @@ def build_worker(engine: Engine, settings: Settings) -> Worker:
     )
 
 
-class WorkerContainer(containers.DeclarativeContainer):
-    """The parts of the worker process, built from its settings."""
+class WorkerContainer(ProcessContainer):
+    """What the worker process builds from its settings."""
 
-    settings = providers.Dependency(instance_of=Settings)
-    sync_engine = providers.Resource(open_sync_engine, settings.provided.database)
-    worker = providers.Singleton(build_worker, sync_engine, settings)
+    handlers = providers.Singleton(
+        job_handlers,
+        ProcessContainer.sync_engine,
+        ProcessContainer.run_job_dependencies,
+        ProcessContainer.reply_job_dependencies,
+        ProcessContainer.settings.provided.database,
+    )
+    worker = providers.Singleton(
+        build_worker,
+        ProcessContainer.sync_engine,
+        handlers,
+        ProcessContainer.settings.provided.worker,
+    )
 
 
 def main() -> None:
@@ -65,10 +82,10 @@ def main() -> None:
     configure_logging(settings.logging.log_level, settings.logging.log_format)
     turn_off_langsmith()
     stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())
-    load_registry(settings.llm)  # refuses to start on a models config that is not valid
     if settings.runs.run_execution != RunExecution.WORKER:
         logger.warning("the API walks the runs itself", run_execution=settings.runs.run_execution)
     container = WorkerContainer(settings=settings)
+    container.model_registry()  # refuses to start on a models config that is not valid
     container.init_resources()
     worker = container.worker()
     for signal_number in (signal.SIGTERM, signal.SIGINT):

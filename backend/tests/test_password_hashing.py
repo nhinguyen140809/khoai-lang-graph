@@ -8,9 +8,9 @@ from typing import TYPE_CHECKING
 import pytest
 import sqlalchemy as sa
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.me import hashing
 from khoailanggraph.features.me.models import UserRow
-from khoailanggraph.main import container_of
 from support.api_helpers import REGISTER
 
 if TYPE_CHECKING:

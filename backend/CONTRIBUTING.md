@@ -142,11 +142,11 @@ Take the first line that fits:
 
 ## Dependency injection
 
-**dependency-injector**, used only at the edges. The process containers are in place: `AppContainer` in `api/container.py` for the API and `WorkerContainer` in `worker.py`. The run and step containers are not in place yet.
+**dependency-injector**, used only at the edges. The process containers are in place: `ProcessContainer` in `process_container.py` holds what both processes build (the model registry, the sync engine, and the dependencies of a run job and of a reply job), and `AppContainer` in `api/container.py` for the API and `WorkerContainer` in `worker.py` extend it. The run and step containers are not in place yet.
 
 | Container | Lives for | Providers | Examples |
 |---|---|---|---|
-| `AppContainer`, `WorkerContainer` | The process | `Singleton`, `Resource` | Settings, engines, session factory, rate limiter, run executor, model registry |
+| `ProcessContainer`, `AppContainer`, `WorkerContainer` | The process | `Singleton`, `Resource` | Settings, engines, session factory, rate limiter, run executor, run dispatcher, model registry, `RunJobDependencies`, `ReplyJobDependencies`, job handlers |
 | `RunContainer` | One run | `Factory`, `Singleton`; the run comes in through `providers.Dependency` | Run config, definition version of the run |
 | `StepContainer` | One step | `Resource` for the session and the transaction | Change set, read snapshot, task brief |
 
@@ -155,16 +155,17 @@ Take the first line that fits:
 - Each module declares its providers in `infrastructure/di.py` (not in place yet: the modules do not exist). Each entry point (API, worker, eval, script) has one composition root that assembles them; the eval and the scripts have none yet.
 - The run execution creates a `RunContainer` per run; the step execution creates a `StepContainer` per step and calls `shutdown_resources()` when the step ends (not in place yet).
 - An async `Resource` turns every provider that depends on it into one that returns an awaitable, so the async engine is a `Singleton` that the lifespan of the app disposes.
-- FastAPI routes take services through `Depends` with a function that reads a part of the `AppContainer` through `platform/app_state.py`, for example `ServedModels` of the `model_catalog` feature.
+- FastAPI routes take services through `Depends` with a function that reads a value of the state of the app by its `AppKey`, for example `ServedModels` of the `model_catalog` feature reads `MODEL_REGISTRY`. The module that uses a value declares its key with the type of the value; `keep_container` in `api/container.py` provides each key from a provider of the container, so a value comes back with its type and no name is looked up as a string.
 - Unit tests build classes directly with fakes; integration tests use `container.override(...)` with in-memory implementations.
 - Registries are `Singleton` providers of the `AppContainer`, never module-level singletons.
 - Interfaces exist where there are at least two implementations, counting an in-memory or fake one used by tests or eval.
 
 Until the run and step containers exist, the same rule holds with plain functions:
 
-- The state of the app is the container, read in `platform/app_state.py` only, which gives each part its type.
+- The typed state of the app, `AppState`, is kept and read in `platform/app_state.py` only, its values each under an `AppKey` that names its type.
 - A feature builds what its routes need in its `dependencies.py`: `DocumentUploads` with the directory and the size limit of an upload, `RunPolicy` with the user, the run settings and the model registry. The route names the dependency it needs and never sees the settings.
-- Code that calls a model is given `ModelClients`, which gets the settings of the models through its constructor and builds its own models. Each run and each message for the assistant has its own.
+- Code that calls a model is given `ModelClients`, which gets the model registry of the process and the settings of the models through its constructor and builds its own models. Each run and each message for the assistant has its own; the registry is read once per process.
+- A run job takes `RunJobDependencies` and a reply job takes `ReplyJobDependencies` (`features/runs/job_dependencies.py`): the settings groups each of them reads and the model registry, never the whole `Settings`.
 - `tests/architecture/settings_access.py` checks this; its baseline is empty.
 
 The run executor hands a graph one typed `RunContext` (`run_context.py` of the graph), which LangGraph passes to every node as the context of the run. What a node needs besides the state is a field of it, with its type; nothing is looked up by name in `config["configurable"]`.

@@ -12,6 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import nodes
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ReviewStatus
@@ -20,7 +21,6 @@ from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkR
 from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.recovery import recover_runs
-from khoailanggraph.main import container_of
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import read_object

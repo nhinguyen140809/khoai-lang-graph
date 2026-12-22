@@ -18,7 +18,7 @@ from sqlalchemy import text
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.api import rate_limit
-from khoailanggraph.api.container import AppContainer
+from khoailanggraph.api.container import AppContainer, container_of, keep_container
 from khoailanggraph.api.errors import (
     app_error_handler,
     request_validation_handler,
@@ -28,14 +28,13 @@ from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import api_router
 from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs import recover_runs
-from khoailanggraph.features.runs.executor import run_job
-from khoailanggraph.llm import load_registry, turn_off_langsmith
+from khoailanggraph.features.runs.jobs import run_job
+from khoailanggraph.llm import turn_off_langsmith
 from khoailanggraph.platform.app_state import (
     has_started,
     mark_started,
     session_factory_of,
     settings_of,
-    sync_engine_of,
 )
 from khoailanggraph.platform.db import (
     creates_schema_at_start,
@@ -62,15 +61,9 @@ logger = structlog.get_logger(__name__)
 SERVICE_NAME = "khoai-api"
 
 
-def readiness_check(settings: Settings) -> None:
-    """Raise when the process is up but the config of its models is missing or not valid."""
-    load_registry(settings.llm)
-
-
-def container_of(app: FastAPI) -> AppContainer:
-    """The container of the parts of the app."""
-    container: AppContainer = app.state.container
-    return container
+def readiness_check(app: FastAPI) -> None:
+    """Raise when the process is up but the config of its models, read once, is not valid."""
+    container_of(app).model_registry()
 
 
 @asynccontextmanager
@@ -99,7 +92,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     configure_logging(settings.logging.log_level, settings.logging.log_format)
     turn_off_langsmith()
     stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())
-    readiness_check(settings)
+    readiness_check(app)
     async with app_resources(app):
         await start_pending_runs(app)
         structlog.contextvars.bind_contextvars(app_env=settings.app.app_env)
@@ -119,17 +112,18 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 async def start_pending_runs(app: FastAPI) -> None:
     """Close the runs a stop of the process left in a step and start the queued ones. When that
     fails, the app still serves and the runs stay as they were until the next start."""
-    engine, settings = sync_engine_of(app), settings_of(app)
-    if settings.runs.run_execution == RunExecution.WORKER:
+    container = container_of(app)
+    engine, run_job_dependencies = container.sync_engine(), container.run_job_dependencies()
+    if run_job_dependencies.runs.run_execution == RunExecution.WORKER:
         return  # this process walks no run
     try:
         queued = recover_runs(engine)
     except Exception:
         logger.exception("the runs left by the last stop were not recovered")
         return
-    executor = container_of(app).executor()
+    executor = container.executor()
     for run_id in queued:
-        await executor.submit(partial(run_job, engine, run_id, settings))
+        await executor.submit(partial(run_job, engine, run_id, run_job_dependencies))
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -148,7 +142,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         redoc_url="/redoc" if docs_on else None,
         openapi_url="/openapi.json" if docs_on else None,
     )
-    app.state.container = AppContainer(settings=resolved)
+    keep_container(app, AppContainer(settings=resolved))
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -158,7 +152,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def ready() -> dict[str, str]:
         """Answer only when the backing stores are reachable: the config file and, once the
         lifespan has built one, a session on the database."""
-        readiness_check(resolved)
+        readiness_check(app)
         if has_started(app):
             async with session_factory_of(app)() as session:
                 await session.execute(text("SELECT 1"))

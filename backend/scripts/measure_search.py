@@ -39,6 +39,7 @@ from khoailanggraph.agents.requirements_engineering.page_grading import (
 )
 from khoailanggraph.llm import (
     ModelClients,
+    load_registry,
 )
 from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of
@@ -209,7 +210,7 @@ def main() -> None:
         save(answers, options.save)
     report(answers)
     if options.grade:
-        answers = grade(answers, ModelClients(settings))
+        answers = grade(answers, ModelClients(load_registry(settings), settings))
         save(answers, options.save)
     if any(answer["voices"] for answer in answers):
         report_voices(answers)

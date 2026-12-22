@@ -314,6 +314,7 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.api.container -> dependency_injector",
     "khoailanggraph.worker -> dependency_injector",
+    "khoailanggraph.process_container -> dependency_injector",
 ]
 
 [[tool.importlinter.contracts]]

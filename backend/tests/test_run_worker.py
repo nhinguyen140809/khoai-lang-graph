@@ -14,18 +14,18 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.statuses import RunStatus, StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant.models import AssistantTurnRow
 from khoailanggraph.features.projects.models import ProjectKeyCounterRow
-from khoailanggraph.features.runs import RUN_JOB, job_handlers
+from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs import turn as run_turn
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.usage import spent_beside
 from khoailanggraph.features.threads import thread_turn
 from khoailanggraph.llm.usage import usage_of
-from khoailanggraph.main import container_of
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
@@ -33,7 +33,7 @@ from khoailanggraph.settings import RunExecution
 from support import fake_data
 from support.api_runs import API, open_thread, pending_interrupt, resume_run
 from support.api_runs import send_task as send
-from support.app import open_app
+from support.app import job_handlers_of, open_app
 from support.assistant_turns import do_assistant_turns
 from support.fake_llm import DemoCalls
 from support.settings import make_settings
@@ -84,7 +84,7 @@ def session(app: FastAPI) -> Iterator[Session]:
 
 
 def _handler(app: FastAPI) -> JobHandler:
-    return job_handlers(container_of(app).sync_engine(), container_of(app).settings())[RUN_JOB]
+    return job_handlers_of(app)[RUN_JOB]
 
 
 async def _send(
@@ -442,7 +442,9 @@ async def test_a_walk_that_starts_does_not_bring_back_a_cancelled_run(
 
     with _cancelled_before_the_turn(app, run["id"]):
         RunWalker(
-            container_of(app).sync_engine(), UUID(run["id"]), container_of(app).settings()
+            container_of(app).sync_engine(),
+            UUID(run["id"]),
+            container_of(app).run_job_dependencies(),
         ).execute()
 
     assert (await _run(client, run["id"]))["status"] == RunStatus.CANCELLED

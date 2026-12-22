@@ -9,7 +9,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph import main
-from khoailanggraph.main import container_of, create_app
+from khoailanggraph.api.container import container_of
+from khoailanggraph.main import create_app
 from khoailanggraph.settings import AppEnv
 from support.settings import make_settings
 

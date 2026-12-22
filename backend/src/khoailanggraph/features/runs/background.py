@@ -9,9 +9,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.answering import Answer, AnswerContext, answer_message
 from khoailanggraph.features.runs.assistant_turn_jobs import enqueue_assistant_turn
-from khoailanggraph.features.runs.executor import RunExecutor, run_job
-from khoailanggraph.features.runs.jobs import enqueue_run
-from khoailanggraph.llm import ModelClients
+from khoailanggraph.features.runs.jobs import enqueue_run, run_job
 from khoailanggraph.settings import RunExecution
 
 if TYPE_CHECKING:
@@ -21,14 +19,19 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.features.runs.executor import RunExecutor
+    from khoailanggraph.features.runs.job_dependencies import (
+        ReplyJobDependencies,
+        RunJobDependencies,
+    )
 
 
 @dataclass(frozen=True)
 class RunDispatcher:
     """Starts the work that a request leaves to the server."""
 
-    settings: Settings
+    run_job_dependencies: RunJobDependencies
+    reply_job_dependencies: ReplyJobDependencies
     engine: Engine
     open_session: Callable[[], AsyncSession]
     executor: RunExecutor
@@ -40,27 +43,29 @@ class RunDispatcher:
     ) -> None:
         """Commit what the request wrote and start the walk of its run, which reads those rows: by
         a worker, in the background of this process, or waited for in inline mode."""
-        if self.settings.runs.run_execution == RunExecution.WORKER:
+        if self.run_job_dependencies.runs.run_execution == RunExecution.WORKER:
             enqueue_run(session, run_id, resume_interrupt)
             await session.commit()
             return
         await session.commit()
         await self.executor.submit(
-            lambda: run_job(self.engine, run_id, self.settings, resume_interrupt=resume_interrupt)
+            lambda: run_job(
+                self.engine, run_id, self.run_job_dependencies, resume_interrupt=resume_interrupt
+            )
         )
 
     async def commit_and_answer(self, session: AsyncSession, answer: Answer) -> None:
         """Commit what the request wrote and start the answer to its message, which reads those
         rows: by a worker, as a task of this process, or waited for in inline mode."""
-        if self.settings.runs.run_execution == RunExecution.WORKER:
+        if self.reply_job_dependencies.runs.run_execution == RunExecution.WORKER:
             enqueue_assistant_turn(session, answer)
             await session.commit()
             return
         await session.commit()
         context = AnswerContext(
-            self.settings.runs,
-            self.settings.assistant,
-            ModelClients(self.settings.llm),
+            self.reply_job_dependencies.runs,
+            self.reply_job_dependencies.assistant,
+            self.reply_job_dependencies.model_clients(),
             self.open_session,
             self.commit_and_start,
             self.commit_and_answer,

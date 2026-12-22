@@ -7,15 +7,9 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Request
 
 from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.runs.background import RunDispatcher
+from khoailanggraph.features.runs import RUN_DISPATCHER
 from khoailanggraph.features.runs.config import RunPolicy
-from khoailanggraph.features.runs.executor import RunExecutor
-from khoailanggraph.platform.app_state import (
-    session_factory_of,
-    settings_of,
-    state_of,
-    sync_engine_of,
-)
+from khoailanggraph.platform.app_state import state_of
 from khoailanggraph.platform.http import (
     deps,
     rate_limit,
@@ -23,6 +17,8 @@ from khoailanggraph.platform.http import (
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
+
+    from khoailanggraph.features.runs.background import RunDispatcher
 
 
 def run_policy(
@@ -48,11 +44,5 @@ RunRequestLimit = Depends(count_run_request)
 
 
 def run_dispatcher(app: FastAPI) -> RunDispatcher:
-    """What starts the runs and the answers, with the parts that the app opened."""
-    return RunDispatcher(
-        settings_of(app),
-        sync_engine_of(app),
-        session_factory_of(app),
-        state_of(app, "executor", RunExecutor),
-        state_of(app, "answers", set),
-    )
+    """What starts the runs and the answers of the app."""
+    return state_of(app, RUN_DISPATCHER)

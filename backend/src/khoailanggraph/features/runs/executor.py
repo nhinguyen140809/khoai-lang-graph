@@ -27,7 +27,6 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
-import structlog
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
@@ -70,7 +69,6 @@ from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
-from khoailanggraph.llm import ModelClients
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
@@ -78,7 +76,7 @@ from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Origin
-from khoailanggraph.settings import RunExecution, Settings
+from khoailanggraph.settings import RunExecution
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 
 if TYPE_CHECKING:
@@ -87,6 +85,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
     from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
 
 PROJECT_NAME_LENGTH = 60
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
@@ -137,12 +136,12 @@ class UsageGate:
     def __init__(self, walker: RunWalker) -> None:
         self.walker = walker
         # Reads the notes of the answer that the model writes now; each call starts a new one.
-        self.notes = NoteStream(walker.settings.agents.max_notes_per_answer)
+        self.notes = NoteStream(walker.dependencies.agents.max_notes_per_answer)
 
     def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
         walker = self.walker
-        self.notes = NoteStream(walker.settings.agents.max_notes_per_answer)
-        limit_seconds = walker.settings.runs.step_timeout.total_seconds()
+        self.notes = NoteStream(walker.dependencies.agents.max_notes_per_answer)
+        limit_seconds = walker.dependencies.runs.step_timeout.total_seconds()
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
             raise RunLimitError(ErrorCode.TIMEOUT, msg)
@@ -182,7 +181,7 @@ class RunWalker:
 
     engine: Engine
     run_id: UUID
-    settings: Settings
+    dependencies: RunJobDependencies
     session: Session = field(init=False)
     run: RunRow = field(init=False)
     thread: ThreadRow = field(init=False)
@@ -250,7 +249,7 @@ class RunWalker:
 
     def _load_budget(self) -> None:
         user = self.session.get(UserRow, self.run.started_by)
-        runs = self.settings.runs
+        runs = self.dependencies.runs
         budget = user.monthly_budget_usd if user is not None else None
         self.month_budget = runs.default_monthly_budget_usd if budget is None else budget
         self.month_before = run_usage_totals.spent_beside(self.session, self.run)
@@ -536,7 +535,7 @@ class RunWalker:
         return max(self.limits.max_steps * SUPERSTEPS_PER_STEP, MIN_RECURSION_LIMIT)
 
     def _run_context(self) -> RunContext:
-        settings = self.settings
+        dependencies = self.dependencies
         return RunContext(
             run_id=str(self.run.id),
             changes=self.changes,
@@ -549,13 +548,15 @@ class RunWalker:
             models=self.limits.models,
             pending_messages=self.pending_for_router,
             message_history=self._message_history(),
-            max_interview_messages=settings.runs.history_max_interview_messages,
-            decisions=settings.decisions,
-            limits=settings.agents,
-            clients=ModelClients(settings.llm),
+            max_interview_messages=dependencies.runs.history_max_interview_messages,
+            decisions=dependencies.decisions,
+            limits=dependencies.agents,
+            clients=dependencies.model_clients(),
             research_search=self.tool(
                 "research_search",
-                service.make_document_search(settings.research, settings.runs.tool_timeout).search,
+                service.make_document_search(
+                    dependencies.research, dependencies.runs.tool_timeout
+                ).search,
                 lambda queries, options=None: {
                     "queries": list(queries),
                     **({"options": dict(options)} if options else {}),
@@ -570,7 +571,7 @@ class RunWalker:
 
     def _message_history(self) -> list[str]:
         """The last messages of the thread before the ones the router reads now, oldest first."""
-        runs = self.settings.runs
+        runs = self.dependencies.runs
         waiting = {entry["id"] for entry in self.pending_for_router}
         latest = threads.latest_messages(self.thread.id, runs.history_max_messages + len(waiting))
         rows = [row for row in self.session.scalars(latest) if str(row.id) not in waiting]
@@ -624,7 +625,9 @@ class RunWalker:
                     },
                 )
                 self.commit()
-            return call_tool(name, described, self.settings.runs.tool_timeout, partial(call, *args))
+            return call_tool(
+                name, described, self.dependencies.runs.tool_timeout, partial(call, *args)
+            )
 
         return run
 
@@ -967,16 +970,3 @@ class RunWalker:
             message.delivery = MessageDelivery.STARTED_RUN
             message.run_id = run.id
         return run.id
-
-
-def run_job(
-    engine: Engine, run_id: UUID, settings: Settings, *, resume_interrupt: UUID | None = None
-) -> None:
-    """The job of a run: walk it, then walk the run that its pending messages started, and so on."""
-    current: UUID | None = run_id
-    resume = resume_interrupt
-    while current is not None:
-        # Every line logged while the run walks carries its id.
-        with structlog.contextvars.bound_contextvars(run_id=str(current)):
-            current = RunWalker(engine, current, settings).execute(resume)
-        resume = None

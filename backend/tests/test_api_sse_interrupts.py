@@ -12,8 +12,8 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.container import container_of
 from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow
-from khoailanggraph.main import container_of
 from support.app import open_app
 from support.settings import make_settings
 

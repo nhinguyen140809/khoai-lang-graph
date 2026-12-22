@@ -23,8 +23,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
     from khoailanggraph.platform.jobs import Claim
-    from khoailanggraph.settings import Settings
 
 GIVEN_UP = "The run was started again several times, and each time it stopped before its end."
 
@@ -39,12 +39,29 @@ def enqueue_run(
     enqueue(session, RUN_JOB, {"run_id": str(run_id), "interrupt_id": interrupt})
 
 
+def run_job(
+    engine: Engine,
+    run_id: UUID,
+    dependencies: RunJobDependencies,
+    *,
+    resume_interrupt: UUID | None = None,
+) -> None:
+    """The job of a run: walk it, then walk the run that its pending messages started, and so on."""
+    current: UUID | None = run_id
+    resume = resume_interrupt
+    while current is not None:
+        # Every line logged while the run walks carries its id.
+        with structlog.contextvars.bound_contextvars(run_id=str(current)):
+            current = RunWalker(engine, current, dependencies).execute(resume)
+        resume = None
+
+
 class RunJobHandler:
     """Walks the run of a job to its end or to its next review."""
 
-    def __init__(self, engine: Engine, settings: Settings) -> None:
+    def __init__(self, engine: Engine, dependencies: RunJobDependencies) -> None:
         self._engine = engine
-        self._settings = settings
+        self._dependencies = dependencies
 
     def run(self, claim: Claim) -> None:  # noqa: D102 - see JobHandler
         run_id, interrupt_id = _ids_of(claim)
@@ -55,7 +72,7 @@ class RunJobHandler:
             RunWalker(
                 self._engine,
                 run_id,
-                self._settings,
+                self._dependencies,
                 guard=claim.guard,
                 start_next=enqueue_run,
             ).execute(interrupt_id)

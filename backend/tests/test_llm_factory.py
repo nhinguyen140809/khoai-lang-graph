@@ -83,7 +83,7 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
     file = tmp_path / "models.yaml"
     file.write_text("defaults:\n  model: openai:from-this-file\n", encoding="utf-8")
     settings = LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
-    clients = ModelClients(settings)
+    clients = ModelClients(load_registry(settings), settings)
 
     assert clients.of_role("analyst").model_id == "openai:from-this-file"
     assert clients.of_role("analyst", {"analyst": "openai:chosen"}).model_id == "openai:chosen"

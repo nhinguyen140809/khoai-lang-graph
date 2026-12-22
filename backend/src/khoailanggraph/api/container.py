@@ -1,42 +1,83 @@
 """What the API process builds once and shares between its requests and the runs it walks.
 
-Only the entry point reads this container, and the dependencies of the routes through
-`platform.app_state`; a class takes what it needs through its constructor.
+Only the entry point reads this container. The routes read a value through its key in
+`platform.app_state`, which `keep_container` gives the providers here; a class takes what it needs
+through its constructor.
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dependency_injector import containers, providers
+from dependency_injector import providers
 
-from khoailanggraph.features import runs
-from khoailanggraph.llm import load_registry
-from khoailanggraph.platform.db import (
-    make_async_engine,
-    make_session_factory,
-    open_sync_engine,
+from khoailanggraph.features import model_catalog, runs
+from khoailanggraph.platform.app_state import (
+    SESSION_FACTORY,
+    SETTINGS,
+    SYNC_ENGINE,
+    AppKey,
+    AppState,
+    keep_state,
+    state_of,
 )
-from khoailanggraph.platform.http.rate_limit import make_limiter
-from khoailanggraph.settings import Settings
+from khoailanggraph.platform.db import make_async_engine, make_session_factory
+from khoailanggraph.platform.http.rate_limit import RATE_LIMITER, make_limiter
+from khoailanggraph.process_container import ProcessContainer
 
 if TYPE_CHECKING:
     import asyncio
 
+    from fastapi import FastAPI
 
-class AppContainer(containers.DeclarativeContainer):
-    """The parts of the API process, built from its settings.
+
+class AppContainer(ProcessContainer):
+    """What the API process builds from its settings.
 
     The async engine is a `Singleton` that the lifespan disposes: an async `Resource` would turn
     every provider that depends on it into one that returns an awaitable.
     """
 
-    settings = providers.Dependency(instance_of=Settings)
-    model_registry = providers.Singleton(load_registry, settings.provided.llm)
-    async_engine = providers.Singleton(make_async_engine, settings.provided.database)
-    sync_engine = providers.Resource(open_sync_engine, settings.provided.database)
+    async_engine = providers.Singleton(
+        make_async_engine, ProcessContainer.settings.provided.database
+    )
     session_factory = providers.Singleton(make_session_factory, async_engine)
-    rate_limiter = providers.Singleton(make_limiter, settings.provided.rate_limits, session_factory)
-    executor = providers.Singleton(runs.run_executor, settings.provided.runs.run_execution)
+    rate_limiter = providers.Singleton(
+        make_limiter, ProcessContainer.settings.provided.rate_limits, session_factory
+    )
+    executor = providers.Singleton(
+        runs.run_executor, ProcessContainer.settings.provided.runs.run_execution
+    )
     # The answers being written; the event loop keeps no task alive by itself.
     answers: providers.Singleton[set[asyncio.Task[None]]] = providers.Singleton(set)
+    run_dispatcher = providers.Singleton(
+        runs.run_dispatcher,
+        run_job_dependencies=ProcessContainer.run_job_dependencies,
+        reply_job_dependencies=ProcessContainer.reply_job_dependencies,
+        engine=ProcessContainer.sync_engine,
+        open_session=session_factory,
+        executor=executor,
+        answers=answers,
+    )
+
+
+# The container itself, for the entry point and the tests that build the app.
+CONTAINER: AppKey[AppContainer] = AppKey("container")
+
+
+def keep_container(app: FastAPI, container: AppContainer) -> None:
+    """Provide each value that the app reads under its key, from the providers of the container."""
+    state = AppState()
+    CONTAINER.provide(state, lambda: container)
+    SETTINGS.provide(state, container.settings)
+    SESSION_FACTORY.provide(state, container.session_factory)
+    SYNC_ENGINE.provide(state, container.sync_engine)
+    RATE_LIMITER.provide(state, container.rate_limiter)
+    model_catalog.MODEL_REGISTRY.provide(state, container.model_registry)
+    runs.RUN_DISPATCHER.provide(state, container.run_dispatcher)
+    keep_state(app, state)
+
+
+def container_of(app: FastAPI) -> AppContainer:
+    """The container of the app."""
+    return state_of(app, CONTAINER)

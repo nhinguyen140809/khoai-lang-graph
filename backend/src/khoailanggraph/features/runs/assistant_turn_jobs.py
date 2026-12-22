@@ -14,7 +14,6 @@ from khoailanggraph.features.runs.answering import Answer, AnswerContext, answer
 from khoailanggraph.features.runs.config import choices_input, choices_of
 from khoailanggraph.features.runs.job_kinds import ASSISTANT_TURN_JOB
 from khoailanggraph.features.runs.jobs import GIVEN_UP, enqueue_run
-from khoailanggraph.llm import ModelClients
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.jobs import enqueue
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -24,8 +23,9 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.features.runs.job_dependencies import ReplyJobDependencies
     from khoailanggraph.platform.jobs import Claim
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.settings import DatabaseSettings
 
 
 def enqueue_assistant_turn(session: AsyncSession, answer: Answer) -> None:
@@ -41,8 +41,9 @@ def enqueue_assistant_turn(session: AsyncSession, answer: Answer) -> None:
 class AssistantTurnJobHandler:
     """Takes the message of a job: answers it, or hands it to the main workflow."""
 
-    def __init__(self, settings: Settings) -> None:
-        self._settings = settings
+    def __init__(self, dependencies: ReplyJobDependencies, database: DatabaseSettings) -> None:
+        self._dependencies = dependencies
+        self._database = database
 
     def run(self, claim: Claim) -> None:  # noqa: D102 - see JobHandler
         asyncio.run(self._run(claim))
@@ -64,7 +65,7 @@ class AssistantTurnJobHandler:
     async def _context(self, claim: Claim) -> AsyncIterator[AnswerContext]:
         """What the answer is written with. Each job has its own event loop, and the connections of
         an async engine belong to one loop, so each job has its own engine too."""
-        engine = make_async_engine(self._settings.database)
+        engine = make_async_engine(self._database)
         sessions = make_session_factory(engine)
 
         def open_session() -> AsyncSession:
@@ -74,9 +75,9 @@ class AssistantTurnJobHandler:
 
         try:
             yield AnswerContext(
-                self._settings.runs,
-                self._settings.assistant,
-                ModelClients(self._settings.llm),
+                self._dependencies.runs,
+                self._dependencies.assistant,
+                self._dependencies.model_clients(),
                 open_session,
                 _start_run,
                 _start_answer,

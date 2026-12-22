@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 from sqlalchemy import func, select
 
-from khoailanggraph.main import container_of
+from khoailanggraph.api.container import container_of
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore, RateLimitRow
 from khoailanggraph.shared.rate_limit import MemoryRateLimitStore, RateLimit, RateLimiter
