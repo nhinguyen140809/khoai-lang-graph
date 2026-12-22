@@ -114,7 +114,7 @@ Context là toàn bộ nội dung được gửi cho model trong một lần g�
 
 | Khía cạnh | Hiện tại | Bằng chứng | Khoảng cách |
 |---|---|---|---|
-| Ai dựng context | Mỗi node tự đọc qua `ArtifactSink` và ghép thành dict `prompt_values` | ví dụ `analyst_node`, `nodes.py:2160-2200`; `requirement_engineer_node`, `nodes.py:2600-2640` | Không có thành phần context riêng; logic lặp ở 11 node |
+| Ai dựng context | Mỗi node tự đọc qua `ArtifactSink` và ghép thành dict `prompt_values`. **Đã sửa một phần**: node đọc qua `EntryReader` của bước (PR 6.2); giá trị đi qua `ContextBuilder` theo công thức của role, công thức khai báo section nào role được nhận (PR 4.4); node vẫn tự viết text của từng section; cột bằng chứng mô tả code trước khi sửa | ví dụ `analyst_node`, `nodes.py:2160-2200`; `requirement_engineer_node`, `nodes.py:2600-2640` | Không có thành phần context riêng; logic lặp ở 11 node |
 | Cấu trúc prompt | System cố định theo version, User có các tag dữ liệu | `agents/prompts.py`, prompt `.md` có frontmatter khai báo input | Không có khoảng cách; nên dùng tiếp |
 | Thứ tự ổn định cho cache | Item sắp theo key, field theo thứ tự schema | `views.py` | Không có khoảng cách; nên dùng tiếp |
 | Cache với Anthropic | Không gửi `cache_control` | `llm/factory.py:98`, issue #126 | Không có cache với model Anthropic |
@@ -122,7 +122,7 @@ Context là toàn bộ nội dung được gửi cho model trong một lần g�
 | Cắt có giới hạn | Interviewer và persona agent nhận 8 message cuối (`runs.message_history.max_interview_messages = 8`); router nhận 8 message gần nhất, mỗi dòng 300 ký tự | `nodes.py:3295`, `1529`, `1970`; `executor.py:96-97` | Cắt cứng, không tóm tắt phần bị bỏ |
 | Chỉ thị của bước | `_directive_for` lấy feedback review mới nhất, chỉ xem rework directive khi không có feedback. **Đã sửa** (PR 4.1): task brief đưa chỉ thị cho đúng node, mới trước, chỉ thị đã nhận ở phần riêng; cột bằng chứng mô tả code trước khi sửa | `nodes.py:675`, issue #136 | Thứ tự ưu tiên chỉ thị sai và nằm rải trong node |
 | Độ mới của dữ liệu | Danh sách persona đọc từ state đã lưu khi tiếp tục sau review. **Đã sửa** (PR 4.2): state không giữ danh sách item, bước đọc item của project khi chạy; cột bằng chứng mô tả code trước khi sửa | `executor.py` `_resumed_state`, issue #139 | Context dựa trên bản sao cũ trong state |
-| Ghi lại context | Không lưu messages đã gửi | `RunStepRow` không có cột input | Không trả lời được "model đã thấy gì" |
+| Ghi lại context | Không lưu messages đã gửi. **Đã có một phần** (PR 4.4): mỗi lần gọi model ghi event `context` vào span đang mở, gồm tên, độ ổn định và số token ước lượng của từng section; messages vẫn chưa được lưu | `RunStepRow` không có cột input | Không trả lời được "model đã thấy gì" |
 
 Ở quy mô của run demo, kích thước context chưa gây ra vấn đề đo được. Analyst, requirement engineer và persona generator nhận nhiều nhất khoảng 12.000 token mỗi lần gọi. Corpus builder nhận tới 62.000 token vì phải đọc kết quả tìm web.
 

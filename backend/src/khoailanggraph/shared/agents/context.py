@@ -6,11 +6,13 @@ long. Every word that the model reads comes from the caller.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 from enum import IntEnum
 from itertools import pairwise
 from typing import TYPE_CHECKING, Protocol
 
+from khoailanggraph.shared.observability.tracing import current_span
 from khoailanggraph.shared.prompt_files import PLACEHOLDER
 from khoailanggraph.shared.text import ELLIPSIS, truncate
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -124,6 +126,50 @@ class Section:
 
 
 @dataclass(frozen=True)
+class SectionRule:
+    """How a recipe writes one of its sections: how often it changes, and how long it may be."""
+
+    stability: Stability
+    budget_tokens: int | None = None
+    overflow: Overflow = field(default_factory=RefuseOverflow)
+
+
+@dataclass(frozen=True)
+class Recipe:
+    """The sections that one reader is given, by name. The reader is given nothing else, and
+    `withheld` names what it must never be given, so that a recipe that takes one of them fails at
+    once instead of a reader seeing it."""
+
+    name: str
+    sections: Mapping[str, SectionRule]
+    withheld: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        if given := sorted(self.withheld & set(self.sections)):
+            msg = f"the recipe '{self.name}' takes {given}, which its reader must never be given"
+            raise ValueError(msg)
+
+    def sections_of(self, texts: Mapping[str, str]) -> list[Section]:
+        """One section of one part for each text. `ValueError` when the texts are not for the
+        sections of the recipe, so that a reader is given neither more nor less than it names."""
+        problems = [
+            f"{problem} {sorted(names)}"
+            for problem, names in (
+                ("takes no", set(texts) - set(self.sections)),
+                ("lacks", set(self.sections) - set(texts)),
+            )
+            if names
+        ]
+        if problems:
+            msg = f"the recipe '{self.name}' " + " and ".join(problems)
+            raise ValueError(msg)
+        return [
+            Section(name, rule.stability, [Part(texts[name])], rule.budget_tokens, rule.overflow)
+            for name, rule in self.sections.items()
+        ]
+
+
+@dataclass(frozen=True)
 class SectionRecord:
     """What became of a section: its size and the keys that the model can read in it."""
 
@@ -178,8 +224,10 @@ class ContextBuilder:
     def __init__(self, estimator: TokenEstimator) -> None:
         self._estimator = estimator
 
-    def build(self, sections: Sequence[Section]) -> BuiltContext:
-        """Write every section. Sections that change as often keep the order they are given in."""
+    def build(self, sections: Sequence[Section], name: str | None = None) -> BuiltContext:
+        """Write every section. Sections that change as often keep the order they are given in.
+        The span that is open gets a `context` event with the record of each section, under
+        `name` when it is given."""
         texts: dict[str, str] = {}
         records: list[SectionRecord] = []
         for section in sorted(sections, key=lambda section: section.stability):
@@ -198,7 +246,9 @@ class ContextBuilder:
                     is_cut=fitted.is_cut,
                 )
             )
-        return BuiltContext(texts, records)
+        built = BuiltContext(texts, records)
+        _trace(built, name)
+        return built
 
     def _fitted(self, section: Section) -> Fitted:
         parts = section.parts
@@ -210,6 +260,22 @@ class ContextBuilder:
         if fitted is None:
             raise ContextOverflowError(section.name, tokens, budget)
         return fitted
+
+
+def _trace(built: BuiltContext, name: str | None) -> None:
+    """What the reader was given, as an event of the open span."""
+    if (span := current_span()) is None:
+        return
+    records = [{**asdict(record), "stability": record.stability.name} for record in built.records]
+    attributes = {
+        "khoai.context.name": name,
+        "khoai.context.tokens": built.tokens,
+        "khoai.context.truncated": any(
+            record.left_out or record.is_cut for record in built.records
+        ),
+        "khoai.context.sections": json.dumps(records),
+    }
+    span.add_event("context", attributes, {})
 
 
 def _joined(texts: Sequence[str]) -> str:

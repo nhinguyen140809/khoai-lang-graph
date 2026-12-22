@@ -1,0 +1,154 @@
+"""What each role of the workflow reads, section by section (docs/architecture/agent-harness/
+04-context-design.md section 6).
+
+A section is named by the placeholder of the prompt that it fills. Its stability says how often it
+changes in a run: the prompt places what changes less first, so that a provider reuses the start of
+the request from call to call. No section has a budget yet, so nothing is shortened.
+
+A recipe names everything that its role reads: the role is given no other text. `withheld` names
+what a role must never read, as the report of the workflow requires: the persona agent reads no
+message of the user and no comment, the validator no comment, and the interviewer only the comments
+given to it, never the list of them.
+"""
+
+from __future__ import annotations
+
+from types import MappingProxyType
+from typing import TYPE_CHECKING, NewType
+
+from khoailanggraph.shared.agents.context import Recipe, SectionRule, Stability
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+# A role of the workflow definition, by its key.
+RoleName = NewType("RoleName", str)
+
+# What a user writes to the run, and what anyone writes about an item.
+USER_MESSAGES = frozenset({"messages", "history", "message"})
+COMMENTS = frozenset({"comments"})
+
+_FIXED = SectionRule(Stability.FIXED)
+_SLOW = SectionRule(Stability.SLOW)
+_STEP = SectionRule(Stability.STEP)
+
+# The inputs of the System part, which change only with the definition: the language of the
+# answers, the limits of the choices that an agent offers, and of the questions that it asks.
+_LANGUAGE = ("output_language",)
+_CHOICES = (*_LANGUAGE, "min_choices", "max_choices")
+_QUESTIONS = (*_CHOICES, "max_questions")
+
+
+def _recipe(
+    role: RoleName,
+    system: tuple[str, ...],
+    slow: tuple[str, ...],
+    step: tuple[str, ...],
+    withheld: frozenset[str] = frozenset(),
+) -> Recipe:
+    sections = {
+        **dict.fromkeys(system, _FIXED),
+        **dict.fromkeys(slow, _SLOW),
+        **dict.fromkeys(step, _STEP),
+    }
+    return Recipe(role, MappingProxyType(sections), withheld)
+
+
+RECIPES: Mapping[RoleName, Recipe] = MappingProxyType(
+    {
+        RoleName(recipe.name): recipe
+        for recipe in (
+            _recipe(
+                RoleName("planner"), _QUESTIONS, (), ("intent", "directive", "current_plan", "task")
+            ),
+            _recipe(
+                RoleName("corpus_builder"),
+                _LANGUAGE,
+                ("intent", "plan", "target_sources_num"),
+                ("current_sources", "directive", "search_results"),
+            ),
+            _recipe(
+                RoleName("stakeholder_miner"),
+                _LANGUAGE,
+                ("intent", "known_groups"),
+                ("source", "document"),
+            ),
+            # The observations come before the aspects in the prompt. They change only when the
+            # miner runs again, never between two rounds of the generator.
+            _recipe(
+                RoleName("persona_generator"),
+                _QUESTIONS,
+                ("intent", "plan", "observations", "aspects", "faces"),
+                ("target_personas_num", "current_personas", "decisions", "task"),
+            ),
+            _recipe(
+                RoleName("interviewer"),
+                _LANGUAGE,
+                ("plan", "max_turns"),
+                (
+                    "directive",
+                    "open_assumptions",
+                    "persona",
+                    "transcript",
+                    "coverage",
+                    "turn",
+                    "limit_reached",
+                ),
+                COMMENTS,
+            ),
+            _recipe(
+                RoleName("persona_agent"),
+                _LANGUAGE,
+                (),
+                ("persona", "knowledge", "conversation", "question"),
+                COMMENTS | USER_MESSAGES,
+            ),
+            _recipe(
+                RoleName("analyst"),
+                _CHOICES,
+                ("topics", "personas"),
+                ("transcripts", "current_analysis", "directive"),
+            ),
+            _recipe(
+                RoleName("requirement_engineer"),
+                _QUESTIONS,
+                (
+                    "analyzed_requirements",
+                    "latent_needs",
+                    "assumptions",
+                    "conflicts",
+                    "open_questions",
+                ),
+                ("current_specification", "directive", "task"),
+            ),
+            _recipe(
+                RoleName("backlog_manager"),
+                _LANGUAGE,
+                ("specification",),
+                ("current_backlog", "directive"),
+            ),
+            _recipe(
+                RoleName("validator"),
+                ("categories", "output_language"),
+                (),
+                ("specification", "backlog", "open_issues", "iteration"),
+                COMMENTS,
+            ),
+            _recipe(
+                RoleName("intent_router"),
+                _CHOICES,
+                ("project",),
+                ("specification", "backlog", "history", "messages", "missing_keys"),
+            ),
+        )
+    }
+)
+
+
+def recipe_of(role: RoleName) -> Recipe:
+    """The recipe of a role; `ValueError` for a role that has none."""
+    recipe = RECIPES.get(role)
+    if recipe is None:
+        msg = f"the role '{role}' has no context recipe"
+        raise ValueError(msg)
+    return recipe

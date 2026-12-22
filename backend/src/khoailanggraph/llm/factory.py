@@ -10,7 +10,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.llm.providers import OPENAI_COMPATIBLE, PROVIDERS, ModelSpec
+from khoailanggraph.llm.registry import DEFAULT_CHARS_PER_TOKEN
 from khoailanggraph.llm.tracing import with_trace
+from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -21,16 +23,20 @@ if TYPE_CHECKING:
     from khoailanggraph.llm.registry import ModelProfile, ModelRegistry
     from khoailanggraph.settings import LlmSettings
 
+# Counts the tokens of a text for a model whose profile gives no count of its own.
+DEFAULT_ESTIMATOR = TokenEstimator(DEFAULT_CHARS_PER_TOKEN)
+
 
 @dataclass(frozen=True)
 class ServedModel:
     """A model ready to be called, with what is known of it. `profile` is its allowlist entry,
-    None for a model that is not listed."""
+    None for a model that is not listed; `estimator` counts the tokens of a text for it."""
 
     model_id: str
     chat: BaseChatModel
     provider: ModelProvider
     profile: ModelProfile | None
+    estimator: TokenEstimator = DEFAULT_ESTIMATOR
 
 
 class ModelFactory:
@@ -71,7 +77,8 @@ class ModelFactory:
             settings=self._settings,
         )
         chat = with_trace(provider.chat_model(spec), model_id, profile)
-        return ServedModel(model_id, chat, provider, profile)
+        estimator = self._registry.token_estimator(model_id)
+        return ServedModel(model_id, chat, provider, profile, estimator)
 
 
 def _provider_of(model_id: str, profile: ModelProfile | None) -> ModelProvider:

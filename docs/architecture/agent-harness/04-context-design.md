@@ -32,7 +32,7 @@
 
 ## 2. ContextBuilder: phần trừu tượng
 
-Phần này không biết domain (shared code, `shared/agents/context.py` và `tokens.py`). Phần này đã có code, nhưng chưa role nào dùng; các role chuyển sang ở PR 4.4.
+Phần này không biết domain (shared code, `shared/agents/context.py` và `tokens.py`). Mọi role của workflow và assistant đã dựng context qua phần này (PR 4.4, mục 6).
 
 ```python
 class Stability(IntEnum):
@@ -68,6 +68,19 @@ class ContextBuilder:
 class BuiltContext:
     def check_order(self, template: str) -> None:
         """ValueError when the template places a section before one that changes less often."""
+
+@dataclass(frozen=True)
+class SectionRule:         # stability, budget_tokens, overflow of one section of a recipe
+    ...
+
+@dataclass(frozen=True)
+class Recipe:              # the sections that one reader is given, by name
+    name: str
+    sections: Mapping[str, SectionRule]
+    withheld: frozenset[str]         # names the reader must never be given
+
+    def sections_of(self, texts: Mapping[str, str]) -> list[Section]:
+        """ValueError when the texts are not for exactly the sections of the recipe."""
 ```
 
 - Mỗi cách xử lý khi vượt ngân sách là một class (pattern Strategy), nên thêm một cách mới không phải sửa `ContextBuilder`.
@@ -77,6 +90,8 @@ class BuiltContext:
 - Câu chữ mà model đọc (dòng báo, danh mục) do bên gọi truyền vào; phần dùng chung không chứa câu chữ nào.
 - Đếm token: ước lượng bằng số ký tự chia `chars_per_token`, khai báo trong `models.yaml` (một giá trị mặc định, và giá trị riêng của từng model khi cần). Giá trị mặc định là 2,5. Số đo trên request thật của baseline ngày 2026-12-21 (model `deepseek-v4.1-flash`, trung vị) là khoảng 4,3 ký tự một token với case tiếng Anh và 3,1 với case tiếng Việt; 34,8% request của case tiếng Việt có dưới 3 ký tự một token, nên giá trị mặc định thấp hơn trung vị. Do đó, ước lượng cao hơn thực tế với tiếng Anh, và một số request tiếng Việt vẫn bị ước lượng thấp. Ước lượng này đủ để kiểm soát ngân sách; số chính xác lấy từ usage của provider và được ghi trong trace.
 - `assemble_prompt` hiện có (`agents/prompts.py`) vẫn là nơi điền placeholder: `BuiltContext.texts` là giá trị của các placeholder. Quy tắc hiện tại (phần System cố định, phần User có tag dữ liệu) được giữ nguyên. Thứ tự của các tag do file prompt quyết định; `BuiltContext.check_order` báo lỗi khi file prompt đặt một section hay đổi trước một section ít đổi hơn, vì khi đó phần đầu của request không được cache.
+- `Recipe` là công thức của một role: tên section và `SectionRule` của từng section. `sections_of` từ chối text cho section mà công thức không khai báo và báo thiếu section đã khai báo, nên role không nhận được gì ngoài công thức. `withheld` khai báo những gì role không bao giờ được nhận; công thức có section trùng tên trong `withheld` thì báo lỗi ngay khi tạo.
+- `ContextBuilder.build` ghi event `context` vào span đang mở, gồm tên công thức, tổng số token ước lượng, `khoai.context.truncated` và bản ghi của từng section dạng JSON (`05-tracing-design.md` mục 3.2).
 - Vị trí đặt cache (mục 5) chưa có trong `BuiltContext`; PR 3.5 thêm phần này cùng với adapter dùng nó.
 - Tên của các mức stability nói về tần suất thay đổi, không gọi tên domain object, vì đây là shared code.
 - Đọc và kiểm tra file prompt (`load_prompt`) là cơ chế, nhưng hiện giữ quy ước của sản phẩm: danh sách heading bắt buộc của phần System và mẫu tên file `<role>.v<n>.md`. Khi phần này chuyển vào `shared/agents/`, các quy ước đó được truyền vào dưới dạng cấu hình từ workflow; việc chuyển chỉ làm khi có caller thứ hai.
@@ -165,6 +180,8 @@ Metric: tỷ lệ `cache_read_tokens` trên tổng token vào của mỗi role, 
 
 Ngân sách là đề xuất ban đầu, cần chỉnh theo trace của bộ task. "Index" nghĩa là danh mục key và tiêu đề, còn chi tiết được lấy qua read tool.
 
+**Phần đã có trong code (PR 4.4).** Công thức của 11 role nằm ở `agents/requirements_engineering/context_recipes.py`, công thức của assistant ở `agents/assistance/context_recipe.py`. Mỗi section là một placeholder của file prompt và chứa một `Part` duy nhất; input của phần System (ngôn ngữ, giới hạn câu hỏi, category của validator) là `FIXED`. Chưa section nào có ngân sách, nên không có gì bị cắt và messages giữ nguyên từng byte; cột ngân sách và overflow của bảng dưới đây làm ở PR 4.5, cùng với việc chia section thành nhiều `Part`. Text của từng section vẫn do node viết. Thứ tự placeholder của prompt hiện tại khác bảng ở hai chỗ, nên công thức theo prompt để messages không đổi: observation của persona_generator là `SLOW` (prompt đặt trước aspect và face catalog; observation chỉ đổi khi stakeholder_miner chạy lại), còn coverage của interviewer là `STEP` (prompt đặt sau transcript; coverage đổi sau mỗi lượt). Test `test_context_recipes.py` kiểm tra section của công thức trùng input khai báo trong prompt, thứ tự placeholder qua `check_order`, `withheld` của persona agent, validator và interviewer, và persona agent chỉ nhận persona của chính nó trong cả một run.
+
 | Role | SLOW | STEP: brief | STEP: dữ liệu làm việc | Ngân sách dữ liệu | Overflow |
 |---|---|---|---|---|---|
 | intent_router | tên project, số item theo kind | message chờ, 8 message gần nhất (giữ `runs.message_history.max_messages`) | index của spec và backlog | 4.000 | `IndexOverflow` bằng cách bỏ index, giữ `entries_search` |
@@ -180,7 +197,7 @@ Ngân sách là đề xuất ban đầu, cần chỉnh theo trace của bộ tas
 | validator | không | vòng thứ mấy | index spec, backlog, issue mở | 6.000 | `IndexOverflow` |
 | assistant | tên project, số item | message, lịch sử 8 message | không (đọc qua tool) | 3.000 | `LatestOverflow` |
 
-Ràng buộc của report được giữ: persona agent chỉ nhận persona của chính nó, statement của nhóm stakeholder mà nó thuộc về và cuộc phỏng vấn của chính nó, không nhận message của người dùng hay comment; validator không nhận comment; interviewer chỉ nhận comment được giao. Ràng buộc này được khai báo trong công thức của role và được test kiểm tra (mục 9).
+Ràng buộc của report được giữ: persona agent chỉ nhận persona của chính nó, statement của nhóm stakeholder mà nó thuộc về và cuộc phỏng vấn của chính nó, không nhận message của người dùng hay comment; validator không nhận comment; interviewer chỉ nhận comment được giao. Ràng buộc này được khai báo trong công thức của role (`withheld`: `comments` với validator và interviewer, thêm `messages`, `history`, `message` với persona agent) và được test kiểm tra (mục 9).
 
 Role giữ kiểu một lần gọi (planner, router) và role chưa chuyển sang loop dùng cùng `ContextBuilder` với overflow `LatestOverflow` hoặc `RefuseOverflow`; hành vi giống hiện tại nhưng có ngân sách và có `SectionRecord`.
 

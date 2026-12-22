@@ -47,6 +47,7 @@ from khoailanggraph.agents.requirements_engineering.closed_fields import (
     specification_fields,
     validation_fields,
 )
+from khoailanggraph.agents.requirements_engineering.context_recipes import RoleName, recipe_of
 from khoailanggraph.agents.requirements_engineering.corpus_sources import (
     best_pages,
     new_pages,
@@ -152,6 +153,7 @@ from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.llm import ModelClient
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
+from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
@@ -301,22 +303,20 @@ def _ask[T: BaseModel](
     prompt_values: Mapping[str, str],
     closed_fields: Sequence[ClosedField],
 ) -> T:
-    """Assemble the role's prompt and ask the client for a checked answer.
-
-    The prompt version comes from the workflow definition's `agent_roles`
-    entry of the role, so one role can move to a new prompt (the persona
-    generator's v2) while every other role keeps the version it shipped.
-    """
-    roles = definition_agent_roles()
-    entry = roles.get(role)
+    """Write what the role reads by its recipe into the version of its prompt that the definition
+    names, and ask the client for a checked answer. The limits of the questions come from the
+    definition, so that the prompt, the output model and the check say the same numbers."""
+    entry = definition_agent_roles().get(role)
     if entry is None:
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
         raise ValueError(msg)
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
-    # The limits of the questions come from the definition, so that the prompt, the output model
-    # and the check of the questions say the same numbers.
-    values = {**{key: str(value) for key, value in question_rules().items()}, **prompt_values}
-    messages = prompt_loader.assemble_prompt(prompt, values)
+    recipe = recipe_of(RoleName(role))
+    rules = {key: str(value) for key, value in question_rules().items() if key in recipe.sections}
+    sections = recipe.sections_of({**rules, **prompt_values})
+    built = ContextBuilder(client.token_estimator).build(sections, role)
+    built.check_order(prompt.system + prompt.user)
+    messages = prompt_loader.assemble_prompt(prompt, built.texts)
     return client.structured(messages, schema, closed_fields)
 
 
