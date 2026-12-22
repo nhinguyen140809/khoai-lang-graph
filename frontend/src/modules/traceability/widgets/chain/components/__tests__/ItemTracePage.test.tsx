@@ -7,6 +7,7 @@ import { openPage } from '@/test/msw'
 import { routerMock } from '@/test/next-stubs'
 import { renderWithProviders } from '@/test/render'
 import {
+  expectNoRole,
   expectPushedTo,
   expectRole,
   expectText,
@@ -144,9 +145,9 @@ describe('ItemTracePage', () => {
     await press(more)
 
     await expectRole('menuitem', 'Open')
-    await expectRole('menuitem', 'Link to another item')
     await expectRole('menuitem', 'Open in a new tab')
     await expectRole('menuitem', 'View its trace')
+    expectNoRole('menuitem', 'Link to another item')
   })
 
   it('opens no page when the menu of a node opens, and one page when an action of it is chosen', async () => {

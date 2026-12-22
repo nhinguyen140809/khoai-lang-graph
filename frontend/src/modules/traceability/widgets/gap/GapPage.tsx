@@ -129,10 +129,7 @@ function GapRow({
             <ItemContent>
               <span className="text-xs text-muted-foreground">
                 {gapPageMessages.it}{' '}
-                {
-                  (linkTypeWords[changed.link_type] ?? hasALinkTo(linkTitleOf(changed.link_type)))
-                    .now
-                }
+                {linkTypeWords[changed.link_type] ?? hasALinkTo(linkTitleOf(changed.link_type))}
               </span>
               <PageLink
                 href={project.item(changed.target.item_id)}

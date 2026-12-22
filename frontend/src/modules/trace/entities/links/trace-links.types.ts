@@ -36,21 +36,6 @@ export interface TraceLinkFilters {
   targetItemId?: string | undefined
 }
 
-/** The body that makes a link by hand. */
-export interface CreateTraceLinkBody {
-  source_item_id: string
-  target_item_id: string
-  link_type: string
-  /** The words of the target that the link is about, when its type may quote the target. */
-  target_quote?: string | null | undefined
-  /** The words of the source that the link is about, when its type may quote the source. */
-  source_quote?: string | null | undefined
-  note?: string | null | undefined
-}
-
-/** When a sentence of a link holds: now, at the making of the link, or after its removal. */
-export type LinkSentenceTense = 'now' | 'will' | 'noLonger'
-
 /** The pieces of one sentence of a link, so a screen can draw the titles of both items as links. */
 export interface LinkSentenceParts {
   before: string

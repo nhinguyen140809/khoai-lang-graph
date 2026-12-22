@@ -2,19 +2,12 @@ import type { TraceLink } from '@/modules/trace/entities'
 
 import { itemsWithDeleted } from '../../artifacts/artifacts.lookup'
 import { traceLinkFixtures } from '../fixtures/trace-links.fixtures'
-import { createdTraceLinks, deletedTraceLinkIds } from '../trace-links.store'
 
-// The trace links as the mock server holds them now: the fixtures and the links made since, without
-// the removed ones.
+// The trace links as the mock server holds them: the fixtures, which no request changes.
 
 /** Every current link. */
 export function allTraceLinks(): TraceLink[] {
-  const deleted = new Set(deletedTraceLinkIds.get())
-  return [...traceLinkFixtures, ...createdTraceLinks.get()].filter(({ id }) => !deleted.has(id))
-}
-
-export function findTraceLink(linkId: string): TraceLink | undefined {
-  return allTraceLinks().find(({ id }) => id === linkId)
+  return traceLinkFixtures
 }
 
 /**

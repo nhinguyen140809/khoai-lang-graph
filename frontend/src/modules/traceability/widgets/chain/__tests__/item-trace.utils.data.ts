@@ -67,7 +67,6 @@ export function chainEdgeOf(id: string, source: string, target: string): ChainEd
     id,
     source,
     target,
-    sourceArtifactId: 'artifact-1',
     linkType: 'derived_from',
     linkTitle: 'Derived from',
     attention: 'none',

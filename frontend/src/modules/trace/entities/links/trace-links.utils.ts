@@ -1,7 +1,7 @@
 import { type ArtifactItem, reviewStatus } from '@/modules/artifact/entities/@x/trace'
 
 import { linkTypeWords } from './trace-links.constants'
-import type { LinkSentenceParts, LinkSentenceTense, TraceLink } from './trace-links.types'
+import type { LinkSentenceParts, TraceLink } from './trace-links.types'
 
 /**
  * Whether a link is out of date: it was made against an older version of its target, or its target
@@ -14,23 +14,9 @@ export function isLinkOutOfDate(
   return link.target_version < target.version || target.review_status === reviewStatus.superseded
 }
 
-/** The key of a link of one item, as the pending action store of its dialog holds it. */
-export function linkKeyOf(sourceItemId: string, linkId: string): string {
-  return `${sourceItemId}@${linkId}`
-}
-
-/** The item and the link that a key of `linkKeyOf` names. */
-export function parseLinkKey(key: string): { sourceItemId: string; linkId: string } {
-  const [sourceItemId, linkId] = key.split('@')
-  if (sourceItemId === undefined || linkId === undefined) {
-    throw new Error(`A key of a link names its item and the link: ${key}`)
-  }
-  return { sourceItemId, linkId }
-}
-
 /** The words a link of a type the map does not hold reads between its two items. */
-export function hasALinkTo(linkTitle: string): { now: string; will: string } {
-  return { now: `has a "${linkTitle}" link to`, will: `have a "${linkTitle}" link to` }
+export function hasALinkTo(linkTitle: string): string {
+  return `has a "${linkTitle}" link to`
 }
 
 /**
@@ -43,15 +29,8 @@ export function linkSentenceParts(
   source: string,
   linkType: { key: string; title: string },
   target: string,
-  { tense }: { tense: LinkSentenceTense },
 ): LinkSentenceParts {
-  const words = linkTypeWords[linkType.key] ?? hasALinkTo(linkType.title)
-  const verbs: Record<LinkSentenceTense, string> = {
-    now: words.now,
-    will: `will ${words.will}`,
-    noLonger: `will no longer ${words.will}`,
-  }
-  const verb = verbs[tense]
+  const verb = linkTypeWords[linkType.key] ?? hasALinkTo(linkType.title)
   return {
     before: '',
     source,
@@ -64,16 +43,14 @@ export function linkSentenceParts(
 
 /**
  * One sentence of a link, with the titles of both items: "Layered booking flow is based on
- * Students book a session at once." The tense says when: now, at the making of the link
- * (`will`), or after its removal (`noLonger`). The words between the two titles come from the
+ * Students book a session at once." The words between the two titles come from the
  * map of the link types; a type the map does not hold says that the item has a link of that type.
  */
 export function linkSentence(
   source: string,
   linkType: { key: string; title: string },
   target: string,
-  { tense }: { tense: LinkSentenceTense },
 ): string {
-  const parts = linkSentenceParts(source, linkType, target, { tense })
+  const parts = linkSentenceParts(source, linkType, target)
   return `${parts.before}${parts.source}${parts.between}${parts.target}${parts.after}`
 }

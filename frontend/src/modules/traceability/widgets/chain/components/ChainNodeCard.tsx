@@ -6,10 +6,8 @@ import { MoreHorizontalIcon } from 'lucide-react'
 import { type MouseEvent, useState } from 'react'
 
 import { useOpenItemActions } from '@/modules/artifact/features/open-item'
-import { useEditLockReason } from '@/modules/documents/entities'
 import { useProjectId } from '@/modules/project/entities'
 import type { ChainNodeData } from '@/modules/trace/entities'
-import { useAddLinkAction } from '@/modules/trace/features/add-link'
 import { useViewTraceAction } from '@/modules/trace/features/view-trace'
 import { Button } from '@/shared/components/ui/button'
 import {
@@ -113,16 +111,14 @@ export function ChainNodeCard({ data }: NodeProps<ChainFlowNode>) {
 }
 
 /**
- * The menu of a node: the ways to open its item, and the action of linking it to another. The items
- * come in one kind per menu: the dropdown of the "..." button or the context menu of a right click.
+ * The menu of a node: the ways to open its item and to view its trace. The items come in one kind
+ * per menu: the dropdown of the "..." button or the context menu of a right click.
  */
 function NodeMenuContent({ node, kind }: { node: ChainNodeData; kind: 'dropdown' | 'context' }) {
   const ActionItem = kind === 'dropdown' ? DropdownActionItem : ContextActionItem
   const projectId = useProjectId()
   const { open, openInNewTab } = useOpenItemActions(projectId)({ id: node.id, title: node.title })
   const viewTrace = useViewTraceAction(projectId)({ id: node.id, title: node.title })
-  const lockedReason = useEditLockReason(projectId, node.artifactId)
-  const addLink = useAddLinkAction({ id: node.id, kind: node.kind }, lockedReason)
 
   return (
     <>
@@ -135,14 +131,6 @@ function NodeMenuContent({ node, kind }: { node: ChainNodeData; kind: 'dropdown'
           onSelect={run}
         />
       ))}
-      {addLink !== null && (
-        <ActionItem
-          icon={addLink.icon}
-          label={addLink.label}
-          disabledReason={addLink.disabledReason}
-          onSelect={addLink.run}
-        />
-      )}
     </>
   )
 }

@@ -35,7 +35,6 @@ export function chainGraphOf(trace: Trace, context: ChainContext): ChainGraph {
           id: link.id,
           source: link.source_item_id,
           target: link.target_item_id,
-          sourceArtifactId: source.artifact_id,
           linkType: link.link_type,
           linkTitle: context.linkTitleOf(link.link_type),
           attention: linkAttention(link, { source, target }, context.issueKinds),

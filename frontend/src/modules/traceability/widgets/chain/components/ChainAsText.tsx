@@ -46,7 +46,6 @@ export function ChainAsText({ graph }: { graph: ChainGraph }) {
               source?.title ?? '',
               { key: edge.linkType, title: edge.linkTitle },
               target?.title ?? '',
-              { tense: 'now' },
             )
             return (
               <li key={edge.id} className="py-2.5 leading-relaxed">
