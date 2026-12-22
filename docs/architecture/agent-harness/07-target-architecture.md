@@ -449,6 +449,12 @@ class AgentRole(Protocol):
 
 Các interface để đọc dữ liệu, như `EntryReader`, `UploadReader` hay `DocumentSearch`, được truyền vào constructor của role. Mỗi role chỉ nhận những interface mà việc của nó cần. `StepContext` chỉ chứa dữ liệu của bước hiện tại.
 
+**Phần đã có trong code** (`agents/requirements_engineering/step.py`). `StepResult` hiện chỉ có các trường đã có nguồn: `status`, `state_update`, `changes`, `reports` và `notes`. Trường `report` của thiết kế thành `reports`, vì một bước báo cáo hai lần khi agent hỏi người dùng trước rồi mới viết. Các trường còn lại được thêm khi phần tạo ra chúng có code: `comment_answers` và `messages_read` khi agent xử lý comment (G34), `review` khi review brief không còn nằm trong state, `outcome` khi một role chạy dạng loop (G19).
+
+`StepContext` hiện có `entries` (interface đọc `EntryReader`, đọc dữ liệu đã lưu cùng các thay đổi của bước) và `changes` (các thao tác ghi vào change set của bước). Node không ghi gì thì nhận `ReadingStep`, không có `changes`. Cả hai chỉ đọc và ghi các artifact kind mà definition cho node đó: `reads` và `writes` của role với agent node, các kind được review với checkpoint; đọc hay ghi kind khác làm bước thất bại. Cả hai còn nhận note và report của bước; [migration plan](08-migration-plan.md) mục 11, dòng 8.3, ghi việc chuyển chúng vào `StepResult`. `project_id`, `state`, `brief` và `run_config` chưa nằm trong `StepContext`: node vẫn đọc chúng từ state và từ `RunContext`, tới khi có task brief (G12).
+
+Cho tới khi executor được tách (G27), LangGraph vẫn gọi node. Vì vậy node không trả `StepResult` trực tiếp cho bên chạy run: wrapper của node (`safe_node`, `safe_reading_node`) trả `state_update` cho LangGraph và trao `StepResult` qua `RunContext.keep_result`. `RunWalker` lưu change set và gửi report của kết quả đó khi bước thành công.
+
 ### 12.1 Đối chiếu với `../execution-classes.md`
 
 [Execution classes](../execution-classes.md) có class diagram mà nhóm đã vẽ trước tài liệu này. Hai tài liệu mô tả cùng một thiết kế, và tài liệu này dùng tên class của diagram đó. Bảng dưới đây liệt kê các điểm mà diagram cần được cập nhật khi nhóm duyệt A1 đến A6.

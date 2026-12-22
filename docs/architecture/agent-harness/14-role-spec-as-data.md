@@ -41,7 +41,7 @@ Thiết kế có một thay đổi so với hiện tại. Hiện front matter `i
 
 ### 3.1 Đã là data trong `definition.v2.json`
 
-`agent_roles` (`key`, `label`, `description`, `prompt_version`), `stages`, `nodes`, `edges` (builder vẫn viết tay trong `graph.py`), `artifact_kinds`, `item_kinds`, `link_types`, `tools`, `value_lists`, `persona_aspects`, `directive_kinds`, `export_templates`, `run_parameters_schema` (`max_turns`, `max_iterations`, số persona, số nguồn), `state_schema`.
+`agent_roles` (`key`, `label`, `description`, `prompt_version`, cùng `reads` và `writes`: các artifact kind mà bước của role được đọc và ghi), `stages`, `nodes`, `edges` (builder vẫn viết tay trong `graph.py`), `artifact_kinds`, `item_kinds`, `link_types`, `tools`, `value_lists`, `persona_aspects`, `directive_kinds`, `export_templates`, `run_parameters_schema` (`max_turns`, `max_iterations`, số persona, số nguồn), `state_schema`.
 
 ### 3.2 Còn trong code
 
