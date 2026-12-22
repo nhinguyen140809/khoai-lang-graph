@@ -1,8 +1,9 @@
-"""The schema of the API, with the errors that each operation answers with.
+"""The schema of the API, with the errors that each operation responds with.
 
-FastAPI writes the answers that a route returns; the errors come from the guards that the route and
-its routers depend on, each of which declares its own (`platform.http.guard_errors`), and from the
-validation of its parameters and its body. Every error has the body of a `Problem`.
+FastAPI writes the responses that a route returns. The errors come from the guards that the route
+and its routers depend on and from the route itself, each of which declares its own
+(`platform.http.guard_errors`), and from the validation of its parameters and its body. Every error
+has the body of a `Problem`.
 """
 
 from __future__ import annotations
@@ -96,9 +97,9 @@ def _refusable_parameter(parameter: dict[str, object]) -> bool:
 
 
 def _drop_fastapi_errors(responses: dict[str, object]) -> None:
-    """Drop the answer that FastAPI writes for a refused request; `Problem` replaces it."""
-    for status, answer in list(responses.items()):
-        if any(ref in repr(answer) for ref in FASTAPI_VALIDATION_REFS):
+    """Drop the response that FastAPI writes for a refused request; `Problem` replaces it."""
+    for status, response in list(responses.items()):
+        if any(ref in repr(response) for ref in FASTAPI_VALIDATION_REFS):
             del responses[status]
 
 
@@ -124,7 +125,7 @@ def _reached_calls(dependant: Dependant) -> frozenset[object]:
 
 
 def _problem_responses(codes: Iterable[ErrorCode]) -> dict[str, object]:
-    """The answers of these errors, one for each status, named by the titles of its codes."""
+    """The responses of these errors, one for each status, named by the titles of its codes."""
     titles: dict[int, list[str]] = {}
     for code in codes:
         status = ERRORS[code].http_status
@@ -140,7 +141,7 @@ def _problem_responses(codes: Iterable[ErrorCode]) -> dict[str, object]:
 
 
 def _add_problem(components: dict[str, object], schema: dict[str, object]) -> None:
-    """Add the schema of `Problem` and drop the error shapes of FastAPI that no answer uses."""
+    """Add the schema of `Problem` and drop the error shapes of FastAPI that no response uses."""
     problem = Problem.model_json_schema(ref_template=COMPONENTS_REF)
     nested = _mapping(problem.pop("$defs", None))
     for name, definition in nested.items():

@@ -14,10 +14,11 @@ from khoailanggraph.features.projects import messages, schemas, service
 from khoailanggraph.features.projects.dependencies import OwnedProject  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
-from khoailanggraph.shared.types.errors import field_invalid, invalid_request
+from khoailanggraph.shared.types.errors import ErrorCode, field_invalid, invalid_request
 
 # The values a project list may be filtered by: the rollup statuses and "none" for no run yet.
 ROLLUP_FILTERS = ("none", *ROLLUP_ORDER)
@@ -26,6 +27,7 @@ router = APIRouter(tags=["projects"])
 
 
 @router.get("/projects")
+@raises(ErrorCode.INVALID_REQUEST)
 async def list_projects(
     user: me.CurrentUser,
     db: deps.DbSession,
@@ -108,6 +110,7 @@ async def update_project(
 
 
 @router.delete("/projects/{project_id}", status_code=204)
+@raises(ErrorCode.INVALID_STATE)
 async def delete_project(
     row: OwnedProject,
     db: deps.DbSession,

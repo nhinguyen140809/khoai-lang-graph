@@ -16,7 +16,6 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
-from khoailanggraph.api import rate_limit
 from khoailanggraph.api.container import AppContainer, container_of, keep_container
 from khoailanggraph.api.errors import (
     app_error_handler,
@@ -160,7 +159,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 await session.execute(text("SELECT 1"))
         return {"status": "ready"}
 
-    rate_limit.install(app)  # inside the session middleware: it needs the user
     app.middleware("http")(session_middleware)
     # Added last, so it runs first: every line logged while serving carries the request id.
     app.middleware("http")(request_context_middleware)

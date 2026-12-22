@@ -4,9 +4,9 @@ The guards are declared once for a group of routes, not on each route. Every sta
 checks the origin. The routes that open and close a session are open to everyone; every other route
 is open only to a signed-in user, so a new route is guarded unless it is added to the open group.
 
-A path that no route serves answers 401 without a session and 404 with one, so nobody learns from
-the answer which ids exist. Its router is mounted after the version router and outside its guards,
-so the origin check never answers for it first.
+A path that no route serves responds 401 without a session and 404 with one, so nobody learns from
+the response which ids exist. Its router is mounted after the version router and outside its guards,
+so the origin check never responds for it first.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
+from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features import me, model_catalog, threads, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
@@ -47,7 +48,7 @@ v1_router = APIRouter(
 )
 v1_router.include_router(me.auth_router)
 
-signed_in_router = APIRouter(dependencies=[me.SignedIn])
+signed_in_router = APIRouter(dependencies=[me.SignedIn, RequestOfUserLimit])
 signed_in_router.include_router(me_router)
 signed_in_router.include_router(account_router)
 signed_in_router.include_router(projects_router)
@@ -70,7 +71,7 @@ unmatched_router = APIRouter(prefix=V1_PREFIX)
     include_in_schema=False,
 )
 async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001, RUF029 - older than the rule
-    """The answer to a path that no route serves: 401 without a session, 404 with one."""
+    """The response to a path that no route serves: 401 without a session, 404 with one."""
     if user_of(request, UserRow) is None:
         raise unauthenticated()
     raise not_found(messages.PAGE_NOT_FOUND)

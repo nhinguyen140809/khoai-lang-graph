@@ -47,12 +47,14 @@ from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
+    ErrorCode,
     field_invalid,
     invalid_state,
     not_found,
@@ -244,6 +246,7 @@ class RetryBody(BaseModel):
     response_model=schemas.Run,
     dependencies=[RunRequestLimit],
 )
+@raises(ErrorCode.RUN_ALREADY_ACTIVE, ErrorCode.BUDGET_EXCEEDED, ErrorCode.INVALID_STATE)
 async def retry_run(
     run_id: UUID,
     run: OwnedRun,
@@ -304,6 +307,7 @@ async def retry_run(
 
 
 @router.post("/runs/{run_id}/cancel", status_code=202, dependencies=[OwnsRun])
+@raises(ErrorCode.INVALID_STATE)
 async def cancel_run(
     run_id: UUID,
     user: me.CurrentUser,

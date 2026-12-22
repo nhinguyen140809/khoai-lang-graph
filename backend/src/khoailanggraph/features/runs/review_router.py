@@ -28,12 +28,14 @@ from khoailanggraph.features.runs.models import (
 )
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
+    ErrorCode,
     FieldProblem,
     fields_invalid,
     invalid_state,
@@ -137,6 +139,7 @@ async def _modified_item_problems(
     response_model=schemas.Run,
     dependencies=[RunRequestLimit, OwnsRun],
 )
+@raises(ErrorCode.INVALID_STATE, ErrorCode.BUDGET_EXCEEDED)
 async def resume_run(
     run_id: UUID,
     policy: Policy,

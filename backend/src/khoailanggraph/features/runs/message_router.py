@@ -27,10 +27,12 @@ from khoailanggraph.features.runs.models import (
 )
 from khoailanggraph.features.threads import MessageRow, OwnedThread, OwnsThread, ThreadRow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -147,6 +149,7 @@ async def _send(
     response_model=schemas.SendMessageResponse,
     dependencies=[RunRequestLimit],
 )
+@raises(ErrorCode.BUDGET_EXCEEDED, ErrorCode.INVALID_STATE)
 async def send_message(
     thread: OwnedThread,
     policy: Policy,

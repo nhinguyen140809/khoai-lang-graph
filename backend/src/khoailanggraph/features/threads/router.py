@@ -12,8 +12,10 @@ from khoailanggraph.features.projects import OwnsProject
 from khoailanggraph.features.threads import schemas, service
 from khoailanggraph.features.threads.dependencies import OwnedThread  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["threads"])
 
@@ -84,6 +86,7 @@ async def update_thread(
 
 
 @router.delete("/threads/{thread_id}", status_code=204)
+@raises(ErrorCode.INVALID_STATE)
 async def delete_thread(
     row: OwnedThread,
     db: deps.DbSession,

@@ -21,7 +21,7 @@ INTERNAL_IMPORTS: set[str] = {
     "features.artifacts.editing -> agents.requirements_engineering.definition",
     "features.artifacts.editing -> features.runs.models",
     "features.artifacts.entry_store -> features.projects.models",
-    "features.artifacts.router -> agents.requirements_engineering.definition",
+    "features.artifacts.reading_router -> agents.requirements_engineering.definition",
     "features.artifacts.service -> agents.requirements_engineering.definition",
     "features.assistant.commands -> agents.shared.catalogs",
     "features.assistant.commands -> features.artifacts.models",

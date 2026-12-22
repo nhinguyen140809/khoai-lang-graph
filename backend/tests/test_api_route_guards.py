@@ -42,6 +42,8 @@ if TYPE_CHECKING:
 
 ORIGIN = {"Origin": "http://localhost:3000"}
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+# An open route that responds 401 itself: to a wrong password.
+WRONG_PASSWORD_PATHS = {f"{V1_PREFIX}/auth/login"}
 ANY_ID = "00000000-0000-0000-0000-000000000000"
 PROBLEM_SCHEMA = "#/components/schemas/Problem"
 PATH_PARAMETER = re.compile(r"\{[^}]+\}")
@@ -82,14 +84,14 @@ async def test_every_route_but_the_session_routes_needs_a_signed_in_user(app: Fa
     guarded = [(method, path) for method, path in _v1_operations(app) if path not in open_paths]
     assert guarded
     async with _client(app, ORIGIN) as client:
-        answers = {
+        statuses = {
             (method, path): (
                 await client.request(method, PATH_PARAMETER.sub(ANY_ID, path))
             ).status_code
             for method, path in guarded
         }
 
-    assert {operation: status for operation, status in answers.items() if status != 401} == {}
+    assert {operation: status for operation, status in statuses.items() if status != 401} == {}
 
 
 async def test_every_state_changing_route_refuses_a_request_without_an_origin(
@@ -100,21 +102,21 @@ async def test_every_state_changing_route_refuses_a_request_without_an_origin(
     ]
     assert changing
     async with _client(app, {}) as client:
-        answers = {
+        statuses = {
             (method, path): (
                 await client.request(method, PATH_PARAMETER.sub(ANY_ID, path))
             ).status_code
             for method, path in changing
         }
 
-    assert {operation: status for operation, status in answers.items() if status != 403} == {}
+    assert {operation: status for operation, status in statuses.items() if status != 403} == {}
 
 
 async def test_an_unknown_path_responds_by_the_session_whatever_its_origin(app: FastAPI) -> None:
     async with _client(app, {}) as client:
-        answer = await client.post(f"{V1_PREFIX}/no-such-path")
+        response = await client.post(f"{V1_PREFIX}/no-such-path")
 
-    assert answer.status_code == 401
+    assert response.status_code == 401
 
 
 # Each id of the path that names a resource of a user, and the dependencies that find it for its
@@ -183,9 +185,9 @@ def test_every_operation_of_the_version_router_has_an_id_of_its_own(app: FastAPI
     assert sorted(ids) == sorted(set(ids))
 
 
-# The answers whose body has no fixed shape: a stream of events, a file, and documents that are
+# The responses whose body has no fixed shape: a stream of events, a file, and documents that are
 # themselves schemas of the workflow.
-FREE_FORM_ANSWERS = {
+FREE_FORM_RESPONSES = {
     "runs_stream_run_events",
     "exports_download_export",
     "artifacts_get_content_schema",
@@ -193,13 +195,13 @@ FREE_FORM_ANSWERS = {
 }
 
 
-def _schema_in(answer: dict[str, object], media_type: str) -> object:
-    content = answer.get("content")
+def _schema_in(response: dict[str, object], media_type: str) -> object:
+    content = response.get("content")
     body = content.get(media_type) if isinstance(content, dict) else None
     return body.get("schema") if isinstance(body, dict) else None
 
 
-def _answers(app: FastAPI, method: str, path: str) -> dict[str, dict[str, object]]:
+def _responses(app: FastAPI, method: str, path: str) -> dict[str, dict[str, object]]:
     paths: dict[str, dict[str, dict[str, dict[str, dict[str, object]]]]] = app.openapi()["paths"]
     return paths[path][method.lower()]["responses"]
 
@@ -211,20 +213,20 @@ def test_every_response_with_a_body_states_its_schema_and_every_error_is_a_probl
     unstated, other_errors = [], []
     for method, path in _v1_operations(app):
         name = str(paths[path][method.lower()]["operationId"])
-        for status, answer in _answers(app, method, path).items():
+        for status, response in _responses(app, method, path).items():
             if status == "204":
                 continue
             if status.startswith("2"):
-                if not _schema_in(answer, "application/json") and name not in FREE_FORM_ANSWERS:
+                if not _schema_in(response, "application/json") and name not in FREE_FORM_RESPONSES:
                     unstated.append(f"{name} {status}")
-            elif _schema_in(answer, MediaType.PROBLEM_JSON) != {"$ref": PROBLEM_SCHEMA}:
+            elif _schema_in(response, MediaType.PROBLEM_JSON) != {"$ref": PROBLEM_SCHEMA}:
                 other_errors.append(f"{name} {status}")
 
     assert (unstated, other_errors) == ([], [])
 
 
 def _errors(app: FastAPI, method: str, path: str) -> set[str]:
-    return {status for status in _answers(app, method, path) if status.startswith("4")}
+    return {status for status in _responses(app, method, path) if status.startswith("4")}
 
 
 def test_the_errors_of_each_operation_follow_the_guards_of_its_routers(app: FastAPI) -> None:
@@ -234,7 +236,8 @@ def test_the_errors_of_each_operation_follow_the_guards_of_its_routers(app: Fast
         errors = _errors(app, method, path)
         signed_in = path not in open_paths
         changing = method not in SAFE_METHODS
-        if ("401" in errors) != signed_in or ("403" in errors) != changing:
+        unauthenticated = signed_in or path in WRONG_PASSWORD_PATHS
+        if ("401" in errors) != unauthenticated or ("403" in errors) != changing:
             wrong.append(f"{method} {path}: {sorted(errors)}")
 
     assert wrong == []
@@ -254,12 +257,19 @@ def test_an_operation_that_finds_a_resource_for_its_owner_lists_not_found(app: F
 
 
 def test_an_operation_lists_only_the_errors_it_can_respond_with(app: FastAPI) -> None:
-    assert _errors(app, "GET", f"{V1_PREFIX}/me") == {"401"}
-    assert _errors(app, "GET", f"{V1_PREFIX}/projects/{{project_id}}") == {"401", "404", "422"}
-    assert _errors(app, "POST", f"{V1_PREFIX}/runs/{{run_id}}/resume") == {
+    assert _errors(app, "GET", f"{V1_PREFIX}/me") == {"401", "429"}
+    assert _errors(app, "GET", f"{V1_PREFIX}/projects/{{project_id}}") == {
         "401",
-        "403",
         "404",
         "422",
         "429",
     }
+    assert _errors(app, "POST", f"{V1_PREFIX}/runs/{{run_id}}/resume") == {
+        "401",
+        "403",
+        "404",
+        "409",
+        "422",
+        "429",
+    }
+    assert _errors(app, "POST", f"{V1_PREFIX}/auth/login") == {"401", "403", "422", "429"}

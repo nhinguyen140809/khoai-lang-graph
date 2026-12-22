@@ -1,4 +1,4 @@
-"""The errors that a dependency or a route can answer with, declared where it raises them.
+"""The errors that a dependency or a route can respond with, declared where it raises them.
 
 A guard is declared once and used by many routes, so the errors of a route in the schema of the API
 are gathered from the guards it depends on: a new route lists the errors of its guards without
@@ -23,7 +23,7 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 @dataclass(frozen=True)
 class DeclaredErrors:
-    """The errors of one callable, and the methods it answers them for; None means every method."""
+    """The errors of one callable, and the methods it sends them for; None means every method."""
 
     codes: tuple[ErrorCode, ...]
     methods: frozenset[str] | None = None
@@ -34,7 +34,7 @@ _DECLARED: dict[object, DeclaredErrors] = {}
 
 
 def raises[F](*codes: ErrorCode, methods: Iterable[str] | None = None) -> Callable[[F], F]:
-    """Declare the errors that a dependency or a route answers with, for the methods given or for
+    """Declare the errors that a dependency or a route responds with, for the methods given or for
     every method."""
     declared = DeclaredErrors(codes, None if methods is None else frozenset(methods))
 

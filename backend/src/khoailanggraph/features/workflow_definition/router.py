@@ -13,12 +13,14 @@ from khoailanggraph.agents import requirements_engineering as workflow
 from khoailanggraph.agents import shared, workflows
 from khoailanggraph.features.workflow_definition import messages
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.shared.types.errors import not_found
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.errors import ErrorCode, not_found
 
 router = APIRouter(tags=["workflow"])
 
 
 @router.get("/workflow/definition")
+@raises(ErrorCode.NOT_FOUND)
 async def get_workflow_definition(
     cache: deps.PublishedFileCache,
     version: Annotated[int | None, Query()] = None,

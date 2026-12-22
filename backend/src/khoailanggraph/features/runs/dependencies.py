@@ -49,7 +49,7 @@ RunRequestLimit = Depends(count_run_request)
 
 
 def run_dispatcher(app: FastAPI) -> RunDispatcher:
-    """What starts the runs and the answers of the app."""
+    """What starts the runs and the replies of the app."""
     return state_of(app, RUN_DISPATCHER)
 
 
