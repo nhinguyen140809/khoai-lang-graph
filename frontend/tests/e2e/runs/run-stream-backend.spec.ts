@@ -4,6 +4,10 @@ import { type ApiPage, expectOk, expectPage } from '../../shared/api'
 import { test } from '../../shared/fixtures.utils'
 import { idea } from './runs-backend.data'
 
+interface ListedDirective {
+  source: string
+}
+
 interface StreamedEvent {
   id: number
   type: string
@@ -63,13 +67,19 @@ test('keeps the state of the run and of each step it took', async ({ api, client
   expect(steps.map((step) => step.sequence)).toEqual(steps.map((_, index) => index + 1))
 })
 
-test('lists only the directive that the router wrote for the first message of the run', async ({
+test('lists the directive of the first message and those of the failed validation', async ({
   api,
   client,
 }) => {
   const { run } = await api.startFinishedRun(idea)
 
-  const directives = expectPage(await client.get<ApiPage<unknown>>(`/runs/${run.id}/directives`))
+  const directives = expectPage(
+    await client.get<ApiPage<ListedDirective>>(`/runs/${run.id}/directives`),
+  )
 
-  expect(directives.items).toHaveLength(1)
+  const sources = directives.items.map((directive) => directive.source)
+  expect(sources.filter((source) => source === 'message')).toHaveLength(1)
+  expect(
+    sources.filter((source) => source !== 'message').every((source) => source === 'validation'),
+  ).toBe(true)
 })

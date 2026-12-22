@@ -48,7 +48,7 @@ class _Reading(DemoData):
 
     def __init__(self) -> None:
         super().__init__()
-        self.read: dict[str, list[str]] = {"engineer": [], "analyst": []}
+        self.read: dict[str, list[str]] = {"engineer": [], "analyst": [], "backlog": []}
         self.engineer_rules = ""
         self.routes: list[str] = []
         self.routed: list[str] = []
@@ -58,6 +58,10 @@ class _Reading(DemoData):
         self.engineer_rules = system
         self.read["engineer"].append(_block(user, "directive"))
         return dict(DemoData.EngineerOutput(system, user, call_number))
+
+    def BacklogOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
+        self.read["backlog"].append(_block(user, "directive"))
+        return dict(DemoData.BacklogOutput(system, user, call_number))
 
     def AnalystOutput(self, system: str, user: str, call_number: int) -> dict[str, Any]:  # noqa: N802 - schema name
         self.read["analyst"].append(_block(user, "directive"))
@@ -124,6 +128,45 @@ async def test_a_message_after_a_review_with_feedback_reaches_the_step_it_is_rou
     asked_again, after_the_message = reading.read["engineer"][-2:]
     assert "Name the booking window." in asked_again
     assert _ROUTED in after_the_message
+
+
+async def test_what_a_step_received_before_comes_after_what_is_new_and_as_done(
+    client: AsyncClient, reading: _Reading
+) -> None:
+    """A step that ran again read the feedback of an earlier review as if it were new."""
+    thread_id = await open_thread(client)
+    run = (await send_task(client, thread_id, ["checkpoint_spec"]))["run"]
+    first = await pending_interrupt(client, run["id"])
+    await resume_run(client, run["id"], first, option="not_ok", feedback="Name the booking window.")
+    second = await pending_interrupt(client, run["id"])
+    await client.post(f"{API}/threads/{thread_id}/messages", json={"content": "Also work offline."})
+
+    await resume_run(client, run["id"], second, option="ok")
+
+    after_the_message = reading.read["engineer"][-1]
+    done = after_the_message.index("Asked before in this run and already done")
+    assert after_the_message.index(_ROUTED) < done < after_the_message.index("Name the booking")
+    directives = (await client.get(f"{API}/runs/{run['id']}/directives")).json()["items"]
+    steps = (await client.get(f"{API}/runs/{run['id']}/steps", params={"limit": 200})).json()
+    node_of = {step["id"]: step["node"] for step in steps["items"]}
+    feedback = next(entry for entry in directives if entry["source"] == "review_feedback")
+    assert node_of[feedback["consumed_by_step_id"]] == "requirement_engineer"
+
+
+async def test_what_a_failed_validation_found_reaches_both_steps_that_write_again(
+    client: AsyncClient, reading: _Reading
+) -> None:
+    """The issues reached the steps through the validation report in the state, which a later run
+    read again as if they were new."""
+    run = (await send_task(client, await open_thread(client), []))["run"]
+
+    assert run["status"] == "succeeded", run
+    found = "No user story inherits measurable acceptance criteria"
+    assert found in reading.read["engineer"][-1]
+    assert found in reading.read["backlog"][-1]
+    directives = (await client.get(f"{API}/runs/{run['id']}/directives")).json()["items"]
+    told = sorted(entry["target_node"] for entry in directives if entry["source"] == "validation")
+    assert told == ["backlog_manager", "requirement_engineer"]
 
 
 async def test_feedback_about_a_missing_item_comes_with_the_rule_for_it(
