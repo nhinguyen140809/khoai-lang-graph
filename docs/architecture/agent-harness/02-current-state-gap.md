@@ -120,7 +120,7 @@ Context là toàn bộ nội dung được gửi cho model trong một lần g�
 | Cache với Anthropic | Không gửi `cache_control` | `llm/factory.py:98`, issue #126 | Không có cache với model Anthropic |
 | Chọn dữ liệu | Đưa hết trước: analyst nhận mọi message của mọi transcript và toàn bộ analysis; engineer nhận toàn bộ analysis và specification | `nodes.py:2164-2190`, `2610-2640` | Số token tăng tuyến tính theo kích thước project; không có ngân sách token |
 | Cắt có giới hạn | Interviewer và persona agent nhận 8 message cuối (`runs.message_history.max_interview_messages = 8`); router nhận 8 message gần nhất, mỗi dòng 300 ký tự | `nodes.py:3295`, `1529`, `1970`; `executor.py:96-97` | Cắt cứng, không tóm tắt phần bị bỏ |
-| Chỉ thị của bước | `_directive_for` lấy feedback review mới nhất, chỉ xem rework directive khi không có feedback | `nodes.py:675`, issue #136 | Thứ tự ưu tiên chỉ thị sai và nằm rải trong node |
+| Chỉ thị của bước | `_directive_for` lấy feedback review mới nhất, chỉ xem rework directive khi không có feedback. **Đã sửa** (PR 4.1): task brief đưa chỉ thị cho đúng node, mới trước, chỉ thị đã nhận ở phần riêng; cột bằng chứng mô tả code trước khi sửa | `nodes.py:675`, issue #136 | Thứ tự ưu tiên chỉ thị sai và nằm rải trong node |
 | Độ mới của dữ liệu | Danh sách persona đọc từ state đã lưu khi tiếp tục sau review. **Đã sửa** (PR 4.2): state không giữ danh sách item, bước đọc item của project khi chạy; cột bằng chứng mô tả code trước khi sửa | `executor.py` `_resumed_state`, issue #139 | Context dựa trên bản sao cũ trong state |
 | Ghi lại context | Không lưu messages đã gửi | `RunStepRow` không có cột input | Không trả lời được "model đã thấy gì" |
 
