@@ -20,14 +20,17 @@ from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import field_invalid, invalid_state, not_found
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.platform.file_store import FileStore
 
 
-def export_view(row: ExportRow) -> schemas.Export:
-    """An export as the client reads it; a ready one carries the address of its file."""
+def export_view(row: ExportRow, file_url: Callable[[UUID], str]) -> schemas.Export:
+    """An export as the client reads it; a ready one carries the address of its file, which
+    `file_url` gives for the id of the export."""
     return schemas.Export(
         id=str(row.id),
         project_id=str(row.project_id),
@@ -36,7 +39,7 @@ def export_view(row: ExportRow) -> schemas.Export:
         status=row.status,
         file_name=row.file_name,
         size_bytes=row.size_bytes,
-        download_url=f"/api/v1/exports/{row.id}/file" if row.status == ExportStatus.READY else None,
+        download_url=file_url(row.id) if row.status == ExportStatus.READY else None,
         requested_by=str(row.requested_by),
         included_artifacts=[
             schemas.ArtifactRef.model_validate(ref)
@@ -174,7 +177,12 @@ async def create_export(
 
 
 async def list_exports(
-    session: AsyncSession, project_id: UUID, *, cursor: int, limit: int
+    session: AsyncSession,
+    project_id: UUID,
+    *,
+    cursor: int,
+    limit: int,
+    file_url: Callable[[UUID], str],
 ) -> tuple[list[schemas.Export], int | None]:
     """The exports of a project, newest first."""
     statement = (
@@ -183,7 +191,7 @@ async def list_exports(
         .order_by(ExportRow.created_at.desc(), ExportRow.id)
     )
     rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
-    return [export_view(row) for row in rows], next_cursor
+    return [export_view(row, file_url) for row in rows], next_cursor
 
 
 async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID) -> ExportRow:

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Depends, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
@@ -19,6 +19,7 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
@@ -378,6 +379,7 @@ async def restore_artifact(
 async def create_item(
     artifact_id: UUID,
     body: schemas.CreateItemBody,
+    request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
@@ -398,7 +400,7 @@ async def create_item(
             by=by,
         )
     )
-    response.headers["Location"] = f"/api/v1/items/{row.id}"
+    response.headers["Location"] = path_to(request, get_item, item_id=row.id)
     return await service.get_item(db, row.id)
 
 
@@ -481,6 +483,7 @@ async def restore_item(
 async def create_trace_link(
     project_id: UUID,
     body: schemas.CreateLinkBody,
+    request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
@@ -505,7 +508,7 @@ async def create_trace_link(
             target_quote=body.target_quote,
         )
     )
-    response.headers["Location"] = f"/api/v1/trace-links/{link.id}"
+    response.headers["Location"] = path_to(request, delete_trace_link, link_id=link.id)
     return service.link_view(link)
 
 

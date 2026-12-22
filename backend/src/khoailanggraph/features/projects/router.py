@@ -16,6 +16,7 @@ from khoailanggraph.features.threads import schemas as thread_schemas
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.platform.http import deps, idempotency
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.shared.types.errors import field_invalid, invalid_request
 
 # The values a project list may be filtered by: the rollup statuses and "none" for no run yet.
@@ -84,7 +85,7 @@ async def create_project(
         UUID(str(user.id)),
         201,
         view.model_dump(mode="json"),
-        {"Location": f"/api/v1/projects/{row.id}"},
+        {"Location": path_to(request, get_project, project_id=row.id)},
     )
 
 
@@ -149,6 +150,7 @@ async def list_threads(
 @router.post("/projects/{project_id}/threads", status_code=201)
 async def create_thread(
     project_id: UUID,
+    request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
@@ -161,7 +163,7 @@ async def create_thread(
         owner_id=UUID(str(user.id)),
         created_by=UUID(str(user.id)),
     )
-    response.headers["Location"] = f"/api/v1/threads/{row.id}"
+    response.headers["Location"] = path_to(request, get_thread, thread_id=row.id)
     return await thread_service.thread_view(db, row)
 
 

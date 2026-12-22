@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Form, Query, UploadFile
+from fastapi import APIRouter, Depends, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -17,6 +17,7 @@ from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.projects.service import get_project_row
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.shared.types.errors import not_found
 
 router = APIRouter()
@@ -25,6 +26,7 @@ router = APIRouter()
 @router.post("/projects/{project_id}/documents", status_code=201)
 async def upload_document(
     project_id: UUID,
+    request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
     uploads: Uploads,
@@ -44,7 +46,7 @@ async def upload_document(
     return JSONResponse(
         status_code=201,
         content=detail.model_dump(mode="json"),
-        headers={"Location": f"/api/v1/documents/{detail.id}"},
+        headers={"Location": path_to(request, get_document, document_id=detail.id)},
     )
 
 
