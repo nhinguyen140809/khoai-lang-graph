@@ -1,4 +1,4 @@
-"""The routes of the messages of a thread: a message starts the run that answers it."""
+"""The routes of the messages of a thread: a message starts the run that replies to it."""
 
 from __future__ import annotations
 
@@ -15,8 +15,8 @@ from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annota
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.schemas import RunDefaults
-from khoailanggraph.features.runs import answering, schemas, service
 from khoailanggraph.features.runs import config as run_config
+from khoailanggraph.features.runs import replying, schemas, service
 from khoailanggraph.features.runs.dependencies import (
     Policy,
     RunRequestLimit,
@@ -67,7 +67,7 @@ class MessageBody(BaseModel):
 
 
 async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> dict[str, Any]:
-    """The answer for a message that waits in the run of its thread that is unfinished."""
+    """The response for a message that waits in the run of its thread that is unfinished."""
     message.delivery = MessageDelivery.PENDING
     await db.flush()
     return {
@@ -76,18 +76,19 @@ async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> d
     }
 
 
-async def _start_answer_or_wait(
+async def _start_reply_or_wait(
     db: AsyncSession, user: me.UserRow, thread: ThreadRow, message: MessageRow
 ) -> RunRow | dict[str, Any]:
-    """The run of the assistant that answers the message, or the response of a message that waits.
+    """The run of the assistant that replies to the message, or the response of a message that
+    waits.
 
-    The assistant answers one message of a thread at a time. A message that comes while it answers
-    another waits for that run, and the job of that run answers it when it ends. This request
-    has the turn of the thread since it numbered the message, and a run of the assistant ends in its
-    own turn: it ends after the wait is committed, and sees the message.
+    The assistant replies to one message of a thread at a time. A message that comes while it
+    replies to another waits for that run, and the job of that run replies to it when it ends. This
+    request holds the lock of the thread since it numbered the message, and a run of the assistant
+    ends under its own lock: it ends after the wait is committed, and sees the message.
     """
     try:
-        return await assistant_recorder.start_answer(db, user, thread, message)
+        return await assistant_recorder.start_reply(db, user, thread, message)
     except service.RunConflictError as conflict:
         message.run_id = conflict.existing.id
         return await _wait_for_run(db, message, conflict.existing)
@@ -100,30 +101,30 @@ async def _send(
     thread: ThreadRow,
     body: MessageBody,
 ) -> dict[str, Any]:
-    """Store a message of the user and hand it to what answers it.
+    """Store a message of the user and hand it to what replies to it.
 
     The assistant decides first whether the message belongs to the workflow or to the application.
-    A message about the application is answered and stored, with no run; every other message starts
-    a run, or waits as pending in the run that is unfinished, exactly as before.
+    A message about the application is replied to and stored, with no run; every other message
+    starts a run, or waits as pending in the run that is unfinished, exactly as before.
     """
     choices = run_config.RunChoices(run_config=body.run_config, models=body.models)
     await policy.check_message(body.content, choices)
     user, user_id = policy.user, UUID(str(policy.user.id))
     # The thread may name any id; only the project of the caller is read, and a thread of another
-    # user answers as missing.
+    # user responds as missing.
     await projects_service.own_project_row(db, thread.project_id, user)
 
-    # The message is stored and the assistant answers it as a job of the server: the request ends
-    # here, and the run that answers is the run that the response names.
+    # The message is stored and the assistant replies to it as a job of the server: the request
+    # ends here, and the run that replies is the run that the response names.
     message = await service.append_message(
         db, thread=thread, content=body.content, delivery=MessageDelivery.DELIVERED
     )
-    run = await _start_answer_or_wait(db, user, thread, message)
+    run = await _start_reply_or_wait(db, user, thread, message)
     if isinstance(run, dict):
         return run
-    await dispatcher.commit_and_answer(
+    await dispatcher.commit_and_reply(
         db,
-        answering.Answer(
+        replying.ReplyJob(
             user_id=user_id,
             message_id=message.id,
             run_id=run.id,
@@ -154,9 +155,9 @@ async def send_message(
     request: Request,
     body: MessageBody,
 ) -> Any:  # noqa: ANN401 - older than the rule
-    """201 {message, run}: the run of the assistant that answers the message while it works, which
-    the stream follows. A message about the work then starts a run, or waits as `pending` in the
-    run that is unfinished, as the job of the assistant decides."""
+    """201 {message, run}: the run of the assistant that replies to the message while it works,
+    which the stream follows. A message about the work then starts a run, or waits as `pending`
+    in the run that is unfinished, as the job of the assistant decides."""
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed

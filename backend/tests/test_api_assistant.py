@@ -18,7 +18,7 @@ from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.api.container import container_of
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant import DecisionKind
-from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )
@@ -207,7 +207,7 @@ async def test_an_answer_that_never_gets_words_has_those_of_the_app_and_starts_n
         response = await send_message(client, thread_id, "Write the code of the login screen")
 
     assert response.json()["run"]["workflow_name"] == "assistance"
-    assert await _answer_text(client, thread_id) == FALLBACK_ANSWERS[kind]["en"]
+    assert await _answer_text(client, thread_id) == FALLBACK_REPLIES[kind]["en"]
 
 
 async def test_the_prompt_lists_the_commands_of_the_catalog(
@@ -313,9 +313,9 @@ async def test_a_read_comes_back_before_the_answer(
     assert response.json()["run"]["step_count"] == 1
 
     messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
-    answer_message = messages[-1]
-    assert answer_message["agent_role"] == "assistant"
-    assert [ref["key"] for ref in answer_message["item_refs"]] == ["REQ-003"], (
+    reply_to_message = messages[-1]
+    assert reply_to_message["agent_role"] == "assistant"
+    assert [ref["key"] for ref in reply_to_message["item_refs"]] == ["REQ-003"], (
         "the answer names the item it was read from"
     )
     assert messages[0]["item_refs"] == [], "the question names nothing"

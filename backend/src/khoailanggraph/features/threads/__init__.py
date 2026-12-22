@@ -6,7 +6,7 @@ from khoailanggraph.features.threads.history import history_line, latest_message
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.router import router
 from khoailanggraph.features.threads.schemas import ThreadSummary
-from khoailanggraph.features.threads.sequence import thread_turn
+from khoailanggraph.features.threads.sequence import lock_thread
 
 __all__ = [
     "MessageRow",
@@ -16,7 +16,7 @@ __all__ = [
     "ThreadSummary",
     "history_line",
     "latest_messages",
+    "lock_thread",
     "router",
     "take_back_from_step",
-    "thread_turn",
 ]

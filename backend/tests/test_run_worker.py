@@ -18,14 +18,13 @@ from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.statuses import RunStatus, StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
-from khoailanggraph.features.assistant.models import AssistantTurnRow
+from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.projects.models import ProjectKeyCounterRow
-from khoailanggraph.features.runs import RUN_JOB
-from khoailanggraph.features.runs import turn as run_turn
+from khoailanggraph.features.runs import RUN_JOB, locking
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.usage import spent_beside
-from khoailanggraph.features.threads import thread_turn
+from khoailanggraph.features.threads import lock_thread
 from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
@@ -35,8 +34,8 @@ from support import fake_data
 from support.api_runs import open_thread, pending_interrupt, resume_run
 from support.api_runs import send_task as send
 from support.app import job_handlers_of, open_app
-from support.assistant_turns import do_assistant_turns
 from support.fake_llm import DemoCalls
+from support.replies import do_replies
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -93,7 +92,7 @@ async def _send(
 ) -> dict[str, Any]:
     """Send a message about the work, have the assistant hand it on, and return the run of it."""
     await send(client, thread_id, reviews)
-    assert await do_assistant_turns(app) == 1
+    assert await do_replies(app) == 1
     runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     return dict(next(run for run in runs if run["workflow_name"] != "assistance"))
 
@@ -425,14 +424,14 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
 
 @contextmanager
 def _cancelled_before_the_turn(app: FastAPI, run_id: str) -> Iterator[None]:
-    """A cancel ends just before the next transaction gets the turn of the thread."""
+    """A cancel ends just before the next transaction gets the lock of the thread."""
 
     def cancelling(thread_id: UUID) -> Select[UUID]:
         with make_sync_session_factory(container_of(app).sync_engine()).begin() as session:
             session.get_one(RunRow, UUID(run_id)).status = RunStatus.CANCELLED
-        return thread_turn(thread_id)
+        return lock_thread(thread_id)
 
-    with patch.object(run_turn, "thread_turn", cancelling):
+    with patch.object(locking, "lock_thread", cancelling):
         yield
 
 
@@ -469,7 +468,7 @@ async def test_the_budget_of_a_walk_counts_the_turns_of_the_assistant(
     client: AsyncClient, app: FastAPI, session: Session
 ) -> None:
     run = await _send(client, app, await open_thread(client), [])
-    turn = session.scalars(select(AssistantTurnRow)).one()
+    turn = session.scalars(select(ReplyCostRow)).one()
     turn.usage_json = json.dumps({"cost_usd": 1.5}).encode("utf-8")
     session.commit()
 

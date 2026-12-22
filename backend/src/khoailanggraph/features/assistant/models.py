@@ -19,7 +19,7 @@ from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 
 
-class AssistantTurnRow(Base):
+class ReplyCostRow(Base):
     """One message the assistant looked at: its kind, the model, and what the call cost."""
 
     __tablename__ = "assistant_turns"

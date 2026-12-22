@@ -21,11 +21,11 @@ from khoailanggraph.features.runs.dependencies import (
     RunRequestLimit,
     run_dispatcher,
 )
+from khoailanggraph.features.runs.locking import lock_owned_run
 from khoailanggraph.features.runs.models import (
     HumanDecisionRow,
     InterruptRow,
 )
-from khoailanggraph.features.runs.turn import take_turn
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -153,7 +153,7 @@ async def resume_run(
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    run = await take_turn(db, run_id)
+    run = await lock_owned_run(db, run_id)
     if run.status != RunStatus.INTERRUPTED:
         raise invalid_state(messages.RUN_NOT_IN_REVIEW)
     try:

@@ -1,10 +1,10 @@
-"""The run of the assistance workflow that an answered message has.
+"""The run of the assistance workflow that a message replied to has.
 
-The assistant answers as a job of the server. Its run starts `running` with one step of the agent
+The assistant replies as a job of the server. Its run starts `running` with one step of the agent
 `assistant`, and ends `succeeded` with a note of kind `tool` for each read it made, the usage and
-the cost of the answer, the events that a stream of the run would have sent, and the answer as a
+the cost of the reply, the events that a stream of the run would have sent, and the reply as a
 message of the run. A client reads it as it reads any run: the agent, its acts, the uses of its
-tools and its answer.
+tools and its reply.
 """
 
 from __future__ import annotations
@@ -20,7 +20,7 @@ from khoailanggraph.features.assistant import service
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.features.threads import take_back_from_step, thread_turn
+from khoailanggraph.features.threads import lock_thread, take_back_from_step
 from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import add_usage, usage_of, zero_usage
@@ -67,10 +67,10 @@ def _run_config(language: str) -> dict[str, Any]:
     }
 
 
-async def start_answer(
+async def start_reply(
     session: AsyncSession, user: UserRow, thread: ThreadRow, message: MessageRow
 ) -> RunRow:
-    """Write the run of the assistance workflow that answers a message, while it works.
+    """Write the run of the assistance workflow that replies to a message, while it works.
 
     The run is `running` with its one step; `message` is the message of the user, which becomes a
     message of the run. `RunConflictError` says that the thread has an unfinished run of the
@@ -148,7 +148,7 @@ def _add_event(
 
 
 async def begin_again(session: AsyncSession, run: RunRow, reason: str) -> None:
-    """Answer in a new step: the process that answered stopped in the last one. What that step cost
+    """Reply in a new step: the process that replied stopped in the last one. What that step cost
     stays in the run, and the messages that it took in wait for the new one."""
     lost = await _step_of(session, run)
     if lost is not None:
@@ -208,7 +208,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
 
 async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) -> list[MessageRow]:
     """The messages that came into the run while it works, taken in by its step now: they were
-    `pending`, and are `delivered` in the step. `first` is the message that the run answers."""
+    `pending`, and are `delivered` in the step. `first` is the message that the run replies to."""
     step = await _step_of(session, run)
     arrived = list(
         (
@@ -231,13 +231,13 @@ async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) ->
     return arrived
 
 
-async def finish_answer(
+async def finish_reply(
     session: AsyncSession, thread: ThreadRow, run: RunRow, outcome: AssistantOutcome
 ) -> MessageRow:
-    """End the run of an answer: its usage and cost, and the answer as a message of the run, with
+    """End the run of a reply: its usage and cost, and the reply as a message of the run, with
     the commands that the client runs once. The notes of its calls were written as they were
     made."""
-    await session.execute(thread_turn(thread.id))
+    await session.execute(lock_thread(thread.id))
     step = await _step_of(session, run)
     now = utcnow()
     await record_usage(session, run, outcome.model_id, outcome.usage)
@@ -258,19 +258,19 @@ async def finish_answer(
     return reply
 
 
-async def discard_answer(session: AsyncSession, run: RunRow) -> None:
+async def discard_reply(session: AsyncSession, run: RunRow) -> None:
     """Remove the run made for a message that turned out to belong to the work of the project: it
-    has no answer to show."""
-    await session.execute(thread_turn(run.thread_id))
+    has no reply to show."""
+    await session.execute(lock_thread(run.thread_id))
     await session.execute(delete(RunEventRow).where(RunEventRow.run_id == run.id))
     await session.execute(delete(RunStepRow).where(RunStepRow.run_id == run.id))
     await session.delete(run)
     await session.flush()
 
 
-async def fail_answer(session: AsyncSession, run: RunRow, reason: str) -> None:
-    """End the run of an answer that could not be written."""
-    await session.execute(thread_turn(run.thread_id))
+async def fail_reply(session: AsyncSession, run: RunRow, reason: str) -> None:
+    """End the run of a reply that could not be written."""
+    await session.execute(lock_thread(run.thread_id))
     step = await _step_of(session, run)
     if step is not None:
         step.status = StepStatus.FAILED

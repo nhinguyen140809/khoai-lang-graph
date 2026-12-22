@@ -34,6 +34,7 @@ from khoailanggraph.features.runs.dependencies import (
     RunRequestLimit,
     run_dispatcher,
 )
+from khoailanggraph.features.runs.locking import lock_owned_run
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
     InterruptRow,
@@ -41,7 +42,6 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.features.runs.turn import take_turn
 from khoailanggraph.features.threads import OwnsThread
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import ThreadRow
@@ -311,8 +311,8 @@ async def cancel_run(
 ) -> schemas.Run:
     """Stop an unfinished run: the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
-    already written stay. A finished run answers 409. Takes the turn of the thread first."""
-    row = await take_turn(db, run_id)
+    already written stay. A finished run responds 409. Takes the lock of the thread first."""
+    row = await lock_owned_run(db, run_id)
     thread = await db.get_one(ThreadRow, row.thread_id)
     if row.status in FINISHED_RUN_STATUSES:
         msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)

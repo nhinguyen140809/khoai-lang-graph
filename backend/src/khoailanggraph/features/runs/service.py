@@ -17,7 +17,7 @@ from khoailanggraph.agents.requirements_engineering import definition as workflo
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
 from khoailanggraph.features.runs import messages
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message, thread_turn
+from khoailanggraph.features.threads.sequence import add_message, lock_thread
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
@@ -361,7 +361,7 @@ def create_run_sync(session: Session, thread_id: UUID, build: Callable[[int], Ru
             if existing is not None:
                 raise RunConflictError(existing)
 
-    session.execute(thread_turn(thread_id))
+    session.execute(lock_thread(thread_id))
     last_number = select(func.max(RunRow.number)).where(RunRow.thread_id == thread_id)
     return insert_numbered(
         session, last_number, build, what="run", on_refused=refuse_second_unfinished

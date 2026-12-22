@@ -103,6 +103,22 @@ Base rules: `snake_case` for functions, variables and modules; `PascalCase` for 
 | Test file | `test_<subject>.py`; a case table `<subject>_cases.py` | `test_links.py`, `links_cases.py` |
 | Test function | `test_` and a sentence of the behavior | `test_a_step_that_fails_leaves_no_item` |
 
+### One word per meaning
+
+A word names one concept in the code, and a concept has one word, in names, parameters, comments and docstrings alike:
+
+| Meaning | Word | Examples |
+|---|---|---|
+| The assistant writes a message back to a message of the user | reply | `reply_to_message`, `ReplyJob`, `ReplyCostRow`, `features/runs/replying.py` |
+| The user, a persona or a model responds to a question: a review, an interview, a search | answer | the `answers` of a resume, `DecisionAnswer`, `PersonaAnswerOutput` |
+| A transaction holds the row of a thread, so that the writes of a thread happen one at a time | lock | `lock_thread`, `lock_run`, `lock_owned_run` |
+| What the server sends back to an HTTP request | response | `problem_response`, "a missing run responds 404" |
+| One utterance of the interviewer or of a persona in an interview | turn | `interview_turn`, `max_turns` |
+
+- A name that is part of a contract keeps its old word until a change of its own migrates it: the table `assistant_turns`, the job kind `assistant_turn`, the settings `worker_max_assistant_turns` and `llm_answer_max_attempts` (their environment variables are their names), the error code `assistant_failed`, and the field `answer` of the output of the assistant model.
+- A vague word names no concept: `part`, `parts`, `info`, `data`, `manager`, `helper`, `util`, `misc`, `stuff`, `thing`, `share`. Name what the value is, with the term of the field: `AppState` and `RunJobDependencies`, not `AppParts` and `WalkParts`.
+- A name stays in its bounded context. A feature names its concepts with its own words; its names, parameters and types do not name the concepts of another feature or the caller that uses them, and a function takes the values of its own context, not an object of another feature to read one field of it.
+
 ## Python conventions
 
 - **Type hints everywhere:** public functions are fully typed.

@@ -48,8 +48,8 @@ class AppContainer(ProcessContainer):
     executor = providers.Singleton(
         runs.run_executor, ProcessContainer.settings.provided.runs.run_execution
     )
-    # The answers being written; the event loop keeps no task alive by itself.
-    answers: providers.Singleton[set[asyncio.Task[None]]] = providers.Singleton(set)
+    # The replies being written; the event loop keeps no task alive by itself.
+    reply_tasks: providers.Singleton[set[asyncio.Task[None]]] = providers.Singleton(set)
     run_dispatcher = providers.Singleton(
         runs.run_dispatcher,
         run_job_dependencies=ProcessContainer.run_job_dependencies,
@@ -57,7 +57,7 @@ class AppContainer(ProcessContainer):
         engine=ProcessContainer.sync_engine,
         open_session=session_factory,
         executor=executor,
-        answers=answers,
+        reply_tasks=reply_tasks,
     )
 
 

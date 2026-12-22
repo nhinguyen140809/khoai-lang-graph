@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.features.assistant.fallback_answers import ASK_FOR_WORDS
+from khoailanggraph.features.assistant.fallback_replies import ASK_FOR_WORDS
 from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
 from khoailanggraph.llm.usage import add_usage, zero_usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL

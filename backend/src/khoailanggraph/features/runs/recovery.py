@@ -14,7 +14,7 @@ from khoailanggraph.domain.statuses import (
 from khoailanggraph.features.runs import restore
 from khoailanggraph.features.runs.events import append_event
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.features.threads import take_back_from_step, thread_turn
+from khoailanggraph.features.threads import lock_thread, take_back_from_step
 from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -49,7 +49,7 @@ def recover_runs(engine: Engine) -> list[UUID]:
 
 def fail_stopped_run(session: Session, run: RunRow, message: str) -> None:
     """End a run whose process stopped, and undo the step that was lost."""
-    session.execute(thread_turn(run.thread_id))
+    session.execute(lock_thread(run.thread_id))
     run.status = RunStatus.FAILED
     run.error_code = ErrorCode.SERVER_RESTARTED
     run.error_message = message

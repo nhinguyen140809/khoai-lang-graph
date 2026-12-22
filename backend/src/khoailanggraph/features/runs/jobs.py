@@ -12,9 +12,9 @@ from sqlalchemy import select
 from khoailanggraph.domain.statuses import InterruptStatus, RunStatus
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.job_kinds import RUN_JOB
+from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow, RunRow
 from khoailanggraph.features.runs.recovery import fail_stopped_run
-from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import enqueue
 
@@ -112,7 +112,7 @@ def _run_to_walk(session: Session, claim: Claim) -> RunRow | None:
     """The run of the job, or None when the job is over: the run ended or waits for the user, or the
     user has answered a review since, which made a job of its own."""
     run_id, interrupt_id = _ids_of(claim)
-    run = run_in_turn(session, run_id)
+    run = lock_run(session, run_id)
     if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
         return None
     last_answered = session.scalar(
