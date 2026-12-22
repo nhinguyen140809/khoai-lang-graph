@@ -13,6 +13,7 @@ from uuid import uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.api_helpers import seeded_run
 from support.app import open_app
@@ -25,7 +26,6 @@ if TYPE_CHECKING:
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-exports.db"
 EXPORTS_DIR = Path(gettempdir()) / "khoailang-white-box-exports-files"
-API = "/api/v1"
 
 
 @pytest.fixture
@@ -49,7 +49,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -57,10 +57,10 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 async def _download(client: AsyncClient, project_id: str, template: str, fmt: str) -> str:
     created = await client.post(
-        f"{API}/projects/{project_id}/exports", json={"template": template, "format": fmt}
+        f"/projects/{project_id}/exports", json={"template": template, "format": fmt}
     )
     assert created.status_code == 201, created.text
-    file = await client.get(created.json()["download_url"])
+    file = await client.get(client.base_url.join(created.json()["download_url"]))
     assert file.status_code == 200
     return file.text
 
@@ -69,16 +69,16 @@ async def test_a_requested_export_is_ready_with_the_exact_versions_it_holds(
     client: AsyncClient,
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
-    artifacts = (await client.get(f"{API}/projects/{project_id}/artifacts")).json()["items"]
+    artifacts = (await client.get(f"/projects/{project_id}/artifacts")).json()["items"]
 
     response = await client.post(
-        f"{API}/projects/{project_id}/exports",
+        f"/projects/{project_id}/exports",
         json={"template": "requirement_specification", "format": "markdown"},
     )
 
     body = response.json()
     assert response.status_code == 201
-    assert response.headers["location"] == f"{API}/exports/{body['id']}"
+    assert response.headers["location"] == f"{V1_PREFIX}/exports/{body['id']}"
     assert set(body) == {
         "id",
         "project_id",
@@ -94,7 +94,7 @@ async def test_a_requested_export_is_ready_with_the_exact_versions_it_holds(
     }
     assert body["status"] == "ready"
     assert body["file_name"] == "requirement_specification.md"
-    assert body["download_url"] == f"{API}/exports/{body['id']}/file"
+    assert body["download_url"] == f"{V1_PREFIX}/exports/{body['id']}/file"
     spec = next(a for a in artifacts if a["kind"] == "requirement_specification")
     assert body["included_artifacts"] == [
         {
@@ -105,19 +105,19 @@ async def test_a_requested_export_is_ready_with_the_exact_versions_it_holds(
         }
     ]
     assert body["size_bytes"] > 0
-    assert (await client.get(f"{API}/exports/{body['id']}")).json() == body
+    assert (await client.get(f"/exports/{body['id']}")).json() == body
 
 
 async def test_the_file_of_an_export_is_a_download(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
     created = (
         await client.post(
-            f"{API}/projects/{project_id}/exports",
+            f"/projects/{project_id}/exports",
             json={"template": "product_backlog", "format": "csv"},
         )
     ).json()
 
-    file = await client.get(created["download_url"])
+    file = await client.get(client.base_url.join(created["download_url"]))
 
     assert file.headers["content-type"].startswith("text/csv")
     assert 'filename="product_backlog.csv"' in file.headers["content-disposition"]
@@ -212,7 +212,7 @@ async def test_a_request_the_workflow_does_not_allow_is_refused(
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.post(f"{API}/projects/{project_id}/exports", json=body)
+    response = await client.post(f"/projects/{project_id}/exports", json=body)
 
     assert response.status_code == 422
     assert response.json()["errors"][0]["field"] == field
@@ -220,10 +220,10 @@ async def test_a_request_the_workflow_does_not_allow_is_refused(
 
 async def test_a_project_without_the_documents_has_nothing_to_export(client: AsyncClient) -> None:
     await seeded_run(client)
-    empty = (await client.post(f"{API}/projects", json={"name": "Idea"})).json()["id"]
+    empty = (await client.post("/projects", json={"name": "Idea"})).json()["id"]
 
     response = await client.post(
-        f"{API}/projects/{empty}/exports", json={"template": "full_project", "format": "json"}
+        f"/projects/{empty}/exports", json={"template": "full_project", "format": "json"}
     )
 
     assert response.status_code == 409
@@ -239,12 +239,12 @@ async def test_the_exports_of_a_project_come_newest_first(client: AsyncClient) -
         ("product_backlog", "csv"),
     ):
         created = await client.post(
-            f"{API}/projects/{project_id}/exports", json={"template": template, "format": fmt}
+            f"/projects/{project_id}/exports", json={"template": template, "format": fmt}
         )
         ids.append(created.json()["id"])
 
-    listing = (await client.get(f"{API}/projects/{project_id}/exports")).json()
-    paged = (await client.get(f"{API}/projects/{project_id}/exports", params={"limit": 2})).json()
+    listing = (await client.get(f"/projects/{project_id}/exports")).json()
+    paged = (await client.get(f"/projects/{project_id}/exports", params={"limit": 2})).json()
 
     assert [entry["id"] for entry in listing["items"]] == ids[::-1]
     assert listing["next_cursor"] is None
@@ -252,7 +252,7 @@ async def test_the_exports_of_a_project_come_newest_first(client: AsyncClient) -
     assert paged["next_cursor"] == encode_cursor(2)
     rest = (
         await client.get(
-            f"{API}/projects/{project_id}/exports",
+            f"/projects/{project_id}/exports",
             params={"limit": 2, "cursor": paged["next_cursor"]},
         )
     ).json()
@@ -265,16 +265,16 @@ async def test_an_export_that_does_not_exist_or_whose_project_is_gone_answers_40
     project_id, _thread_id = await seeded_run(client)
     created = (
         await client.post(
-            f"{API}/projects/{project_id}/exports",
+            f"/projects/{project_id}/exports",
             json={"template": "product_backlog", "format": "json"},
         )
     ).json()
 
-    assert (await client.get(f"{API}/exports/{uuid4()}")).status_code == 404
-    assert (await client.get(f"{API}/exports/{uuid4()}/file")).status_code == 404
-    assert (await client.get(f"{API}/projects/{uuid4()}/exports")).status_code == 404
-    await client.delete(f"{API}/projects/{project_id}")
-    assert (await client.get(f"{API}/exports/{created['id']}")).status_code == 404
+    assert (await client.get(f"/exports/{uuid4()}")).status_code == 404
+    assert (await client.get(f"/exports/{uuid4()}/file")).status_code == 404
+    assert (await client.get(f"/projects/{uuid4()}/exports")).status_code == 404
+    await client.delete(f"/projects/{project_id}")
+    assert (await client.get(f"/exports/{created['id']}")).status_code == 404
 
 
 async def test_the_document_leaves_out_what_an_earlier_pass_replaced(

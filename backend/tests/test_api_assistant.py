@@ -29,7 +29,7 @@ from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
-from support.api_runs import API, app, client
+from support.api_runs import app, client
 from support.scripted_assistant import (
     ASKED,
     HOLD,
@@ -52,22 +52,22 @@ if TYPE_CHECKING:
 
 @pytest.fixture
 async def project_and_thread(client: AsyncClient) -> tuple[str, str]:
-    await client.post(f"{API}/auth/register", json=REGISTER)
-    await client.post(f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    project = await client.post(f"{API}/projects", json={"name": "Mentors"})
-    thread = await client.post(f"{API}/projects/{project.json()['id']}/threads")
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    project = await client.post("/projects", json={"name": "Mentors"})
+    thread = await client.post(f"/projects/{project.json()['id']}/threads")
     return str(project.json()["id"]), str(thread.json()["id"])
 
 
 async def _answer_text(client: AsyncClient, thread_id: str) -> str:
     """The words of the last message of the thread: the answer, as it is stored with the run."""
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     return str(messages[-1]["content"])
 
 
 async def _commands_of_answer(client: AsyncClient, thread_id: str) -> list[dict[str, Any]]:
     """The commands that the answer in the thread asks the client to run."""
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     return list(messages[-1]["commands"])
 
 
@@ -88,30 +88,28 @@ async def test_a_message_about_the_application_is_answered_without_a_run(
     assert await _commands_of_answer(client, thread_id) == []
     assert body["message"]["delivery"] == "delivered"
 
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     assert [run["workflow_name"] for run in runs] == ["assistance"], (
         "the answer is a run of the assistance workflow, and the only one"
     )
     main = (
-        await client.get(f"{API}/threads/{thread_id}/runs?workflow=requirements_engineering")
+        await client.get(f"/threads/{thread_id}/runs?workflow=requirements_engineering")
     ).json()["items"]
     assert main == [], "it is not a run of the main workflow"
-    answered = (await client.get(f"{API}/threads/{thread_id}/runs?workflow=assistance")).json()[
-        "items"
-    ]
+    answered = (await client.get(f"/threads/{thread_id}/runs?workflow=assistance")).json()["items"]
     assert [run["id"] for run in answered] == [runs[0]["id"]]
-    thread = (await client.get(f"{API}/threads/{thread_id}")).json()
+    thread = (await client.get(f"/threads/{thread_id}")).json()
     assert thread["active_run_id"] is None, "an answer is over before anyone could follow it"
     assert thread["latest_run_status"] is None, "and it is not the latest run of the thread"
 
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     assert [(entry["author"], entry["agent_role"]) for entry in messages] == [
         ("user", None),
         ("agent", "assistant"),
     ], "the answer is stored with the conversation and survives a reload"
     assert {entry["run_id"] for entry in messages} == {body["run"]["id"]}, "both belong to its run"
 
-    project = (await client.get(f"{API}/projects/{project_id}")).json()
+    project = (await client.get(f"/projects/{project_id}")).json()
     assert project["initial_message_id"] is None, "an answered question is not the project's idea"
 
 
@@ -180,7 +178,7 @@ async def test_a_request_the_app_does_not_serve_is_answered_and_opens_nothing(
     )
     assert await _commands_of_answer(client, thread_id) == [], "a refusal opens nothing"
     main = (
-        await client.get(f"{API}/threads/{thread_id}/runs?workflow=requirements_engineering")
+        await client.get(f"/threads/{thread_id}/runs?workflow=requirements_engineering")
     ).json()["items"]
     assert main == [], "and it starts no run of the main workflow"
 
@@ -235,7 +233,7 @@ async def test_a_repeated_request_answers_once(
 
     assert first.status_code == second.status_code == 201
     assert first.json() == second.json()
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     assert len(messages) == 2, "the replay stores no second answer"
 
 
@@ -281,7 +279,7 @@ async def test_reads_that_do_not_depend_on_each_other_cost_one_call_of_the_model
     assert '<tool_result tool="read_item">' in SEEN[-1]
     assert '<tool_result tool="run_settings">' in SEEN[-1]
     run_id = response.json()["run"]["id"]
-    steps = (await client.get(f"{API}/runs/{run_id}/steps")).json()["items"]
+    steps = (await client.get(f"/runs/{run_id}/steps")).json()["items"]
     assert [note["tool"] for note in steps[0]["notes"]] == ["read_item", "run_settings"]
 
 
@@ -305,7 +303,7 @@ async def test_a_read_comes_back_before_the_answer(
     assert spec_id is not None
 
     run_id = response.json()["run"]["id"]
-    steps = (await client.get(f"{API}/runs/{run_id}/steps")).json()["items"]
+    steps = (await client.get(f"/runs/{run_id}/steps")).json()["items"]
     assert [(step["node"], step["agent_role"], step["stage"]) for step in steps] == [
         ("assistant", "assistant", "lookup")
     ]
@@ -314,7 +312,7 @@ async def test_a_read_comes_back_before_the_answer(
     ], "each read is a note of kind tool, named by a tool of the assistance definition"
     assert response.json()["run"]["step_count"] == 1
 
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     answer_message = messages[-1]
     assert answer_message["agent_role"] == "assistant"
     assert [ref["key"] for ref in answer_message["item_refs"]] == ["REQ-003"], (
@@ -331,7 +329,7 @@ async def test_the_message_is_counted_where_the_budget_reads(
     with assistant_answers(kind="general", text="The limit is 80 steps."):
         await send_message(client, thread_id, "How many steps may a run take?")
 
-    usage = (await client.get(f"{API}/me/usage?group_by=agent_role")).json()
+    usage = (await client.get("/me/usage?group_by=agent_role")).json()
     assert usage["total"]["input_tokens"] > 0
     assert [group["key"] for group in usage["groups"]] == ["assistant"]
 
@@ -366,15 +364,15 @@ async def _seed_item(app: FastAPI, project_id: str) -> str:
 
 
 async def test_the_definition_of_each_workflow_is_served_by_its_name(client: AsyncClient) -> None:
-    await client.post(f"{API}/auth/register", json=REGISTER)
-    await client.post(f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
 
-    assistance = await client.get(f"{API}/workflow/definition?name=assistance")
+    assistance = await client.get("/workflow/definition?name=assistance")
     current = assistance_definition.WORKFLOW_VERSION
-    pinned = await client.get(f"{API}/workflow/definition?name=assistance&version={current}")
-    default = await client.get(f"{API}/workflow/definition")
-    unknown = await client.get(f"{API}/workflow/definition?name=nothing")
-    missing = await client.get(f"{API}/workflow/definition?name=assistance&version=9")
+    pinned = await client.get(f"/workflow/definition?name=assistance&version={current}")
+    default = await client.get("/workflow/definition")
+    unknown = await client.get("/workflow/definition?name=nothing")
+    missing = await client.get("/workflow/definition?name=assistance&version=9")
 
     assert assistance.json()["name"] == "assistance"
     assert pinned.json() == assistance.json()
@@ -444,7 +442,7 @@ async def test_a_message_that_loses_the_race_to_start_a_run_waits_for_the_winner
     body = response.json()
     assert body["run"]["id"] == winner, "the message waits in the run that won"
     assert body["message"]["delivery"] == "pending"
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     assert [run["id"] for run in runs] == [winner], "no second unfinished run was written"
 
 
@@ -489,12 +487,12 @@ async def test_two_messages_sent_together_start_one_run_and_one_waits_for_it(
         )
 
     assert first.status_code == second.status_code == 201
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     unfinished = [run for run in runs if run["status"] in {"queued", "running", "interrupted"}]
     assert len(unfinished) <= 1, "a thread never holds two unfinished runs of a workflow"
     numbers = [run["number"] for run in runs]
     assert len(numbers) == len(set(numbers)), "and no two runs share a number"
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     sequences = [message["sequence"] for message in messages]
     assert sequences == list(range(1, len(sequences) + 1)), "the messages are numbered in order"
 
@@ -523,13 +521,13 @@ async def test_the_request_ends_while_the_assistant_works_and_the_run_follows_it
             assert body["run"]["workflow_name"] == "assistance"
             assert body["run"]["status"] == "running", "the request did not wait for the answer"
             assert body["message"]["run_id"] == body["run"]["id"]
-            messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+            messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
             assert [entry["author"] for entry in messages] == ["user"], "no answer yet"
 
             OPEN.set()
 
             async def is_answered() -> bool:
-                run = (await client.get(f"{API}/runs/{body['run']['id']}")).json()
+                run = (await client.get(f"/runs/{body['run']['id']}")).json()
                 return bool(run["status"] == "succeeded")
 
             await _wait_until(is_answered)
@@ -557,16 +555,16 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
             OPEN.set()
 
             async def has_two_answers() -> bool:
-                entries = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+                entries = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
                 return [entry["author"] for entry in entries].count("agent") == 2
 
             await _wait_until(has_two_answers)
     finally:
         OPEN.set()
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     assert sorted(run["number"] for run in runs) == [1, 2], "each question has its own run"
     assert {run["status"] for run in runs} == {"succeeded"}
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     assert [entry["author"] for entry in messages] == ["user", "user", "agent", "agent"]
     assert messages[1]["delivery"] == "delivered", "answered once its turn came"
 
@@ -586,18 +584,17 @@ async def test_a_call_shows_in_the_run_before_the_answer_is_there(
         sent = (await send_message(client, thread_id, "What does REQ-003 say?")).json()
 
         async def has_the_note() -> bool:
-            steps = (await client.get(f"{API}/runs/{sent['run']['id']}/steps")).json()["items"]
+            steps = (await client.get(f"/runs/{sent['run']['id']}/steps")).json()["items"]
             return bool(steps and [note["tool"] for note in steps[0]["notes"]] == ["read_item"])
 
         await _wait_until(has_the_note)
-        run = (await client.get(f"{API}/runs/{sent['run']['id']}")).json()
+        run = (await client.get(f"/runs/{sent['run']['id']}")).json()
         assert run["status"] == "running", "the note is there while the run still works"
         OPEN.set()
 
         async def is_answered() -> bool:
             return bool(
-                (await client.get(f"{API}/runs/{sent['run']['id']}")).json()["status"]
-                == "succeeded"
+                (await client.get(f"/runs/{sent['run']['id']}")).json()["status"] == "succeeded"
             )
 
         await _wait_until(is_answered)
@@ -620,8 +617,7 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
 
         async def is_answered() -> bool:
             return bool(
-                (await client.get(f"{API}/runs/{first['run']['id']}")).json()["status"]
-                == "succeeded"
+                (await client.get(f"/runs/{first['run']['id']}")).json()["status"] == "succeeded"
             )
 
         await _wait_until(is_answered)
@@ -629,7 +625,7 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
     assert any("<new_message>\nAnd what about the limits?" in seen for seen in SEEN), (
         "the model read the message in a later step"
     )
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     sent = next(entry for entry in messages if entry["content"] == "And what about the limits?")
     assert (sent["run_id"], sent["delivery"]) == (first["run"]["id"], "delivered")
     assert [entry["author"] for entry in messages].count("agent") == 1, "one reply for both"
@@ -650,10 +646,10 @@ async def test_many_questions_sent_together_are_each_answered_and_numbered_in_or
         )
 
     assert [response.status_code for response in responses] == [201] * asked
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     numbers = sorted(run["number"] for run in runs)
     assert numbers == list(range(1, len(numbers) + 1)), "the runs are numbered in order, no gaps"
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     assert [message["sequence"] for message in messages] == list(range(1, len(messages) + 1))
     users = [message for message in messages if message["author"] == "user"]
     agents = [message for message in messages if message["author"] == "agent"]
@@ -708,12 +704,12 @@ async def test_the_settings_that_the_assistant_reads_are_those_of_the_next_run(
     """A default of the user counts, and what was chosen with the message comes before it."""
     _project_id, thread_id = project_and_thread
     defaults = {"max_steps": 33, "max_cost_usd": 5.0, "review_checkpoints": ["checkpoint_spec"]}
-    saved = await client.patch(f"{API}/me/settings", json={"default_run_config": defaults})
+    saved = await client.patch("/me/settings", json={"default_run_config": defaults})
     assert saved.status_code == 200
     with assistant_answers(kind="general", text="A run stops at 3 dollars."):
         STEPS.append({"tool_calls": [{"tool": "run_settings", "key": None}]})
         response = await client.post(
-            f"{API}/threads/{thread_id}/messages",
+            f"/threads/{thread_id}/messages",
             json={"content": "What are the limits?", "run_config": {"max_cost_usd": 3.0}},
         )
 

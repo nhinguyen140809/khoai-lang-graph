@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
 
+from khoailanggraph.api.versions import V1_PREFIX
 from support.api_helpers import REGISTER, TASK
 from support.app import open_app
 from support.settings import make_settings
@@ -18,7 +19,6 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 DATABASE_FILE = "app.db"
-API = "/api/v1"
 
 
 @pytest.fixture
@@ -35,7 +35,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -43,10 +43,10 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 async def open_thread(client: AsyncClient) -> str:
     """Register, sign in and open a thread in a new project; returns the id of the thread."""
-    await client.post(f"{API}/auth/register", json=REGISTER)
-    await client.post(f"{API}/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    project = await client.post(f"{API}/projects", json={"name": "Mentors"})
-    thread = await client.post(f"{API}/projects/{project.json()['id']}/threads")
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    project = await client.post("/projects", json={"name": "Mentors"})
+    thread = await client.post(f"/projects/{project.json()['id']}/threads")
     return str(thread.json()["id"])
 
 
@@ -57,14 +57,14 @@ async def send_task(
     body: dict[str, Any] = {"content": TASK, **extra}
     if reviews is not None:
         body["run_config"] = {"review_checkpoints": reviews}
-    response = await client.post(f"{API}/threads/{thread_id}/messages", json=body)
+    response = await client.post(f"/threads/{thread_id}/messages", json=body)
     assert response.status_code == 201, response.text
     return dict(response.json())
 
 
 async def pending_interrupt(client: AsyncClient, run_id: str) -> dict[str, Any]:
     """The one review that the run waits on."""
-    response = await client.get(f"{API}/runs/{run_id}/interrupts", params={"status": "pending"})
+    response = await client.get(f"/runs/{run_id}/interrupts", params={"status": "pending"})
     items = response.json()["items"]
     assert len(items) == 1, items
     return dict(items[0])
@@ -75,5 +75,5 @@ async def resume_run(
 ) -> Response:
     """Answer the review of the run with `body`."""
     return await client.post(
-        f"{API}/runs/{run_id}/resume", json={"interrupt_id": interrupt["id"], **body}
+        f"/runs/{run_id}/resume", json={"interrupt_id": interrupt["id"], **body}
     )

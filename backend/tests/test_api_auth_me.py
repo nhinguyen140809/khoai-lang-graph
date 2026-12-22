@@ -22,6 +22,7 @@ if TYPE_CHECKING:
 
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.versions import V1_PREFIX
 from support.app import open_app
 from support.settings import make_settings
 
@@ -47,7 +48,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -70,7 +71,7 @@ SETTINGS_BODY = {
 
 
 async def test_register_answers_201_with_the_user(client: AsyncClient) -> None:
-    response = await client.post("/api/v1/auth/register", json=REGISTER)
+    response = await client.post("/auth/register", json=REGISTER)
 
     assert response.status_code == 201
     body = response.json()
@@ -85,8 +86,8 @@ async def test_register_answers_201_with_the_user(client: AsyncClient) -> None:
 async def test_register_twice_answers_422_field_problem(
     client: AsyncClient,
 ) -> None:
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    response = await client.post("/api/v1/auth/register", json=REGISTER)
+    await client.post("/auth/register", json=REGISTER)
+    response = await client.post("/auth/register", json=REGISTER)
 
     assert response.status_code == 422
     body = response.json()
@@ -97,20 +98,20 @@ async def test_register_twice_answers_422_field_problem(
 async def test_every_protected_endpoint_without_a_session(
     client: AsyncClient,
 ) -> None:
-    response = await client.get("/api/v1/me")
+    response = await client.get("/me")
 
     assert response.status_code == 401
     body = response.json()
     assert body["code"] == "unauthenticated"
     assert response.headers["content-type"].startswith("application/problem+json")
 
-    response = await client.get("/api/v1/anything-unknown")
+    response = await client.get("/anything-unknown")
     assert response.status_code == 401
     assert response.json()["code"] == "unauthenticated"
 
 
 async def test_validate_qas_problem_details_on_bad_body(client: AsyncClient) -> None:
-    response = await client.post("/api/v1/auth/register", json={"email": "not-an-email"})
+    response = await client.post("/auth/register", json={"email": "not-an-email"})
 
     assert response.status_code == 422
     body = response.json()
@@ -119,30 +120,30 @@ async def test_validate_qas_problem_details_on_bad_body(client: AsyncClient) -> 
 
 
 async def test_login_logout_cycle(client: AsyncClient) -> None:
-    await client.post("/api/v1/auth/register", json=REGISTER)
+    await client.post("/auth/register", json=REGISTER)
 
     response = await client.post(
-        "/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"}
+        "/auth/login", json={"email": REGISTER["email"], "password": "secret"}
     )
     assert response.status_code == 204
     cookie = response.cookies.get("khoailanggraph_session")
     assert cookie
 
-    me_response = await client.get("/api/v1/me")
+    me_response = await client.get("/me")
     assert me_response.status_code == 200
     assert me_response.json()["email"] == REGISTER["email"]
 
-    response = await client.post("/api/v1/auth/logout")
+    response = await client.post("/auth/logout")
     assert response.status_code == 204
 
-    me_response = await client.get("/api/v1/me")
+    me_response = await client.get("/me")
     assert me_response.status_code == 401
 
 
 async def test_login_wrong_password_401(client: AsyncClient) -> None:
-    await client.post("/api/v1/auth/register", json=REGISTER)
+    await client.post("/auth/register", json=REGISTER)
     response = await client.post(
-        "/api/v1/auth/login", json={"email": REGISTER["email"], "password": "wrong"}
+        "/auth/login", json={"email": REGISTER["email"], "password": "wrong"}
     )
     assert response.status_code == 401
     assert response.json()["code"] == "unauthenticated"
@@ -150,10 +151,10 @@ async def test_login_wrong_password_401(client: AsyncClient) -> None:
 
 
 async def test_settings_get_patch(client: AsyncClient) -> None:
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
 
-    default_settings = await client.get("/api/v1/me/settings")
+    default_settings = await client.get("/me/settings")
     assert default_settings.status_code == 200
     body = default_settings.json()
     assert body["theme"] == "system"
@@ -171,20 +172,20 @@ async def test_settings_get_patch(client: AsyncClient) -> None:
         "updated_at",
     } == set(body)
 
-    replaced = await client.patch("/api/v1/me/settings", json=SETTINGS_BODY)
+    replaced = await client.patch("/me/settings", json=SETTINGS_BODY)
     assert replaced.status_code == 200
     assert replaced.json()["default_output_language"] == "vi"
     assert replaced.json()["default_run_config"]["max_steps"] == 100
 
-    changed = await client.patch("/api/v1/me/settings", json={"preferred_view": "developer"})
+    changed = await client.patch("/me/settings", json={"preferred_view": "developer"})
     assert changed.json()["preferred_view"] == "developer"
 
-    again = (await client.get("/api/v1/me/settings")).json()
+    again = (await client.get("/me/settings")).json()
     assert again == changed.json()
     assert again["default_output_language"] == "vi", "a field left out keeps its value"
     assert again["default_run_config"]["max_steps"] == 100
 
-    empty = await client.patch("/api/v1/me/settings", json={})
+    empty = await client.patch("/me/settings", json={})
     assert empty.status_code == 200
     assert empty.json() == again
 
@@ -207,13 +208,13 @@ async def test_settings_get_patch(client: AsyncClient) -> None:
 async def test_settings_patch_refuses_a_wrong_value_and_changes_nothing(
     client: AsyncClient, body: dict[str, object], field: str
 ) -> None:
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    before = (await client.get("/api/v1/me/settings")).json()
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    before = (await client.get("/me/settings")).json()
 
-    response = await client.patch("/api/v1/me/settings", json={"ui_language": "vi", **body})
+    response = await client.patch("/me/settings", json={"ui_language": "vi", **body})
 
     assert response.status_code == 422
     assert response.json()["code"] == "validation_failed"
     assert [problem["field"] for problem in response.json()["errors"]] == [field]
-    assert (await client.get("/api/v1/me/settings")).json() == before
+    assert (await client.get("/me/settings")).json() == before

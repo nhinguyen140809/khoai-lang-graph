@@ -56,13 +56,12 @@ def check_origin(
     request: Request,
     origin: Annotated[str | None, Header()] = None,
 ) -> None:
-    """Reject cross-origin state changes (the CSRF rule of docs/API.md).
+    """Reject a state change from another origin (CSRF).
 
-    The `Origin` must equal the application origin: the backend's own request
-    host, or one of the configured `csrf_allowed_origins` (dev proxies /api
-    from the Next.js server, so the application origin is the frontend's).
-    §3: every request with a method other than GET or HEAD must carry the
-    header — a missing Origin is a 403, not a pass.
+    The `Origin` must equal the origin of the application: the host of the request itself, or one
+    of the configured `csrf_allowed_origins`, for a proxy that serves the API under its own origin.
+    A request with a method other than GET or HEAD must carry the header: a missing `Origin` is a
+    403, not a pass.
     """
     if request.method in {"GET", "HEAD", "OPTIONS"}:
         return
@@ -77,6 +76,10 @@ def check_origin(
     }
     if origin_host not in allowed_hosts:
         raise forbidden(messages.ORIGIN_CHECK_FAILED)
+
+
+# The mark of a router whose state-changing routes check the origin: `dependencies=[OriginCheck]`.
+OriginCheck = Depends(check_origin)
 
 
 def app_settings(request: Request) -> Settings:

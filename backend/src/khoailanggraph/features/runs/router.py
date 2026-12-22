@@ -6,7 +6,7 @@ import asyncio
 import json as jsonlib
 from typing import TYPE_CHECKING, Annotated, Any, Literal, cast
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Query, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
@@ -173,7 +173,6 @@ async def send_message(
     db: deps.DbSession,
     request: Request,
     body: MessageBody,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
     """201 {message, run}: the run of the assistant that answers the message while it works, which
     the stream follows. A message about the work then starts a run, or waits as `pending` in the
@@ -204,7 +203,6 @@ async def create_run_shim(
     db: deps.DbSession,
     request: Request,
     body: CreateRunShim,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> dict[str, str]:
     """Compat shim: {input} -> {run_id}, the wire the chat reads today."""
     thread = await thread_service.get_thread_row(db, thread_id, UUID(str(policy.user.id)))
@@ -481,7 +479,6 @@ async def resume_run(
     db: deps.DbSession,
     request: Request,
     body: ResumeBody,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Answer the pending interrupt; the run continues along the edge of the option (§5).
 
@@ -551,7 +548,6 @@ async def retry_run(
     db: deps.DbSession,
     request: Request,
     body: RetryBody,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a new run that starts from a step of this run (§5). The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
@@ -611,7 +607,6 @@ async def cancel_run(
     run_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Run:
     """Stop an unfinished run (§5): the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items

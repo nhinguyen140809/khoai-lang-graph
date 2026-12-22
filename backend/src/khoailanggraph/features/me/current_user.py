@@ -22,3 +22,7 @@ async def require_user(request: Request) -> UserRow:  # noqa: RUF029 - FastAPI r
 
 
 CurrentUser = Annotated["UserRow", Depends(require_user)]
+
+# The mark of a router or a route open only to a signed-in user: `dependencies=[SignedIn]`. A route
+# that reads the user takes `CurrentUser`; the request finds the user once for both.
+SignedIn = Depends(require_user)

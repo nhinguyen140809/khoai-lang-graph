@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import get_settings
 from support.app import open_app
@@ -65,7 +66,19 @@ def app() -> FastAPI:
 
 @pytest.fixture
 async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
-    """An httpx client bound to the app, running the lifespan."""
+    """An httpx client bound to the app, running the lifespan; a path is one of the API."""
+    transport = ASGITransport(app=app)
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=transport, base_url=f"http://test{V1_PREFIX}") as http,
+    ):
+        yield http
+
+
+@pytest.fixture
+async def site_client(app: FastAPI) -> AsyncIterator[AsyncClient]:
+    """An httpx client bound to the app, running the lifespan; a path is one of the site, outside
+    the API."""
     transport = ASGITransport(app=app)
     async with (
         app.router.lifespan_context(app),
@@ -91,7 +104,7 @@ async def file_client(file_app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=file_app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http

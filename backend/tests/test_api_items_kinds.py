@@ -13,6 +13,7 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.features.runs.models import DirectiveRow
 from khoailanggraph.platform.http.pages import encode_cursor
@@ -49,7 +50,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -57,19 +58,19 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 
 async def seeded_run(client: AsyncClient) -> tuple[str, str]:
     """Sign in, create the project, run the workflow once."""
-    await client.post("/api/v1/auth/register", json=REGISTER)
-    await client.post("/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"})
-    project = await client.post("/api/v1/projects", json=PROJECT_BODY)
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    project = await client.post("/projects", json=PROJECT_BODY)
     project_id = project.json()["id"]
-    thread = await client.post(f"/api/v1/projects/{project_id}/threads")
-    await client.post(f"/api/v1/threads/{thread.json()['id']}/messages", json={"content": TASK})
+    thread = await client.post(f"/projects/{project_id}/threads")
+    await client.post(f"/threads/{thread.json()['id']}/messages", json={"content": TASK})
     return project_id, thread.json()["id"]
 
 
 async def test_items_carry_artifact_id(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/items", params={"q": "PER-001"})
+    response = await client.get(f"/projects/{project_id}/items", params={"q": "PER-001"})
 
     item = response.json()["items"][0]
     assert response.status_code == 200
@@ -81,7 +82,7 @@ async def test_a_persona_is_written_with_the_current_schema_of_its_kind(
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/items", params={"q": "PER-001"})
+    response = await client.get(f"/projects/{project_id}/items", params={"q": "PER-001"})
 
     persona = next(item for item in response.json()["items"] if item["kind"] == "persona")
     assert persona["schema_version"] == 3
@@ -92,7 +93,7 @@ async def test_a_persona_is_written_with_the_current_schema_of_its_kind(
 async def test_list_project_artifacts_tree(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    response = await client.get(f"/projects/{project_id}/artifacts")
 
     body = response.json()
     assert response.status_code == 200
@@ -127,7 +128,7 @@ async def test_list_project_artifacts_tree(client: AsyncClient) -> None:
 async def test_list_project_links_gives_the_ids_of_both_ends(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/trace-links")
+    response = await client.get(f"/projects/{project_id}/trace-links")
 
     body = response.json()
     assert response.status_code == 200
@@ -153,7 +154,7 @@ async def test_list_project_links_gives_the_ids_of_both_ends(client: AsyncClient
 async def test_traceability_matrix_follows_the_definition(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/traceability/matrix")
+    response = await client.get(f"/projects/{project_id}/traceability/matrix")
 
     body = response.json()
     assert response.status_code == 200
@@ -180,7 +181,7 @@ async def test_traceability_matrix_follows_the_definition(client: AsyncClient) -
 async def test_traceability_coverage_lists_the_gaps(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/traceability/coverage")
+    response = await client.get(f"/projects/{project_id}/traceability/coverage")
 
     body = response.json()
     assert response.status_code == 200
@@ -199,10 +200,10 @@ async def test_traceability_coverage_lists_the_gaps(client: AsyncClient) -> None
 
 async def test_item_revisions_desc(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    items = await client.get(f"/api/v1/projects/{project_id}/items", params={"q": "REQ-00"})
+    items = await client.get(f"/projects/{project_id}/items", params={"q": "REQ-00"})
     item_id = items.json()["items"][0]["id"]
 
-    response = await client.get(f"/api/v1/items/{item_id}/revisions")
+    response = await client.get(f"/items/{item_id}/revisions")
 
     body = response.json()
     assert response.status_code == 200
@@ -216,10 +217,10 @@ async def test_item_revisions_desc(client: AsyncClient) -> None:
 
 async def test_item_trace_gives_items_and_links(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    items = await client.get(f"/api/v1/projects/{project_id}/items", params={"q": "US-0"})
+    items = await client.get(f"/projects/{project_id}/items", params={"q": "US-0"})
     item_id = items.json()["items"][0]["id"]
 
-    response = await client.get(f"/api/v1/items/{item_id}/trace")
+    response = await client.get(f"/items/{item_id}/trace")
 
     body = response.json()
     assert response.status_code == 200
@@ -239,16 +240,14 @@ async def test_item_trace_gives_items_and_links(client: AsyncClient) -> None:
 
 async def test_item_trace_keeps_its_direction(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    items = await client.get(f"/api/v1/projects/{project_id}/items", params={"q": "US-0"})
+    items = await client.get(f"/projects/{project_id}/items", params={"q": "US-0"})
     item_id = items.json()["items"][0]["id"]
 
     backward = (
-        await client.get(f"/api/v1/items/{item_id}/trace", params={"direction": "backward"})
+        await client.get(f"/items/{item_id}/trace", params={"direction": "backward"})
     ).json()
-    forward = (
-        await client.get(f"/api/v1/items/{item_id}/trace", params={"direction": "forward"})
-    ).json()
-    invalid = await client.get(f"/api/v1/items/{item_id}/trace", params={"direction": "up"})
+    forward = (await client.get(f"/items/{item_id}/trace", params={"direction": "forward"})).json()
+    invalid = await client.get(f"/items/{item_id}/trace", params={"direction": "up"})
 
     assert {entry["kind"] for entry in backward["items"]} > {"backlog_item", "spec_requirement"}
     assert {entry["kind"] for entry in forward["items"]} == {"backlog_item"}, (
@@ -259,27 +258,25 @@ async def test_item_trace_keeps_its_direction(client: AsyncClient) -> None:
 
 async def test_artifact_trace_covers_all_its_items(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    artifacts = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    artifacts = await client.get(f"/projects/{project_id}/artifacts")
     backlog_id = next(a["id"] for a in artifacts.json()["items"] if a["kind"] == "product_backlog")
-    stories = await client.get(f"/api/v1/artifacts/{backlog_id}/items")
+    stories = await client.get(f"/artifacts/{backlog_id}/items")
 
-    response = await client.get(
-        f"/api/v1/artifacts/{backlog_id}/trace", params={"direction": "backward"}
-    )
+    response = await client.get(f"/artifacts/{backlog_id}/trace", params={"direction": "backward"})
 
     body = response.json()
     assert response.status_code == 200
     found = {entry["id"] for entry in body["items"]}
     assert {entry["id"] for entry in stories.json()["items"]} <= found
     assert {entry["kind"] for entry in body["items"]} >= {"raw_requirement", "interview_message"}
-    missing = await client.get(f"/api/v1/artifacts/{uuid4()}/trace")
+    missing = await client.get(f"/artifacts/{uuid4()}/trace")
     assert missing.status_code == 404
 
 
 async def test_search_finds_spec_requirements(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/projects/{project_id}/items", params={"q": "REQ-001"})
+    response = await client.get(f"/projects/{project_id}/items", params={"q": "REQ-001"})
 
     body = response.json()
     assert response.status_code == 200
@@ -294,7 +291,7 @@ async def test_search_text_match_not_only_key(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
     response = await client.get(
-        f"/api/v1/projects/{project_id}/items", params={"q": "Simple, fast interface"}
+        f"/projects/{project_id}/items", params={"q": "Simple, fast interface"}
     )
     body = response.json()["items"]
     # "Simple, fast interface" là priority của persona PER-001
@@ -303,14 +300,14 @@ async def test_search_text_match_not_only_key(client: AsyncClient) -> None:
 
 async def test_get_item_by_id(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    listing = await client.get(f"/api/v1/projects/{project_id}/items")
+    listing = await client.get(f"/projects/{project_id}/items")
     item_id = UUID(listing.json()["items"][0]["id"])
 
-    response = await client.get(f"/api/v1/items/{item_id}")
+    response = await client.get(f"/items/{item_id}")
     assert response.status_code == 200
     assert response.json()["id"] == str(item_id)
 
-    missing = await client.get(f"/api/v1/items/{uuid4()}")
+    missing = await client.get(f"/items/{uuid4()}")
     assert missing.status_code == 404
     assert missing.json()["detail"] == "The item does not exist."
 
@@ -318,7 +315,7 @@ async def test_get_item_by_id(client: AsyncClient) -> None:
 async def test_artifact_kinds_full_contract(client: AsyncClient) -> None:
     await seeded_run(client)
 
-    response = await client.get("/api/v1/artifact-kinds")
+    response = await client.get("/artifact-kinds")
 
     body = response.json()
     assert response.status_code == 200
@@ -355,12 +352,12 @@ async def test_workflow_definition_immutable_when_version_given(
 ) -> None:
     await seeded_run(client)
 
-    response = await client.get("/api/v1/workflow/definition")
+    response = await client.get("/workflow/definition")
     assert response.status_code == 200
     assert response.json()["name"] == "requirements_engineering"
     assert "Cache-Control" not in response.headers
 
-    pinned = await client.get("/api/v1/workflow/definition", params={"version": 1})
+    pinned = await client.get("/workflow/definition", params={"version": 1})
     assert pinned.status_code == 200
     assert pinned.headers["Cache-Control"] == "public, max-age=31536000, immutable"
 
@@ -371,7 +368,7 @@ async def test_the_local_environment_asks_again_for_a_workflow_definition(
     await seeded_run(client)
     monkeypatch.setattr(container_of(app).settings().app, "app_env", "local")
 
-    pinned = await client.get("/api/v1/workflow/definition", params={"version": 1})
+    pinned = await client.get("/workflow/definition", params={"version": 1})
 
     assert pinned.status_code == 200
     assert pinned.headers["Cache-Control"] == "no-cache"
@@ -380,7 +377,7 @@ async def test_the_local_environment_asks_again_for_a_workflow_definition(
 async def test_models_catalog_serves_allowlist(client: AsyncClient) -> None:
     await seeded_run(client)
 
-    response = await client.get("/api/v1/models")
+    response = await client.get("/models")
     body = response.json()
     assert response.status_code == 200
     assert body["next_cursor"] is None
@@ -409,13 +406,13 @@ async def test_models_catalog_serves_allowlist(client: AsyncClient) -> None:
 async def test_patch_item_and_version_conflict(app: FastAPI, client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
     await open_review(app, project_id)
-    listing = await client.get(f"/api/v1/projects/{project_id}/items")
+    listing = await client.get(f"/projects/{project_id}/items")
     first = listing.json()["items"][0]
     item_id = first["id"]
     version = first["version"]
 
     updated = await client.patch(
-        f"/api/v1/items/{item_id}",
+        f"/items/{item_id}",
         headers={"If-Match": str(version)},
         json={"review_status": "approved"},
     )
@@ -423,7 +420,7 @@ async def test_patch_item_and_version_conflict(app: FastAPI, client: AsyncClient
     assert updated.json()["version"] == version + 1
 
     stale = await client.patch(
-        f"/api/v1/items/{item_id}",
+        f"/items/{item_id}",
         headers={"If-Match": str(version)},
         json={"review_status": "draft"},
     )
@@ -434,14 +431,14 @@ async def test_patch_item_and_version_conflict(app: FastAPI, client: AsyncClient
 async def test_artifact_items_outline(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    artifacts = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    artifacts = await client.get(f"/projects/{project_id}/artifacts")
     spec_id = next(
         (a["id"] for a in artifacts.json()["items"] if a["kind"] == "requirement_specification"),
         None,
     )
     assert spec_id is not None
 
-    response = await client.get(f"/api/v1/artifacts/{spec_id}/items")
+    response = await client.get(f"/artifacts/{spec_id}/items")
 
     items = response.json()["items"]
     assert response.status_code == 200
@@ -453,7 +450,7 @@ async def test_artifact_items_outline(client: AsyncClient) -> None:
 async def test_artifact_content_in_summary(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    artifacts = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    artifacts = await client.get(f"/projects/{project_id}/artifacts")
 
     kinds = {a["kind"]: a for a in artifacts.json()["items"]}
     assert "content" in kinds["elicitation_plan"], "document fields served"
@@ -482,12 +479,10 @@ ITEM_FIELDS = {
 
 async def test_an_item_has_the_fields_of_the_client_schema(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    listing = await client.get(
-        f"/api/v1/projects/{project_id}/items", params={"kind": "backlog_item"}
-    )
+    listing = await client.get(f"/projects/{project_id}/items", params={"kind": "backlog_item"})
     item = listing.json()["items"][0]
 
-    response = await client.get(f"/api/v1/items/{item['id']}")
+    response = await client.get(f"/items/{item['id']}")
 
     body = response.json()
     assert set(body) == ITEM_FIELDS
@@ -502,13 +497,13 @@ async def test_outline_items_carry_a_depth_and_nest_with_the_tree_shape(
     client: AsyncClient,
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
-    artifacts = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    artifacts = await client.get(f"/projects/{project_id}/artifacts")
     spec_id = next(
         a["id"] for a in artifacts.json()["items"] if a["kind"] == "requirement_specification"
     )
 
-    flat = (await client.get(f"/api/v1/artifacts/{spec_id}/items")).json()["items"]
-    tree = (await client.get(f"/api/v1/artifacts/{spec_id}/items", params={"shape": "tree"})).json()
+    flat = (await client.get(f"/artifacts/{spec_id}/items")).json()["items"]
+    tree = (await client.get(f"/artifacts/{spec_id}/items", params={"shape": "tree"})).json()
 
     assert all(set(entry) == ITEM_FIELDS | {"depth"} for entry in flat)
     assert [entry["outline_number"] for entry in flat] == [str(n) for n in range(1, len(flat) + 1)]
@@ -519,12 +514,10 @@ async def test_outline_items_carry_a_depth_and_nest_with_the_tree_shape(
 
 async def test_items_can_be_listed_by_the_run_that_wrote_them(client: AsyncClient) -> None:
     project_id, thread_id = await seeded_run(client)
-    run_id = (await client.get(f"/api/v1/threads/{thread_id}/runs")).json()["items"][0]["id"]
+    run_id = (await client.get(f"/threads/{thread_id}/runs")).json()["items"][0]["id"]
 
-    written = await client.get(f"/api/v1/projects/{project_id}/items", params={"run_id": run_id})
-    other = await client.get(
-        f"/api/v1/projects/{project_id}/items", params={"run_id": str(uuid4())}
-    )
+    written = await client.get(f"/projects/{project_id}/items", params={"run_id": run_id})
+    other = await client.get(f"/projects/{project_id}/items", params={"run_id": str(uuid4())})
 
     assert written.json()["items"]
     assert other.json()["items"] == []
@@ -535,21 +528,21 @@ async def test_a_user_edit_is_a_revision_credited_to_the_user(
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
     await open_review(app, project_id)
-    listing = await client.get(f"/api/v1/projects/{project_id}/items")
+    listing = await client.get(f"/projects/{project_id}/items")
     first = listing.json()["items"][0]
 
     await client.patch(
-        f"/api/v1/items/{first['id']}",
+        f"/items/{first['id']}",
         headers={"If-Match": str(first["version"])},
         json={"review_status": "approved"},
     )
 
-    revisions = (await client.get(f"/api/v1/items/{first['id']}/revisions")).json()["items"]
+    revisions = (await client.get(f"/items/{first['id']}/revisions")).json()["items"]
     assert revisions[0]["version"] == first["version"] + 1
     assert revisions[0]["change_reason"] == "user_edit"
     assert revisions[0]["changed_by"]["actor"] == "user"
     assert revisions[0]["changed_by"]["user_id"] is not None
-    edited = await client.get(f"/api/v1/items/{first['id']}")
+    edited = await client.get(f"/items/{first['id']}")
     assert edited.json()["updated_by"]["actor"] == "user"
     assert edited.json()["created_by"]["actor"] == "agent"
 
@@ -557,21 +550,17 @@ async def test_a_user_edit_is_a_revision_credited_to_the_user(
 async def test_an_item_can_be_read_at_an_earlier_version(app: FastAPI, client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
     await open_review(app, project_id)
-    listing = await client.get(
-        f"/api/v1/projects/{project_id}/items", params={"kind": "spec_requirement"}
-    )
+    listing = await client.get(f"/projects/{project_id}/items", params={"kind": "spec_requirement"})
     first = listing.json()["items"][0]
     await client.patch(
-        f"/api/v1/items/{first['id']}",
+        f"/items/{first['id']}",
         headers={"If-Match": str(first["version"])},
         json={"review_status": "rejected"},
     )
 
-    before = await client.get(f"/api/v1/items/{first['id']}", params={"version": first["version"]})
-    after = await client.get(
-        f"/api/v1/items/{first['id']}", params={"version": first["version"] + 1}
-    )
-    missing = await client.get(f"/api/v1/items/{first['id']}", params={"version": 99})
+    before = await client.get(f"/items/{first['id']}", params={"version": first["version"]})
+    after = await client.get(f"/items/{first['id']}", params={"version": first["version"] + 1})
+    missing = await client.get(f"/items/{first['id']}", params={"version": 99})
 
     assert before.json()["review_status"] == first["review_status"]
     assert before.json()["version"] == first["version"]
@@ -584,12 +573,12 @@ async def test_an_item_can_be_read_at_an_earlier_version(app: FastAPI, client: A
 
 async def test_every_version_of_an_artifact_can_be_read(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    artifacts = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    artifacts = await client.get(f"/projects/{project_id}/artifacts")
     spec = next(a for a in artifacts.json()["items"] if a["kind"] == "requirement_specification")
 
-    current = await client.get(f"/api/v1/artifacts/{spec['id']}")
+    current = await client.get(f"/artifacts/{spec['id']}")
     versions = [
-        (await client.get(f"/api/v1/artifacts/{spec['id']}", params={"version": number})).json()
+        (await client.get(f"/artifacts/{spec['id']}", params={"version": number})).json()
         for number in range(1, spec["version"] + 1)
     ]
 
@@ -600,9 +589,9 @@ async def test_every_version_of_an_artifact_can_be_read(client: AsyncClient) -> 
     assert counts == sorted(counts)
     assert counts[-1] == spec["item_count"]
     assert (
-        await client.get(f"/api/v1/artifacts/{spec['id']}", params={"version": 999})
+        await client.get(f"/artifacts/{spec['id']}", params={"version": 999})
     ).status_code == 404
-    assert (await client.get(f"/api/v1/artifacts/{uuid4()}")).status_code == 404
+    assert (await client.get(f"/artifacts/{uuid4()}")).status_code == 404
 
 
 async def test_the_items_of_an_artifact_can_be_read_as_they_were(
@@ -610,23 +599,21 @@ async def test_the_items_of_an_artifact_can_be_read_as_they_were(
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
     await open_review(app, project_id)
-    artifacts = await client.get(f"/api/v1/projects/{project_id}/artifacts")
+    artifacts = await client.get(f"/projects/{project_id}/artifacts")
     spec = next(a for a in artifacts.json()["items"] if a["kind"] == "requirement_specification")
-    now = (await client.get(f"/api/v1/artifacts/{spec['id']}/items")).json()["items"]
+    now = (await client.get(f"/artifacts/{spec['id']}/items")).json()["items"]
     target = now[0]
     await client.patch(
-        f"/api/v1/items/{target['id']}",
+        f"/items/{target['id']}",
         headers={"If-Match": str(target["version"])},
         json={"review_status": "rejected"},
     )
-    edited = (await client.get(f"/api/v1/artifacts/{spec['id']}")).json()
+    edited = (await client.get(f"/artifacts/{spec['id']}")).json()
 
-    then = await client.get(
-        f"/api/v1/artifacts/{spec['id']}/items", params={"version": spec["version"]}
-    )
-    first = await client.get(f"/api/v1/artifacts/{spec['id']}/items", params={"version": 1})
+    then = await client.get(f"/artifacts/{spec['id']}/items", params={"version": spec["version"]})
+    first = await client.get(f"/artifacts/{spec['id']}/items", params={"version": 1})
     latest = await client.get(
-        f"/api/v1/artifacts/{spec['id']}/items", params={"version": edited["version"]}
+        f"/artifacts/{spec['id']}/items", params={"version": edited["version"]}
     )
 
     assert edited["version"] == spec["version"] + 1, "an edit of an item is a new artifact version"
@@ -641,7 +628,7 @@ async def test_the_chat_holds_the_message_of_the_user_and_the_report_of_each_ste
 ) -> None:
     project_id, thread_id = await seeded_run(client)
 
-    response = await client.get(f"/api/v1/threads/{thread_id}/messages")
+    response = await client.get(f"/threads/{thread_id}/messages")
 
     body = response.json()
     messages = body["items"]
@@ -668,18 +655,18 @@ async def test_the_chat_holds_the_message_of_the_user_and_the_report_of_each_ste
     assert keys == sorted(keys)
     # The refs point at items that exist.
     first = analyst["item_refs"][0]
-    assert (await client.get(f"/api/v1/items/{first['item_id']}")).status_code == 200
-    paged = await client.get(f"/api/v1/threads/{thread_id}/messages", params={"limit": 2})
+    assert (await client.get(f"/items/{first['item_id']}")).status_code == 200
+    paged = await client.get(f"/threads/{thread_id}/messages", params={"limit": 2})
     assert len(paged.json()["items"]) == 2
     assert paged.json()["next_cursor"] == encode_cursor(2)
-    assert (await client.get(f"/api/v1/threads/{uuid4()}/messages")).status_code == 404
+    assert (await client.get(f"/threads/{uuid4()}/messages")).status_code == 404
     assert project_id
 
 
 async def test_a_transcript_shows_its_summary_under_its_title(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    artifacts = (await client.get(f"/api/v1/projects/{project_id}/artifacts")).json()["items"]
+    artifacts = (await client.get(f"/projects/{project_id}/artifacts")).json()["items"]
 
     transcripts = [entry for entry in artifacts if entry["kind"] == "interview_transcript"]
     assert len(transcripts) == 3
@@ -692,7 +679,7 @@ async def test_a_transcript_shows_its_summary_under_its_title(client: AsyncClien
 async def test_a_review_marks_no_link_as_out_of_date(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    coverage = (await client.get(f"/api/v1/projects/{project_id}/traceability/coverage")).json()
+    coverage = (await client.get(f"/projects/{project_id}/traceability/coverage")).json()
 
     needs_review = next(gap for gap in coverage["gaps"] if gap["key"] == "needs_review")
     for entry in needs_review["items"]:
@@ -709,26 +696,24 @@ async def test_a_link_to_an_item_that_changed_afterwards_needs_a_check(
     await open_review(app, project_id)
     links = (
         await client.get(
-            f"/api/v1/projects/{project_id}/trace-links", params={"link_type": "derived_from"}
+            f"/projects/{project_id}/trace-links", params={"link_type": "derived_from"}
         )
     ).json()["items"]
     specs = {
         item["id"]: item
         for item in (
-            await client.get(
-                f"/api/v1/projects/{project_id}/items", params={"kind": "spec_requirement"}
-            )
+            await client.get(f"/projects/{project_id}/items", params={"kind": "spec_requirement"})
         ).json()["items"]
     }
     link = next(link for link in links if link["target_item_id"] in specs)
     target = specs[link["target_item_id"]]
     await client.patch(
-        f"/api/v1/items/{target['id']}",
+        f"/items/{target['id']}",
         headers={"If-Match": str(target["version"])},
         json={"review_status": "rejected"},
     )
 
-    coverage = (await client.get(f"/api/v1/projects/{project_id}/traceability/coverage")).json()
+    coverage = (await client.get(f"/projects/{project_id}/traceability/coverage")).json()
 
     needs_review = next(gap for gap in coverage["gaps"] if gap["key"] == "needs_review")
     entry = next(
@@ -744,7 +729,7 @@ async def test_a_link_to_an_item_that_changed_afterwards_needs_a_check(
 async def test_the_documents_of_a_run_carry_a_summary_of_what_they_say(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
-    artifacts = (await client.get(f"/api/v1/projects/{project_id}/artifacts")).json()["items"]
+    artifacts = (await client.get(f"/projects/{project_id}/artifacts")).json()["items"]
 
     summaries = {entry["kind"]: entry["summary"] for entry in artifacts}
     for kind in (
@@ -763,14 +748,14 @@ async def test_the_documents_of_a_run_carry_a_summary_of_what_they_say(client: A
 
 
 async def _the_run(client: AsyncClient, thread_id: str) -> str:
-    return str((await client.get(f"/api/v1/threads/{thread_id}/runs")).json()["items"][0]["id"])
+    return str((await client.get(f"/threads/{thread_id}/runs")).json()["items"][0]["id"])
 
 
 async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncClient) -> None:
     _project_id, thread_id = await seeded_run(client)
     run_id = await _the_run(client, thread_id)
 
-    response = await client.get(f"/api/v1/runs/{run_id}/state")
+    response = await client.get(f"/runs/{run_id}/state")
 
     body = response.json()
     assert response.status_code == 200
@@ -783,9 +768,9 @@ async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncCli
     assert len(values["interview_transcripts"]) == 3
     assert set(values["interview_transcripts"][0]) == {"artifact_id", "kind", "title", "version"}
     assert set(values["elicitation_plan"]) == {"artifact_id", "kind", "title", "version"}
-    schema = (await client.get("/api/v1/workflow/definition")).json()["state_schema"]["properties"]
+    schema = (await client.get("/workflow/definition")).json()["state_schema"]["properties"]
     assert set(values) <= set(schema), "the values follow the state schema of the definition"
-    steps = (await client.get(f"/api/v1/runs/{run_id}/steps")).json()["items"]
+    steps = (await client.get(f"/runs/{run_id}/steps")).json()["items"]
     assert body["step_id"] == steps[-1]["id"]
 
 
@@ -794,11 +779,11 @@ async def test_the_state_after_an_earlier_step_does_not_hold_what_came_later(
 ) -> None:
     _project_id, thread_id = await seeded_run(client)
     run_id = await _the_run(client, thread_id)
-    steps = (await client.get(f"/api/v1/runs/{run_id}/steps")).json()["items"]
+    steps = (await client.get(f"/runs/{run_id}/steps")).json()["items"]
     planner = next(step for step in steps if step["node"] == "planner")
 
-    early = await client.get(f"/api/v1/runs/{run_id}/steps/{planner['id']}/state")
-    last = await client.get(f"/api/v1/runs/{run_id}/steps/{steps[-1]['id']}/state")
+    early = await client.get(f"/runs/{run_id}/steps/{planner['id']}/state")
+    last = await client.get(f"/runs/{run_id}/steps/{steps[-1]['id']}/state")
 
     assert early.status_code == 200
     assert early.json()["step_id"] == planner["id"]
@@ -806,17 +791,15 @@ async def test_the_state_after_an_earlier_step_does_not_hold_what_came_later(
     assert early.json()["values"].get("elicitation_plan") is not None
     assert not early.json()["values"].get("interview_transcripts")
     assert last.json()["values"]["current_stage"] == "done"
-    assert (await client.get(f"/api/v1/runs/{run_id}/steps/{uuid4()}/state")).status_code == 404
-    assert (
-        await client.get(f"/api/v1/runs/{uuid4()}/steps/{planner['id']}/state")
-    ).status_code == 404
+    assert (await client.get(f"/runs/{run_id}/steps/{uuid4()}/state")).status_code == 404
+    assert (await client.get(f"/runs/{uuid4()}/steps/{planner['id']}/state")).status_code == 404
 
 
 async def test_the_directives_of_a_run_explain_why_it_looped(client: AsyncClient) -> None:
     _project_id, thread_id = await seeded_run(client)
     run_id = await _the_run(client, thread_id)
 
-    response = await client.get(f"/api/v1/runs/{run_id}/directives")
+    response = await client.get(f"/runs/{run_id}/directives")
 
     body = response.json()
     assert response.status_code == 200
@@ -844,7 +827,7 @@ async def test_the_directives_of_a_run_explain_why_it_looped(client: AsyncClient
         for entry in directive["items"]:
             assert set(entry["item"]) == {"item_id", "kind", "key", "version"}
             assert entry["role"] in {"about", "addressed_to"}
-    assert (await client.get(f"/api/v1/runs/{uuid4()}/directives")).status_code == 404
+    assert (await client.get(f"/runs/{uuid4()}/directives")).status_code == 404
 
 
 async def test_a_directive_lists_the_items_it_refers_to_with_their_roles(
@@ -853,10 +836,10 @@ async def test_a_directive_lists_the_items_it_refers_to_with_their_roles(
     project_id, thread_id = await seeded_run(client)
     run_id = await _the_run(client, thread_id)
     persona = (
-        await client.get(f"/api/v1/projects/{project_id}/items", params={"kind": "persona"})
+        await client.get(f"/projects/{project_id}/items", params={"kind": "persona"})
     ).json()["items"][0]
     issue = (
-        await client.get(f"/api/v1/projects/{project_id}/items", params={"kind": "raw_requirement"})
+        await client.get(f"/projects/{project_id}/items", params={"kind": "raw_requirement"})
     ).json()["items"][0]
     async with container_of(app).session_factory()() as session:
         for iteration, kind in ((2, "intent"), (1, "rework")):
@@ -879,7 +862,7 @@ async def test_a_directive_lists_the_items_it_refers_to_with_their_roles(
             )
         await session.commit()
 
-    directives = (await client.get(f"/api/v1/runs/{run_id}/directives")).json()["items"]
+    directives = (await client.get(f"/runs/{run_id}/directives")).json()["items"]
 
     # The router wrote the directive of the first message; the two above follow it by iteration.
     assert [entry["instruction"] for entry in directives][-2:] == ["Directive 1", "Directive 2"]
@@ -895,13 +878,13 @@ async def test_a_directive_lists_the_items_it_refers_to_with_their_roles(
 
 async def test_a_content_schema_is_served_at_any_version_it_has(client: AsyncClient) -> None:
     await seeded_run(client)
-    kinds = (await client.get("/api/v1/artifact-kinds")).json()["artifact_kinds"]
+    kinds = (await client.get("/artifact-kinds")).json()["artifact_kinds"]
     persona = next(
         item for kind in kinds for item in kind["item_kinds"] if item["kind"] == "persona"
     )
 
-    current = await client.get(f"/api/v1/content-schemas/persona/{persona['schema_version']}")
-    older = await client.get("/api/v1/content-schemas/persona/1")
+    current = await client.get(f"/content-schemas/persona/{persona['schema_version']}")
+    older = await client.get("/content-schemas/persona/1")
 
     assert persona["schema_version"] == 3
     assert current.status_code == 200
@@ -911,11 +894,11 @@ async def test_a_content_schema_is_served_at_any_version_it_has(client: AsyncCli
     assert older.json()["x-schema-version"] == 1
     assert "evidence" not in older.json()["properties"]
     assert "evidence" in current.json()["properties"]
-    second = await client.get("/api/v1/content-schemas/persona/2")
+    second = await client.get("/content-schemas/persona/2")
     assert second.status_code == 200
     assert "face" not in second.json()["properties"]
     assert "face" in current.json()["properties"]
     stakeholder = older.json()["properties"]["stakeholder_type"]
     assert "x-value-from" in stakeholder or "enum" in stakeholder
     for path in ("/persona/9", "/nothing/1", "/persona/0"):
-        assert (await client.get(f"/api/v1/content-schemas{path}")).status_code == 404
+        assert (await client.get(f"/content-schemas{path}")).status_code == 404

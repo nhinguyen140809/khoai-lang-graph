@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph import main
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.main import create_app
 from khoailanggraph.settings import AppEnv
 from support.settings import make_settings
@@ -20,15 +21,15 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 
-async def test_health_answers_without_auth(client: AsyncClient) -> None:
-    response = await client.get("/health")
+async def test_health_answers_without_auth(site_client: AsyncClient) -> None:
+    response = await site_client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
 
 
-async def test_ready_answers_when_config_is_loaded(client: AsyncClient) -> None:
-    response = await client.get("/ready")
+async def test_ready_answers_when_config_is_loaded(site_client: AsyncClient) -> None:
+    response = await site_client.get("/ready")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ready"}
@@ -41,11 +42,11 @@ async def test_create_app_has_no_side_effects_between_calls(app: FastAPI) -> Non
     assert container_of(other).settings() is container_of(app).settings()
 
 
-async def test_docs_served_outside_production(app: FastAPI, client: AsyncClient) -> None:
+async def test_docs_served_outside_production(app: FastAPI, site_client: AsyncClient) -> None:
     assert container_of(app).settings().app.app_env != AppEnv.PRODUCTION
 
-    docs = await client.get("/docs")
-    schema = await client.get("/openapi.json")
+    docs = await site_client.get("/docs")
+    schema = await site_client.get("/openapi.json")
 
     assert docs.status_code == 200
     assert schema.status_code == 200
@@ -101,10 +102,10 @@ async def test_the_origin_check_reads_the_origins_of_the_app() -> None:
         AsyncClient(transport=transport, base_url="http://test") as http,
     ):
         allowed = await http.post(
-            "/api/v1/auth/login", json={}, headers={"Origin": "https://web.example"}
+            f"{V1_PREFIX}/auth/login", json={}, headers={"Origin": "https://web.example"}
         )
         refused = await http.post(
-            "/api/v1/auth/login", json={}, headers={"Origin": "http://localhost:3000"}
+            f"{V1_PREFIX}/auth/login", json={}, headers={"Origin": "http://localhost:3000"}
         )
 
     assert allowed.status_code == 422

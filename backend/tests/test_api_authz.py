@@ -14,6 +14,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.versions import V1_PREFIX
 from support.app import open_app
 from support.settings import make_settings
 
@@ -46,29 +47,27 @@ async def app() -> AsyncIterator[FastAPI]:
 
 def _client(app: FastAPI) -> AsyncClient:
     return AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://testserver", headers=ORIGIN
+        transport=ASGITransport(app=app), base_url=f"http://testserver{V1_PREFIX}", headers=ORIGIN
     )
 
 
 async def _signed_in(app: FastAPI, who: dict[str, str]) -> AsyncClient:
     client = _client(app)
-    await client.post("/api/v1/auth/register", json=who)
-    await client.post(
-        "/api/v1/auth/login", json={"email": who["email"], "password": who["password"]}
-    )
+    await client.post("/auth/register", json=who)
+    await client.post("/auth/login", json={"email": who["email"], "password": who["password"]})
     return client
 
 
 async def _owned_project(client: AsyncClient) -> dict[str, object]:
     """A project with a thread, a finished run and the items it wrote."""
-    project = (await client.post("/api/v1/projects", json={"name": "Owned"})).json()
+    project = (await client.post("/projects", json={"name": "Owned"})).json()
     project_id = str(project["id"])
-    thread = (await client.post(f"/api/v1/projects/{project_id}/threads")).json()
+    thread = (await client.post(f"/projects/{project_id}/threads")).json()
     thread_id = str(thread["id"])
-    await client.post(f"/api/v1/threads/{thread_id}/messages", json={"content": IDEA})
-    runs = (await client.get(f"/api/v1/threads/{thread_id}/runs")).json()["items"]
-    artifacts = (await client.get(f"/api/v1/projects/{project_id}/artifacts")).json()["items"]
-    items = (await client.get(f"/api/v1/projects/{project_id}/items")).json()["items"]
+    await client.post(f"/threads/{thread_id}/messages", json={"content": IDEA})
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
+    artifacts = (await client.get(f"/projects/{project_id}/artifacts")).json()["items"]
+    items = (await client.get(f"/projects/{project_id}/items")).json()["items"]
     return {
         "project": project_id,
         "thread": thread_id,
@@ -83,11 +82,11 @@ async def test_a_project_of_another_user_is_not_found(app: FastAPI) -> None:
     other = await _signed_in(app, OTHER)
     ids = await _owned_project(owner)
 
-    response = await other.get(f"/api/v1/projects/{ids['project']}")
+    response = await other.get(f"/projects/{ids['project']}")
 
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
-    assert (await owner.get(f"/api/v1/projects/{ids['project']}")).status_code == 200
+    assert (await owner.get(f"/projects/{ids['project']}")).status_code == 200
     await owner.aclose()
     await other.aclose()
 
@@ -99,13 +98,13 @@ async def test_the_lists_of_a_foreign_project_are_not_found(app: FastAPI) -> Non
     project_id = ids["project"]
 
     for path in (
-        f"/api/v1/projects/{project_id}/threads",
-        f"/api/v1/projects/{project_id}/artifacts",
-        f"/api/v1/projects/{project_id}/items",
-        f"/api/v1/projects/{project_id}/trace-links",
-        f"/api/v1/projects/{project_id}/traceability/matrix",
-        f"/api/v1/projects/{project_id}/documents",
-        f"/api/v1/projects/{project_id}/exports",
+        f"/projects/{project_id}/threads",
+        f"/projects/{project_id}/artifacts",
+        f"/projects/{project_id}/items",
+        f"/projects/{project_id}/trace-links",
+        f"/projects/{project_id}/traceability/matrix",
+        f"/projects/{project_id}/documents",
+        f"/projects/{project_id}/exports",
     ):
         response = await other.get(str(path))
         assert response.status_code == 404, path
@@ -121,20 +120,20 @@ async def test_a_thread_run_artifact_and_item_of_another_user_are_not_found(
     ids = await _owned_project(owner)
 
     for path in (
-        f"/api/v1/threads/{ids['thread']}",
-        f"/api/v1/threads/{ids['thread']}/messages",
-        f"/api/v1/threads/{ids['thread']}/runs",
-        f"/api/v1/runs/{ids['run']}",
-        f"/api/v1/runs/{ids['run']}/steps",
-        f"/api/v1/runs/{ids['run']}/state",
-        f"/api/v1/runs/{ids['run']}/interrupts",
-        f"/api/v1/artifacts/{ids['artifact']}",
-        f"/api/v1/artifacts/{ids['artifact']}/items",
-        f"/api/v1/artifacts/{ids['artifact']}/revisions",
-        f"/api/v1/artifacts/{ids['artifact']}/trace",
-        f"/api/v1/items/{ids['item']}",
-        f"/api/v1/items/{ids['item']}/revisions",
-        f"/api/v1/items/{ids['item']}/trace",
+        f"/threads/{ids['thread']}",
+        f"/threads/{ids['thread']}/messages",
+        f"/threads/{ids['thread']}/runs",
+        f"/runs/{ids['run']}",
+        f"/runs/{ids['run']}/steps",
+        f"/runs/{ids['run']}/state",
+        f"/runs/{ids['run']}/interrupts",
+        f"/artifacts/{ids['artifact']}",
+        f"/artifacts/{ids['artifact']}/items",
+        f"/artifacts/{ids['artifact']}/revisions",
+        f"/artifacts/{ids['artifact']}/trace",
+        f"/items/{ids['item']}",
+        f"/items/{ids['item']}/revisions",
+        f"/items/{ids['item']}/trace",
     ):
         response = await other.get(str(path))
         assert response.status_code == 404, path
@@ -147,17 +146,15 @@ async def test_writing_in_a_foreign_project_is_not_found(app: FastAPI) -> None:
     other = await _signed_in(app, OTHER)
     ids = await _owned_project(owner)
 
-    patched_project = await other.patch(
-        f"/api/v1/projects/{ids['project']}", json={"name": "Mine now"}
-    )
-    patched_item = await other.patch(f"/api/v1/items/{ids['item']}", json={"content": {}})
-    deleted_item = await other.delete(f"/api/v1/items/{ids['item']}")
-    sent = await other.post(f"/api/v1/threads/{ids['thread']}/messages", json={"content": "Hello"})
-    deleted_project = await other.delete(f"/api/v1/projects/{ids['project']}")
+    patched_project = await other.patch(f"/projects/{ids['project']}", json={"name": "Mine now"})
+    patched_item = await other.patch(f"/items/{ids['item']}", json={"content": {}})
+    deleted_item = await other.delete(f"/items/{ids['item']}")
+    sent = await other.post(f"/threads/{ids['thread']}/messages", json={"content": "Hello"})
+    deleted_project = await other.delete(f"/projects/{ids['project']}")
 
     for response in (patched_project, patched_item, deleted_item, sent, deleted_project):
         assert response.status_code == 404, response.text
-    still_there = await owner.get(f"/api/v1/projects/{ids['project']}")
+    still_there = await owner.get(f"/projects/{ids['project']}")
     assert still_there.status_code == 200
     await owner.aclose()
     await other.aclose()

@@ -24,7 +24,7 @@ from khoailanggraph.features.runs.recovery import recover_runs
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import read_object
-from support.api_runs import API, app, client, open_thread, pending_interrupt, send_task
+from support.api_runs import app, client, open_thread, pending_interrupt, send_task
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
@@ -278,7 +278,7 @@ async def test_a_key_sent_again_with_another_body_is_refused(client: AsyncClient
     run = (await send_task(client, thread_id, ["checkpoint_personas"]))["run"]
     interrupt = await pending_interrupt(client, run["id"])
     headers = {"Idempotency-Key": "reused"}
-    path = f"{API}/runs/{run['id']}/resume"
+    path = f"/runs/{run['id']}/resume"
     approve = {"interrupt_id": interrupt["id"], "option": "approve"}
 
     first = await client.post(path, json=approve, headers=headers)
@@ -301,8 +301,8 @@ async def test_a_key_older_than_its_lifetime_starts_the_work_again(
     headers = {"Idempotency-Key": "old"}
     await open_thread(client)  # signs in
     body = {"name": "Library"}
-    first = await client.post(f"{API}/projects", json=body, headers=headers)
-    repeated = await client.post(f"{API}/projects", json=body, headers=headers)
+    first = await client.post("/projects", json=body, headers=headers)
+    repeated = await client.post("/projects", json=body, headers=headers)
 
     http = (
         container_of(app)
@@ -312,7 +312,7 @@ async def test_a_key_older_than_its_lifetime_starts_the_work_again(
     container_of(app).settings.override(
         container_of(app).settings().model_copy(update={"http": http})
     )
-    late = await client.post(f"{API}/projects", json=body, headers=headers)
+    late = await client.post("/projects", json=body, headers=headers)
 
     assert repeated.json()["id"] == first.json()["id"]
     assert late.status_code == 201

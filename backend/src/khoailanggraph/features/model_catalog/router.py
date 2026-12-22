@@ -6,7 +6,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query
 
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.model_catalog.catalog import catalog_entries
 from khoailanggraph.features.model_catalog.dependencies import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.model_catalog.schemas import ModelCatalogEntry  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -18,7 +17,6 @@ router = APIRouter()
 
 @router.get("/models")
 async def list_models(
-    user: me.CurrentUser,  # noqa: ARG001 - the catalog is for signed-in users only
     registry: ServedModels,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,

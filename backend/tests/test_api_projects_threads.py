@@ -11,6 +11,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.runs.models import RunRow
@@ -49,7 +50,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -58,16 +59,16 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 @pytest.fixture
 async def signed_in(client: AsyncClient) -> AsyncClient:
     """A client that registered and signed in once."""
-    await client.post("/api/v1/auth/register", json=REGISTER)
+    await client.post("/auth/register", json=REGISTER)
     response = await client.post(
-        "/api/v1/auth/login", json={"email": REGISTER["email"], "password": "secret"}
+        "/auth/login", json={"email": REGISTER["email"], "password": "secret"}
     )
     assert response.status_code == 204
     return client
 
 
 async def test_projects_empty_then_create(signed_in: AsyncClient) -> None:
-    listing = await signed_in.get("/api/v1/projects")
+    listing = await signed_in.get("/projects")
     body = listing.json()
     assert listing.status_code == 200
     assert body["items"] == []
@@ -78,11 +79,11 @@ async def test_projects_empty_then_create(signed_in: AsyncClient) -> None:
 async def test_create_project_returns_201_location_full_shape(
     signed_in: AsyncClient,
 ) -> None:
-    response = await signed_in.post("/api/v1/projects", json=PROJECT_BODY)
+    response = await signed_in.post("/projects", json=PROJECT_BODY)
 
     assert response.status_code == 201
     location = response.headers["location"]
-    assert location == f"/api/v1/projects/{response.json()['id']}"
+    assert location == f"{V1_PREFIX}/projects/{response.json()['id']}"
     body = response.json()
     assert set(body) == {
         "id",
@@ -120,9 +121,7 @@ async def test_create_project_returns_201_location_full_shape(
 
 
 async def test_create_project_blank_name_422(signed_in: AsyncClient) -> None:
-    response = await signed_in.post(
-        "/api/v1/projects", json={"name": "   ", "output_language": "en"}
-    )
+    response = await signed_in.post("/projects", json={"name": "   ", "output_language": "en"})
 
     assert response.status_code == 422
     body = response.json()
@@ -132,7 +131,7 @@ async def test_create_project_blank_name_422(signed_in: AsyncClient) -> None:
 
 async def test_get_project_404(signed_in: AsyncClient) -> None:
     missing = uuid4()
-    response = await signed_in.get(f"/api/v1/projects/{missing}")
+    response = await signed_in.get(f"/projects/{missing}")
 
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
@@ -142,16 +141,16 @@ async def test_get_project_404(signed_in: AsyncClient) -> None:
 async def test_thread_lifecycle_matches_frontend_contract(
     signed_in: AsyncClient,
 ) -> None:
-    created = await signed_in.post("/api/v1/projects", json=PROJECT_BODY)
+    created = await signed_in.post("/projects", json=PROJECT_BODY)
     project_id = created.json()["id"]
 
-    threads = await signed_in.get(f"/api/v1/projects/{project_id}/threads")
+    threads = await signed_in.get(f"/projects/{project_id}/threads")
     assert threads.status_code == 200
     assert threads.json()["items"] == []
 
-    response = await signed_in.post(f"/api/v1/projects/{project_id}/threads")
+    response = await signed_in.post(f"/projects/{project_id}/threads")
     assert response.status_code == 201
-    assert response.headers["location"] == f"/api/v1/threads/{response.json()['id']}"
+    assert response.headers["location"] == f"{V1_PREFIX}/threads/{response.json()['id']}"
     thread = response.json()
     assert set(thread) == {
         "id",
@@ -171,18 +170,18 @@ async def test_thread_lifecycle_matches_frontend_contract(
     assert thread["active_run_id"] is None
     assert thread["latest_run_status"] is None
 
-    listing = await signed_in.get(f"/api/v1/projects/{project_id}/threads")
+    listing = await signed_in.get(f"/projects/{project_id}/threads")
     assert listing.json()["items"][0]["id"] == thread["id"]
 
-    one = await signed_in.get(f"/api/v1/threads/{thread['id']}")
+    one = await signed_in.get(f"/threads/{thread['id']}")
     assert one.status_code == 200
     assert one.json()["id"] == thread["id"]
 
 
 async def test_threads_of_missing_project_404(signed_in: AsyncClient) -> None:
     missing = uuid4()
-    list_response = await signed_in.get(f"/api/v1/projects/{missing}/threads")
-    create_response = await signed_in.post(f"/api/v1/projects/{missing}/threads")
+    list_response = await signed_in.get(f"/projects/{missing}/threads")
+    create_response = await signed_in.post(f"/projects/{missing}/threads")
 
     assert list_response.status_code == 404
     assert create_response.status_code == 404
@@ -190,15 +189,15 @@ async def test_threads_of_missing_project_404(signed_in: AsyncClient) -> None:
 
 
 async def test_projects_archived_filter(signed_in: AsyncClient) -> None:
-    await signed_in.post("/api/v1/projects", json=PROJECT_BODY)
-    missing = await signed_in.get("/api/v1/projects?status=archived")
+    await signed_in.post("/projects", json=PROJECT_BODY)
+    missing = await signed_in.get("/projects?status=archived")
 
     assert missing.status_code == 200
     assert missing.json()["items"] == []
 
 
 async def test_a_project_may_be_created_without_a_name(signed_in: AsyncClient) -> None:
-    response = await signed_in.post("/api/v1/projects", json={"description": "An idea"})
+    response = await signed_in.post("/projects", json={"description": "An idea"})
 
     assert response.status_code == 201
     assert response.json()["name"] is None
@@ -208,16 +207,16 @@ async def test_a_project_may_be_created_without_a_name(signed_in: AsyncClient) -
 async def test_a_language_left_out_is_the_default_language_of_the_user(
     signed_in: AsyncClient,
 ) -> None:
-    saved = await signed_in.patch("/api/v1/me/settings", json={"default_output_language": "vi"})
+    saved = await signed_in.patch("/me/settings", json={"default_output_language": "vi"})
     assert saved.status_code == 200
 
-    response = await signed_in.post("/api/v1/projects", json={"name": "Dự án"})
+    response = await signed_in.post("/projects", json={"name": "Dự án"})
 
     assert response.json()["output_language"] == "vi"
 
 
 async def test_a_name_of_spaces_is_refused(signed_in: AsyncClient) -> None:
-    response = await signed_in.post("/api/v1/projects", json={"name": "   "})
+    response = await signed_in.post("/projects", json={"name": "   "})
 
     assert response.status_code == 422
 
@@ -225,13 +224,13 @@ async def test_a_name_of_spaces_is_refused(signed_in: AsyncClient) -> None:
 async def test_the_project_list_is_filtered_by_the_status_of_the_latest_runs(
     signed_in: AsyncClient,
 ) -> None:
-    started = (await signed_in.post("/api/v1/projects", json=PROJECT_BODY)).json()["id"]
-    unstarted = (await signed_in.post("/api/v1/projects", json={"name": "Idea"})).json()["id"]
-    thread = (await signed_in.post(f"/api/v1/projects/{started}/threads")).json()["id"]
-    await signed_in.post(f"/api/v1/threads/{thread}/messages", json={"content": "Build it"})
+    started = (await signed_in.post("/projects", json=PROJECT_BODY)).json()["id"]
+    unstarted = (await signed_in.post("/projects", json={"name": "Idea"})).json()["id"]
+    thread = (await signed_in.post(f"/projects/{started}/threads")).json()["id"]
+    await signed_in.post(f"/threads/{thread}/messages", json={"content": "Build it"})
 
     async def ids(**params: object) -> set[str]:
-        response = await signed_in.get("/api/v1/projects", params=params)  # type: ignore[arg-type]
+        response = await signed_in.get("/projects", params=params)  # type: ignore[arg-type]
         assert response.status_code == 200
         return {entry["id"] for entry in response.json()["items"]}
 
@@ -241,16 +240,16 @@ async def test_the_project_list_is_filtered_by_the_status_of_the_latest_runs(
     assert await ids(rollup_run_status="interrupted") == set()
     assert await ids(last_activity_after="2999-01-01T00:00:00Z") == set()
     assert await ids(last_activity_after="2000-01-01T00:00:00Z") == {started, unstarted}
-    invalid = await signed_in.get("/api/v1/projects", params={"rollup_run_status": "done"})
+    invalid = await signed_in.get("/projects", params={"rollup_run_status": "done"})
     assert invalid.status_code == 400
     assert invalid.json()["code"] == "invalid_request"
-    thread_view = (await signed_in.get(f"/api/v1/threads/{thread}")).json()
+    thread_view = (await signed_in.get(f"/threads/{thread}")).json()
     assert thread_view["latest_run_status"] == "succeeded"
     assert thread_view["active_run_id"] is None
 
 
 async def _create(signed_in: AsyncClient, **body: object) -> str:
-    response = await signed_in.post("/api/v1/projects", json={"name": "P", **body})
+    response = await signed_in.post("/projects", json={"name": "P", **body})
     return str(response.json()["id"])
 
 
@@ -279,7 +278,7 @@ async def test_a_project_can_be_renamed_and_archived(signed_in: AsyncClient) -> 
     project_id = await _create(signed_in)
 
     response = await signed_in.patch(
-        f"/api/v1/projects/{project_id}",
+        f"/projects/{project_id}",
         json={"name": "  Mentors  ", "description": "Find mentors", "status": "archived"},
     )
 
@@ -291,22 +290,20 @@ async def test_a_project_can_be_renamed_and_archived(signed_in: AsyncClient) -> 
         "archived",
     )
     assert set(body) >= {"item_counts", "unfinished_run_counts", "rollup_run_status"}
-    active = (await signed_in.get("/api/v1/projects")).json()["items"]
+    active = (await signed_in.get("/projects")).json()["items"]
     assert active == []
-    archived = (await signed_in.get("/api/v1/projects", params={"status": "archived"})).json()[
-        "items"
-    ]
+    archived = (await signed_in.get("/projects", params={"status": "archived"})).json()["items"]
     assert [entry["id"] for entry in archived] == [project_id]
 
 
 async def test_a_field_left_out_of_a_patch_keeps_its_value(signed_in: AsyncClient) -> None:
     project_id = await _create(signed_in, description="Keep me")
 
-    response = await signed_in.patch(f"/api/v1/projects/{project_id}", json={"status": "archived"})
+    response = await signed_in.patch(f"/projects/{project_id}", json={"status": "archived"})
 
     assert response.json()["description"] == "Keep me"
     assert response.json()["name"] == "P"
-    cleared = await signed_in.patch(f"/api/v1/projects/{project_id}", json={"description": None})
+    cleared = await signed_in.patch(f"/projects/{project_id}", json={"description": None})
     assert cleared.json()["description"] is None
 
 
@@ -316,7 +313,7 @@ async def test_the_run_settings_and_the_models_of_a_project_are_checked(
     project_id = await _create(signed_in)
 
     ok = await signed_in.patch(
-        f"/api/v1/projects/{project_id}",
+        f"/projects/{project_id}",
         json={
             "run_config": {
                 "review_checkpoints": ["checkpoint_analysis"],
@@ -332,7 +329,7 @@ async def test_the_run_settings_and_the_models_of_a_project_are_checked(
     assert ok.json()["model_overrides"] == {"analyst": "openai:deepseek-v4.1-flash"}
 
     bad = await signed_in.patch(
-        f"/api/v1/projects/{project_id}",
+        f"/projects/{project_id}",
         json={
             "name": "   ",
             "run_config": {
@@ -359,7 +356,7 @@ async def test_the_run_settings_and_the_models_of_a_project_are_checked(
         "model_overrides.cook",
         "model_overrides.analyst",
     }
-    unchanged = (await signed_in.get(f"/api/v1/projects/{project_id}")).json()
+    unchanged = (await signed_in.get(f"/projects/{project_id}")).json()
     assert unchanged["name"] == "P"
     assert unchanged["run_config"]["max_steps"] == 40
 
@@ -367,24 +364,24 @@ async def test_the_run_settings_and_the_models_of_a_project_are_checked(
 async def test_a_patch_with_a_field_that_does_not_exist_is_refused(signed_in: AsyncClient) -> None:
     project_id = await _create(signed_in)
 
-    response = await signed_in.patch(f"/api/v1/projects/{project_id}", json={"owner_id": "x"})
+    response = await signed_in.patch(f"/projects/{project_id}", json={"owner_id": "x"})
 
     assert response.status_code == 422
 
 
 async def test_a_deleted_project_and_everything_under_it_is_gone(signed_in: AsyncClient) -> None:
     project_id = await _create(signed_in)
-    thread_id = (await signed_in.post(f"/api/v1/projects/{project_id}/threads")).json()["id"]
+    thread_id = (await signed_in.post(f"/projects/{project_id}/threads")).json()["id"]
 
-    response = await signed_in.delete(f"/api/v1/projects/{project_id}")
+    response = await signed_in.delete(f"/projects/{project_id}")
 
     assert response.status_code == 204
-    assert (await signed_in.get(f"/api/v1/projects/{project_id}")).status_code == 404
-    assert (await signed_in.get(f"/api/v1/threads/{thread_id}")).status_code == 404
-    assert (await signed_in.get(f"/api/v1/projects/{project_id}/threads")).status_code == 404
-    assert (await signed_in.get("/api/v1/projects")).json()["items"] == []
-    assert (await signed_in.get("/api/v1/threads")).json()["items"] == []
-    assert (await signed_in.delete(f"/api/v1/projects/{project_id}")).status_code == 404
+    assert (await signed_in.get(f"/projects/{project_id}")).status_code == 404
+    assert (await signed_in.get(f"/threads/{thread_id}")).status_code == 404
+    assert (await signed_in.get(f"/projects/{project_id}/threads")).status_code == 404
+    assert (await signed_in.get("/projects")).json()["items"] == []
+    assert (await signed_in.get("/threads")).json()["items"] == []
+    assert (await signed_in.delete(f"/projects/{project_id}")).status_code == 404
 
 
 @pytest.mark.parametrize("status", ["queued", "running", "interrupted"])
@@ -392,42 +389,42 @@ async def test_a_project_with_an_unfinished_run_is_not_deleted(
     app: FastAPI, signed_in: AsyncClient, status: str
 ) -> None:
     project_id = await _create(signed_in)
-    thread_id = (await signed_in.post(f"/api/v1/projects/{project_id}/threads")).json()["id"]
+    thread_id = (await signed_in.post(f"/projects/{project_id}/threads")).json()["id"]
     await _add_run(app, project_id, thread_id, status)
 
-    response = await signed_in.delete(f"/api/v1/projects/{project_id}")
+    response = await signed_in.delete(f"/projects/{project_id}")
 
     assert response.status_code == 409
     assert response.json()["code"] == "invalid_state"
-    assert (await signed_in.get(f"/api/v1/projects/{project_id}")).status_code == 200
+    assert (await signed_in.get(f"/projects/{project_id}")).status_code == 200
 
 
 async def test_a_project_whose_run_ended_can_be_deleted(
     app: FastAPI, signed_in: AsyncClient
 ) -> None:
     project_id = await _create(signed_in)
-    thread_id = (await signed_in.post(f"/api/v1/projects/{project_id}/threads")).json()["id"]
+    thread_id = (await signed_in.post(f"/projects/{project_id}/threads")).json()["id"]
     await _add_run(app, project_id, thread_id, "failed")
 
-    assert (await signed_in.delete(f"/api/v1/projects/{project_id}")).status_code == 204
+    assert (await signed_in.delete(f"/projects/{project_id}")).status_code == 204
 
 
 async def test_the_threads_of_the_user_come_across_projects(signed_in: AsyncClient) -> None:
     first = await _create(signed_in)
     second = await _create(signed_in)
-    older = (await signed_in.post(f"/api/v1/projects/{first}/threads")).json()["id"]
-    newer = (await signed_in.post(f"/api/v1/projects/{second}/threads")).json()["id"]
+    older = (await signed_in.post(f"/projects/{first}/threads")).json()["id"]
+    newer = (await signed_in.post(f"/projects/{second}/threads")).json()["id"]
 
-    everything = (await signed_in.get("/api/v1/threads")).json()
-    one = (await signed_in.get("/api/v1/threads", params={"project_id": first})).json()
+    everything = (await signed_in.get("/threads")).json()
+    one = (await signed_in.get("/threads", params={"project_id": first})).json()
 
     assert [entry["id"] for entry in everything["items"]] == [newer, older]
     assert [entry["id"] for entry in one["items"]] == [older]
-    paged = (await signed_in.get("/api/v1/threads", params={"limit": 1})).json()
+    paged = (await signed_in.get("/threads", params={"limit": 1})).json()
     assert [entry["id"] for entry in paged["items"]] == [newer]
     assert paged["next_cursor"] == encode_cursor(1)
     rest = (
-        await signed_in.get("/api/v1/threads", params={"limit": 1, "cursor": paged["next_cursor"]})
+        await signed_in.get("/threads", params={"limit": 1, "cursor": paged["next_cursor"]})
     ).json()
     assert [entry["id"] for entry in rest["items"]] == [older]
     assert rest["next_cursor"] is None
@@ -435,7 +432,7 @@ async def test_the_threads_of_the_user_come_across_projects(signed_in: AsyncClie
 
 async def test_a_cursor_that_no_list_returned_is_refused(signed_in: AsyncClient) -> None:
     for cursor in ("2", "not-a-cursor", encode_cursor(-1)):
-        response = await signed_in.get("/api/v1/threads", params={"cursor": cursor})
+        response = await signed_in.get("/threads", params={"cursor": cursor})
 
         assert response.status_code == 422
         assert response.json()["code"] == "validation_failed"
@@ -443,15 +440,15 @@ async def test_a_cursor_that_no_list_returned_is_refused(signed_in: AsyncClient)
 
 async def test_a_thread_can_be_retitled_archived_and_deleted(signed_in: AsyncClient) -> None:
     project_id = await _create(signed_in)
-    thread_id = (await signed_in.post(f"/api/v1/projects/{project_id}/threads")).json()["id"]
+    thread_id = (await signed_in.post(f"/projects/{project_id}/threads")).json()["id"]
 
     changed = await signed_in.patch(
-        f"/api/v1/threads/{thread_id}", json={"title": " Booking ", "status": "archived"}
+        f"/threads/{thread_id}", json={"title": " Booking ", "status": "archived"}
     )
-    cleared = await signed_in.patch(f"/api/v1/threads/{thread_id}", json={"title": None})
-    blank = await signed_in.patch(f"/api/v1/threads/{thread_id}", json={"title": "  "})
-    wrong = await signed_in.patch(f"/api/v1/threads/{thread_id}", json={"status": "gone"})
-    removed = await signed_in.delete(f"/api/v1/threads/{thread_id}")
+    cleared = await signed_in.patch(f"/threads/{thread_id}", json={"title": None})
+    blank = await signed_in.patch(f"/threads/{thread_id}", json={"title": "  "})
+    wrong = await signed_in.patch(f"/threads/{thread_id}", json={"status": "gone"})
+    removed = await signed_in.delete(f"/threads/{thread_id}")
 
     assert (changed.json()["title"], changed.json()["status"]) == ("Booking", "archived")
     assert cleared.status_code == 422
@@ -459,18 +456,18 @@ async def test_a_thread_can_be_retitled_archived_and_deleted(signed_in: AsyncCli
     assert blank.status_code == 422
     assert wrong.status_code == 422
     assert removed.status_code == 204
-    assert (await signed_in.get(f"/api/v1/threads/{thread_id}")).status_code == 404
-    assert (await signed_in.get(f"/api/v1/projects/{project_id}/threads")).json()["items"] == []
+    assert (await signed_in.get(f"/threads/{thread_id}")).status_code == 404
+    assert (await signed_in.get(f"/projects/{project_id}/threads")).json()["items"] == []
 
 
 async def test_a_thread_with_an_unfinished_run_is_not_deleted(
     app: FastAPI, signed_in: AsyncClient
 ) -> None:
     project_id = await _create(signed_in)
-    thread_id = (await signed_in.post(f"/api/v1/projects/{project_id}/threads")).json()["id"]
+    thread_id = (await signed_in.post(f"/projects/{project_id}/threads")).json()["id"]
     await _add_run(app, project_id, thread_id, "interrupted")
 
-    response = await signed_in.delete(f"/api/v1/threads/{thread_id}")
+    response = await signed_in.delete(f"/threads/{thread_id}")
 
     assert response.status_code == 409
 

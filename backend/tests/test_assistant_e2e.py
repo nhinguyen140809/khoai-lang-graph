@@ -20,6 +20,7 @@ import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.container import container_of
+from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from support.api_helpers import TASK, open_review, seeded_run
 from support.app import open_app
@@ -31,7 +32,6 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-assistant-e2e.db"
-API = "/api/v1"
 
 
 @pytest.fixture
@@ -52,7 +52,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
     transport = ASGITransport(app=app)
     async with AsyncClient(
         transport=transport,
-        base_url="http://testserver",
+        base_url=f"http://testserver{V1_PREFIX}",
         headers={"Origin": "http://localhost:3000"},
     ) as http:
         yield http
@@ -67,23 +67,23 @@ async def worked_project(client: AsyncClient) -> tuple[str, str]:
 async def _ask(client: AsyncClient, thread_id: str, content: str) -> dict[str, Any]:
     """Send a message and return what the response says, with `commands` set to what the answer in
     the thread asks the client to run (none when the message went to the work of the project)."""
-    response = await client.post(f"{API}/threads/{thread_id}/messages", json={"content": content})
+    response = await client.post(f"/threads/{thread_id}/messages", json={"content": content})
     assert response.status_code == 201, response.text
     body = dict(response.json())
     assert set(body) == {"message", "run"}
-    last = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"][-1]
+    last = (await client.get(f"/threads/{thread_id}/messages")).json()["items"][-1]
     body["commands"] = last["commands"] if last["author"] == "agent" else []
     return body
 
 
 async def _answer_text(client: AsyncClient, thread_id: str) -> str:
     """The words of the last message of the thread: the answer, as it is stored with the run."""
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     return str(messages[-1]["content"])
 
 
 async def _steps(client: AsyncClient, run_id: str) -> list[dict[str, Any]]:
-    return list((await client.get(f"{API}/runs/{run_id}/steps")).json()["items"])
+    return list((await client.get(f"/runs/{run_id}/steps")).json()["items"])
 
 
 async def _first_item_key(app: FastAPI, project_id: str) -> str:
@@ -129,7 +129,7 @@ async def test_a_question_about_an_item_is_answered_from_a_read_of_it(
     note = step["notes"][0]["text"]
     assert note.startswith("Read an item: "), "the note says what the tool does"
     assert note != f"Read an item: {key}", "and names what was read by its title, not by its key"
-    messages = (await client.get(f"{API}/threads/{thread_id}/messages")).json()["items"]
+    messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
     answer = messages[-1]
     assert (answer["agent_role"], answer["run_id"]) == ("assistant", run["id"])
     assert [ref["key"] for ref in answer["item_refs"]] == [key], "it names the item it read"
@@ -198,7 +198,7 @@ async def test_a_message_about_the_work_still_starts_a_run_of_the_requirements_w
 
     assert body["commands"] == []
     assert body["run"]["workflow_name"] == "requirements_engineering"
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs?workflow=assistance")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs?workflow=assistance")).json()["items"]
     assert runs == [], "the assistant answered nothing"
 
 
@@ -207,7 +207,7 @@ async def test_a_question_is_answered_while_the_requirements_run_waits_at_a_revi
 ) -> None:
     project_id, thread_id = worked_project
     await open_review(app, project_id)
-    waiting = (await client.get(f"{API}/threads/{thread_id}")).json()["active_run_id"]
+    waiting = (await client.get(f"/threads/{thread_id}")).json()["active_run_id"]
     assert waiting is not None
 
     answered = await _ask(client, thread_id, "What is waiting for me?")
@@ -217,12 +217,12 @@ async def test_a_question_is_answered_while_the_requirements_run_waits_at_a_revi
     assert [command["command"] for command in answered["commands"]] == ["open_review"], (
         "a review waits, so the command may leave"
     )
-    thread = (await client.get(f"{API}/threads/{thread_id}")).json()
+    thread = (await client.get(f"/threads/{thread_id}")).json()
     assert thread["active_run_id"] == waiting, "the run that waits is still the one of the thread"
     assert thread["latest_run_status"] == "interrupted", "an answer does not become its status"
     assert pending["run"]["id"] == waiting, "a message about the work waits in that run"
     assert pending["message"]["delivery"] == "pending"
-    runs = (await client.get(f"{API}/threads/{thread_id}/runs")).json()["items"]
+    runs = (await client.get(f"/threads/{thread_id}/runs")).json()["items"]
     numbers = sorted(run["number"] for run in runs)
     assert numbers == list(range(1, len(numbers) + 1)), "the runs are numbered in order"
 

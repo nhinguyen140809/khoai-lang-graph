@@ -1,18 +1,15 @@
-"""Artifact routes: items search, kinds, definition, models (§5, mock parity)."""
+"""Artifact routes: the items, the artifacts, their trace links and the kinds of content."""
 
 from __future__ import annotations
 
-import json as jsonlib
 from typing import Annotated, Any, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, Query, Response
+from fastapi import APIRouter, Header, Query, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import definition as workflow
-from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.artifacts import change_store, editing, messages, schemas, service
@@ -22,6 +19,7 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import not_found, validation_failed, version_conflict
@@ -226,9 +224,7 @@ async def get_item(
 
 
 @router.get("/artifact-kinds")
-async def list_artifact_kinds(
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
-) -> Any:  # noqa: ANN401 - older than the rule
+async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
     """The kinds + schemas of the version-1 definition (mock parity)."""
     return service.artifact_kinds_response(workflow)
 
@@ -237,58 +233,11 @@ async def list_artifact_kinds(
 async def get_content_schema(
     kind: str,
     schema_version: int,
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
 ) -> JSONResponse:
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
     schema = service.content_schema_at(workflow, kind, schema_version)
     return JSONResponse(content=schema, headers={"Cache-Control": deps.KEPT_FOREVER})
-
-
-@router.get("/workflow/definition")
-async def get_workflow_definition(
-    user: me.CurrentUser,  # noqa: ARG001 - older than the rule
-    cache: deps.PublishedFileCache,
-    version: Annotated[int | None, Query()] = None,
-    name: Annotated[str | None, Query()] = None,
-) -> Any:  # noqa: ANN401 - older than the rule
-    """The definition JSON of a workflow (the requirements workflow without `?name=`); a
-    client may keep the one that ?version= pins (§5).
-
-    API.md: a past run is shown with the definition it ran with — the
-    pinned version serves that definition's own file, 404 when the workflow or the version
-    was never published.
-    """
-    chosen = workflows.workflow_named(name or workflow.WORKFLOW_NAME)
-    if chosen is None:
-        raise not_found(messages.WORKFLOW_NOT_FOUND)
-    raw = chosen.definition_bytes_for(version)
-    if raw is None:
-        raise not_found(messages.WORKFLOW_VERSION_NOT_FOUND)
-    headers = {"Cache-Control": cache} if version is not None else {}
-    return JSONResponse(content=jsonlib.loads(raw.decode("utf-8")), headers=headers)
-
-
-@router.get("/workflow/acts")
-async def get_act_catalog(user: me.CurrentUser) -> Any:  # noqa: ANN401, ARG001 - older than the rule
-    """The acts a client may show around the face of an agent while it works.
-
-    A stage and a tool name acts by key in their `acts`, so the catalog belongs to the same
-    contract as the definition and is served with it, instead of shipping a copy that drifts.
-    """
-    catalog = catalogs.act_catalog()
-    return {
-        "acts": list(catalog.values()),
-        "keys_by_stage": {
-            str(stage["key"]): list(stage.get("acts", []))
-            for stage in workflow.DEFINITION["stages"]
-            if stage.get("acts")
-        },
-        "keys_by_tool": {
-            str(tool["key"]): list(tool.get("acts", []))
-            for tool in workflow.DEFINITION.get("tools", [])
-        },
-    }
 
 
 class PatchItemBody(BaseModel):
@@ -307,7 +256,6 @@ async def patch_item(
     db: deps.DbSession,
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
-    _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> schemas.Item:
     """Edit an item (§5): `If-Match` with another version answers 409; an item takes changes
     only while a review that allows edits waits for the user (409 invalid_state)."""
@@ -379,7 +327,6 @@ async def patch_artifact(
     user: me.CurrentUser,
     db: deps.DbSession,
     if_match: Annotated[str | None, Header()] = None,
-    _origin: Annotated[None, Depends(deps.check_origin)] = None,
 ) -> schemas.Artifact:
     """Change the title, summary, content or review status of an artifact."""
     artifact = await _owned_artifact(db, artifact_id, user)
@@ -411,7 +358,6 @@ async def restore_artifact(
     body: schemas.RestoreBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Artifact:
     """Make an old version of the artifact and of its items current again, as new versions."""
     artifact = await _owned_artifact(db, artifact_id, user)
@@ -427,10 +373,10 @@ async def restore_artifact(
 async def create_item(
     artifact_id: UUID,
     body: schemas.CreateItemBody,
+    request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
     """Create an item or a section by hand; the server gives it its key and puts it last under
     its parent."""
@@ -447,7 +393,7 @@ async def create_item(
             by=by,
         )
     )
-    response.headers["Location"] = f"/api/v1/items/{row.id}"
+    response.headers["Location"] = path_to(request, get_item, item_id=row.id)
     return await service.get_item(db, row.id)
 
 
@@ -457,7 +403,6 @@ async def reorder_items(
     body: schemas.ReorderBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Change the order of the items under one parent."""
     artifact = await _owned_artifact(db, artifact_id, user)
@@ -476,7 +421,6 @@ async def delete_item(
     item_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Soft delete an item: it leaves the lists and its versions stay readable."""
     item = await _owned_item(db, item_id, user)
@@ -492,7 +436,6 @@ async def move_item(
     body: schemas.MoveBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
     """Move an item, with everything inside it, under another parent of the same artifact."""
     item = await _owned_item(db, item_id, user)
@@ -516,7 +459,6 @@ async def restore_item(
     body: schemas.RestoreBody,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.Item:
     """Make an old version of an item current again; it also brings back a deleted item."""
     item = await _owned_item(db, item_id, user, deleted=True)
@@ -530,10 +472,10 @@ async def restore_item(
 async def create_trace_link(
     project_id: UUID,
     body: schemas.CreateLinkBody,
+    request: Request,
     user: me.CurrentUser,
     db: deps.DbSession,
     response: Response,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> schemas.TraceLink:
     """Create a link by hand. A link is a statement about its source, so it is made only while
     the document of the source takes changes."""
@@ -554,7 +496,7 @@ async def create_trace_link(
             target_quote=body.target_quote,
         )
     )
-    response.headers["Location"] = f"/api/v1/trace-links/{link.id}"
+    response.headers["Location"] = path_to(request, delete_trace_link, link_id=link.id)
     return service.link_view(link)
 
 
@@ -563,7 +505,6 @@ async def delete_trace_link(
     link_id: UUID,
     user: me.CurrentUser,
     db: deps.DbSession,
-    _origin: Annotated[None, Depends(deps.check_origin)],
 ) -> Response:
     """Remove a link; it keeps its row, so earlier steps can show it again."""
     link = await db.get(TraceLinkRow, link_id)
