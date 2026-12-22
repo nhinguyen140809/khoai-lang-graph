@@ -307,6 +307,7 @@ The agent runtime and a graph database are unrelated despite the name: the runti
 | Exact content schema of each artifact kind and item kind | [Content schemas](../schemas/README.md) |
 | Endpoints, event stream format, request flows | [API design](../API.md) |
 | Run lifecycle, messages during a run, failures and restarts | [Runtime](runtime.md) |
+| How the interviewees are built from documents, and how their evidence is checked | [Persona evidence](persona-evidence.md) |
 | How the web app draws the workflow and the artifacts from backend data | [Web app](web-app.md) |
 | Model and provider selection | [README: Model Configuration](../../README.md#model-configuration) |
 | Reasons for each technology choice | [Planning: Key decisions](../PLANNING.md#3-key-decisions--rationale-to-become-adrs) |
