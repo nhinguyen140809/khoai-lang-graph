@@ -54,6 +54,7 @@ from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.journal import RunJournal
+from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import (
     HumanDecisionRow,
     InterruptRow,
@@ -66,9 +67,8 @@ from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
 from khoailanggraph.features.runs.step_results import forget_results, save_results
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
-from khoailanggraph.features.runs.turn import run_in_turn
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message_sync, thread_turn
+from khoailanggraph.features.threads.sequence import add_message_sync, lock_thread
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
@@ -222,7 +222,7 @@ class RunWalker:
             self.session = session
             if self.guard is not None:
                 self.guard(session)
-            run = run_in_turn(session, self.run_id)
+            run = lock_run(session, self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
             self.run = run
@@ -876,7 +876,7 @@ class RunWalker:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
         of the thread start when this one succeeded."""
         session = self.session
-        session.execute(thread_turn(self.thread.id))
+        session.execute(lock_thread(self.thread.id))
         run = session.get(RunRow, self.run_id, populate_existing=True)
         if run is None:
             return None

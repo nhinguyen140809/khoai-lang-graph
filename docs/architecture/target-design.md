@@ -240,7 +240,7 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `StepGuard` (port nội bộ) | kiểm tra giữa hai bước; các guard: `CancelGuard`, `StepLimitGuard`, `MessageGuard` (message user gửi giữa chừng); thêm hành vi = append guard, không sửa RunExecution |
 | `GraphWalker` | duy nhất import langgraph; dựng `StateGraph` từ definition (thay `build_re_graph` của `graph.py`), gắn conditional edge vào `next_node` của Workflow; invoke graph theo node, đọc stream events, đẩy notes sang Progress sink |
 | `DocumentRestorer` | đưa documents về điểm retry bắt đầu (từ restore.py) |
-| `AnsweringJob` | message của thread -> run assistance (từ answering.py) |
+| `ReplyingJob` | message của thread -> run assistance (từ replying.py) |
 | adapter của interface workflow | implement các interface ở mục 3 bằng operation của module trong cột "Implement bằng" |
 
 ### artifacts

@@ -65,7 +65,7 @@ def test_a_voice_that_is_not_about_the_study_is_off_topic() -> None:
     ],
     ids=["no call", "unknown label", "no label"],
 )
-def test_an_answer_that_cannot_be_used_leaves_the_page_unknown(reply: AIMessage) -> None:
+def test_an_output_that_cannot_be_used_leaves_the_page_unknown(reply: AIMessage) -> None:
     assert _voice(reply) == Voice.UNKNOWN
 
 

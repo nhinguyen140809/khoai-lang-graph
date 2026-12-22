@@ -370,7 +370,7 @@ async def test_the_reads_note_what_they_looked_at(
     ]
 
 
-async def test_an_answer_refers_to_no_more_records_than_the_limit(
+async def test_a_reply_refers_to_no_more_records_than_the_limit(
     seeded: tuple[AsyncSession, ProjectRow, UserRow],
 ) -> None:
     session, project, user = seeded

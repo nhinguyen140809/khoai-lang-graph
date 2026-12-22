@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from khoailanggraph.features.assistant.models import AssistantTurnRow
+from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
@@ -48,23 +48,23 @@ def total_usage(runs: list[RunRow]) -> Usage:
     return total
 
 
-def _turns_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[AssistantTurnRow]:
-    return select(AssistantTurnRow).where(
-        AssistantTurnRow.user_id == user_id,
-        AssistantTurnRow.created_at >= start.replace(tzinfo=None),
-        AssistantTurnRow.created_at < end.replace(tzinfo=None),
+def _reply_costs_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[ReplyCostRow]:
+    return select(ReplyCostRow).where(
+        ReplyCostRow.user_id == user_id,
+        ReplyCostRow.created_at >= start.replace(tzinfo=None),
+        ReplyCostRow.created_at < end.replace(tzinfo=None),
     )
 
 
-async def assistant_turns_in(
+async def reply_costs_in(
     session: AsyncSession, user_id: UUID, start: datetime, end: datetime
-) -> list[AssistantTurnRow]:
-    """The messages the assistant answered for the user in a period of time."""
-    return list((await session.scalars(_turns_of_user_in(user_id, start, end))).all())
+) -> list[ReplyCostRow]:
+    """The messages the assistant replied to for the user in a period of time."""
+    return list((await session.scalars(_reply_costs_of_user_in(user_id, start, end))).all())
 
 
-def _cost_of_turns(turns: Iterable[AssistantTurnRow]) -> float:
-    return sum(usage_of(turn.usage_json)["cost_usd"] for turn in turns)
+def _cost_of_replies(costs: Iterable[ReplyCostRow]) -> float:
+    return sum(usage_of(cost.usage_json)["cost_usd"] for cost in costs)
 
 
 async def assistant_spend_of(
@@ -75,7 +75,7 @@ async def assistant_spend_of(
     The assistant is called before any run exists, so its price is on no run step: a budget that
     counted only runs would let a user spend past it by talking to the assistant.
     """
-    return _cost_of_turns(await assistant_turns_in(session, user_id, start, end))
+    return _cost_of_replies(await reply_costs_in(session, user_id, start, end))
 
 
 def spent_beside(session: Session, run: RunRow) -> float:
@@ -85,5 +85,5 @@ def spent_beside(session: Session, run: RunRow) -> float:
     others = session.scalars(
         runs_of_user_in(run.started_by, start, end).where(RunRow.id != run.id)
     ).all()
-    turns = session.scalars(_turns_of_user_in(run.started_by, start, end))
-    return total_usage(list(others))["cost_usd"] + _cost_of_turns(turns)
+    turns = session.scalars(_reply_costs_of_user_in(run.started_by, start, end))
+    return total_usage(list(others))["cost_usd"] + _cost_of_replies(turns)

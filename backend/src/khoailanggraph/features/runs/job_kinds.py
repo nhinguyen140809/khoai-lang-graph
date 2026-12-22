@@ -6,5 +6,5 @@ from khoailanggraph.platform.jobs import JobKind
 
 # Walks a run of the main workflow.
 RUN_JOB = JobKind("run")
-# The assistant takes one message: it answers, or hands the message to the main workflow.
-ASSISTANT_TURN_JOB = JobKind("assistant_turn")
+# The assistant takes one message: it replies, or hands the message to the main workflow.
+REPLY_JOB = JobKind("assistant_turn")

@@ -1,13 +1,13 @@
-"""Answering the messages of a thread as a job of the server.
+"""Replying to the messages of a thread as a job of the server.
 
-Sending a message stores it and starts the run of the assistance workflow that answers it; the
+Sending a message stores it and starts the run of the assistance workflow that replies to it; the
 request ends there. The job asks the assistant what the message is. A message about the application
-is answered in that run. A message about the work of the project takes the run away and goes where
+is replied to in that run. A message about the work of the project takes the run away and goes where
 it always went: it starts a run of the main workflow, or waits as pending in the one that is
-unfinished. A message that came while the assistant was answering another waits, and is answered
+unfinished. A message that came while the assistant was replying to another waits, and is replied to
 when that run ends, one after the other.
 
-`AnswerContext` says how the work that follows is started, so the same job is done by a worker and
+`ReplyContext` says how the work that follows is started, so the same job is done by a worker and
 by the process of the API.
 """
 
@@ -34,10 +34,10 @@ from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
 from khoailanggraph.features.runs.config import RunChoices
+from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.tracing import walk_trace
-from khoailanggraph.features.runs.turn import run_in_turn
-from khoailanggraph.features.threads import thread_turn
+from khoailanggraph.features.threads import lock_thread
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
@@ -60,8 +60,8 @@ STEP_LOST = "The process that answered stopped; the answer is written again."
 
 
 @dataclass(frozen=True)
-class Answer:
-    """A message to answer, and the run of the assistant that answers it."""
+class ReplyJob:
+    """A message to reply to, and the run of the assistant that replies to it."""
 
     user_id: UUID
     message_id: UUID
@@ -70,8 +70,8 @@ class Answer:
 
 
 @dataclass(frozen=True)
-class AnswerContext:
-    """What an answer needs of the process that writes it. Both starts take the session that wrote
+class ReplyContext:
+    """What a reply needs of the process that writes it. Both starts take the session that wrote
     the rows of what they start, and may commit it."""
 
     settings: RunSettings
@@ -79,11 +79,11 @@ class AnswerContext:
     clients: ModelClients
     open_session: Callable[[], AsyncSession]
     start_run: Callable[[AsyncSession, UUID], Awaitable[None]]
-    start_answer: Callable[[AsyncSession, Answer], Awaitable[None]]
+    start_reply: Callable[[AsyncSession, ReplyJob], Awaitable[None]]
 
 
 @dataclass(frozen=True)
-class Turn:
+class MessageRows:
     """The rows that a message is handled with."""
 
     user: UserRow
@@ -93,10 +93,10 @@ class Turn:
     choices: RunChoices
 
 
-async def enter_workflow(context: AnswerContext, session: AsyncSession, turn: Turn) -> None:
+async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: MessageRows) -> None:
     """Hand a message about the work of the project to the main workflow: it starts a run, or
     waits as `pending` in the run of the thread that is unfinished."""
-    user, thread, project, message = turn.user, turn.thread, turn.project, turn.message
+    user, thread, project, message = rows.user, rows.thread, rows.project, rows.message
     unfinished = await service.unfinished_run_of_thread(
         session, thread.id, workflows.MAIN_WORKFLOW.name
     )
@@ -109,7 +109,7 @@ async def enter_workflow(context: AnswerContext, session: AsyncSession, turn: Tu
         project,
         user.id,
         context.settings,
-        turn.choices,
+        rows.choices,
     )
     try:
         run = await service.create_run(
@@ -126,7 +126,7 @@ async def enter_workflow(context: AnswerContext, session: AsyncSession, turn: Tu
                 status=RunStatus.QUEUED,
                 current_stage="intent_routing",
                 run_config_json=json_bytes(resolved),
-                input_json=json_bytes(run_config_rules.choices_input(turn.choices)),
+                input_json=json_bytes(run_config_rules.choices_input(rows.choices)),
                 usage_json=json_bytes(service.ZERO_USAGE),
             ),
         )
@@ -163,15 +163,15 @@ class _RunWatcher:
 
     async def spent(self, model_id: str, usage: Usage) -> None:
         await recorder.record_usage(self._session, self._run, model_id, usage)
-        await self._session.commit()  # paid, whatever happens to the answer
+        await self._session.commit()  # paid, whatever happens to the reply
 
 
-async def _answer_one(
-    context: AnswerContext, session: AsyncSession, answer: Answer, *, is_retry: bool
+async def _reply_one(
+    context: ReplyContext, session: AsyncSession, job: ReplyJob, *, is_retry: bool
 ) -> None:
-    user = await session.get(UserRow, answer.user_id)
-    message = await session.get(MessageRow, answer.message_id)
-    run = await session.get(RunRow, answer.run_id)
+    user = await session.get(UserRow, job.user_id)
+    message = await session.get(MessageRow, job.message_id)
+    run = await session.get(RunRow, job.run_id)
     if user is None or message is None or run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return
     thread = await session.get(ThreadRow, message.thread_id)
@@ -183,7 +183,7 @@ async def _answer_one(
     project = await projects_service.own_project_row(session, thread.project_id, user)
     watcher = _RunWatcher(session, run, message)
     resolved = await run_config_rules.resolve_run_config(
-        session, project, user.id, context.settings, answer.choices
+        session, project, user.id, context.settings, job.choices
     )
     asked = assistant_service.Asked(
         project,
@@ -197,24 +197,26 @@ async def _answer_one(
     )
     with walk_trace(run):
         outcome = await assistant_service.decide(session, asked, watcher)
-    run = await session.run_sync(run_in_turn, answer.run_id)
+    run = await session.run_sync(lock_run, job.run_id)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
-        return  # cancelled meanwhile: neither answered nor handed on
+        return  # cancelled meanwhile: neither replied to nor handed on
     if outcome.decision.kind != DecisionKind.WORKFLOW:
-        await recorder.finish_answer(session, thread, run, outcome)
+        await recorder.finish_reply(session, thread, run, outcome)
         return
     # What deciding cost is kept apart: a message about the work has no run of the assistant.
     cost = await recorder.record_usage(session, run, outcome.model_id, outcome.usage)
-    await assistant_service.record_turn(
+    await assistant_service.record_reply_cost(
         session, user, project, thread, replace(outcome, usage=cost)
     )
-    await recorder.discard_answer(session, run)
+    await recorder.discard_reply(session, run)
     # The assistant read the messages that came meanwhile with this one, and they all are about the
     # work: each goes to the main workflow in the order it came.
     for sent in (message, *outcome.arrived):
         sent.run_id = None
         sent.delivered_in_step_id = None
-        await enter_workflow(context, session, Turn(user, thread, project, sent, answer.choices))
+        await enter_workflow(
+            context, session, MessageRows(user, thread, project, sent, job.choices)
+        )
 
 
 async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | None:
@@ -238,56 +240,56 @@ async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | 
     )
 
 
-async def _answer_next(context: AnswerContext, answer: Answer) -> None:
-    """Start the answer to the message of the thread that waits longest, when one does."""
+async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
+    """Start the reply to the message of the thread that waits longest, when one does."""
     async with context.open_session() as session:
-        message = await session.get(MessageRow, answer.message_id)
+        message = await session.get(MessageRow, job.message_id)
         thread = None if message is None else await session.get(ThreadRow, message.thread_id)
-        user = await session.get(UserRow, answer.user_id)
+        user = await session.get(UserRow, job.user_id)
         if thread is None or user is None:
             return
-        await session.execute(thread_turn(thread.id))
+        await session.execute(lock_thread(thread.id))
         waiting = await _next_waiting(session, thread.id)
         if waiting is None:
             return
         waiting.delivery = MessageDelivery.DELIVERED
         try:
-            run = await recorder.start_answer(session, user, thread, waiting)
+            run = await recorder.start_reply(session, user, thread, waiting)
         except service.RunConflictError:
-            # Another job answers this thread now, and looks for the messages that wait when its
+            # Another job replies in this thread now, and looks for the messages that wait when its
             # run ends.
             await session.rollback()
             return
         # What the sender of a message that waited chose is not kept: it takes the defaults.
-        await context.start_answer(session, Answer(user.id, waiting.id, run.id))
+        await context.start_reply(session, ReplyJob(user.id, waiting.id, run.id))
         await session.commit()
 
 
-async def answer_message(context: AnswerContext, answer: Answer, *, is_retry: bool = False) -> None:
-    """Answer a message, then start the answer to the next one that waits in its thread.
-    `is_retry` says that a process began this answer and stopped; an answer that had ended stays."""
+async def reply_to_message(context: ReplyContext, job: ReplyJob, *, is_retry: bool = False) -> None:
+    """Reply to a message, then start the reply to the next one that waits in its thread.
+    `is_retry` says that a process began this reply and stopped; a reply that had ended stays."""
     async with context.open_session() as session:
         try:
-            await _answer_one(context, session, answer, is_retry=is_retry)
+            await _reply_one(context, session, job, is_retry=is_retry)
             await session.commit()
         except LeaseLostError:
-            raise  # another worker answers now
+            raise  # another worker replies now
         except Exception as exc:
             await session.rollback()
-            logger.exception("assistant job failed", run_id=str(answer.run_id))
-            await _fail(session, answer, f"{type(exc).__name__}: {str(exc)[:200]}")
-    await _answer_next(context, answer)
+            logger.exception("assistant job failed", run_id=str(job.run_id))
+            await _fail(session, job, f"{type(exc).__name__}: {str(exc)[:200]}")
+    await _reply_next(context, job)
 
 
-async def give_up(context: AnswerContext, answer: Answer, reason: str) -> None:
-    """End an answer that no process could write, and go on with the next message."""
+async def give_up(context: ReplyContext, job: ReplyJob, reason: str) -> None:
+    """End a reply that no process could write, and go on with the next message."""
     async with context.open_session() as session:
-        await _fail(session, answer, reason)
-    await _answer_next(context, answer)
+        await _fail(session, job, reason)
+    await _reply_next(context, job)
 
 
-async def _fail(session: AsyncSession, answer: Answer, reason: str) -> None:
-    run = await session.run_sync(run_in_turn, answer.run_id)
+async def _fail(session: AsyncSession, job: ReplyJob, reason: str) -> None:
+    run = await session.run_sync(lock_run, job.run_id)
     if run is not None and run.status in UNFINISHED_RUN_STATUSES:
-        await recorder.fail_answer(session, run, reason)
+        await recorder.fail_reply(session, run, reason)
         await session.commit()

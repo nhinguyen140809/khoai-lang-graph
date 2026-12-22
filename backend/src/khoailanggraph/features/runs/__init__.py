@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.job_dependencies import ReplyJobDependencies, RunJobDependencies
-from khoailanggraph.features.runs.job_kinds import ASSISTANT_TURN_JOB, RUN_JOB
+from khoailanggraph.features.runs.job_kinds import REPLY_JOB, RUN_JOB
 from khoailanggraph.platform.app_state import AppKey
 
 if TYPE_CHECKING:
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from khoailanggraph.settings import DatabaseSettings, RunExecution
 
 __all__ = [
-    "ASSISTANT_TURN_JOB",
+    "REPLY_JOB",
     "RUN_DISPATCHER",
     "RUN_JOB",
     "ReplyJobDependencies",
@@ -33,7 +33,7 @@ __all__ = [
     "run_executor",
 ]
 
-# What starts the runs and the answers of an API process, with what the process opened.
+# What starts the runs and the replies of an API process, with what the process opened.
 RUN_DISPATCHER: AppKey[RunDispatcher] = AppKey("run_dispatcher")
 
 # The functions below load what they need when they are called: the features that the walk of a run
@@ -46,13 +46,13 @@ def job_handlers(
     reply_job_dependencies: ReplyJobDependencies,
     database: DatabaseSettings,
 ) -> Mapping[JobKind, JobHandler]:
-    """What does each kind of job, for a worker; an answer opens its own engine on `database`."""
-    from khoailanggraph.features.runs.assistant_turn_jobs import AssistantTurnJobHandler  # noqa: PLC0415
+    """What does each kind of job, for a worker; a reply opens its own engine on `database`."""
     from khoailanggraph.features.runs.jobs import RunJobHandler  # noqa: PLC0415
+    from khoailanggraph.features.runs.reply_jobs import ReplyJobHandler  # noqa: PLC0415
 
     return {
         RUN_JOB: RunJobHandler(engine, run_job_dependencies),
-        ASSISTANT_TURN_JOB: AssistantTurnJobHandler(reply_job_dependencies, database),
+        REPLY_JOB: ReplyJobHandler(reply_job_dependencies, database),
     }
 
 
@@ -77,11 +77,11 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     engine: Engine,
     open_session: Callable[[], AsyncSession],
     executor: RunExecutor,
-    answers: set[asyncio.Task[None]],
+    reply_tasks: set[asyncio.Task[None]],
 ) -> RunDispatcher:
-    """What starts the runs and the answers of an API process."""
+    """What starts the runs and the replies of an API process."""
     from khoailanggraph.features.runs.background import RunDispatcher  # noqa: PLC0415
 
     return RunDispatcher(
-        run_job_dependencies, reply_job_dependencies, engine, open_session, executor, answers
+        run_job_dependencies, reply_job_dependencies, engine, open_session, executor, reply_tasks
     )

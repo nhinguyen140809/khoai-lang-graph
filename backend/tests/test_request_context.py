@@ -41,7 +41,7 @@ CASES = [
 
 
 @pytest.mark.parametrize("case", as_params(CASES))
-async def test_the_answer_carries_the_id_of_the_request(
+async def test_the_response_carries_the_id_of_the_request(
     site_client: AsyncClient, case: IdCase
 ) -> None:
     headers = {REQUEST_ID_HEADER: case.sent} if case.sent is not None else {}
@@ -68,7 +68,7 @@ async def test_a_line_logged_while_serving_carries_the_id(
     assert [line.get("request_id") for line in lines if line["event"] == "served"] == ["req-1"]
 
 
-async def test_an_answer_to_an_error_nobody_caught_carries_the_id_too() -> None:
+async def test_a_response_to_an_error_nobody_caught_carries_the_id_too() -> None:
     app = create_app(make_settings(database_url="sqlite+aiosqlite:///:memory:"))
 
     @app.get("/boom")

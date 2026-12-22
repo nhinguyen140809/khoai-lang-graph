@@ -239,7 +239,7 @@ async def test_a_spent_budget_refuses_new_work(client: AsyncClient, app: FastAPI
     assert response.json()["code"] == "budget_exceeded"
 
 
-async def test_a_repeated_request_with_the_same_key_gives_the_first_answer(
+async def test_a_repeated_request_with_the_same_key_gets_the_first_response(
     client: AsyncClient,
 ) -> None:
     thread_id = await open_thread(client)

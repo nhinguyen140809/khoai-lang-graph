@@ -110,7 +110,7 @@ async def test_every_state_changing_route_refuses_a_request_without_an_origin(
     assert {operation: status for operation, status in answers.items() if status != 403} == {}
 
 
-async def test_an_unknown_path_answers_by_the_session_whatever_its_origin(app: FastAPI) -> None:
+async def test_an_unknown_path_responds_by_the_session_whatever_its_origin(app: FastAPI) -> None:
     async with _client(app, {}) as client:
         answer = await client.post(f"{V1_PREFIX}/no-such-path")
 
@@ -204,7 +204,7 @@ def _answers(app: FastAPI, method: str, path: str) -> dict[str, dict[str, object
     return paths[path][method.lower()]["responses"]
 
 
-def test_every_answer_with_a_body_states_its_schema_and_every_error_is_a_problem(
+def test_every_response_with_a_body_states_its_schema_and_every_error_is_a_problem(
     app: FastAPI,
 ) -> None:
     paths: dict[str, dict[str, dict[str, object]]] = app.openapi()["paths"]
@@ -253,7 +253,7 @@ def test_an_operation_that_finds_a_resource_for_its_owner_lists_not_found(app: F
     assert missing == []
 
 
-def test_an_operation_lists_only_the_errors_it_can_answer_with(app: FastAPI) -> None:
+def test_an_operation_lists_only_the_errors_it_can_respond_with(app: FastAPI) -> None:
     assert _errors(app, "GET", f"{V1_PREFIX}/me") == {"401"}
     assert _errors(app, "GET", f"{V1_PREFIX}/projects/{{project_id}}") == {"401", "404", "422"}
     assert _errors(app, "POST", f"{V1_PREFIX}/runs/{{run_id}}/resume") == {

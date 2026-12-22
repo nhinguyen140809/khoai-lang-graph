@@ -99,7 +99,7 @@ def test_the_named_items_are_the_needed_ones_and_no_others(
     assert script.items_are_right(request, script.Choice("analyst", tuple(named))) == is_right
 
 
-def test_a_call_that_fails_is_a_wrong_answer(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_a_call_that_fails_is_a_wrong_choice(monkeypatch: pytest.MonkeyPatch) -> None:
     def refuse(*_: object, **__: object) -> None:
         raise TimeoutError
 

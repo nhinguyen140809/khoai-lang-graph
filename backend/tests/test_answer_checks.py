@@ -114,7 +114,7 @@ def test_entries_of_a_list_of_texts_keep_their_place_when_one_is_left_out() -> N
     assert car.extras == ["Blue.", "light green"]
 
 
-def test_giving_up_refuses_the_answer_or_keeps_the_last_resort() -> None:
+def test_giving_up_refuses_the_output_or_keeps_the_last_resort() -> None:
     car = _car("grass")
     (wrong,) = open_values(car, [ClosedField("parts.color", COLORS)])
     with pytest.raises(InvalidOutputError, match=r"parts\[0\].color"):
@@ -131,7 +131,7 @@ def test_the_message_names_the_place_the_value_and_the_closest_one() -> None:
     assert text == "1. `a[0].b`: Not allowed. You gave: 'blu'. The closest one is 'blue'."
 
 
-def test_the_message_stays_short_for_a_broken_answer() -> None:
+def test_the_message_stays_short_for_a_broken_output() -> None:
     text = describe_issues([ValidationIssue("Wrong", "a", "x" * 400_000)] * (ISSUES_SHOWN + 5))
 
     assert len(text) < (GIVEN_LENGTH + 100) * ISSUES_SHOWN

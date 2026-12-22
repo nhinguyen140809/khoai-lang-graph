@@ -53,7 +53,7 @@ async def test_every_model_and_tool_call_is_inside_the_step_that_made_it(
     assert json.loads(str(attributes_of(searched[0])["gen_ai.tool.call.arguments"]))["queries"]
 
 
-async def test_a_model_call_says_what_was_asked_answered_and_used(client: AsyncClient) -> None:
+async def test_a_model_call_says_what_was_asked_returned_and_used(client: AsyncClient) -> None:
     with kept_spans() as spans:
         await send_task(client, await open_thread(client), [])
         calls = [attributes_of(call) for call in named(spans, "chat ")]

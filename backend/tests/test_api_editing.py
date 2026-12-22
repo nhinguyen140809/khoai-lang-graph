@@ -251,7 +251,7 @@ async def test_a_change_of_an_artifact_that_breaks_a_rule_is_refused_at_its_fiel
     assert unchanged == spec
 
 
-async def test_an_artifact_that_does_not_exist_answers_404(client: AsyncClient) -> None:
+async def test_an_artifact_that_does_not_exist_responds_404(client: AsyncClient) -> None:
     await seeded_run(client)
 
     assert (await client.patch(f"/artifacts/{uuid4()}", json={"summary": "x"})).status_code == 404

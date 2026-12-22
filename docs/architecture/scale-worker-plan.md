@@ -108,7 +108,7 @@ LangGraph trước. Các điểm phải xử lý:
 - Dùng chung một chuỗi migration cho SQLite và Postgres. Ngày 2026-12-19, cả 15 migration và toàn
   bộ test của backend đã chạy qua trên Postgres 18. CI có một job chạy lại phần này.
 - Các transaction đánh số trong một thread hoặc kết thúc một run phải khóa dòng của thread trước
-  (`thread_turn`). Nếu không theo cùng một thứ tự, hai transaction có thể chờ nhau và Postgres hủy
+  (`lock_thread`). Nếu không theo cùng một thứ tự, hai transaction có thể chờ nhau và Postgres hủy
   một trong hai. Handler của worker phải giữ quy tắc này.
 - Kết nối tới Postgres luôn đặt múi giờ UTC, vì các cột thời gian không lưu múi giờ.
 - Dữ liệu trong file SQLite hiện có không tự chuyển sang Postgres. Nếu cần giữ, phải có một script

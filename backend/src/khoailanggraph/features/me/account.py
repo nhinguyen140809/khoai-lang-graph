@@ -251,13 +251,13 @@ async def usage_of_month(
         )
     # The assistant answers before any run exists, so its turns stand beside the steps rather than
     # under one: without them the view would show a smaller month than the one that was spent.
-    for turn in await run_usage.assistant_turns_in(session, UUID(str(user.id)), start, end):
+    for cost in await run_usage.reply_costs_in(session, UUID(str(user.id)), start, end):
         add(
-            usage_of(turn.usage_json),
-            turn.created_at.strftime("%Y-%m-%d"),
-            turn.project_id,
+            usage_of(cost.usage_json),
+            cost.created_at.strftime("%Y-%m-%d"),
+            cost.project_id,
             "assistant",
-            turn.model_id,
+            cost.model_id,
         )
     ordered = sorted(
         groups.items(),

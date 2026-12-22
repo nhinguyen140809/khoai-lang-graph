@@ -244,7 +244,7 @@ def test_the_model_is_told_before_its_last_turn() -> None:
     assert [HumanMessage("hand it in now") in read for read in chat.read] == [False, True]
 
 
-def test_calls_over_the_limit_are_answered_and_the_loop_ends() -> None:
+def test_calls_over_the_limit_get_an_error_result_and_the_loop_ends() -> None:
     desk, messages = Desk(), _start()
     chat = Script(_calls(_look("ab"), _look("cd", "2"), _look("ef", "3")))
 

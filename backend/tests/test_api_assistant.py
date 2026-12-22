@@ -18,7 +18,7 @@ from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.api.container import container_of
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant import DecisionKind
-from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )
@@ -37,7 +37,7 @@ from support.scripted_assistant import (
     SEEN,
     STEPS,
     WORDS,
-    assistant_answers,
+    assistant_replies,
     send_message,
 )
 
@@ -71,11 +71,11 @@ async def _commands_of_answer(client: AsyncClient, thread_id: str) -> list[dict[
     return list(messages[-1]["commands"])
 
 
-async def test_a_message_about_the_application_is_answered_without_a_run(
+async def test_a_message_about_the_application_gets_a_reply_without_a_run(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     project_id, thread_id = project_and_thread
-    with assistant_answers(kind="general", text="You can read the interviews first."):
+    with assistant_replies(kind="general", text="You can read the interviews first."):
         response = await send_message(client, thread_id, "Which document should I read first?")
 
     assert response.status_code == 201
@@ -117,7 +117,7 @@ async def test_a_message_about_the_work_starts_a_run(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(kind="workflow"):
+    with assistant_replies(kind="workflow"):
         response = await send_message(client, thread_id, TASK)
 
     body = response.json()
@@ -129,7 +129,7 @@ async def test_a_command_that_names_another_projects_document_is_dropped(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(
+    with assistant_replies(
         kind="general",
         text="Opening the plan.",
         commands=[
@@ -148,7 +148,7 @@ async def test_a_command_that_is_not_in_the_catalog_is_dropped(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(
+    with assistant_replies(
         kind="general",
         text="Here are the settings.",
         commands=[{"command": "send_to_workflow"}, {"command": "open_settings"}],
@@ -161,11 +161,11 @@ async def test_a_command_that_is_not_in_the_catalog_is_dropped(
     )
 
 
-async def test_a_request_the_app_does_not_serve_is_answered_and_opens_nothing(
+async def test_a_request_the_app_does_not_serve_gets_a_reply_and_opens_nothing(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(
+    with assistant_replies(
         kind="out_of_scope",
         text="The app does not write code. It can write the requirements of the login screen.",
         commands=[{"command": "open_settings"}],
@@ -184,11 +184,11 @@ async def test_a_request_the_app_does_not_serve_is_answered_and_opens_nothing(
 
 
 @pytest.mark.parametrize("kind", ["general", "out_of_scope"])
-async def test_an_answer_without_words_is_asked_for_again(
+async def test_a_reply_without_words_is_asked_for_again(
     client: AsyncClient, project_and_thread: tuple[str, str], kind: str
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(kind=kind, text=" "):
+    with assistant_replies(kind=kind, text=" "):
         WORDS.append("The app does not write code, only its requirements.")
         response = await send_message(client, thread_id, "Write the code of the login screen")
 
@@ -199,22 +199,22 @@ async def test_an_answer_without_words_is_asked_for_again(
 
 
 @pytest.mark.parametrize("kind", [DecisionKind.GENERAL, DecisionKind.OUT_OF_SCOPE])
-async def test_an_answer_that_never_gets_words_has_those_of_the_app_and_starts_no_work(
+async def test_a_reply_that_never_gets_words_has_those_of_the_app_and_starts_no_work(
     client: AsyncClient, project_and_thread: tuple[str, str], kind: DecisionKind
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(kind=kind, text=" "):
+    with assistant_replies(kind=kind, text=" "):
         response = await send_message(client, thread_id, "Write the code of the login screen")
 
     assert response.json()["run"]["workflow_name"] == "assistance"
-    assert await _answer_text(client, thread_id) == FALLBACK_ANSWERS[kind]["en"]
+    assert await _answer_text(client, thread_id) == FALLBACK_REPLIES[kind]["en"]
 
 
 async def test_the_prompt_lists_the_commands_of_the_catalog(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(kind="workflow"):
+    with assistant_replies(kind="workflow"):
         await send_message(client, thread_id, TASK)
 
     seen = "\n".join(SEEN)
@@ -222,12 +222,12 @@ async def test_the_prompt_lists_the_commands_of_the_catalog(
         assert f"`{key}`" in seen, f"the prompt does not list the command {key}"
 
 
-async def test_a_repeated_request_answers_once(
+async def test_a_repeated_request_gets_one_reply(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
     key = {"Idempotency-Key": "k1"}
-    with assistant_answers(kind="general", text="The cost limit stops a run that spends too much."):
+    with assistant_replies(kind="general", text="The cost limit stops a run that spends too much."):
         first = await send_message(client, thread_id, "What is the cost limit?", **key)
         second = await send_message(client, thread_id, "What is the cost limit?", **key)
 
@@ -261,7 +261,7 @@ async def test_reads_that_do_not_depend_on_each_other_cost_one_call_of_the_model
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
     answer = {"kind": "general", "text": "REQ-003 shows the review round."}
-    with assistant_answers(**answer):
+    with assistant_replies(**answer):
         STEPS.append(
             {
                 "tool_calls": [
@@ -283,14 +283,14 @@ async def test_reads_that_do_not_depend_on_each_other_cost_one_call_of_the_model
     assert [note["tool"] for note in steps[0]["notes"]] == ["read_item", "run_settings"]
 
 
-async def test_a_read_comes_back_before_the_answer(
+async def test_a_read_comes_back_before_the_reply(
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     """The model asks for one item, reads it, and answers from what it read."""
     project_id, thread_id = project_and_thread
     spec_id = await _seed_item(app, project_id)
     answer = {"kind": "general", "text": "REQ-003 shows the review round."}
-    with assistant_answers(**answer):
+    with assistant_replies(**answer):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
         response = await send_message(client, thread_id, "What does REQ-003 say?")
 
@@ -313,9 +313,9 @@ async def test_a_read_comes_back_before_the_answer(
     assert response.json()["run"]["step_count"] == 1
 
     messages = (await client.get(f"/threads/{thread_id}/messages")).json()["items"]
-    answer_message = messages[-1]
-    assert answer_message["agent_role"] == "assistant"
-    assert [ref["key"] for ref in answer_message["item_refs"]] == ["REQ-003"], (
+    reply_to_message = messages[-1]
+    assert reply_to_message["agent_role"] == "assistant"
+    assert [ref["key"] for ref in reply_to_message["item_refs"]] == ["REQ-003"], (
         "the answer names the item it was read from"
     )
     assert messages[0]["item_refs"] == [], "the question names nothing"
@@ -326,7 +326,7 @@ async def test_the_message_is_counted_where_the_budget_reads(
 ) -> None:
     """An answered message costs tokens that no run holds, so the usage view must show them."""
     _project_id, thread_id = project_and_thread
-    with assistant_answers(kind="general", text="The limit is 80 steps."):
+    with assistant_replies(kind="general", text="The limit is 80 steps."):
         await send_message(client, thread_id, "How many steps may a run take?")
 
     usage = (await client.get("/me/usage?group_by=agent_role")).json()
@@ -435,7 +435,7 @@ async def test_a_message_that_loses_the_race_to_start_a_run_waits_for_the_winner
 
     monkeypatch.setattr(runs_service, "unfinished_run_of_thread", stale_first)
 
-    with assistant_answers(kind="workflow"):
+    with assistant_replies(kind="workflow"):
         response = await send_message(client, thread_id, TASK)
 
     assert response.status_code == 201
@@ -467,7 +467,7 @@ async def test_a_run_that_loses_its_number_is_written_again_with_the_next_one(
 
     monkeypatch.setattr(numbering, "next_number", stale_first)
 
-    with assistant_answers(kind="general", text="You can read the interviews first."):
+    with assistant_replies(kind="general", text="You can read the interviews first."):
         response = await send_message(client, thread_id, "Which document should I read first?")
 
     assert response.status_code == 201
@@ -480,7 +480,7 @@ async def test_two_messages_sent_together_start_one_run_and_one_waits_for_it(
 ) -> None:
     _project_id, thread_id = project_and_thread
 
-    with assistant_answers(kind="workflow"):
+    with assistant_replies(kind="workflow"):
         first, second = await asyncio.gather(
             send_message(client, thread_id, TASK, **{"Idempotency-Key": "a"}),
             send_message(client, thread_id, TASK, **{"Idempotency-Key": "b"}),
@@ -513,7 +513,7 @@ async def test_the_request_ends_while_the_assistant_works_and_the_run_follows_it
     container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
     OPEN.clear()
     try:
-        with assistant_answers(kind="general", text="You can read the interviews first."):
+        with assistant_replies(kind="general", text="You can read the interviews first."):
             response = await send_message(client, thread_id, "Which document should I read first?")
             body = response.json()
 
@@ -536,7 +536,7 @@ async def test_the_request_ends_while_the_assistant_works_and_the_run_follows_it
     assert await _answer_text(client, thread_id) == "You can read the interviews first."
 
 
-async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_answer(
+async def test_a_question_that_comes_while_the_assistant_replies_waits_for_that_reply(
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
@@ -544,7 +544,7 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
     OPEN.clear()
     ASKED.clear()
     try:
-        with assistant_answers(kind="general", text="You can read the interviews first."):
+        with assistant_replies(kind="general", text="You can read the interviews first."):
             first = (await send_message(client, thread_id, "Which document first?")).json()
             assert await asyncio.to_thread(ASKED.wait, 10), "the first question is being answered"
             second = (await send_message(client, thread_id, "And which one after that?")).json()
@@ -569,14 +569,14 @@ async def test_a_question_that_comes_while_the_assistant_answers_waits_for_that_
     assert messages[1]["delivery"] == "delivered", "answered once its turn came"
 
 
-async def test_a_call_shows_in_the_run_before_the_answer_is_there(
+async def test_a_call_shows_in_the_run_before_the_reply_is_there(
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
     container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
     answer = {"kind": "general", "text": "REQ-003 shows the review round."}
-    with assistant_answers(**answer):
+    with assistant_replies(**answer):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
         # The first step makes the call at once; the second, the answer, waits.
         HOLD["after"] = 1
@@ -606,7 +606,7 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
     container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
-    with assistant_answers(kind="general", text="REQ-003 shows the review round, and so on."):
+    with assistant_replies(kind="general", text="REQ-003 shows the review round, and so on."):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
         # The model is held in its first step while the second message comes.
         OPEN.clear()
@@ -631,13 +631,13 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
     assert [entry["author"] for entry in messages].count("agent") == 1, "one reply for both"
 
 
-async def test_many_questions_sent_together_are_each_answered_and_numbered_in_order(
+async def test_many_questions_sent_together_each_get_a_reply_and_are_numbered_in_order(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
     asked = 6
 
-    with assistant_answers(kind="general", text="You can read the interviews first."):
+    with assistant_replies(kind="general", text="You can read the interviews first."):
         responses = await asyncio.gather(
             *(
                 send_message(client, thread_id, f"Which document should I read first? ({n})")
@@ -661,7 +661,7 @@ async def test_many_questions_sent_together_are_each_answered_and_numbered_in_or
     )
 
 
-async def test_a_run_that_cannot_get_a_number_answers_409_and_not_a_server_error(
+async def test_a_run_that_cannot_get_a_number_responds_409_and_not_a_server_error(
     app: FastAPI,
     client: AsyncClient,
     project_and_thread: tuple[str, str],
@@ -677,7 +677,7 @@ async def test_a_run_that_cannot_get_a_number_answers_409_and_not_a_server_error
 
     monkeypatch.setattr(numbering, "next_number", always_taken)
 
-    with assistant_answers(kind="general", text="You can read the interviews first."):
+    with assistant_replies(kind="general", text="You can read the interviews first."):
         response = await send_message(client, thread_id, "Which document should I read first?")
 
     assert response.status_code == 409
@@ -688,7 +688,7 @@ async def test_the_meaning_of_a_term_comes_from_the_app_and_not_from_the_model(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    with assistant_answers(kind="general", text="It says who needs something, what and why."):
+    with assistant_replies(kind="general", text="It says who needs something, what and why."):
         STEPS.append({"tool_calls": [{"tool": "look_up_term", "key": "user story"}]})
         response = await send_message(client, thread_id, "What is a user story?")
 
@@ -706,7 +706,7 @@ async def test_the_settings_that_the_assistant_reads_are_those_of_the_next_run(
     defaults = {"max_steps": 33, "max_cost_usd": 5.0, "review_checkpoints": ["checkpoint_spec"]}
     saved = await client.patch("/me/settings", json={"default_run_config": defaults})
     assert saved.status_code == 200
-    with assistant_answers(kind="general", text="A run stops at 3 dollars."):
+    with assistant_replies(kind="general", text="A run stops at 3 dollars."):
         STEPS.append({"tool_calls": [{"tool": "run_settings", "key": None}]})
         response = await client.post(
             f"/threads/{thread_id}/messages",

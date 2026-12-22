@@ -79,7 +79,7 @@ def _client(model: ScriptedModel, meter: FakeMeter | None = None) -> ModelClient
     return ModelClient(served, meter, max_attempts=3)
 
 
-def test_an_answer_that_breaks_the_schema_goes_back_with_the_reason() -> None:
+def test_an_output_that_breaks_the_schema_goes_back_with_the_reason() -> None:
     model = ScriptedModel({"text": "a"}, {"text": "a", "bin": "paper"})
 
     answer = _client(model).structured(ASKED, Sorted, BINS)
@@ -99,7 +99,7 @@ def test_a_lost_connection_is_tried_again_without_blaming_the_model() -> None:
     assert model.calls[1][1] == ASKED
 
 
-def test_an_answer_cut_at_the_length_limit_is_asked_for_shorter() -> None:
+def test_an_output_cut_at_the_length_limit_is_asked_for_shorter() -> None:
     cut = LengthFinishReasonError(
         completion=ChatCompletion(
             id="1", choices=[], created=0, model="one", object="chat.completion"

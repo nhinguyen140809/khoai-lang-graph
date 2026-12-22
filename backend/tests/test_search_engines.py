@@ -233,7 +233,7 @@ ENGINES: list[tuple[SearchEngine, SearchHit]] = [
 @pytest.mark.parametrize(
     ("engine", "expected"), ENGINES, ids=[type(engine).__name__ for engine, _ in ENGINES]
 )
-def test_an_engine_gives_the_documents_of_its_answer(
+def test_an_engine_gives_the_documents_of_its_response(
     engine: SearchEngine, expected: SearchHit
 ) -> None:
     assert engine.find("student mentors", {}, None) == [expected]
@@ -251,7 +251,7 @@ def test_an_engine_gives_the_documents_of_its_answer(
     ],
     ids=lambda engine: type(engine).__name__,
 )
-def test_an_engine_raises_when_the_answer_cannot_be_read(engine: SearchEngine) -> None:
+def test_an_engine_raises_when_the_response_cannot_be_read(engine: SearchEngine) -> None:
     with pytest.raises(ValueError, match=r".+"):
         engine.find("q", {}, None)
 
@@ -304,7 +304,7 @@ def test_a_key_is_not_shown_with_its_engine() -> None:
     assert "secret" not in repr(OpenAlexSearchEngine(reader, AGENT, 5, 100, api_key="secret"))
 
 
-def test_a_bot_check_of_duckduckgo_is_a_failure_and_not_an_empty_answer() -> None:
+def test_a_bot_check_of_duckduckgo_is_a_failure_and_not_an_empty_response() -> None:
     engine = DuckDuckGoSearchEngine(FakeCannedReader(b'<div class="anomaly-modal">A person?</div>'))
 
     with pytest.raises(ConnectionRefusedError):

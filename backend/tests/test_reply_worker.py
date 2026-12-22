@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features.assistant.models import AssistantTurnRow
+from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -24,8 +24,8 @@ from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution
 from support.api_runs import open_thread
 from support.app import open_app
-from support.assistant_turns import assistant_turn_handler, claim_assistant_turn, do_assistant_turns
-from support.scripted_assistant import OPEN, SEEN, STEPS, assistant_answers
+from support.replies import claim_reply, do_replies, reply_handler
+from support.scripted_assistant import OPEN, SEEN, STEPS, assistant_replies
 from support.scripted_assistant import send_message as send
 from support.settings import make_settings
 
@@ -84,7 +84,7 @@ async def _messages(client: AsyncClient, thread_id: str) -> list[dict[str, Any]]
 
 async def _stop_at_commit(app: FastAPI, number: int) -> bool:
     """Do the next answer in a worker that stops right after a commit; False when it ended first."""
-    claim = claim_assistant_turn(app, NO_LEASE)
+    claim = claim_reply(app, NO_LEASE)
     assert claim is not None
     commit, commits = AsyncSession.commit, 0
 
@@ -97,7 +97,7 @@ async def _stop_at_commit(app: FastAPI, number: int) -> bool:
 
     with patch.object(AsyncSession, "commit", stopping):
         try:
-            await asyncio.to_thread(assistant_turn_handler(app).run, claim)
+            await asyncio.to_thread(reply_handler(app).run, claim)
         except _Stop:
             return True
     return False
@@ -111,30 +111,30 @@ def _tokens(stored: bytes) -> int:
     return int(json.loads(stored)["output_tokens"])
 
 
-async def test_the_request_leaves_the_answer_to_a_worker(client: AsyncClient, app: FastAPI) -> None:
+async def test_the_request_leaves_the_reply_to_a_worker(client: AsyncClient, app: FastAPI) -> None:
     thread_id = await open_thread(client)
-    with assistant_answers(**ANSWERED):
+    with assistant_replies(**ANSWERED):
         sent = (await send(client, thread_id, QUESTION)).json()
         assert sent["run"]["status"] == "running"
         assert SEEN == [], "the process of the API called no model"
 
-        assert await do_assistant_turns(app) == 1
+        assert await do_replies(app) == 1
 
     assert (await _runs(client, thread_id))[0]["status"] == "succeeded"
     assert (await _messages(client, thread_id))[-1]["content"] == ANSWERED["text"]
 
 
 @pytest.mark.parametrize("commit", range(1, 7))
-async def test_a_worker_that_stops_at_any_commit_leaves_one_answer_with_its_whole_cost(
+async def test_a_worker_that_stops_at_any_commit_leaves_one_reply_with_its_whole_cost(
     client: AsyncClient, app: FastAPI, session: Session, commit: int
 ) -> None:
     thread_id = await open_thread(client)
-    with assistant_answers(**ANSWERED):
+    with assistant_replies(**ANSWERED):
         _script_a_read()
         await send(client, thread_id, QUESTION)
         if not await _stop_at_commit(app, commit):
             pytest.skip("the answer has fewer commits")
-        await do_assistant_turns(app)
+        await do_replies(app)
         calls = len(SEEN)
 
     [run] = await _runs(client, thread_id)
@@ -156,40 +156,40 @@ async def test_a_worker_that_stops_at_any_commit_starts_the_work_once(
     client: AsyncClient, app: FastAPI, session: Session, commit: int
 ) -> None:
     thread_id = await open_thread(client)
-    with assistant_answers(**ABOUT_THE_WORK):
+    with assistant_replies(**ABOUT_THE_WORK):
         _script_a_read()
         await send(client, thread_id, "Build a mentoring platform.")
         if not await _stop_at_commit(app, commit):
             pytest.skip("the answer has fewer commits")
-        await do_assistant_turns(app)
+        await do_replies(app)
 
     [run] = await _runs(client, thread_id)
     assert (run["status"], run["workflow_name"] != "assistance") == ("queued", True)
     [job] = session.scalars(select(JobRow).where(JobRow.kind == RUN_JOB)).all()
     assert json.loads(job.payload_json)["run_id"] == run["id"]
-    [turn] = session.scalars(select(AssistantTurnRow)).all()
+    [turn] = session.scalars(select(ReplyCostRow)).all()
     assert _tokens(turn.usage_json) > 0
 
 
-async def test_a_message_that_comes_while_the_last_one_goes_to_the_work_is_answered(
+async def test_a_message_that_comes_while_the_last_one_goes_to_the_work_gets_a_reply(
     client: AsyncClient, app: FastAPI
 ) -> None:
     thread_id = await open_thread(client)
     claimed = None
-    with assistant_answers(**ABOUT_THE_WORK):
+    with assistant_replies(**ABOUT_THE_WORK):
         OPEN.clear()
         try:
             await send(client, thread_id, "Build a mentoring platform.")
-            claimed = claim_assistant_turn(app)
+            claimed = claim_reply(app)
             assert claimed is not None
-            job = asyncio.create_task(asyncio.to_thread(assistant_turn_handler(app).run, claimed))
+            job = asyncio.create_task(asyncio.to_thread(reply_handler(app).run, claimed))
             await asyncio.sleep(0.5)  # the model has its only prompt and is held
             late = (await send(client, thread_id, "Add a mobile app too.")).json()
             assert late["message"]["delivery"] == "pending"
         finally:
             OPEN.set()
         await job
-        assert await do_assistant_turns(app) == 1, "the late message has an answer of its own"
+        assert await do_replies(app) == 1, "the late message has an answer of its own"
 
     sent = [m for m in await _messages(client, thread_id) if m["author"] == "user"]
     [run] = await _runs(client, thread_id)
@@ -197,17 +197,17 @@ async def test_a_message_that_comes_while_the_last_one_goes_to_the_work_is_answe
 
 
 @pytest.mark.parametrize("decision", [ABOUT_THE_WORK, ANSWERED])
-async def test_an_answer_that_is_cancelled_while_the_assistant_decides_starts_nothing(
+async def test_a_reply_that_is_cancelled_while_the_assistant_decides_starts_nothing(
     client: AsyncClient, app: FastAPI, decision: dict[str, Any]
 ) -> None:
     thread_id = await open_thread(client)
-    with assistant_answers(**decision):
+    with assistant_replies(**decision):
         OPEN.clear()
         try:
             await send(client, thread_id, "Build a mentoring platform.")
-            claimed = claim_assistant_turn(app)
+            claimed = claim_reply(app)
             assert claimed is not None
-            job = asyncio.create_task(asyncio.to_thread(assistant_turn_handler(app).run, claimed))
+            job = asyncio.create_task(asyncio.to_thread(reply_handler(app).run, claimed))
             await asyncio.sleep(0.5)  # the model has its only prompt and is held
             [run] = await _runs(client, thread_id)
             cancel = await client.post(f"/runs/{run['id']}/cancel")
@@ -220,33 +220,33 @@ async def test_an_answer_that_is_cancelled_while_the_assistant_decides_starts_no
     assert [message["author"] for message in await _messages(client, thread_id)] == ["user"]
 
 
-async def test_an_answer_that_is_given_up_fails_and_the_next_message_is_answered(
+async def test_a_reply_that_is_given_up_fails_and_the_next_message_gets_one(
     client: AsyncClient, app: FastAPI
 ) -> None:
     thread_id = await open_thread(client)
-    with assistant_answers(**ANSWERED):
+    with assistant_replies(**ANSWERED):
         await send(client, thread_id, QUESTION)
         await send(client, thread_id, "And after that one?")
-        claim = claim_assistant_turn(app)
+        claim = claim_reply(app)
         assert claim is not None
-        await asyncio.to_thread(assistant_turn_handler(app).gave_up, claim, "stopped")
-        assert await do_assistant_turns(app) == 1
+        await asyncio.to_thread(reply_handler(app).gave_up, claim, "stopped")
+        assert await do_replies(app) == 1
 
     assert [run["status"] for run in await _runs(client, thread_id)] == ["failed", "succeeded"]
 
 
-async def test_a_worker_that_lost_the_answer_writes_nothing_more(
+async def test_a_worker_that_lost_the_reply_writes_nothing_more(
     client: AsyncClient, app: FastAPI
 ) -> None:
     thread_id = await open_thread(client)
-    with assistant_answers(**ANSWERED):
+    with assistant_replies(**ANSWERED):
         await send(client, thread_id, QUESTION)
-        former = claim_assistant_turn(app, NO_LEASE)
+        former = claim_reply(app, NO_LEASE)
         assert former is not None
-        assert claim_assistant_turn(app) is not None, "another worker has the answer now"
+        assert claim_reply(app) is not None, "another worker has the answer now"
 
         with pytest.raises(Exception, match="ended"):
-            await asyncio.to_thread(assistant_turn_handler(app).run, former)
+            await asyncio.to_thread(reply_handler(app).run, former)
 
     assert [run["status"] for run in await _runs(client, thread_id)] == ["running"]
     assert [message["author"] for message in await _messages(client, thread_id)] == ["user"]

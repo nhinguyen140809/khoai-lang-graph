@@ -8,7 +8,7 @@ from khoailanggraph.agents.requirements_engineering.output_parts import (
 )
 
 
-def test_the_first_notes_of_an_answer_are_taken_in_order() -> None:
+def test_the_first_notes_of_an_output_are_taken_in_order() -> None:
     texts = ["I read.", "I compare.", "I write."]
     output = NarratedOutput(notes=[StepNoteOutput(kind="doing", text=text) for text in texts])
 

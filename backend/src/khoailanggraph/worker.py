@@ -14,7 +14,7 @@ import structlog
 from dependency_injector import providers
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
-from khoailanggraph.features.runs import ASSISTANT_TURN_JOB, RUN_JOB, job_handlers
+from khoailanggraph.features.runs import REPLY_JOB, RUN_JOB, job_handlers
 from khoailanggraph.llm import turn_off_langsmith
 from khoailanggraph.platform.db import loggable_database_url
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
@@ -47,7 +47,7 @@ def build_worker(
         WorkerLimits(
             concurrency={
                 RUN_JOB: limits.worker_max_runs,
-                ASSISTANT_TURN_JOB: limits.worker_max_assistant_turns,
+                REPLY_JOB: limits.worker_max_assistant_turns,
             },
             lease=limits.worker_lease,
             poll_interval=limits.worker_poll_interval,

@@ -60,7 +60,7 @@ def test_only_the_first_pages_are_shown_and_the_report_says_so() -> None:
     assert f"[{MAX_SHOWN + 1}]" not in report
 
 
-def test_a_source_that_did_not_answer_is_named() -> None:
+def test_a_source_that_did_not_respond_is_named() -> None:
     report = report_of(SearchResult(hits=_pages(1), failed=("Tavily",)), _pages(1), AGENT_LIMITS)
 
     assert "These sources did not answer: Tavily." in report

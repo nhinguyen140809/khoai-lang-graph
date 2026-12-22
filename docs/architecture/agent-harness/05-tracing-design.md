@@ -225,7 +225,7 @@ Span `step` được mở bên ngoài graph của LangGraph, tại thời điể
 
 | Span hoặc event | Nơi mở trong target design | Nơi mở ở giai đoạn 1 của [migration plan](08-migration-plan.md) |
 |---|---|---|
-| run | Execution, khi bắt đầu một lần thực thi | `RunWalker.execute`, và `answer_message` của assistant |
+| run | Execution, khi bắt đầu một lần thực thi | `RunWalker.execute`, và `reply_to_message` của assistant |
 | step | Step execution | `_begin_step`, và nơi bước kết thúc |
 | agent | Agent loop | chưa có agent loop |
 | llm | Model access, một span cho mỗi lần gọi | `ModelFactory`, qua một callback gắn vào model |

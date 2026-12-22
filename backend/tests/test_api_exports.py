@@ -259,7 +259,7 @@ async def test_the_exports_of_a_project_come_newest_first(client: AsyncClient) -
     assert [entry["id"] for entry in rest["items"]] == ids[::-1][2:]
 
 
-async def test_an_export_that_does_not_exist_or_whose_project_is_gone_answers_404(
+async def test_an_export_that_does_not_exist_or_whose_project_is_gone_responds_404(
     client: AsyncClient,
 ) -> None:
     project_id, _thread_id = await seeded_run(client)

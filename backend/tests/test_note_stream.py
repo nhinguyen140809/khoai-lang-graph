@@ -63,7 +63,7 @@ def test_no_note_comes_twice() -> None:
     assert again == []
 
 
-def test_an_empty_list_and_an_answer_without_notes_give_nothing() -> None:
+def test_an_empty_list_and_an_output_without_notes_give_nothing() -> None:
     assert _read([json.dumps({"notes": [], "report": "x"})]) == [[]]
     assert _read([json.dumps({"report": "x"})]) == [[]]
 
@@ -104,7 +104,7 @@ class _Walker:
         self.notes.append(dict(note))
 
 
-def test_the_gate_sends_each_note_while_the_answer_is_still_coming() -> None:
+def test_the_gate_sends_each_note_while_the_output_is_still_coming() -> None:
     walker = _Walker()
     gate = UsageGate(cast("RunWalker", walker))
     text = json.dumps(ANSWER)

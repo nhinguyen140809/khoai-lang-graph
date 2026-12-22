@@ -25,9 +25,9 @@ from khoailanggraph.agents.assistance import ASSISTANT_RECIPE
 from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.features import threads
 from khoailanggraph.features.assistant.commands import command_lines, kept_commands
-from khoailanggraph.features.assistant.fallback_answers import FALLBACK_ANSWERS
+from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.model_calls import MessageMeter, answered, with_words
-from khoailanggraph.features.assistant.models import AssistantTurnRow
+from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
     AssistantStep,
@@ -133,7 +133,7 @@ async def _finish(
     are answered here, with the words of the app when the model gave none; refusals open nothing."""
     if decision is None or decision.kind == DecisionKind.WORKFLOW:
         return _workflow()
-    words = decision.text.strip() or FALLBACK_ANSWERS[decision.kind][project.output_language]
+    words = decision.text.strip() or FALLBACK_REPLIES[decision.kind][project.output_language]
     if decision.kind == DecisionKind.OUT_OF_SCOPE:
         return AssistantDecision(kind=decision.kind, text=words)
     commands = await kept_commands(session, project, decision)
@@ -281,7 +281,7 @@ def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
     )
 
 
-async def record_turn(
+async def record_reply_cost(
     session: AsyncSession,
     user: UserRow,
     project: ProjectRow,
@@ -289,7 +289,7 @@ async def record_turn(
     outcome: AssistantOutcome,
 ) -> None:
     """Keep what the message cost, so the usage view and the budget count it."""
-    row = AssistantTurnRow(
+    row = ReplyCostRow(
         user_id=user.id,
         project_id=project.id,
         thread_id=thread.id,
