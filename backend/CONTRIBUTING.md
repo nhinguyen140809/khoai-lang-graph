@@ -52,6 +52,7 @@ The evaluation harness is not part of `backend/`, and the backend never imports 
 
 - **Features don't import each other's internals.** Use the other feature's public service, exported from its `__init__.py`. Cross-feature database links are foreign keys referenced by id, not ORM relationships.
 - **Business rules live in `domain/`:** content schemas, the integrity rules of artifacts, items and trace links, key generation, and domain exceptions. They are pure functions and models: no database, no HTTP, no LangGraph, no settings.
+- **No import cycle, at any depth.** Inside every package, two subpackages or modules of the same parent never import each other, directly or through others, also when one side only needs the other for annotations. The contract `acyclic_siblings` in `pyproject.toml` checks it; the imports that close the cycles between the features today are its `ignore_imports`, a list that only shrinks. A type that two modules need from each other moves to a module of its own, as `step_result.py` and `decision_spec.py` of the workflow did.
 - **Shared code knows no business.** `shared/` never imports a feature, an agent or a module, and never names a domain object.
 - **A module stays under 400 lines.** `tests/architecture/module_size.py` checks it; the modules above it today are in its baseline, which only shrinks.
 
