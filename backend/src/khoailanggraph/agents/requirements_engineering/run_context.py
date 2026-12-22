@@ -13,11 +13,9 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.corpus_search import Search
-    from khoailanggraph.agents.requirements_engineering.ports import (
-        ArtifactSink,
-        DirectiveSink,
-        LlmGate,
-    )
+    from khoailanggraph.agents.requirements_engineering.ports import DirectiveSink, LlmGate
+    from khoailanggraph.agents.requirements_engineering.step import NoteStream, StepResult
+    from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.llm import ModelClient, ModelClients
     from khoailanggraph.llm.usage import Usage
     from khoailanggraph.settings import AgentSettings, DecisionSettings
@@ -48,8 +46,11 @@ class RunContext:
     """What the nodes of one run are handed."""
 
     run_id: str
-    # Where a node writes the documents and the links of the project.
-    artifact_sink: ArtifactSink
+    # The changes of the step that runs. Whoever runs the steps saves them and empties the set
+    # when a step ends; until then, the nodes read the project as the changes leave it.
+    changes: ChangeSet
+    # Takes the result of each step, which whoever runs the steps records.
+    keep_result: Callable[[StepResult], None]
     # How many of the last messages of an interview a model reads.
     max_interview_messages: int
     # Gives the client of the model that an agent calls.
@@ -61,6 +62,8 @@ class RunContext:
     limits: AgentSettings
     # Where a node reads what the user asked of a document; without it, nothing was asked.
     directive_sink: DirectiveSink | None = None
+    # Where the notes of a step go while it runs; without it, they are only kept with the result.
+    note_stream: NoteStream | None = None
     # Counts and limits the calls of the models; without it, they are not counted.
     llm_gate: LlmGate | None = None
     # The model of each role that the run chose, over the default of the role.

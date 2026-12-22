@@ -178,6 +178,18 @@
           "type": "integer",
           "minimum": 1,
           "description": "Version of the prompt file of the role that runs of this definition use."
+        },
+        "reads": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/name" },
+          "description": "The artifact kinds that a step of the role reads. A step reads no other kind. Without it, the role reads any kind."
+        },
+        "writes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/name" },
+          "description": "The artifact kinds that a step of the role creates or changes, its items and the links from them included. A step writes no other kind. Without it, the role writes any kind."
         }
       },
       "required": ["key", "label", "description", "prompt_version"]

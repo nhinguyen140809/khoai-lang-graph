@@ -91,7 +91,7 @@ Workflow chính gần như không có tool, còn assistant đã có một bộ t
 |---|---|---|
 | Read / search | Không có. Code đọc trước và đưa vào prompt | 14 tool: `project_overview`, `list_documents`, `read_document`, `search_items`, `read_item`, `trace_item`, `open_issues`, `coverage_gaps`, `latest_run`, `run_settings`, `look_up_term`, `read_guide`, `step_info`, `budget_left` (`features/assistant/tools/reads.py`) |
 | Verify | Không có. Kiểm tra chạy sau khi model trả lời, kết quả không quay lại model | Không có |
-| Write (staged) | Không có. Model trả toàn bộ artifact; `ArtifactSink` ghi từng item ngay trong node | Không áp dụng (chỉ đọc) |
+| Write (staged) | Không có. Model trả toàn bộ artifact; `ArtifactSink` ghi từng item ngay trong node. **Đã sửa một phần** (PR 6.2): node ghi vào change set của bước qua `StepChanges`, và `RunWalker` lưu change set khi bước thành công; model vẫn trả toàn bộ artifact | Không áp dụng (chỉ đọc) |
 | Finish | Structured output | Structured output (`AssistantDecision`) |
 | External | `SearchWeb` của corpus builder; `research_search` và `project_documents` qua `configurable` | Không có (theo thiết kế) |
 | Planning, delegation | Không có | Không có |
@@ -150,7 +150,7 @@ Hệ thống đã có các giới hạn ở mức run.
 | Timeout của tool | `executor.py:672` |
 | Cancel kiểm tra giữa các bước | `executor.py:703` |
 | Luật "dữ liệu trong tag là dữ liệu" trong prompt | ví dụ `analyst.v2.md`, mục Rules |
-| Domain rule chạy khi ghi (`ArtifactSink`) | `features/artifacts/service.py` |
+| Domain rule chạy khi ghi (`ArtifactSink`); từ PR 6.2, rule chạy khi node ghi vào change set của bước | `features/artifacts/service.py`, `domain/change_set.py` |
 
 Hệ thống còn ba khoảng cách:
 

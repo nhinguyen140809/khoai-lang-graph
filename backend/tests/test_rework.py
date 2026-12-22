@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import StepArtifactSink
+from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.live_items import live_items
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.rework import DraftWriter
+from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.shared.types.errors import ErrorCode
 from support.change_sets import (
@@ -24,7 +25,6 @@ from support.change_sets import (
     places,
     raw_content,
 )
-from support.in_memory_sinks import InMemoryStepJournal
 
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.state import ItemRef
@@ -40,10 +40,10 @@ class _Rework:
         saved.add_item("ASM-001", ASSUMPTION, assumption_content("Payment"))
         self.saved = saved
         self.changes = change_set_over(saved)
-        self.sink = StepArtifactSink(self.changes, InMemoryStepJournal())
+        entries = StagedEntryReader(self.changes.entries)
         self.known: dict[str, ItemRef] = {}
-        current = live_items(self.sink, self.sink.read_artifact(PROJECT, ANALYSIS))
-        self.drafts = DraftWriter(self.sink, ANALYSIS, current, self.known)
+        current = live_items(entries, entries.read_artifact(PROJECT, ANALYSIS))
+        self.drafts = DraftWriter(StepChanges(self.changes), ANALYSIS, current, self.known)
 
     def current_keys(self) -> list[str]:
         superseded = {

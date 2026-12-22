@@ -74,8 +74,10 @@ class RunJournal:
         self._touched_artifacts: dict[str, None] = {}
         self._touched_items: dict[str, None] = {}
 
-    def begin_node(self, agent_role: str | None) -> None:
-        """A node starts: its writes are credited to its role, and its report starts empty."""
+    def begin_node(self, step_id: UUID, agent_role: str | None) -> None:
+        """A node starts in a step: its writes are credited to the step and to its role, and its
+        report starts empty."""
+        self.step_id = step_id
         self.agent_role = agent_role
         self._touched_artifacts.clear()
         self._touched_items.clear()

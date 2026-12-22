@@ -35,7 +35,7 @@
 | Unit | Một hàm hoặc class thuần: luật domain, render, parser, helper | pytest, bảng case | `test_<module>.py`, ví dụ `test_links.py`, `test_rules.py` | ms |
 | Contract | Hai cài đặt của một interface cho cùng kết quả (`DatabaseStateStore` và `MemoryStateStore`; `SqlEntryLookup` và `InMemoryEntryLookup`) | một bộ test chạy trên mỗi cài đặt qua fixture có tham số | `test_contract_<interface>.py` (chưa có) | ms đến s |
 | Store | Đường ghi vào DB và luật toàn vẹn của nó | SQLite trong bộ nhớ hoặc file, `file_app` | `test_store_<subject>.py` | s |
-| Workflow | Graph chạy với fake model: thứ tự bước, routing, quote, link | `fake_llm`, `InMemoryArtifactSink` (là `StepArtifactSink` trên dữ liệu trong bộ nhớ, dùng cùng `ChangeSet` và cùng luật với app) | `test_workflow*.py` | s |
+| Workflow | Graph chạy với fake model: thứ tự bước, routing, quote, link | `fake_llm`, `InMemoryStepResults` (giữ `StepResult` của từng bước và một `ChangeSet` trên dữ liệu trong bộ nhớ, cùng luật với app) | `test_workflow*.py` | s |
 | API | Hợp đồng HTTP: status, code lỗi, quyền, idempotency, stream | `httpx.AsyncClient` trên app, `seeded_run` | `test_api_<feature>.py` | s |
 | Migration | Alembic lên và xuống | `test_migrations.py` | | s |
 | Eval | Chất lượng output với model thật | evaluation harness | `research/` ở gốc repo, cạnh `backend/` (giai đoạn 2) | phút, có chi phí |

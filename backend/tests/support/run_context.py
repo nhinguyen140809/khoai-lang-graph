@@ -10,12 +10,12 @@ from khoailanggraph.llm import ModelClients
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
 from support.fake_data import DEMO_INTENT
 from support.fake_search import demo_research_search
-from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, DirectiveSink
+    from khoailanggraph.agents.requirements_engineering.ports import DirectiveSink
 
 # Every role answers with the scripted model of the tests.
 SCRIPTED_MODELS = dict.fromkeys(agent_roles(), "fake:demo")
@@ -28,15 +28,17 @@ NO_DECISIONS = DecisionSettings(decision_provider=DecisionProvider.OFF)
 
 
 def fake_run_context(
-    sink: ArtifactSink | None = None,
+    steps: InMemoryStepResults | None = None,
     directives: DirectiveSink | None = None,
     models: Mapping[str, str] = SCRIPTED_MODELS,
     decisions: DecisionSettings = NO_DECISIONS,
 ) -> RunContext:
     """A run that answers the demo idea with scripted models, writing to memory."""
+    steps = steps if steps is not None else InMemoryStepResults()
     return RunContext(
         run_id="run-1",
-        artifact_sink=sink if sink is not None else InMemoryArtifactSink(),
+        changes=steps.changes,
+        keep_result=steps.keep,
         directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
         models=models,
         clients=ModelClients(get_settings().llm),

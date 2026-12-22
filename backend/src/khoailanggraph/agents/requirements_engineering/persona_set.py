@@ -8,13 +8,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, TypedDict
 
+from khoailanggraph.agents.requirements_engineering.kinds import (
+    INTERVIEW_TRANSCRIPT,
+)
 from khoailanggraph.agents.requirements_engineering.refs import artifact_ref, item_ref
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, ItemRef  # noqa: TC001 - the fields of a typed dict
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
 
 INTERVIEWED = "completed"
 
@@ -30,7 +33,7 @@ class InterviewsToHold(TypedDict):
 
 
 def interviews_to_hold(
-    sink: ArtifactSink, project_id: str, kept: Sequence[ItemRecord], added: Sequence[ItemRef]
+    entries: EntryReader, project_id: str, kept: Sequence[ItemRecord], added: Sequence[ItemRef]
 ) -> InterviewsToHold:
     """The state from which the interviews go on: the personas whose interview is finished come
     first and the cursor stands after them, on the first persona who has not been heard."""
@@ -38,7 +41,7 @@ def interviews_to_hold(
     waiting = [entry for entry in kept if entry not in heard]
     return InterviewsToHold(
         personas=[*map(item_ref, [*heard, *waiting]), *added],
-        interview_transcripts=_transcripts_of(sink, project_id, kept),
+        interview_transcripts=_transcripts_of(entries, project_id, kept),
         interview_turn=0,
         active_persona_index=len(heard),
         interviewer_stop=False,
@@ -46,11 +49,11 @@ def interviews_to_hold(
 
 
 def _transcripts_of(
-    sink: ArtifactSink, project_id: str, personas: Sequence[ItemRecord]
+    entries: EntryReader, project_id: str, personas: Sequence[ItemRecord]
 ) -> list[ArtifactRef]:
     """The interviews that were held or begun with these personas."""
     found = (
-        sink.read_artifact(project_id, "interview_transcript", subject_id=entry["item_id"])
+        entries.read_artifact(project_id, INTERVIEW_TRANSCRIPT, subject_id=entry["item_id"])
         for entry in personas
     )
     return [artifact_ref(record) for record in found if record is not None]

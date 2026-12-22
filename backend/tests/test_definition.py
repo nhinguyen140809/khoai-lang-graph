@@ -63,6 +63,15 @@ def test_every_named_id_exists() -> None:
         assert str(artifact["kind"]) in artifact_kinds
         for item_kind in artifact.get("item_kinds", []):
             assert str(item_kind) in item_kinds
+    for role in wf.agent_roles().values():
+        for kind in [*role.get("reads", []), *role.get("writes", [])]:
+            assert str(kind) in artifact_kinds, (role["key"], kind)
+
+
+def test_every_agent_role_says_which_kinds_it_reads_and_writes() -> None:
+    for role in wf.agent_roles().values():
+        assert "reads" in role, role["key"]
+        assert "writes" in role, role["key"]
 
 
 def test_checkpoint_options_route_and_default_exactly_once() -> None:

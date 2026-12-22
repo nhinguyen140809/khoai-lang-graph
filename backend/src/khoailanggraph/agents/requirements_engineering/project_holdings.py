@@ -9,12 +9,27 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NewType
 
+from khoailanggraph.agents.requirements_engineering.kinds import (
+    AMBIGUITY_ISSUE,
+    ANALYZED_REQUIREMENT,
+    BACKLOG_ITEM,
+    CONFLICT,
+    ELICITATION_PLAN,
+    PERSONA,
+    PERSONA_CATALOG,
+    PRODUCT_BACKLOG,
+    REQUIREMENT_SPECIFICATION,
+    REQUIREMENTS_ANALYSIS,
+    RESEARCH_CORPUS,
+    SOURCE_DOCUMENT,
+    SPEC_REQUIREMENT,
+    VALIDATION_ISSUE,
+)
 from khoailanggraph.agents.requirements_engineering.live_items import (
     all_items,
     of_kind,
     without_superseded,
 )
-from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.keys import key_prefixes, keys_in
 from khoailanggraph.domain.links import SECTION_KIND
 from khoailanggraph.shared.text import shorten
@@ -22,7 +37,7 @@ from khoailanggraph.shared.text import shorten
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
 
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
 
 # The key of a stage in the workflow definition.
 StageKey = NewType("StageKey", str)
@@ -31,7 +46,7 @@ StageKey = NewType("StageKey", str)
 TITLE_LENGTH = 120
 OPEN = "open"
 # The items of these kinds are in documents that the router does not read.
-UNREAD_KINDS = (SECTION_KIND, ItemKind("validation_issue"))
+UNREAD_KINDS = (SECTION_KIND, VALIDATION_ISSUE)
 UNREAD_PREFIXES = tuple(f"{prefix}-" for kind in UNREAD_KINDS for prefix in key_prefixes(kind))
 INTERVIEW_WORDS = {
     "not_started": "not interviewed yet",
@@ -109,33 +124,33 @@ class ProjectReading:
 
 
 def read_project(
-    sink: ArtifactSink, project_id: str, *, stage: StageKey, unread_uploads: Sequence[str]
+    entries: EntryReader, project_id: str, *, stage: StageKey, unread_uploads: Sequence[str]
 ) -> ProjectReading:
     """Read the items that count now; a superseded one says what is no longer so."""
-    plan = sink.read_artifact(project_id, "elicitation_plan")
-    catalog = sink.read_artifact(project_id, "persona_catalog")
+    plan = entries.read_artifact(project_id, ELICITATION_PLAN)
+    catalog = entries.read_artifact(project_id, PERSONA_CATALOG)
 
     held = {
-        kind: all_items(sink, sink.read_artifact(project_id, kind))
+        kind: all_items(entries, entries.read_artifact(project_id, kind))
         for kind in (
-            "research_corpus",
-            "requirements_analysis",
-            "requirement_specification",
-            "product_backlog",
+            RESEARCH_CORPUS,
+            REQUIREMENTS_ANALYSIS,
+            REQUIREMENT_SPECIFICATION,
+            PRODUCT_BACKLOG,
         )
     }
-    held["persona_catalog"] = all_items(sink, catalog)
+    held[PERSONA_CATALOG] = all_items(entries, catalog)
     live = {kind: without_superseded(items) for kind, items in held.items()}
 
-    analysis = live["requirements_analysis"]
-    personas = of_kind(live["persona_catalog"], "persona")
+    analysis = live[REQUIREMENTS_ANALYSIS]
+    personas = of_kind(live[PERSONA_CATALOG], PERSONA)
     open_points = [
         item
-        for item in [*of_kind(analysis, "ambiguity_issue"), *of_kind(analysis, "conflict")]
+        for item in [*of_kind(analysis, AMBIGUITY_ISSUE), *of_kind(analysis, CONFLICT)]
         if item["content"]["status"] == OPEN
     ]
-    specification = of_kind(live["requirement_specification"], "spec_requirement")
-    backlog = of_kind(live["product_backlog"], "backlog_item")
+    specification = of_kind(live[REQUIREMENT_SPECIFICATION], SPEC_REQUIREMENT)
+    backlog = of_kind(live[PRODUCT_BACKLOG], BACKLOG_ITEM)
     return ProjectReading(
         holdings=ProjectHoldings(
             topics=_terms(plan and plan["content"], "topics"),
@@ -145,10 +160,10 @@ def read_project(
                 if catalog is None
                 else _terms(catalog["content"], "uncovered_stakeholder_types")
             ),
-            documents=len(of_kind(live["research_corpus"], "source_document")),
+            documents=len(of_kind(live[RESEARCH_CORPUS], SOURCE_DOCUMENT)),
             unread_uploads=[shorten(name, TITLE_LENGTH) for name in unread_uploads],
             personas={item["key"]: _persona_line(item) for item in personas},
-            analyzed_requirements=len(of_kind(analysis, "analyzed_requirement")),
+            analyzed_requirements=len(of_kind(analysis, ANALYZED_REQUIREMENT)),
             open_points=_texts(open_points, "title"),
             specification=_texts(specification, "statement", max_chars=None),
             backlog=_texts(backlog, "title", max_chars=None),

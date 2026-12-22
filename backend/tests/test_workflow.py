@@ -27,15 +27,25 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
     from khoailanggraph.agents.requirements_engineering.run_context import RunContext
     from khoailanggraph.agents.requirements_engineering.state import REState
+    from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering.corpus_sources import with_every_upload
 from khoailanggraph.agents.requirements_engineering.definition import agent_roles
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
+from khoailanggraph.agents.requirements_engineering.kinds import (
+    ELICITATION_PLAN,
+    EVIDENCED_BY,
+    PERSONA_CATALOG,
+    PRODUCT_BACKLOG,
+    REQUIREMENT_SPECIFICATION,
+    REQUIREMENTS_ANALYSIS,
+    RESEARCH_CORPUS,
+)
 from khoailanggraph.agents.requirements_engineering.nodes import PROMPTS_PACKAGE
 from khoailanggraph.agents.requirements_engineering.outputs import (
     InterviewerTurnOutput,
@@ -43,8 +53,10 @@ from khoailanggraph.agents.requirements_engineering.outputs import (
 )
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import ItemRef
+from khoailanggraph.agents.requirements_engineering.step import StepContext
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
 from khoailanggraph.domain import rules as domain_rules
+from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from support.fake_data import (
     DEMO_INTENT,
@@ -55,13 +67,13 @@ from support.fake_data import (
     plan_answer,
 )
 from support.fake_llm import FakeChatModel
-from support.in_memory_sinks import InMemoryArtifactSink, InMemoryDirectiveSink
+from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 from support.run_context import fake_run_context
 from support.scripted_run import finished_run, run_state
 
 
 def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0915, PLR0914 - older than the rule
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     directives = InMemoryDirectiveSink()
     graph = build_re_graph()
 
@@ -73,11 +85,11 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert final["iteration_count"] == 2
 
     # Every stage wrote its artifact exactly as v1 defines the kinds.
-    plan = sink.read_artifact("project-1", "elicitation_plan")
-    catalog = sink.read_artifact("project-1", "persona_catalog")
-    analysis = sink.read_artifact("project-1", "requirements_analysis")
-    spec = sink.read_artifact("project-1", "requirement_specification")
-    backlog = sink.read_artifact("project-1", "product_backlog")
+    plan = sink.entries.read_artifact("project-1", ELICITATION_PLAN)
+    catalog = sink.entries.read_artifact("project-1", PERSONA_CATALOG)
+    analysis = sink.entries.read_artifact("project-1", REQUIREMENTS_ANALYSIS)
+    spec = sink.entries.read_artifact("project-1", REQUIREMENT_SPECIFICATION)
+    backlog = sink.entries.read_artifact("project-1", PRODUCT_BACKLOG)
     assert plan
     assert catalog
     assert analysis
@@ -85,7 +97,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert backlog
 
     # — the research stage: corpus, observations, evidence chains —
-    corpus = sink.read_artifact("project-1", "research_corpus")
+    corpus = sink.entries.read_artifact("project-1", RESEARCH_CORPUS)
     assert corpus
     sources = [entry for entry in sink.items if entry["kind"] == "source_document"]
     assert len(sources) == 3
@@ -316,7 +328,7 @@ def test_research_gates_fail_the_run_at_the_lying_node() -> None:
             graph = build_re_graph()
             final = graph.invoke(
                 run_state(),
-                context=fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()),
+                context=fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()),
             )
         assert final["status"] == "failed", (dataset_class.__name__, final)
         message = str(final["error"]["message"])
@@ -348,7 +360,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
     documents render as `upload://` hits the curator keeps first, mining
     quotes their text verbatim, and the persona agent answers on the record
     the upload produced — origin `upload` stamped on the SRC item."""
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     directives = InMemoryDirectiveSink()
     upload_text = (
         "Parents report that 70% of mentoring\nquestions repeat weekly. "
@@ -403,20 +415,16 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
     # The whole run settles green on the one-persona fixtures: analysis,
     # specification, backlog and a passing validation all in the store.
     assert final["status"] == "succeeded", (final.get("error"), final.get("current_stage"))
-    for kind in (
-        "requirements_analysis",
-        "requirement_specification",
-        "product_backlog",
-    ):
-        assert sink.read_artifact("project-1", kind) is not None, kind
+    for kind in (REQUIREMENTS_ANALYSIS, REQUIREMENT_SPECIFICATION, PRODUCT_BACKLOG):
+        assert sink.entries.read_artifact("project-1", kind) is not None, kind
     assert [entry for entry in sink.items if entry["kind"] == "spec_requirement"]
-    assert sink.read_artifact("project-1", "research_corpus") is not None
+    assert sink.entries.read_artifact("project-1", RESEARCH_CORPUS) is not None
     reports = [a for a in sink.artifacts if a["kind"] == "validation_report"]
     assert len(reports) == 1
     assert reports[0]["content"]["status"] == "pass"
 
 
-def _item(sink: InMemoryArtifactSink, item_id: str) -> dict[str, object]:
+def _item(sink: InMemoryStepResults, item_id: str) -> dict[str, object]:
     return next(entry for entry in sink.items if entry["item_id"] == item_id)
 
 
@@ -444,10 +452,10 @@ def test_a_quote_that_is_not_in_the_message_makes_the_sink_refuse_the_link() -> 
     message = next(entry for entry in sink.items if entry["kind"] == "interview_message")
 
     with pytest.raises(IntegrityError):
-        sink.add_link(
+        sink.step().changes.add_link(
             source_id=str(raw["item_id"]),
             target_id=str(message["item_id"]),
-            link_type="derived_from",
+            link_type=LinkType("derived_from"),
             target_quote="words that nobody said",
         )
 
@@ -467,7 +475,7 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
                 "covered_by_last_answer": [],
             }
 
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     with patch.object(llm_factory, "make_demo_data", lambda _name: SilentOpeningData()):
         final = build_re_graph().invoke(
             run_state(), context=fake_run_context(sink, InMemoryDirectiveSink())
@@ -477,7 +485,7 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
     transcripts = [a for a in sink.artifacts if a["kind"] == "interview_transcript"]
     assert transcripts
     for transcript in transcripts:
-        assert sink.read_items(str(transcript["artifact_id"])), transcript["title"]
+        assert sink.entries.read_items(str(transcript["artifact_id"])), transcript["title"]
 
 
 def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
@@ -508,7 +516,7 @@ def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
     before = len(sink.links)
 
     nodes._evidence_links(  # noqa: SLF001 - older than the rule
-        sink,
+        sink.step(),
         str(raw["item_id"]),
         known,
         [
@@ -546,9 +554,9 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
     before = len(sink.links)
 
     nodes._link_each(  # noqa: SLF001 - older than the rule
-        sink,
+        sink.step(),
         str(raw["item_id"]),
-        "evidenced_by",
+        EVIDENCED_BY,
         known,
         [MessageLink(message=str(other["key"]), target_quote="words that nobody said")],
     )
@@ -570,7 +578,7 @@ def test_a_link_to_an_unknown_key_is_left_out() -> None:
     before = len(sink.links)
 
     nodes._link_each(  # noqa: SLF001 - older than the rule
-        sink, str(raw["item_id"]), "evidenced_by", {}, [MessageLink(message="MSG-999")]
+        sink.step(), str(raw["item_id"]), EVIDENCED_BY, {}, [MessageLink(message="MSG-999")]
     )
 
     assert len(sink.links) == before
@@ -582,7 +590,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
     before = len(sink.links)
 
     nodes._add_link(  # noqa: SLF001 - older than the rule
-        sink,
+        sink.step(),
         source_id=str(raw["item_id"]),
         target_id=str(raw["item_id"]),
         link_type="derived_from",
@@ -646,17 +654,17 @@ def _state_asking_before_the_plan() -> REState:
 def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_plan() -> None:
     """The first round of a project, with the plan checkpoint on, ends with the questions: they
     wait in the brief of the checkpoint that asks them, and no plan is written yet."""
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        update = nodes.planner_node(
+        update: dict[str, Any] = nodes.planner_node(
             _state_asking_before_the_plan(), fake_run_context(sink, InMemoryDirectiveSink())
         )
 
     (question,) = update["review_briefs"]["checkpoint_plan"]["questions"]
     assert question["key"] == "login"
     assert "elicitation_plan" not in update, "no plan before the answers"
-    assert sink.read_artifact("project-1", "elicitation_plan") is None
+    assert sink.entries.read_artifact("project-1", ELICITATION_PLAN) is None
     assert routing.route_after_planner({**run_state(), **update}) == "checkpoint_plan"  # type: ignore[typeddict-item]
 
 
@@ -670,15 +678,17 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
     state["review_briefs"] = {
         "checkpoint_plan": {"questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]}
     }
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _AskingPlannerData()):
-        update = nodes.planner_node(state, fake_run_context(sink, InMemoryDirectiveSink()))
+        update: dict[str, Any] = nodes.planner_node(
+            state, fake_run_context(sink, InMemoryDirectiveSink())
+        )
 
     assert "elicitation_plan" in update
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
     assert "How do students sign in?: own" in _AskingPlannerData.seen_by_the_plan[0]
-    plan = sink.read_artifact("project-1", "elicitation_plan")
+    plan = sink.entries.read_artifact("project-1", ELICITATION_PLAN)
     assert plan is not None
     assert "questions" not in plan["content"], "the questions are asked, not documented"
     assert routing.route_after_planner({**state, **update}) == "corpus_builder"  # type: ignore[typeddict-item]
@@ -694,14 +704,14 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
         }
     }
 
-    update = nodes.planner_node(
-        state, fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
+    update: dict[str, Any] = nodes.planner_node(
+        state, fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
     )
 
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
 
 
-def _transcripts(sink: InMemoryArtifactSink) -> list[dict[str, object]]:
+def _transcripts(sink: InMemoryStepResults) -> list[dict[str, object]]:
     return [entry for entry in sink.artifacts if entry["kind"] == "interview_transcript"]
 
 
@@ -734,16 +744,16 @@ def test_an_interview_that_reaches_the_turn_limit_is_closed_and_summed_up_too() 
 
 def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_again() -> None:
     sink = finished_run()
-    analysis = sink.read_artifact("project-1", "requirements_analysis")
+    analysis = sink.entries.read_artifact("project-1", REQUIREMENTS_ANALYSIS)
     assert analysis is not None
     conflicts = [
         dict(entry)
-        for entry in sink.read_items(analysis["artifact_id"])
+        for entry in sink.entries.read_items(analysis["artifact_id"])
         if entry["kind"] == "conflict"
     ]
     assert conflicts, "the scripted analysis records a conflict between personas"
 
-    items = nodes._rework_items(sink, run_state(), conflicts)  # noqa: SLF001 - older than the rule
+    items = nodes._rework_items(sink.entries, run_state(), conflicts)  # noqa: SLF001 - older than the rule
 
     about = [item for item in items if item["role"] == "about"]
     addressed = [item for item in items if item["role"] == "addressed_to"]
@@ -754,7 +764,7 @@ def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_a
     assert len({item["item_id"] for item in addressed}) == len(addressed)
 
 
-def _messages(sink: InMemoryArtifactSink, speaker_is_interviewer: bool) -> list[dict[str, object]]:  # noqa: FBT001 - older than the rule
+def _messages(sink: InMemoryStepResults, speaker_is_interviewer: bool) -> list[dict[str, object]]:  # noqa: FBT001 - older than the rule
     return [
         entry["content"]
         for entry in sink.items
@@ -812,7 +822,7 @@ def test_the_interviewer_is_told_how_many_turns_an_interview_may_have() -> None:
     state = run_state()
     with patch.object(llm_factory, "make_demo_data", lambda _name: RecordingData()):
         build_re_graph().invoke(
-            state, context=fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
+            state, context=fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
         )
 
     budget = nodes.run_config_of(state).parameters.max_turns
@@ -858,7 +868,7 @@ class _UnclearMessageData(DemoData):
 
 def _router_context(message: str) -> RunContext:
     return replace(
-        fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()),
+        fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()),
         pending_messages=[{"id": "m1", "content": message}],
     )
 
@@ -881,7 +891,7 @@ def _router_state(*, asks_on: bool) -> REState:
 
 def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the_answers() -> None:
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        update = nodes.intent_router_node(
+        update: dict[str, Any] = nodes.intent_router_node(
             _router_state(asks_on=True), _router_context("Change the limit")
         )
 
@@ -907,8 +917,8 @@ def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() 
     }
 
     with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
-        context = fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink())
-        update = nodes.intent_router_node(state, context)
+        context = fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink())
+        update: dict[str, Any] = nodes.intent_router_node(state, context)
 
     assert update["routed_target"] == "requirement_engineer"
     assert update["review_briefs"]["ask_message"] == {}, "the next message starts clean"
@@ -945,7 +955,7 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
             seen.append(user)
             return plan_answer(system, user, call_number)
 
-    sink = InMemoryArtifactSink()
+    sink = InMemoryStepResults()
     directives = InMemoryDirectiveSink()
     context = fake_run_context(sink, directives)
 
@@ -981,7 +991,7 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
     ) -> tuple[dict[str, Any], InMemoryDirectiveSink]:
         state["run_config"]["review_checkpoints"] = ["ask_message"] if asks_on else []
         directives = InMemoryDirectiveSink()
-        context = fake_run_context(InMemoryArtifactSink(), directives)
+        context = fake_run_context(InMemoryStepResults(), directives)
         with patch.object(llm_factory, "make_demo_data", lambda _name: _UnclearMessageData()):
             update = nodes.intent_router_node(state, context)
         return update, directives
@@ -999,6 +1009,16 @@ def test_a_step_that_has_nothing_to_read_sends_the_message_to_the_step_that_make
         held[name] = [{"item_id": "i1", "key": "K-1", "version": 1}]  # type: ignore[typeddict-item]
     update, _ = routed(held, asks_on=False)
     assert update["routed_target"] == "analyst"
+
+
+def _reader_of(fake: object) -> EntryReader:
+    """A fake that reads like the entries of a step."""
+    return cast("EntryReader", fake)
+
+
+def _step_over(fake: object) -> StepContext:
+    """A step whose reads and writes both go to a fake that records them."""
+    return StepContext(_reader_of(fake), None, cast("StepChanges", fake))
 
 
 class _AnswerThatKeepsMoving:
@@ -1054,7 +1074,7 @@ def test_a_write_that_loses_a_race_is_tried_again_on_a_fresh_read() -> None:
     sink = _AnswerThatKeepsMoving(stale_writes=1)
 
     nodes._record_what_the_last_answer_gave(  # noqa: SLF001 - older than the rule
-        cast("ArtifactSink", sink),
+        _step_over(sink),
         _answer_messages(),
         InterviewerTurnOutput(
             question="What else?",
@@ -1071,7 +1091,7 @@ def test_an_answer_that_keeps_moving_fails_the_run_with_item_conflict() -> None:
 
     with pytest.raises(RunLimitError) as raised:
         nodes._record_what_the_last_answer_gave(  # noqa: SLF001 - older than the rule
-            cast("ArtifactSink", sink),
+            _step_over(sink),
             _answer_messages(),
             InterviewerTurnOutput(
                 question="What else?",
@@ -1164,7 +1184,7 @@ def test_the_requirement_that_answers_an_open_question_closes_it() -> None:
     sink = _RecordingSink(question)
 
     nodes._close_resolved(  # noqa: SLF001 - older than the rule
-        cast("ArtifactSink", sink),
+        _step_over(sink),
         [cast("ItemRecord", question)],
         [ResolutionDraft(ambiguity="AMB-001", resolution="A session lasts 30 minutes.")],
     )
@@ -1192,7 +1212,7 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
     sink = _RecordingSink(settled)
 
     nodes._close_resolved(  # noqa: SLF001 - older than the rule
-        cast("ArtifactSink", sink),
+        _step_over(sink),
         [cast("ItemRecord", settled)],
         [ResolutionDraft(ambiguity="AMB-002", resolution="An administrator.")],
     )
@@ -1236,7 +1256,7 @@ def test_the_rework_is_told_what_the_last_validation_found() -> None:
     )
 
     text = nodes.validation_directive(
-        cast("ArtifactSink", sink),
+        _reader_of(sink),
         {"validation_report": {"artifact_id": "report-1"}},
     )
 
@@ -1248,13 +1268,13 @@ def test_the_rework_is_told_what_the_last_validation_found() -> None:
 def test_a_pass_without_a_validation_report_is_told_nothing() -> None:
     sink = _ReportSink([])
 
-    assert nodes.validation_directive(cast("ArtifactSink", sink), {"validation_report": None}) == ""
+    assert nodes.validation_directive(_reader_of(sink), {"validation_report": None}) == ""
 
 
 def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:
     messages = [cast("ItemRecord", {"key": f"MSG-{number}"}) for number in range(5)]
     context = replace(
-        fake_run_context(InMemoryArtifactSink(), InMemoryDirectiveSink()), max_interview_messages=2
+        fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()), max_interview_messages=2
     )
 
     recent = nodes._recent_messages(context, messages)  # noqa: SLF001 - the limit has no public entry

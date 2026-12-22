@@ -19,7 +19,8 @@ from khoailanggraph.shared.types.errors import ErrorCode
 if TYPE_CHECKING:
     from collections.abc import Iterable, MutableMapping, Sequence
 
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.ports import ItemRecord
+    from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
     from khoailanggraph.domain.entries import ItemKind
 
 logger = structlog.get_logger(__name__)
@@ -38,12 +39,12 @@ class DraftWriter:
 
     def __init__(
         self,
-        sink: ArtifactSink,
+        changes: StepChanges,
         artifact_id: str,
         current: Iterable[ItemRecord],
         known: MutableMapping[str, ItemRef],
     ) -> None:
-        self._sink = sink
+        self._changes = changes
         self._artifact_id = artifact_id
         self._current = {item["key"]: item for item in current}
         self._known = known
@@ -91,7 +92,7 @@ class DraftWriter:
             # An earlier draft took its place already: this one is another part of a split.
             return self.add(kind, content, ref=ref, supersedes=[*supersedes, key])
         try:
-            item = self._sink.rewrite_item(
+            item = self._changes.rewrite_item(
                 existing["item_id"],
                 content,
                 reason=REWORK,
@@ -113,8 +114,8 @@ class DraftWriter:
     ) -> ItemRef:
         """Write a draft as a new item, which stands where the first item that it replaces stood."""
         replaced = (self._current[key]["item_id"] for key in supersedes if key in self._current)
-        item = self._sink.add_item(
-            self._artifact_id, kind, content, ref=ref, in_place_of=next(replaced, None)
+        item = self._changes.add_item(
+            self._artifact_id, kind, content, in_place_of=next(replaced, None)
         )
         self._supersede(item, supersedes)
         return self._know(item, ref)
@@ -134,7 +135,7 @@ class DraftWriter:
             if replaced is None:
                 logger.warning("supersedes a key that is not in the artifact", key=key)
                 continue
-            self._sink.add_link(
+            self._changes.add_link(
                 source_id=item["item_id"], target_id=replaced["item_id"], link_type=SUPERSEDES
             )
             if self._known[key]["item_id"] == replaced["item_id"]:

@@ -5,19 +5,21 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.ports import ArtifactSink, ItemRecord
+    from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
     from khoailanggraph.agents.requirements_engineering.state import REState
     from khoailanggraph.settings import AgentSettings
 
 
 def persona_knowledge(
-    state: REState, sink: ArtifactSink, persona: ItemRecord, limits: AgentSettings
+    state: REState, entries: EntryReader, persona: ItemRecord, limits: AgentSettings
 ) -> str:
     """What the persona knows from research, besides its own profile: what the stakeholder group it
     is built from said in the research documents, one line for each observation. The observations
     the persona is grounded in come first. Without mined observations the persona has only its
     profile."""
-    records = [sink.read_item(reference["item_id"]) for reference in state.get("observations", [])]
+    records = [
+        entries.read_item(reference["item_id"]) for reference in state.get("observations", [])
+    ]
     if not records:
         return "(none)"
     grounded_in = persona["content"].get("grounded_in")

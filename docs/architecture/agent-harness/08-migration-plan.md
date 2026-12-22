@@ -89,7 +89,7 @@ Các bảng của từng giai đoạn liệt kê việc ở mức nhỏ để d�
 | G15 nhật ký bước và tóm tắt phỏng vấn | 4.8 nhật ký bước, 4.9 tóm tắt phỏng vấn | đổi hành vi | G14 |
 | G16 agent loop | 5.1 AgentLoop, 5.4 mô tả tool có version | refactor | G10 |
 | G17 read tool và corpus builder | 5.2 corpus builder dạng loop, 5.3 read tool, T11 bỏ fallback của research | đổi hành vi nhỏ | G16 |
-| G18 change set | 6.1 ChangeSet, 6.2 đường lưu mới, T6 step thất bại không để lại gì | refactor | G16. Đã làm trên branch, trừ `StepResult` và việc bỏ phần ghi của `ArtifactSink` |
+| G18 change set | 6.1 ChangeSet, 6.2 đường lưu mới, T6 step thất bại không để lại gì | refactor | G16. Đã làm, trừ adapter `single` đổi output thành change set (node vẫn ghi từng thay đổi qua `StepChanges`) |
 | G19 pilot analyst | 6.3 analyst dạng loop | đổi hành vi, điểm quyết định D-T1 | G18 |
 | G20 engineer và backlog | 6.4 engineer dạng loop, 6.5 backlog dạng loop, T10 trace theo item thay thế | đổi hành vi | G19 |
 | G21 validator | 6.6 validator dạng loop, T13 checklist của validator | đổi hành vi | G20 |
@@ -167,8 +167,8 @@ Thiết kế chi tiết ở [context design](04-context-design.md).
 
 | PR | Nội dung | Đổi hành vi | Xong khi |
 |---|---|---|---|
-| 4.1 task brief | Bảng `directives` thêm `source`, `consumed_by_step_id`; mọi nơi tạo chỉ thị ghi `Directive`; `TaskBriefBuilder`; thay `_directive_for`, `_decisions_of`, `validation_directive` | Có (#136) | Test review có feedback rồi message; task `rework` của eval không giảm |
-| 4.2 bỏ bản sao item trong state | Bỏ danh sách tham chiếu item khỏi state (`personas`, các list `ItemRef`); đọc qua `ArtifactSink` khi node chạy | Có (#139) | Test thêm và xóa persona trong lúc review |
+| 4.1 task brief | Bảng `directives` thêm `source`, `consumed_by_step_id`; mọi nơi tạo chỉ thị ghi `Directive`; `TaskBriefBuilder`; thay `_directive_for`, `_decisions_of`, `validation_directive`; `StepContext` thêm `brief`, `project_id` và `run_config`, để node không đọc chúng từ state và `RunContext` nữa | Có (#136) | Test review có feedback rồi message; task `rework` của eval không giảm |
+| 4.2 bỏ bản sao item trong state | Bỏ danh sách tham chiếu item khỏi state (`personas`, các list `ItemRef`); đọc qua `EntryReader` của bước khi node chạy | Có (#139) | Test thêm và xóa persona trong lúc review |
 | 4.3 ContextBuilder | `shared/agents/context.py`: `ContextBuilder`, `Section`, `SectionRecord`; test ngân sách và overflow | Không | Test unit. Đã làm ([context design](04-context-design.md) mục 2); chưa role nào dùng |
 | 4.4 công thức context | Công thức context cho từng role ở chế độ `single`; node gọi `ContextBuilder` thay cho tự ghép `prompt_values`; span `context` | Không (ngân sách đặt đủ lớn để không cắt) | Snapshot test: messages giống hệt trước khi đổi |
 | 4.5 ngân sách context | Đặt ngân sách theo [context design](04-context-design.md) mục 6 | Có khi project lớn | `dev`: không giảm metric; trace ghi chỗ bị cắt |
@@ -227,7 +227,7 @@ Thiết kế chi tiết ở [tools design](03-tools-design.md) mục 4 đến 6,
 | PR | Nội dung | Đổi hành vi | Xong khi |
 |---|---|---|---|
 | 6.1 ChangeSet | `domain/change_set.py`: `ChangeSet`, `EntryLookup`; dùng `validate_content`, `check_link`, `check_quote`, `has_cycle` | Không | Test unit, dùng lại `quote_cases.py`. Đã làm, gồm cả di chuyển item, viết lại item bằng item mới và luật chỉ đổi trường lifecycle tại chỗ; test ở `test_change_set.py`, `test_change_set_places.py` và `test_change_set_links.py`, file cuối dùng lại `quote_cases.py` |
-| 6.2 đường lưu mới | Đường lưu mới: node trả `StepResult` có change set; `RunWalker` lưu change set cùng state trong một transaction; adapter `single` cho từng role đổi output thành change set. `ArtifactSink` chỉ còn phần đọc (role chỉ đọc thì không nhận interface có thao tác ghi) | Không | Test workflow qua không đổi; trace `save` có số item. Đã làm phần lưu trong một transaction và trace `save`. Chưa làm: node trả `StepResult`, `ArtifactSink` chỉ còn phần đọc |
+| 6.2 đường lưu mới | Đường lưu mới: node trả `StepResult` có change set; `RunWalker` lưu change set cùng state trong một transaction; adapter `single` cho từng role đổi output thành change set. `ArtifactSink` chỉ còn phần đọc (role chỉ đọc thì không nhận interface có thao tác ghi) | Không | Test workflow qua không đổi; trace `save` có số item. Đã làm: lưu trong một transaction, trace `save`, node trao `StepResult` cho `RunWalker` ([target architecture](07-target-architecture.md) mục 12), `ArtifactSink` được thay bằng `EntryReader` và `StepChanges`, node chỉ đọc nhận `ReadingStep`. Chưa làm: adapter `single` đổi structured output thành change set; node vẫn gọi từng thao tác của `StepChanges` |
 | 6.3 analyst dạng loop | Pilot: analyst dạng `loop` với tool của [tools design](03-tools-design.md) mục 6; xóa 5 hàm `_normalize_*` của analyst | Có | Eval `dev` và `rework` so với baseline; quyết định D-T1 |
 | 6.4 engineer dạng loop | requirement_engineer dạng loop; xóa `_normalize_engineer_*` | Có | Như 6.3 |
 | 6.5 backlog dạng loop | backlog_manager dạng loop | Có | Như 6.3 |
@@ -257,11 +257,11 @@ Theo `../target-design.md` mục 8, bước 3 đến 8:
 | Bước | Nội dung | Ghi chú với harness |
 |---|---|---|
 | 8.1 khung module | Khung `domain`, `application`, `infrastructure` cho từng module, từ module không import module nào. Mã lỗi mang nghĩa nghiệp vụ chuyển từ `shared/types/errors.py` về module sở hữu nó ([error codes](18-error-codes.md) mục 3.5) | `ChangeSet` chuyển vào `modules/artifacts/domain` |
-| 8.2 tách executor | Tách `executor.py` thành Runs và Execution: `RunExecution`, `StepExecution`, `GraphWalker`, `StepGuard` | `StepExecution` đã có hình dạng từ 6.2; chỉ dời và đổi tên |
+| 8.2 tách executor | Tách `executor.py` thành Runs và Execution: `RunExecution`, `StepExecution`, `GraphWalker`, `StepGuard`. `StepExecution` tạo một change set riêng cho mỗi bước và gọi role, nhận `StepResult` làm giá trị trả về; bỏ `RunContext.changes` và `RunContext.keep_result`, hiện các bước của một lần đi qua run dùng chung một change set và `RunWalker` làm rỗng nó sau mỗi bước. Test in-memory cần một `EntryLookup` in-memory biết lưu change set của bước trước | `StepExecution` đã có hình dạng từ 6.2; chỉ dời và đổi tên |
 | 8.2a commit idempotent | Commit idempotent của bước: khóa (`run_id`, `step_seq`), `run_steps` lưu `state_update`; chạy lại một node đã `succeeded` trả kết quả đã lưu (`07-target-architecture.md` mục 6.1) | Làm trước khi bật checkpointer; test dừng ở ba điểm của mục 6.1 |
 | 8.2b checkpointer | Interface `WorkflowWalker`, `CheckpointStore` và implementation LangGraph ([target architecture](07-target-architecture.md) mục 6.1); bật checkpointer (`SqliteSaver`, sau đó `PostgresSaver`) cho state điều khiển; review bằng `interrupt()` và `Command(resume=...)`; retry chép checkpoint sang thread mới; bỏ `_resumed_state`, `_retried_state`, `start_at` và cột `state_json`, thêm `checkpoint_id` | Test pause, resume, retry, hủy hiện có phải qua không đổi; `runtime.md` cập nhật phần chạy tiếp của chế độ `background` |
 | 8.2c node safe_point | Node `safe_point` dựng từ definition thay cho việc dừng stream rồi chạy lại từ `intent_router` | Sau giai đoạn 7 |
-| 8.3 tách nodes.py | `nodes.py` tách theo role, theo bảng hàm ở `../target-design.md` mục 7.1 | Sau giai đoạn 6, node đã nhỏ lại vì phần sửa output và ghi DB đã đi. Ngoại lệ ở đoạn dưới bảng |
+| 8.3 tách nodes.py | `nodes.py` tách theo role, theo bảng hàm ở `../target-design.md` mục 7.1. Role trả report và note trong `StepResult` thay vì ghi vào `StepContext`, để `StepContext` chỉ còn dữ liệu đọc và change set | Sau giai đoạn 6, node đã nhỏ lại vì phần sửa output và ghi DB đã đi. Ngoại lệ ở đoạn dưới bảng |
 | 8.4 worker | Nhiều worker trên Postgres (#143, [target design](../target-design.md) mục 5, [kế hoạch worker](../scale-worker-plan.md)). Đã làm trước 8.2a và 8.2b | Run tự chạy tiếp nhờ hoàn tác bước bị mất rồi chạy lại từ state đã lưu, nên không cần checkpointer. Khi 8.2a và 8.2b xong, phần hoàn tác trong `features/runs/recovery.py` được xem lại |
 | 8.5 eval trên execution | Evaluation harness dùng `RunExecution` với adapter in-memory; bỏ SQLite tạm của 2.1 | Trace JSONL không đổi định dạng |
 

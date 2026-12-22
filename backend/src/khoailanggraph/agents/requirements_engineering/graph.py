@@ -60,7 +60,7 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph
     from langgraph.runtime import Runtime
 
-    from khoailanggraph.agents.requirements_engineering.nodes import NodeFn
+    from khoailanggraph.agents.requirements_engineering.step import NodeFn
 
 
 class GraphNode(Protocol):
