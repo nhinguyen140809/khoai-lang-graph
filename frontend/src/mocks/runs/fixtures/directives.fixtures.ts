@@ -28,6 +28,8 @@ export const directiveFixtures: Directive[] = [
     issued_by_step_id: null,
     human_decision_id: mockId(IdPrefix.Decision, 1),
     target_node: 'interviewer',
+    source: 'review_feedback',
+    consumed_by_step_id: null,
     iteration: 1,
     instruction: 'Clarify CONF-001: would a layered design work?',
     items: [
@@ -44,6 +46,8 @@ export const directiveFixtures: Directive[] = [
     issued_by_step_id: analystStep.id,
     human_decision_id: null,
     target_node: 'analyst',
+    source: 'message',
+    consumed_by_step_id: null,
     iteration: 2,
     instruction: 'Check the first requirement again.',
     items: [{ item: itemRefOf('REQ-001'), role: 'about' }],
