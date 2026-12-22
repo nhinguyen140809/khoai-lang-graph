@@ -170,5 +170,5 @@ class CaseWalk:
             },
             "artifacts": await self._client.every(f"{project}/artifacts"),
             "items": await self._client.every(f"{project}/items"),
-            "links": (await self._client.get(f"{project}/trace-links"))["items"],
+            "links": await self._client.every(f"{project}/trace-links"),
         }

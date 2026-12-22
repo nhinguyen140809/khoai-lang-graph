@@ -7,7 +7,6 @@ from functools import lru_cache
 from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session, aliased
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain import rules as domain_rules
@@ -18,8 +17,8 @@ from khoailanggraph.features.artifacts.models import (
     ArtifactRevisionRow,
     ArtifactRow,
     ItemRevisionRow,
-    TraceLinkRow,
 )
+from khoailanggraph.features.artifacts.trace_links import current_links, link_view
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID
@@ -29,6 +28,7 @@ from khoailanggraph.shared.types.errors import FieldProblem, not_found, validati
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
     from khoailanggraph.platform.origin import Origin
 
@@ -347,46 +347,6 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
     return views, next_cursor
 
 
-async def _live_links(
-    session: AsyncSession, project_id: UUID
-) -> list[tuple[TraceLinkRow, ArtifactItemRow, ArtifactItemRow]]:
-    """The current links of a project whose two ends are live items, by source key, type and
-    target key."""
-    source = aliased(ArtifactItemRow, name="source_item")
-    target = aliased(ArtifactItemRow, name="target_item")
-    result = await session.execute(
-        select(TraceLinkRow, source, target)
-        .join(source, source.id == TraceLinkRow.source_item_id)
-        .join(target, target.id == TraceLinkRow.target_item_id)
-        .where(
-            TraceLinkRow.project_id == project_id,
-            TraceLinkRow.deleted_at.is_(None),
-            source.deleted_at.is_(None),
-            target.deleted_at.is_(None),
-        )
-        .order_by(source.key, TraceLinkRow.link_type, target.key)
-    )
-    return [(link, src, tgt) for link, src, tgt in result.all()]
-
-
-def link_view(link: TraceLinkRow) -> schemas.TraceLink:  # noqa: D103 - older than the rule
-    return schemas.TraceLink(
-        id=str(link.id),
-        source_item_id=str(link.source_item_id),
-        target_item_id=str(link.target_item_id),
-        link_type=link.link_type,
-        target_version=link.target_version,
-        source_quote=link.source_quote,
-        target_quote=link.target_quote,
-        note=link.note,
-    )
-
-
-async def list_project_links(session: AsyncSession, project_id: UUID) -> list[schemas.TraceLink]:
-    """The current trace links of a project."""
-    return [link_view(link) for link, _source, _target in await _live_links(session, project_id)]
-
-
 @lru_cache
 def _title_field(kind: str) -> str | None:
     field = schema_dict(kind).get("x-ui-title-field")
@@ -436,7 +396,7 @@ async def _graph_of(
             link_type=str(link.link_type),
             target_version=link.target_version,
         )
-        for link, _source, _target in await _live_links(session, project_id)
+        for link in await current_links(session, project_id)
         if str(link.source_item_id) in nodes and str(link.target_item_id) in nodes
     ]
     return traceability.Graph(nodes=nodes, edges=edges), by_id
@@ -505,7 +465,7 @@ async def _trace_of(
         _parse_direction(direction),
         depth,
     )
-    links = {str(link.id): link for link, _s, _t in await _live_links(session, project_id)}
+    links = {str(link.id): link for link in await current_links(session, project_id)}
     return schemas.Trace(
         items=[
             schemas.TraceItem(
