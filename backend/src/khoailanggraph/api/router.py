@@ -15,7 +15,7 @@ from fastapi import APIRouter, Request
 
 from khoailanggraph.api import messages
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features import me, model_catalog, workflow_definition
+from khoailanggraph.features import me, model_catalog, threads, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
@@ -35,6 +35,7 @@ signed_in_router = APIRouter(dependencies=[me.SignedIn])
 signed_in_router.include_router(me_router)
 signed_in_router.include_router(account_router)
 signed_in_router.include_router(projects_router)
+signed_in_router.include_router(threads.router)
 signed_in_router.include_router(model_catalog.router)
 signed_in_router.include_router(runs_router)
 signed_in_router.include_router(artifacts_router)

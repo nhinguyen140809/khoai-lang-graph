@@ -11,11 +11,8 @@ from fastapi import APIRouter, Query, Request, Response
 from khoailanggraph.domain.statuses import ProjectStatus
 from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects import messages, schemas, service
-from khoailanggraph.features.projects.dependencies import OwnedProject, OwnsProject
+from khoailanggraph.features.projects.dependencies import OwnedProject  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
-from khoailanggraph.features.threads import OwnedThread
-from khoailanggraph.features.threads import schemas as thread_schemas
-from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
@@ -118,87 +115,3 @@ async def delete_project(
     """Soft delete a project; one with an unfinished run answers 409."""
     await service.delete_project(db, row)
     return Response(status_code=204)
-
-
-@router.get("/projects/{project_id}/threads", dependencies=[OwnsProject])
-async def list_threads(
-    project_id: UUID,
-    user: me.CurrentUser,
-    db: deps.DbSession,
-    cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
-) -> Page[thread_schemas.ThreadSummary]:
-    """The conversation of the project, newest message first (§5)."""
-    views, next_cursor = await thread_service.list_threads(
-        db,
-        project_id=project_id,
-        owner_id=UUID(str(user.id)),
-        cursor=cursor,
-        limit=limit,
-    )
-    return Page(items=views, next_cursor=next_cursor)
-
-
-@router.post("/projects/{project_id}/threads", status_code=201, dependencies=[OwnsProject])
-async def create_thread(
-    project_id: UUID,
-    request: Request,
-    user: me.CurrentUser,
-    db: deps.DbSession,
-    response: Response,
-) -> thread_schemas.ThreadSummary:
-    """Create the empty conversation; 201 + Location (§5)."""
-    row = await thread_service.create_thread(
-        db,
-        project_id=project_id,
-        owner_id=UUID(str(user.id)),
-        created_by=UUID(str(user.id)),
-    )
-    response.headers["Location"] = path_to(request, get_thread, thread_id=row.id)
-    return await thread_service.thread_view(db, row)
-
-
-@router.get("/threads")
-async def list_user_threads(
-    user: me.CurrentUser,
-    db: deps.DbSession,
-    project_id: Annotated[UUID | None, Query()] = None,
-    cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
-) -> Page[thread_schemas.ThreadSummary]:
-    """The threads of the user across their projects, `?project_id=` keeps one project's;
-    newest message first (§5)."""
-    views, next_cursor = await thread_service.list_user_threads(
-        db, owner_id=UUID(str(user.id)), project_id=project_id, cursor=cursor, limit=limit
-    )
-    return Page(items=views, next_cursor=next_cursor)
-
-
-@router.patch("/threads/{thread_id}")
-async def update_thread(
-    row: OwnedThread,
-    body: thread_schemas.ThreadPatch,
-    db: deps.DbSession,
-) -> thread_schemas.ThreadSummary:
-    """Change the title or the status of a thread."""
-    await thread_service.update_thread(db, row, body)
-    return await thread_service.thread_view(db, row)
-
-
-@router.delete("/threads/{thread_id}", status_code=204)
-async def delete_thread(
-    row: OwnedThread,
-    db: deps.DbSession,
-) -> Response:
-    """Soft delete a thread; one with an unfinished run answers 409."""
-    await thread_service.delete_thread(db, row)
-    return Response(status_code=204)
-
-
-@router.get("/threads/{thread_id}")
-async def get_thread(
-    row: OwnedThread,
-    db: deps.DbSession,
-) -> thread_schemas.ThreadSummary:
-    """One thread, with its unfinished run and the status of its latest run."""
-    return await thread_service.thread_view(db, row)

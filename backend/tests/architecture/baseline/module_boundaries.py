@@ -60,8 +60,6 @@ INTERNAL_IMPORTS: set[str] = {
     "features.me.account -> features.projects.validation",
     "features.me.account -> features.runs.models",
     "features.me.account -> features.runs.usage",
-    "features.projects.router -> features.threads.schemas",
-    "features.projects.router -> features.threads.service",
     "features.projects.service -> features.artifacts.models",
     "features.projects.service -> features.me.models",
     "features.projects.service -> features.runs.models",
