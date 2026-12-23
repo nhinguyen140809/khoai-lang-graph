@@ -40,7 +40,8 @@ Every suppression names its rule (`# noqa: S603`, `# type: ignore[arg-type]`) an
 Current layout and rules, enforced by import-linter in `just lint` and CI:
 
 ```text
-features/*    -> agents, llm, tools, integrations, platform, domain, settings
+features/*    -> modules/*, agents, llm, tools, integrations, platform, domain, settings
+modules/*     -> agents, llm, tools, integrations, platform, domain, settings  (inside: see below)
 api/          -> features/* (through their package and routers), platform, domain, settings
 agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
 tools         -> agents.ports, integrations, platform, domain, settings
@@ -64,18 +65,26 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `langchain_openai`, `openai`, `langchain_anthropic`, `anthropic`, `typesafe_sdk` | The adapter of the provider in `llm/providers/`; `typesafe_sdk` by the decision layer |
 | `langchain_core` | `agents/`, `llm/` and the loop of the agents in `shared/agents/loop.py` |
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
-| `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/` |
+| `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/`, the `infrastructure` of each module |
 | `pydantic_settings`, `dotenv` | `settings/` |
-| `pwdlib` | `features/me/hashing.py` |
+| `pwdlib` | `shared/security/password_hashing.py` |
 | `opentelemetry` | `shared/observability/tracing.py` |
 | `trafilatura` | `shared/html_text.py` |
 | `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |
 
-Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The contracts that come with it (not in place yet):
+Target layout ([target design](../docs/architecture/target-design.md)): one package per module with `domain`, `application` and `infrastructure`; a module imports only the public API of another. The features move to `modules/` one per pull request; `accounts` has moved. Inside a module, in place for the modules that moved:
+
+- **`domain`** holds the types and the rules of the module as plain dataclasses, and the repository interfaces (`domain/repositories.py`), which the application calls.
+- **`application`** holds the operations, one class per group of operations, and the ports it needs from outside (`application/ports.py`): hashing, the rules of the workflow, the data of other modules. The clock and new ids are the shared types `Clock` and `IdSource` of `shared/types/`. It takes them through its constructor and never commits; the caller owns the transaction.
+- **`infrastructure`** holds the tables, the repositories over them, the adapters of the ports, the routers with their schemas, and the request dependencies that build the operations over the database session of the request.
+- **Contracts** in `pyproject.toml`: the layers inside the module, the domain and the application importing only the shared types (no `platform`, no framework, no database toolkit, no Pydantic), and `protected`: only the module itself and the composition roots (`api/`, `main.py`) import its inside. Another module or feature reads a module through its package (`modules/accounts/__init__.py`): the facade (`AccountsFacade`, built over the database session of the caller with `accounts_facade(db)`) and the types it returns. The places not moved yet that still read the tables of a module are listed in `ignore_imports` until they move.
+- **Signing in** goes through a sign-in method (`SignInMethod` of `modules/accounts/application/sign_in_method.py`), which turns some credentials into a user; the password (`PasswordSignInMethod`) is one. `SignIn` opens a session for the user that any method identifies, so a passkey or an outside identity provider is a new class of the interface, with the identity it keeps beside the user, and the sessions stay as they are. Registering, changing the password and the sessions are classes of their own (`PasswordRegistration`, `PasswordChange`, `UserSessions`). A new account is made by `AccountCreation`, whichever method it is made for, so a method that creates the account at its first sign-in reuses it. The token of a session travels in the cookie of `platform/http/session_cookie.py`, which alone reads, writes and drops it.
+- **The signed-in user** comes from `platform/http/current_user.py` (`CurrentUser`, `SignedIn`), a `SignedInUser` with the id of the user and of the session. The session middleware reads it through the port `SessionReader`, which accounts implement; the container wires it. A route that needs more of the user asks the module that owns it.
+
+The contracts still to come:
 
 | Contract | Rule |
 |---|---|
-| Layers in a module | `infrastructure` -> `application` -> `domain` |
 | Shared | `shared` imports no module |
 | LangGraph | Only the execution infrastructure imports `langgraph` |
 | Providers | Only the llm infrastructure imports `langchain_openai`, `langchain_anthropic` |
