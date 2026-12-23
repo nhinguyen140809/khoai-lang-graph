@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.models import DirectiveRow
-from khoailanggraph.modules.artifacts import save_changes
 from khoailanggraph.platform.ids import UUID
 
 if TYPE_CHECKING:
@@ -25,7 +25,7 @@ def save_results(
     directives, so that no later step of its node receives them as new."""
     for result in results:
         trace.save(result.changes.changes)
-        save_changes(session, result.changes, journal)
+        run_unit_of_work(session).save(result.changes, journal)
         for report in result.reports:
             journal.add_report(report)
         for directive_id in result.directives:

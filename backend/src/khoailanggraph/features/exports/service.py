@@ -7,12 +7,12 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
+from khoailanggraph.agents.requirements_engineering import latest_definition, latest_link_types
 from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.exports import messages, renderers, schemas
 from khoailanggraph.features.exports.models import ExportRow
+from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts.infrastructure import service as artifact_service
-from khoailanggraph.modules.artifacts.infrastructure import traceability_reads
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
@@ -124,7 +124,8 @@ async def _gather(
         )
     matrix = None
     if template["key"] == "traceability_matrix":  # noqa: PLR2004 - older than the rule
-        matrix = (await traceability_reads.traceability_matrix(session, project.id)).model_dump()
+        reads = trace_links.build_traceability(session, latest_link_types)
+        matrix = trace_links.matrix_view(await reads.matrix(project.id)).model_dump()
     return renderers.ExportData(
         project_name=project.name or "Untitled project",
         template_title=str(template["title"]),

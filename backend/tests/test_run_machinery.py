@@ -16,11 +16,12 @@ from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.recovery import recover_runs
-from khoailanggraph.modules.artifacts import change_set_of, save_changes
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, TraceLinkRow
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import read_object
@@ -116,7 +117,7 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
     with make_sync_session_factory(container_of(app).sync_engine())() as session:
         item = _items(session, "assumption")[0]
         words = item.content_json
-        changes = change_set_of(session)
+        changes = run_unit_of_work(session).change_set()
         changes.change_item(
             str(item.id),
             {"validation_status": "confirmed"},
@@ -126,7 +127,7 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
         item.version += 1
 
         with pytest.raises(StaleItemError):
-            save_changes(session, changes, RunJournal(session))
+            run_unit_of_work(session).save(changes, RunJournal(session))
 
         assert item.content_json == words
 
@@ -141,7 +142,7 @@ async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_versio
     with make_sync_session_factory(container_of(app).sync_engine())() as session:
         item = _items(session, "assumption")[0]
         read = item.version
-        changes = change_set_of(session)
+        changes = run_unit_of_work(session).change_set()
         changes.change_item(
             str(item.id),
             {"validation_status": "confirmed"},
@@ -151,7 +152,7 @@ async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_versio
         content = {**json.loads(item.content_json or b"{}"), "title": "Other words"}
         changes.rewrite_item(str(item.id), content, reason=REWORK, expected_version=read)
 
-        save_changes(session, changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, RunJournal(session))
 
         session.refresh(item)
         assert item.review_status == ReviewStatus.SUPERSEDED
@@ -168,7 +169,7 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
         first, second, third = _raw_requirements(session)[:3]
         assumption = _items(session, "assumption")[0]
         analysis_id = str(first.artifact_id)
-        changes = change_set_of(session)
+        changes = run_unit_of_work(session).change_set()
         content = {**read_object(first.content_json), "title": "One more"}
         section = changes.add_item(
             analysis_id, ItemKind("section"), {"title": "Part", "introduction": None}
@@ -192,9 +193,9 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
             [set(changes.entries.links_from(item_id)) for item_id in written],
         )
 
-        save_changes(session, changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, RunJournal(session))
 
-        saved = change_set_of(session).entries
+        saved = run_unit_of_work(session).change_set().entries
         assert staged == (
             saved.artifact(analysis_id),
             saved.items_of(analysis_id),
@@ -221,11 +222,11 @@ async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(
         )
         session.add(link)
         before = target.version
-        changes = change_set_of(session)
+        changes = run_unit_of_work(session).change_set()
         changes.change_item(str(target.id), {"validation_status": "confirmed"}, reason=REWORK)
         changes.move_item(str(target.id), None, 1, reason=REWORK)
 
-        save_changes(session, changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, RunJournal(session))
 
         session.refresh(link)
         assert target.version == before + 2
@@ -264,7 +265,7 @@ async def test_the_same_words_written_again_are_no_new_version(
             )
         ).first()
         assert item is not None
-        changes = change_set_of(session)
+        changes = run_unit_of_work(session).change_set()
 
         unchanged = changes.change_item(
             str(item.id),

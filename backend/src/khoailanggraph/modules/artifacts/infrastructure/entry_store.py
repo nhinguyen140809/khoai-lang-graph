@@ -13,8 +13,6 @@ from khoailanggraph.domain.entries import (
     EntryLookup,
     ItemEntry,
     ItemKind,
-    LinkEntry,
-    LinkType,
 )
 from khoailanggraph.domain.keys import KeyNumbers
 from khoailanggraph.domain.statuses import ReviewStatus
@@ -22,26 +20,29 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRow,
     ProjectKeyCounterRow,
-    TraceLinkRow,
 )
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import read_object
 
 if TYPE_CHECKING:
-    from sqlalchemy import ColumnElement
     from sqlalchemy.orm import Session
+
+    from khoailanggraph.domain.entries import LinkEntry, LinkType
+    from khoailanggraph.modules.artifacts.application.ports import TraceLinkStore
 
 
 class SqlEntryLookup(EntryLookup):
-    """The saved entries, read through the session of the caller."""
+    """The saved entries, read through the session of the caller; the trace links through the
+    store of the links on the same session."""
 
-    def __init__(self, session: Session) -> None:
+    def __init__(self, session: Session, link_store: TraceLinkStore) -> None:
         self._session = session
+        self._link_store = link_store
 
     def artifact(self, artifact_id: str) -> ArtifactEntry | None:
         """An artifact by its id."""
         row = self._session.get(ArtifactRow, UUID(artifact_id))
-        return None if row is None or row.deleted_at is not None else _artifact_entry(row)
+        return None if row is None or row.deleted_at is not None else artifact_entry(row)
 
     def newest_artifact(
         self, project_id: str, kind: ArtifactKind, subject_id: str | None = None
@@ -56,12 +57,12 @@ class SqlEntryLookup(EntryLookup):
             statement = statement.where(ArtifactRow.subject_item_id == UUID(subject_id))
         newest_first = (ArtifactRow.created_at.desc(), ArtifactRow.id.desc())
         row = self._session.scalars(statement.order_by(*newest_first).limit(1)).first()
-        return None if row is None else _artifact_entry(row)
+        return None if row is None else artifact_entry(row)
 
     def item(self, item_id: str) -> ItemEntry | None:
         """An item by its id."""
         row = self._session.get(ArtifactItemRow, UUID(item_id))
-        return None if row is None or row.deleted_at is not None else _item_entry(row)
+        return None if row is None or row.deleted_at is not None else item_entry(row)
 
     def items_of(self, artifact_id: str) -> list[ItemEntry]:
         """The items of an artifact, in the order of their positions."""
@@ -73,7 +74,7 @@ class SqlEntryLookup(EntryLookup):
             )
             .order_by(ArtifactItemRow.position, ArtifactItemRow.key)
         )
-        return [_item_entry(row) for row in rows]
+        return [item_entry(row) for row in rows]
 
     def item_count(self, artifact_id: str) -> int:
         """How many items the artifact ever had, the deleted ones included."""
@@ -82,31 +83,11 @@ class SqlEntryLookup(EntryLookup):
 
     def links_from(self, item_id: str) -> list[LinkEntry]:
         """The links whose source is the item."""
-        return self._links(TraceLinkRow.source_item_id == UUID(item_id))
+        return self._link_store.links_from(item_id)
 
     def links_of_type(self, project_id: str, link_type: LinkType) -> list[LinkEntry]:
         """All links of a type in a project."""
-        return self._links(
-            TraceLinkRow.project_id == UUID(project_id), TraceLinkRow.link_type == link_type
-        )
-
-    def _links(self, *where: ColumnElement[bool]) -> list[LinkEntry]:
-        rows = self._session.scalars(
-            select(TraceLinkRow)
-            .where(*where, TraceLinkRow.deleted_at.is_(None))
-            .order_by(TraceLinkRow.id)
-        )
-        return [
-            LinkEntry(
-                link_type=LinkType(row.link_type),
-                source_id=str(row.source_item_id),
-                target_id=str(row.target_item_id),
-                source_quote=row.source_quote,
-                target_quote=row.target_quote,
-                note=row.note,
-            )
-            for row in rows
-        ]
+        return self._link_store.links_of_type(project_id, link_type)
 
 
 class SqlKeyNumbers(KeyNumbers):
@@ -127,7 +108,8 @@ class SqlKeyNumbers(KeyNumbers):
         return int(row.last_number)
 
 
-def _artifact_entry(row: ArtifactRow) -> ArtifactEntry:
+def artifact_entry(row: ArtifactRow) -> ArtifactEntry:
+    """An artifact row as an entry of the workflow."""
     return ArtifactEntry(
         id=str(row.id),
         project_id=str(row.project_id),
@@ -141,7 +123,8 @@ def _artifact_entry(row: ArtifactRow) -> ArtifactEntry:
     )
 
 
-def _item_entry(row: ArtifactItemRow) -> ItemEntry:
+def item_entry(row: ArtifactItemRow) -> ItemEntry:
+    """An item row as an entry of the workflow."""
     return ItemEntry(
         id=str(row.id),
         project_id=str(row.project_id),

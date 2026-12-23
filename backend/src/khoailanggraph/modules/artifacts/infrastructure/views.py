@@ -19,8 +19,11 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.json_bytes import read_object
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.domain.entries import ItemEntry
     from khoailanggraph.platform.ids import UUID
     from khoailanggraph.platform.origin import Origin
 
@@ -177,6 +180,14 @@ def _title_field(kind: str) -> str | None:
 
 def item_title(row: ArtifactItemRow) -> str:
     """What an item is called: its title field, else its key."""
-    name = _title_field(str(row.kind))
-    value = None if name is None else read_object(row.content_json).get(name)
-    return value if isinstance(value, str) and value.strip() else str(row.key)
+    return _title_or_key(_title_field(str(row.kind)), read_object(row.content_json), str(row.key))
+
+
+def entry_title(item: ItemEntry) -> str:
+    """What the item of an entry is called: its title field, else its key."""
+    return _title_or_key(_title_field(item.kind), item.content, item.key)
+
+
+def _title_or_key(title_field: str | None, content: Mapping[str, object], key: str) -> str:
+    value = None if title_field is None else content.get(title_field)
+    return value if isinstance(value, str) and value.strip() else key

@@ -9,9 +9,8 @@ from sqlalchemy import select
 
 from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import ArtifactKind
+from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.project_refs import ARTIFACT_FIELDS, project_refs
-from khoailanggraph.modules.artifacts import change_set_of
-from khoailanggraph.modules.artifacts.infrastructure.entry_store import SqlEntryLookup
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -31,7 +30,7 @@ async def test_every_document_that_the_project_holds_is_referred_to(
 
     with make_sync_session_factory(container_of(app).sync_engine())() as session:
         project = session.scalars(select(ProjectRow)).one()
-        refs = project_refs(session, change_set_of(session).entries, project.id)
+        refs = project_refs(session, run_unit_of_work(session).change_set().entries, project.id)
 
     assert [name for name in ARTIFACT_FIELDS if not refs.get(name)] == []
     assert refs["interview_transcripts"]
@@ -61,7 +60,7 @@ async def test_the_newest_report_is_read_and_not_the_one_with_the_most_versions(
         session.add(older)
         session.flush()
 
-        found = SqlEntryLookup(session).newest_artifact(str(newest.project_id), kind)
+        found = run_unit_of_work(session).entries.newest_artifact(str(newest.project_id), kind)
 
         assert found is not None
         assert found.id == str(newest.id)

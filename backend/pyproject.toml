@@ -227,7 +227,8 @@ module = [
     "khoailanggraph.modules.artifacts.infrastructure.reading_router",
     "khoailanggraph.modules.artifacts.infrastructure.schemas",
     "khoailanggraph.modules.artifacts.infrastructure.service",
-    "khoailanggraph.modules.artifacts.infrastructure.traceability",
+    "khoailanggraph.modules.trace_links.domain.traceability",
+    "khoailanggraph.modules.trace_links.infrastructure.schemas",
     "khoailanggraph.features.assistant.recorder",
     "khoailanggraph.features.assistant.service",
     "khoailanggraph.features.assistant.tools.registry",
@@ -322,6 +323,7 @@ containers = [
     "khoailanggraph.modules.threads",
     "khoailanggraph.modules.model_catalog",
     "khoailanggraph.modules.artifacts",
+    "khoailanggraph.modules.trace_links",
 ]
 layers = ["infrastructure", "application", "domain"]
 
@@ -341,8 +343,6 @@ source_modules = [
     "khoailanggraph.modules.threads.application",
     "khoailanggraph.modules.model_catalog.domain",
     "khoailanggraph.modules.model_catalog.application",
-    "khoailanggraph.modules.artifacts.domain",
-    "khoailanggraph.modules.artifacts.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -359,6 +359,56 @@ forbidden_modules = [
     "sqlalchemy",
     "pydantic",
 ]
+
+# The artifacts and the trace links hold the content of the workflow, whose entries and rules are
+# still in the shared domain package that the agents read too: their domain and application may
+# import it until it moves into the artifacts. Every other rule above holds for their own imports;
+# the shared domain package reads the content schemas through pydantic, which they reach only
+# through it.
+[[tool.importlinter.contracts]]
+name = "The domain and the application of the artifacts and the trace links import only the shared types and the workflow content"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "khoailanggraph.modules.artifacts.domain",
+    "khoailanggraph.modules.artifacts.application",
+    "khoailanggraph.modules.trace_links.domain",
+    "khoailanggraph.modules.trace_links.application",
+]
+forbidden_modules = [
+    "khoailanggraph.api",
+    "khoailanggraph.features",
+    "khoailanggraph.agents",
+    "khoailanggraph.llm",
+    "khoailanggraph.tools",
+    "khoailanggraph.integrations",
+    "khoailanggraph.platform",
+    "khoailanggraph.settings",
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "pydantic",
+]
+
+# The artifacts and the trace links read the workflow definition only through the ports that the
+# composition roots fill.
+[[tool.importlinter.contracts]]
+name = "The artifacts and the trace links do not import the workflow"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.modules.artifacts",
+    "khoailanggraph.modules.trace_links",
+]
+forbidden_modules = ["khoailanggraph.agents"]
+
+# The trace links build on the items, so they import the artifacts and never the other way: the
+# trace links read the items through the `ItemDirectory` of the artifacts, and implement the
+# `TraceLinkStore` port through which the artifacts write the links.
+[[tool.importlinter.contracts]]
+name = "The artifacts do not import the trace links"
+type = "forbidden"
+source_modules = ["khoailanggraph.modules.artifacts"]
+forbidden_modules = ["khoailanggraph.modules.trace_links"]
 
 # Another module imports a module only from its package, the public API; the composition roots
 # wire the adapters of its infrastructure. The features not moved yet that read the tables of a
@@ -406,6 +456,19 @@ allowed_importers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Only the trace links module and the composition roots import the inside of the trace links"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.trace_links.domain",
+    "khoailanggraph.modules.trace_links.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.trace_links",
+    "khoailanggraph.api",
+    "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
 name = "Only the artifacts module and the composition roots import the inside of the artifacts"
 type = "protected"
 protected_modules = [
@@ -426,11 +489,9 @@ ignore_imports = [
     "khoailanggraph.features.assistant.tools.documents -> khoailanggraph.modules.artifacts.infrastructure.service",
     "khoailanggraph.features.assistant.tools.documents -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.traceability_reads",
     "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.views",
     "khoailanggraph.features.assistant.tools.registry -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.exports.service -> khoailanggraph.modules.artifacts.infrastructure.service",
-    "khoailanggraph.features.exports.service -> khoailanggraph.modules.artifacts.infrastructure.traceability_reads",
     "khoailanggraph.features.runs.project_refs -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.editing",
     "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",
@@ -599,7 +660,6 @@ ignore_imports = [
     "khoailanggraph.features.*.dependencies -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.editing_router -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.reading_router -> fastapi",
-    "khoailanggraph.modules.artifacts.infrastructure.trace_link_router -> fastapi",
     "khoailanggraph.features.runs.message_router -> fastapi",
     "khoailanggraph.features.runs.review_router -> fastapi",
     "khoailanggraph.modules.*.infrastructure.** -> fastapi",

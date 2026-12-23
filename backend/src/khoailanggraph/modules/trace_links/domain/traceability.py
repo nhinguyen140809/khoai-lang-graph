@@ -21,6 +21,12 @@ CHAIN_LINK_TYPES = (DERIVATION, EVIDENCE)
 
 Direction = Literal["backward", "forward", "both"]
 
+# The link types of a workflow definition, keyed by link type: the pairs of kinds each one joins.
+type LinkTypeEntries = dict[str, dict[str, Any]]
+
+# The matrix or the coverage of a project, in the shape that its view validates.
+type TraceabilityView = dict[str, Any]
+
 
 @dataclass(frozen=True)
 class Node:
@@ -98,7 +104,7 @@ class Chain:
     evidence_kinds: list[str]
 
     @classmethod
-    def of(cls, link_types: dict[str, dict[str, Any]]) -> Chain:  # noqa: D102 - older than the rule
+    def of(cls, link_types: LinkTypeEntries) -> Chain:  # noqa: D102 - older than the rule
         return cls(
             levels=kind_levels(link_types[DERIVATION]),
             evidence_kinds=target_kinds(link_types[EVIDENCE]),
@@ -176,7 +182,7 @@ def _distinct(nodes: list[Node]) -> list[Node]:
 Cells = dict[str, list[dict[str, str]]]
 
 
-def matrix(graph: Graph, chain: Chain) -> dict[str, Any]:
+def matrix(graph: Graph, chain: Chain) -> TraceabilityView:
     """One row for each chain from the top of the derivation down to the interview."""
     columns = [*(_column(level) for level in chain.levels), _column(chain.evidence_kinds)]
     evidence_key = columns[-1]["key"]
@@ -225,7 +231,7 @@ def _isout_of_date(edge: Edge, target: Node) -> bool:
     return edge.target_version < target.version or target.review_status == ReviewStatus.SUPERSEDED
 
 
-def coverage(graph: Graph, chain: Chain) -> dict[str, Any]:
+def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
     """The items that need attention, by the reason: each gap is a list of items and the
     words that say why, as the user reads them."""
     top = chain.top_kinds[0]

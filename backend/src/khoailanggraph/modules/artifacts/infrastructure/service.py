@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
@@ -39,6 +38,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.infrastructure import schemas
+    from khoailanggraph.modules.artifacts.infrastructure.kind_schemas import ValueLists
 
 
 async def search_project_items(  # noqa: PLR0913 - older than the rule
@@ -86,6 +86,7 @@ def validate_item_content(
     kind: str,
     content: dict[str, Any],
     plan_values: dict[str, list[str]],
+    value_lists: ValueLists,
 ) -> list[FieldProblem]:
     """The violations of an item edit against its canonical schema and the
     plan vocabulary — the same rules the agent writes go through, so what
@@ -93,7 +94,7 @@ def validate_item_content(
     violations = domain_rules.validate_content(
         kind,
         content,
-        value_lists=latest_definition().documents.value_lists(),
+        value_lists=value_lists,
         plan_values=plan_values,
     )
     return [

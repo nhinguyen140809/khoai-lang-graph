@@ -1,4 +1,4 @@
-"""Artifacts, items, revisions and trace links (dbml artifacts group).
+"""Artifacts, items and revisions (dbml artifacts group).
 
 The workflow and the artifact feature write through the same domain rules
 (ports.py); these tables keep only references and content JSON. Revisions
@@ -119,25 +119,6 @@ class ItemRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the 
     )
 
 
-class TraceLinkRow(Base):  # noqa: D101 - older than the rule
-    __tablename__ = "trace_links"
-
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    project_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(), ForeignKey("projects.id"), nullable=False, index=True
-    )
-    link_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
-    source_item_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False, index=True)
-    target_item_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False, index=True)
-    target_version: Mapped[int] = mapped_column(Integer, nullable=False)
-    source_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
-    target_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
-    note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_by_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    created_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-
-
 class ProjectKeyCounterRow(Base):
     """The last number given to each key prefix in a project, so that no two items of a project
     get the same key."""
@@ -157,5 +138,4 @@ __all__ = [
     "ArtifactRow",
     "ItemRevisionRow",
     "ProjectKeyCounterRow",
-    "TraceLinkRow",
 ]

@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.runs.background import RunDispatcher
+    from khoailanggraph.features.runs.change_sets import LatestWorkflowDocuments
     from khoailanggraph.features.runs.executor import RunExecutor
     from khoailanggraph.features.runs.project_activity import (
         SqlRunOverview,
@@ -37,6 +38,7 @@ __all__ = [
     "ReplyJobDependencies",
     "RunJobDependencies",
     "job_handlers",
+    "latest_workflow_documents",
     "open_reviews",
     "recover_runs",
     "run_dispatcher",
@@ -113,6 +115,13 @@ def unfinished_runs(db: AsyncSession) -> SqlUnfinishedRuns:
     from khoailanggraph.features.runs.project_activity import SqlUnfinishedRuns  # noqa: PLC0415
 
     return SqlUnfinishedRuns(db)
+
+
+def latest_workflow_documents() -> LatestWorkflowDocuments:
+    """What the version of the definition that a new run uses says of its documents."""
+    from khoailanggraph.features.runs.change_sets import LatestWorkflowDocuments  # noqa: PLC0415
+
+    return LatestWorkflowDocuments()
 
 
 def open_reviews(db: AsyncSession) -> SqlOpenReviews:

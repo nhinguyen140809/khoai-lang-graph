@@ -5,7 +5,30 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from uuid import UUID
+
+    from khoailanggraph.domain.entries import LinkEntry, LinkType
+    from khoailanggraph.domain.entry_rules import DefinitionRules
+
+
+class WorkflowDocuments(Protocol):
+    """What the workflow definition in use says of its documents: the kinds of the artifacts and
+    the items, the value lists that their contents take, and the rules of a change."""
+
+    @property
+    def version(self) -> int:
+        """The number of the version of the definition."""
+        ...
+
+    def rules(self) -> DefinitionRules:
+        """The artifact kinds, the link types and the value lists, as the rules of a change read
+        them."""
+        ...
+
+    def item_kinds(self) -> Mapping[str, Mapping[str, object]]:
+        """The item kinds, keyed by kind."""
+        ...
 
 
 class OpenReviews(Protocol):
@@ -14,4 +37,35 @@ class OpenReviews(Protocol):
     async def allow_edits_of(self, project_id: UUID, artifact_id: UUID) -> bool:
         """Whether a review that waits for the user in the project allows edits and lists the
         artifact."""
+        ...
+
+
+class TraceLinkStore(Protocol):
+    """The trace links between the items of a project, read and written in the transaction of the
+    change that the artifacts save."""
+
+    def links_from(self, item_id: str) -> list[LinkEntry]:
+        """The current links whose source is the item."""
+        ...
+
+    def links_of_type(self, project_id: str, link_type: LinkType) -> list[LinkEntry]:
+        """The current links of one type in a project."""
+        ...
+
+    def add_link(
+        self,
+        link: LinkEntry,
+        *,
+        project_id: str,
+        target_version: int,
+        run_id: UUID | None,
+        step_id: UUID | None,
+    ) -> None:
+        """Keep the link as the current one between its two items, made while the target had
+        `target_version`; a current link of the same type between them is removed."""
+        ...
+
+    def follow_version(self, item_id: str, version: int) -> None:
+        """The item got `version` without a change of its words: a link that was up to date with
+        the version before is up to date with this one."""
         ...

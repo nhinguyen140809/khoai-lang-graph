@@ -15,7 +15,6 @@ from khoailanggraph.modules.artifacts.application.ports import OpenReviews  # no
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure import (
     access,
-    change_store,
     editing,
     revisions,
     schemas,
@@ -27,6 +26,8 @@ from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     OwnedItemOrDeleted,
     OwnsArtifact,
     Reviews,
+    UnitOfWorkOf,
+    WorkflowDocumentsOf,
 )
 from khoailanggraph.modules.artifacts.infrastructure.reading_router import get_item
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
@@ -68,6 +69,8 @@ async def patch_item(
     user: CurrentUser,
     db: deps.DbSession,
     reviews: Reviews,
+    unit_of_work_of: UnitOfWorkOf,
+    workflow_documents: WorkflowDocumentsOf,
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Item:
@@ -81,8 +84,11 @@ async def patch_item(
         raise version_conflict(msg)
     merged = {**current.content, **(body.content or {})}
     if body.content is not None:
-        plan_values = await db.run_sync(lambda session: change_store.offered_values(session, row))
-        errors = service.validate_item_content(str(row.kind), merged, plan_values)
+        plan_values = await db.run_sync(
+            lambda session: unit_of_work_of(session).offered_values(row)
+        )
+        value_lists = workflow_documents.rules().value_lists
+        errors = service.validate_item_content(str(row.kind), merged, plan_values, value_lists)
         if errors:
             raise validation_failed(messages.CONTENT_INVALID, errors)
     by = origins.Origin.of_user(UUID(str(user.id)))
@@ -116,6 +122,7 @@ async def patch_artifact(
     user: CurrentUser,
     db: deps.DbSession,
     reviews: Reviews,
+    unit_of_work_of: UnitOfWorkOf,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Artifact:
     """Change the title, summary, content or review status of an artifact."""
@@ -124,7 +131,7 @@ async def patch_artifact(
     by = _by(user)
     await db.run_sync(
         lambda session: editing.patch_artifact(
-            session, artifact_id, fields=fields, if_match=if_match, by=by
+            unit_of_work_of(session), artifact_id, fields=fields, if_match=if_match, by=by
         )
     )
     return await service.get_artifact(db, artifact_id)
@@ -168,6 +175,7 @@ async def create_item(
     user: CurrentUser,
     db: deps.DbSession,
     reviews: Reviews,
+    unit_of_work_of: UnitOfWorkOf,
     response: Response,
 ) -> schemas.Item:
     """Create an item or a section by hand; the server gives it its key and puts it last under
@@ -176,7 +184,7 @@ async def create_item(
     by = _by(user)
     row = await db.run_sync(
         lambda session: editing.create_item(
-            session,
+            unit_of_work_of(session),
             artifact_id,
             kind=body.kind,
             content=body.content,
@@ -234,13 +242,14 @@ async def move_item(
     user: CurrentUser,
     db: deps.DbSession,
     reviews: Reviews,
+    unit_of_work_of: UnitOfWorkOf,
 ) -> schemas.Item:
     """Move an item, with everything inside it, under another parent of the same artifact."""
     await _check_edits_open(reviews, await access.artifact_of(db, item, user.id))
     by = _by(user)
     await db.run_sync(
         lambda session: editing.move_item(
-            session,
+            unit_of_work_of(session),
             item_id,
             parent_item_id=body.parent_item_id,
             position=body.position,

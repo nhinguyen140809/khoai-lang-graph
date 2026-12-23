@@ -43,6 +43,7 @@ from khoailanggraph.agents.requirements_engineering.definition_sections import (
     DefinitionGraph,
     Document,
     DocumentCatalog,
+    Entries,
     RunDefaultsRules,
 )
 
@@ -84,6 +85,12 @@ def latest_definition() -> WorkflowDefinition:
     if latest is None:
         raise FileNotFoundError(_LATEST_VERSION)
     return latest
+
+
+def latest_link_types() -> Entries:
+    """The link types of the version of the definition that a new run uses, keyed by link
+    type."""
+    return latest_definition().documents.link_types()
 
 
 class WorkflowDefinition:

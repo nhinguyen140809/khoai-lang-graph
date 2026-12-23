@@ -4,6 +4,7 @@ from khoailanggraph.agents.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
     latest_definition,
+    latest_link_types,
 )
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.orchestrator import next_persona
@@ -38,6 +39,7 @@ __all__ = [
     "WorkflowDefinition",
     "definition_at",
     "latest_definition",
+    "latest_link_types",
     "next_persona",
     "upload_hit",
 ]

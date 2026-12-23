@@ -24,8 +24,8 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRevisionRow,
     ArtifactRow,
-    TraceLinkRow,
 )
+from khoailanggraph.modules.trace_links import remove_links_of_steps
 from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
@@ -63,25 +63,10 @@ def bring_back(session: Session, project_id: UUID, from_step: RunStepRow, by: Or
         target = next((rev for rev in revisions if rev.changed_step_id not in later), None)
         if target is not None and target.version != artifact.version:
             editing.restore_artifact(session, artifact.id, target.version, by)
-    _drop_links_of_later_steps(session, project_id, later)
-
-
-def _drop_links_of_later_steps(session: Session, project_id: UUID, later: set[UUID]) -> None:
-    """Remove the links that a replayed step wrote: they describe documents that were put back.
-
-    A link a later step removed is not brought back, because a row keeps no record of the step
-    that removed it; the coverage view reports the gap instead.
-    """
-    now = utcnow()
-    for link in session.scalars(
-        select(TraceLinkRow).where(
-            TraceLinkRow.project_id == project_id,
-            TraceLinkRow.deleted_at.is_(None),
-            TraceLinkRow.created_by_step_id.in_(later),
-        )
-    ).all():
-        link.deleted_at = now
-    session.flush()
+    # The links that a replayed step wrote describe documents that were put back. A link that a
+    # later step removed is not brought back, because a link keeps no record of the step that
+    # removed it; the coverage view reports the gap instead.
+    remove_links_of_steps(session, project_id, later)
 
 
 def _delete_with_items(session: Session, artifact: ArtifactRow, by: Origin) -> None:

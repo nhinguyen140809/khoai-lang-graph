@@ -33,6 +33,7 @@ from khoailanggraph.modules.model_catalog.infrastructure.router import (
 )
 from khoailanggraph.modules.projects.infrastructure.router import router as projects_router
 from khoailanggraph.modules.threads.infrastructure.router import router as threads_router
+from khoailanggraph.modules.trace_links.infrastructure.router import router as trace_links_router
 from khoailanggraph.platform.http.current_user import SignedIn
 from khoailanggraph.platform.http.deps import OriginCheck
 from khoailanggraph.platform.http.request_state import signed_in_user_of
@@ -65,6 +66,7 @@ signed_in_router.include_router(threads_router)
 signed_in_router.include_router(model_catalog_router)
 signed_in_router.include_router(runs_router)
 signed_in_router.include_router(artifacts_router)
+signed_in_router.include_router(trace_links_router)
 signed_in_router.include_router(workflow_definition.router)
 signed_in_router.include_router(documents_router)
 signed_in_router.include_router(exports_router)
