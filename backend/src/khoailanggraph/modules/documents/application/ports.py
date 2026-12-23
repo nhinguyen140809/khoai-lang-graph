@@ -20,9 +20,18 @@ class DocumentFileStore(Protocol):
         ...
 
 
-# Reads the plain text of a file of one format, with its lines kept, so that headings, lists and
-# tables can still be read.
-type TextExtractor = Callable[[bytes], str]
+class TextExtractor(Protocol):
+    """Reads the files of one format: it tells whether some bytes are such a file, and reads
+    their plain text with the lines kept, so that headings, lists and tables can still be read."""
+
+    def recognizes(self, payload: bytes) -> bool:
+        """Whether the bytes are a file of the format, whatever the name of the file says."""
+        ...
+
+    def plain_text(self, payload: bytes) -> str:
+        """The plain text of the file."""
+        ...
+
 
 # Whether the user, the second argument, may open the project, the first one.
 type IsProjectOpen = Callable[[UUID, UUID], Awaitable[bool]]

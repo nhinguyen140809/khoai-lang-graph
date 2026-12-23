@@ -90,7 +90,11 @@ class Documents:
                 raise not_found(messages.DOCUMENT_NOT_FOUND)
             document = found.after_new_version(upload.title, now)
             await self._repository.save(document)
-        text = self._extractors[document_format](upload.payload)[: self._max_chars]
+        extractor = self._extractors[document_format]
+        if not extractor.recognizes(upload.payload):
+            message = messages.FORMAT_NOT_RECOGNIZED.format(format=document_format)
+            raise AppError(ErrorCode.UNSUPPORTED_FORMAT, message)
+        text = extractor.plain_text(upload.payload)[: self._max_chars]
         storage_key = await self._files.save(upload.payload)
         content = VersionContent(size_bytes=len(upload.payload), text=text, storage_key=storage_key)
         try:

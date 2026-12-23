@@ -197,3 +197,14 @@ async def test_a_blank_title_keeps_the_title_that_the_document_has(
 
     assert created.json()["title"] == "survey.txt"
     assert second.json()["title"] == "Survey of mentors"
+
+
+async def test_a_binary_file_with_the_extension_of_a_text_format_is_refused(
+    client: AsyncClient, project_id: str
+) -> None:
+    """The extension is chosen by the sender; the bytes tell what the file is."""
+    refused = await upload(client, project_id, "notes.txt", b"MZ\x90\x00\x03\x00\x00\x00")
+
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "unsupported_format"
+    assert refused.json()["detail"] == "The file is not a txt file."
