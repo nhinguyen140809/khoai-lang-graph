@@ -986,9 +986,10 @@ verbatim, capped at `storage.max_document_chars`, 20,000 characters).
 
 Rules:
 
-- Allowed formats (MVP): `txt`, `md`, `html`, `json`; each upload answers
-  `422 unsupported_format` otherwise. PDF and DOCX arrive with the
-  corresponding parsers.
+- Allowed formats: `txt`, `md`, `html`, `json`, `pdf`, `docx`; each upload
+  answers `422 unsupported_format` otherwise. A PDF gives the text of its
+  pages; a scanned page, which is only a picture, gives none. A DOCX gives its
+  paragraphs and the rows of its tables.
 - The bytes decide, not the extension alone: a file whose bytes are not of the
   format that its extension names, a file whose text cannot be read, and a new
   version of another format than its document answer `422 unsupported_format`.
@@ -996,6 +997,8 @@ Rules:
   while a worker still reads it (its text is empty until then), `failed` when
   the text could not be read.
 - One file per request, at most `storage.max_upload_size` (10 MB); over -> `422 too_large`.
+- The body of a DOCX unpacks to at most `storage.max_unpacked_size` (100 MB);
+  over -> `422 unsupported_format`, as a file that cannot be read.
 - A changed document is uploaded again as a new version with the
   `first_version_id` of the document; the server gives it the next version
   number. A version is never edited in place, the same rule the artifacts

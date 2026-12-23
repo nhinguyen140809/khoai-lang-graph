@@ -14,7 +14,9 @@ from khoailanggraph.modules.documents.application.documents import Documents
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import UploadedDocument
 from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
-from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
+from khoailanggraph.modules.documents.infrastructure.text_extraction import (
+    extractors_by_format,
+)
 from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
@@ -33,7 +35,9 @@ def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Doc
     return Documents(
         SqlDocumentRepository(db),
         files=FileStore(storage.documents_dir),
-        texts=TextReading(TEXT_EXTRACTORS, storage.max_document_chars),
+        texts=TextReading(
+            extractors_by_format(storage.max_unpacked_size), storage.max_document_chars
+        ),
         clock=utcnow,
         new_id=new_id,
     )

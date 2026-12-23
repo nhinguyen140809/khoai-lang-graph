@@ -30,6 +30,8 @@ class DocumentFormat(StrEnum):
     MD = "md"
     HTML = "html"
     JSON = "json"
+    PDF = "pdf"
+    DOCX = "docx"
 
     @classmethod
     def of_filename(cls, filename: str) -> DocumentFormat | None:
