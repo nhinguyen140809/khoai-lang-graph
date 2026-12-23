@@ -9,6 +9,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
+    from khoailanggraph.domain.statuses import ChangeReason
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,7 +48,7 @@ class ItemChanged:
 
     item_id: str
     content: Mapping[str, object]
-    reason: str
+    reason: ChangeReason
     # The version that the new values were written for; without one, any version is right.
     expected_version: int | None = None
 
@@ -67,7 +68,7 @@ class ItemMoved:
 
     item_id: str
     placements: tuple[Placement, ...]
-    reason: str
+    reason: ChangeReason
     # The version that the item was read at; without one, any version is right.
     expected_version: int | None = None
 

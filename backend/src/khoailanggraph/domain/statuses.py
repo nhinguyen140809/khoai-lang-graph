@@ -11,20 +11,6 @@ from enum import StrEnum
 from khoailanggraph.shared.types.run_status import RunStatus
 
 
-class UserRole(StrEnum):
-    """What an account may do."""
-
-    USER = "user"
-    ADMIN = "admin"
-
-
-class UserStatus(StrEnum):
-    """Whether an account may sign in."""
-
-    ACTIVE = "active"
-    DISABLED = "disabled"
-
-
 class ThreadStatus(StrEnum):
     """Whether a thread is in use or archived."""
 
@@ -53,6 +39,17 @@ class InterruptStatus(StrEnum):
     PENDING = "pending"
     RESOLVED = "resolved"
     CANCELLED = "cancelled"
+
+
+class ChangeReason(StrEnum):
+    """Why a new version of an artifact or an item was written."""
+
+    GENERATED = "generated"
+    USER_EDIT = "user_edit"
+    REWORK = "rework"
+    REVIEWED = "reviewed"
+    RESTORED = "restored"
+    DELETED = "deleted"
 
 
 class ReviewStatus(StrEnum):

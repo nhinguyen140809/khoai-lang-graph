@@ -29,7 +29,7 @@ from khoailanggraph.domain.keys import ItemPlace
 from khoailanggraph.domain.links import SUPERSEDES
 from khoailanggraph.domain.rules import lifecycle_fields
 from khoailanggraph.domain.staged_entries import StagedEntryLookup
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
@@ -41,7 +41,6 @@ if TYPE_CHECKING:
 
 
 # The reason of the new version of an item that goes to what takes the place of its parent.
-REWORK = "rework"
 
 
 class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
@@ -179,7 +178,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         item_id: str,
         content: Mapping[str, object],
         *,
-        reason: str,
+        reason: ChangeReason,
         expected_version: int | None = None,
     ) -> ItemEntry:
         """Give some lifecycle fields of an item new values: what happened to it, not its words."""
@@ -196,7 +195,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         item_id: str,
         content: Mapping[str, object],
         *,
-        reason: str,
+        reason: ChangeReason,
         expected_version: int | None = None,
     ) -> ItemEntry:
         """The item that says `content` in place of an item: the same item when only lifecycle
@@ -228,7 +227,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         parent_id: str | None,
         position: int | None = None,
         *,
-        reason: str,
+        reason: ChangeReason,
         expected_version: int | None = None,
     ) -> ItemEntry:
         """Move an item, with everything inside it, to a position among the current items under a
@@ -276,7 +275,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
             if link.link_type == SUPERSEDES:
                 target = self.entries.item(link.target_id)
                 for child in self._current_children(target):
-                    self.move_item(child.id, link.source_id, reason=REWORK)
+                    self.move_item(child.id, link.source_id, reason=ChangeReason.REWORK)
                 self._supersede(target, expected_version)
 
     @contextmanager

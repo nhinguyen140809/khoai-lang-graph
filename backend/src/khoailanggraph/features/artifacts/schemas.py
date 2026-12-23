@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Any
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.platform.origin import Actor
 from khoailanggraph.platform.serialization import IsoDatetime
 
 
@@ -15,7 +17,7 @@ class Origin(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    actor: Literal["agent", "user"]
+    actor: Actor
     agent_role: str | None
     user_id: str | None
     run_id: str | None
@@ -85,7 +87,7 @@ class ItemRevision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     version: int
-    change_reason: Literal["generated", "user_edit", "rework", "reviewed", "restored", "deleted"]
+    change_reason: ChangeReason
     changed_by: Origin
     created_at: IsoDatetime
     content: dict[str, Any]

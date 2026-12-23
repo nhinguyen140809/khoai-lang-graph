@@ -44,7 +44,7 @@ LOOSE_TYPES: dict[str, int] = {
     "features.runs.review_router": 4,
     "features.runs.router": 1,
     "features.runs.schemas": 5,
-    "features.runs.service": 6,
+    "features.runs.service": 5,
     "features.runs.usage": 1,
     "llm.registry": 1,
     "llm.usage": 3,

@@ -202,13 +202,15 @@ def test_a_transcript_names_each_speaker_by_the_participants() -> None:
 @pytest.mark.parametrize(
     ("template", "fmt"),
     [
-        ("requirement_specification", "markdown"),
-        ("product_backlog", "csv"),
-        ("traceability_matrix", "csv"),
-        ("full_project", "json"),
+        ("requirement_specification", renderers.ExportFormat.MARKDOWN),
+        ("product_backlog", renderers.ExportFormat.CSV),
+        ("traceability_matrix", renderers.ExportFormat.CSV),
+        ("full_project", renderers.ExportFormat.JSON),
     ],
 )
-def test_a_template_in_a_supported_format_renders_bytes(template: str, fmt: str) -> None:
+def test_a_template_in_a_supported_format_renders_bytes(
+    template: str, fmt: renderers.ExportFormat
+) -> None:
     content = renderers.render(template, fmt, ExportData("P", "T", DATA.documents, MATRIX))
 
     assert isinstance(content, bytes)

@@ -20,7 +20,7 @@ from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number
-from khoailanggraph.platform.origin import Origin
+from khoailanggraph.platform.origin import Actor, Origin
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -144,7 +144,7 @@ class RunJournal:
     def origin(self, *, by_user: bool = False) -> Origin:
         """Who the next write is credited to: the user of a decision, else the running agent."""
         if by_user and self.user_id is not None:
-            return Origin(actor="user", user_id=self.user_id, run_id=self.run_id)
+            return Origin(actor=Actor.USER, user_id=self.user_id, run_id=self.run_id)
         return Origin.of_agent(self.agent_role, self.run_id, self.step_id)
 
     def emit(self, event_type: str, data: dict[str, object], *, step_id: UUID | None = None) -> int:

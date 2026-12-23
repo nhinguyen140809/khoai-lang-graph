@@ -9,7 +9,7 @@ import pytest
 from khoailanggraph.domain.changes import ItemMoved, Placement
 from khoailanggraph.domain.errors import IntegrityError, RuleName
 from khoailanggraph.domain.rules import MAX_SECTION_DEPTH
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from support.change_sets import (
     ANALYSIS,
     BACKLOG,
@@ -26,6 +26,9 @@ from support.change_sets import (
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
+
+# The change reason that these changes are written with.
+REWORK = ChangeReason.REWORK
 
 
 @pytest.fixture
@@ -48,7 +51,7 @@ def changes(saved: SavedProject) -> ChangeSet:
 def _refused_rules(changes: ChangeSet, item_id: str, parent_id: str | None) -> set[RuleName]:
     before = changes.changes
     with pytest.raises(IntegrityError) as refused:
-        changes.move_item(item_id, parent_id, reason="rework")
+        changes.move_item(item_id, parent_id, reason=REWORK)
     assert changes.changes == before
     return {violation.rule for violation in refused.value.violations}
 
@@ -125,7 +128,7 @@ def test_nothing_new_goes_under_a_superseded_parent(
 def test_an_item_moves_among_its_siblings(
     changes: ChangeSet, position: int | None, expected: list[str]
 ) -> None:
-    changes.move_item("RAW-002", None, position, reason="rework")
+    changes.move_item("RAW-002", None, position, reason=REWORK)
 
     assert places(changes, ANALYSIS) == expected
     assert [item.position for item in changes.entries.items_under(ANALYSIS, None)] == [
@@ -138,7 +141,7 @@ def test_an_item_moves_among_its_siblings(
 
 
 def test_an_item_keeps_its_key_when_it_moves_under_another_parent(changes: ChangeSet) -> None:
-    moved = changes.move_item("RAW-003", "SEC-001", 1, reason="rework", expected_version=1)
+    moved = changes.move_item("RAW-003", "SEC-001", 1, reason=REWORK, expected_version=1)
 
     assert (moved.key, moved.version, moved.parent_id) == ("RAW-003", 2, "SEC-001")
     assert places(changes, ANALYSIS, "SEC-001") == ["RAW-003", "RAW-004"]
@@ -146,13 +149,13 @@ def test_an_item_keeps_its_key_when_it_moves_under_another_parent(changes: Chang
 
 
 def test_a_move_tells_every_item_that_stands_somewhere_else(changes: ChangeSet) -> None:
-    changes.move_item("RAW-002", None, 1, reason="rework")
+    changes.move_item("RAW-002", None, 1, reason=REWORK)
 
     assert changes.changes == (
         ItemMoved(
             "RAW-002",
             (Placement("RAW-002", None, 1), Placement("RAW-001", None, 2)),
-            "rework",
+            REWORK,
         ),
     )
     assert changes.entries.item("RAW-003").version == 1
@@ -160,20 +163,20 @@ def test_a_move_tells_every_item_that_stands_somewhere_else(changes: ChangeSet) 
 
 
 def test_an_item_that_is_there_already_does_not_move(changes: ChangeSet) -> None:
-    changes.move_item("RAW-002", None, 2, reason="rework")
+    changes.move_item("RAW-002", None, 2, reason=REWORK)
 
     assert changes.changes == ()
 
 
 def test_a_section_takes_what_it_holds_with_it(changes: ChangeSet) -> None:
-    changes.move_item("SEC-001", "SEC-002", reason="rework")
+    changes.move_item("SEC-001", "SEC-002", reason=REWORK)
 
     assert places(changes, ANALYSIS, "SEC-002") == ["SEC-001"]
     assert places(changes, ANALYSIS, "SEC-001") == ["RAW-004"]
 
 
 def test_a_section_does_not_go_into_itself(changes: ChangeSet) -> None:
-    changes.move_item("SEC-002", "SEC-001", reason="rework")
+    changes.move_item("SEC-002", "SEC-001", reason=REWORK)
 
     assert _refused_rules(changes, "SEC-001", "SEC-001") == {RuleName.TREE}
     assert _refused_rules(changes, "SEC-001", "SEC-002") == {RuleName.TREE}
@@ -207,11 +210,11 @@ def test_sections_go_only_so_deep(changes: ChangeSet) -> None:
 
 def test_a_move_counts_and_numbers_only_the_current_items(changes: ChangeSet) -> None:
     """A rewritten item and the one it superseded share a place; the move leaves the old one be."""
-    new = changes.rewrite_item("RAW-002", raw_content("Better"), reason="rework")
+    new = changes.rewrite_item("RAW-002", raw_content("Better"), reason=REWORK)
     old = changes.entries.item("RAW-002")
     made = len(changes.changes)
 
-    changes.move_item("RAW-001", None, 2, reason="rework")
+    changes.move_item("RAW-001", None, 2, reason=REWORK)
 
     current = [
         (item.key, item.position)

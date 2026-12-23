@@ -26,7 +26,7 @@ from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.keys import SchemaItemKeys
 from khoailanggraph.domain.rules import value_references
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup, SqlKeyNumbers
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.artifacts.service import (
@@ -48,8 +48,6 @@ if TYPE_CHECKING:
     from khoailanggraph.platform.origin import Origin
 
 # The reasons that the revisions of these changes carry.
-GENERATED = "generated"
-REVIEWED = "reviewed"
 
 type ChangeEvent = Literal["artifact_created", "artifact_delta"]
 
@@ -158,7 +156,7 @@ class _Saver:
         origins.write(row, "updated", by)
         self._session.add(row)
         self._session.flush()
-        write_artifact_revision(self._session, row, GENERATED, by)
+        write_artifact_revision(self._session, row, ChangeReason.GENERATED, by)
         self._journal.wrote_artifact(str(row.id))
         self._journal.tell(
             "artifact_created",
@@ -180,7 +178,7 @@ class _Saver:
         if change.summary is not None:
             row.summary = change.summary
             changed["summary"] = change.summary
-        bump_artifact(self._session, row, GENERATED, self._journal.origin())
+        bump_artifact(self._session, row, ChangeReason.GENERATED, self._journal.origin())
         self._journal.wrote_artifact(str(row.id))
         self._tell(row, "artifact_updated", delta=changed)
 
@@ -194,11 +192,11 @@ class _Saver:
         )
         for item in self._session.scalars(drafts):
             item.review_status = ReviewStatus.APPROVED
-            self._write_item(item, REVIEWED, by)
+            self._write_item(item, ChangeReason.REVIEWED, by)
             self._links_follow(item)
         if row.review_status == ReviewStatus.DRAFT:
             row.review_status = ReviewStatus.APPROVED
-        bump_artifact(self._session, row, REVIEWED, by)
+        bump_artifact(self._session, row, ChangeReason.REVIEWED, by)
         self._journal.wrote_artifact(str(row.id))
 
     @save.register
@@ -219,8 +217,8 @@ class _Saver:
         origins.write(row, "updated", by)
         self._session.add(row)
         self._session.flush()
-        self._session.add(item_revision_row(row, GENERATED, by))
-        bump_artifact(self._session, artifact, GENERATED, by)
+        self._session.add(item_revision_row(row, ChangeReason.GENERATED, by))
+        bump_artifact(self._session, artifact, ChangeReason.GENERATED, by)
         self._journal.wrote_artifact(str(artifact.id))
         self._journal.wrote_item(str(row.id))
         self._tell(artifact, "item_created", item=row)
@@ -252,7 +250,7 @@ class _Saver:
     def _(self, change: ItemSuperseded) -> None:
         row = self._item(change.item_id)
         row.review_status = ReviewStatus.SUPERSEDED
-        self._rewrite(row, GENERATED, self._journal.origin())
+        self._rewrite(row, ChangeReason.GENERATED, self._journal.origin())
 
     @save.register
     def _(self, change: LinkAdded) -> None:
@@ -312,7 +310,7 @@ class _Saver:
             .execution_options(synchronize_session=False)
         )
 
-    def _write_item(self, row: ArtifactItemRow, reason: str, by: Origin) -> None:
+    def _write_item(self, row: ArtifactItemRow, reason: ChangeReason, by: Origin) -> None:
         """The next version of a changed item, with its revision."""
         row.version += 1
         origins.write(row, "updated", by)
@@ -320,7 +318,7 @@ class _Saver:
         self._session.flush()
         self._session.add(item_revision_row(row, reason, by))
 
-    def _rewrite(self, row: ArtifactItemRow, reason: str, by: Origin) -> None:
+    def _rewrite(self, row: ArtifactItemRow, reason: ChangeReason, by: Origin) -> None:
         """The next version of a changed item and of its artifact."""
         self._write_item(row, reason, by)
         artifact = self._artifact(str(row.artifact_id))

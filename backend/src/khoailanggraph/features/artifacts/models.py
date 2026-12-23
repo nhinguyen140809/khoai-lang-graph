@@ -15,7 +15,7 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.registry import schema_version
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -95,7 +95,9 @@ class ArtifactRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than 
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
     snapshot_json: Mapped[bytes] = mapped_column(nullable=False)
     item_versions_json: Mapped[bytes] = mapped_column(nullable=False)
-    change_reason: Mapped[str] = mapped_column(String, default="generated", nullable=False)
+    change_reason: Mapped[ChangeReason] = mapped_column(
+        StrEnumType(ChangeReason), default=ChangeReason.GENERATED, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False, index=True
     )
@@ -109,7 +111,9 @@ class ItemRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the 
     )
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
     snapshot_json: Mapped[bytes] = mapped_column(nullable=False)
-    change_reason: Mapped[str] = mapped_column(String, default="generated", nullable=False)
+    change_reason: Mapped[ChangeReason] = mapped_column(
+        StrEnumType(ChangeReason), default=ChangeReason.GENERATED, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False, index=True
     )

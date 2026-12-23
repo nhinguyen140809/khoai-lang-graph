@@ -20,7 +20,7 @@ from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, InterruptStatus, ReviewStatus
 from khoailanggraph.features.artifacts import messages
 from khoailanggraph.features.artifacts.change_store import EditJournal, change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import (
@@ -116,7 +116,7 @@ def _siblings(items: list[ArtifactItemRow], parent_id: UUID | None) -> list[Arti
     )
 
 
-def _changed_item(row: ArtifactItemRow, reason: str, by: Origin, session: Session) -> None:
+def _changed_item(row: ArtifactItemRow, reason: ChangeReason, by: Origin, session: Session) -> None:
     """A new version of an item, with its revision."""
     row.version += 1
     origins.write(row, "updated", by)
@@ -171,7 +171,7 @@ def patch_artifact(
         row.content_json = json_bytes(merged)
     if "review_status" in fields:  # noqa: PLR2004 - older than the rule
         row.review_status = fields["review_status"]
-    bump_artifact(session, row, "user_edit", by)
+    bump_artifact(session, row, ChangeReason.USER_EDIT, by)
     return row
 
 
@@ -212,11 +212,11 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
                 continue
             item.deleted_at = None
             _apply_snapshot(item, read_object(then.snapshot_json), parents)
-            _changed_item(item, "restored", by, session)
+            _changed_item(item, ChangeReason.RESTORED, by, session)
         elif item.deleted_at is None:
             item.deleted_at = utcnow()
-            _changed_item(item, "deleted", by, session)
-    bump_artifact(session, row, "restored", by)
+            _changed_item(item, ChangeReason.DELETED, by, session)
+    bump_artifact(session, row, ChangeReason.RESTORED, by)
     return row
 
 
@@ -261,10 +261,10 @@ def reorder_items(
         row = by_id[item_id]
         if row.position != position:
             row.position = position
-            _changed_item(row, "user_edit", by, session)
+            _changed_item(row, ChangeReason.USER_EDIT, by, session)
             changed = True
     if changed:
-        bump_artifact(session, artifact, "user_edit", by)
+        bump_artifact(session, artifact, ChangeReason.USER_EDIT, by)
 
 
 def move_item(
@@ -279,7 +279,7 @@ def move_item(
     _live_artifact(session, _item(session, item_id).artifact_id)
     changes = change_set_of(session)
     parent_id = None if parent_item_id is None else str(parent_item_id)
-    changes.move_item(str(item_id), parent_id, position, reason="user_edit")
+    changes.move_item(str(item_id), parent_id, position, reason=ChangeReason.USER_EDIT)
     save_changes(session, changes, EditJournal(by))
     return _item(session, item_id)
 
@@ -292,8 +292,8 @@ def delete_item(session: Session, item_id: UUID, by: Origin) -> None:
     if any(entry.parent_item_id == item_id for entry in _live_items(session, row.artifact_id)):
         raise invalid_state(messages.ITEM_HOLDS_ITEMS)
     row.deleted_at = utcnow()
-    _changed_item(row, "deleted", by, session)
-    bump_artifact(session, artifact, "user_edit", by)
+    _changed_item(row, ChangeReason.DELETED, by, session)
+    bump_artifact(session, artifact, ChangeReason.USER_EDIT, by)
 
 
 def restore_item(session: Session, item_id: UUID, version: int, by: Origin) -> ArtifactItemRow:
@@ -307,6 +307,6 @@ def restore_item(session: Session, item_id: UUID, version: int, by: Origin) -> A
     parents = {entry.id for entry in _live_items(session, row.artifact_id)}
     row.deleted_at = None
     _apply_snapshot(row, read_object(revision.snapshot_json), parents)
-    _changed_item(row, "restored", by, session)
-    bump_artifact(session, artifact, "restored", by)
+    _changed_item(row, ChangeReason.RESTORED, by, session)
+    bump_artifact(session, artifact, ChangeReason.RESTORED, by)
     return row

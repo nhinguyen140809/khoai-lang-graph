@@ -19,6 +19,7 @@ if TYPE_CHECKING:
         ItemKind,
         LinkType,
     )
+    from khoailanggraph.domain.statuses import ChangeReason
 
 
 class StepChanges:
@@ -96,7 +97,7 @@ class StepChanges:
         item_id: str,
         content: dict[str, object],
         *,
-        reason: str,
+        reason: ChangeReason,
         expected_version: int | None = None,
     ) -> ItemRef:
         """Give lifecycle fields of an item new values: what happened to it, not what it says.
@@ -116,7 +117,7 @@ class StepChanges:
         item_id: str,
         content: dict[str, object],
         *,
-        reason: str,
+        reason: ChangeReason,
         expected_version: int | None = None,
     ) -> ItemRef:
         """The item that says `content` in place of an item: the same one when only lifecycle

@@ -136,7 +136,7 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
         review_artifacts=[
             schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
         ],
-        status=cast("schemas.InterruptStatus", row.status),
+        status=row.status,
         created_at=row.created_at,
         resolved_at=row.resolved_at,
         decision=None

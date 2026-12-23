@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Request, Response
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.features.artifacts import (
     access,
     change_store,
@@ -84,11 +84,13 @@ async def patch_item(
     origins.write(row, "updated", by)
     row.updated_at = utcnow()
     await db.flush()
-    db.add(service.item_revision_row(row, "user_edit", by))
+    db.add(service.item_revision_row(row, ChangeReason.USER_EDIT, by))
     await db.flush()
     artifact = await db.get(ArtifactRow, row.artifact_id)
     if artifact is not None:
-        await db.run_sync(lambda session: service.bump_artifact(session, artifact, "user_edit", by))
+        await db.run_sync(
+            lambda session: service.bump_artifact(session, artifact, ChangeReason.USER_EDIT, by)
+        )
     return await service.get_item(db, item_id)
 
 

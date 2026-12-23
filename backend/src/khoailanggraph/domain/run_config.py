@@ -9,9 +9,9 @@ run record and the graph the same, typed view of the frozen copy.
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from khoailanggraph.shared.types.language import Language
 
 # Parameters that a run stored before their removal still carries. They are dropped on read, so
 # that such a run can still be resumed or retried; nothing reads their value.
@@ -59,7 +59,7 @@ class RunConfig(BaseModel):
 
     models: dict[str, str]
     review_checkpoints: list[str]
-    output_language: Literal["en", "vi"] = "en"
+    output_language: Language = Language.EN
     max_steps: int = Field(default=DEFAULT_MAX_STEPS, ge=1)
     max_cost_usd: float | None = None
     parameters: RunParameters = Field(default_factory=RunParameters)

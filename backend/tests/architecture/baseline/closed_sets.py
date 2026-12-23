@@ -116,7 +116,6 @@ BARE_STR_FIELDS: set[str] = {
     "features.artifacts.traceability.Node.review_status",
     "features.artifacts.traceability.kind_title.kind",
     "features.assistant.tools.documents.latest_artifact.kind",
-    "features.exports.models.ExportRow.format",
     "features.exports.renderers._fields.kind",
     "features.exports.renderers._title_field.kind",
     "features.exports.schemas.ArtifactRef.kind",

@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from khoailanggraph.shared.search.http_reader import HttpReader
-from khoailanggraph.tools.document_kinds import KINDS, Language, language_of
+from khoailanggraph.shared.types.language import Language
+from khoailanggraph.tools.document_kinds import KINDS, language_of
 from khoailanggraph.tools.document_search import make_document_search, search_time
 from support.settings import make_settings
 
@@ -135,7 +136,7 @@ def tavily(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, object]]:
 
 
 @pytest.mark.parametrize(
-    ("query", "language"), [("late trains", Language.ENGLISH), ("tàu trễ", Language.VIETNAMESE)]
+    ("query", "language"), [("late trains", Language.EN), ("tàu trễ", Language.VI)]
 )
 def test_the_sites_of_the_language_are_searched_next_to_the_whole_web(
     tavily: list[dict[str, object]], query: str, language: Language
@@ -160,10 +161,10 @@ def test_a_site_that_the_agent_prefers_is_a_hint_and_not_a_limit(
 @pytest.mark.parametrize(
     ("query", "language"),
     [
-        ("chăm sóc cha mẹ già", Language.VIETNAMESE),
-        ("người cao tuổi", Language.VIETNAMESE),
-        ("café owners in São Paulo", Language.ENGLISH),
-        ("cham soc cha me", Language.ENGLISH),
+        ("chăm sóc cha mẹ già", Language.VI),
+        ("người cao tuổi", Language.VI),
+        ("café owners in São Paulo", Language.EN),
+        ("cham soc cha me", Language.EN),
     ],
 )
 def test_the_language_of_a_query_is_told_by_its_letters(query: str, language: Language) -> None:

@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.features.artifacts import editing
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
@@ -89,9 +90,9 @@ def _delete_with_items(session: Session, artifact: ArtifactRow, by: Origin) -> N
     ).all():
         item.deleted_at = now
         item.version += 1
-        session.add(item_revision_row(item, "deleted", by))
+        session.add(item_revision_row(item, ChangeReason.DELETED, by))
     artifact.deleted_at = now
-    bump_artifact(session, artifact, "deleted", by)
+    bump_artifact(session, artifact, ChangeReason.DELETED, by)
 
 
 __all__ = ["bring_back"]

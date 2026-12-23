@@ -11,19 +11,31 @@ import csv
 import io
 import json
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Any
 
 from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.shared.types.media_types import MediaType
 
+
+class ExportFormat(StrEnum):
+    """A format that a template of the workflow may list for its file."""
+
+    MARKDOWN = "markdown"
+    PDF = "pdf"
+    DOCX = "docx"
+    CSV = "csv"
+    JSON = "json"
+
+
 # The formats that can be generated; the definition may list more (pdf, docx), which are refused.
-SUPPORTED_FORMATS = ("markdown", "csv", "json")
+SUPPORTED_FORMATS = (ExportFormat.MARKDOWN, ExportFormat.CSV, ExportFormat.JSON)
 MEDIA_TYPES = {
-    "markdown": MediaType.MARKDOWN,
-    "csv": MediaType.CSV,
-    "json": MediaType.JSON,
+    ExportFormat.MARKDOWN: MediaType.MARKDOWN,
+    ExportFormat.CSV: MediaType.CSV,
+    ExportFormat.JSON: MediaType.JSON,
 }
-EXTENSIONS = {"markdown": "md", "csv": "csv", "json": "json"}
+EXTENSIONS = {ExportFormat.MARKDOWN: "md", ExportFormat.CSV: "csv", ExportFormat.JSON: "json"}
 
 
 @dataclass(frozen=True)
@@ -234,18 +246,18 @@ def matrix_csv(data: ExportData) -> str:
 # - the templates -
 
 RENDERERS = {
-    ("requirement_specification", "markdown"): markdown,
-    ("product_backlog", "markdown"): markdown,
-    ("product_backlog", "csv"): items_csv,
-    ("product_backlog", "json"): json_file,
-    ("traceability_matrix", "markdown"): markdown,
-    ("traceability_matrix", "csv"): matrix_csv,
-    ("interview_transcripts", "markdown"): markdown,
-    ("full_project", "markdown"): markdown,
-    ("full_project", "json"): json_file,
+    ("requirement_specification", ExportFormat.MARKDOWN): markdown,
+    ("product_backlog", ExportFormat.MARKDOWN): markdown,
+    ("product_backlog", ExportFormat.CSV): items_csv,
+    ("product_backlog", ExportFormat.JSON): json_file,
+    ("traceability_matrix", ExportFormat.MARKDOWN): markdown,
+    ("traceability_matrix", ExportFormat.CSV): matrix_csv,
+    ("interview_transcripts", ExportFormat.MARKDOWN): markdown,
+    ("full_project", ExportFormat.MARKDOWN): markdown,
+    ("full_project", ExportFormat.JSON): json_file,
 }
 
 
-def render(template: str, fmt: str, data: ExportData) -> bytes:
+def render(template: str, export_format: ExportFormat, data: ExportData) -> bytes:
     """The file of a template in a format; a pair with no renderer is a mistake of the caller."""
-    return RENDERERS[(template, fmt)](data).encode("utf-8")
+    return RENDERERS[(template, export_format)](data).encode("utf-8")
