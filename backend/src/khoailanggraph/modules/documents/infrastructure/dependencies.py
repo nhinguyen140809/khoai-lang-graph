@@ -1,4 +1,5 @@
-"""What the document routes take from their request."""
+"""What the document routes take from their request: the operations of the documents over the
+database session of the request, and the document that a route names by its id."""
 
 from __future__ import annotations
 
@@ -7,44 +8,60 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends
 
-from khoailanggraph.features.documents import messages
-from khoailanggraph.features.documents.models import SourceDocumentRow
-from khoailanggraph.features.documents.uploads import DocumentUploads
+from khoailanggraph.modules.documents.application.document_access import DocumentAccess
+from khoailanggraph.modules.documents.application.document_queries import DocumentQueries
+from khoailanggraph.modules.documents.application.documents import Documents
+from khoailanggraph.modules.documents.domain.document import UploadedDocument
+from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
+from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
+from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
 from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.file_store import FileStore
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.shared.types.errors import ErrorCode, not_found
+from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.errors import ErrorCode
 
 
-def document_uploads(db: deps.DbSession, settings: deps.CurrentSettings) -> DocumentUploads:
-    """The uploads into the directory and up to the limits of the settings."""
+def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Documents:
+    """Uploading and deleting documents, into the directory and up to the limits of the
+    settings."""
     storage = settings.storage
-    return DocumentUploads(
-        db,
-        FileStore(storage.documents_dir),
-        max_size=storage.max_upload_size,
+    return Documents(
+        SqlDocumentRepository(db),
+        save_file=FileStore(storage.documents_dir).save,
+        extractors=TEXT_EXTRACTORS,
         max_chars=storage.max_document_chars,
+        clock=utcnow,
+        new_id=new_id,
     )
 
 
-Uploads = Annotated[DocumentUploads, Depends(document_uploads)]
+def upload_reader(settings: deps.CurrentSettings) -> UploadReader:
+    """Reading an upload up to the largest size of the settings."""
+    return UploadReader(settings.storage.max_upload_size)
+
+
+def document_queries(db: deps.DbSession) -> DocumentQueries:
+    """Reading the documents and their versions."""
+    return DocumentQueries(SqlDocumentRepository(db))
 
 
 @raises(ErrorCode.NOT_FOUND)
 async def owned_document(
     document_id: UUID, user: CurrentUser, db: deps.DbSession
-) -> SourceDocumentRow:
+) -> UploadedDocument:
     """The live document of the path in a project of the signed-in user; any other id answers
     404."""
-    document = await db.get(SourceDocumentRow, document_id)
-    if document is None or document.deleted_at is not None:
-        raise not_found(messages.DOCUMENT_NOT_FOUND)
-    await projects_facade(db).open_project(document.project_id, user.id)
-    return document
+    access = DocumentAccess(SqlDocumentRepository(db), projects_facade(db).open_project)
+    return await access.open_document(document_id, user.id)
 
 
-# A type for a route that reads the row, a mark for one that only needs the check.
-OwnedDocument = Annotated[SourceDocumentRow, Depends(owned_document)]
+ProjectDocuments = Annotated[Documents, Depends(project_documents)]
+LimitedUploadReader = Annotated[UploadReader, Depends(upload_reader)]
+ProjectDocumentQueries = Annotated[DocumentQueries, Depends(document_queries)]
+# A type for a route that reads the document, a mark for one that only needs the check.
+OwnedDocument = Annotated[UploadedDocument, Depends(owned_document)]
 OwnsDocument = Depends(owned_document)

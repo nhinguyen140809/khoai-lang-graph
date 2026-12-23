@@ -22,11 +22,11 @@ from khoailanggraph.features.artifacts.dependencies import (
     owned_item,
     owned_item_or_deleted,
 )
-from khoailanggraph.features.documents.dependencies import owned_document
 from khoailanggraph.features.exports.dependencies import owned_export
 from khoailanggraph.features.runs.dependencies import owned_run
 from khoailanggraph.features.threads.dependencies import owned_thread
 from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
+from khoailanggraph.modules.documents.infrastructure.dependencies import owned_document
 from khoailanggraph.modules.projects.infrastructure.dependencies import owned_project
 from khoailanggraph.shared.types.media_types import MediaType
 from support.app import open_app

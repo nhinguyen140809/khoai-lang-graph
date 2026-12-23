@@ -2,24 +2,31 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-from khoailanggraph.features.documents import service
-from khoailanggraph.features.documents.models import DocumentVersionRow, SourceDocumentRow
+from khoailanggraph.modules.documents.domain.document import (
+    DocumentFormat,
+    DocumentVersion,
+    UploadedDocument,
+    VersionContent,
+)
+from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
+from khoailanggraph.modules.documents.infrastructure.tables import DocumentVersionRow
 from khoailanggraph.platform.db import Base
-from khoailanggraph.platform.file_store import FileStore
 
 if TYPE_CHECKING:
-    from collections.abc import AsyncIterator
+    from collections.abc import AsyncIterator, Callable
     from pathlib import Path
     from uuid import UUID
 
-MAX_CHARS = 1000
+NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
+CONTENT = VersionContent(size_bytes=7, text="# Notes", storage_key="notes.bin")
 
 
 @pytest.fixture
@@ -32,29 +39,34 @@ async def session(tmp_path: Path) -> AsyncIterator[AsyncSession]:
     await engine.dispose()
 
 
-async def _upload(
-    session: AsyncSession, store: FileStore, project_id: UUID, document_id: UUID | None
-) -> UUID:
-    detail = await service.save_document(
-        session,
-        store=store,
-        project_id=project_id,
-        filename="notes.md",
-        title=None,
-        payload=b"# Notes",
-        max_chars=MAX_CHARS,
-        first_version_id=document_id,
+def _version_of(document_id: UUID) -> Callable[[int], DocumentVersion]:
+    return lambda number: DocumentVersion(
+        id=uuid4(), document_id=document_id, version=number, content=CONTENT, created_at=NOW
     )
-    return detail.id
+
+
+async def _new_document(repository: SqlDocumentRepository) -> UUID:
+    document = UploadedDocument(
+        id=uuid4(),
+        project_id=uuid4(),
+        title="Notes",
+        filename="notes.md",
+        format=DocumentFormat.MD,
+        latest_version=0,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+    await repository.add(document)
+    await repository.add_next_version(document.id, _version_of(document.id))
+    return document.id
 
 
 async def test_a_version_that_finds_its_number_taken_is_written_with_the_next_one(
-    session: AsyncSession, tmp_path: Path
+    session: AsyncSession,
 ) -> None:
     """Another upload wrote version 2 after this one read that the latest version was 1."""
-    store = FileStore(tmp_path / "files")
-    project_id = uuid4()
-    document_id = await _upload(session, store, project_id, None)
+    repository = SqlDocumentRepository(session)
+    document_id = await _new_document(repository)
     await session.execute(
         insert(DocumentVersionRow).values(
             id=uuid4(),
@@ -66,14 +78,10 @@ async def test_a_version_that_finds_its_number_taken_is_written_with_the_next_on
         )
     )
 
-    await _upload(session, store, project_id, document_id)
+    written = await repository.add_next_version(document_id, _version_of(document_id))
 
-    numbers = await session.scalars(
-        select(DocumentVersionRow.version)
-        .where(DocumentVersionRow.document_id == document_id)
-        .order_by(DocumentVersionRow.version)
-    )
-    assert list(numbers) == [1, 2, 3]
-    document = await session.get(SourceDocumentRow, document_id)
+    assert written.version == 3
+    assert [stored.version for stored in await repository.versions_of(document_id)] == [1, 2, 3]
+    document = await repository.by_id(document_id)
     assert document is not None
     assert document.latest_version == 3

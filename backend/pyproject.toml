@@ -229,7 +229,6 @@ module = [
     "khoailanggraph.features.assistant.recorder",
     "khoailanggraph.features.assistant.service",
     "khoailanggraph.features.assistant.tools.registry",
-    "khoailanggraph.features.documents.service",
     "khoailanggraph.features.exports.renderers",
     "khoailanggraph.features.exports.router",
     "khoailanggraph.features.exports.service",
@@ -316,7 +315,11 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Inside a module, a layer imports only the layers below it"
 type = "layers"
-containers = ["khoailanggraph.modules.accounts", "khoailanggraph.modules.projects"]
+containers = [
+    "khoailanggraph.modules.accounts",
+    "khoailanggraph.modules.documents",
+    "khoailanggraph.modules.projects",
+]
 layers = ["infrastructure", "application", "domain"]
 
 # The rules and the operations of a module know no framework and no shared code but the shared
@@ -329,6 +332,8 @@ source_modules = [
     "khoailanggraph.modules.accounts.application",
     "khoailanggraph.modules.projects.domain",
     "khoailanggraph.modules.projects.application",
+    "khoailanggraph.modules.documents.domain",
+    "khoailanggraph.modules.documents.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -377,6 +382,20 @@ protected_modules = [
 ]
 allowed_importers = [
     "khoailanggraph.modules.projects",
+    "khoailanggraph.api",
+    "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the documents module and the composition roots import the inside of the documents"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.documents.domain",
+    "khoailanggraph.modules.documents.application",
+    "khoailanggraph.modules.documents.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.documents",
     "khoailanggraph.api",
     "khoailanggraph.main",
 ]

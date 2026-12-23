@@ -1,15 +1,27 @@
-"""Response schemas of the documents endpoints (docs/API.md §5)."""
+"""The shapes of the document responses, and the functions that turn a document into them."""
 
 from __future__ import annotations
 
 from datetime import datetime
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.modules.documents.domain.document import (
+    DocumentFormat,
+)
 
-class DocumentVersion(BaseModel):
-    """One stored version; `text` is the plain text the server extracted."""
+if TYPE_CHECKING:
+    from khoailanggraph.modules.documents.domain.document import (
+        DocumentVersion,
+        DocumentWithVersions,
+        UploadedDocument,
+    )
+
+
+class DocumentVersionResponse(BaseModel):
+    """One stored version of a document."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -20,12 +32,8 @@ class DocumentVersion(BaseModel):
     created_at: datetime
 
 
-class DocumentVersionWithText(DocumentVersion):  # noqa: D101 - older than the rule
-    text: str
-
-
-class Document(BaseModel):
-    """The upload a project member manages in the Sources tab."""
+class DocumentResponse(BaseModel):
+    """An uploaded document of a project."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -33,14 +41,48 @@ class Document(BaseModel):
     project_id: UUID
     title: str
     filename: str
-    format: str
+    format: DocumentFormat
     latest_version: int
     created_at: datetime
     updated_at: datetime
 
 
-class DocumentDetail(Document):
-    """A document with its version list and the text of the read version."""
+class DocumentDetailResponse(DocumentResponse):
+    """A document with its versions and `text`, the plain text that the server read from the
+    version asked for."""
 
-    versions: list[DocumentVersion]
+    versions: list[DocumentVersionResponse]
     text: str
+
+
+def document_response(document: UploadedDocument) -> DocumentResponse:
+    """The response of a document."""
+    return DocumentResponse(
+        id=document.id,
+        project_id=document.project_id,
+        title=document.title,
+        filename=document.filename,
+        format=document.format,
+        latest_version=document.latest_version,
+        created_at=document.created_at,
+        updated_at=document.updated_at,
+    )
+
+
+def _version_response(version: DocumentVersion) -> DocumentVersionResponse:
+    return DocumentVersionResponse(
+        id=version.id,
+        document_id=version.document_id,
+        version=version.version,
+        size_bytes=version.content.size_bytes,
+        created_at=version.created_at,
+    )
+
+
+def detail_response(found: DocumentWithVersions) -> DocumentDetailResponse:
+    """The response of a document with its versions and the text of the chosen version."""
+    return DocumentDetailResponse(
+        **document_response(found.document).model_dump(),
+        versions=[_version_response(version) for version in found.versions],
+        text=found.chosen.content.text,
+    )

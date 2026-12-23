@@ -1,6 +1,7 @@
 """The name of an implementation ends with its interface, so that a reader sees what it is: the last
 word of the interface is enough (`FallbackSearch` is a `DocumentSearch`). A class that wraps an
-implementation ends with `Decorator` instead."""
+implementation ends with `Decorator` instead, and the facade of a module, which passes some of its
+operations on, ends with `Facade`."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from architecture.sources import source_files
 
 LAST_WORD = re.compile(r"[A-Z][a-z0-9]*$")
 DECORATOR = "Decorator"
+FACADE = "Facade"
 
 
 def _bases(node: ast.ClassDef) -> set[str]:
@@ -82,7 +84,7 @@ def misnamed_in(trees: dict[str, ast.Module]) -> set[str]:
             if name in _bases(node)
             or (methods and methods <= _methods(node) and fields <= _attributes(node))
         }
-        endings = {DECORATOR, *(_last_word(name) for name in mine)}
+        endings = {DECORATOR, FACADE, *(_last_word(name) for name in mine)}
         # Two interfaces may ask for the same methods; the name of one of them is enough.
         if mine and not node.name.endswith(tuple(endings)):
             found.add(f"{module}.{node.name} -> {', '.join(sorted(mine))}")

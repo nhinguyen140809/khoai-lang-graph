@@ -47,7 +47,6 @@ from khoailanggraph.domain.statuses import (
 )
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts import change_set_of, save_changes
-from khoailanggraph.features.documents.service import sync_latest_texts
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
@@ -65,6 +64,7 @@ from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
 from khoailanggraph.features.runs.step_results import forget_results, save_results
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
+from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, lock_thread
 from khoailanggraph.llm.note_stream import NoteStream
@@ -563,7 +563,7 @@ class RunWalker:
             ),
             project_documents=self.tool(
                 "project_documents",
-                lambda project_id: sync_latest_texts(self.engine, UUID(str(project_id))),
+                lambda project_id: uploaded_documents_as_hits(self.engine, UUID(str(project_id))),
                 lambda project_id: {"project_id": str(project_id)},
             ),
         )

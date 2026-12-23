@@ -1,0 +1,24 @@
+"""The documents that the user uploaded to a project, as search hits of the research of a run."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy.orm import Session
+
+from khoailanggraph.agents.requirements_engineering import upload_hit
+from khoailanggraph.modules.documents import sync_documents_facade
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from sqlalchemy import Engine
+
+
+def uploaded_documents_as_hits(engine: Engine, project_id: UUID) -> list[dict[str, str]]:
+    """The latest text of each live uploaded document of the project, as the search hits that
+    the workflow takes for uploads. It opens a session of its own, since the tools of a run are
+    called from its graph."""
+    with Session(engine) as session:
+        texts = sync_documents_facade(session).latest_texts_of_project(project_id)
+    return [upload_hit(text.title, text.filename, text.text) for text in texts]
