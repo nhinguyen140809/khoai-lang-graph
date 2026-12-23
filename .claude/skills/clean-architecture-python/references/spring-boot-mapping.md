@@ -15,8 +15,8 @@ For a reader who thinks in Spring Boot: the same roles, and what plays them in a
 | `@RestController` | FastAPI `APIRouter` in `infrastructure/router.py` | Parses, calls the use case, maps the DTO. |
 | Request and response DTO | Pydantic models in `infrastructure/schemas.py` | Pydantic stays at the HTTP edge. |
 | `@ControllerAdvice` | Exception handlers that map the error code to a status | The use case raises; the edge answers. |
-| `@Configuration` + `@Bean` | Composition root (app container) | Builds every object with its constructor. |
-| Constructor injection | `__init__` parameters plus FastAPI `Depends` | No DI library. |
+| `@Configuration` + `@Bean` | Composition root (app container, plain or a `dependency_injector` container) | The only place that imports the container library. |
+| Constructor injection | `__init__` parameters plus FastAPI `Depends` | The class never imports the container library. |
 | `@Qualifier` / profiles | Settings that choose the adapter at the root | Environment-specific values come from config. |
 | `ApplicationEventPublisher` | Jobs enqueued in the same transaction (outbox) | Handled after the commit, idempotent. |
 | Spring Modulith (module API, `ApplicationModules.verify()`) | Module `__init__.py` exporting a facade, import-linter contracts | A module imports only another module's package root. |
