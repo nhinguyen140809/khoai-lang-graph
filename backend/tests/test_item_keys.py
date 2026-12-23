@@ -20,7 +20,7 @@ from support.change_sets import (
 )
 from support.in_memory_entries import InMemoryKeyNumbers
 
-ITEM_KINDS = [ItemKind(kind) for kind in wf.item_kinds()]
+ITEM_KINDS = [ItemKind(kind) for kind in wf.latest_definition().documents.item_kinds()]
 PLACE = ItemPlace(PROJECT, items_before=0)
 
 

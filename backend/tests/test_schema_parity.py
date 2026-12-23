@@ -20,7 +20,8 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_SCHEMAS = REPO_ROOT / "docs" / "schemas"
 DOCS_WORKFLOW = REPO_ROOT / "docs" / "workflow"
 SYNC_SCRIPT = REPO_ROOT / "backend" / "scripts" / "sync_from_docs.py"
-DOCS_DEFINITION = DOCS_WORKFLOW / f"requirements_engineering.v{workflow.WORKFLOW_VERSION}.json"
+LATEST_VERSION = workflow.latest_definition().version
+DOCS_DEFINITION = DOCS_WORKFLOW / f"requirements_engineering.v{LATEST_VERSION}.json"
 
 
 def _docs_schema(kind: str) -> Path:

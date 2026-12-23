@@ -336,7 +336,7 @@ async def test_artifact_kinds_full_contract(client: AsyncClient) -> None:
 
     body = response.json()
     assert response.status_code == 200
-    assert body["workflow_version"] == wf.WORKFLOW_VERSION
+    assert body["workflow_version"] == wf.latest_definition().version
     kinds = [k["kind"] for k in body["artifact_kinds"]]
     assert "elicitation_plan" in kinds
     assert "research_corpus" in kinds
@@ -778,7 +778,7 @@ async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncCli
     assert response.status_code == 200
     assert set(body) == {"run_id", "step_id", "workflow_version", "values"}
     assert body["run_id"] == run_id
-    assert body["workflow_version"] == wf.WORKFLOW_VERSION
+    assert body["workflow_version"] == wf.latest_definition().version
     values = body["values"]
     assert values["current_stage"] == "done"
     assert values["heard_personas"] == ["PER-001", "PER-002", "PER-003"]

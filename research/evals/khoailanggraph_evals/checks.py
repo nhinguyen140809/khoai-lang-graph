@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from dotenv import dotenv_values
 
-from khoailanggraph.agents.requirements_engineering import definition
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunParameters
 from khoailanggraph.settings.base import concerns
 from khoailanggraph.settings.config_file import paths_of
@@ -47,7 +47,7 @@ def _unknown(what: str, names: Iterable[str], known: Iterable[str]) -> list[str]
 
 
 def _decision_problems(decision: Decision) -> list[str]:
-    node = definition.checkpoint_nodes().get(decision.checkpoint)
+    node = latest_definition().graph.checkpoint_nodes().get(decision.checkpoint)
     if node is None:
         return [f"no checkpoint is named {decision.checkpoint!r}"]
     options = {option["key"]: option for option in node["options"]}
@@ -65,9 +65,11 @@ def case_problems(case: Case) -> list[str]:
     problems = [problem for decision in case.decisions for problem in _decision_problems(decision)]
     for expectation in case.expect:
         if isinstance(expectation, ItemsExpectation):
-            problems += _unknown("kind of item", expectation.items, definition.item_kinds())
+            problems += _unknown(
+                "kind of item", expectation.items, latest_definition().documents.item_kinds()
+            )
         else:
-            problems += _unknown("step", [expectation.steps], definition.nodes())
+            problems += _unknown("step", [expectation.steps], latest_definition().graph.nodes())
             if expectation.run is not None and expectation.run > 1 + len(case.messages):
                 problems.append(f"{expectation.name}: the case has no run {expectation.run}")
     return [f"case {case.id}: {problem}" for problem in problems]
@@ -83,7 +85,7 @@ def experiment_problems(experiment: Experiment, cases: Mapping[str, Case]) -> li
         problems = []
     for name in experiment.variants:
         variant = experiment.variant(name)
-        problems += _unknown("agent role", variant.models, definition.agent_roles())
+        problems += _unknown("agent role", variant.models, latest_definition().roles.agent_roles())
         problems += _unknown("run parameter", variant.parameters, RunParameters.model_fields)
         problems += _unknown("setting of config/app.yaml", variant.settings, behavior_settings())
     return problems

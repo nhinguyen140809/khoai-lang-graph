@@ -9,11 +9,10 @@ from uuid import UUID
 
 from sqlalchemy import delete, select, update
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.me import account_schemas as schemas
 from khoailanggraph.features.me import hashing, messages, service
 from khoailanggraph.features.me.models import ModelSettingsRow, SessionRow, UserRow, UserSettingsRow
-from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import RunRow, RunStepRow
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
@@ -119,7 +118,9 @@ async def update_settings(
         if value is None
     ]
     if body.default_run_config is not None:
-        problems += run_defaults_problems("default_run_config", body.default_run_config)
+        problems += latest_definition().run_defaults_rules.run_defaults_problems(
+            "default_run_config", body.default_run_config
+        )
     if problems:
         raise fields_invalid(problems)
     row = await service.load_settings(session, str(user.id))
@@ -159,7 +160,7 @@ async def replace_model_settings(
 ) -> list[schemas.ModelSetting]:
     """Replace the model of each role the user chose; every role is a role of the workflow, given
     once, with a model of the registry that may serve it."""
-    roles = set(wf.agent_roles())
+    roles = set(latest_definition().roles.role_names())
     problems: list[FieldProblem] = []
     seen: set[str] = set()
     for index, item in enumerate(body.items):
@@ -170,7 +171,9 @@ async def replace_model_settings(
             problems.append({"field": f"{prefix}.agent_role", "message": "Given more than once."})
         seen.add(item.agent_role)
         if item.agent_role in roles:
-            for problem in model_problems("models", {item.agent_role: item.model_id}, registry):
+            for problem in latest_definition().roles.model_problems(
+                "models", {item.agent_role: item.model_id}, registry
+            ):
                 problems.append({"field": f"{prefix}.model_id", "message": problem["message"]})  # noqa: PERF401 - older than the rule
         if item.temperature is not None and not 0 <= item.temperature <= 1:
             problems.append({"field": f"{prefix}.temperature", "message": "From 0 to 1."})

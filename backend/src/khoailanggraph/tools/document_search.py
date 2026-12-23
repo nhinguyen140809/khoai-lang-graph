@@ -14,7 +14,7 @@ from khoailanggraph.shared.search.combinations import (
     FallbackSearch,
     MergedSearch,
     RoutedSearch,
-    SearchPart,
+    TimedSearch,
 )
 from khoailanggraph.shared.search.engine_decorators import (
     ShorterQueryDecorator,
@@ -81,8 +81,8 @@ def make_document_search(research: ResearchSettings, call_limit: timedelta) -> D
     time = search_time(call_limit, research)
     reader = _reader_of(research)
     groups = {
-        SourceGroup.WEB: [SearchPart("web", _web(research, reader), time.web, time.end)],
-        SourceGroup.SITES: [SearchPart("sites", _sites(research, reader), time.web, time.end)],
+        SourceGroup.WEB: [TimedSearch("web", _web(research, reader), time.web, time.end)],
+        SourceGroup.SITES: [TimedSearch("sites", _sites(research, reader), time.web, time.end)],
         SourceGroup.PAPERS: _side_by_side("papers", _papers(research, reader), time, research),
         SourceGroup.COMMUNITIES: _side_by_side(
             "communities", _communities(research, reader), time, research
@@ -107,7 +107,7 @@ def search_time(call_limit: timedelta, research: ResearchSettings) -> SearchTime
 
 
 def _search_of(
-    kind: DocumentKind, groups: Mapping[SourceGroup, list[SearchPart]]
+    kind: DocumentKind, groups: Mapping[SourceGroup, list[TimedSearch]]
 ) -> DocumentSearch:
     """The search of one kind, with the hints of the language that the query is written in."""
     return RoutedSearch(
@@ -120,20 +120,20 @@ def _search_of(
 
 
 def _with_hints(
-    kind: DocumentKind, hints: WebHints, groups: Mapping[SourceGroup, list[SearchPart]]
+    kind: DocumentKind, hints: WebHints, groups: Mapping[SourceGroup, list[TimedSearch]]
 ) -> DocumentSearch:
     aimed = {
         **groups,
         SourceGroup.WEB: [
-            replace(part, search=_aimed(part.search, kind, hints))
-            for part in groups[SourceGroup.WEB]
+            replace(timed, search=_aimed(timed.search, kind, hints))
+            for timed in groups[SourceGroup.WEB]
         ],
         SourceGroup.SITES: [
-            replace(part, search=SitesDecorator(part.search, hints.sites))
-            for part in groups[SourceGroup.SITES]
+            replace(timed, search=SitesDecorator(timed.search, hints.sites))
+            for timed in groups[SourceGroup.SITES]
         ],
     }
-    return MergedSearch([part for group in kind.groups for part in aimed[group]])
+    return MergedSearch([timed for group in kind.groups for timed in aimed[group]])
 
 
 def _aimed(web: DocumentSearch, kind: DocumentKind, hints: WebHints) -> DocumentSearch:
@@ -144,16 +144,16 @@ def _aimed(web: DocumentSearch, kind: DocumentKind, hints: WebHints) -> Document
 
 def _side_by_side(
     name: str, searches: list[EngineSearch], time: SearchTime, research: ResearchSettings
-) -> list[SearchPart]:
-    """The sources of a group as one part, so that a group with many sources does not outweigh the
-    others; no part when the group is switched off."""
+) -> list[TimedSearch]:
+    """The sources of a group as one timed search, so that a group with many sources does not
+    outweigh the others; none when the group is switched off."""
     if not searches:
         return []
     wait = min(time.specialist + research.research_last_request_margin, time.end)
     inside = MergedSearch(
-        [SearchPart(search.name, search, time.specialist, wait) for search in searches]
+        [TimedSearch(search.name, search, time.specialist, wait) for search in searches]
     )
-    return [SearchPart(name, DomainFilterDecorator(inside), time.specialist, time.end)]
+    return [TimedSearch(name, DomainFilterDecorator(inside), time.specialist, time.end)]
 
 
 def _reader_of(research: ResearchSettings) -> HttpReader:

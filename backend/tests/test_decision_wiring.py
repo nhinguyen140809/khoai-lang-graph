@@ -11,9 +11,8 @@ from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.agents.requirements_engineering.decisions import (
     DecisionAnswer,
     DecisionResult,
-    DecisionSpec,
 )
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
@@ -22,10 +21,11 @@ from support.in_memory_sinks import InMemoryStepResults
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
+    from khoailanggraph.agents.requirements_engineering.decision_spec import DecisionSpec
     from khoailanggraph.llm import ModelClients
 
 
-ROLES = sorted(agent_roles())
+ROLES = sorted(latest_definition().roles.agent_roles())
 
 
 def _state() -> REState:

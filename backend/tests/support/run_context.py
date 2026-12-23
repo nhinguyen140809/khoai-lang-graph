@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
 from khoailanggraph.llm import ModelClients, load_registry
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.ports import DirectiveSink
 
 # Every role answers with the scripted model of the tests.
-SCRIPTED_MODELS = dict.fromkeys(agent_roles(), "fake:demo")
+SCRIPTED_MODELS = dict.fromkeys(latest_definition().roles.agent_roles(), "fake:demo")
 # As many messages of an interview as a model reads in the config of the app.
 INTERVIEW_MESSAGES_READ = get_settings().runs.history_max_interview_messages
 # The limits of the agents in the config of the app.

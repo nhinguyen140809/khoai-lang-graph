@@ -35,7 +35,7 @@ if TYPE_CHECKING:
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.requirements_engineering.corpus_sources import with_every_upload
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.kinds import (
     ANALYZED_REQUIREMENT,
@@ -187,7 +187,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert len(reports) == 2
 
     # Every stored content is valid against its canonical schema + rules.
-    value_lists = wf.value_lists()
+    value_lists = wf.latest_definition().documents.value_lists()
     plan_values = sink.changes.entries.offered_values(
         "project-1", ["elicitation_plan.topics", "elicitation_plan.stakeholder_types"]
     )
@@ -249,7 +249,9 @@ def test_get_graph_topology_matches_definition() -> None:
     )
     edges = {tuple(pair) for pair in edge_pairs}
     # The definition's rows, error drains aside (backend-only, routing.py).
-    definition_pairs = {(str(row["source"]), str(row["target"])) for row in wf.edges()}
+    definition_pairs = {
+        (str(row["source"]), str(row["target"])) for row in wf.latest_definition().graph.edges()
+    }
     # Backend-only edges: every error drains to the end, and a walk that continues a run may
     # begin at any node (`start_at`).
     application_edges = {
@@ -263,7 +265,10 @@ def test_get_graph_topology_matches_definition() -> None:
 
 @pytest.mark.parametrize(
     "case",
-    sorted((role, int(entry["prompt_version"])) for role, entry in agent_roles().items()),
+    sorted(
+        (role, int(entry["prompt_version"]))
+        for role, entry in latest_definition().roles.agent_roles().items()
+    ),
 )
 def test_every_prompt_loads_and_validates(case: tuple[str, int]) -> None:
     role, version = case

@@ -200,8 +200,9 @@ module = [
     "khoailanggraph.agents.assistance.definition",
     "khoailanggraph.agents.requirements_engineering.checkpoints",
     "khoailanggraph.agents.requirements_engineering.corpus_search",
+    "khoailanggraph.agents.requirements_engineering.decision_spec",
     "khoailanggraph.agents.requirements_engineering.decisions",
-    "khoailanggraph.agents.requirements_engineering.definition",
+    "khoailanggraph.agents.requirements_engineering.definition_sections",
     "khoailanggraph.agents.requirements_engineering.graph",
     "khoailanggraph.agents.requirements_engineering.nodes",
     "khoailanggraph.agents.requirements_engineering.outputs",
@@ -219,6 +220,7 @@ module = [
     "khoailanggraph.domain.rules",
     "khoailanggraph.features.artifacts.editing",
     "khoailanggraph.features.artifacts.editing_router",
+    "khoailanggraph.features.artifacts.kind_schemas",
     "khoailanggraph.features.artifacts.reading_router",
     "khoailanggraph.features.artifacts.schemas",
     "khoailanggraph.features.artifacts.service",
@@ -232,7 +234,6 @@ module = [
     "khoailanggraph.features.exports.service",
     "khoailanggraph.features.me.account",
     "khoailanggraph.features.projects.router",
-    "khoailanggraph.features.projects.validation",
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
     "khoailanggraph.features.runs.resume",
@@ -286,6 +287,31 @@ layers = [
     "khoailanggraph.settings",
     "khoailanggraph.domain",
     "khoailanggraph.shared",
+]
+
+# Inside every package, at every depth, the subpackages and modules of one parent never import
+# each other in a cycle. This counts the imports that only annotations use as well, so a cycle
+# cannot hide behind them. The features import each other in cycles today: the list below is the
+# smallest set of imports that breaks them, and it only shrinks.
+[[tool.importlinter.contracts]]
+name = "No two siblings import each other, directly or through others"
+type = "acyclic_siblings"
+ancestors = ["khoailanggraph"]
+ignore_imports = [
+    # Not broken yet.
+    "khoailanggraph.features.artifacts.editing -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.assistant.commands -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.features.runs.service",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.service",
+    "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.usage",
+    "khoailanggraph.features.me.account -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.me.account -> khoailanggraph.features.runs.usage",
+    "khoailanggraph.features.projects.service -> khoailanggraph.features.artifacts.models",
+    "khoailanggraph.features.projects.service -> khoailanggraph.features.runs.models",
+    "khoailanggraph.features.threads.service -> khoailanggraph.features.runs.models",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract

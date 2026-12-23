@@ -14,6 +14,7 @@ from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.domain import registry
 from khoailanggraph.domain.entry_rules import PerProject
+from support.workflow_document import DOCUMENT
 
 
 @pytest.fixture
@@ -29,24 +30,24 @@ def test_the_schema_and_the_rules_know_the_same_numbers_of_artifacts(
 
 
 def test_definition_validates_against_its_schema(definition_schema: dict[str, Any]) -> None:
-    Draft202012Validator(definition_schema).validate(wf.DEFINITION)
+    Draft202012Validator(definition_schema).validate(DOCUMENT)
 
 
 def test_exactly_one_start_and_one_end() -> None:
-    kinds = [node.get("kind") for node in wf.DEFINITION["nodes"]]
+    kinds = [node.get("kind") for node in DOCUMENT["nodes"]]
     assert kinds.count("start") == 1
     assert kinds.count("end") == 1
 
 
 def test_every_named_id_exists() -> None:
-    nodes = wf.nodes()
+    nodes = wf.latest_definition().graph.nodes()
     node_ids = set(nodes)
-    stages = set(wf.stages())
-    roles = set(wf.agent_roles())
-    artifact_kinds = set(wf.artifact_kinds())
-    item_kinds = set(wf.item_kinds())
+    stages = set(wf.latest_definition().graph.stages())
+    roles = set(wf.latest_definition().roles.agent_roles())
+    artifact_kinds = set(wf.latest_definition().documents.artifact_kinds())
+    item_kinds = set(wf.latest_definition().documents.item_kinds())
 
-    for edge in wf.edges():
+    for edge in wf.latest_definition().graph.edges():
         assert str(edge["source"]) in node_ids | {"__start__"}
         assert str(edge["target"]) in node_ids | {"__end__"}
         if edge.get("option") is not None:
@@ -54,38 +55,40 @@ def test_every_named_id_exists() -> None:
                 str(option["key"]) for option in nodes[str(edge["source"])].get("options", [])
             }
             assert str(edge["option"]) in checkpoint_options
-    for node in wf.DEFINITION["nodes"]:
+    for node in DOCUMENT["nodes"]:
         if node.get("agent_role") is not None:
             assert str(node["agent_role"]) in roles
         if node.get("stage") is not None:
             assert str(node["stage"]) in stages
-    for artifact in wf.DEFINITION["artifact_kinds"]:
+    for artifact in DOCUMENT["artifact_kinds"]:
         assert str(artifact["kind"]) in artifact_kinds
         for item_kind in artifact.get("item_kinds", []):
             assert str(item_kind) in item_kinds
-    for role in wf.agent_roles().values():
+    for role in wf.latest_definition().roles.agent_roles().values():
         for kind in [*role.get("reads", []), *role.get("writes", [])]:
             assert str(kind) in artifact_kinds, (role["key"], kind)
 
 
 def test_every_agent_role_says_which_kinds_it_reads_and_writes() -> None:
-    for role in wf.agent_roles().values():
+    for role in wf.latest_definition().roles.agent_roles().values():
         assert "reads" in role, role["key"]
         assert "writes" in role, role["key"]
 
 
 def test_checkpoint_options_route_and_default_exactly_once() -> None:
-    nodes = wf.nodes()
+    nodes = wf.latest_definition().graph.nodes()
     per_node_targets: dict[str, set[str]] = {node_id: set() for node_id in nodes}
-    for edge in wf.edges():
+    for edge in wf.latest_definition().graph.edges():
         if "option" in edge:
             per_node_targets.setdefault(str(edge["source"]), set()).add(str(edge["option"]))
 
-    for node_id, node in wf.checkpoint_nodes().items():
+    for node_id, node in wf.latest_definition().graph.checkpoint_nodes().items():
         if node.get("purpose") == "ask":
             # A checkpoint that only asks has no option: the run goes on to the next node.
             assert node["options"] == [], node_id
-            leaving = [edge for edge in wf.edges() if edge["source"] == node_id]
+            leaving = [
+                edge for edge in wf.latest_definition().graph.edges() if edge["source"] == node_id
+            ]
             assert len(leaving) == 1, node_id
             assert leaving[0]["option"] is None, node_id
             continue
@@ -100,16 +103,16 @@ def test_checkpoint_options_route_and_default_exactly_once() -> None:
 def test_every_item_kind_has_a_home() -> None:
     homed = {
         str(kind)
-        for artifact in wf.DEFINITION["artifact_kinds"]
+        for artifact in DOCUMENT["artifact_kinds"]
         for kind in artifact.get("item_kinds", [])
     }
-    assert homed == set(wf.item_kinds())
+    assert homed == set(wf.latest_definition().documents.item_kinds())
 
 
 def test_value_from_targets_a_per_project_artifact() -> None:
     # Every x-value-from reference found in the content schemas names a
     # `per_project: one` artifact kind and a list-of-strings field of it.
-    artifact_kinds = wf.artifact_kinds()
+    artifact_kinds = wf.latest_definition().documents.artifact_kinds()
     for kind in registry.all_kinds():
         schema = dict(registry.schema_dict(kind))
         for spec in schema.get("properties", {}).values():
@@ -127,7 +130,7 @@ def test_value_from_targets_a_per_project_artifact() -> None:
 
 
 def test_run_parameter_defaults_validate() -> None:
-    schema = wf.run_parameters_schema()
+    schema = wf.latest_definition().run_defaults_rules.run_parameters_schema()
     for _name, spec in schema.get("properties", {}).items():  # noqa: PERF102 - older than the rule
         default = spec.get("default")
         if default is None:
@@ -137,14 +140,14 @@ def test_run_parameter_defaults_validate() -> None:
 
 
 def test_state_schema_is_valid_json_schema() -> None:
-    Draft202012Validator.check_schema(wf.state_schema())
+    Draft202012Validator.check_schema(wf.latest_definition().graph.state_schema())
 
 
 def test_every_tool_has_its_words_and_a_mark_the_schema_allows(
     definition_schema: dict[str, Any],
 ) -> None:
     marks = set(definition_schema["$defs"]["tool"]["properties"]["icon"]["enum"])
-    for key, tool in wf.tools().items():
+    for key, tool in wf.latest_definition().agent_tools.tools().items():
         assert tool["uses"]["one"].strip(), key
         assert "{count}" in tool["uses"]["other"], key
         assert tool["icon"] in marks, key
@@ -167,16 +170,20 @@ def test_every_act_a_stage_or_a_tool_names_is_in_the_catalog() -> None:
     catalog = catalogs.act_catalog()
     named = [
         (f"stage {stage['key']}", act)
-        for stage in wf.DEFINITION["stages"]
+        for stage in DOCUMENT["stages"]
         for act in stage.get("acts", [])
-    ] + [(f"tool {key}", act) for key, tool in wf.tools().items() for act in tool.get("acts", [])]
+    ] + [
+        (f"tool {key}", act)
+        for key, tool in wf.latest_definition().agent_tools.tools().items()
+        for act in tool.get("acts", [])
+    ]
     assert named, "the definition names no act"
     for owner, act in named:
         assert act in catalog, f"{owner} names the unknown act {act}"
 
 
 def test_a_stage_with_acts_is_not_internal() -> None:
-    for stage in wf.DEFINITION["stages"]:
+    for stage in DOCUMENT["stages"]:
         if stage["internal"]:
             assert not stage.get("acts"), stage["key"]
 

@@ -5,8 +5,7 @@ from __future__ import annotations
 from itertools import count
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import definition_rules
-from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
@@ -22,7 +21,7 @@ from khoailanggraph.domain.statuses import DirectiveSource, StepStatus
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.step import StepResult
+    from khoailanggraph.agents.requirements_engineering.step_result import StepResult
     from khoailanggraph.domain.entries import LinkEntry
 
 
@@ -38,7 +37,7 @@ class InMemoryStepResults:
         numbers = count(1)
         self.changes = ChangeSet(
             InMemoryEntryLookup(),
-            definition_rules(),
+            latest_definition().documents.rules(),
             SchemaItemKeys(InMemoryKeyNumbers()),
             lambda: f"entry-{next(numbers):04d}",
         )
@@ -67,7 +66,9 @@ class InMemoryStepResults:
     @property
     def reports_by_role(self) -> list[dict[str, Any]]:
         """The reports of the steps that succeeded, with the agent role of their node."""
-        roles = {name: spec.get("agent_role") for name, spec in definition_nodes().items()}
+        roles = {
+            name: spec.get("agent_role") for name, spec in latest_definition().graph.nodes().items()
+        }
         return [
             {"agent_role": roles.get(node), "content": report}
             for node, result in zip(self.nodes, self.results, strict=True)

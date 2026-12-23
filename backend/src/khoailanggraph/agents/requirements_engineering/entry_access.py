@@ -9,11 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering.definition import (
-    agent_roles,
-    checkpoint_nodes,
-)
-from khoailanggraph.agents.requirements_engineering.definition import nodes as definition_nodes
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.domain.entries import ArtifactKind
 
 if TYPE_CHECKING:
@@ -51,12 +47,12 @@ ANY_KIND = EntryAccess("any")
 
 def access_of(node_id: str) -> EntryAccess:
     """The kinds that the step of a node may read and write, as the definition gives them."""
-    node = definition_nodes()[node_id]
+    node = latest_definition().graph.nodes()[node_id]
     role = node.get("agent_role")
     if role is not None:
-        spec = agent_roles()[str(role)]
+        spec = latest_definition().roles.agent_roles()[str(role)]
         return EntryAccess(node_id, _kinds(spec.get("reads")), _kinds(spec.get("writes")))
-    if node_id in checkpoint_nodes():
+    if node_id in latest_definition().graph.checkpoint_nodes():
         shown = _kinds(node.get("review_artifact_kinds", []))
         return EntryAccess(node_id, shown, shown)
     return EntryAccess(node_id)
@@ -66,9 +62,9 @@ def writers_of(kinds: Collection[ArtifactKind]) -> list[str]:
     """The agent nodes whose step writes one of `kinds`, in the order of the definition."""
     return [
         node_id
-        for node_id in definition_nodes()
+        for node_id in latest_definition().graph.nodes()
         if (writes := access_of(node_id).writes) is not None
-        and node_id not in checkpoint_nodes()
+        and node_id not in latest_definition().graph.checkpoint_nodes()
         and writes & set(kinds)
     ]
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.llm import factory as llm_factory
 from khoailanggraph.llm.providers import PROVIDERS
@@ -62,7 +62,7 @@ def install_fake_provider() -> None:
     # re-check an attribute the patch swaps at runtime.
     service_seam: Any = runs_service
     service_seam.role_models = lambda: {
-        **dict.fromkeys(agent_roles(), FAKE_MODEL_ID),
+        **dict.fromkeys(latest_definition().roles.agent_roles(), FAKE_MODEL_ID),
         # The assistant is not a role of the workflow, but it is answered by the same scripted
         # model in a test, so that no test reaches a provider.
         "assistant": FAKE_MODEL_ID,

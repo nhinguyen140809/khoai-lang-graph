@@ -16,7 +16,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
@@ -158,7 +158,7 @@ def patch_artifact(
     merged = {**read_object(row.content_json), **(fields.get("content") or {})}
     if "content" in fields:  # noqa: PLR2004 - older than the rule
         problems += domain_rules.validate_content(
-            str(row.kind), merged, value_lists=wf.value_lists()
+            str(row.kind), merged, value_lists=latest_definition().documents.value_lists()
         )
     if problems:
         raise IntegrityError(problems)

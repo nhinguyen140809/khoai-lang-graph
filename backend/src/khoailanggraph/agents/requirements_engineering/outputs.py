@@ -20,7 +20,7 @@ from pydantic import (
 )
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering.output_parts import (
+from khoailanggraph.agents.requirements_engineering.output_base import (
     ItemTitle,
     NarratedOutput,
     OutputModel,
@@ -313,7 +313,7 @@ def _enum(name: str, fallback: tuple[str, ...]) -> object:
     list cannot reach the store. A value that differs in its form only, such as
     `Must`, is read as the one of the list.
     """
-    entries = workflow_definition.value_lists().get(name, [])
+    entries = workflow_definition.latest_definition().documents.value_lists().get(name, [])
     values = tuple(str(entry["key"]) for entry in entries) or fallback
     vocabulary = Vocabulary(values)
 

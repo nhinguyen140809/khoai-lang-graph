@@ -26,19 +26,8 @@ from khoailanggraph.settings import DecisionFallback, DecisionProvider, Decision
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 
 if TYPE_CHECKING:
+    from khoailanggraph.agents.requirements_engineering.decision_spec import DecisionSpec
     from khoailanggraph.llm import ModelClients
-
-DecisionKind = Literal["noul", "choice"]
-
-
-class DecisionSpec(BaseModel):
-    """One question the decision layer answers."""
-
-    name: str
-    kind: DecisionKind
-    criteria: str | None = None
-    options: list[dict[str, Any]] | None = None
-    default: Any = None
 
 
 class DecisionAnswer(BaseModel):

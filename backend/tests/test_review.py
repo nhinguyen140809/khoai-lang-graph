@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from pydantic import BaseModel
 
 # The questions of the agent come with an `ask` checkpoint; its spec is the review one with them on.
-SPEC = {**wf.nodes()["checkpoint_analysis"], "agent_questions": True}
+SPEC = {**wf.latest_definition().graph.nodes()["checkpoint_analysis"], "agent_questions": True}
 
 
 def _question(**fields: Any) -> dict[str, Any]:
@@ -166,7 +166,7 @@ def test_the_suggestions_of_a_review_can_only_name_the_options_of_its_checkpoint
         option = model.model_json_schema()["$defs"][f"ReviewOptionOf_{checkpoint}"]
 
         assert option["properties"]["key"]["enum"] == [
-            entry["key"] for entry in wf.nodes()[checkpoint]["options"]
+            entry["key"] for entry in wf.latest_definition().graph.nodes()[checkpoint]["options"]
         ]
 
 
@@ -192,7 +192,7 @@ def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> Non
 
 
 def test_the_questions_before_the_research_are_choices_with_the_assumption_of_the_planner() -> None:
-    ask = wf.nodes()["checkpoint_plan"]
+    ask = wf.latest_definition().graph.nodes()["checkpoint_plan"]
     # The brief as the planner leaves it: what it asks the user before the research begins.
     brief = {
         "questions": [
@@ -228,7 +228,8 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
 
 
 def test_an_ask_without_a_brief_has_no_question() -> None:
-    assert checkpoints._questions_to_ask(wf.nodes()["ask_personas"], {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
+    ask = wf.latest_definition().graph.nodes()["ask_personas"]
+    assert checkpoints._questions_to_ask(ask, {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
 
 
 def _outcome(node: str, feedback: str, *, automatic: bool = False) -> CheckpointOutcome:

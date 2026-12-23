@@ -39,7 +39,7 @@ def test_the_graph_runs_from_start_through_the_assistant_to_the_end() -> None:
 
 
 def test_it_is_not_the_requirements_engineering_workflow() -> None:
-    assert assistance.WORKFLOW_NAME != wf.WORKFLOW_NAME
+    assert wf.latest_definition().name != assistance.WORKFLOW_NAME
     assert assistance.WORKFLOW_NAME == "assistance"
 
 

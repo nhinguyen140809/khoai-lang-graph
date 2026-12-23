@@ -15,14 +15,14 @@ from support.params import as_params
 
 @pytest.fixture(scope="module")
 def link_types() -> dict[str, Any]:
-    return wf.link_types()
+    return wf.latest_definition().documents.link_types()
 
 
 @pytest.mark.parametrize("case", as_params(PAIR_CASES))
 def test_a_link_type_joins_only_the_pairs_of_the_definition(
     case: PairCase, link_types: dict[str, Any]
 ) -> None:
-    kinds = sorted(wf.item_kinds())
+    kinds = sorted(wf.latest_definition().documents.item_kinds())
 
     allowed = link_pair_allowed(
         case.link_type, case.source_kind, case.target_kind, link_types, kinds

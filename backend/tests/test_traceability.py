@@ -11,7 +11,7 @@ from khoailanggraph.features.artifacts import traceability
 from khoailanggraph.features.artifacts.traceability import Chain, Direction
 from support.traceability_graph import ITEMS, LINKS, graph
 
-CHAIN = Chain.of(wf.link_types())
+CHAIN = Chain.of(wf.latest_definition().documents.link_types())
 
 
 def test_the_levels_of_the_chain_come_from_the_pairs_of_derived_from() -> None:

@@ -19,7 +19,7 @@ from typing import Any
 from httpx import ASGITransport, AsyncClient
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
 
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.agents.workflows import MAIN_WORKFLOW
 from khoailanggraph.main import create_app
 from khoailanggraph.platform.clock import utcnow
@@ -48,7 +48,8 @@ def _with_models(job: Job) -> Job:
     if job.uses_fake_models:
         models = {}
     else:
-        every = dict.fromkeys(agent_roles(), job.variant.model) if job.variant.model else {}
+        agent_roles = latest_definition().roles.agent_roles()
+        every = dict.fromkeys(agent_roles, job.variant.model) if job.variant.model else {}
         models = {**every, **job.variant.models}
     return job.model_copy(update={"variant": job.variant.model_copy(update={"models": models})})
 

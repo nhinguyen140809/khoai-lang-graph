@@ -13,11 +13,10 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
-from khoailanggraph.features.projects.validation import model_problems, run_defaults_problems
 from khoailanggraph.features.runs import messages, service
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
@@ -41,14 +40,13 @@ def server_models() -> dict[str, str]:
 
 def parameter_defaults() -> dict[str, Any]:
     """The default of each run parameter in the parameter schema of the workflow definition."""
-    schema = wf.run_parameters_schema()["properties"]
-    return {name: spec["default"] for name, spec in schema.items() if "default" in spec}  # noqa: PLR2004 - older than the rule
+    return latest_definition().run_defaults_rules.run_parameter_defaults()
 
 
 def server_review_checkpoints(runs: RunSettings) -> list[str]:
     """The checkpoints a run pauses at when no level names any."""
     configured = runs.default_review_checkpoints
-    return list(wf.checkpoint_nodes()) if configured is None else list(configured)
+    return latest_definition().graph.checkpoint_names() if configured is None else list(configured)
 
 
 def request_problems(
@@ -58,9 +56,11 @@ def request_problems(
     the models are checked against the registry."""
     problems: list[FieldProblem] = []
     if run_config is not None:
-        problems += run_defaults_problems("run_config", run_config)
+        problems += latest_definition().run_defaults_rules.run_defaults_problems(
+            "run_config", run_config
+        )
     if models is not None:
-        problems += model_problems("models", models, registry)
+        problems += latest_definition().roles.model_problems("models", models, registry)
     if problems:
         raise fields_invalid(problems)
 

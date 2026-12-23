@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.registry import schema_dict
 
 from .guide import concepts_page
@@ -82,7 +82,7 @@ def _concepts() -> Iterator[Word]:
 def _fields(fields: Mapping[str, _Field], owner: str) -> Iterator[Word]:
     """The given fields with their fixed values, those of the entries of a list included."""
     for key, field in fields.items():
-        listed = wf.value_lists().get(field.get("x-value-list", ""), [])
+        listed = latest_definition().documents.value_lists().get(field.get("x-value-list", ""), [])
         values = {
             str(value["key"]): _Value(title=value["title"], description=value["description"])
             for value in listed
@@ -102,11 +102,14 @@ def _fields(fields: Mapping[str, _Field], owner: str) -> Iterator[Word]:
 
 def _words() -> Iterator[Word]:
     yield from _concepts()
-    for kind in (*wf.artifact_kinds(), *wf.item_kinds()):
+    for kind in (
+        *latest_definition().documents.artifact_kinds(),
+        *latest_definition().documents.item_kinds(),
+    ):
         schema = schema_dict(kind)
         yield Word(schema["title"], kind, schema["description"])
         yield from _fields(schema["properties"], schema["title"])
-    for key, role in wf.agent_roles().items():
+    for key, role in latest_definition().roles.agent_roles().items():
         yield Word(role["label"], key, role["description"], "the agents")
 
 
@@ -116,7 +119,13 @@ def vocabulary() -> Mapping[str, tuple[Word, ...]]:
     thing it belongs to, such as `status of conflict`. A word used in several places has several
     entries."""
     found: dict[str, dict[Word, None]] = defaultdict(dict)
-    owners = {schema_dict(kind)["title"]: kind for kind in (*wf.artifact_kinds(), *wf.item_kinds())}
+    owners = {
+        schema_dict(kind)["title"]: kind
+        for kind in (
+            *latest_definition().documents.artifact_kinds(),
+            *latest_definition().documents.item_kinds(),
+        )
+    }
     for word in _words():
         for name in (word.title, word.key):
             found[normal(name)][word] = None

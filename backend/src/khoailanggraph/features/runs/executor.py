@@ -30,8 +30,8 @@ from typing import TYPE_CHECKING, Any, cast
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
+from khoailanggraph.agents import requirements_engineering as workflow
 from khoailanggraph.agents.requirements_engineering import RunContext, StepResult, review, routing
-from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
@@ -400,7 +400,7 @@ class RunWalker:
         research and the interviews read. Questions asked about a message go back to the router
         with the message, so that it reads the message together with the answers, even when the
         user left them blank."""
-        spec = workflow_definition.nodes().get(node, {})
+        spec = workflow.latest_definition().graph.nodes().get(node, {})
         if spec.get("purpose") != "ask" or "asks_before" in spec:  # noqa: PLR2004 - older than the rule
             return
         text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
@@ -665,7 +665,7 @@ class RunWalker:
         return ""
 
     def _begin_step(self, node: str) -> None:
-        spec = workflow_definition.nodes().get(node, {})
+        spec = workflow.latest_definition().graph.nodes().get(node, {})
         state = self.state
         subject = None
         if state is not None and node in {"interviewer", "persona_agent"}:
@@ -778,7 +778,7 @@ class RunWalker:
     def _record_checkpoint(self, step: RunStepRow) -> None:
         """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""
         payload = self.chunk.get("interrupt_payload")
-        spec = workflow_definition.nodes().get(step.node, {})
+        spec = workflow.latest_definition().graph.nodes().get(step.node, {})
         if payload:
             row = self._interrupt_row(step, payload)
             self.session.add(row)

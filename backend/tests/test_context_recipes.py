@@ -19,7 +19,7 @@ from khoailanggraph.agents.requirements_engineering.context_recipes import (
     RoleName,
     recipe_of,
 )
-from khoailanggraph.agents.requirements_engineering.definition import agent_roles
+from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.shared.agents.context import ContextBuilder, Recipe, SectionRule, Stability
 from khoailanggraph.shared.agents.tokens import TokenEstimator
@@ -42,7 +42,9 @@ ESTIMATOR = TokenEstimator(4)
 
 
 def _prompt_of(role: str) -> LoadedPrompt:
-    return prompt_loader.load_cached(RE_PACKAGE, role, int(agent_roles()[role]["prompt_version"]))
+    return prompt_loader.load_cached(
+        RE_PACKAGE, role, int(latest_definition().roles.agent_roles()[role]["prompt_version"])
+    )
 
 
 def _assistant_prompt() -> LoadedPrompt:
@@ -51,7 +53,10 @@ def _assistant_prompt() -> LoadedPrompt:
 
 
 def _cases() -> list[tuple[Recipe, LoadedPrompt]]:
-    roles = [(recipe_of(RoleName(role)), _prompt_of(role)) for role in agent_roles()]
+    roles = [
+        (recipe_of(RoleName(role)), _prompt_of(role))
+        for role in latest_definition().roles.agent_roles()
+    ]
     return [*roles, (ASSISTANT, _assistant_prompt())]
 
 
@@ -81,7 +86,7 @@ def test_a_prompt_places_what_changes_less_before_what_changes_more(
 
 
 def test_every_role_of_the_definition_has_a_recipe() -> None:
-    assert set(agent_roles()) == set(RECIPES)
+    assert set(latest_definition().roles.agent_roles()) == set(RECIPES)
 
 
 def test_a_role_has_no_recipe_it_is_not_given() -> None:

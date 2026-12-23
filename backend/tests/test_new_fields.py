@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
 from support.scripted_run import finished_run
+from support.workflow_document import DOCUMENT
 
 if TYPE_CHECKING:
     from support.in_memory_sinks import InMemoryStepResults
@@ -20,7 +20,7 @@ def _artifacts(sink: InMemoryStepResults, kind: str) -> list[dict[str, Any]]:
 
 
 def _keys(list_name: str) -> set[str]:
-    entry = next(entry for entry in wf.DEFINITION["value_lists"] if entry["key"] == list_name)
+    entry = next(entry for entry in DOCUMENT["value_lists"] if entry["key"] == list_name)
     return {str(value["key"]) for value in entry["values"]}
 
 

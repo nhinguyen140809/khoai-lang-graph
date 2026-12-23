@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import count
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering import definition_rules
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.entries import (
     ArtifactEntry,
@@ -172,7 +172,12 @@ COUNTERS = ("RAW", "ASM", "SEC", "PER", "backlog")
 def change_set_over(saved: SavedProject) -> ChangeSet:
     ids = count(1)
     numbers = InMemoryKeyNumbers({(PROJECT, counter): LAST_NUMBER for counter in COUNTERS})
-    return ChangeSet(saved, definition_rules(), SchemaItemKeys(numbers), lambda: f"new-{next(ids)}")
+    return ChangeSet(
+        saved,
+        latest_definition().documents.rules(),
+        SchemaItemKeys(numbers),
+        lambda: f"new-{next(ids)}",
+    )
 
 
 def places(changes: ChangeSet, artifact_id: str, parent: str | None = None) -> list[str]:

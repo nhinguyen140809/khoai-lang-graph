@@ -64,7 +64,10 @@ def test_the_tool_tells_the_agent_how_to_search_and_lists_the_kinds() -> None:
 
 
 def test_every_kind_of_the_definition_has_a_place_to_search() -> None:
-    kinds = {entry["key"] for entry in workflow_definition.value_lists()["source_type"]}
+    kinds = {
+        entry["key"]
+        for entry in workflow_definition.latest_definition().documents.value_lists()["source_type"]
+    }
 
     assert kinds - {"other"} == set(KINDS)
 
@@ -193,7 +196,7 @@ def test_the_search_note_names_a_tool_that_the_definition_lists() -> None:
 
     assert note["kind"] == "tool"
     assert note["tool"] == SEARCH_TOOL
-    assert SEARCH_TOOL in workflow_definition.tools()
+    assert SEARCH_TOOL in workflow_definition.latest_definition().agent_tools.tools()
 
 
 def test_the_description_of_the_tool_says_the_limit_of_the_config() -> None:

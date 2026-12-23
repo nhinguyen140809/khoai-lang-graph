@@ -9,8 +9,8 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.agents import requirements_engineering as workflow
 from khoailanggraph.agents import shared, workflows
+from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.workflow_definition import messages
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
@@ -32,7 +32,7 @@ async def get_workflow_definition(
     version, which a client may keep, and 404 when the workflow or the version was never
     published.
     """
-    chosen = workflows.workflow_named(name or workflow.WORKFLOW_NAME)
+    chosen = workflows.workflow_named(name or latest_definition().name)
     if chosen is None:
         raise not_found(messages.WORKFLOW_NOT_FOUND)
     raw = chosen.definition_bytes_for(version)
@@ -52,13 +52,6 @@ async def get_act_catalog() -> dict[str, object]:
     catalog = shared.act_catalog()
     return {
         "acts": list(catalog.values()),
-        "keys_by_stage": {
-            str(stage["key"]): list(stage.get("acts", []))
-            for stage in workflow.DEFINITION["stages"]
-            if stage.get("acts")
-        },
-        "keys_by_tool": {
-            str(tool["key"]): list(tool.get("acts", []))
-            for tool in workflow.DEFINITION.get("tools", [])
-        },
+        "keys_by_stage": latest_definition().graph.acts_by_stage(),
+        "keys_by_tool": latest_definition().agent_tools.acts_by_tool(),
     }

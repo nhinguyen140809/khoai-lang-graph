@@ -36,8 +36,8 @@ class Stability(IntEnum):
 
 
 @dataclass(frozen=True)
-class Part:
-    """A piece of a section that is kept or left out as a whole. `key` names what it was written
+class SectionChunk:
+    """A chunk of a section that is kept or left out as a whole. `key` names what it was written
     from, when that has a name."""
 
     text: str
@@ -46,19 +46,21 @@ class Part:
 
 @dataclass(frozen=True)
 class Fitted:
-    """The text of a section that was too long, the parts that are still in it, and how many are
-    not. `is_cut` says that a part of it is not whole."""
+    """The text of a section that was too long, the chunks that are still in it, and how many are
+    not. `is_cut` says that a chunk of it is not whole."""
 
     text: str
-    kept: Sequence[Part]
+    kept: Sequence[SectionChunk]
     left_out: int
     is_cut: bool = False
 
 
 class Overflow(Protocol):
-    """What to do with the parts of a section that take more than its budget."""
+    """What to do with the chunks of a section that take more than its budget."""
 
-    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:
+    def fit(
+        self, chunks: Sequence[SectionChunk], budget: int, estimator: TokenEstimator
+    ) -> Fitted | None:
         """The section within `budget` tokens, or None when it cannot be made to fit."""
         ...
 
@@ -66,34 +68,41 @@ class Overflow(Protocol):
 class RefuseOverflow:
     """For a section that the model cannot do without: the step stops instead."""
 
-    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:  # noqa: ARG002, PLR6301 - the shape of an overflow
+    def fit(  # noqa: PLR6301 - the shape of an overflow
+        self,
+        chunks: Sequence[SectionChunk],  # noqa: ARG002 - the shape of an overflow
+        budget: int,  # noqa: ARG002 - the shape of an overflow
+        estimator: TokenEstimator,  # noqa: ARG002 - the shape of an overflow
+    ) -> Fitted | None:
         """Nothing fits."""
         return None
 
 
 @dataclass(frozen=True)
 class LatestOverflow:
-    """Keeps the last parts, for a section whose newest part matters most. `notice` writes the line
-    above them that says how many earlier parts are left out."""
+    """Keeps the last chunks, for a section whose newest chunk matters most. `notice` writes the
+    line above them that says how many earlier chunks are left out."""
 
     notice: Callable[[int], str]
 
-    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:
-        """As many of the last parts as fit below the notice. When not even the last one does, its
+    def fit(
+        self, chunks: Sequence[SectionChunk], budget: int, estimator: TokenEstimator
+    ) -> Fitted | None:
+        """As many of the last chunks as fit below the notice. When not even the last one does, its
         beginning is kept."""
         room = estimator.chars_in(budget)
-        length = len(_joined([part.text for part in parts]))
-        for left_out in range(1, len(parts)):
-            length -= len(parts[left_out - 1].text) + len(SEPARATOR)
+        length = len(_joined([chunk.text for chunk in chunks]))
+        for left_out in range(1, len(chunks)):
+            length -= len(chunks[left_out - 1].text) + len(SEPARATOR)
             notice = self.notice(left_out)
             if len(notice) + len(SEPARATOR) + length <= room:
-                kept = parts[left_out:]
-                text = _joined([notice, *(part.text for part in kept)])
+                kept = chunks[left_out:]
+                text = _joined([notice, *(chunk.text for chunk in kept)])
                 return Fitted(text, kept, left_out)
-        return self._start_of_last(parts, room)
+        return self._start_of_last(chunks, room)
 
-    def _start_of_last(self, parts: Sequence[Part], room: int) -> Fitted | None:
-        left_out, last = len(parts) - 1, parts[-1]
+    def _start_of_last(self, chunks: Sequence[SectionChunk], room: int) -> Fitted | None:
+        left_out, last = len(chunks) - 1, chunks[-1]
         above = self.notice(left_out) + SEPARATOR if left_out else ""
         left = room - len(above) - len(ELLIPSIS)
         if left <= 0:
@@ -103,24 +112,26 @@ class LatestOverflow:
 
 @dataclass(frozen=True)
 class IndexOverflow:
-    """Replaces the parts by a list of what there is, for a reader that has a tool to open each of
+    """Replaces the chunks by a list of what there is, for a reader that has a tool to open each of
     them. `index` writes the list."""
 
-    index: Callable[[Sequence[Part]], str]
+    index: Callable[[Sequence[SectionChunk]], str]
 
-    def fit(self, parts: Sequence[Part], budget: int, estimator: TokenEstimator) -> Fitted | None:
+    def fit(
+        self, chunks: Sequence[SectionChunk], budget: int, estimator: TokenEstimator
+    ) -> Fitted | None:
         """The list, unless it is too long as well."""
-        text = self.index(parts)
-        return Fitted(text, [], len(parts)) if estimator.tokens_in(text) <= budget else None
+        text = self.index(chunks)
+        return Fitted(text, [], len(chunks)) if estimator.tokens_in(text) <= budget else None
 
 
 @dataclass(frozen=True)
 class Section:
-    """One part of what the model reads. A section without a budget is never shortened."""
+    """One section of what the model reads. A section without a budget is never shortened."""
 
     name: str
     stability: Stability
-    parts: Sequence[Part]
+    chunks: Sequence[SectionChunk]
     budget_tokens: int | None = None
     overflow: Overflow = field(default_factory=RefuseOverflow)
 
@@ -150,7 +161,7 @@ class Recipe:
             raise ValueError(msg)
 
     def sections_of(self, texts: Mapping[str, str]) -> list[Section]:
-        """One section of one part for each text. `ValueError` when the texts are not for the
+        """One section of one chunk for each text. `ValueError` when the texts are not for the
         sections of the recipe, so that a reader is given neither more nor less than it names."""
         problems = [
             f"{problem} {sorted(names)}"
@@ -164,7 +175,9 @@ class Recipe:
             msg = f"the recipe '{self.name}' " + " and ".join(problems)
             raise ValueError(msg)
         return [
-            Section(name, rule.stability, [Part(texts[name])], rule.budget_tokens, rule.overflow)
+            Section(
+                name, rule.stability, [SectionChunk(texts[name])], rule.budget_tokens, rule.overflow
+            )
             for name, rule in self.sections.items()
         ]
 
@@ -241,7 +254,7 @@ class ContextBuilder:
                     name=section.name,
                     stability=section.stability,
                     tokens=self._estimator.tokens_in(fitted.text),
-                    source_keys=tuple(part.key for part in fitted.kept if part.key is not None),
+                    source_keys=tuple(chunk.key for chunk in fitted.kept if chunk.key is not None),
                     left_out=fitted.left_out,
                     is_cut=fitted.is_cut,
                 )
@@ -251,12 +264,12 @@ class ContextBuilder:
         return built
 
     def _fitted(self, section: Section) -> Fitted:
-        parts = section.parts
-        whole = _joined([part.text for part in parts])
+        chunks = section.chunks
+        whole = _joined([chunk.text for chunk in chunks])
         tokens, budget = self._estimator.tokens_in(whole), section.budget_tokens
         if budget is None or tokens <= budget:
-            return Fitted(whole, parts, left_out=0)
-        fitted = section.overflow.fit(parts, budget, self._estimator)
+            return Fitted(whole, chunks, left_out=0)
+        fitted = section.overflow.fit(chunks, budget, self._estimator)
         if fitted is None:
             raise ContextOverflowError(section.name, tokens, budget)
         return fitted
