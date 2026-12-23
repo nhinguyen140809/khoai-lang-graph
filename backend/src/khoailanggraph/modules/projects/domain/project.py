@@ -7,8 +7,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
-from khoailanggraph.shared.types.errors import not_found
 from khoailanggraph.shared.types.run_defaults import RunDefaults
+from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -30,7 +30,7 @@ class ProjectStatus(StrEnum):
 
 
 @dataclass(slots=True, kw_only=True)
-class Project:
+class Project(SoftDeletable):
     """A project: its name, the language its documents are written in, and the settings and
     models that its runs take when a request leaves them out. A project without a name is named
     by its first run.
@@ -53,10 +53,6 @@ class Project:
     updated_at: datetime
     deleted_at: datetime | None
 
-    def is_deleted(self) -> bool:
-        """Whether the project was deleted."""
-        return self.deleted_at is not None
-
     def unless_deleted(self) -> Project | None:
         """The project, or None when it was deleted."""
         return None if self.is_deleted() else self
@@ -68,7 +64,7 @@ class Project:
     def rename(self, name: str, now: datetime) -> None:
         """Give the project a name, the text without the whitespace around it; the name it has
         changes nothing."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         if name.strip() == self.name:
             return
         self.name = name.strip()
@@ -76,7 +72,7 @@ class Project:
 
     def describe(self, description: str | None, now: datetime) -> None:
         """Give the project a description, or none; the description it has changes nothing."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         if description == self.description:
             return
         self.description = description
@@ -85,7 +81,7 @@ class Project:
     def change_run_defaults(self, run_defaults: RunDefaults, now: datetime) -> None:
         """The settings that the runs of the project take when a request leaves them out; the
         settings it has change nothing."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         if run_defaults == self.run_defaults:
             return
         self.run_defaults = run_defaults
@@ -94,7 +90,7 @@ class Project:
     def change_model_overrides(self, model_overrides: dict[AgentRole, str], now: datetime) -> None:
         """The model that each agent role uses in the runs of the project, in place of its
         default; the models it has change nothing."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         if model_overrides == self.model_overrides:
             return
         self.model_overrides = model_overrides
@@ -102,26 +98,22 @@ class Project:
 
     def archive(self, now: datetime) -> None:
         """Put the project aside; it keeps its fields and takes changes to them."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         if self.status is not ProjectStatus.ARCHIVED:
             self.status = ProjectStatus.ARCHIVED
             self.updated_at = now
 
     def restore(self, now: datetime) -> None:
         """Put an archived project back in use."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         if self.status is not ProjectStatus.ACTIVE:
             self.status = ProjectStatus.ACTIVE
             self.updated_at = now
 
     def delete(self, now: datetime) -> None:
         """Delete the project: from then on it leaves the lists and reads like a missing one."""
-        self._check_not_deleted()
+        self.check_not_deleted(messages.PROJECT_NOT_FOUND)
         self.deleted_at = now
-
-    def _check_not_deleted(self) -> None:
-        if self.is_deleted():
-            raise not_found(messages.PROJECT_NOT_FOUND)
 
     def record_initial_message(self, message_id: UUID) -> bool:
         """Keep the message that started the first run of the project; a project that has one

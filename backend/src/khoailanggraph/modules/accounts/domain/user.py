@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.types.soft_deletion import SoftDeletable
+
 if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
@@ -26,7 +28,7 @@ class UserStatus(StrEnum):
 
 
 @dataclass(slots=True, kw_only=True)
-class User:
+class User(SoftDeletable):
     """An account. The password is kept only as its hash; an account without one cannot sign in
     with a password."""
 
@@ -43,10 +45,6 @@ class User:
     created_at: datetime
     updated_at: datetime
     deleted_at: datetime | None
-
-    def is_deleted(self) -> bool:
-        """Whether the user deleted the account."""
-        return self.deleted_at is not None
 
     def may_sign_in(self) -> bool:
         """Whether the account is active and not deleted."""
