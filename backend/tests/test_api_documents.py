@@ -184,3 +184,16 @@ async def test_version_0_is_a_version_that_does_not_exist(
 
     assert response.status_code == 404
     assert response.json()["detail"] == "Version 0 does not exist."
+
+
+async def test_a_blank_title_keeps_the_title_that_the_document_has(
+    client: AsyncClient, project_id: str
+) -> None:
+    created = await upload(client, project_id, "survey.txt", "one", title="   ")
+    renamed = await upload(client, project_id, "survey.txt", "two", title="Survey of mentors")
+    second = await upload(
+        client, project_id, "survey.txt", "three", title="", first_version_id=renamed.json()["id"]
+    )
+
+    assert created.json()["title"] == "survey.txt"
+    assert second.json()["title"] == "Survey of mentors"

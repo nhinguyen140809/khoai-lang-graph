@@ -13,6 +13,7 @@ from khoailanggraph.modules.documents.domain.document import (
     UploadedDocument,
     VersionContent,
     extension_of,
+    given_title,
 )
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
@@ -75,7 +76,7 @@ class Documents:
             document = UploadedDocument(
                 id=self._new_id(),
                 project_id=project_id,
-                title=upload.title or filename,
+                title=given_title(upload.title) or filename,
                 filename=filename,
                 format=document_format,
                 latest_version=_NO_VERSION,

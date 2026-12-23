@@ -35,6 +35,11 @@ class DocumentFormat(StrEnum):
         return cls(extension) if extension in cls._value2member_map_ else None
 
 
+def given_title(title: str | None) -> str | None:
+    """The title that an upload gives, or None when it gives none or only blank space."""
+    return title if title is not None and title.strip() else None
+
+
 def extension_of(filename: str) -> str:
     """The extension of the file, in lower case; empty when it has none."""
     if _EXTENSION_SEPARATOR not in filename:
@@ -67,7 +72,8 @@ class UploadedDocument:
 
     def after_new_version(self, title: str | None, now: datetime) -> UploadedDocument:
         """The document after a new version is uploaded, under a new title when one is given."""
-        return replace(self, title=self.title if title is None else title, updated_at=now)
+        new_title = given_title(title)
+        return replace(self, title=self.title if new_title is None else new_title, updated_at=now)
 
     def deleted(self, now: datetime) -> UploadedDocument:
         """The document left out of the lists; its versions stay stored."""
