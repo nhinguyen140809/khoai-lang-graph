@@ -28,13 +28,13 @@ from khoailanggraph.modules.projects.application.projects import (
 )
 from khoailanggraph.modules.projects.domain.project import NAME_FROM_IDEA_LENGTH, Project
 from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_NAMES, ProjectPatch
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Collection, Sequence
 
-    from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
@@ -190,7 +190,8 @@ async def test_a_name_of_only_whitespace_is_refused() -> None:
 async def test_a_model_override_that_may_not_serve_its_role_is_a_problem_at_its_field() -> None:
     project = _project(uuid4())
     changes = ProjectChanges(
-        given=frozenset({ProjectField.MODEL_OVERRIDES}), model_overrides={"planner": "x"}
+        given=frozenset({ProjectField.MODEL_OVERRIDES}),
+        model_overrides={AgentRole("planner"): "x"},
     )
     with pytest.raises(AppError) as raised:
         await _projects(InMemoryProjectRepository(project)).update(project, changes)
