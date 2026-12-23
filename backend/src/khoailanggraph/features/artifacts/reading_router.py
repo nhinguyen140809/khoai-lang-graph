@@ -24,7 +24,7 @@ from khoailanggraph.features.artifacts.dependencies import (
 from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, MAX_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
     not_found,
@@ -43,7 +43,7 @@ async def search_items(
     review_status: Annotated[str | None, Query()] = None,
     run_id: Annotated[UUID | None, Query()] = None,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Item]:
     """Search the items of a project by key or text, with the filters `kind`, `review_status` and
     `run_id` (the items that run created or changed)."""
@@ -68,7 +68,7 @@ async def list_project_artifacts(
     kind: Annotated[str | None, Query()] = None,
     review_status: Annotated[str | None, Query()] = None,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Artifact]:
     """The artifacts of the project, filtered by kind and review status."""
     artifacts, next_cursor = await service.list_project_artifacts(
@@ -148,7 +148,7 @@ async def list_artifact_items(
     shape: Annotated[Literal["flat", "tree"], Query()] = "flat",
     version: Annotated[int | None, Query(ge=1)] = None,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 200,
+    limit: PageLimit = MAX_LIMIT,
 ) -> Page[schemas.NestedOutlineItem] | Page[schemas.OutlineItem]:
     """The items of one artifact in outline order; `?shape=tree` nests each item under its
     parent."""

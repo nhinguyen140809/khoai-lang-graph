@@ -20,7 +20,7 @@ from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001
 from khoailanggraph.platform.http.field_names import api_field_names, renamed_first_part
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import ErrorCode, invalid_request
@@ -59,7 +59,7 @@ async def list_projects(
     rollup_run_status: Annotated[list[str] | None, Query()] = None,
     last_activity_after: Annotated[datetime | None, Query()] = None,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.ProjectSummaryResponse]:
     """The projects of the user with one status, the latest activity first. `rollup_run_status`
     may be given several times (`none` matches a project without a run); `last_activity_after`

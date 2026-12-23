@@ -19,7 +19,7 @@ from khoailanggraph.modules.documents.infrastructure.dependencies import (
 )
 from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.shared.types.errors import ErrorCode
 
@@ -72,7 +72,7 @@ async def list_documents(
     project_id: UUID,
     queries: ProjectDocumentQueries,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.DocumentResponse]:
     """The documents of the project, newest first, one page at a time."""
     page = await queries.page_of_project(project_id, cursor=cursor, limit=limit)
