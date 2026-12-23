@@ -36,7 +36,7 @@ class DocumentQueries:
         versions = await self._repository.versions_of(document_id)
         if not versions:
             raise not_found(messages.DOCUMENT_NOT_FOUND)
-        wanted = version or versions[-1].version
+        wanted = versions[-1].version if version is None else version
         chosen = next((stored for stored in versions if stored.version == wanted), None)
         if chosen is None:
             raise not_found(messages.VERSION_NOT_FOUND.format(version=wanted))

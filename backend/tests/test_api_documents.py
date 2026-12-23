@@ -173,3 +173,14 @@ async def test_a_document_of_another_users_project_is_a_document_that_does_not_e
 
     assert response.status_code == 404
     assert response.json()["detail"] == "The document does not exist."
+
+
+async def test_version_0_is_a_version_that_does_not_exist(
+    client: AsyncClient, project_id: str
+) -> None:
+    created = await upload(client, project_id, "survey.txt", "words")
+
+    response = await client.get(f"/documents/{created.json()['id']}", params={"version": 0})
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Version 0 does not exist."
