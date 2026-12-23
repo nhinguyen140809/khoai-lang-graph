@@ -114,18 +114,20 @@ class Projects:
         problems = self._change_rules.problems(changes)
         if problems:
             raise fields_invalid(problems)
-        given = changes.given
+        given, now = changes.given, self._clock()
         if ProjectField.NAME in given and changes.name is not None:
-            project.name = changes.name.strip()
+            project.rename(changes.name, now)
         if ProjectField.DESCRIPTION in given:
-            project.description = changes.description
-        if ProjectField.STATUS in given and changes.status is not None:
-            project.status = changes.status
+            project.describe(changes.description, now)
         if ProjectField.RUN_DEFAULTS in given and changes.run_defaults is not None:
-            project.run_defaults = changes.run_defaults
+            project.change_run_defaults(changes.run_defaults, now)
         if ProjectField.MODEL_OVERRIDES in given and changes.model_overrides is not None:
-            project.model_overrides = dict(changes.model_overrides)
-        project.updated_at = self._clock()
+            project.change_model_overrides(dict(changes.model_overrides), now)
+        if ProjectField.STATUS in given:
+            if changes.status is ProjectStatus.ARCHIVED:
+                project.archive(now)
+            elif changes.status is ProjectStatus.ACTIVE:
+                project.restore(now)
         await self._projects.save(project)
         return project
 
@@ -134,7 +136,7 @@ class Projects:
         run that is not finished is refused: the run is stopped first."""
         if await self._runs.has_unfinished_run(project.id):
             raise invalid_state(messages.PROJECT_RUN_UNFINISHED)
-        project.deleted_at = self._clock()
+        project.delete(self._clock())
         await self._projects.save(project)
 
 
