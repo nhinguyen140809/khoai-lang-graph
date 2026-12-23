@@ -321,6 +321,7 @@ containers = [
     "khoailanggraph.modules.documents",
     "khoailanggraph.modules.projects",
     "khoailanggraph.modules.threads",
+    "khoailanggraph.modules.model_catalog",
 ]
 layers = ["infrastructure", "application", "domain"]
 
@@ -338,6 +339,8 @@ source_modules = [
     "khoailanggraph.modules.documents.application",
     "khoailanggraph.modules.threads.domain",
     "khoailanggraph.modules.threads.application",
+    "khoailanggraph.modules.model_catalog.domain",
+    "khoailanggraph.modules.model_catalog.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -396,6 +399,20 @@ protected_modules = [
 ]
 allowed_importers = [
     "khoailanggraph.modules.documents",
+    "khoailanggraph.api",
+    "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the model catalog module and the composition roots import the inside of the catalog"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.model_catalog.domain",
+    "khoailanggraph.modules.model_catalog.application",
+    "khoailanggraph.modules.model_catalog.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.model_catalog",
     "khoailanggraph.api",
     "khoailanggraph.main",
 ]

@@ -7,10 +7,10 @@ from uuid import UUID
 
 from fastapi import Depends, Request
 
-from khoailanggraph.features import model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.runs import RUN_DISPATCHER, service
 from khoailanggraph.features.runs.config import RunPolicy
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.modules.model_catalog import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.app_state import state_of
 from khoailanggraph.platform.http import (
     deps,
@@ -30,7 +30,7 @@ def run_policy(
     db: deps.DbSession,
     user: CurrentUser,
     settings: deps.CurrentSettings,
-    models: model_catalog.ServedModels,
+    models: ServedModels,
 ) -> RunPolicy:
     """The policy for the signed-in user, by the run settings and the models the app serves."""
     return RunPolicy(db, user.id, settings.runs, models)

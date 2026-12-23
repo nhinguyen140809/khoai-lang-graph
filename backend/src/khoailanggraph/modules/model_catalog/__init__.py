@@ -1,6 +1,6 @@
-"""The catalog of the models that a user may pick for the agent roles."""
+"""The catalog of the models that a user may pick for the agent roles, and the registry of the
+models that the app serves."""
 
-from khoailanggraph.features.model_catalog.dependencies import MODEL_REGISTRY, ServedModels
-from khoailanggraph.features.model_catalog.router import router
+from khoailanggraph.modules.model_catalog.infrastructure.dependencies import ServedModels
 
-__all__ = ["MODEL_REGISTRY", "ServedModels", "router"]
+__all__ = ["ServedModels"]

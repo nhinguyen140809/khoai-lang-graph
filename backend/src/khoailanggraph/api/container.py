@@ -12,12 +12,18 @@ from typing import TYPE_CHECKING
 from dependency_injector import providers
 
 from khoailanggraph.api.workflow_rules import LatestAgentRoles, latest_run_defaults_rules
-from khoailanggraph.features import artifacts, model_catalog, runs
+from khoailanggraph.features import artifacts, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AccountPorts,
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
+from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
+    MODEL_CATALOG_PORTS,
+    MODEL_REGISTRY,
+    ModelCatalogPorts,
+)
+from khoailanggraph.modules.model_catalog.infrastructure.offered_models import RegistryOfferedModels
 from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
@@ -117,7 +123,14 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
             run_overview=runs.thread_run_overview, unfinished_runs=runs.unfinished_thread_runs
         ),
     )
-    model_catalog.MODEL_REGISTRY.provide(state, container.model_registry)
+    MODEL_CATALOG_PORTS.provide(
+        state,
+        lambda: ModelCatalogPorts(
+            offered_models=RegistryOfferedModels(container.model_registry()),
+            workflow_role_names=container.agent_roles().role_names,
+        ),
+    )
+    MODEL_REGISTRY.provide(state, container.model_registry)
     runs.RUN_DISPATCHER.provide(state, container.run_dispatcher)
     keep_state(app, state)
 
