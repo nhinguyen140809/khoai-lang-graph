@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from tempfile import gettempdir
 from typing import TYPE_CHECKING
+from unittest.mock import patch
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,7 +15,10 @@ from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.project_activity import ROLLUP_ORDER
+from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import ThreadRow
+from khoailanggraph.features.threads.sequence import lock_thread
+from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.http.pages import encode_cursor
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.app import open_app
@@ -24,6 +28,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
     from fastapi import FastAPI
+    from sqlalchemy import Select
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-projects.db"
 
@@ -488,6 +493,40 @@ async def test_a_thread_with_an_unfinished_run_is_not_deleted(
     response = await signed_in.delete(f"/threads/{thread_id}")
 
     assert response.status_code == 409
+
+
+async def test_a_run_that_starts_while_its_thread_is_deleted_keeps_the_thread(
+    file_app: FastAPI, file_client: AsyncClient
+) -> None:
+    """A message starts a run of the thread just before the delete gets the lock of the thread."""
+    await file_client.post("/auth/register", json=REGISTER)
+    await file_client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
+    project_id = await _create(file_client)
+    thread_id = (await file_client.post(f"/projects/{project_id}/threads")).json()["id"]
+
+    def run_started_first(locked_thread_id: UUID) -> Select[UUID]:
+        with make_sync_session_factory(container_of(file_app).sync_engine()).begin() as session:
+            thread = session.get_one(ThreadRow, locked_thread_id)
+            session.add(
+                RunRow(
+                    thread_id=thread.id,
+                    project_id=thread.project_id,
+                    number=1,
+                    started_by=thread.created_by,
+                    workflow_name="requirements_engineering",
+                    workflow_version=2,
+                    status=RunStatus.QUEUED,
+                    current_stage="planning",
+                    run_config_json=b"{}",
+                )
+            )
+        return lock_thread(locked_thread_id)
+
+    with patch.object(thread_service, "lock_thread", run_started_first, create=True):
+        response = await file_client.delete(f"/threads/{thread_id}")
+
+    assert response.status_code == 409
+    assert (await file_client.get(f"/threads/{thread_id}")).status_code == 200
 
 
 def test_the_rollup_of_a_project_orders_every_status_of_a_run() -> None:

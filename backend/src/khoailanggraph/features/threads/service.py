@@ -18,6 +18,7 @@ from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ThreadStatus
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads import messages, schemas
 from khoailanggraph.features.threads.models import ThreadRow
+from khoailanggraph.features.threads.sequence import lock_thread
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.paging import fetch_page
@@ -180,7 +181,10 @@ async def has_unfinished_thread_run(session: AsyncSession, thread_id: UUID) -> b
 
 
 async def delete_thread(session: AsyncSession, row: ThreadRow) -> None:
-    """Soft delete a thread; one with an unfinished run is refused: the run is stopped first."""
+    """Soft delete a thread; one with an unfinished run is refused: the run is stopped first. The
+    lock of the thread is taken first, so that a message that starts a run of the thread
+    meanwhile either ends before the check or waits until the thread is deleted."""
+    await session.execute(lock_thread(row.id))
     if await has_unfinished_thread_run(session, row.id):
         raise invalid_state(messages.THREAD_RUN_UNFINISHED)
     row.deleted_at = utcnow()
