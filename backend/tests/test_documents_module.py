@@ -13,9 +13,7 @@ from khoailanggraph.modules.documents.application.document_queries import Docume
 from khoailanggraph.modules.documents.application.documents import Documents, Upload
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain import messages
-from khoailanggraph.modules.documents.domain.document import (
-    DocumentFormat,
-)
+from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from support.documents import (
@@ -115,6 +113,30 @@ async def test_a_deleted_document_leaves_the_list_and_is_not_found() -> None:
     page = await queries.page_of_project(project_id, cursor=0, limit=10)
     assert page.documents == []
     assert await _code_of(queries.with_versions(version.document_id)) == ErrorCode.NOT_FOUND
+
+
+async def test_a_deleted_document_takes_no_new_version_and_no_second_deletion() -> None:
+    repository = InMemoryDocumentRepository()
+    version = await _documents(repository).upload(uuid4(), _upload())
+    deleted = repository.documents[version.document_id].deleted(NOW)
+
+    with pytest.raises(AppError) as new_version:
+        deleted.after_new_version(None, NOW)
+    with pytest.raises(AppError) as second_deletion:
+        deleted.deleted(NOW)
+
+    assert new_version.value.code == second_deletion.value.code == ErrorCode.NOT_FOUND
+
+
+async def test_the_text_of_a_version_is_read_once() -> None:
+    repository = InMemoryDocumentRepository()
+    version = await _documents(repository).upload(uuid4(), _upload())
+
+    with pytest.raises(AppError) as raised:
+        version.with_text("again")
+
+    assert raised.value.code == ErrorCode.INVALID_STATE
+    assert not version.is_text_pending()
 
 
 async def test_a_document_is_read_at_the_version_asked_for_or_at_its_latest() -> None:
