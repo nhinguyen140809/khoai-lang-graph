@@ -81,7 +81,7 @@ from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import RunExecution
-from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -100,14 +100,6 @@ TOKEN_GROUP_SECONDS = 0.2
 
 def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
-
-
-def _error_code(value: object) -> ErrorCode:
-    """The code a step failed with; a value that is not a known code counts as a node failure."""
-    try:
-        return ErrorCode(str(value))
-    except ValueError:
-        return ErrorCode.NODE_FAILED
 
 
 class RunExecutor:
@@ -762,7 +754,7 @@ class RunWalker:
         if failed:
             error = dict(self.chunk.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
-            self.failure = (_error_code(error.get("code")), step.error)
+            self.failure = (run_code_named(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
         self.journal.tell(
@@ -901,7 +893,7 @@ class RunWalker:
         if failed and self.failure is None:
             error = dict(current.get("error") or {})
             self.failure = (
-                _error_code(error.get("code")),
+                run_code_named(error.get("code")),
                 str(error.get("message") or "the workflow failed"),
             )
         run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
