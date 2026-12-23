@@ -13,9 +13,9 @@ from khoailanggraph.shared.agents.context import (
     IndexOverflow,
     LatestOverflow,
     Overflow,
-    Part,
     RefuseOverflow,
     Section,
+    SectionChunk,
     Stability,
 )
 from khoailanggraph.shared.agents.tokens import TokenEstimator
@@ -36,7 +36,7 @@ def _section(
     name: str = "notes",
     stability: Stability = Stability.STEP,
 ) -> Section:
-    parts = [Part(text, key=f"K{number}") for number, text in enumerate(texts, start=1)]
+    parts = [SectionChunk(text, key=f"K{number}") for number, text in enumerate(texts, start=1)]
     return Section(name, stability, parts, budget, overflow)
 
 

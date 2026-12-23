@@ -1,5 +1,5 @@
-"""The parts that every source shares: the loop over queries, the filter, the page texts, the
-fallback and the searches side by side."""
+"""The shared search code that every source uses: the loop over queries, the filter, the page
+texts, the fallback and the searches side by side."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from khoailanggraph.shared.search.combinations import (
     FallbackSearch,
     MergedSearch,
     RoutedSearch,
-    SearchPart,
+    TimedSearch,
 )
 from khoailanggraph.shared.search.engine_decorators import (
     ShorterQueryDecorator,
@@ -280,12 +280,12 @@ def test_a_route_can_be_read_from_the_queries() -> None:
     assert (len(short.asked), len(long.asked)) == (1, 1)
 
 
-def test_the_parts_take_turns_in_the_order_they_are_listed() -> None:
+def test_the_searches_take_turns_in_the_order_they_are_listed() -> None:
     slow = FakeScriptedSearch([hit("https://a.test"), hit("https://b.test")], takes=0.05)
     quick = FakeScriptedSearch([hit("https://c.test"), hit("https://d.test")])
 
     result = MergedSearch(
-        [SearchPart("slow", slow, LONG, LONG), SearchPart("quick", quick, LONG, LONG)]
+        [TimedSearch("slow", slow, LONG, LONG), TimedSearch("quick", quick, LONG, LONG)]
     ).search(["q"])
 
     assert urls(result.hits) == [
@@ -301,7 +301,7 @@ def test_a_late_part_is_left_out_and_named() -> None:
     quick = FakeScriptedSearch([hit("https://a.test")])
 
     result = MergedSearch(
-        [SearchPart("quick", quick, LONG, LONG), SearchPart("late", late, SHORT, SHORT)]
+        [TimedSearch("quick", quick, LONG, LONG), TimedSearch("late", late, SHORT, SHORT)]
     ).search(["q"])
 
     assert urls(result.hits) == ["https://a.test"]
@@ -310,7 +310,7 @@ def test_a_late_part_is_left_out_and_named() -> None:
 
 def test_a_part_stops_asking_at_its_own_time_or_at_the_deadline_if_that_is_sooner() -> None:
     inner = FakeScriptedSearch()
-    search = MergedSearch([SearchPart("part", inner, LONG, LONG)])
+    search = MergedSearch([TimedSearch("part", inner, LONG, LONG)])
     now = time.monotonic()
 
     search.search(["q"])

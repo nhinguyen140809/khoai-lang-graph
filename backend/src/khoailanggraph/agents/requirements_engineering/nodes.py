@@ -69,7 +69,7 @@ from khoailanggraph.agents.requirements_engineering.live_items import (
     of_kind,
     project_items,
 )
-from khoailanggraph.agents.requirements_engineering.output_parts import value_lines
+from khoailanggraph.agents.requirements_engineering.output_base import value_lines
 from khoailanggraph.agents.requirements_engineering.outputs import (
     AnalystOutput,
     BacklogOutput,

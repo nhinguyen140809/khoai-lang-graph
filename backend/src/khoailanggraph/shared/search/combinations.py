@@ -69,22 +69,22 @@ class FallbackSearch:
 
 
 @dataclass(frozen=True)
-class SearchPart:
+class TimedSearch:
     """One of the searches that run side by side, with its times counted from their start."""
 
     name: str
     search: DocumentSearch
-    # After this the part starts no new request.
+    # After this the search starts no new request.
     ask: timedelta
-    # The result is waited for until then; a part that is later counts as failed.
+    # The result is waited for until then; a search that is later counts as failed.
     wait: timedelta
 
 
 @dataclass(frozen=True)
 class MergedSearch:
-    """Runs its parts side by side and ranks their hits together."""
+    """Runs its searches side by side and ranks their hits together."""
 
-    parts: Sequence[SearchPart]
+    searches: Sequence[TimedSearch]
 
     def search(
         self,
@@ -93,23 +93,23 @@ class MergedSearch:
         *,
         deadline: float | None = None,
     ) -> SearchResult:
-        """The hits of every part that answered in time."""
+        """The hits of every search that answered in time."""
         started = time.monotonic()
-        pool = ThreadPoolExecutor(max_workers=len(self.parts))
+        pool = ThreadPoolExecutor(max_workers=len(self.searches))
         answers = [
             pool.submit(
-                in_current_context(part.search.search),
+                in_current_context(timed.search.search),
                 queries,
                 options,
-                deadline=_stop(part, started, deadline),
+                deadline=_stop(timed, started, deadline),
             )
-            for part in self.parts
+            for timed in self.searches
         ]
-        # A part that is late ends on its own; the search does not wait for it.
+        # A search that is late ends on its own; the merged search does not wait for it.
         pool.shutdown(wait=False)
         results = [
-            _result_of(part, answer, started)
-            for part, answer in zip(self.parts, answers, strict=True)
+            _result_of(timed, answer, started)
+            for timed, answer in zip(self.searches, answers, strict=True)
         ]
         return SearchResult(
             fused(result.hits for result in results),
@@ -117,18 +117,18 @@ class MergedSearch:
         )
 
 
-def _stop(part: SearchPart, started: float, deadline: float | None) -> float:
-    """When a part stops asking: its own time, or the deadline of the whole search if sooner."""
-    own = started + part.ask.total_seconds()
+def _stop(timed: TimedSearch, started: float, deadline: float | None) -> float:
+    """When a search stops asking: its own time, or the deadline of the merged one if sooner."""
+    own = started + timed.ask.total_seconds()
     return own if deadline is None else min(own, deadline)
 
 
-def _result_of(part: SearchPart, answer: Future[SearchResult], started: float) -> SearchResult:
-    left = max(started + part.wait.total_seconds() - time.monotonic(), 0.0)
+def _result_of(timed: TimedSearch, answer: Future[SearchResult], started: float) -> SearchResult:
+    left = max(started + timed.wait.total_seconds() - time.monotonic(), 0.0)
     try:
         return answer.result(timeout=left)
     except FutureTimeout:
-        return SearchResult([], (part.name,))
+        return SearchResult([], (timed.name,))
 
 
 def _unique(names: Iterable[str]) -> tuple[str, ...]:

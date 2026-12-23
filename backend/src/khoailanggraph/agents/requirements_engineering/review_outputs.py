@@ -8,7 +8,7 @@ from typing import Any, Literal
 from pydantic import ConfigDict, Field, create_model
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering.output_parts import (
+from khoailanggraph.agents.requirements_engineering.output_base import (
     NarratedOutput,
     OutputModel,
     Report,

@@ -20,7 +20,7 @@ from pydantic import (
 )
 
 from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering.output_parts import (
+from khoailanggraph.agents.requirements_engineering.output_base import (
     ItemTitle,
     NarratedOutput,
     OutputModel,

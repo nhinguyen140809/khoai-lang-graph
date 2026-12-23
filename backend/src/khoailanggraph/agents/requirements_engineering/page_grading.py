@@ -17,7 +17,7 @@ import structlog
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import Field, ValidationError
 
-from khoailanggraph.agents.requirements_engineering.output_parts import OutputModel
+from khoailanggraph.agents.requirements_engineering.output_base import OutputModel
 from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:

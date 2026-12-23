@@ -1,5 +1,5 @@
-"""The parts that every structured output of an agent is made of: the base model, the report and
-the notes to the user, and the short name of an item."""
+"""What every structured output of an agent is built on: the base model, the report and the notes
+to the user, and the short name of an item."""
 
 from __future__ import annotations
 

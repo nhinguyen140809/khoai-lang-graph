@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from pydantic import Field, create_model, model_validator
 
 from khoailanggraph.agents.requirements_engineering.face_output import FaceOutput  # noqa: TC001 - pydantic resolves the field annotations at run time
-from khoailanggraph.agents.requirements_engineering.output_parts import (
+from khoailanggraph.agents.requirements_engineering.output_base import (
     NarratedOutput,
     OutputModel,
     Rationale,
