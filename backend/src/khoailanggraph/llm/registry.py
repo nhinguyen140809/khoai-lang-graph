@@ -10,13 +10,14 @@ freezes the run config; this registry only reads the file.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
 
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.model_capability import ModelCapability
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -26,8 +27,6 @@ if TYPE_CHECKING:
 
 # Used when the models file does not state it: low enough for most texts in Vietnamese.
 DEFAULT_CHARS_PER_TOKEN = 2.5
-
-Capability = Literal["tool_calling", "structured_output", "streaming", "vision"]
 
 
 class ModelFacts(BaseModel):
@@ -68,7 +67,7 @@ class ModelProfile(ModelFacts):
     priced_as: str | None = None
     base_url: str | None = None
     api_key_env: str | None = None
-    capabilities: list[Capability] = Field(default_factory=list)
+    capabilities: list[ModelCapability] = Field(default_factory=list)
     allowed_roles: list[AgentRole] | None = None
     # The options of a call that make the model answer without its reasoning. Empty when it has none
     # or cannot leave it out.

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from khoailanggraph.llm.registry import Capability
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.model_capability import ModelCapability
 
 
 class ModelCatalogEntry(BaseModel):
@@ -14,7 +14,7 @@ class ModelCatalogEntry(BaseModel):
     model_id: str
     provider: str
     display_name: str
-    capabilities: list[Capability]
+    capabilities: list[ModelCapability]
     context_window: int
     input_price_per_mtok: float | None
     output_price_per_mtok: float | None
