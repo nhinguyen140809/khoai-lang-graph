@@ -81,9 +81,9 @@ class UserSessions:
         """Revoke one live session of the user; any other id is 404."""
         now = self._clock()
         user_session = await self._sessions.by_id(session_id)
-        if user_session is None or user_session.user_id != user_id or not user_session.is_live(now):
+        if user_session is None or user_session.user_id != user_id:
             raise not_found(messages.SESSION_NOT_FOUND)
-        user_session.revoked_at = now
+        user_session.revoke(now)
         await self._sessions.save(user_session)
 
     async def revoke_others(self, user_id: UUID, kept_id: UUID | None) -> None:

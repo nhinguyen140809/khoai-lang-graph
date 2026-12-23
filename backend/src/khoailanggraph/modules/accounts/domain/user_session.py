@@ -5,6 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.accounts.domain import messages
+from khoailanggraph.shared.types.errors import not_found
+
 if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
@@ -27,3 +30,10 @@ class UserSession:
     def is_live(self, now: datetime) -> bool:
         """Whether the session is neither revoked nor expired at `now`."""
         return self.revoked_at is None and self.expires_at > now
+
+    def revoke(self, now: datetime) -> None:
+        """End the session at `now`; a session that is revoked or expired already reads like a
+        missing one."""
+        if not self.is_live(now):
+            raise not_found(messages.SESSION_NOT_FOUND)
+        self.revoked_at = now
