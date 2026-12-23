@@ -21,5 +21,5 @@ class StorageSettings(EnvSettings):
     # The files of the exports land under this directory as {uuid}.bin keys the API never returns.
     exports_dir: Path = BACKEND_DIR / "data" / "exports"
     max_upload_size: Annotated[Size, InFile("storage.max_upload_size")]
-    # The text kept of an uploaded document, which the agents quote from.
+    # The most characters of the text read from an uploaded document that are kept.
     max_document_chars: Annotated[PositiveInt, InFile("storage.max_document_chars")]

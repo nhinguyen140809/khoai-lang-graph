@@ -132,7 +132,8 @@ decisions:
 storage:
   # The web app checks the same limit before it sends a file (sourceMaxBytes in frontend/).
   max_upload_size: 10MB  # MAX_UPLOAD_SIZE
-  # The text kept of an uploaded document, which the agents quote from; the rest is cut.
+  # The most characters of the text read from an uploaded document that are kept; the rest is
+  # cut.
   max_document_chars: 20000  # MAX_DOCUMENT_CHARS
 
 runs:
