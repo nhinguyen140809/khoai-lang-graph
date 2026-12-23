@@ -1,5 +1,6 @@
 """Reading the plain text of an upload, one extractor for each format that the documents take. A
-new format is a new extractor in `TEXT_EXTRACTORS`, with its value in `DocumentFormat`."""
+new format is a value in `DocumentFormat` and its extractor: in `TEXT_EXTRACTORS` for a text
+format, in `extractors_by_format` for one that is read with a library."""
 
 from __future__ import annotations
 
@@ -9,6 +10,8 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
+from khoailanggraph.modules.documents.infrastructure.docx_extraction import DocxExtractor
+from khoailanggraph.modules.documents.infrastructure.pdf_extraction import PdfExtractor
 from khoailanggraph.shared.html_text import page_text
 from khoailanggraph.shared.text import tidy_lines
 
@@ -61,3 +64,13 @@ TEXT_EXTRACTORS: Mapping[DocumentFormat, TextExtractor] = {
     DocumentFormat.HTML: TextFileExtractor(page_text),
     DocumentFormat.JSON: TextFileExtractor(_indented_json),
 }
+
+
+def extractors_by_format(max_unpacked_size: int) -> Mapping[DocumentFormat, TextExtractor]:
+    """The extractor of each format: the text formats of `TEXT_EXTRACTORS`, PDF, and Word with
+    the most that its body may unpack to."""
+    return {
+        **TEXT_EXTRACTORS,
+        DocumentFormat.PDF: PdfExtractor(),
+        DocumentFormat.DOCX: DocxExtractor(max_unpacked_size),
+    }

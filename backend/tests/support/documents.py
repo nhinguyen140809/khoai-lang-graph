@@ -70,3 +70,34 @@ class InMemoryFileStore:
 
     async def delete(self, key: str) -> None:
         self.files.pop(key, None)
+
+
+def pdf_of(pages: list[str]) -> bytes:
+    """A PDF whose pages each show one line of text, in the base font Helvetica."""
+    objects = [
+        "<< /Type /Catalog /Pages 2 0 R >>",
+        "",
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    kids: list[int] = []
+    for text in pages:
+        stream = f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET"
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+        objects.append(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792]"
+            f" /Resources << /Font << /F1 3 0 R >> >> /Contents {len(objects)} 0 R >>"
+        )
+        kids.append(len(objects))
+    objects[1] = (
+        f"<< /Type /Pages /Kids [{' '.join(f'{kid} 0 R' for kid in kids)}] /Count {len(kids)} >>"
+    )
+    body = b"%PDF-1.4\n"
+    offsets: list[int] = []
+    for number, written in enumerate(objects, start=1):
+        offsets.append(len(body))
+        body += f"{number} 0 obj\n{written}\nendobj\n".encode()
+    table = f"xref\n0 {len(objects) + 1}\n0000000000 65535 f \n" + "".join(
+        f"{offset:010d} 00000 n \n" for offset in offsets
+    )
+    trailer = f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{len(body)}\n%%EOF\n"
+    return body + (table + trailer).encode()

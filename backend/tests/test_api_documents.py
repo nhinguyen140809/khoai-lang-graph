@@ -12,6 +12,7 @@ from httpx import ASGITransport, AsyncClient, Response
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.settings import get_settings
 from support.app import open_app
+from support.documents import pdf_of
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -225,3 +226,25 @@ async def test_a_new_version_of_another_format_than_its_document_is_refused(
     assert refused.json()["detail"] == "A new version of this document is a md file."
     stored = await client.get(f"/documents/{first['id']}")
     assert stored.json()["latest_version"] == 1
+
+
+async def test_a_pdf_upload_keeps_the_text_of_its_pages(
+    client: AsyncClient, project_id: str
+) -> None:
+    response = await upload(
+        client, project_id, "survey.pdf", pdf_of(["Students stop after a week"])
+    )
+
+    assert response.status_code == 201, response.text
+    assert response.json()["format"] == "pdf"
+    assert response.json()["text"] == "Students stop after a week"
+
+
+async def test_a_damaged_pdf_upload_is_refused_as_unreadable(
+    client: AsyncClient, project_id: str
+) -> None:
+    response = await upload(client, project_id, "survey.pdf", b"%PDF-1.4\nnot a body")
+
+    assert response.status_code == 422
+    assert response.json()["code"] == "unsupported_format"
+    assert response.json()["detail"] == "The pdf file could not be read."
