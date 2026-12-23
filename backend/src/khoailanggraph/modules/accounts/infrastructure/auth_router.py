@@ -28,6 +28,14 @@ from khoailanggraph.shared.types.errors import ErrorCode
 router = APIRouter(tags=["auth"])
 
 
+def _session_client_of(request: Request) -> SessionClient:
+    """The browser and the address that a new session is listed with."""
+    return SessionClient(
+        user_agent=request.headers.get("user-agent"),
+        ip_address=request.client.host if request.client else None,
+    )
+
+
 @router.post(
     "/auth/register",
     status_code=201,
@@ -54,7 +62,7 @@ async def login(  # noqa: PLR0913, PLR0917 - FastAPI passes each dependency as i
     token = await sign_in.sign_in(
         password,
         PasswordCredentials(email=body.email, password=body.password),
-        SessionClient(),
+        _session_client_of(request),
     )
     cookie.set_on(response, token)
 

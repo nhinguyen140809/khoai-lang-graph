@@ -61,6 +61,22 @@ async def test_a_session_is_revoked_and_a_second_try_is_404(file_client: AsyncCl
     await other.aclose()
 
 
+async def test_a_session_is_listed_with_the_browser_and_the_address_that_opened_it(
+    file_client: AsyncClient,
+) -> None:
+    await file_client.post("/auth/register", json=REGISTER)
+    await file_client.post(
+        "/auth/login",
+        json={"email": REGISTER["email"], "password": "secret12"},
+        headers={"User-Agent": "Firefox/140"},
+    )
+
+    (listed,) = (await file_client.get("/me/sessions")).json()["items"]
+
+    assert listed["user_agent"] == "Firefox/140"
+    assert listed["ip_address"] == "127.0.0.1"
+
+
 async def test_model_settings_are_replaced_and_checked(file_client: AsyncClient) -> None:
     await _signed_in(file_client)
     assert (await file_client.get("/me/model-settings")).json() == {
