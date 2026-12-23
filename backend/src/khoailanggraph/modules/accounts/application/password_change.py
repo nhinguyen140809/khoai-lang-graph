@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.domain import messages
@@ -13,21 +12,9 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.application.ports import PasswordHasher
     from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
+    from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.shared.types.clock import Clock
-
-
-@dataclass(frozen=True, slots=True)
-class PasswordRules:
-    """What a new password must be, set by the deployment."""
-
-    min_length: int
-
-    def too_short_message(self, password: str) -> str | None:
-        """Why the password is too short; None when it is long enough."""
-        if len(password) >= self.min_length:
-            return None
-        return messages.PASSWORD_TOO_SHORT.format(length=self.min_length)
 
 
 class PasswordChange:

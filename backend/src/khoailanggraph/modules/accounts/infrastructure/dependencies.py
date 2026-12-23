@@ -8,16 +8,14 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Request
 
 from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
-from khoailanggraph.modules.accounts.application.password_change import (
-    PasswordChange,
-    PasswordRules,
-)
+from khoailanggraph.modules.accounts.application.password_change import PasswordChange
 from khoailanggraph.modules.accounts.application.password_sign_in import PasswordSignInMethod
 from khoailanggraph.modules.accounts.application.profile import Profiles
 from khoailanggraph.modules.accounts.application.registration import PasswordRegistration
 from khoailanggraph.modules.accounts.application.sign_in import SignIn
 from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
 from khoailanggraph.modules.accounts.application.user_settings_service import UserSettingsService
+from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
 from khoailanggraph.modules.accounts.infrastructure.hashing import (
     PASSWORD_HASHER,
     SESSION_TOKENS,
@@ -73,13 +71,16 @@ def password_sign_in(db: deps.DbSession) -> PasswordSignInMethod:
     return PasswordSignInMethod(SqlUserRepository(db), PASSWORD_HASHER)
 
 
-def password_registration(db: deps.DbSession) -> PasswordRegistration:
-    """Creating an account that signs in with a password."""
+def password_registration(
+    db: deps.DbSession, settings: deps.CurrentSettings
+) -> PasswordRegistration:
+    """Creating an account that signs in with a password as long as the auth settings ask."""
     users = SqlUserRepository(db)
     return PasswordRegistration(
         users,
         AccountCreation(users, SqlUserSettingsRepository(db), clock=utcnow, new_id=new_id),
         passwords=PASSWORD_HASHER,
+        rules=PasswordRules(min_length=settings.auth.min_password_length),
     )
 
 

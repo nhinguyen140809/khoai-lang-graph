@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-documents.db"
 TEST_STORE = Path(gettempdir()) / "khoailang-documents-test"
-REGISTER = {"email": "documents@example.com", "password": "secret", "display_name": "Docs"}
+REGISTER = {"email": "documents@example.com", "password": "secret12", "display_name": "Docs"}
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 @pytest.fixture
 async def project_id(client: AsyncClient) -> str:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     created = await client.post(
         "/projects",
         json={"name": "Mentor platform", "description": None, "output_language": "en"},

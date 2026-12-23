@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-items.db"
-REGISTER = {"email": "items@example.com", "password": "secret", "display_name": "Items"}
+REGISTER = {"email": "items@example.com", "password": "secret12", "display_name": "Items"}
 PROJECT_BODY = {"name": "Mentor platform", "description": None, "output_language": "en"}
 TASK = "I want to build an online platform for university students to find mentors."
 
@@ -59,7 +59,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def seeded_run(client: AsyncClient) -> tuple[str, str]:
     """Sign in, create the project, run the workflow once."""
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json=PROJECT_BODY)
     project_id = project.json()["id"]
     thread = await client.post(f"/projects/{project_id}/threads")

@@ -237,7 +237,7 @@ All paths are relative to `/api/v1`. The Phase column uses the phases of the dat
 
 | Method and path | Purpose | Phase |
 |---|---|---|
-| `POST /auth/register` | Create an account; body `email`, `password`, `display_name` | MVP |
+| `POST /auth/register` | Create an account; body `email`, `password`, `display_name`. A `password` shorter than the minimum length that the change of a password asks (8 characters) answers `422 validation_failed` at `password` | MVP |
 | `POST /auth/login` | Start a session; sets the cookie | MVP |
 | `POST /auth/logout` | Revoke the current session | MVP |
 | `GET /me` | The signed-in user | MVP |

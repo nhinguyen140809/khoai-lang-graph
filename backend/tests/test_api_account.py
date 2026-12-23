@@ -10,24 +10,25 @@ from support.api_helpers import REGISTER, TASK
 
 async def _signed_in(file_client: AsyncClient) -> None:
     await file_client.post("/auth/register", json=REGISTER)
-    await file_client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await file_client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
 
 
 async def test_the_password_changes_and_other_sessions_are_revoked(
     file_client: AsyncClient,
 ) -> None:
     await _signed_in(file_client)
-    await file_client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await file_client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     assert len((await file_client.get("/me/sessions")).json()["items"]) == 2
 
     wrong = await file_client.post(
         "/me/password", json={"current_password": "no", "new_password": "longenough1"}
     )
     short = await file_client.post(
-        "/me/password", json={"current_password": "secret", "new_password": "short"}
+        "/me/password", json={"current_password": "secret12", "new_password": "short"}
     )
     same = await file_client.post(
-        "/me/password", json={"current_password": "secret", "new_password": "secret"}
+        "/me/password",
+        json={"current_password": "secret12", "new_password": "secret12"},
     )
     assert [r.json()["errors"][0]["field"] for r in (wrong, short, same)] == [
         "current_password",
@@ -36,7 +37,7 @@ async def test_the_password_changes_and_other_sessions_are_revoked(
     ]
 
     done = await file_client.post(
-        "/me/password", json={"current_password": "secret", "new_password": "longenough1"}
+        "/me/password", json={"current_password": "secret12", "new_password": "longenough1"}
     )
 
     assert done.status_code == 204
@@ -49,7 +50,7 @@ async def test_a_session_is_revoked_and_a_second_try_is_404(file_client: AsyncCl
     await _signed_in(file_client)
     other = AsyncClient(transport=file_client._transport, base_url=f"http://testserver{V1_PREFIX}")  # noqa: SLF001 - older than the rule
     other.headers["Origin"] = "http://localhost:3000"
-    await other.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await other.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     sessions = (await file_client.get("/me/sessions")).json()["items"]
     assert len(sessions) == 2
     other_id = next(s["id"] for s in sessions if not s["current"])

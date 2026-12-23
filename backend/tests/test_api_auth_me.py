@@ -54,7 +54,11 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
         yield http
 
 
-REGISTER = {"email": "linh.pham@example.com", "password": "secret", "display_name": "Linh Pham"}
+REGISTER = {
+    "email": "linh.pham@example.com",
+    "password": "secret12",
+    "display_name": "Linh Pham",
+}
 SETTINGS_BODY = {
     "theme": "dark",
     "ui_language": "en",
@@ -123,7 +127,7 @@ async def test_login_logout_cycle(client: AsyncClient) -> None:
     await client.post("/auth/register", json=REGISTER)
 
     response = await client.post(
-        "/auth/login", json={"email": REGISTER["email"], "password": "secret"}
+        "/auth/login", json={"email": REGISTER["email"], "password": "secret12"}
     )
     assert response.status_code == 204
     cookie = response.cookies.get("khoailanggraph_session")
@@ -152,7 +156,7 @@ async def test_login_wrong_password_401(client: AsyncClient) -> None:
 
 async def test_settings_get_patch(client: AsyncClient) -> None:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
 
     default_settings = await client.get("/me/settings")
     assert default_settings.status_code == 200
@@ -209,7 +213,7 @@ async def test_settings_patch_refuses_a_wrong_value_and_changes_nothing(
     client: AsyncClient, body: dict[str, object], field: str
 ) -> None:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     before = (await client.get("/me/settings")).json()
 
     response = await client.patch("/me/settings", json={"ui_language": "vi", **body})
@@ -218,3 +222,14 @@ async def test_settings_patch_refuses_a_wrong_value_and_changes_nothing(
     assert response.json()["code"] == "validation_failed"
     assert [problem["field"] for problem in response.json()["errors"]] == [field]
     assert (await client.get("/me/settings")).json() == before
+
+
+async def test_register_refuses_a_password_shorter_than_the_auth_settings_ask(
+    client: AsyncClient,
+) -> None:
+    response = await client.post("/auth/register", json={**REGISTER, "password": "short"})
+
+    assert response.status_code == 422
+    assert {"field": "password", "message": "Use at least 8 characters."} in response.json()[
+        "errors"
+    ]

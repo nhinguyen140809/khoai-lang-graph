@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 @pytest.fixture
 async def project_and_thread(client: AsyncClient) -> tuple[str, str]:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json={"name": "Mentors"})
     thread = await client.post(f"/projects/{project.json()['id']}/threads")
     return str(project.json()["id"]), str(thread.json()["id"])
@@ -365,7 +365,7 @@ async def _seed_item(app: FastAPI, project_id: str) -> str:
 
 async def test_the_definition_of_each_workflow_is_served_by_its_name(client: AsyncClient) -> None:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
 
     assistance = await client.get("/workflow/definition?name=assistance")
     current = assistance_definition.WORKFLOW_VERSION

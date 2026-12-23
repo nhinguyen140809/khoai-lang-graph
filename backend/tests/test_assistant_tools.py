@@ -67,7 +67,7 @@ async def seeded(
         headers={"Origin": "http://localhost:3000"},
     ) as client:
         await client.post("/auth/register", json=REGISTER)
-        await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+        await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
         project_id = (await client.post("/projects", json={"name": "Mentors"})).json()["id"]
         thread_id = (await client.post(f"/projects/{project_id}/threads")).json()["id"]
 

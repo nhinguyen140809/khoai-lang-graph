@@ -11,6 +11,7 @@ from khoailanggraph.shared.types.errors import field_invalid
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
     from khoailanggraph.modules.accounts.application.ports import PasswordHasher
+    from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.modules.accounts.domain.user import User
 
@@ -20,17 +21,26 @@ class PasswordRegistration:
     that has an account answers so, and nothing else."""
 
     def __init__(
-        self, users: UserRepository, accounts: AccountCreation, *, passwords: PasswordHasher
+        self,
+        users: UserRepository,
+        accounts: AccountCreation,
+        *,
+        passwords: PasswordHasher,
+        rules: PasswordRules,
     ) -> None:
         self._users = users
         self._accounts = accounts
         self._passwords = passwords
+        self._rules = rules
 
     async def register(self, email: str, password: str, display_name: str) -> User:
-        """Create the account; the email address must be new."""
+        """Create the account; the email address must be new and the password long enough."""
         email = normalized_email(email)
         if await self._users.by_email(email) is not None:
             raise field_invalid(field="email", message=messages.EMAIL_TAKEN)
+        too_short = self._rules.too_short_message(password)
+        if too_short is not None:
+            raise field_invalid(field="password", message=too_short)
         return await self._accounts.create_account(
             email, display_name, password_hash=self._passwords.hash_password(password)
         )

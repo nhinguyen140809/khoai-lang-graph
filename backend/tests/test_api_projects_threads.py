@@ -27,7 +27,11 @@ if TYPE_CHECKING:
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-projects.db"
 
-REGISTER = {"email": "d3@example.com", "password": "secret", "display_name": "Project Owner"}
+REGISTER = {
+    "email": "d3@example.com",
+    "password": "secret12",
+    "display_name": "Project Owner",
+}
 PROJECT_BODY = {"name": "Mentor platform", "description": "Find mentors", "output_language": "en"}
 
 
@@ -61,7 +65,7 @@ async def signed_in(client: AsyncClient) -> AsyncClient:
     """A client that registered and signed in once."""
     await client.post("/auth/register", json=REGISTER)
     response = await client.post(
-        "/auth/login", json={"email": REGISTER["email"], "password": "secret"}
+        "/auth/login", json={"email": REGISTER["email"], "password": "secret12"}
     )
     assert response.status_code == 204
     return client

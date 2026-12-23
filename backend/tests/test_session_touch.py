@@ -16,6 +16,7 @@ from khoailanggraph.modules.accounts.application.registration import PasswordReg
 from khoailanggraph.modules.accounts.application.session_authentication import SessionAuthentication
 from khoailanggraph.modules.accounts.application.sign_in import SignIn
 from khoailanggraph.modules.accounts.application.user_sessions import SessionClient, UserSessions
+from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
 from khoailanggraph.modules.accounts.infrastructure.hashing import (
     PASSWORD_HASHER,
     SESSION_TOKENS,
@@ -63,6 +64,7 @@ async def test_a_session_used_again_soon_is_not_written(tmp_path: Path) -> None:
                     users, SqlUserSettingsRepository(session), clock=lambda: START, new_id=new_id
                 ),
                 passwords=PASSWORD_HASHER,
+                rules=PasswordRules(min_length=8),
             )
             sessions = UserSessions(
                 SqlUserSessionRepository(session),
