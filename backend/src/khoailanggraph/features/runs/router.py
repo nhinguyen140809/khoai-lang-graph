@@ -39,10 +39,9 @@ from khoailanggraph.features.runs.models import (
 )
 from khoailanggraph.features.runs.monthly_usage import usage_of_month
 from khoailanggraph.features.runs.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.threads import OwnsThread
-from khoailanggraph.features.threads import service as thread_service
-from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.threads import OwnsThread, threads_facade
+from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -269,7 +268,7 @@ async def retry_run(
     if step is None or step.run_id != run_id:
         raise field_invalid(field="from_step_id", message=messages.NOT_A_STEP)
     await policy.ensure_budget()
-    await thread_service.get_thread_row(db, run.thread_id, user_id)
+    await threads_facade(db).open_thread(run.thread_id, user_id)
     project = await projects_facade(db).open_project(run.project_id, user_id)
     choices = run_config.choices_of(run.input_json)
     resolved = await policy.resolve_config(project, choices)

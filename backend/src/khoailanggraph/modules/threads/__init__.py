@@ -1,22 +1,21 @@
-"""The threads feature (§5): the conversation of a project."""
+"""The threads of a project: the conversations in which the user writes to the agents. Other
+modules read a thread through the facade, and a route that names a thread guards it with
+`OwnedThreadSnapshot` or `OwnsThread`."""
 
-from khoailanggraph.features.threads.delivery import take_back_from_step
-from khoailanggraph.features.threads.dependencies import OwnedThread, OwnsThread
-from khoailanggraph.features.threads.history import history_line, latest_messages
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.router import router
-from khoailanggraph.features.threads.schemas import ThreadSummary
-from khoailanggraph.features.threads.sequence import lock_thread
+from khoailanggraph.modules.threads.application.facade import ThreadsFacade, ThreadSnapshot
+from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.threads.infrastructure.dependencies import (
+    OwnedThreadSnapshot,
+    OwnsThread,
+)
+from khoailanggraph.modules.threads.infrastructure.facade import threads_facade
 
 __all__ = [
-    "MessageRow",
-    "OwnedThread",
+    "MessageAuthor",
+    "MessageDelivery",
+    "OwnedThreadSnapshot",
     "OwnsThread",
-    "ThreadRow",
-    "ThreadSummary",
-    "history_line",
-    "latest_messages",
-    "lock_thread",
-    "router",
-    "take_back_from_step",
+    "ThreadSnapshot",
+    "ThreadsFacade",
+    "threads_facade",
 ]

@@ -10,14 +10,6 @@ from enum import StrEnum
 
 from khoailanggraph.shared.types.run_status import RunStatus
 
-
-class ThreadStatus(StrEnum):
-    """Whether a thread is in use or archived."""
-
-    ACTIVE = "active"
-    ARCHIVED = "archived"
-
-
 # A run that has not ended: a thread has at most one such run of each workflow.
 UNFINISHED_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.INTERRUPTED})
 # A run that has ended and never changes again.
@@ -67,24 +59,6 @@ class ExportStatus(StrEnum):
     PENDING = "pending"
     READY = "ready"
     FAILED = "failed"
-
-
-class MessageAuthor(StrEnum):
-    """Who wrote a message of a thread."""
-
-    USER = "user"
-    AGENT = "agent"
-    SYSTEM = "system"
-
-
-class MessageDelivery(StrEnum):
-    """What became of a message of the user: it started a run, waits for the open run, was
-    read by a step, or the run ended before a step read it."""
-
-    STARTED_RUN = "started_run"
-    PENDING = "pending"
-    DELIVERED = "delivered"
-    UNDELIVERED = "undelivered"
 
 
 class DirectiveSource(StrEnum):

@@ -18,7 +18,7 @@ from fastapi import APIRouter, Request
 from khoailanggraph.api import messages
 from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features import model_catalog, threads, workflow_definition
+from khoailanggraph.features import model_catalog, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.exports.router import router as exports_router
 from khoailanggraph.features.runs.router import router as runs_router
@@ -29,6 +29,7 @@ from khoailanggraph.modules.accounts.infrastructure.security_router import route
 from khoailanggraph.modules.accounts.infrastructure.settings_router import router as settings_router
 from khoailanggraph.modules.documents.infrastructure.router import router as documents_router
 from khoailanggraph.modules.projects.infrastructure.router import router as projects_router
+from khoailanggraph.modules.threads.infrastructure.router import router as threads_router
 from khoailanggraph.platform.http.current_user import SignedIn
 from khoailanggraph.platform.http.deps import OriginCheck
 from khoailanggraph.platform.http.request_state import signed_in_user_of
@@ -57,7 +58,7 @@ signed_in_router.include_router(security_router)
 signed_in_router.include_router(settings_router)
 signed_in_router.include_router(usage_router)
 signed_in_router.include_router(projects_router)
-signed_in_router.include_router(threads.router)
+signed_in_router.include_router(threads_router)
 signed_in_router.include_router(model_catalog.router)
 signed_in_router.include_router(runs_router)
 signed_in_router.include_router(artifacts_router)

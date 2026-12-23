@@ -15,9 +15,9 @@ from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.project_activity import ROLLUP_ORDER
-from khoailanggraph.features.threads import service as thread_service
-from khoailanggraph.features.threads.models import ThreadRow
-from khoailanggraph.features.threads.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure import repositories as thread_repositories
+from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.http.pages import encode_cursor
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -522,7 +522,7 @@ async def test_a_run_that_starts_while_its_thread_is_deleted_keeps_the_thread(
             )
         return lock_thread(locked_thread_id)
 
-    with patch.object(thread_service, "lock_thread", run_started_first, create=True):
+    with patch.object(thread_repositories, "lock_thread", run_started_first):
         response = await file_client.delete(f"/threads/{thread_id}")
 
     assert response.status_code == 409

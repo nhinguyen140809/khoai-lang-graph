@@ -31,9 +31,9 @@ from khoailanggraph.features.runs import config as runs_config
 from khoailanggraph.features.runs import models as run_models
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.jobs import run_job
-from khoailanggraph.features.threads import models as thread_models
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
+from khoailanggraph.modules.threads.infrastructure import tables as thread_models
 from khoailanggraph.platform.db import (
     Base,
     ensure_schema,

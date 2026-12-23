@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from khoailanggraph.features.threads import MessageRow
     from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 
 
 class Watcher(Protocol):

@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from httpx import AsyncClient
 
-    from khoailanggraph.features.threads.models import MessageRow
+    from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 
 __all__ = ["app", "client"]
 

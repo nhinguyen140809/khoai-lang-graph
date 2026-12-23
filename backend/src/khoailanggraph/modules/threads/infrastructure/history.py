@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import MessageAuthor
-from khoailanggraph.features.threads.models import MessageRow
+from khoailanggraph.modules.threads.domain.message import MessageAuthor
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 
 if TYPE_CHECKING:
     from uuid import UUID

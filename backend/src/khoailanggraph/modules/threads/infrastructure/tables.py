@@ -1,4 +1,4 @@
-"""Threads and messages (dbml conversation group)."""
+"""The tables of the threads and of their messages."""
 
 from __future__ import annotations
 
@@ -8,13 +8,16 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, ThreadStatus
+from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.threads.domain.thread import ThreadStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 
 
-class ThreadRow(Base):  # noqa: D101 - older than the rule
+class ThreadRow(Base):
+    """A thread of a project."""
+
     __tablename__ = "threads"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
@@ -35,7 +38,9 @@ class ThreadRow(Base):  # noqa: D101 - older than the rule
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class MessageRow(Base):  # noqa: D101 - older than the rule
+class MessageRow(Base):
+    """A message of a thread, of the user or of an agent, with its place in the thread."""
+
     __tablename__ = "messages"
     __table_args__ = (
         # The sequence is the place of a message in its thread: two messages never share one.

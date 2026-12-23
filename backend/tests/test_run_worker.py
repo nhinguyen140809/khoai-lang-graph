@@ -23,8 +23,8 @@ from khoailanggraph.features.runs import RUN_JOB, locking
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.usage import spent_beside
-from khoailanggraph.features.threads import lock_thread
 from khoailanggraph.llm.usage import usage_of
+from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow

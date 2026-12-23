@@ -23,7 +23,6 @@ from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import ASSISTANT_RECIPE
 from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.features import threads
 from khoailanggraph.features.assistant.commands import command_lines, kept_commands
 from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.model_calls import MessageMeter, answered, with_words
@@ -44,9 +43,10 @@ from khoailanggraph.features.assistant.tools import (
 )
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message
 from khoailanggraph.llm.usage import Usage, zero_usage
+from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
+from khoailanggraph.modules.threads.infrastructure.sequence import add_message
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -99,11 +99,9 @@ async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str
 
 
 async def _history(session: AsyncSession, thread: ThreadRow, settings: RunSettings) -> str:
-    rows = (
-        await session.scalars(threads.latest_messages(thread.id, settings.history_max_messages))
-    ).all()
+    rows = (await session.scalars(latest_messages(thread.id, settings.history_max_messages))).all()
     limit = settings.history_max_message_chars
-    return "\n".join(threads.history_line(row, limit) for row in reversed(rows)) or "(none)"
+    return "\n".join(history_line(row, limit) for row in reversed(rows)) or "(none)"
 
 
 def _workflow() -> AssistantDecision:
