@@ -12,19 +12,16 @@ from khoailanggraph.modules.documents.domain.document import (
     DocumentVersion,
     UploadedDocument,
     VersionContent,
-    extension_of,
     given_title,
 )
-from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
+from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.modules.documents.application.ports import (
-        DocumentFileStore,
-        TextExtractor,
-    )
+    from khoailanggraph.modules.documents.application.ports import DocumentFileStore
+    from khoailanggraph.modules.documents.application.text_reading import TextReading
     from khoailanggraph.modules.documents.domain.repositories import DocumentWriteRepository
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
@@ -43,25 +40,29 @@ class Upload:
     title: str | None
     document_id: UUID | None
 
+    @property
+    def kept_filename(self) -> str:
+        """The name that the document keeps: the name of the file, or `UNNAMED_FILE` for a file
+        that came without one."""
+        return self.filename or UNNAMED_FILE
+
 
 class Documents:
     """Adds the uploads of a project as documents or as their new versions, and deletes
     documents. A version is never changed once it is kept."""
 
-    def __init__(  # noqa: PLR0913 - one port for each thing that an upload uses
+    def __init__(
         self,
         repository: DocumentWriteRepository,
         *,
         files: DocumentFileStore,
-        extractors: Mapping[DocumentFormat, TextExtractor],
-        max_chars: int,
+        texts: TextReading,
         clock: Clock,
         new_id: IdSource,
     ) -> None:
         self._repository = repository
         self._files = files
-        self._extractors = extractors
-        self._max_chars = max_chars
+        self._texts = texts
         self._clock = clock
         self._new_id = new_id
 
@@ -69,36 +70,13 @@ class Documents:
         """Keep the file as the first version of a new document, or as the next version of the
         document that the upload names. The text of the file is cut at the most characters that
         a document keeps. The bytes are dropped again when the version cannot be kept."""
-        filename = upload.filename or UNNAMED_FILE
-        document_format = self._format_of(filename)
+        document_format = self._texts.format_of(upload.kept_filename)
+        self._texts.ensure_recognized(document_format, upload.payload)
         now = self._clock()
-        if upload.document_id is None:
-            document = UploadedDocument(
-                id=self._new_id(),
-                project_id=project_id,
-                title=given_title(upload.title) or filename,
-                filename=filename,
-                format=document_format,
-                latest_version=_NO_VERSION,
-                created_at=now,
-                updated_at=now,
-            )
-            await self._repository.add(document)
-        else:
-            found = await self._repository.by_id(upload.document_id)
-            if found is None or not found.is_live_in(project_id):
-                raise not_found(messages.DOCUMENT_NOT_FOUND)
-            document = found.after_new_version(upload.title, now)
-            await self._repository.save(document)
-        extractor = self._extractors[document_format]
-        if not extractor.recognizes(upload.payload):
-            message = messages.FORMAT_NOT_RECOGNIZED.format(format=document_format)
-            raise AppError(ErrorCode.UNSUPPORTED_FORMAT, message)
-        text = extractor.plain_text(upload.payload)[: self._max_chars]
-        storage_key = await self._files.save(upload.payload)
-        content = VersionContent(size_bytes=len(upload.payload), text=text, storage_key=storage_key)
+        document = await self._document_of_upload(project_id, upload, document_format, now)
+        content = await self._content_of(document_format, upload.payload)
         try:
-            return await self._repository.add_next_version(
+            version = await self._repository.add_next_version(
                 document.id,
                 lambda number: DocumentVersion(
                     id=self._new_id(),
@@ -108,22 +86,45 @@ class Documents:
                     created_at=now,
                 ),
             )
+            await self._texts.queue(version)
         except BaseException:
-            await self._files.delete(storage_key)
+            await self._files.delete(content.storage_key)
             raise
+        return version
 
     async def delete(self, document: UploadedDocument) -> None:
         """Leave the document out of the lists; its versions stay stored."""
         await self._repository.save(document.deleted(self._clock()))
 
-    def _format_of(self, filename: str) -> DocumentFormat:
-        """The format of the file when the documents can read it; `422 unsupported_format`
-        otherwise."""
-        document_format = DocumentFormat.of_filename(filename)
-        if document_format is None or document_format not in self._extractors:
-            message = messages.FORMAT_UNSUPPORTED.format(
-                extension=extension_of(filename) or filename,
-                formats=[str(known) for known in self._extractors],
+    async def _document_of_upload(
+        self, project_id: UUID, upload: Upload, document_format: DocumentFormat, now: datetime
+    ) -> UploadedDocument:
+        """The new document of the upload, or the document that it is a new version of; `404`
+        when that one is not a live document of the project."""
+        if upload.document_id is None:
+            document = UploadedDocument(
+                id=self._new_id(),
+                project_id=project_id,
+                title=given_title(upload.title) or upload.kept_filename,
+                filename=upload.kept_filename,
+                format=document_format,
+                latest_version=_NO_VERSION,
+                created_at=now,
+                updated_at=now,
             )
-            raise AppError(ErrorCode.UNSUPPORTED_FORMAT, message)
-        return document_format
+            await self._repository.add(document)
+            return document
+        found = await self._repository.by_id(upload.document_id)
+        if found is None or not found.is_live_in(project_id):
+            raise not_found(messages.DOCUMENT_NOT_FOUND)
+        document = found.after_new_version(upload.title, now)
+        await self._repository.save(document)
+        return document
+
+    async def _content_of(self, document_format: DocumentFormat, payload: bytes) -> VersionContent:
+        """The bytes kept in the file store, with their text when it is read now."""
+        text, status = await self._texts.text_at_upload(document_format, payload)
+        storage_key = await self._files.save(payload)
+        return VersionContent(
+            size_bytes=len(payload), text=text, storage_key=storage_key, text_status=status
+        )

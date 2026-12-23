@@ -58,9 +58,26 @@ class DocumentWriteRepository(Protocol):
         ...
 
 
-class SyncDocumentRepository(Protocol):
-    """The documents, for a caller that does not await, such as a run walking its steps."""
+class QueuedTextRepository(Protocol):
+    """The versions whose text is read after the upload, for a caller that does not await."""
+
+    def by_id(self, document_id: UUID) -> UploadedDocument | None:
+        """The document with this id, deleted or not; None when there is none."""
+        ...
+
+    def version_by_id(self, version_id: UUID) -> DocumentVersion | None:
+        """The version with this id; None when there is none."""
+        ...
+
+    def save_version(self, version: DocumentVersion) -> None:
+        """Keep the text that was read for a version, and whether it was read."""
+        ...
+
+
+class DocumentTextRepository(Protocol):
+    """The texts of the documents, for a caller that does not await."""
 
     def latest_texts_of_project(self, project_id: UUID) -> Sequence[DocumentText]:
-        """The latest text of each live document of a project, newest document first."""
+        """The latest text of each live document of a project whose text has been read, newest
+        document first."""
         ...

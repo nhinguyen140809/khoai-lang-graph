@@ -28,6 +28,10 @@ class FileStore:
         """Drop the file of a key; a key whose file is gone already is no error."""
         await to_thread.run_sync(self._remove, key)
 
+    def read(self, key: str) -> bytes:
+        """The content of the file of a key, for a caller that does not await."""
+        return (self._directory / key).read_bytes()
+
     def path_of(self, key: str) -> Path | None:
         """Where the file of a key is, or None when it is gone."""
         path = self._directory / key

@@ -80,14 +80,26 @@ class UploadedDocument:
         return replace(self, deleted_at=now)
 
 
+class TextStatus(StrEnum):
+    """Whether the plain text of a version has been read."""
+
+    # Read; the text is the one of the file.
+    READY = "ready"
+    # To be read after the upload; the text is empty until then.
+    PENDING = "pending"
+    # Could not be read after the upload; the text stays empty.
+    FAILED = "failed"
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class VersionContent:
-    """What one upload stores: its size, the plain text read from it, and the key of its bytes in
-    the file store, which no response shows."""
+    """What one upload stores: its size, the plain text read from it and whether it was read,
+    and the key of its bytes in the file store, which no response shows."""
 
     size_bytes: int
     text: str
     storage_key: str
+    text_status: TextStatus = TextStatus.READY
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -99,6 +111,16 @@ class DocumentVersion:
     version: int
     content: VersionContent
     created_at: datetime
+
+    def with_text(self, text: str) -> DocumentVersion:
+        """The version once its text has been read."""
+        content = replace(self.content, text=text, text_status=TextStatus.READY)
+        return replace(self, content=content)
+
+    def without_text(self) -> DocumentVersion:
+        """The version whose text could not be read."""
+        content = replace(self.content, text="", text_status=TextStatus.FAILED)
+        return replace(self, content=content)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

@@ -3,9 +3,7 @@ and who may open a document."""
 
 from __future__ import annotations
 
-from dataclasses import replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 import pytest
@@ -13,59 +11,21 @@ import pytest
 from khoailanggraph.modules.documents.application.document_access import DocumentAccess
 from khoailanggraph.modules.documents.application.document_queries import DocumentQueries
 from khoailanggraph.modules.documents.application.documents import Documents, Upload
+from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain import messages
 from khoailanggraph.modules.documents.domain.document import (
     DocumentFormat,
-    DocumentPage,
-    DocumentVersion,
-    UploadedDocument,
 )
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-
-if TYPE_CHECKING:
-    from collections.abc import Callable, Sequence
+from support.documents import (
+    FailingVersionRepository,
+    InMemoryDocumentRepository,
+    InMemoryFileStore,
+)
 
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 MAX_CHARS = 20
-
-
-class InMemoryDocumentRepository:
-    def __init__(self) -> None:
-        self.documents: dict[UUID, UploadedDocument] = {}
-        self.versions: list[DocumentVersion] = []
-
-    async def by_id(self, document_id: UUID) -> UploadedDocument | None:
-        return self.documents.get(document_id)
-
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> DocumentPage:
-        live = [document for document in self.documents.values() if document.is_live_in(project_id)]
-        page = live[cursor : cursor + limit]
-        more = cursor + limit < len(live)
-        return DocumentPage(documents=page, next_cursor=cursor + limit if more else None)
-
-    async def versions_of(self, document_id: UUID) -> Sequence[DocumentVersion]:
-        return sorted(
-            (stored for stored in self.versions if stored.document_id == document_id),
-            key=lambda stored: stored.version,
-        )
-
-    async def add(self, document: UploadedDocument) -> None:
-        self.documents[document.id] = document
-
-    async def save(self, document: UploadedDocument) -> None:
-        self.documents[document.id] = document
-
-    async def add_next_version(
-        self, document_id: UUID, build: Callable[[int], DocumentVersion]
-    ) -> DocumentVersion:
-        stored = await self.versions_of(document_id)
-        version = build(stored[-1].version + 1 if stored else 1)
-        self.versions.append(version)
-        document = self.documents[document_id]
-        latest = max(document.latest_version, version.version)
-        self.documents[document_id] = replace(document, latest_version=latest)
-        return version
 
 
 class Projects:
@@ -78,27 +38,13 @@ class Projects:
         return user_id == self.owner_id
 
 
-class InMemoryFileStore:
-    def __init__(self) -> None:
-        self.files: dict[str, bytes] = {}
-
-    async def save(self, content: bytes) -> str:
-        key = f"key-{len(self.files)}"
-        self.files[key] = content
-        return key
-
-    async def delete(self, key: str) -> None:
-        self.files.pop(key, None)
-
-
 def _documents(
     repository: InMemoryDocumentRepository, files: InMemoryFileStore | None = None
 ) -> Documents:
     return Documents(
         repository,
         files=files or InMemoryFileStore(),
-        extractors=TEXT_EXTRACTORS,
-        max_chars=MAX_CHARS,
+        texts=TextReading(TEXT_EXTRACTORS, MAX_CHARS),
         clock=lambda: NOW,
         new_id=uuid4,
     )
@@ -229,13 +175,6 @@ async def test_a_document_of_a_project_the_user_may_not_open_is_an_unknown_docum
         await access.open_document(version.document_id, uuid4())
 
     assert raised.value.detail == messages.DOCUMENT_NOT_FOUND
-
-
-class FailingVersionRepository(InMemoryDocumentRepository):
-    async def add_next_version(
-        self, document_id: UUID, build: Callable[[int], DocumentVersion]
-    ) -> DocumentVersion:
-        raise RuntimeError(document_id)
 
 
 async def test_the_file_of_a_version_that_could_not_be_kept_is_deleted() -> None:

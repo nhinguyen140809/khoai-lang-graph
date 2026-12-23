@@ -8,6 +8,7 @@ import pytest
 from pydantic import ByteSize
 
 from khoailanggraph.modules.documents.application.documents import Documents, Upload
+from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
 from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
@@ -47,8 +48,7 @@ async def test_a_file_of_another_format_is_refused_with_the_formats_it_may_have(
     documents = Documents(
         None,  # type: ignore[arg-type]
         files=None,  # type: ignore[arg-type]
-        extractors=TEXT_EXTRACTORS,
-        max_chars=100,
+        texts=TextReading(TEXT_EXTRACTORS, 100),
         clock=None,  # type: ignore[arg-type]
         new_id=uuid4,
     )

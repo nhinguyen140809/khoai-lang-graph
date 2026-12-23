@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.modules.documents.domain.document import DocumentFormat
+from khoailanggraph.modules.documents.domain.document import DocumentFormat, TextStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -47,5 +47,8 @@ class DocumentVersionRow(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     text_extract: Mapped[str] = mapped_column(Text, nullable=False)
+    text_status: Mapped[TextStatus] = mapped_column(
+        StrEnumType(TextStatus), nullable=False, default=TextStatus.READY
+    )
     storage_key: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

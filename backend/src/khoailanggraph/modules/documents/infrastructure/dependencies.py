@@ -11,6 +11,7 @@ from fastapi import Depends
 from khoailanggraph.modules.documents.application.document_access import DocumentAccess
 from khoailanggraph.modules.documents.application.document_queries import DocumentQueries
 from khoailanggraph.modules.documents.application.documents import Documents
+from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import UploadedDocument
 from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
@@ -32,8 +33,7 @@ def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Doc
     return Documents(
         SqlDocumentRepository(db),
         files=FileStore(storage.documents_dir),
-        extractors=TEXT_EXTRACTORS,
-        max_chars=storage.max_document_chars,
+        texts=TextReading(TEXT_EXTRACTORS, storage.max_document_chars),
         clock=utcnow,
         new_id=new_id,
     )

@@ -11,6 +11,7 @@ from khoailanggraph.modules.documents.domain.document import (
     DocumentPage,
     DocumentText,
     DocumentVersion,
+    TextStatus,
     UploadedDocument,
     VersionContent,
 )
@@ -63,7 +64,10 @@ def _version_of(row: DocumentVersionRow) -> DocumentVersion:
         document_id=row.document_id,
         version=row.version,
         content=VersionContent(
-            size_bytes=row.size_bytes, text=row.text_extract, storage_key=row.storage_key
+            size_bytes=row.size_bytes,
+            text=row.text_extract,
+            storage_key=row.storage_key,
+            text_status=row.text_status,
         ),
         created_at=assume_utc(row.created_at),
     )
@@ -77,6 +81,7 @@ def _version_row(version: DocumentVersion) -> DocumentVersionRow:
         size_bytes=version.content.size_bytes,
         text_extract=version.content.text,
         storage_key=version.content.storage_key,
+        text_status=version.content.text_status,
         created_at=version.created_at,
     )
 
@@ -163,14 +168,31 @@ class SqlDocumentRepository:
 
 
 class SyncSqlDocumentRepository:
-    """The documents in their tables, for a caller that does not await."""
+    """The documents in their tables, for a caller that does not await: the versions whose text is
+    read after the upload (`QueuedTextRepository`) and the texts of a project
+    (`DocumentTextRepository`)."""
 
     def __init__(self, db: Session) -> None:
         self._db = db
 
+    def by_id(self, document_id: UUID) -> UploadedDocument | None:  # noqa: D102 - see QueuedTextRepository
+        row = self._db.get(UploadedDocumentRow, document_id)
+        return None if row is None else _document_of(row)
+
+    def version_by_id(self, version_id: UUID) -> DocumentVersion | None:  # noqa: D102 - see QueuedTextRepository
+        row = self._db.get(DocumentVersionRow, version_id)
+        return None if row is None else _version_of(row)
+
+    def save_version(self, version: DocumentVersion) -> None:  # noqa: D102 - see QueuedTextRepository
+        self._db.execute(
+            update(DocumentVersionRow)
+            .where(DocumentVersionRow.id == version.id)
+            .values(text_extract=version.content.text, text_status=version.content.text_status)
+        )
+
     def latest_texts_of_project(self, project_id: UUID) -> Sequence[DocumentText]:
-        """The latest text of each live document of a project, newest document first, in one
-        query."""
+        """The latest text of each live document of a project whose text has been read, newest
+        document first, in one query."""
         rows = self._db.execute(
             select(
                 UploadedDocumentRow.title,
@@ -187,6 +209,7 @@ class SyncSqlDocumentRepository:
             .where(
                 UploadedDocumentRow.project_id == project_id,
                 UploadedDocumentRow.deleted_at.is_(None),
+                DocumentVersionRow.text_status == TextStatus.READY,
             )
             .order_by(UploadedDocumentRow.created_at.desc())
         )

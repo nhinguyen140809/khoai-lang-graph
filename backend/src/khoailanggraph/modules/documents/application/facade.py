@@ -18,7 +18,7 @@ if TYPE_CHECKING:
         DocumentText,
         UploadedDocument,
     )
-    from khoailanggraph.modules.documents.domain.repositories import SyncDocumentRepository
+    from khoailanggraph.modules.documents.domain.repositories import DocumentTextRepository
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -73,7 +73,7 @@ class SyncDocumentsFacade:
     """The public API of the documents for a caller that does not await: the latest text of each
     live document of a project."""
 
-    def __init__(self, repository: SyncDocumentRepository) -> None:
+    def __init__(self, repository: DocumentTextRepository) -> None:
         self._repository = repository
 
     def latest_texts_of_project(self, project_id: UUID) -> Sequence[DocumentText]:

@@ -39,9 +39,9 @@ class TextFileExtractor:
         """Whether the start of the file holds no NUL byte, as a text file does."""
         return _NUL not in payload[:_SNIFFED_BYTES]
 
-    def plain_text(self, payload: bytes) -> str:
-        """The text of the file, with its lines tidied."""
-        return tidy_lines(self.to_text(payload.decode(_ENCODING, errors=_ON_BAD_BYTE)))
+    def plain_text(self, payload: bytes, max_chars: int) -> str:
+        """The text of the file, with its lines tidied, cut at `max_chars`."""
+        return tidy_lines(self.to_text(payload.decode(_ENCODING, errors=_ON_BAD_BYTE)))[:max_chars]
 
 
 def _as_written(text: str) -> str:

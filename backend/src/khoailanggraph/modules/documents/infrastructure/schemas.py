@@ -8,9 +8,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.documents.domain.document import (
-    DocumentFormat,
-)
+from khoailanggraph.modules.documents.domain.document import DocumentFormat, TextStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.documents.domain.document import (
@@ -29,6 +27,9 @@ class DocumentVersionResponse(BaseModel):
     document_id: UUID
     version: int
     size_bytes: int
+    # Whether the plain text of the version has been read: a file of a slow format is read after
+    # the upload, and its text is empty until then.
+    text_status: TextStatus
     created_at: datetime
 
 
@@ -75,6 +76,7 @@ def _version_response(version: DocumentVersion) -> DocumentVersionResponse:
         document_id=version.document_id,
         version=version.version,
         size_bytes=version.content.size_bytes,
+        text_status=version.content.text_status,
         created_at=version.created_at,
     )
 
