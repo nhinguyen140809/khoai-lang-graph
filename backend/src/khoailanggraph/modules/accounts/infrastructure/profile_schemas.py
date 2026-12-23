@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.modules.accounts.application.profile import ProfileChanges, ProfileField
 from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
+from khoailanggraph.platform.http.field_names import given_fields
 from khoailanggraph.platform.serialization import IsoDatetime
 
 if TYPE_CHECKING:
@@ -32,12 +34,22 @@ class ProfileResponse(BaseModel):
 
 
 class ProfilePatch(BaseModel):
-    """The parts of the profile to change; a field left out keeps its value."""
+    """The parts of the profile to change; a field left out keeps its value, and a null avatar
+    removes the avatar."""
 
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = None
     avatar_url: str | None = None
+
+
+def profile_changes(patch: ProfilePatch) -> ProfileChanges:
+    """The changes that a PATCH body names."""
+    return ProfileChanges(
+        given=given_fields(patch, ProfileField),
+        display_name=patch.display_name,
+        avatar_url=patch.avatar_url,
+    )
 
 
 def profile_response(user: User) -> ProfileResponse:

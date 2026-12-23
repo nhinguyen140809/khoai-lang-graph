@@ -10,6 +10,7 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
 from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
     ProfilePatch,
     ProfileResponse,
+    profile_changes,
     profile_response,
 )
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -28,7 +29,5 @@ async def patch_me(
     body: ProfilePatch, user: CurrentUser, profiles: UserProfiles
 ) -> ProfileResponse:
     """Change the display name and the avatar."""
-    patched = await profiles.update_profile(
-        user.id, display_name=body.display_name, avatar_url=body.avatar_url
-    )
+    patched = await profiles.update_profile(user.id, profile_changes(body))
     return profile_response(patched)

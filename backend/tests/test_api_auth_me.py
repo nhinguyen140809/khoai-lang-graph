@@ -233,3 +233,58 @@ async def test_register_refuses_a_password_shorter_than_the_auth_settings_ask(
     assert {"field": "password", "message": "Use at least 8 characters."} in response.json()[
         "errors"
     ]
+
+
+async def test_profile_patch_trims_the_name_and_a_null_avatar_removes_it(
+    client: AsyncClient,
+) -> None:
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
+    avatar = await client.patch(
+        "/me", json={"display_name": "  Linh  ", "avatar_url": "https://example.com/a.png"}
+    )
+
+    removed = await client.patch("/me", json={"avatar_url": None})
+
+    assert (avatar.json()["display_name"], avatar.json()["avatar_url"]) == (
+        "Linh",
+        "https://example.com/a.png",
+    )
+    assert (removed.json()["display_name"], removed.json()["avatar_url"]) == ("Linh", None)
+
+
+async def test_profile_patch_that_changes_nothing_keeps_the_time_of_the_last_change(
+    client: AsyncClient,
+) -> None:
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
+    before = (await client.get("/me")).json()
+
+    empty = await client.patch("/me", json={})
+    same = await client.patch("/me", json={"display_name": REGISTER["display_name"]})
+
+    assert empty.json()["updated_at"] == same.json()["updated_at"] == before["updated_at"]
+
+
+@pytest.mark.parametrize(
+    ("body", "field"),
+    [
+        ({"display_name": "   "}, "display_name"),
+        ({"display_name": None}, "display_name"),
+        ({"display_name": "x" * 101}, "display_name"),
+        ({"avatar_url": "javascript:alert(1)"}, "avatar_url"),
+        ({"avatar_url": "https://"}, "avatar_url"),
+    ],
+)
+async def test_profile_patch_refuses_a_wrong_value_and_changes_nothing(
+    client: AsyncClient, body: dict[str, object], field: str
+) -> None:
+    await client.post("/auth/register", json=REGISTER)
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
+    before = (await client.get("/me")).json()
+
+    response = await client.patch("/me", json=body)
+
+    assert response.status_code == 422
+    assert [problem["field"] for problem in response.json()["errors"]] == [field]
+    assert (await client.get("/me")).json() == before
