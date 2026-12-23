@@ -13,5 +13,5 @@ type SaveFile = Callable[[bytes], Awaitable[str]]
 # tables can still be read.
 type TextExtractor = Callable[[bytes], str]
 
-# Returns the project when the user, the second argument, may open it; raises `404` otherwise.
-type OpenProject = Callable[[UUID, UUID], Awaitable[object]]
+# Whether the user, the second argument, may open the project, the first one.
+type IsProjectOpen = Callable[[UUID, UUID], Awaitable[bool]]

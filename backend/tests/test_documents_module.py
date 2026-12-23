@@ -74,10 +74,8 @@ class Projects:
     def __init__(self, owner_id: UUID) -> None:
         self.owner_id = owner_id
 
-    async def open_project(self, project_id: UUID, user_id: UUID) -> object:
-        if user_id != self.owner_id:
-            raise AppError(ErrorCode.NOT_FOUND, "The project does not exist.")
-        return project_id
+    async def is_open_to(self, project_id: UUID, user_id: UUID) -> bool:
+        return user_id == self.owner_id
 
 
 async def _saved_file(payload: bytes) -> str:
@@ -191,7 +189,7 @@ async def test_the_owner_of_the_project_opens_its_document() -> None:
     repository = InMemoryDocumentRepository()
     owner_id, project_id = uuid4(), uuid4()
     version = await _documents(repository).upload(project_id, _upload())
-    access = DocumentAccess(repository, Projects(owner_id).open_project)
+    access = DocumentAccess(repository, Projects(owner_id).is_open_to)
 
     document = await access.open_document(version.document_id, owner_id)
 
@@ -204,8 +202,19 @@ async def test_a_deleted_document_is_not_found_even_for_the_owner() -> None:
     documents = _documents(repository)
     version = await documents.upload(uuid4(), _upload())
     await documents.delete(repository.documents[version.document_id])
-    access = DocumentAccess(repository, Projects(owner_id).open_project)
+    access = DocumentAccess(repository, Projects(owner_id).is_open_to)
 
     assert await _code_of(access.open_document(version.document_id, owner_id)) == (
         ErrorCode.NOT_FOUND
     )
+
+
+async def test_a_document_of_a_project_the_user_may_not_open_is_an_unknown_document() -> None:
+    repository = InMemoryDocumentRepository()
+    version = await _documents(repository).upload(uuid4(), _upload())
+    access = DocumentAccess(repository, Projects(uuid4()).is_open_to)
+
+    with pytest.raises(AppError) as raised:
+        await access.open_document(version.document_id, uuid4())
+
+    assert raised.value.detail == messages.DOCUMENT_NOT_FOUND

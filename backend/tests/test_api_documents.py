@@ -153,3 +153,23 @@ async def test_uploaded_text_is_capped_at_the_length_of_the_settings(
     uploaded = (await upload(client, project_id, "book.txt", "word " * 9000)).json()
 
     assert len(uploaded["text"]) == get_settings().storage.max_document_chars
+
+
+async def test_a_document_of_another_users_project_is_a_document_that_does_not_exist(
+    app: FastAPI, client: AsyncClient, project_id: str
+) -> None:
+    """The answer names the document, as for an id that was never used, so it does not tell that
+    the project of the document exists."""
+    created = await upload(client, project_id, "survey.txt", "words")
+    stranger = {"email": "stranger@example.com", "password": "secret12", "display_name": "S"}
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url=f"http://testserver{V1_PREFIX}",
+        headers={"Origin": "http://localhost:3000"},
+    ) as other:
+        await other.post("/auth/register", json=stranger)
+        await other.post("/auth/login", json={"email": stranger["email"], "password": "secret12"})
+        response = await other.get(f"/documents/{created.json()['id']}")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "The document does not exist."

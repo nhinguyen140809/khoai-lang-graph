@@ -55,7 +55,7 @@ async def owned_document(
 ) -> UploadedDocument:
     """The live document of the path in a project of the signed-in user; any other id answers
     404."""
-    access = DocumentAccess(SqlDocumentRepository(db), projects_facade(db).open_project)
+    access = DocumentAccess(SqlDocumentRepository(db), projects_facade(db).is_open_to)
     return await access.open_document(document_id, user.id)
 
 
