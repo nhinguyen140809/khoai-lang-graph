@@ -3,6 +3,7 @@ database session of the request, and the project that a route names by its id.""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
@@ -36,27 +37,32 @@ if TYPE_CHECKING:
         UnfinishedRuns,
     )
 
-# What the composition root gives: the runs and the items of a project, each read over the
-# database session of a request, and the rules of the workflow that a project follows.
-RUN_OVERVIEW: AppKey[Callable[[AsyncSession], RunOverview]] = AppKey("project_run_overview")
-UNFINISHED_RUNS: AppKey[Callable[[AsyncSession], UnfinishedRuns]] = AppKey(
-    "project_unfinished_runs"
-)
-ITEM_COUNTS: AppKey[Callable[[AsyncSession], ItemCounts]] = AppKey("project_item_counts")
-PROJECT_RUN_DEFAULTS_RULES: AppKey[RunDefaultsRules] = AppKey("project_run_defaults_rules")
-PROJECT_AGENT_ROLES: AppKey[AgentRoles] = AppKey("project_agent_roles")
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProjectPorts:
+    """The ports of the projects that the composition root fills: the runs and the items of a
+    project, each built over the database session of a request, and the rules of the workflow
+    that a project follows."""
+
+    run_overview: Callable[[AsyncSession], RunOverview]
+    unfinished_runs: Callable[[AsyncSession], UnfinishedRuns]
+    item_counts: Callable[[AsyncSession], ItemCounts]
+    run_defaults_rules: RunDefaultsRules
+    agent_roles: AgentRoles
+
+
+PROJECT_PORTS: AppKey[ProjectPorts] = AppKey("project_ports")
 
 
 def user_projects(request: Request, db: deps.DbSession) -> Projects:
     """Creating, changing and deleting the projects of the users."""
-    app = request.app
+    ports = state_of(request.app, PROJECT_PORTS)
     return Projects(
         SqlProjectRepository(db),
-        runs=state_of(app, UNFINISHED_RUNS)(db),
+        runs=ports.unfinished_runs(db),
         default_output_language=accounts_facade(db).default_output_language,
         change_rules=ProjectChangeRules(
-            run_defaults_rules=state_of(app, PROJECT_RUN_DEFAULTS_RULES),
-            agent_roles=state_of(app, PROJECT_AGENT_ROLES),
+            run_defaults_rules=ports.run_defaults_rules, agent_roles=ports.agent_roles
         ),
         clock=utcnow,
         new_id=new_id,
@@ -65,11 +71,9 @@ def user_projects(request: Request, db: deps.DbSession) -> Projects:
 
 def project_summaries(request: Request, db: deps.DbSession) -> ProjectSummaries:
     """The projects of the users, each with what its runs and items show."""
-    app = request.app
+    ports = state_of(request.app, PROJECT_PORTS)
     return ProjectSummaries(
-        SqlProjectRepository(db),
-        runs=state_of(app, RUN_OVERVIEW)(db),
-        items=state_of(app, ITEM_COUNTS)(db),
+        SqlProjectRepository(db), runs=ports.run_overview(db), items=ports.item_counts(db)
     )
 
 

@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from khoailanggraph.modules.projects import ProjectStatus, RunStatusName
+from khoailanggraph.modules.projects import ProjectStatus
 from khoailanggraph.modules.projects.application.first_run import FirstRunNaming, InitialMessages
 from khoailanggraph.modules.projects.application.ports import UnfinishedRunCounts
 from khoailanggraph.modules.projects.application.project_access import ProjectAccess
@@ -31,6 +31,7 @@ from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_N
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Collection, Sequence
@@ -39,22 +40,28 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
-SUCCEEDED = RunStatusName("succeeded")
+EARLIER = datetime(2026, 11, 1, tzinfo=UTC)
+SUCCEEDED = RunStatus("succeeded")
 NOT_A_MODEL = "not a model"
 
 
-def _project(owner_id: UUID, *, deleted_at: datetime | None = None) -> Project:
+def _project(
+    owner_id: UUID,
+    *,
+    status: ProjectStatus = ProjectStatus.ACTIVE,
+    deleted_at: datetime | None = None,
+) -> Project:
     return Project(
         id=uuid4(),
         owner_id=owner_id,
         name="Mentoring",
         description=None,
-        status=ProjectStatus.ACTIVE,
+        status=status,
         output_language=Language.EN,
         initial_message_id=None,
         last_activity_at=NOW,
-        created_at=NOW,
-        updated_at=NOW,
+        created_at=EARLIER,
+        updated_at=EARLIER,
         deleted_at=deleted_at,
     )
 
@@ -86,10 +93,10 @@ class FakeRunActivity:
         self._unfinished = unfinished
         self.reads: list[Collection[UUID]] = []
 
-    def rollup_status_order(self) -> tuple[RunStatusName, ...]:
+    def rollup_status_order(self) -> tuple[RunStatus, ...]:
         return (SUCCEEDED,)
 
-    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatusName]:
+    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
         self.reads.append(project_ids)
         return dict.fromkeys(project_ids, SUCCEEDED)
 
@@ -196,6 +203,100 @@ async def test_a_model_override_that_may_not_serve_its_role_is_a_problem_at_its_
     with pytest.raises(AppError) as raised:
         await _projects(InMemoryProjectRepository(project)).update(project, changes)
     assert raised.value.errors == [{"field": "model_overrides.planner", "message": NOT_A_MODEL}]
+
+
+async def test_an_archived_project_takes_a_new_name_and_stays_archived() -> None:
+    project = _project(uuid4(), status=ProjectStatus.ARCHIVED)
+
+    await _projects(InMemoryProjectRepository(project)).update(
+        project, ProjectChanges(given=frozenset({ProjectField.NAME}), name="Coaching")
+    )
+
+    assert (project.status, project.name, project.updated_at) == (
+        ProjectStatus.ARCHIVED,
+        "Coaching",
+        NOW,
+    )
+
+
+async def test_the_values_a_project_has_keep_the_time_of_its_last_change() -> None:
+    project = _project(uuid4())
+
+    await _projects(InMemoryProjectRepository(project)).update(
+        project,
+        ProjectChanges(
+            given=frozenset(
+                {ProjectField.NAME, ProjectField.DESCRIPTION, ProjectField.RUN_DEFAULTS}
+            ),
+            name=" Mentoring ",
+            description=project.description,
+            run_defaults=project.run_defaults,
+        ),
+    )
+
+    assert project.updated_at == EARLIER
+
+
+async def test_a_restore_and_a_new_name_in_one_request_change_both() -> None:
+    project = _project(uuid4(), status=ProjectStatus.ARCHIVED)
+
+    await _projects(InMemoryProjectRepository(project)).update(
+        project,
+        ProjectChanges(
+            given=frozenset({ProjectField.STATUS, ProjectField.NAME}),
+            status=ProjectStatus.ACTIVE,
+            name="Coaching",
+        ),
+    )
+
+    assert (project.status, project.name, project.updated_at) == (
+        ProjectStatus.ACTIVE,
+        "Coaching",
+        NOW,
+    )
+
+
+async def test_a_new_name_and_an_archive_in_one_request_change_both() -> None:
+    project = _project(uuid4())
+
+    await _projects(InMemoryProjectRepository(project)).update(
+        project,
+        ProjectChanges(
+            given=frozenset({ProjectField.NAME, ProjectField.STATUS}),
+            status=ProjectStatus.ARCHIVED,
+            name="Coaching",
+        ),
+    )
+
+    assert (project.status, project.name) == (ProjectStatus.ARCHIVED, "Coaching")
+
+
+async def test_a_status_that_the_project_has_already_changes_nothing() -> None:
+    project = _project(uuid4())
+
+    await _projects(InMemoryProjectRepository(project)).update(
+        project,
+        ProjectChanges(given=frozenset({ProjectField.STATUS}), status=ProjectStatus.ACTIVE),
+    )
+
+    assert project.updated_at == EARLIER
+
+
+@pytest.mark.parametrize("operation", ["update", "delete"])
+async def test_a_deleted_project_takes_no_change(operation: str) -> None:
+    project = _project(uuid4(), deleted_at=EARLIER)
+    projects = _projects(InMemoryProjectRepository(project))
+
+    changing = (
+        projects.update(
+            project, ProjectChanges(given=frozenset({ProjectField.NAME}), name="Coaching")
+        )
+        if operation == "update"
+        else projects.delete(project)
+    )
+
+    assert await _code_of(changing) == ErrorCode.NOT_FOUND
+    assert (project.name, project.deleted_at) == ("Mentoring", EARLIER)
 
 
 async def test_a_project_with_an_unfinished_run_is_not_deleted() -> None:

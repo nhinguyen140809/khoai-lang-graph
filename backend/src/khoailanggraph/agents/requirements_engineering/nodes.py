@@ -140,7 +140,7 @@ from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.domain.statuses import ChangeReason, DirectiveSource
 from khoailanggraph.llm import ModelClient
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -1035,7 +1035,9 @@ def _set_interview_status(step: StepContext, persona_id: str, status: str) -> No
     """Where the interview of a persona stands, written on the persona when it changes."""
     if step.entries.read_item(persona_id)["content"].get("interview_status") == status:
         return
-    step.changes.update_item_content(persona_id, {"interview_status": status}, reason="generated")
+    step.changes.update_item_content(
+        persona_id, {"interview_status": status}, reason=ChangeReason.GENERATED
+    )
 
 
 def _transcript_of(
@@ -1448,7 +1450,7 @@ def _record_what_the_last_answer_gave(
             step.changes.update_item_content(
                 answer_id,
                 {"covers": list(turn.covered_by_last_answer)},
-                reason="generated",
+                reason=ChangeReason.GENERATED,
                 expected_version=int(current["version"]),
             )
             return  # noqa: TRY300 - older than the rule
@@ -1901,7 +1903,7 @@ def _close_resolved(
             step.changes.update_item_content(
                 str(entry["item_id"]),
                 {"status": "resolved", "resolution": str(resolution.resolution)},
-                reason="generated",
+                reason=ChangeReason.GENERATED,
                 expected_version=int(entry["version"]),
             )
         except StaleItemError:

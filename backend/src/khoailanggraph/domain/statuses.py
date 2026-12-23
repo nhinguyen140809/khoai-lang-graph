@@ -8,19 +8,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-
-class UserRole(StrEnum):
-    """What an account may do."""
-
-    USER = "user"
-    ADMIN = "admin"
-
-
-class UserStatus(StrEnum):
-    """Whether an account may sign in."""
-
-    ACTIVE = "active"
-    DISABLED = "disabled"
+from khoailanggraph.shared.types.run_status import RunStatus
 
 
 class ThreadStatus(StrEnum):
@@ -28,17 +16,6 @@ class ThreadStatus(StrEnum):
 
     ACTIVE = "active"
     ARCHIVED = "archived"
-
-
-class RunStatus(StrEnum):
-    """Where a run of a workflow stands."""
-
-    QUEUED = "queued"
-    RUNNING = "running"
-    INTERRUPTED = "interrupted"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
 
 
 # A run that has not ended: a thread has at most one such run of each workflow.
@@ -62,6 +39,17 @@ class InterruptStatus(StrEnum):
     PENDING = "pending"
     RESOLVED = "resolved"
     CANCELLED = "cancelled"
+
+
+class ChangeReason(StrEnum):
+    """Why a new version of an artifact or an item was written."""
+
+    GENERATED = "generated"
+    USER_EDIT = "user_edit"
+    REWORK = "rework"
+    REVIEWED = "reviewed"
+    RESTORED = "restored"
+    DELETED = "deleted"
 
 
 class ReviewStatus(StrEnum):

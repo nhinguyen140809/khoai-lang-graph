@@ -9,7 +9,7 @@ from uuid import UUID
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import InterruptStatus, RunStatus
+from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.job_kinds import RUN_JOB
 from khoailanggraph.features.runs.locking import lock_run
@@ -17,6 +17,7 @@ from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow, 
 from khoailanggraph.features.runs.recovery import fail_stopped_run
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import enqueue
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from sqlalchemy import Engine

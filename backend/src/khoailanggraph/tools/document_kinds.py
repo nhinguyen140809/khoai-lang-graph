@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.types.language import Language
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -23,20 +25,13 @@ class SourceGroup(StrEnum):
     COMMUNITIES = "communities"
 
 
-class Language(StrEnum):
-    """The languages that a query is told apart in."""
-
-    ENGLISH = "en"
-    VIETNAMESE = "vi"
-
-
 # Letters of Vietnamese that no other common language in Latin letters has.
 _VIETNAMESE_LETTER = re.compile("[ăđơưạ-ỹ]", re.IGNORECASE)
 
 
 def language_of(query: str) -> Language:
     """The language of a query; Vietnamese without its marks counts as English."""
-    return Language.VIETNAMESE if _VIETNAMESE_LETTER.search(query) else Language.ENGLISH
+    return Language.VI if _VIETNAMESE_LETTER.search(query) else Language.EN
 
 
 @dataclass(frozen=True)
@@ -61,7 +56,7 @@ class DocumentKind:
     news: bool = False
 
 
-_EN, _VI = Language.ENGLISH, Language.VIETNAMESE
+_EN, _VI = Language.EN, Language.VI
 _PAPERS_LEAD = (SourceGroup.PAPERS, SourceGroup.SITES, SourceGroup.WEB)
 _WEB_LEADS = (SourceGroup.SITES, SourceGroup.WEB, SourceGroup.PAPERS)
 _WEB_ONLY = (SourceGroup.SITES, SourceGroup.WEB)

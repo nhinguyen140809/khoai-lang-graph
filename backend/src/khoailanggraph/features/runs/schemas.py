@@ -6,12 +6,17 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.domain.statuses import (
+    DirectiveSource,
+    InterruptStatus,
+    MessageAuthor,
+    MessageDelivery,
+    StepStatus,
+)
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.platform.serialization import IsoDatetime
-
-InterruptStatus = Literal["pending", "resolved", "cancelled"]
-RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]
+from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_status import RunStatus
 
 
 class Usage(BaseModel):  # noqa: D101 - older than the rule
@@ -26,7 +31,7 @@ class Usage(BaseModel):  # noqa: D101 - older than the rule
 class RunConfig(BaseModel):  # noqa: D101 - older than the rule
     models: dict[str, str]
     review_checkpoints: list[str]
-    output_language: Literal["en", "vi"]
+    output_language: Language
     max_steps: int
     max_cost_usd: float | None
     parameters: dict[str, Any]
@@ -62,7 +67,7 @@ class RunStep(BaseModel):  # noqa: D101 - older than the rule
     node: str
     agent_role: str | None
     stage: str
-    status: Literal["running", "succeeded", "failed", "skipped"]
+    status: StepStatus
     iteration: int
     subject_item_id: str | None
     model_id: str | None
@@ -108,12 +113,12 @@ class Message(BaseModel):  # noqa: D101 - older than the rule
     thread_id: str
     sequence: int
     run_id: str | None
-    author: Literal["user", "agent", "system"]
+    author: MessageAuthor
     agent_role: str | None
     content: str
     artifact_refs: list[ArtifactRef]
     item_refs: list[ItemRef]
-    delivery: Literal["started_run", "pending", "delivered", "undelivered"] | None
+    delivery: MessageDelivery | None
     delivered_in_step_id: str | None
     # What an answer of the assistant asks the client to run once; empty on every other message.
     commands: list[UiCommand] = []

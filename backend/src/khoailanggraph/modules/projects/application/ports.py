@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NewType, Protocol
+from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
 from khoailanggraph.shared.types.language import Language
@@ -16,11 +16,10 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.run_defaults import RunDefaults
+    from khoailanggraph.shared.types.run_status import RunStatus
 
 # The language that the documents of a new project of a user are written in.
 type DefaultOutputLanguage = Callable[[UUID], Awaitable[Language]]
-# The status of a run, as the runs name it.
-RunStatusName = NewType("RunStatusName", str)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -36,13 +35,11 @@ class RunOverview(Protocol):
     """The runs of some projects, as a list of projects shows them; each read takes the projects
     together, so a list of projects costs one query per read."""
 
-    def rollup_status_order(self) -> Sequence[RunStatusName]:
+    def rollup_status_order(self) -> Sequence[RunStatus]:
         """The statuses a project may roll up to, from the one that needs the user most."""
         ...
 
-    async def rollup_run_statuses(
-        self, project_ids: Collection[UUID]
-    ) -> Mapping[UUID, RunStatusName]:
+    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> Mapping[UUID, RunStatus]:
         """The status that the latest run of each conversation of each project rolls up to: the
         one that needs the user most; a project before its first run is missing."""
         ...

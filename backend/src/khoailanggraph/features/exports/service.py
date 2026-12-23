@@ -143,17 +143,19 @@ async def create_export(
     """Generate the file of a template in a format from the documents of the project, and keep
     the exact versions it holds."""
     template = check_request(body)
+    # A format that the check let through is one that the renderers support.
+    export_format = renderers.ExportFormat(body.format)
     data = await _gather(session, project, template)
     if not data.documents:
         raise invalid_state(messages.NO_DOCUMENT_FOR_TEMPLATE)
-    content = renderers.render(body.template, body.format, data)
+    content = renderers.render(body.template, export_format, data)
     storage_key = await store.save(content)
     row = ExportRow(
         id=new_id(),
         project_id=project.id,
         requested_by=user_id,
         template=body.template,
-        format=body.format,
+        format=export_format,
         status=ExportStatus.READY,
         included_artifacts_json=json_bytes(
             [
@@ -166,7 +168,7 @@ async def create_export(
                 for document in data.documents
             ]
         ),
-        file_name=f"{body.template}.{renderers.EXTENSIONS[body.format]}",
+        file_name=f"{body.template}.{renderers.EXTENSIONS[export_format]}",
         size_bytes=len(content),
         storage_key=storage_key,
     )

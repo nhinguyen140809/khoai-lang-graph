@@ -11,12 +11,20 @@ from __future__ import annotations
 
 import uuid  # noqa: TC003 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from dataclasses import dataclass
-from typing import Any, Literal
+from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
-Actor = Literal["agent", "user"]
+from khoailanggraph.platform.db import StrEnumType
+
+
+class Actor(StrEnum):
+    """Who made a change: an agent of a run or the user."""
+
+    AGENT = "agent"
+    USER = "user"
 
 
 @dataclass(frozen=True)
@@ -31,7 +39,7 @@ class Origin:
 
     @classmethod
     def of_user(cls, user_id: uuid.UUID) -> Origin:  # noqa: D102 - older than the rule
-        return cls(actor="user", user_id=user_id)
+        return cls(actor=Actor.USER, user_id=user_id)
 
     @classmethod
     def of_agent(  # noqa: D102 - older than the rule
@@ -40,11 +48,13 @@ class Origin:
         run_id: uuid.UUID | None = None,
         step_id: uuid.UUID | None = None,
     ) -> Origin:
-        return cls(actor="agent", agent_role=agent_role, run_id=run_id, step_id=step_id)
+        return cls(actor=Actor.AGENT, agent_role=agent_role, run_id=run_id, step_id=step_id)
 
 
 class CreatedOriginMixin:  # noqa: D101 - older than the rule
-    created_actor: Mapped[str] = mapped_column(String, default="agent", nullable=False)
+    created_actor: Mapped[Actor] = mapped_column(
+        StrEnumType(Actor), default=Actor.AGENT, nullable=False
+    )
     created_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     created_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -52,7 +62,9 @@ class CreatedOriginMixin:  # noqa: D101 - older than the rule
 
 
 class UpdatedOriginMixin:  # noqa: D101 - older than the rule
-    updated_actor: Mapped[str] = mapped_column(String, default="agent", nullable=False)
+    updated_actor: Mapped[Actor] = mapped_column(
+        StrEnumType(Actor), default=Actor.AGENT, nullable=False
+    )
     updated_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     updated_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -60,7 +72,9 @@ class UpdatedOriginMixin:  # noqa: D101 - older than the rule
 
 
 class ChangedOriginMixin:  # noqa: D101 - older than the rule
-    changed_actor: Mapped[str] = mapped_column(String, default="agent", nullable=False)
+    changed_actor: Mapped[Actor] = mapped_column(
+        StrEnumType(Actor), default=Actor.AGENT, nullable=False
+    )
     changed_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     changed_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)

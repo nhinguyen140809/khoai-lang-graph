@@ -9,6 +9,7 @@ from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.domain.statuses import ExportStatus
+from khoailanggraph.features.exports.renderers import ExportFormat
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -23,7 +24,7 @@ class ExportRow(Base):  # noqa: D101 - older than the rule
     )
     requested_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     template: Mapped[str] = mapped_column(String, nullable=False)
-    format: Mapped[str] = mapped_column(String, nullable=False)
+    format: Mapped[ExportFormat] = mapped_column(StrEnumType(ExportFormat), nullable=False)
     status: Mapped[ExportStatus] = mapped_column(
         StrEnumType(ExportStatus), default=ExportStatus.PENDING, nullable=False
     )

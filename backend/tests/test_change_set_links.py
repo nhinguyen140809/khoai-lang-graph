@@ -10,7 +10,7 @@ from khoailanggraph.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import IntegrityError, RuleName
 from khoailanggraph.domain.links import SUPERSEDES
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from support.change_sets import (
     ANALYSIS,
     ASSUMPTION,
@@ -33,6 +33,9 @@ from support.quote_cases import CASES
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
     from support.quote_cases import QuoteCase
+
+# The change reason that these changes are written with.
+REWORK = ChangeReason.REWORK
 
 
 @pytest.fixture
@@ -239,7 +242,7 @@ def test_a_story_does_not_take_the_place_of_an_epic_with_stories(
 
 def test_other_words_make_a_new_item_at_the_same_place(changes: ChangeSet) -> None:
     rewritten = changes.rewrite_item(
-        "RAW-001", raw_content("Better"), reason="rework", expected_version=1
+        "RAW-001", raw_content("Better"), reason=REWORK, expected_version=1
     )
 
     link = LinkEntry(SUPERSEDES, rewritten.id, "RAW-001")
@@ -256,14 +259,14 @@ def test_other_words_make_a_new_item_at_the_same_place(changes: ChangeSet) -> No
 
 def test_a_status_alone_stays_on_the_item(changes: ChangeSet) -> None:
     same = changes.rewrite_item(
-        "ASM-001", assumption_content("Payment", "confirmed"), reason="rework"
+        "ASM-001", assumption_content("Payment", "confirmed"), reason=REWORK
     )
 
     assert (same.id, same.version) == ("ASM-001", 2)
 
 
 def test_the_same_words_again_are_no_change(changes: ChangeSet) -> None:
-    changes.rewrite_item("RAW-001", raw_content("RAW-001"), reason="rework")
+    changes.rewrite_item("RAW-001", raw_content("RAW-001"), reason=REWORK)
 
     assert changes.changes == ()
 
@@ -272,13 +275,13 @@ def test_a_superseded_item_is_not_written_again(changes: ChangeSet) -> None:
     changes.supersede_item("RAW-001")
 
     with pytest.raises(IntegrityError) as refused:
-        changes.rewrite_item("RAW-001", raw_content("Better"), reason="rework")
+        changes.rewrite_item("RAW-001", raw_content("Better"), reason=REWORK)
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.CURRENT_ITEM}
 
 
 def test_an_epic_that_is_written_again_keeps_its_stories(changes: ChangeSet) -> None:
-    epic = changes.rewrite_item("EP-001", backlog_content("Booking", "epic"), reason="rework")
+    epic = changes.rewrite_item("EP-001", backlog_content("Booking", "epic"), reason=REWORK)
 
     assert places(changes, BACKLOG, epic.id) == ["US-002"]
 
@@ -288,11 +291,11 @@ def test_a_story_is_written_again_after_its_epic_at_the_version_that_was_read(
 ) -> None:
     """The story moved into the new epic, which gave it a version that nobody else made."""
     epic = changes.rewrite_item(
-        "EP-001", backlog_content("Booking", "epic"), reason="rework", expected_version=1
+        "EP-001", backlog_content("Booking", "epic"), reason=REWORK, expected_version=1
     )
 
     story = changes.rewrite_item(
-        "US-002", backlog_content("Book a mentor"), reason="rework", expected_version=1
+        "US-002", backlog_content("Book a mentor"), reason=REWORK, expected_version=1
     )
 
     assert places(changes, BACKLOG, epic.id) == ["US-002", story.key]
@@ -302,7 +305,7 @@ def test_a_refused_rewrite_leaves_nothing_behind(changes: ChangeSet) -> None:
     """An epic that becomes a story cannot keep its stories: neither the new item nor the link
     stays."""
     with pytest.raises(IntegrityError):
-        changes.rewrite_item("EP-001", backlog_content("Booking"), reason="rework")
+        changes.rewrite_item("EP-001", backlog_content("Booking"), reason=REWORK)
 
     assert changes.changes == ()
     assert _status(changes, "EP-001") == ReviewStatus.DRAFT

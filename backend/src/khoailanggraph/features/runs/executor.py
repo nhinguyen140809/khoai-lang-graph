@@ -42,7 +42,6 @@ from khoailanggraph.domain.statuses import (
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
-    RunStatus,
     StepStatus,
 )
 from khoailanggraph.features import threads
@@ -79,9 +78,10 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
-from khoailanggraph.platform.origin import Origin
+from khoailanggraph.platform.origin import Actor, Origin
 from khoailanggraph.settings import RunExecution
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -491,7 +491,7 @@ class RunWalker:
             self.session,
             self.project.id,
             original,
-            Origin(actor="user", user_id=self.run.started_by, run_id=self.run.id),
+            Origin(actor=Actor.USER, user_id=self.run.started_by, run_id=self.run.id),
         )
         return state
 

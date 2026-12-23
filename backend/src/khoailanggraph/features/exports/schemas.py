@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.domain.statuses import ExportStatus
+from khoailanggraph.features.exports.renderers import ExportFormat
 from khoailanggraph.platform.serialization import IsoDatetime
-
-ExportStatus = Literal["pending", "ready", "failed"]
-ExportFormat = Literal["markdown", "pdf", "docx", "csv", "json"]
 
 
 class ArtifactRef(BaseModel):

@@ -14,6 +14,7 @@ from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import ItemRef
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.links import SUPERSEDES
+from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -26,7 +27,6 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 # The reason of the new version of an item in a round of rework.
-REWORK = "rework"
 
 
 class DraftWriter:
@@ -95,7 +95,7 @@ class DraftWriter:
             item = self._changes.rewrite_item(
                 existing["item_id"],
                 content,
-                reason=REWORK,
+                reason=ChangeReason.REWORK,
                 expected_version=existing["version"],
             )
         except StaleItemError as exc:
@@ -147,4 +147,4 @@ def _comparable(title: object) -> str:
     return " ".join(str(title or "").split()).casefold()
 
 
-__all__ = ["REWORK", "DraftWriter"]
+__all__ = ["DraftWriter"]

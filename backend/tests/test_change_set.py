@@ -11,7 +11,7 @@ from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, ItemChange
 from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkEntry
 from khoailanggraph.domain.errors import IntegrityError, RuleName, StaleItemError
 from khoailanggraph.domain.links import SUPERSEDES
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from support.change_sets import (
     ANALYSIS,
     ASSUMPTION,
@@ -36,6 +36,9 @@ from support.change_sets import (
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
+
+# The change reason that these changes are written with.
+REWORK = ChangeReason.REWORK
 
 
 @pytest.fixture
@@ -263,20 +266,25 @@ def test_a_refused_item_is_left_out_and_the_others_stay(changes: ChangeSet) -> N
 
 def test_what_happened_to_an_item_changes_on_the_item(changes: ChangeSet) -> None:
     changed = changes.change_item(
-        "ASM-001", {"validation_status": "confirmed"}, reason="rework", expected_version=1
+        "ASM-001",
+        {"validation_status": "confirmed"},
+        reason=REWORK,
+        expected_version=1,
     )
 
     assert (changed.key, changed.version) == ("ASM-001", 2)
     assert changed.content == assumption_content("Payment", "confirmed")
     assert changes.changes == (
-        ItemChanged("ASM-001", {"validation_status": "confirmed"}, "rework", 1),
+        ItemChanged("ASM-001", {"validation_status": "confirmed"}, REWORK, 1),
     )
 
 
 def test_an_item_keeps_its_words(changes: ChangeSet) -> None:
     with pytest.raises(IntegrityError) as refused:
         changes.change_item(
-            "ASM-001", {"title": "Other", "validation_status": "confirmed"}, reason="rework"
+            "ASM-001",
+            {"title": "Other", "validation_status": "confirmed"},
+            reason=REWORK,
         )
 
     assert _rules_of(refused) == {RuleName.KEEPS_WORDS}
@@ -285,13 +293,13 @@ def test_an_item_keeps_its_words(changes: ChangeSet) -> None:
 
 def test_a_status_that_does_not_exist_is_refused(changes: ChangeSet) -> None:
     with pytest.raises(IntegrityError) as refused:
-        changes.change_item("ASM-001", {"validation_status": "maybe"}, reason="rework")
+        changes.change_item("ASM-001", {"validation_status": "maybe"}, reason=REWORK)
 
     assert _rules_of(refused) == {RuleName.CONTENT}
 
 
 def test_the_words_an_item_already_holds_are_no_change(changes: ChangeSet) -> None:
-    changes.change_item("RAW-001", raw_content("RAW-001"), reason="rework")
+    changes.change_item("RAW-001", raw_content("RAW-001"), reason=REWORK)
 
     assert changes.changes == ()
 
@@ -300,7 +308,7 @@ def test_a_superseded_item_does_not_change(changes: ChangeSet) -> None:
     changes.supersede_item("ASM-001")
 
     with pytest.raises(IntegrityError) as refused:
-        changes.change_item("ASM-001", {"validation_status": "confirmed"}, reason="rework")
+        changes.change_item("ASM-001", {"validation_status": "confirmed"}, reason=REWORK)
 
     assert _rules_of(refused) == {RuleName.CURRENT_ITEM}
 
@@ -313,14 +321,17 @@ def test_every_change_of_an_older_version_is_refused(saved: SavedProject) -> Non
 
     with pytest.raises(StaleItemError):
         changes.change_item(
-            "ASM-001", {"validation_status": "unverified"}, reason="rework", expected_version=1
+            "ASM-001",
+            {"validation_status": "unverified"},
+            reason=REWORK,
+            expected_version=1,
         )
     with pytest.raises(StaleItemError):
         changes.rewrite_item(
-            "ASM-001", assumption_content("Other"), reason="rework", expected_version=1
+            "ASM-001", assumption_content("Other"), reason=REWORK, expected_version=1
         )
     with pytest.raises(StaleItemError):
-        changes.move_item("ASM-001", None, 1, reason="rework", expected_version=1)
+        changes.move_item("ASM-001", None, 1, reason=REWORK, expected_version=1)
     with pytest.raises(StaleItemError):
         changes.supersede_item("ASM-001", expected_version=1)
 
@@ -328,10 +339,10 @@ def test_every_change_of_an_older_version_is_refused(saved: SavedProject) -> Non
 
 
 def test_an_own_change_does_not_make_the_version_that_was_read_older(changes: ChangeSet) -> None:
-    changes.change_item("ASM-001", {"validation_status": "confirmed"}, reason="rework")
+    changes.change_item("ASM-001", {"validation_status": "confirmed"}, reason=REWORK)
 
     rewritten = changes.rewrite_item(
-        "ASM-001", assumption_content("Other"), reason="rework", expected_version=1
+        "ASM-001", assumption_content("Other"), reason=REWORK, expected_version=1
     )
 
     assert rewritten.key != "ASM-001"
@@ -339,7 +350,7 @@ def test_an_own_change_does_not_make_the_version_that_was_read_older(changes: Ch
 
 def test_an_item_that_does_not_exist_is_an_error(changes: ChangeSet) -> None:
     with pytest.raises(KeyError):
-        changes.change_item("nowhere", {}, reason="rework")
+        changes.change_item("nowhere", {}, reason=REWORK)
 
 
 def test_cleared_changes_leave_what_is_saved(saved: SavedProject, changes: ChangeSet) -> None:
@@ -363,7 +374,7 @@ def test_a_section_written_again_keeps_its_key_and_the_items_inside_it(
     section = changes.add_item(ANALYSIS, SECTION, section_content("Booking"))
     inside = changes.add_item(ANALYSIS, RAW, raw_content("third"), section.id)
 
-    rewritten = changes.rewrite_item(section.id, content, reason="rework")
+    rewritten = changes.rewrite_item(section.id, content, reason=REWORK)
 
     assert (rewritten.id, rewritten.key) == (section.id, section.key)
     assert rewritten.content == content

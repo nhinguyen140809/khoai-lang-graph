@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, RunStatus, StepStatus
+from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, StepStatus
 from khoailanggraph.features.assistant import service
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
@@ -29,6 +29,7 @@ from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from uuid import UUID

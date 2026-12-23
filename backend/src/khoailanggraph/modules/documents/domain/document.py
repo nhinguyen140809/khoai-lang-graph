@@ -8,6 +8,9 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.documents.domain import messages
+from khoailanggraph.shared.types.errors import invalid_state, not_found
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
@@ -76,13 +79,21 @@ class UploadedDocument:
         return document_format == self.format
 
     def after_new_version(self, title: str | None, now: datetime) -> UploadedDocument:
-        """The document after a new version is uploaded, under a new title when one is given."""
+        """The document after a new version is uploaded, under a new title when one is given. A
+        deleted document takes no version and reads like a missing one."""
+        self._check_live()
         new_title = given_title(title)
         return replace(self, title=self.title if new_title is None else new_title, updated_at=now)
 
     def deleted(self, now: datetime) -> UploadedDocument:
-        """The document left out of the lists; its versions stay stored."""
+        """The document left out of the lists; its versions stay stored. A deleted document
+        reads like a missing one, so it cannot be deleted again."""
+        self._check_live()
         return replace(self, deleted_at=now)
+
+    def _check_live(self) -> None:
+        if not self.is_live():
+            raise not_found(messages.DOCUMENT_NOT_FOUND)
 
 
 class TextStatus(StrEnum):
@@ -117,15 +128,25 @@ class DocumentVersion:
     content: VersionContent
     created_at: datetime
 
+    def is_text_pending(self) -> bool:
+        """Whether the text of the version is still to be read."""
+        return self.content.text_status is TextStatus.PENDING
+
     def with_text(self, text: str) -> DocumentVersion:
-        """The version once its text has been read."""
+        """The version once its text has been read; only a pending text is read."""
+        self._check_text_pending()
         content = replace(self.content, text=text, text_status=TextStatus.READY)
         return replace(self, content=content)
 
     def without_text(self) -> DocumentVersion:
-        """The version whose text could not be read."""
+        """The version whose text could not be read; only a pending text fails."""
+        self._check_text_pending()
         content = replace(self.content, text="", text_status=TextStatus.FAILED)
         return replace(self, content=content)
+
+    def _check_text_pending(self) -> None:
+        if not self.is_text_pending():
+            raise invalid_state(messages.TEXT_READ_ALREADY)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

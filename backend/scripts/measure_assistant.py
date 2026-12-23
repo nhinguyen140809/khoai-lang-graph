@@ -33,7 +33,7 @@ from structlog.testing import capture_logs
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import MessageAuthor, RunStatus
+from khoailanggraph.domain.statuses import MessageAuthor
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.assistant.service import Asked, decide
 from khoailanggraph.features.runs.models import RunRow
@@ -46,6 +46,7 @@ from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.settings import get_settings
 from khoailanggraph.settings.database import DatabaseSettings
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping, Sequence

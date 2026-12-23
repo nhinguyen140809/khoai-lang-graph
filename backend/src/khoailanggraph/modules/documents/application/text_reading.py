@@ -84,7 +84,7 @@ class TextReading:
 
     async def queue(self, version: DocumentVersion) -> None:
         """Have a worker read the text of a version that was kept without it."""
-        if self._queue is not None and version.content.text_status == TextStatus.PENDING:
+        if self._queue is not None and version.is_text_pending():
             await self._queue.add(version.id)
 
 
@@ -108,7 +108,7 @@ class QueuedTexts:
         read; a version that is gone or read already is left as it is, so that a job done twice
         does no harm."""
         version = self._repository.version_by_id(version_id)
-        if version is None or version.content.text_status != TextStatus.PENDING:
+        if version is None or not version.is_text_pending():
             return
         document = self._repository.by_id(version.document_id)
         if document is None:
@@ -126,5 +126,5 @@ class QueuedTexts:
     def give_up(self, version_id: UUID) -> None:
         """Mark the text of the version as one that could not be read."""
         version = self._repository.version_by_id(version_id)
-        if version is not None and version.content.text_status == TextStatus.PENDING:
+        if version is not None and version.is_text_pending():
             self._repository.save_version(version.without_text())

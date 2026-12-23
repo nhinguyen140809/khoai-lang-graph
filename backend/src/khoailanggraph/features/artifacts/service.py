@@ -30,13 +30,14 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.domain.statuses import ChangeReason
     from khoailanggraph.platform.origin import Origin
 
 
 REVISION_VERSION = 1
 
 
-def item_revision_row(entry: ArtifactItemRow, reason: str, by: Origin) -> ItemRevisionRow:
+def item_revision_row(entry: ArtifactItemRow, reason: ChangeReason, by: Origin) -> ItemRevisionRow:
     """The revision of an item at its current version: what the item was and who changed it."""
     return ItemRevisionRow(
         item_id=entry.id,
@@ -67,7 +68,7 @@ def _changed(by: Origin) -> dict[str, Any]:
 
 
 def write_artifact_revision(
-    session: Session, row: ArtifactRow, reason: str, by: Origin
+    session: Session, row: ArtifactRow, reason: ChangeReason, by: Origin
 ) -> ArtifactRevisionRow:
     """The revision of an artifact at its current version: what it was, the versions of its
     items in outline order, and who changed it."""
@@ -100,7 +101,7 @@ def write_artifact_revision(
     return revision
 
 
-def bump_artifact(session: Session, row: ArtifactRow, reason: str, by: Origin) -> None:
+def bump_artifact(session: Session, row: ArtifactRow, reason: ChangeReason, by: Origin) -> None:
     """The artifact or one of its items changed: a new version of the artifact, with its
     revision."""
     row.version += 1
@@ -443,7 +444,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
     return [
         schemas.ItemRevision(
             version=entry.version,
-            change_reason=str(entry.change_reason),
+            change_reason=entry.change_reason,
             changed_by=_origin_view(origins.read(entry, "changed")),
             created_at=entry.created_at,
             content=read_object(entry.snapshot_json).get("content", {}),
@@ -507,7 +508,7 @@ async def artifact_revisions(
     return [
         schemas.ArtifactRevision(
             version=entry.version,
-            change_reason=str(entry.change_reason),
+            change_reason=entry.change_reason,
             changed_by=_origin_view(origins.read(entry, "changed")),
             created_at=entry.created_at,
             content=read_object(entry.snapshot_json).get("content", {}),
