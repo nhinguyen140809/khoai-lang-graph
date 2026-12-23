@@ -6,7 +6,7 @@ import contextlib
 import json
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import select
+from sqlalchemy import case, func, select, update
 from sqlalchemy.orm import Session
 
 from khoailanggraph.features.documents import messages
@@ -21,6 +21,7 @@ from khoailanggraph.features.documents.schemas import (
     DocumentVersionWithText,
 )
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.html_text import page_text
 from khoailanggraph.shared.text import tidy_lines
@@ -63,7 +64,8 @@ async def save_document(  # noqa: PLR0913 - older than the rule
     """Store one upload and append its version; versions never change.
 
     A new `first_version_id` bumps the latest version of that document; the
-    previously stored bytes and text stay readable under their version.
+    previously stored bytes and text stay readable under their version. Two uploads of one
+    document at the same time get the next two numbers, and the latest version is the higher one.
     """
     suffix = filename.rsplit(".", 1)[-1].casefold() if "." in filename else ""  # noqa: PLR2004 - older than the rule
     if suffix not in ALLOWED_FORMATS:
@@ -72,7 +74,6 @@ async def save_document(  # noqa: PLR0913 - older than the rule
     text = extract_text(payload, suffix, max_chars)
 
     document_id: UUID
-    version_number: int
     if first_version_id is None:
         document = SourceDocumentRow(
             project_id=project_id,
@@ -84,30 +85,51 @@ async def save_document(  # noqa: PLR0913 - older than the rule
         session.add(document)
         await session.flush()
         document_id = document.id
-        version_number = 1
     else:
         found = await session.get(SourceDocumentRow, first_version_id)
         if found is None or found.deleted_at is not None or found.project_id != project_id:
             raise not_found(messages.DOCUMENT_NOT_FOUND)
         document = found
-        version_number = document.latest_version + 1
-        document.latest_version = version_number
         document.updated_at = utcnow()
         if title is not None:
             document.title = title
         document_id = document.id
 
     storage_key = await store.save(payload)
-    row = DocumentVersionRow(
-        document_id=document_id,
-        version=version_number,
-        size_bytes=len(payload),
-        text_extract=text,
-        storage_key=storage_key,
+
+    def version_row(number: int) -> DocumentVersionRow:
+        return DocumentVersionRow(
+            document_id=document_id,
+            version=number,
+            size_bytes=len(payload),
+            text_extract=text,
+            storage_key=storage_key,
+        )
+
+    last_version = select(func.max(DocumentVersionRow.version)).where(
+        DocumentVersionRow.document_id == document_id
     )
-    session.add(row)
+    row = await session.run_sync(
+        lambda sync_session: insert_numbered(
+            sync_session, last_version, version_row, what="document version"
+        )
+    )
+    await _raise_latest_version(session, document_id, row.version)
+    return await document_detail(session, document_id, version_requested=row.version)
+
+
+async def _raise_latest_version(session: AsyncSession, document_id: UUID, version: int) -> None:
+    """Make `version` the latest version of the document, unless a higher one is already there.
+    The database compares the stored value, so an upload that ends later with a lower number
+    never takes the latest version back."""
+    latest = SourceDocumentRow.latest_version
+    await session.execute(
+        update(SourceDocumentRow)
+        .where(SourceDocumentRow.id == document_id)
+        .values(latest_version=case((latest < version, version), else_=latest))
+    )
     await session.flush()
-    return await document_detail(session, document_id, version_requested=version_number)
+    await session.refresh(await session.get_one(SourceDocumentRow, document_id))
 
 
 async def document_detail(
