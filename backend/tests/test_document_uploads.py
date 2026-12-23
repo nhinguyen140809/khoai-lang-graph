@@ -1,21 +1,18 @@
-"""The size limit of an upload comes from what the uploads are created with."""
+"""The size limit of an upload, and the formats that an upload may have."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
 from uuid import uuid4
 
 import pytest
 from pydantic import ByteSize
 
-from khoailanggraph.features.documents.uploads import DocumentUploads
-from khoailanggraph.platform.file_store import FileStore
+from khoailanggraph.modules.documents.application.documents import Documents, Upload
+from khoailanggraph.modules.documents.application.text_reading import TextReading
+from khoailanggraph.modules.documents.domain.document import DocumentFormat
+from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
+from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
-
-if TYPE_CHECKING:
-    from pathlib import Path
-
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 MEGABYTE = 1024 * 1024
 
@@ -33,14 +30,32 @@ class _FakeFile:
         return b"x" * self.read_bytes
 
 
-async def test_a_file_over_the_limit_is_refused_without_reading_all_of_it(tmp_path: Path) -> None:
-    uploads = DocumentUploads(
-        cast("AsyncSession", None), FileStore(tmp_path), max_size=ByteSize(MEGABYTE), max_chars=100
-    )
+async def test_a_file_over_the_limit_is_refused_without_reading_all_of_it() -> None:
     file = _FakeFile(5 * MEGABYTE)
 
     with pytest.raises(AppError) as refused:
-        await uploads.save(uuid4(), file, title=None, first_version_id=None)
+        await UploadReader(ByteSize(MEGABYTE)).read(file)
 
     assert refused.value.code == ErrorCode.TOO_LARGE
     assert file.read_bytes == MEGABYTE + 1
+
+
+def test_every_format_of_a_document_has_an_extractor() -> None:
+    assert set(TEXT_EXTRACTORS) == set(DocumentFormat)
+
+
+async def test_a_file_of_another_format_is_refused_with_the_formats_it_may_have() -> None:
+    documents = Documents(
+        None,  # type: ignore[arg-type]
+        files=None,  # type: ignore[arg-type]
+        texts=TextReading(TEXT_EXTRACTORS, 100),
+        clock=None,  # type: ignore[arg-type]
+        new_id=uuid4,
+    )
+    upload = Upload(filename="survey.pdf", payload=b"%PDF", title=None, document_id=None)
+
+    with pytest.raises(AppError) as refused:
+        await documents.upload(uuid4(), upload)
+
+    assert refused.value.code == ErrorCode.UNSUPPORTED_FORMAT
+    assert refused.value.detail == "'pdf' is not one of ['txt', 'md', 'html', 'json']."

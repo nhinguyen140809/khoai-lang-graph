@@ -8,11 +8,11 @@ migrations import this module to have the tables on Base.metadata.
 
 from khoailanggraph.features.artifacts.models import *  # noqa: F403
 from khoailanggraph.features.assistant.models import *  # noqa: F403
-from khoailanggraph.features.documents.models import *  # noqa: F403
 from khoailanggraph.features.exports.models import *  # noqa: F403
 from khoailanggraph.features.runs.models import *  # noqa: F403
 from khoailanggraph.features.threads.models import *  # noqa: F403
 from khoailanggraph.modules.accounts.infrastructure.tables import *  # noqa: F403
+from khoailanggraph.modules.documents.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.projects.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.platform.idempotency import *  # noqa: F403
 from khoailanggraph.platform.jobs.models import *  # noqa: F403

@@ -104,6 +104,7 @@ INTERFACE = "class DocumentSearch(Protocol):\n    def search(self): ...\n"
     [
         ("class WebSearch(DocumentSearch): ...", set()),
         ("class SitesDecorator:\n    def search(self): ...", set()),
+        ("class ResearchFacade:\n    def search(self): ...", set()),
         ("class Finder:\n    def search(self): ...", {"one.Finder -> DocumentSearch"}),
         ("class Finder(DocumentSearch): ...", {"one.Finder -> DocumentSearch"}),
         ("class Finder:\n    def find(self): ...", set()),

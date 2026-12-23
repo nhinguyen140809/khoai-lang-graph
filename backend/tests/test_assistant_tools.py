@@ -24,9 +24,9 @@ from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRo
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.assistant.tools.guide import task_pages
 from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
-from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.settings import AssistantSettings
@@ -588,8 +588,8 @@ async def test_list_documents_lists_the_files_that_the_user_uploaded(
     session, project, user = seeded
     before = await _tool(session, project, user, "list_documents")
     session.add(
-        SourceDocumentRow(
-            project_id=project.id, title="Survey of mentors", filename="survey.pdf", format="pdf"
+        UploadedDocumentRow(
+            project_id=project.id, title="Survey of mentors", filename="survey.md", format="md"
         )
     )
     await session.commit()
@@ -597,7 +597,7 @@ async def test_list_documents_lists_the_files_that_the_user_uploaded(
     after = await _tool(session, project, user, "list_documents")
 
     assert "no uploaded file" in before
-    assert "- Survey of mentors | survey.pdf | pdf | version 1" in after
+    assert "- Survey of mentors | survey.md | md | version 1" in after
 
 
 async def test_look_up_term_gives_the_meaning_of_the_project_before_that_of_the_app(

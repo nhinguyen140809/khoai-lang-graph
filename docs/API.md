@@ -989,6 +989,12 @@ Rules:
 - Allowed formats (MVP): `txt`, `md`, `html`, `json`; each upload answers
   `422 unsupported_format` otherwise. PDF and DOCX arrive with the
   corresponding parsers.
+- The bytes decide, not the extension alone: a file whose bytes are not of the
+  format that its extension names, a file whose text cannot be read, and a new
+  version of another format than its document answer `422 unsupported_format`.
+- Each version has a `text_status`: `ready` once its text is read, `pending`
+  while a worker still reads it (its text is empty until then), `failed` when
+  the text could not be read.
 - One file per request, at most `storage.max_upload_size` (10 MB); over -> `422 too_large`.
 - A changed document is uploaded again as a new version with the
   `first_version_id` of the document; the server gives it the next version

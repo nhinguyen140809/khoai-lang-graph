@@ -34,7 +34,6 @@ LOOSE_TYPES: dict[str, int] = {
     "features.assistant.recorder": 2,
     "features.assistant.service": 2,
     "features.assistant.tools.registry": 2,
-    "features.documents.service": 1,
     "features.exports.renderers": 8,
     "features.exports.router": 1,
     "features.exports.service": 5,

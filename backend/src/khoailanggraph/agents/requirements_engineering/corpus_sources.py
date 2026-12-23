@@ -5,6 +5,10 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Literal
 
 from khoailanggraph.agents.requirements_engineering.outputs import NewSource
+from khoailanggraph.agents.requirements_engineering.upload_hits import (
+    UPLOAD_PUBLISHER,
+    UPLOAD_SCHEME,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -13,7 +17,6 @@ if TYPE_CHECKING:
 
 # How much of a document the corpus shows of it, when the system and not the model writes it.
 SOURCE_EXCERPT_LENGTH = 400
-UPLOAD_SCHEME = "upload://"
 
 
 def new_pages[PageT: Mapping[str, object]](
@@ -35,7 +38,7 @@ def with_every_upload(
             hit,
             ref=f"UPLOAD-{number:03d}",
             title=f"Document {number}",
-            publisher="upload",
+            publisher=UPLOAD_PUBLISHER,
             reason="Uploaded to the project.",
         )
         for number, hit in enumerate(uploaded, 1)

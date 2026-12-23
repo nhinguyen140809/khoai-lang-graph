@@ -20,7 +20,6 @@ from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features import model_catalog, threads, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
-from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
 from khoailanggraph.features.runs.router import router as runs_router
 from khoailanggraph.features.runs.router import usage_router
@@ -28,6 +27,7 @@ from khoailanggraph.modules.accounts.infrastructure.auth_router import router as
 from khoailanggraph.modules.accounts.infrastructure.profile_router import router as profile_router
 from khoailanggraph.modules.accounts.infrastructure.security_router import router as security_router
 from khoailanggraph.modules.accounts.infrastructure.settings_router import router as settings_router
+from khoailanggraph.modules.documents.infrastructure.router import router as documents_router
 from khoailanggraph.modules.projects.infrastructure.router import router as projects_router
 from khoailanggraph.platform.http.current_user import SignedIn
 from khoailanggraph.platform.http.deps import OriginCheck

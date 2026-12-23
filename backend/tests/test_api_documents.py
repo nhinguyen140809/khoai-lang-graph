@@ -153,3 +153,75 @@ async def test_uploaded_text_is_capped_at_the_length_of_the_settings(
     uploaded = (await upload(client, project_id, "book.txt", "word " * 9000)).json()
 
     assert len(uploaded["text"]) == get_settings().storage.max_document_chars
+
+
+async def test_a_document_of_another_users_project_is_a_document_that_does_not_exist(
+    app: FastAPI, client: AsyncClient, project_id: str
+) -> None:
+    """The answer names the document, as for an id that was never used, so it does not tell that
+    the project of the document exists."""
+    created = await upload(client, project_id, "survey.txt", "words")
+    stranger = {"email": "stranger@example.com", "password": "secret12", "display_name": "S"}
+    async with AsyncClient(
+        transport=ASGITransport(app=app),
+        base_url=f"http://testserver{V1_PREFIX}",
+        headers={"Origin": "http://localhost:3000"},
+    ) as other:
+        await other.post("/auth/register", json=stranger)
+        await other.post("/auth/login", json={"email": stranger["email"], "password": "secret12"})
+        response = await other.get(f"/documents/{created.json()['id']}")
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "The document does not exist."
+
+
+async def test_version_0_is_a_version_that_does_not_exist(
+    client: AsyncClient, project_id: str
+) -> None:
+    created = await upload(client, project_id, "survey.txt", "words")
+
+    response = await client.get(f"/documents/{created.json()['id']}", params={"version": 0})
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Version 0 does not exist."
+
+
+async def test_a_blank_title_keeps_the_title_that_the_document_has(
+    client: AsyncClient, project_id: str
+) -> None:
+    created = await upload(client, project_id, "survey.txt", "one", title="   ")
+    renamed = await upload(client, project_id, "survey.txt", "two", title="Survey of mentors")
+    second = await upload(
+        client, project_id, "survey.txt", "three", title="", first_version_id=renamed.json()["id"]
+    )
+
+    assert created.json()["title"] == "survey.txt"
+    assert second.json()["title"] == "Survey of mentors"
+
+
+async def test_a_binary_file_with_the_extension_of_a_text_format_is_refused(
+    client: AsyncClient, project_id: str
+) -> None:
+    """The extension is chosen by the sender; the bytes tell what the file is."""
+    refused = await upload(client, project_id, "notes.txt", b"MZ\x90\x00\x03\x00\x00\x00")
+
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "unsupported_format"
+    assert refused.json()["detail"] == "The file is not a txt file."
+
+
+async def test_a_new_version_of_another_format_than_its_document_is_refused(
+    client: AsyncClient, project_id: str
+) -> None:
+    """The format of a document is the one of its first file, and its text is read by it."""
+    first = (await upload(client, project_id, "survey.md", "# Survey")).json()
+
+    refused = await upload(
+        client, project_id, "survey.json", '{"a": 1}', first_version_id=first["id"]
+    )
+
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "unsupported_format"
+    assert refused.json()["detail"] == "A new version of this document is a md file."
+    stored = await client.get(f"/documents/{first['id']}")
+    assert stored.json()["latest_version"] == 1

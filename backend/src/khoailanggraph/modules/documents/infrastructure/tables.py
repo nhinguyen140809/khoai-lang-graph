@@ -1,10 +1,5 @@
-"""Source documents and their versions (docs/DATA_SHAPE: SourceDocument).
-
-A document is the identity: the current title, format and latest version
-number. Every upload appends one version row — the size, the plain text the
-server extracted, and the server-only storage key of the bytes; a version is
-never edited in place, exactly like an artifact revision.
-"""
+"""The tables of the documents: one row for each document, and one row for each stored version,
+which is never edited in place."""
 
 from __future__ import annotations
 
@@ -14,12 +9,13 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
+from khoailanggraph.modules.documents.domain.document import DocumentFormat, TextStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base
+from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 
 
-class SourceDocumentRow(Base):
+class UploadedDocumentRow(Base):
     """The identity of one uploaded research document."""
 
     __tablename__ = "source_documents"
@@ -30,7 +26,7 @@ class SourceDocumentRow(Base):
     )
     title: Mapped[str] = mapped_column(String, nullable=False)
     filename: Mapped[str] = mapped_column(String, nullable=False)
-    format: Mapped[str] = mapped_column(String, nullable=False)
+    format: Mapped[DocumentFormat] = mapped_column(StrEnumType(DocumentFormat), nullable=False)
     latest_version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
@@ -38,11 +34,8 @@ class SourceDocumentRow(Base):
 
 
 class DocumentVersionRow(Base):
-    """One stored version: the bytes on disk plus the extracted plain text.
-
-    `storage_key` is `server-only` (docs/API.md §3): it names where the raw
-    bytes live and never appears in a response.
-    """
+    """One stored version: where its bytes are, and the plain text that the server read from them.
+    `storage_key` names where the bytes are kept and never appears in a response."""
 
     __tablename__ = "document_versions"
     __table_args__ = (UniqueConstraint("document_id", "version"),)
@@ -54,5 +47,8 @@ class DocumentVersionRow(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
     text_extract: Mapped[str] = mapped_column(Text, nullable=False)
+    text_status: Mapped[TextStatus] = mapped_column(
+        StrEnumType(TextStatus), nullable=False, default=TextStatus.READY
+    )
     storage_key: Mapped[str] = mapped_column(String, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

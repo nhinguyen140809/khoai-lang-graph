@@ -8,13 +8,16 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 from fastapi import APIRouter, Form, Query, Request, UploadFile
 from fastapi.responses import JSONResponse, Response
 
-from khoailanggraph.features.documents import schemas, service
-from khoailanggraph.features.documents.dependencies import (
+from khoailanggraph.modules.documents.application.documents import Upload
+from khoailanggraph.modules.documents.infrastructure import schemas
+from khoailanggraph.modules.documents.infrastructure.dependencies import (
+    LimitedUploadReader,
+    OwnedDocument,
     OwnsDocument,
-    Uploads,
+    ProjectDocumentQueries,
+    ProjectDocuments,
 )
 from khoailanggraph.modules.projects import OwnsProject
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
@@ -26,14 +29,16 @@ router = APIRouter(tags=["documents"])
 @router.post(
     "/projects/{project_id}/documents",
     status_code=201,
-    response_model=schemas.DocumentDetail,
+    response_model=schemas.DocumentDetailResponse,
     dependencies=[OwnsProject],
 )
 @raises(ErrorCode.TOO_LARGE, ErrorCode.UNSUPPORTED_FORMAT)
 async def upload_document(
     project_id: UUID,
     request: Request,
-    uploads: Uploads,
+    documents: ProjectDocuments,
+    queries: ProjectDocumentQueries,
+    upload_reader: LimitedUploadReader,
     file: UploadFile,
     title: Annotated[str | None, Form()] = None,
     first_version_id: Annotated[UUID | None, Form()] = None,
@@ -44,7 +49,17 @@ async def upload_document(
     metadata and the server-extracted text, never the raw bytes, with a
     `Location` header on the created document.
     """
-    detail = await uploads.save(project_id, file, title=title, first_version_id=first_version_id)
+    payload = await upload_reader.read(file)
+    upload = Upload(
+        filename=file.filename,
+        payload=payload,
+        title=title,
+        document_id=first_version_id,
+    )
+    version = await documents.upload(project_id, upload)
+    detail = schemas.detail_response(
+        await queries.with_versions(version.document_id, version.version)
+    )
     return JSONResponse(
         status_code=201,
         content=detail.model_dump(mode="json"),
@@ -55,32 +70,30 @@ async def upload_document(
 @router.get("/projects/{project_id}/documents", dependencies=[OwnsProject])
 async def list_documents(
     project_id: UUID,
-    db: deps.DbSession,
+    queries: ProjectDocumentQueries,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
-) -> Page[schemas.Document]:
+) -> Page[schemas.DocumentResponse]:
     """The documents of the project, newest first, one page at a time."""
-    documents, next_cursor = await service.list_documents(
-        db, project_id, limit=limit, cursor=cursor
+    page = await queries.page_of_project(project_id, cursor=cursor, limit=limit)
+    return Page(
+        items=[schemas.document_response(document) for document in page.documents],
+        next_cursor=page.next_cursor,
     )
-    return Page(items=documents, next_cursor=next_cursor)
 
 
 @router.get("/documents/{document_id}", dependencies=[OwnsDocument])
 async def get_document(
     document_id: UUID,
-    db: deps.DbSession,
+    queries: ProjectDocumentQueries,
     version: Annotated[int | None, Query()] = None,
-) -> schemas.DocumentDetail:
+) -> schemas.DocumentDetailResponse:
     """One document with its versions; `?version=` reads any stored text."""
-    return await service.document_detail(db, document_id, version_requested=version)
+    return schemas.detail_response(await queries.with_versions(document_id, version))
 
 
-@router.delete("/documents/{document_id}", status_code=204, dependencies=[OwnsDocument])
-async def delete_document(
-    document_id: UUID,
-    db: deps.DbSession,
-) -> Response:
+@router.delete("/documents/{document_id}", status_code=204)
+async def delete_document(document: OwnedDocument, documents: ProjectDocuments) -> Response:
     """Soft delete: the lists leave it, the versions stay readable."""
-    await service.delete_document(db, document_id)
+    await documents.delete(document)
     return Response(status_code=204)

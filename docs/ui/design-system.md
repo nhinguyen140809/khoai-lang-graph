@@ -166,6 +166,7 @@ The screens have two kinds of reader. The developer view uses the words of the s
 | Run                   | Not shown | The status of a project says it instead: Working, Waiting for you, Done                               |
 | Checkpoint, interrupt | Review    |                                                                                                       |
 | Artifact              | Document  |                                                                                                       |
+| Uploaded document     | Source    | A file that the user uploads to a project, `modules/source`                                           |
 | Run settings          | Agents    | The settings that the agents start from, in the dialog that creates a project                         |
 | Trace of a run        | Run trace | The trace of an item is Trace; the trace of a run is another object, named only in the developer view |
 

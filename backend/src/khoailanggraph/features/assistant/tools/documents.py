@@ -7,9 +7,9 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.features import documents as uploads
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.artifacts.service import list_artifact_items
+from khoailanggraph.modules.documents import documents_facade
 from khoailanggraph.platform.json_bytes import read_object
 
 from .text import fields_of, fit, title_of, whole_lines
@@ -130,14 +130,14 @@ async def list_documents(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG
         f"- id {row.id} | {row.kind} | {row.title} | version {row.version} | {row.review_status}"
         for row in documents
     ]
-    files, more_files = await uploads.list_documents(
-        ctx.session, UUID(str(ctx.project.id)), limit=ctx.limits.assistant_read_max_rows, cursor=0
+    files = await documents_facade(ctx.session).page_of_project(
+        ctx.project.id, cursor=0, limit=ctx.limits.assistant_read_max_rows
     )
     uploaded = [
         f"- {file.title} | {file.filename} | {file.format} | version {file.latest_version}"
-        for file in files
+        for file in files.summaries
     ]
-    if more_files is not None:
+    if files.next_cursor is not None:
         uploaded.append("(more files are not listed)")
     return "\n".join(
         [

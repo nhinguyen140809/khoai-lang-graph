@@ -34,7 +34,11 @@ if TYPE_CHECKING:
 
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering.corpus_sources import with_every_upload
+from khoailanggraph.agents.requirements_engineering import upload_hit
+from khoailanggraph.agents.requirements_engineering.corpus_sources import (
+    origin_of,
+    with_every_upload,
+)
 from khoailanggraph.agents.requirements_engineering.definition import latest_definition
 from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
 from khoailanggraph.agents.requirements_engineering.kinds import (
@@ -361,6 +365,14 @@ def test_an_upload_the_curation_left_out_is_still_read() -> None:
     assert [source.url for source in sources] == ["upload://notes.md", web.url]
     assert sources[0].text == "Staff answer by email."
     assert with_every_upload(sources, [upload]) == sources
+
+
+def test_an_uploaded_document_as_a_hit_is_told_apart_from_a_page_by_its_address() -> None:
+    hit = upload_hit("Survey", "survey.md", "Students ask for mentors.")
+
+    assert origin_of(hit["url"]) == "upload"
+    assert origin_of("https://example.com/survey") == "web"
+    assert with_every_upload([], [hit])[0].publisher == hit["publisher"]
 
 
 def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  # noqa: PLR0914 - older than the rule
