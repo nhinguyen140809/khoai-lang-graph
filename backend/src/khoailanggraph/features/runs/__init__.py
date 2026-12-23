@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.runs.background import RunDispatcher
     from khoailanggraph.features.runs.executor import RunExecutor
+    from khoailanggraph.features.runs.project_activity import SqlRunActivity
     from khoailanggraph.platform.jobs import JobHandler, JobKind
     from khoailanggraph.settings import DatabaseSettings, RunExecution
 
@@ -29,6 +30,7 @@ __all__ = [
     "RunJobDependencies",
     "job_handlers",
     "recover_runs",
+    "run_activity",
     "run_dispatcher",
     "run_executor",
 ]
@@ -85,3 +87,10 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     return RunDispatcher(
         run_job_dependencies, reply_job_dependencies, engine, open_session, executor, reply_tasks
     )
+
+
+def run_activity(db: AsyncSession) -> SqlRunActivity:
+    """The runs of the projects, as the projects show them, read with the session `db`."""
+    from khoailanggraph.features.runs.project_activity import SqlRunActivity  # noqa: PLC0415
+
+    return SqlRunActivity(db)

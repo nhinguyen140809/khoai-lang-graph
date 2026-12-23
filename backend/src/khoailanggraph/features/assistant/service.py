@@ -50,6 +50,7 @@ from khoailanggraph.llm.usage import Usage, zero_usage
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.agents.context import ContextBuilder
+from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -58,8 +59,8 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.assistant.watcher import Watcher
-    from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm import ModelClients
+    from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
@@ -68,11 +69,11 @@ PROMPTS_PACKAGE = "khoailanggraph.agents.assistance"
 ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
 
 
-def _language(project: ProjectRow) -> str:
-    return "English" if project.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
+def _language(project: ProjectSnapshot) -> str:
+    return "English" if project.output_language == Language.EN else "Vietnamese"
 
 
-async def _project_lines(session: AsyncSession, project: ProjectRow) -> str:
+async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str:
     """The head of the project: what it is called and where its work stands. What it holds, and the
     rest, the assistant reads with its tools."""
     latest = (
@@ -124,7 +125,7 @@ class AssistantOutcome:
 
 
 async def _finish(
-    session: AsyncSession, project: ProjectRow, decision: AssistantDecision | None
+    session: AsyncSession, project: ProjectSnapshot, decision: AssistantDecision | None
 ) -> AssistantDecision:
     """The decision as it leaves, one path for each kind.
 
@@ -163,7 +164,7 @@ async def _take_arrivals(
 class Asked:
     """A message to decide about, with what it is decided with."""
 
-    project: ProjectRow
+    project: ProjectSnapshot
     thread: ThreadRow
     content: str
     user_id: UUID
@@ -283,7 +284,7 @@ def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
 async def record_reply_cost(
     session: AsyncSession,
     user_id: UUID,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     thread: ThreadRow,
     outcome: AssistantOutcome,
 ) -> None:

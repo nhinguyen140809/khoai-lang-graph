@@ -1,0 +1,179 @@
+"""Creating, changing and deleting the projects of a user."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+from typing import TYPE_CHECKING
+
+from khoailanggraph.modules.projects.domain import messages
+from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
+from khoailanggraph.shared.types.errors import (
+    FieldProblem,
+    field_invalid,
+    fields_invalid,
+    invalid_state,
+)
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from uuid import UUID
+
+    from khoailanggraph.modules.projects.application.ports import (
+        AgentRoles,
+        DefaultOutputLanguage,
+        RunDefaultsRules,
+        UnfinishedRuns,
+    )
+    from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
+    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.types.id_source import IdSource
+    from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.types.run_defaults import RunDefaults
+
+
+class ProjectField(StrEnum):
+    """A field of a project that a change may name, by its name in `Project`; a problem of a
+    change names its field so."""
+
+    NAME = "name"
+    DESCRIPTION = "description"
+    STATUS = "status"
+    RUN_DEFAULTS = "run_defaults"
+    MODEL_OVERRIDES = "model_overrides"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProjectDraft:
+    """A new project; a language left out is the default language of the owner."""
+
+    name: str | None = None
+    description: str | None = None
+    output_language: Language | None = None
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProjectChanges:
+    """The fields of a project to change: those that `given` names take the value here; a field
+    given as None is a problem, except the description."""
+
+    given: frozenset[ProjectField] = frozenset()
+    name: str | None = None
+    description: str | None = None
+    status: ProjectStatus | None = None
+    run_defaults: RunDefaults | None = None
+    model_overrides: dict[AgentRole, str] | None = None
+
+
+class Projects:
+    """Creates, changes and deletes the projects of their owner."""
+
+    def __init__(  # noqa: PLR0913 - one port for each thing that a change reads
+        self,
+        projects: ProjectRepository,
+        *,
+        runs: UnfinishedRuns,
+        default_output_language: DefaultOutputLanguage,
+        change_rules: ProjectChangeRules,
+        clock: Clock,
+        new_id: IdSource,
+    ) -> None:
+        self._projects = projects
+        self._runs = runs
+        self._default_output_language = default_output_language
+        self._change_rules = change_rules
+        self._clock = clock
+        self._new_id = new_id
+
+    async def create(self, owner_id: UUID, draft: ProjectDraft) -> Project:
+        """Create a project. A name of only whitespace is a problem; no name at all is not: the
+        first run names the project."""
+        name = None if draft.name is None else draft.name.strip()
+        if name == "":
+            raise field_invalid(field=ProjectField.NAME, message=messages.NAME_EMPTY)
+        now = self._clock()
+        project = Project(
+            id=self._new_id(),
+            owner_id=owner_id,
+            name=name,
+            description=draft.description,
+            status=ProjectStatus.ACTIVE,
+            output_language=draft.output_language or await self._default_output_language(owner_id),
+            initial_message_id=None,
+            last_activity_at=now,
+            created_at=now,
+            updated_at=now,
+            deleted_at=None,
+        )
+        await self._projects.add(project)
+        return project
+
+    async def update(self, project: Project, changes: ProjectChanges) -> Project:
+        """Change the fields that the changes name, after checking all of them."""
+        problems = self._change_rules.problems(changes)
+        if problems:
+            raise fields_invalid(problems)
+        given = changes.given
+        if ProjectField.NAME in given and changes.name is not None:
+            project.name = changes.name.strip()
+        if ProjectField.DESCRIPTION in given:
+            project.description = changes.description
+        if ProjectField.STATUS in given and changes.status is not None:
+            project.status = changes.status
+        if ProjectField.RUN_DEFAULTS in given and changes.run_defaults is not None:
+            project.run_defaults = changes.run_defaults
+        if ProjectField.MODEL_OVERRIDES in given and changes.model_overrides is not None:
+            project.model_overrides = dict(changes.model_overrides)
+        project.updated_at = self._clock()
+        await self._projects.save(project)
+        return project
+
+    async def delete(self, project: Project) -> None:
+        """Delete a project: it leaves the lists and answers like a missing one. A project with a
+        run that is not finished is refused: the run is stopped first."""
+        if await self._runs.has_unfinished_run(project.id):
+            raise invalid_state(messages.PROJECT_RUN_UNFINISHED)
+        project.deleted_at = self._clock()
+        await self._projects.save(project)
+
+
+class ProjectChangeRules:
+    """What the changes of a project must hold: a name with more than whitespace, a status, run
+    defaults that follow the workflow, and a model for each role that may serve it."""
+
+    def __init__(self, *, run_defaults_rules: RunDefaultsRules, agent_roles: AgentRoles) -> None:
+        self._run_defaults_rules = run_defaults_rules
+        self._agent_roles = agent_roles
+
+    def problems(self, changes: ProjectChanges) -> list[FieldProblem]:
+        """The problems of the changes: the name is a text with more than whitespace, the run
+        defaults follow the rules of the workflow, and each model may serve its role."""
+        given = changes.given
+        problems: list[FieldProblem] = []
+        if ProjectField.NAME in given and (changes.name is None or not changes.name.strip()):
+            problems.append({"field": ProjectField.NAME, "message": messages.NAME_EMPTY})
+        if ProjectField.STATUS in given and changes.status is None:
+            problems.append({"field": ProjectField.STATUS, "message": messages.STATUS_MISSING})
+        if ProjectField.RUN_DEFAULTS in given:
+            problems += (
+                [{"field": ProjectField.RUN_DEFAULTS, "message": messages.RUN_DEFAULTS_MISSING}]
+                if changes.run_defaults is None
+                else self._run_defaults_rules.run_defaults_problems(
+                    ProjectField.RUN_DEFAULTS, changes.run_defaults
+                )
+            )
+        if ProjectField.MODEL_OVERRIDES in given:
+            problems += (
+                [{"field": ProjectField.MODEL_OVERRIDES, "message": messages.MODELS_MISSING}]
+                if changes.model_overrides is None
+                else self._model_problems(changes.model_overrides)
+            )
+        return problems
+
+    def _model_problems(self, model_overrides: Mapping[AgentRole, str]) -> list[FieldProblem]:
+        return [
+            {"field": f"{ProjectField.MODEL_OVERRIDES}.{agent_role}", "message": message}
+            for agent_role, model_id in model_overrides.items()
+            for message in self._agent_roles.model_problems(agent_role, model_id)
+        ]

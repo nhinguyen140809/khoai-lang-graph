@@ -30,7 +30,6 @@ from khoailanggraph.domain.statuses import (
 )
 from khoailanggraph.features.assistant import DecisionKind, recorder
 from khoailanggraph.features.assistant import service as assistant_service
-from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
 from khoailanggraph.features.runs.config import RunChoices
@@ -40,6 +39,7 @@ from khoailanggraph.features.runs.tracing import walk_trace
 from khoailanggraph.features.threads import lock_thread
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -50,9 +50,9 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm import ModelClients
     from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
 
 logger = structlog.get_logger(__name__)
@@ -89,7 +89,7 @@ class MessageRows:
 
     user_id: UUID
     thread: ThreadRow
-    project: ProjectRow
+    project: ProjectSnapshot
     message: MessageRow
     choices: RunChoices
 
@@ -138,8 +138,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
         return
     message.run_id = run.id
     message.delivery = MessageDelivery.STARTED_RUN
-    if project.initial_message_id is None:
-        project.initial_message_id = message.id
+    await projects_facade(session).record_initial_message(project.id, message.id)
     await context.start_run(session, run.id)
 
 
@@ -182,7 +181,7 @@ async def _reply_one(
     if is_retry:
         await recorder.begin_again(session, run, STEP_LOST)
         await session.commit()
-    project = await projects_service.get_project_row(session, thread.project_id, user_id)
+    project = await projects_facade(session).open_project(thread.project_id, user_id)
     watcher = _RunWatcher(session, run, message)
     resolved = await run_config_rules.resolve_run_config(
         session, project, user_id, context.settings, job.choices

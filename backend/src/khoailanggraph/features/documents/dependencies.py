@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends
 
 from khoailanggraph.features.documents import messages
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.documents.uploads import DocumentUploads
-from khoailanggraph.features.projects import get_project_row
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.file_store import FileStore
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -41,7 +41,7 @@ async def owned_document(
     document = await db.get(SourceDocumentRow, document_id)
     if document is None or document.deleted_at is not None:
         raise not_found(messages.DOCUMENT_NOT_FOUND)
-    await get_project_row(db, document.project_id, UUID(str(user.id)))
+    await projects_facade(db).open_project(document.project_id, user.id)
     return document
 
 

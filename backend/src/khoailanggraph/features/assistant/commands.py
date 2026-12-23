@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.assistant.schemas import AssistantDecision, UiCommand
-    from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.modules.projects import ProjectSnapshot
 
 logger = structlog.get_logger(__name__)
 
@@ -34,7 +34,7 @@ def command_lines() -> str:
 
 
 async def kept_commands(
-    session: AsyncSession, project: ProjectRow, decision: AssistantDecision
+    session: AsyncSession, project: ProjectSnapshot, decision: AssistantDecision
 ) -> list[UiCommand]:
     """The commands the client may run: a key of the catalog whose need this project meets.
 
@@ -59,7 +59,7 @@ async def kept_commands(
     return kept
 
 
-async def _document_ids(session: AsyncSession, project: ProjectRow) -> set[str]:
+async def _document_ids(session: AsyncSession, project: ProjectSnapshot) -> set[str]:
     """The ids of the live documents of the project, the only ones that a command may name."""
     rows = await session.scalars(
         select(ArtifactRow.id).where(
@@ -69,7 +69,9 @@ async def _document_ids(session: AsyncSession, project: ProjectRow) -> set[str]:
     return {str(row) for row in rows}
 
 
-async def _item_in_project(session: AsyncSession, project: ProjectRow, item_id: str | None) -> bool:
+async def _item_in_project(
+    session: AsyncSession, project: ProjectSnapshot, item_id: str | None
+) -> bool:
     """Whether the item exists in this project: the only ids a command may open."""
     if item_id is None:
         return False
@@ -87,7 +89,7 @@ async def _item_in_project(session: AsyncSession, project: ProjectRow, item_id: 
     return found is not None
 
 
-async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> bool:
+async def _has_review_waiting(session: AsyncSession, project: ProjectSnapshot) -> bool:
     """Whether a run of the project waits for the user: what `open_review` brings into view."""
     found = await session.scalar(
         select(RunRow.id)
@@ -99,7 +101,7 @@ async def _has_review_waiting(session: AsyncSession, project: ProjectRow) -> boo
 
 async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
     session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectRow,  # noqa: ARG001 - older than the rule
+    project: ProjectSnapshot,  # noqa: ARG001 - older than the rule
     command: UiCommand,  # noqa: ARG001 - older than the rule
     known: set[str],  # noqa: ARG001 - older than the rule
 ) -> bool:
@@ -108,7 +110,7 @@ async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
 
 async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
     session: AsyncSession,  # noqa: ARG001 - older than the rule
-    project: ProjectRow,  # noqa: ARG001 - older than the rule
+    project: ProjectSnapshot,  # noqa: ARG001 - older than the rule
     command: UiCommand,
     known: set[str],
 ) -> bool:
@@ -117,7 +119,7 @@ async def _needs_document(  # noqa: RUF029 - every check of a command is awaited
 
 async def _needs_item(
     session: AsyncSession,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     command: UiCommand,
     known: set[str],  # noqa: ARG001 - older than the rule
 ) -> bool:
@@ -126,7 +128,7 @@ async def _needs_item(
 
 async def _needs_review(
     session: AsyncSession,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     command: UiCommand,  # noqa: ARG001 - older than the rule
     known: set[str],  # noqa: ARG001 - older than the rule
 ) -> bool:
@@ -135,7 +137,9 @@ async def _needs_review(
 
 # What each `needs` of the catalog checks before a command leaves. A `needs` that is not here keeps
 # its commands from leaving, and a test fails on a catalog that names one.
-_CHECKS: dict[str, Callable[[AsyncSession, ProjectRow, UiCommand, set[str]], Awaitable[bool]]] = {
+_CHECKS: dict[
+    str, Callable[[AsyncSession, ProjectSnapshot, UiCommand, set[str]], Awaitable[bool]]
+] = {
     "none": _needs_nothing,
     "artifact": _needs_document,
     "item": _needs_item,

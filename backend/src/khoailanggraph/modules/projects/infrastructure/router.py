@@ -3,66 +3,90 @@
 from __future__ import annotations
 
 from datetime import datetime  # noqa: TC003 - FastAPI reads the annotation at run time
-from typing import Annotated, Any
-from uuid import UUID
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Query, Request, Response
 
-from khoailanggraph.domain.statuses import ProjectStatus
-from khoailanggraph.features import model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.projects import messages, schemas, service
-from khoailanggraph.features.projects.dependencies import OwnedProject  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.features.projects.service import ROLLUP_ORDER
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.projects.application.ports import RunStatusName
+from khoailanggraph.modules.projects.application.project_summaries import ProjectFilters
+from khoailanggraph.modules.projects.application.projects import ProjectDraft
+from khoailanggraph.modules.projects.domain.project import ProjectStatus
+from khoailanggraph.modules.projects.infrastructure import schemas
+from khoailanggraph.modules.projects.infrastructure.dependencies import (  # noqa: TC001 - FastAPI reads the annotation at run time
+    OwnedProject,
+    UserProjects,
+    UserProjectSummaries,
+)
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.field_names import api_field_names, renamed_first_part
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
-from khoailanggraph.shared.types.errors import ErrorCode, field_invalid, invalid_request
+from khoailanggraph.platform.paging import page_of
+from khoailanggraph.shared.types.errors import ErrorCode, invalid_request
 
-# The values a project list may be filtered by: the rollup statuses and "none" for no run yet.
-ROLLUP_FILTERS = ("none", *ROLLUP_ORDER)
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 router = APIRouter(tags=["projects"])
+
+# The value of `rollup_run_status` that matches a project without a run.
+_NO_RUN = "none"
+_ROLLUP_FILTER_UNKNOWN = "rollup_run_status must be one of {values}."
+# The fields of a project under their names in a request.
+_PROJECT_FIELDS = renamed_first_part(schemas.PROJECT_API_NAMES)
+
+
+def _rollup_filter(
+    given: list[str] | None, known: Sequence[RunStatusName]
+) -> tuple[RunStatusName | None, ...]:
+    """The rollup statuses that a list keeps, None for a project without a run; `400` for a value
+    that names no status."""
+    allowed = (_NO_RUN, *known)
+    if any(value not in allowed for value in given or ()):
+        raise invalid_request(_ROLLUP_FILTER_UNKNOWN.format(values=", ".join(allowed)))
+    return tuple(None if value == _NO_RUN else RunStatusName(value) for value in given or ())
 
 
 @router.get("/projects")
 @raises(ErrorCode.INVALID_REQUEST)
 async def list_projects(
     user: CurrentUser,
-    db: deps.DbSession,
+    summaries_of_user: UserProjectSummaries,
     *,
     status: Annotated[ProjectStatus, Query()] = ProjectStatus.ACTIVE,
     rollup_run_status: Annotated[list[str] | None, Query()] = None,
     last_activity_after: Annotated[datetime | None, Query()] = None,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
-) -> Page[schemas.ProjectSummary]:
+) -> Page[schemas.ProjectSummaryResponse]:
     """The projects of the user with one status, the latest activity first. `rollup_run_status`
     may be given several times (`none` matches a project without a run); `last_activity_after`
     keeps the projects with activity after a time."""
-    unknown = [value for value in rollup_run_status or [] if value not in ROLLUP_FILTERS]
-    if unknown:
-        msg = f"rollup_run_status must be one of {', '.join(ROLLUP_FILTERS)}."
-        raise invalid_request(msg)
-    filters = service.ProjectFilters(
-        status=status,
-        rollup_run_statuses=rollup_run_status,
-        last_activity_after=last_activity_after,
+    summaries = await summaries_of_user.summaries(
+        user.id,
+        ProjectFilters(
+            status=status,
+            rollup_run_statuses=_rollup_filter(
+                rollup_run_status, summaries_of_user.rollup_status_order()
+            ),
+            last_activity_after=last_activity_after,
+        ),
     )
-    views, next_cursor = await service.list_projects(
-        db, UUID(str(user.id)), filters, cursor=cursor, limit=limit
+    views, next_cursor = page_of(
+        [schemas.summary_response(summary) for summary in summaries], cursor=cursor, limit=limit
     )
     return Page(items=views, next_cursor=next_cursor)
 
 
-@router.post("/projects", status_code=201, response_model=schemas.ProjectSummary)
+@router.post("/projects", status_code=201, response_model=schemas.ProjectSummaryResponse)
 async def create_project(
-    body: schemas.ProjectBody,
+    body: schemas.CreateProjectBody,
     request: Request,
     user: CurrentUser,
-    db: deps.DbSession,
+    projects: UserProjects,
+    summaries: UserProjectSummaries,
     idempotent: Idempotent,
 ) -> Any:  # noqa: ANN401 - older than the rule
     """Create a project. The name is optional: without it, the first run names the project from
@@ -71,51 +95,44 @@ async def create_project(
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    name = None if body.name is None else body.name.strip()
-    if name == "":
-        raise field_invalid(field="name", message=messages.NAME_EMPTY)
-    row = await service.create_project(
-        db,
+    project = await projects.create(
         user.id,
-        schemas.ProjectBody(
-            name=name, description=body.description, output_language=body.output_language
+        ProjectDraft(
+            name=body.name, description=body.description, output_language=body.output_language
         ),
     )
-    view = await service.project_view(db, row)
+    view = schemas.summary_response(await summaries.summary(project))
     return await idempotent.remember(
         201,
         view.model_dump(mode="json"),
-        {"Location": path_to(request, get_project, project_id=row.id)},
+        {"Location": path_to(request, get_project, project_id=project.id)},
     )
 
 
 @router.get("/projects/{project_id}")
 async def get_project(
-    row: OwnedProject,
-    db: deps.DbSession,
-) -> schemas.ProjectSummary:
+    project: OwnedProject, summaries: UserProjectSummaries
+) -> schemas.ProjectSummaryResponse:
     """One project with the derived counts the project list shows."""
-    return await service.project_view(db, row)
+    return schemas.summary_response(await summaries.summary(project))
 
 
 @router.patch("/projects/{project_id}")
 async def update_project(
-    row: OwnedProject,
+    project: OwnedProject,
     body: schemas.ProjectPatch,
-    db: deps.DbSession,
-    models: model_catalog.ServedModels,
-) -> schemas.ProjectSummary:
-    """Change the name, description, status, run settings or model overrides of a project."""
-    await service.update_project(db, row, body, models)
-    return await service.project_view(db, row)
+    projects: UserProjects,
+    summaries: UserProjectSummaries,
+) -> schemas.ProjectSummaryResponse:
+    """Change the name, description, status, run defaults or model overrides of a project."""
+    with api_field_names(_PROJECT_FIELDS):
+        changed = await projects.update(project, schemas.project_changes(body))
+    return schemas.summary_response(await summaries.summary(changed))
 
 
 @router.delete("/projects/{project_id}", status_code=204)
 @raises(ErrorCode.INVALID_STATE)
-async def delete_project(
-    row: OwnedProject,
-    db: deps.DbSession,
-) -> Response:
+async def delete_project(project: OwnedProject, projects: UserProjects) -> Response:
     """Soft delete a project; one with an unfinished run answers 409."""
-    await service.delete_project(db, row)
+    await projects.delete(project)
     return Response(status_code=204)

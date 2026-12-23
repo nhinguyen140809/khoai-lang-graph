@@ -23,7 +23,7 @@ import asyncio
 import json
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
@@ -48,7 +48,6 @@ from khoailanggraph.domain.statuses import (
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.documents.service import sync_latest_texts
-from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
@@ -71,6 +70,11 @@ from khoailanggraph.features.threads.sequence import add_message_sync, lock_thre
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.projects import (
+    ProjectSnapshot,
+    SyncProjectsFacade,
+    sync_projects_facade,
+)
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
@@ -87,7 +91,6 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
 
-PROJECT_NAME_LENGTH = 60
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
 # limit of the graph leaves room for them, so that the run reaches its own limit first.
 SUPERSTEPS_PER_STEP = 2
@@ -185,7 +188,8 @@ class RunWalker:
     session: Session = field(init=False)
     run: RunRow = field(init=False)
     thread: ThreadRow = field(init=False)
-    project: ProjectRow = field(init=False)
+    project: ProjectSnapshot = field(init=False)
+    projects: SyncProjectsFacade = field(init=False)
     journal: RunJournal = field(init=False)
     changes: ChangeSet = field(init=False)
     results: list[StepResult] = field(default_factory=list)
@@ -227,7 +231,10 @@ class RunWalker:
                 return None
             self.run = run
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
-            self.project = cast("ProjectRow", session.get(ProjectRow, run.project_id))
+            self.projects = sync_projects_facade(session)
+            self.project = cast(
+                "ProjectSnapshot", self.projects.project_of_any_owner(run.project_id)
+            )
             self.config = read_object(run.run_config_json)
             self.limits = ExecutionConfig.model_validate(self.config)
             self.run_usage = usage_of(run.usage_json)
@@ -715,11 +722,10 @@ class RunWalker:
         """A project created without a name gets one from the intent of its first run."""
         if self.project.name is not None or self.state is None:
             return
-        words = " ".join(str(self.state["initial_intent"]).split())
-        name = words if len(words) <= PROJECT_NAME_LENGTH else words[:PROJECT_NAME_LENGTH].rstrip()
-        if not name:
+        name = self.projects.name_from_idea(self.project.id, str(self.state["initial_intent"]))
+        if name is None:
             return
-        self.project.name = name
+        self.project = replace(self.project, name=name)
         self.journal.tell(
             "project_named",
             {"step_id": str(step.id), "project_id": str(self.project.id), "name": name},

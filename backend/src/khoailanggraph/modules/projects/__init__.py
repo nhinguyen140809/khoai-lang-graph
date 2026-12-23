@@ -1,25 +1,29 @@
-"""The projects of a user, and the lookup of one that the other features share."""
+"""The projects of a user. Other modules read a project through the facade (`SyncProjectsFacade`
+for a run that walks its steps without awaiting), and a route that names a project guards it
+with `OwnedProjectSnapshot` or `OwnsProject`."""
 
-from __future__ import annotations
+from khoailanggraph.modules.projects.application.facade import ProjectsFacade, SyncProjectsFacade
+from khoailanggraph.modules.projects.application.ports import RunStatusName, UnfinishedRunCounts
+from khoailanggraph.modules.projects.application.project_snapshot import ProjectSnapshot
+from khoailanggraph.modules.projects.domain.project import ProjectStatus
+from khoailanggraph.modules.projects.infrastructure.dependencies import (
+    OwnedProjectSnapshot,
+    OwnsProject,
+)
+from khoailanggraph.modules.projects.infrastructure.facade import (
+    projects_facade,
+    sync_projects_facade,
+)
 
-from typing import TYPE_CHECKING
-
-from khoailanggraph.features.projects.dependencies import OwnedProject, OwnsProject
-
-if TYPE_CHECKING:
-    from uuid import UUID
-
-    from sqlalchemy.ext.asyncio import AsyncSession
-
-    from khoailanggraph.features.projects.models import ProjectRow
-
-
-async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUID) -> ProjectRow:
-    """The project of this owner; a project of another user answers like a missing one."""
-    # Imported here: the projects service reads the artifacts, which ask for the project of a row.
-    from khoailanggraph.features.projects.service import get_project_row as owned  # noqa: PLC0415
-
-    return await owned(session, project_id, owner_id)
-
-
-__all__ = ["OwnedProject", "OwnsProject", "get_project_row"]
+__all__ = [
+    "OwnedProjectSnapshot",
+    "OwnsProject",
+    "ProjectSnapshot",
+    "ProjectStatus",
+    "ProjectsFacade",
+    "RunStatusName",
+    "SyncProjectsFacade",
+    "UnfinishedRunCounts",
+    "projects_facade",
+    "sync_projects_facade",
+]

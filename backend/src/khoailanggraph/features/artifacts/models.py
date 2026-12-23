@@ -134,10 +134,24 @@ class TraceLinkRow(Base):  # noqa: D101 - older than the rule
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
+class ProjectKeyCounterRow(Base):
+    """The last number given to each key prefix in a project, so that no two items of a project
+    get the same key."""
+
+    __tablename__ = "project_key_counters"
+
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("projects.id"), primary_key=True
+    )
+    prefix: Mapped[str] = mapped_column(String, primary_key=True)
+    last_number: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+
 __all__ = [
     "ArtifactItemRow",
     "ArtifactRevisionRow",
     "ArtifactRow",
     "ItemRevisionRow",
+    "ProjectKeyCounterRow",
     "TraceLinkRow",
 ]

@@ -1,29 +1,96 @@
-"""The project that a route names by its id, for its owner only."""
+"""What the project routes take from their request: the operations of the projects over the
+database session of the request, and the project that a route names by its id."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
-from khoailanggraph.features.projects.models import ProjectRow
+from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.projects.application.project_access import ProjectAccess
+from khoailanggraph.modules.projects.application.project_snapshot import ProjectSnapshot
+from khoailanggraph.modules.projects.application.project_summaries import ProjectSummaries
+from khoailanggraph.modules.projects.application.projects import ProjectChangeRules, Projects
+from khoailanggraph.modules.projects.domain.project import Project
+from khoailanggraph.modules.projects.infrastructure.repositories import SqlProjectRepository
+from khoailanggraph.platform.app_state import AppKey, state_of
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.errors import ErrorCode
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.modules.projects.application.ports import (
+        AgentRoles,
+        ItemCounts,
+        RunDefaultsRules,
+        RunOverview,
+        UnfinishedRuns,
+    )
+
+# What the composition root gives: the runs and the items of a project, each read over the
+# database session of a request, and the rules of the workflow that a project follows.
+RUN_OVERVIEW: AppKey[Callable[[AsyncSession], RunOverview]] = AppKey("project_run_overview")
+UNFINISHED_RUNS: AppKey[Callable[[AsyncSession], UnfinishedRuns]] = AppKey(
+    "project_unfinished_runs"
+)
+ITEM_COUNTS: AppKey[Callable[[AsyncSession], ItemCounts]] = AppKey("project_item_counts")
+PROJECT_RUN_DEFAULTS_RULES: AppKey[RunDefaultsRules] = AppKey("project_run_defaults_rules")
+PROJECT_AGENT_ROLES: AppKey[AgentRoles] = AppKey("project_agent_roles")
+
+
+def user_projects(request: Request, db: deps.DbSession) -> Projects:
+    """Creating, changing and deleting the projects of the users."""
+    app = request.app
+    return Projects(
+        SqlProjectRepository(db),
+        runs=state_of(app, UNFINISHED_RUNS)(db),
+        default_output_language=accounts_facade(db).default_output_language,
+        change_rules=ProjectChangeRules(
+            run_defaults_rules=state_of(app, PROJECT_RUN_DEFAULTS_RULES),
+            agent_roles=state_of(app, PROJECT_AGENT_ROLES),
+        ),
+        clock=utcnow,
+        new_id=new_id,
+    )
+
+
+def project_summaries(request: Request, db: deps.DbSession) -> ProjectSummaries:
+    """The projects of the users, each with what its runs and items show."""
+    app = request.app
+    return ProjectSummaries(
+        SqlProjectRepository(db),
+        runs=state_of(app, RUN_OVERVIEW)(db),
+        items=state_of(app, ITEM_COUNTS)(db),
+    )
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def owned_project(project_id: UUID, user: CurrentUser, db: deps.DbSession) -> ProjectRow:
+async def owned_project(project_id: UUID, user: CurrentUser, db: deps.DbSession) -> Project:
     """The project of the path when the signed-in user owns it; any other id answers 404."""
-    # Imported here: the projects service reads the features that take this dependency.
-    from khoailanggraph.features.projects.service import get_project_row  # noqa: PLC0415
-
-    return await get_project_row(db, project_id, user.id)
+    return await ProjectAccess(SqlProjectRepository(db)).open_project(project_id, user.id)
 
 
-# A route that reads the project takes `OwnedProject`; one that only needs the check is marked
-# `dependencies=[OwnsProject]`. The request looks the project up once for both.
-OwnedProject = Annotated[ProjectRow, Depends(owned_project)]
+UserProjects = Annotated[Projects, Depends(user_projects)]
+UserProjectSummaries = Annotated[ProjectSummaries, Depends(project_summaries)]
+# A route of the projects that reads or changes the project takes `OwnedProject`; a route of
+# another module that reads it takes `OwnedProjectSnapshot`, and one that only needs the check is
+# marked `dependencies=[OwnsProject]`. The request looks the project up once for all of them.
+OwnedProject = Annotated[Project, Depends(owned_project)]
 OwnsProject = Depends(owned_project)
+
+
+def owned_project_snapshot(project: OwnedProject) -> ProjectSnapshot:
+    """The project of the path, as another module reads it."""
+    return ProjectSnapshot.of(project)
+
+
+OwnedProjectSnapshot = Annotated[ProjectSnapshot, Depends(owned_project_snapshot)]

@@ -24,10 +24,10 @@ from khoailanggraph.features.artifacts.dependencies import (
 )
 from khoailanggraph.features.documents.dependencies import owned_document
 from khoailanggraph.features.exports.dependencies import owned_export
-from khoailanggraph.features.projects.dependencies import owned_project
 from khoailanggraph.features.runs.dependencies import owned_run
 from khoailanggraph.features.threads.dependencies import owned_thread
 from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
+from khoailanggraph.modules.projects.infrastructure.dependencies import owned_project
 from khoailanggraph.shared.types.media_types import MediaType
 from support.app import open_app
 from support.settings import make_settings

@@ -13,7 +13,7 @@ from khoailanggraph.features.exports.dependencies import (
     ExportFiles,  # noqa: TC001 - FastAPI reads the annotation at run time
     OwnedExport,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.features.projects import OwnedProject, OwnsProject
+from khoailanggraph.modules.projects import OwnedProjectSnapshot, OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
@@ -36,7 +36,7 @@ def _file_url(request: Request) -> Callable[[UUID], str]:
 @router.post("/projects/{project_id}/exports", status_code=201, response_model=schemas.Export)
 @raises(ErrorCode.INVALID_STATE)
 async def create_export(
-    project: OwnedProject,
+    project: OwnedProjectSnapshot,
     body: schemas.ExportBody,
     request: Request,
     files: ExportFiles,

@@ -6,18 +6,17 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, cast
 from uuid import UUID  # noqa: TC003 - FastAPI cast at runtime
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ThreadStatus
-from khoailanggraph.features.projects.models import ProjectRow
-from khoailanggraph.features.projects.service import get_project_row, has_unfinished_thread_run
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads import messages, schemas
 from khoailanggraph.features.threads.models import ThreadRow
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
@@ -80,8 +79,7 @@ async def get_thread_row(session: AsyncSession, thread_id: UUID, owner_id: UUID)
     row = await session.get(ThreadRow, thread_id)
     if row is None or row.deleted_at is not None:
         raise not_found(messages.THREAD_NOT_FOUND)
-    project = await session.get(ProjectRow, row.project_id)
-    if project is None or project.deleted_at is not None or project.owner_id != owner_id:
+    if not await projects_facade(session).is_open_to(row.project_id, owner_id):
         raise not_found(messages.THREAD_NOT_FOUND)
     return row
 
@@ -95,7 +93,7 @@ async def list_threads(
     limit: int,
 ) -> tuple[list[schemas.ThreadSummary], int | None]:
     """The threads of a project, newest message first (API.md §5)."""
-    await get_project_row(session, project_id, owner_id)
+    await projects_facade(session).open_project(project_id, owner_id)
     statement = (
         select(ThreadRow)
         .where(
@@ -117,7 +115,7 @@ async def create_thread(
     title: str | None = None,
 ) -> ThreadRow:
     """The empty conversation the first message later fills (§5)."""
-    await get_project_row(session, project_id, owner_id)
+    await projects_facade(session).open_project(project_id, owner_id)
     row = ThreadRow(
         project_id=project_id,
         created_by=created_by,
@@ -138,19 +136,13 @@ async def list_user_threads(
     limit: int,
 ) -> tuple[list[schemas.ThreadSummary], int | None]:
     """The threads of the user across their projects, or of one project, newest message first."""
-    conditions = [
-        ProjectRow.owner_id == owner_id,
-        ProjectRow.deleted_at.is_(None),
-        ThreadRow.deleted_at.is_(None),
-    ]
-    if project_id is not None:
-        conditions.append(ThreadRow.project_id == project_id)
-    statement = (
-        select(ThreadRow)
-        .join(ProjectRow, ProjectRow.id == ThreadRow.project_id)
-        .where(*conditions)
-        .order_by(ThreadRow.last_message_at.desc(), ThreadRow.id)
+    project_ids = await projects_facade(session).ids_open_to(owner_id)
+    statement = select(ThreadRow).where(
+        ThreadRow.project_id.in_(project_ids), ThreadRow.deleted_at.is_(None)
     )
+    if project_id is not None:
+        statement = statement.where(ThreadRow.project_id == project_id)
+    statement = statement.order_by(ThreadRow.last_message_at.desc(), ThreadRow.id)
     rows, next_cursor = await fetch_page(session, statement, cursor=cursor, limit=limit)
     return [await thread_view(session, row) for row in rows], next_cursor
 
@@ -175,6 +167,16 @@ async def update_thread(
     row.updated_at = utcnow()
     await session.flush()
     return row
+
+
+async def has_unfinished_thread_run(session: AsyncSession, thread_id: UUID) -> bool:
+    """Whether a run of the thread is queued, running or waiting for a review."""
+    count = await session.scalar(
+        select(func.count()).where(
+            RunRow.thread_id == thread_id, RunRow.status.in_(UNFINISHED_RUN_STATUSES)
+        )
+    )
+    return bool(count)
 
 
 async def delete_thread(session: AsyncSession, row: ThreadRow) -> None:

@@ -17,17 +17,18 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, RunStatus, StepStatus
 from khoailanggraph.features.assistant import service
-from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.threads import lock_thread, take_back_from_step
 from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import add_usage, usage_of, zero_usage
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -77,8 +78,8 @@ async def start_reply(
     message of the run. `RunConflictError` says that the thread has an unfinished run of the
     assistance workflow already: the message waits for it.
     """
-    project = await session.get(ProjectRow, thread.project_id)
-    language = project.output_language if project is not None else "en"
+    project = await projects_facade(session).project_of_any_owner(thread.project_id)
+    language = Language.EN if project is None else project.output_language
     now = utcnow()
     stage = _stage()
     run = await runs_service.create_run(

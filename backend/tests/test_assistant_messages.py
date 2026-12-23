@@ -14,8 +14,8 @@ from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.features.assistant.schemas import DecisionKind, ToolName
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
-from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.settings import AssistantSettings
 from support.scripts import load_script
 

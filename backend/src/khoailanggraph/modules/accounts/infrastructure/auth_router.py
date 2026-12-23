@@ -49,7 +49,7 @@ async def register(body: RegisterBody, registration: UserRegistration) -> Profil
 
 @router.post("/auth/login", status_code=204, dependencies=[rate_limit.AuthAttempt])
 @raises(ErrorCode.UNAUTHENTICATED)
-async def login(  # noqa: PLR0913, PLR0917 - FastAPI passes each dependency as its own parameter
+async def login(
     request: Request,
     response: Response,
     body: LoginBody,

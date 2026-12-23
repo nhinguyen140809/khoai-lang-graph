@@ -23,14 +23,14 @@ if TYPE_CHECKING:
         UserSettingsRepository,
     )
     from khoailanggraph.modules.accounts.domain.user_settings import (
-        Language,
         ModelSetting,
-        RunDefaults,
         Theme,
         UserSettings,
         View,
     )
     from khoailanggraph.shared.types.clock import Clock
+    from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 _TEMPERATURE_OUT_OF_RANGE = messages.TEMPERATURE_OUT_OF_RANGE.format(
     lowest=MODEL_TEMPERATURES.lowest, highest=MODEL_TEMPERATURES.highest

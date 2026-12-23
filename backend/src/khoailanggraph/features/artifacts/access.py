@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.features.artifacts import messages
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-from khoailanggraph.features.projects import get_project_row
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ async def owned_artifact(db: AsyncSession, artifact_id: UUID, user_id: UUID) -> 
     row = await db.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
         raise not_found(messages.ARTIFACT_NOT_FOUND)
-    await get_project_row(db, row.project_id, user_id)
+    await projects_facade(db).open_project(row.project_id, user_id)
     return row
 
 
@@ -33,7 +33,7 @@ async def owned_item(
     row = await db.get(ArtifactItemRow, item_id)
     if row is None or (row.deleted_at is not None and not deleted):
         raise not_found(messages.ITEM_NOT_FOUND)
-    await get_project_row(db, row.project_id, user_id)
+    await projects_facade(db).open_project(row.project_id, user_id)
     return row
 
 

@@ -12,7 +12,7 @@ from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.artifacts import service as artifact_service
 from khoailanggraph.features.exports import messages, renderers, schemas
 from khoailanggraph.features.exports.models import ExportRow
-from khoailanggraph.features.projects.models import ProjectRow
+from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
@@ -88,7 +88,7 @@ def _numbered(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 async def _gather(
-    session: AsyncSession, project: ProjectRow, template: dict[str, Any]
+    session: AsyncSession, project: ProjectSnapshot, template: dict[str, Any]
 ) -> renderers.ExportData:
     """The documents of the project that a template takes, at their current versions."""
     kinds = set(template["artifact_kinds"])
@@ -136,7 +136,7 @@ async def create_export(
     session: AsyncSession,
     *,
     store: FileStore,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     user_id: UUID,
     body: schemas.ExportBody,
 ) -> ExportRow:
@@ -196,10 +196,7 @@ async def list_exports(
 async def get_export_row(session: AsyncSession, export_id: UUID, owner_id: UUID) -> ExportRow:
     """The export row of this owner; an export of another user answers like a missing one."""
     row = await session.get(ExportRow, export_id)
-    project = None if row is None else await session.get(ProjectRow, row.project_id)
-    if row is None or project is None or project.deleted_at is not None:
-        raise not_found(messages.EXPORT_NOT_FOUND)
-    if project.owner_id != owner_id:
+    if row is None or not await projects_facade(session).is_open_to(row.project_id, owner_id):
         raise not_found(messages.EXPORT_NOT_FOUND)
     return row
 

@@ -23,13 +23,6 @@ class UserStatus(StrEnum):
     DISABLED = "disabled"
 
 
-class ProjectStatus(StrEnum):
-    """Whether a project is in use or archived."""
-
-    ACTIVE = "active"
-    ARCHIVED = "archived"
-
-
 class ThreadStatus(StrEnum):
     """Whether a thread is in use or archived."""
 

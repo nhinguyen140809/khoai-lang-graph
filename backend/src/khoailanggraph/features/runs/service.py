@@ -35,7 +35,6 @@ if TYPE_CHECKING:
 
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant.schemas import UiCommand
-from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import schemas, usage
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
@@ -44,6 +43,7 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.tools.document_search import make_document_search as make_document_search  # noqa: PLC0414 - the seam
 
@@ -191,13 +191,8 @@ async def append_message(
     )
     thread.last_message_at = utcnow()
     await session.flush()
-    project = await session.get(ProjectRow, thread.project_id)
-    if (
-        project is not None
-        and project.initial_message_id is None
-        and delivery == MessageDelivery.STARTED_RUN
-    ):
-        project.initial_message_id = row.id
+    if delivery == MessageDelivery.STARTED_RUN:
+        await projects_facade(session).record_initial_message(thread.project_id, row.id)
     return row
 
 
@@ -250,10 +245,7 @@ def run_step_output(row: RunStepRow) -> schemas.RunStep:
 async def get_run_row(session: AsyncSession, run_id: UUID, owner_id: UUID) -> RunRow:
     """The run row of this owner; a run of another user answers like a missing one."""
     row = await session.get(RunRow, run_id)
-    project = None if row is None else await session.get(ProjectRow, row.project_id)
-    if row is None or project is None or project.deleted_at is not None:
-        raise not_found(messages.RUN_NOT_FOUND)
-    if project.owner_id != owner_id:
+    if row is None or not await projects_facade(session).is_open_to(row.project_id, owner_id):
         raise not_found(messages.RUN_NOT_FOUND)
     return row
 

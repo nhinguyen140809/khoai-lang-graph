@@ -12,12 +12,19 @@ from typing import TYPE_CHECKING
 from dependency_injector import providers
 
 from khoailanggraph.api.workflow_rules import LatestAgentRoles, latest_run_defaults_rules
-from khoailanggraph.features import model_catalog, runs
+from khoailanggraph.features import artifacts, model_catalog, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     AGENT_ROLES,
     RUN_DEFAULTS_RULES,
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
+from khoailanggraph.modules.projects.infrastructure.dependencies import (
+    ITEM_COUNTS,
+    PROJECT_AGENT_ROLES,
+    PROJECT_RUN_DEFAULTS_RULES,
+    RUN_OVERVIEW,
+    UNFINISHED_RUNS,
+)
 from khoailanggraph.platform.app_state import (
     SESSION_FACTORY,
     SETTINGS,
@@ -90,6 +97,11 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     SESSION_READER.provide(state, container.session_reader)
     AGENT_ROLES.provide(state, container.agent_roles)
     RUN_DEFAULTS_RULES.provide(state, container.run_defaults_rules)
+    PROJECT_AGENT_ROLES.provide(state, container.agent_roles)
+    PROJECT_RUN_DEFAULTS_RULES.provide(state, container.run_defaults_rules)
+    RUN_OVERVIEW.provide(state, lambda: runs.run_activity)
+    UNFINISHED_RUNS.provide(state, lambda: runs.run_activity)
+    ITEM_COUNTS.provide(state, lambda: artifacts.SqlItemCounts)
     model_catalog.MODEL_REGISTRY.provide(state, container.model_registry)
     runs.RUN_DISPATCHER.provide(state, container.run_dispatcher)
     keep_state(app, state)
