@@ -31,7 +31,7 @@ def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Doc
     storage = settings.storage
     return Documents(
         SqlDocumentRepository(db),
-        save_file=FileStore(storage.documents_dir).save,
+        files=FileStore(storage.documents_dir),
         extractors=TEXT_EXTRACTORS,
         max_chars=storage.max_document_chars,
         clock=utcnow,

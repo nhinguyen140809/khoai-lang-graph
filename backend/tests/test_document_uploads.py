@@ -46,7 +46,7 @@ def test_every_format_of_a_document_has_an_extractor() -> None:
 async def test_a_file_of_another_format_is_refused_with_the_formats_it_may_have() -> None:
     documents = Documents(
         None,  # type: ignore[arg-type]
-        save_file=None,  # type: ignore[arg-type]
+        files=None,  # type: ignore[arg-type]
         extractors=TEXT_EXTRACTORS,
         max_chars=100,
         clock=None,  # type: ignore[arg-type]

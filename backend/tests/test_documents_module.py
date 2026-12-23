@@ -78,14 +78,25 @@ class Projects:
         return user_id == self.owner_id
 
 
-async def _saved_file(payload: bytes) -> str:
-    return f"key-{len(payload)}"
+class InMemoryFileStore:
+    def __init__(self) -> None:
+        self.files: dict[str, bytes] = {}
+
+    async def save(self, content: bytes) -> str:
+        key = f"key-{len(self.files)}"
+        self.files[key] = content
+        return key
+
+    async def delete(self, key: str) -> None:
+        self.files.pop(key, None)
 
 
-def _documents(repository: InMemoryDocumentRepository) -> Documents:
+def _documents(
+    repository: InMemoryDocumentRepository, files: InMemoryFileStore | None = None
+) -> Documents:
     return Documents(
         repository,
-        save_file=_saved_file,
+        files=files or InMemoryFileStore(),
         extractors=TEXT_EXTRACTORS,
         max_chars=MAX_CHARS,
         clock=lambda: NOW,
@@ -114,7 +125,7 @@ async def test_a_first_upload_is_version_1_of_a_new_document_titled_after_its_fi
     document = repository.documents[version.document_id]
     assert (version.version, document.latest_version) == (1, 1)
     assert (document.title, document.format) == ("notes.md", DocumentFormat.MD)
-    assert version.content.storage_key == "key-7"
+    assert version.content.storage_key == "key-0"
 
 
 async def test_the_text_of_an_upload_is_cut_at_the_most_characters_a_document_keeps() -> None:
@@ -218,3 +229,19 @@ async def test_a_document_of_a_project_the_user_may_not_open_is_an_unknown_docum
         await access.open_document(version.document_id, uuid4())
 
     assert raised.value.detail == messages.DOCUMENT_NOT_FOUND
+
+
+class FailingVersionRepository(InMemoryDocumentRepository):
+    async def add_next_version(
+        self, document_id: UUID, build: Callable[[int], DocumentVersion]
+    ) -> DocumentVersion:
+        raise RuntimeError(document_id)
+
+
+async def test_the_file_of_a_version_that_could_not_be_kept_is_deleted() -> None:
+    files = InMemoryFileStore()
+
+    with pytest.raises(RuntimeError):
+        await _documents(FailingVersionRepository(), files).upload(uuid4(), _upload())
+
+    assert files.files == {}

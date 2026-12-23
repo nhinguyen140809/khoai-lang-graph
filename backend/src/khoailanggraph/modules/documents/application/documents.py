@@ -22,7 +22,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.documents.application.ports import (
-        SaveFile,
+        DocumentFileStore,
         TextExtractor,
     )
     from khoailanggraph.modules.documents.domain.repositories import DocumentWriteRepository
@@ -52,14 +52,14 @@ class Documents:
         self,
         repository: DocumentWriteRepository,
         *,
-        save_file: SaveFile,
+        files: DocumentFileStore,
         extractors: Mapping[DocumentFormat, TextExtractor],
         max_chars: int,
         clock: Clock,
         new_id: IdSource,
     ) -> None:
         self._repository = repository
-        self._save_file = save_file
+        self._files = files
         self._extractors = extractors
         self._max_chars = max_chars
         self._clock = clock
@@ -68,7 +68,7 @@ class Documents:
     async def upload(self, project_id: UUID, upload: Upload) -> DocumentVersion:
         """Keep the file as the first version of a new document, or as the next version of the
         document that the upload names. The text of the file is cut at the most characters that
-        a document keeps."""
+        a document keeps. The bytes are dropped again when the version cannot be kept."""
         filename = upload.filename or UNNAMED_FILE
         document_format = self._format_of(filename)
         now = self._clock()
@@ -90,21 +90,23 @@ class Documents:
                 raise not_found(messages.DOCUMENT_NOT_FOUND)
             document = found.after_new_version(upload.title, now)
             await self._repository.save(document)
-        content = VersionContent(
-            size_bytes=len(upload.payload),
-            text=self._extractors[document_format](upload.payload)[: self._max_chars],
-            storage_key=await self._save_file(upload.payload),
-        )
-        return await self._repository.add_next_version(
-            document.id,
-            lambda number: DocumentVersion(
-                id=self._new_id(),
-                document_id=document.id,
-                version=number,
-                content=content,
-                created_at=now,
-            ),
-        )
+        text = self._extractors[document_format](upload.payload)[: self._max_chars]
+        storage_key = await self._files.save(upload.payload)
+        content = VersionContent(size_bytes=len(upload.payload), text=text, storage_key=storage_key)
+        try:
+            return await self._repository.add_next_version(
+                document.id,
+                lambda number: DocumentVersion(
+                    id=self._new_id(),
+                    document_id=document.id,
+                    version=number,
+                    content=content,
+                    created_at=now,
+                ),
+            )
+        except BaseException:
+            await self._files.delete(storage_key)
+            raise
 
     async def delete(self, document: UploadedDocument) -> None:
         """Leave the document out of the lists; its versions stay stored."""
