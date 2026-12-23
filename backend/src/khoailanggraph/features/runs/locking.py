@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs import messages
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.threads import lock_thread
+from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:

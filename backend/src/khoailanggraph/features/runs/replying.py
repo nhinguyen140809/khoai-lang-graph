@@ -22,7 +22,7 @@ from sqlalchemy import and_, or_, select
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.assistant import DecisionKind, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.runs import config as run_config_rules
@@ -31,10 +31,11 @@ from khoailanggraph.features.runs.config import RunChoices
 from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.tracing import walk_trace
-from khoailanggraph.features.threads import lock_thread
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes

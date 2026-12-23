@@ -15,15 +15,17 @@ from sqlalchemy import delete, select
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.domain.statuses import MessageAuthor, MessageDelivery, StepStatus
+from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.assistant import service
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.features.threads import lock_thread, take_back_from_step
-from khoailanggraph.features.threads.models import MessageRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.llm.usage import add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
+from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
@@ -37,8 +39,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.assistant.service import AssistantOutcome
-    from khoailanggraph.features.threads.models import ThreadRow
     from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 
 # The only node and stage of the workflow: the definition names them, and the step is theirs.
 NODE = "assistant"

@@ -1,0 +1,99 @@
+"""The routes of the threads: the conversations of a project."""
+
+from __future__ import annotations
+
+from typing import Annotated
+from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
+
+from fastapi import APIRouter, Query, Request, Response
+
+from khoailanggraph.modules.projects import OwnsProject
+from khoailanggraph.modules.threads.infrastructure import schemas
+from khoailanggraph.modules.threads.infrastructure.dependencies import (  # noqa: TC001 - FastAPI reads the annotation at run time
+    OwnedThread,
+    UserThreads,
+    UserThreadSummaries,
+)
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.errors import ErrorCode
+
+router = APIRouter(tags=["threads"])
+
+
+@router.get("/projects/{project_id}/threads", dependencies=[OwnsProject])
+async def list_threads(
+    project_id: UUID,
+    user: CurrentUser,
+    summaries: UserThreadSummaries,
+    cursor: Cursor = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+) -> Page[schemas.ThreadSummaryResponse]:
+    """The threads of the project, the latest message first."""
+    page = await summaries.of_project(project_id, user.id, cursor=cursor, limit=limit)
+    return Page(
+        items=[schemas.summary_response(summary) for summary in page.summaries],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.post("/projects/{project_id}/threads", status_code=201, dependencies=[OwnsProject])
+async def create_thread(
+    project_id: UUID,
+    request: Request,
+    user: CurrentUser,
+    threads: UserThreads,
+    summaries: UserThreadSummaries,
+    response: Response,
+) -> schemas.ThreadSummaryResponse:
+    """Create an empty thread; 201 with its path in `Location`."""
+    thread = await threads.create(project_id, user.id)
+    response.headers["Location"] = path_to(request, get_thread, thread_id=thread.id)
+    return schemas.summary_response(await summaries.of_thread(thread))
+
+
+@router.get("/threads")
+async def list_user_threads(
+    user: CurrentUser,
+    summaries: UserThreadSummaries,
+    project_id: Annotated[UUID | None, Query()] = None,
+    cursor: Cursor = 0,
+    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+) -> Page[schemas.ThreadSummaryResponse]:
+    """The threads of the user across their projects, `?project_id=` keeps those of one project;
+    the latest message first."""
+    page = await summaries.of_user(user.id, project_id, cursor=cursor, limit=limit)
+    return Page(
+        items=[schemas.summary_response(summary) for summary in page.summaries],
+        next_cursor=page.next_cursor,
+    )
+
+
+@router.patch("/threads/{thread_id}")
+async def update_thread(
+    thread: OwnedThread,
+    body: schemas.ThreadPatch,
+    threads: UserThreads,
+    summaries: UserThreadSummaries,
+) -> schemas.ThreadSummaryResponse:
+    """Change the title or the status of a thread."""
+    changed = await threads.update(thread, schemas.thread_changes(body))
+    return schemas.summary_response(await summaries.of_thread(changed))
+
+
+@router.delete("/threads/{thread_id}", status_code=204)
+@raises(ErrorCode.INVALID_STATE)
+async def delete_thread(thread: OwnedThread, threads: UserThreads) -> Response:
+    """Delete a thread; one with a run that is not finished answers 409."""
+    await threads.delete(thread)
+    return Response(status_code=204)
+
+
+@router.get("/threads/{thread_id}")
+async def get_thread(
+    thread: OwnedThread, summaries: UserThreadSummaries
+) -> schemas.ThreadSummaryResponse:
+    """One thread, with its run that is not finished and the status of its latest run."""
+    return schemas.summary_response(await summaries.of_thread(thread))

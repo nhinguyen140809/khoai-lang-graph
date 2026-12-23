@@ -8,9 +8,6 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import (
-    MessageDelivery,
-)
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import replying, schemas, service
@@ -22,8 +19,9 @@ from khoailanggraph.features.runs.dependencies import (
 from khoailanggraph.features.runs.models import (
     RunRow,
 )
-from khoailanggraph.features.threads import MessageRow, OwnedThread, OwnsThread, ThreadRow
 from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.threads import MessageDelivery, OwnedThreadSnapshot, OwnsThread
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -150,7 +148,7 @@ async def _send(
 )
 @raises(ErrorCode.BUDGET_EXCEEDED, ErrorCode.INVALID_STATE)
 async def send_message(
-    thread: OwnedThread,
+    thread: OwnedThreadSnapshot,
     policy: Policy,
     db: deps.DbSession,
     idempotent: Idempotent,
@@ -163,5 +161,6 @@ async def send_message(
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    result = await _send(run_dispatcher(request.app), db, policy, thread, body)
+    thread_row = await db.get_one(ThreadRow, thread.id)
+    result = await _send(run_dispatcher(request.app), db, policy, thread_row, body)
     return await idempotent.remember(201, result)

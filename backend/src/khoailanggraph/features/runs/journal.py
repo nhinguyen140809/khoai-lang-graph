@@ -14,9 +14,9 @@ from sqlalchemy import func, select
 from khoailanggraph.agents.requirements_engineering import ArtifactRef, ItemRef, latest_definition
 from khoailanggraph.features.artifacts import SqlEntryLookup
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message_sync
 from khoailanggraph.llm.note_stream import fit_note
+from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number

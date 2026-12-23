@@ -307,7 +307,6 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.service",
     "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.models",
     "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.usage",
-    "khoailanggraph.features.threads.service -> khoailanggraph.features.runs.models",
 ]
 
 # Inside a module, the infrastructure imports the application and the domain, the application
@@ -319,6 +318,7 @@ containers = [
     "khoailanggraph.modules.accounts",
     "khoailanggraph.modules.documents",
     "khoailanggraph.modules.projects",
+    "khoailanggraph.modules.threads",
 ]
 layers = ["infrastructure", "application", "domain"]
 
@@ -334,6 +334,8 @@ source_modules = [
     "khoailanggraph.modules.projects.application",
     "khoailanggraph.modules.documents.domain",
     "khoailanggraph.modules.documents.application",
+    "khoailanggraph.modules.threads.domain",
+    "khoailanggraph.modules.threads.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -398,6 +400,46 @@ allowed_importers = [
     "khoailanggraph.modules.documents",
     "khoailanggraph.api",
     "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the threads module and the composition roots import the inside of the threads"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.threads.domain",
+    "khoailanggraph.modules.threads.application",
+    "khoailanggraph.modules.threads.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.threads",
+    "khoailanggraph.api",
+    "khoailanggraph.main",
+]
+ignore_imports = [
+    # Not moved yet: the runs and the assistant write and read the messages of a thread, number
+    # them and take the lock of the thread; each entry goes when its feature moves and reads the
+    # messages through the facade of the threads.
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.threads.infrastructure.delivery",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.threads.infrastructure.history",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.assistant.watcher -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.threads.infrastructure.history",
+    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.runs.journal -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.runs.journal -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.runs.locking -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.runs.message_router -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.runs.recovery -> khoailanggraph.modules.threads.infrastructure.delivery",
+    "khoailanggraph.features.runs.recovery -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.runs.replying -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.runs.replying -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.runs.router -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.features.runs.service -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.features.runs.service -> khoailanggraph.modules.threads.infrastructure.tables",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract

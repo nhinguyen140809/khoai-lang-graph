@@ -1,0 +1,36 @@
+"""Which threads a user may open."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from khoailanggraph.modules.threads.domain import messages
+from khoailanggraph.shared.types.errors import not_found
+
+if TYPE_CHECKING:
+    from uuid import UUID
+
+    from khoailanggraph.modules.threads.application.ports import IsProjectOpen
+    from khoailanggraph.modules.threads.domain.repositories import ThreadReadRepository
+    from khoailanggraph.modules.threads.domain.thread import Thread
+
+
+class ThreadAccess:
+    """Finds a thread for a user who may open its project."""
+
+    def __init__(self, threads: ThreadReadRepository, is_project_open: IsProjectOpen) -> None:
+        self._threads = threads
+        self._is_project_open = is_project_open
+
+    async def open_thread(self, thread_id: UUID, user_id: UUID) -> Thread:
+        """The thread, when it is not deleted and the user may open its project. Any other thread
+        answers `404` like a missing one, so an id cannot tell that a thread of another user
+        exists."""
+        thread = await self._threads.by_id(thread_id)
+        if (
+            thread is None
+            or thread.is_deleted()
+            or not await self._is_project_open(thread.project_id, user_id)
+        ):
+            raise not_found(messages.THREAD_NOT_FOUND)
+        return thread

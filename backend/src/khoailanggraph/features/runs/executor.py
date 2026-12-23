@@ -37,14 +37,7 @@ from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
 from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
-from khoailanggraph.domain.statuses import (
-    DirectiveSource,
-    InterruptStatus,
-    MessageAuthor,
-    MessageDelivery,
-    StepStatus,
-)
-from khoailanggraph.features import threads
+from khoailanggraph.domain.statuses import DirectiveSource, InterruptStatus, StepStatus
 from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
@@ -64,8 +57,6 @@ from khoailanggraph.features.runs.step_results import forget_results, save_resul
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
-from khoailanggraph.features.threads.models import MessageRow, ThreadRow
-from khoailanggraph.features.threads.sequence import add_message_sync, lock_thread
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
@@ -74,6 +65,10 @@ from khoailanggraph.modules.projects import (
     SyncProjectsFacade,
     sync_projects_facade,
 )
+from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
+from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync, lock_thread
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
@@ -572,10 +567,10 @@ class RunWalker:
         """The last messages of the thread before the ones the router reads now, oldest first."""
         runs = self.dependencies.runs
         waiting = {entry["id"] for entry in self.pending_for_router}
-        latest = threads.latest_messages(self.thread.id, runs.history_max_messages + len(waiting))
+        latest = latest_messages(self.thread.id, runs.history_max_messages + len(waiting))
         rows = [row for row in self.session.scalars(latest) if str(row.id) not in waiting]
         return [
-            threads.history_line(row, runs.history_max_message_chars)
+            history_line(row, runs.history_max_message_chars)
             for row in reversed(rows[: runs.history_max_messages])
         ]
 

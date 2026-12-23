@@ -4,5 +4,5 @@ MODULE_LINES: dict[str, int] = {
     "agents.requirements_engineering.nodes": 2638,
     "agents.requirements_engineering.outputs": 610,
     "features.artifacts.service": 689,
-    "features.runs.executor": 970,
+    "features.runs.executor": 965,
 }

@@ -22,6 +22,7 @@ from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
 )
+from khoailanggraph.modules.threads.infrastructure.dependencies import THREAD_PORTS, ThreadPorts
 from khoailanggraph.platform.app_state import (
     SESSION_FACTORY,
     SETTINGS,
@@ -108,6 +109,12 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
             item_counts=artifacts.SqlItemCounts,
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
+        ),
+    )
+    THREAD_PORTS.provide(
+        state,
+        lambda: ThreadPorts(
+            run_overview=runs.thread_run_overview, unfinished_runs=runs.unfinished_thread_runs
         ),
     )
     model_catalog.MODEL_REGISTRY.provide(state, container.model_registry)

@@ -22,6 +22,10 @@ if TYPE_CHECKING:
         SqlRunOverview,
         SqlUnfinishedRuns,
     )
+    from khoailanggraph.features.runs.thread_activity import (
+        SqlThreadRunOverview,
+        SqlUnfinishedThreadRuns,
+    )
     from khoailanggraph.platform.jobs import JobHandler, JobKind
     from khoailanggraph.settings import DatabaseSettings, RunExecution
 
@@ -36,7 +40,9 @@ __all__ = [
     "run_dispatcher",
     "run_executor",
     "run_overview",
+    "thread_run_overview",
     "unfinished_runs",
+    "unfinished_thread_runs",
 ]
 
 # What starts the runs and the replies of an API process, with what the process opened.
@@ -105,3 +111,19 @@ def unfinished_runs(db: AsyncSession) -> SqlUnfinishedRuns:
     from khoailanggraph.features.runs.project_activity import SqlUnfinishedRuns  # noqa: PLC0415
 
     return SqlUnfinishedRuns(db)
+
+
+def thread_run_overview(db: AsyncSession) -> SqlThreadRunOverview:
+    """The runs of the threads, as a list of threads shows them, read with the session `db`."""
+    from khoailanggraph.features.runs.thread_activity import SqlThreadRunOverview  # noqa: PLC0415
+
+    return SqlThreadRunOverview(db)
+
+
+def unfinished_thread_runs(db: AsyncSession) -> SqlUnfinishedThreadRuns:
+    """Whether a thread has a run that is not finished, read with the session `db`."""
+    from khoailanggraph.features.runs.thread_activity import (  # noqa: PLC0415
+        SqlUnfinishedThreadRuns,
+    )
+
+    return SqlUnfinishedThreadRuns(db)
