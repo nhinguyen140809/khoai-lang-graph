@@ -7,21 +7,14 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_defaults import RunDefaults
+
 if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
     from khoailanggraph.shared.types.agent_role import AgentRole
-
-
-@dataclass(slots=True, kw_only=True)
-class RunDefaults:
-    """The settings of a new run that the user set; None means not set."""
-
-    review_checkpoints: list[str] | None = None
-    max_steps: int | None = None
-    max_cost_usd: float | None = None
-    parameters: dict[str, object] | None = None
 
 
 class Theme(StrEnum):
@@ -32,22 +25,15 @@ class Theme(StrEnum):
     SYSTEM = "system"
 
 
-class Language(StrEnum):
-    """A language of the app and of the documents it writes."""
-
-    EN = "en"
-    VI = "vi"
-
-
-# The language of the app and of the documents of a user who never chose one.
-DEFAULT_LANGUAGE = Language.EN
-
-
 class View(StrEnum):
     """How much of the work of the agents the app shows."""
 
     USER = "user"
     DEVELOPER = "developer"
+
+
+# The language of the app and of the documents of a user who never chose one.
+DEFAULT_LANGUAGE = Language.EN
 
 
 @dataclass(slots=True, kw_only=True)

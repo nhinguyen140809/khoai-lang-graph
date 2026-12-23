@@ -21,7 +21,7 @@ from khoailanggraph.features.artifacts.dependencies import (
     OwnsArtifact,
     OwnsItemOrDeleted,
 )
-from khoailanggraph.features.projects import OwnsProject
+from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page

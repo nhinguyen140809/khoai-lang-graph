@@ -13,8 +13,8 @@ from httpx import ASGITransport, AsyncClient
 from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.statuses import RunStatus
-from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.features.runs.project_activity import ROLLUP_ORDER
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.app import open_app
@@ -217,6 +217,20 @@ async def test_a_language_left_out_is_the_default_language_of_the_user(
     response = await signed_in.post("/projects", json={"name": "Dự án"})
 
     assert response.json()["output_language"] == "vi"
+
+
+async def test_a_problem_of_a_project_change_names_the_field_of_the_request(
+    signed_in: AsyncClient,
+) -> None:
+    project_id = (await signed_in.post("/projects", json=PROJECT_BODY)).json()["id"]
+
+    response = await signed_in.patch(
+        f"/projects/{project_id}", json={"run_config": {"max_steps": 0}, "status": None}
+    )
+
+    assert response.status_code == 422
+    fields = {problem["field"] for problem in response.json()["errors"]}
+    assert fields == {"run_config.max_steps", "status"}
 
 
 async def test_a_name_of_spaces_is_refused(signed_in: AsyncClient) -> None:

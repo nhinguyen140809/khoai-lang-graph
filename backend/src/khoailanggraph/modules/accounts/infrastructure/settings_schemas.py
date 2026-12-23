@@ -13,9 +13,12 @@ from khoailanggraph.modules.accounts.application.user_settings_service import (
     SettingsChanges,
 )
 from khoailanggraph.modules.accounts.domain import user_settings
-from khoailanggraph.modules.accounts.domain.user_settings import Language, RunDefaults, Theme, View
+from khoailanggraph.modules.accounts.domain.user_settings import Theme, View
+from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -38,7 +41,7 @@ class UserSettingsResponse(BaseModel):
     ui_language: Language
     preferred_view: View | None
     default_output_language: Language
-    default_run_config: RunDefaults
+    default_run_config: RunDefaultsSchema
     notify_on_interrupt: bool
     notify_on_run_finished: bool
     created_at: IsoDatetime
@@ -54,7 +57,7 @@ class UserSettingsPatch(BaseModel):
     ui_language: Language | None = None
     preferred_view: View | None = None
     default_output_language: Language | None = None
-    default_run_config: RunDefaults | None = None
+    default_run_config: RunDefaultsSchema | None = None
     notify_on_interrupt: bool | None = None
     notify_on_run_finished: bool | None = None
 
@@ -87,8 +90,17 @@ def settings_response(settings: user_settings.UserSettings) -> UserSettingsRespo
 
 def settings_changes(patch: UserSettingsPatch) -> SettingsChanges:
     """The settings that a patch names, each with its new value."""
-    values = {_SETTING_OF_API_NAME[name]: getattr(patch, name) for name in patch.model_fields_set}
-    return SettingsChanges(given=frozenset(values), **values)
+    run_defaults = patch.default_run_config
+    return SettingsChanges(
+        given=frozenset(_SETTING_OF_API_NAME[name] for name in patch.model_fields_set),
+        theme=patch.theme,
+        ui_language=patch.ui_language,
+        preferred_view=patch.preferred_view,
+        default_output_language=patch.default_output_language,
+        run_defaults=None if run_defaults is None else RunDefaults(**run_defaults.model_dump()),
+        notify_on_interrupt=patch.notify_on_interrupt,
+        notify_on_run_finished=patch.notify_on_run_finished,
+    )
 
 
 def model_setting_schemas(chosen: Sequence[user_settings.ModelSetting]) -> list[ModelSettingSchema]:

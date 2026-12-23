@@ -25,9 +25,10 @@ from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.assistant.tools.guide import task_pages
 from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
 from khoailanggraph.features.documents.models import SourceDocumentRow
-from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
+from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.settings import AssistantSettings
 from support.api_helpers import REGISTER
 from support.app import open_app
@@ -58,7 +59,7 @@ async def app() -> AsyncIterator[FastAPI]:
 @pytest.fixture
 async def seeded(
     app: FastAPI,
-) -> AsyncIterator[tuple[AsyncSession, ProjectRow, UserRow]]:
+) -> AsyncIterator[tuple[AsyncSession, ProjectSnapshot, UserRow]]:
     """A project of a user with a specification, one open issue and a finished run."""
     transport = ASGITransport(app=app)
     async with AsyncClient(
@@ -73,7 +74,8 @@ async def seeded(
 
     factory: async_sessionmaker[AsyncSession] = container_of(app).session_factory()
     async with factory() as session:
-        project = await session.get(ProjectRow, UUID(project_id))
+        project = await projects_facade(session).project_of_any_owner(UUID(project_id))
+        assert project is not None
         assert project is not None
         user = await session.get(UserRow, project.owner_id)
         assert user is not None
@@ -173,7 +175,7 @@ async def seeded(
 
 def _context(
     session: AsyncSession,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     user: UserRow,
     run_config: RunConfig | None = None,
 ) -> ToolContext:
@@ -189,7 +191,7 @@ def _context(
 
 async def _tool(
     session: AsyncSession,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     user: UserRow,
     name: str,
     key: str | None = None,
@@ -202,7 +204,7 @@ async def _tool(
 
 
 async def test_read_item_names_the_fields_of_one_item(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -215,7 +217,7 @@ async def test_read_item_names_the_fields_of_one_item(
 
 
 async def test_read_item_gives_a_long_item_whole_and_names_what_it_leaves_out(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     row = await session.scalar(select(ArtifactItemRow).where(ArtifactItemRow.key == "REQ-004"))
@@ -240,7 +242,7 @@ async def test_read_item_gives_a_long_item_whole_and_names_what_it_leaves_out(
 
 
 async def test_read_item_says_so_when_the_key_is_missing(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -250,7 +252,7 @@ async def test_read_item_says_so_when_the_key_is_missing(
 
 
 async def test_read_document_lists_the_items_of_the_newest_document(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -263,7 +265,7 @@ async def test_read_document_lists_the_items_of_the_newest_document(
 
 
 async def test_read_document_without_a_kind_names_the_kinds(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -274,7 +276,7 @@ async def test_read_document_without_a_kind_names_the_kinds(
 
 
 async def test_open_issues_reads_the_open_findings_only(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -287,7 +289,7 @@ async def test_open_issues_reads_the_open_findings_only(
 
 
 async def test_latest_run_explains_the_failure(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -299,7 +301,7 @@ async def test_latest_run_explains_the_failure(
 
 
 async def test_step_info_reads_the_definition(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -310,7 +312,7 @@ async def test_step_info_reads_the_definition(
 
 
 async def test_step_info_without_a_step_lists_them(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -321,7 +323,7 @@ async def test_step_info_without_a_step_lists_them(
 
 
 async def test_budget_left_says_what_the_month_cost(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -331,7 +333,7 @@ async def test_budget_left_says_what_the_month_cost(
 
 
 async def test_trace_item_reads_the_chain_it_belongs_to(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -341,7 +343,7 @@ async def test_trace_item_reads_the_chain_it_belongs_to(
 
 
 async def test_an_unknown_tool_reads_nothing(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -351,7 +353,7 @@ async def test_an_unknown_tool_reads_nothing(
 
 
 async def test_the_reads_note_what_they_looked_at(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     context = _context(session, project, user)
@@ -371,7 +373,7 @@ async def test_the_reads_note_what_they_looked_at(
 
 
 async def test_a_reply_refers_to_no_more_records_than_the_limit(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     context = _context(session, project, user)
@@ -385,7 +387,7 @@ async def test_a_reply_refers_to_no_more_records_than_the_limit(
 
 
 async def test_list_documents_gives_the_id_that_a_command_opens_each_one_by(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     context = _context(session, project, user)
@@ -398,7 +400,7 @@ async def test_list_documents_gives_the_id_that_a_command_opens_each_one_by(
 
 
 async def test_project_overview_counts_what_the_project_holds_by_kind(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -410,7 +412,7 @@ async def test_project_overview_counts_what_the_project_holds_by_kind(
 
 
 async def test_search_items_finds_an_item_by_its_words_and_notes_it(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     context = _context(session, project, user)
@@ -426,7 +428,7 @@ async def test_search_items_finds_an_item_by_its_words_and_notes_it(
 
 
 async def test_run_settings_names_the_effective_limit_of_each_setting(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -454,7 +456,7 @@ async def _specification(session: AsyncSession) -> ArtifactRow:
 
 
 async def test_read_document_gives_what_the_document_says_in_its_own_fields(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     spec = await _specification(session)
@@ -472,7 +474,7 @@ async def test_read_document_gives_what_the_document_says_in_its_own_fields(
 
 
 async def test_read_document_does_not_read_a_document_of_another_project(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     other = ProjectRow(owner_id=user.id, name="Other", output_language="en")
@@ -496,7 +498,7 @@ async def test_read_document_does_not_read_a_document_of_another_project(
 
 @pytest.mark.parametrize("title_length", [10, 200])
 async def test_read_document_reaches_every_item_of_a_long_document_by_the_key_it_gives(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow], title_length: int
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow], title_length: int
 ) -> None:
     session, project, user = seeded
     spec = await _specification(session)
@@ -530,7 +532,7 @@ async def test_read_document_reaches_every_item_of_a_long_document_by_the_key_it
 
 
 async def test_latest_run_gives_its_cost_and_the_review_that_waits(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     run = await session.scalar(select(RunRow))
@@ -568,7 +570,7 @@ async def test_latest_run_gives_its_cost_and_the_review_that_waits(
 
 
 async def test_coverage_gaps_names_the_requirements_that_lack_a_link(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -581,7 +583,7 @@ async def test_coverage_gaps_names_the_requirements_that_lack_a_link(
 
 
 async def test_list_documents_lists_the_files_that_the_user_uploaded(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     before = await _tool(session, project, user, "list_documents")
@@ -599,7 +601,7 @@ async def test_list_documents_lists_the_files_that_the_user_uploaded(
 
 
 async def test_look_up_term_gives_the_meaning_of_the_project_before_that_of_the_app(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
     spec = await _specification(session)
@@ -641,7 +643,7 @@ async def test_look_up_term_gives_the_meaning_of_the_project_before_that_of_the_
     ],
 )
 async def test_look_up_term_knows_the_concepts_the_fields_the_values_and_the_agents_of_the_app(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow], name: str, meaning: str
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow], name: str, meaning: str
 ) -> None:
     session, project, user = seeded
 
@@ -651,7 +653,7 @@ async def test_look_up_term_knows_the_concepts_the_fields_the_values_and_the_age
 
 
 async def test_look_up_term_says_when_nobody_defines_the_word_and_names_similar_ones(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -663,7 +665,7 @@ async def test_look_up_term_says_when_nobody_defines_the_word_and_names_similar_
 
 
 async def test_read_guide_gives_every_page_whole(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow],
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow],
 ) -> None:
     session, project, user = seeded
 
@@ -674,7 +676,7 @@ async def test_read_guide_gives_every_page_whole(
 
 @pytest.mark.parametrize("name", [None, "concepts", "../secrets"])
 async def test_read_guide_lists_the_pages_when_the_key_names_none(
-    seeded: tuple[AsyncSession, ProjectRow, UserRow], name: str | None
+    seeded: tuple[AsyncSession, ProjectSnapshot, UserRow], name: str | None
 ) -> None:
     session, project, user = seeded
 

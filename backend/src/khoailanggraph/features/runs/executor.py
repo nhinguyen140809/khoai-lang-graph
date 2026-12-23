@@ -23,7 +23,7 @@ import asyncio
 import json
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
@@ -48,7 +48,6 @@ from khoailanggraph.domain.statuses import (
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.documents.service import sync_latest_texts
-from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
@@ -71,13 +70,18 @@ from khoailanggraph.features.threads.sequence import add_message_sync, lock_thre
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.projects import (
+    ProjectSnapshot,
+    SyncProjectsFacade,
+    sync_projects_facade,
+)
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import RunExecution
-from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -87,7 +91,6 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
 
-PROJECT_NAME_LENGTH = 60
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
 # limit of the graph leaves room for them, so that the run reaches its own limit first.
 SUPERSTEPS_PER_STEP = 2
@@ -97,14 +100,6 @@ TOKEN_GROUP_SECONDS = 0.2
 
 def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
     return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
-
-
-def _error_code(value: object) -> ErrorCode:
-    """The code a step failed with; a value that is not a known code counts as a node failure."""
-    try:
-        return ErrorCode(str(value))
-    except ValueError:
-        return ErrorCode.NODE_FAILED
 
 
 class RunExecutor:
@@ -185,7 +180,8 @@ class RunWalker:
     session: Session = field(init=False)
     run: RunRow = field(init=False)
     thread: ThreadRow = field(init=False)
-    project: ProjectRow = field(init=False)
+    project: ProjectSnapshot = field(init=False)
+    projects: SyncProjectsFacade = field(init=False)
     journal: RunJournal = field(init=False)
     changes: ChangeSet = field(init=False)
     results: list[StepResult] = field(default_factory=list)
@@ -227,7 +223,10 @@ class RunWalker:
                 return None
             self.run = run
             self.thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
-            self.project = cast("ProjectRow", session.get(ProjectRow, run.project_id))
+            self.projects = sync_projects_facade(session)
+            self.project = cast(
+                "ProjectSnapshot", self.projects.project_of_any_owner(run.project_id)
+            )
             self.config = read_object(run.run_config_json)
             self.limits = ExecutionConfig.model_validate(self.config)
             self.run_usage = usage_of(run.usage_json)
@@ -715,11 +714,10 @@ class RunWalker:
         """A project created without a name gets one from the intent of its first run."""
         if self.project.name is not None or self.state is None:
             return
-        words = " ".join(str(self.state["initial_intent"]).split())
-        name = words if len(words) <= PROJECT_NAME_LENGTH else words[:PROJECT_NAME_LENGTH].rstrip()
-        if not name:
+        name = self.projects.name_from_idea(self.project.id, str(self.state["initial_intent"]))
+        if name is None:
             return
-        self.project.name = name
+        self.project = replace(self.project, name=name)
         self.journal.tell(
             "project_named",
             {"step_id": str(step.id), "project_id": str(self.project.id), "name": name},
@@ -756,7 +754,7 @@ class RunWalker:
         if failed:
             error = dict(self.chunk.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
-            self.failure = (_error_code(error.get("code")), step.error)
+            self.failure = (run_code_named(error.get("code")), step.error)
         self.run.current_stage = str(state.get("current_stage", self.run.current_stage))
         self.run.iteration_count = int(state.get("iteration_count", 0))
         self.journal.tell(
@@ -895,7 +893,7 @@ class RunWalker:
         if failed and self.failure is None:
             error = dict(current.get("error") or {})
             self.failure = (
-                _error_code(error.get("code")),
+                run_code_named(error.get("code")),
                 str(error.get("message") or "the workflow failed"),
             )
         run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED

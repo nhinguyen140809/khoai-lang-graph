@@ -1,17 +1,18 @@
-"""Projects and their key counters (dbml workspace group)."""
+"""The tables of the projects, and the running numbers of the keys of each project."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
+from sqlalchemy import DateTime, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.domain.statuses import ProjectStatus
+from khoailanggraph.modules.projects.domain.project import ProjectStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.language import Language
 
 
 class ProjectRow(Base):  # noqa: D101 - older than the rule
@@ -26,7 +27,7 @@ class ProjectRow(Base):  # noqa: D101 - older than the rule
     status: Mapped[ProjectStatus] = mapped_column(
         StrEnumType(ProjectStatus), default=ProjectStatus.ACTIVE, nullable=False
     )
-    output_language: Mapped[str] = mapped_column(String, default="en", nullable=False)
+    output_language: Mapped[str] = mapped_column(String, default=Language.EN, nullable=False)
     run_config_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     model_overrides_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     initial_message_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -38,19 +39,6 @@ class ProjectRow(Base):  # noqa: D101 - older than the rule
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
-class ProjectKeyCounterRow(Base):
-    """The running numbers of every key prefix, unique per project (§2.3)."""
-
-    __tablename__ = "project_key_counters"
-
-    project_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(), ForeignKey("projects.id"), primary_key=True
-    )
-    prefix: Mapped[str] = mapped_column(String, primary_key=True)
-    last_number: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-
-
 __all__ = [
-    "ProjectKeyCounterRow",
     "ProjectRow",
 ]

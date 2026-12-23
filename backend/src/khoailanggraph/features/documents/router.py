@@ -13,7 +13,7 @@ from khoailanggraph.features.documents.dependencies import (
     OwnsDocument,
     Uploads,
 )
-from khoailanggraph.features.projects import OwnsProject
+from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page

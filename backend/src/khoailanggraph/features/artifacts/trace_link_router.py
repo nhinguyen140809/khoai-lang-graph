@@ -9,7 +9,7 @@ from fastapi import APIRouter, Query
 
 from khoailanggraph.domain.entries import LinkType  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.artifacts import schemas, trace_links
-from khoailanggraph.features.projects import OwnsProject
+from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 

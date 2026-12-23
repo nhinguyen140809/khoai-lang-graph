@@ -7,9 +7,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 
-from khoailanggraph.features.projects import OwnsProject
 from khoailanggraph.features.threads import schemas, service
 from khoailanggraph.features.threads.dependencies import OwnedThread  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises

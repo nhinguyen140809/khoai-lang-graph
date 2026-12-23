@@ -8,8 +8,10 @@ from uuid import uuid4
 
 from khoailanggraph.modules.accounts import AccountsFacade
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
-from khoailanggraph.modules.accounts.domain.user_settings import Language, ModelSetting, RunDefaults
+from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

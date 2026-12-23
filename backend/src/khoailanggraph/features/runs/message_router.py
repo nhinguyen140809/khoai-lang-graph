@@ -12,8 +12,6 @@ from khoailanggraph.domain.statuses import (
     MessageDelivery,
 )
 from khoailanggraph.features.assistant import recorder as assistant_recorder
-from khoailanggraph.features.projects import service as projects_service
-from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import replying, schemas, service
 from khoailanggraph.features.runs.dependencies import (
@@ -25,10 +23,12 @@ from khoailanggraph.features.runs.models import (
     RunRow,
 )
 from khoailanggraph.features.threads import MessageRow, OwnedThread, OwnsThread, ThreadRow
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.ids import UUID  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import ErrorCode
@@ -63,7 +63,7 @@ class MessageBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     content: str
-    run_config: RunDefaults | None = None
+    run_config: RunDefaultsSchema | None = None
     models: dict[str, str] | None = None
 
 
@@ -113,7 +113,7 @@ async def _send(
     user_id = policy.user_id
     # The thread may name any id; only the project of the caller is read, and a thread of another
     # user responds as missing.
-    await projects_service.get_project_row(db, thread.project_id, user_id)
+    await projects_facade(db).open_project(thread.project_id, user_id)
 
     # The message is stored and the assistant replies to it as a job of the server: the request
     # ends here, and the run that replies is the run that the response names.

@@ -10,9 +10,7 @@ from pydantic import TypeAdapter
 from sqlalchemy import delete, select
 
 from khoailanggraph.modules.accounts.domain.user_settings import (
-    Language,
     ModelSetting,
-    RunDefaults,
     Theme,
     UserSettings,
     View,
@@ -23,6 +21,8 @@ from khoailanggraph.modules.accounts.infrastructure.tables import (
 )
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.utc import assume_utc
 
 if TYPE_CHECKING:

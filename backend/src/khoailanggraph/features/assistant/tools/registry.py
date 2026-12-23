@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
-    from khoailanggraph.features.projects.models import ProjectRow
+    from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings
 
 
@@ -72,7 +72,7 @@ class ToolContext:
     may give, and what was read."""
 
     session: AsyncSession
-    project: ProjectRow
+    project: ProjectSnapshot
     user_id: UUID
     default_budget_usd: float | None
     run_config: RunConfig

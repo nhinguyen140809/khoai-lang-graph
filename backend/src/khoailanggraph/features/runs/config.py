@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
-from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import messages, service
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 
@@ -24,8 +24,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm import ModelRegistry
+    from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import RunSettings
 
 
@@ -47,7 +47,7 @@ def server_review_checkpoints(runs: RunSettings) -> list[str]:
 
 
 def request_problems(
-    run_config: RunDefaults | None, models: Mapping[str, str] | None, registry: ModelRegistry
+    run_config: RunDefaultsSchema | None, models: Mapping[str, str] | None, registry: ModelRegistry
 ) -> None:
     """Answer `422 validation_failed` for the settings in a message request that are not valid;
     the models are checked against the registry."""
@@ -69,7 +69,7 @@ CHOICES_KEY = "choices"
 class RunChoices:
     """What the sender of a message chose for a run that the message may start."""
 
-    run_config: RunDefaults | None = None
+    run_config: RunDefaultsSchema | None = None
     models: dict[str, str] | None = None
 
 
@@ -89,14 +89,14 @@ def choices_of(run_input: bytes | None) -> RunChoices:
     chosen = read_object(run_input).get(CHOICES_KEY) or {}
     config = chosen.get("run_config")
     return RunChoices(
-        run_config=None if config is None else RunDefaults.model_validate(config),
+        run_config=None if config is None else RunDefaultsSchema.model_validate(config),
         models=chosen.get("models"),
     )
 
 
 async def resolve_run_config(
     session: AsyncSession,
-    project: ProjectRow,
+    project: ProjectSnapshot,
     user_id: UUID,
     runs: RunSettings,
     choices: RunChoices,
@@ -106,7 +106,7 @@ async def resolve_run_config(
     run_defaults = asdict(await accounts.run_defaults(user_id))
     levels: list[dict[str, Any]] = [
         choices.run_config.model_dump(exclude_none=True) if choices.run_config is not None else {},
-        read_object(project.run_config_json),
+        asdict(project.run_defaults),
         run_defaults,
     ]
 
@@ -124,7 +124,7 @@ async def resolve_run_config(
         **service.role_models(),
         **server_models(),
         **{str(agent_role): model_id for agent_role, model_id in chosen.items()},
-        **read_object(project.model_overrides_json),
+        **{str(agent_role): model_id for agent_role, model_id in project.model_overrides.items()},
         **dict(choices.models or {}),
     }
     return {
@@ -163,7 +163,9 @@ class RunPolicy:
         """Raise `budget_exceeded` when the month of the user has no budget left."""
         await service.ensure_budget(self._session, self.user_id, self._settings)
 
-    async def resolve_config(self, project: ProjectRow, choices: RunChoices) -> dict[str, object]:
+    async def resolve_config(
+        self, project: ProjectSnapshot, choices: RunChoices
+    ) -> dict[str, object]:
         """The settings a run starts with, from the choices down to the defaults."""
         return await resolve_run_config(
             self._session, project, self.user_id, self._settings, choices

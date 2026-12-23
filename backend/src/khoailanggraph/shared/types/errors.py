@@ -136,6 +136,14 @@ def run_code_of(error: Exception) -> ErrorCode:
     return ErrorCode.NODE_FAILED
 
 
+def run_code_named(value: object) -> ErrorCode:
+    """The code that a failed step stored; a value that is not a known code is `node_failed`."""
+    try:
+        return ErrorCode(str(value))
+    except ValueError:
+        return ErrorCode.NODE_FAILED
+
+
 class RateLimitedError(AppError):
     """`rate_limited`, with the whole seconds after which the request may be sent again."""
 

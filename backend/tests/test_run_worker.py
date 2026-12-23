@@ -17,9 +17,8 @@ from sqlalchemy import func, select
 from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.statuses import RunStatus, StepStatus
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.features.artifacts.models import ArtifactItemRow, ProjectKeyCounterRow
 from khoailanggraph.features.assistant.models import ReplyCostRow
-from khoailanggraph.features.projects.models import ProjectKeyCounterRow
 from khoailanggraph.features.runs import RUN_JOB, locking
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow

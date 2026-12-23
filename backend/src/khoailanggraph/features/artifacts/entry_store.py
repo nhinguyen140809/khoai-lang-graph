@@ -16,8 +16,12 @@ from khoailanggraph.domain.entries import (
     LinkType,
 )
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
-from khoailanggraph.features.projects.models import ProjectKeyCounterRow
+from khoailanggraph.features.artifacts.models import (
+    ArtifactItemRow,
+    ArtifactRow,
+    ProjectKeyCounterRow,
+    TraceLinkRow,
+)
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import read_object
 

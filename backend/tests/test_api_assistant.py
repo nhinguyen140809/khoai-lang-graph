@@ -116,13 +116,15 @@ async def test_a_message_about_the_application_gets_a_reply_without_a_run(
 async def test_a_message_about_the_work_starts_a_run(
     client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
-    _project_id, thread_id = project_and_thread
+    project_id, thread_id = project_and_thread
     with assistant_replies(kind="workflow"):
         response = await send_message(client, thread_id, TASK)
 
     body = response.json()
     assert body["run"] is not None
     assert body["run"]["status"] in {"queued", "running", "succeeded", "interrupted"}
+    project = (await client.get(f"/projects/{project_id}")).json()
+    assert project["initial_message_id"] == body["message"]["id"], "the idea of the project"
 
 
 async def test_a_command_that_names_another_projects_document_is_dropped(

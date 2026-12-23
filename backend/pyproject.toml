@@ -169,6 +169,7 @@ convention = "google"
 # Shapes that a framework sets.
 # A FastAPI endpoint takes each dependency and each part of the request as a parameter.
 "src/khoailanggraph/features/*/*router.py" = ["PLR0913", "PLR0917"]
+"src/khoailanggraph/modules/*/infrastructure/*router.py" = ["PLR0913", "PLR0917"]
 
 [tool.deptry.per_rule_ignores]
 # Used without an import: uvicorn serves the app, FastAPI needs python-multipart for form
@@ -232,7 +233,6 @@ module = [
     "khoailanggraph.features.exports.renderers",
     "khoailanggraph.features.exports.router",
     "khoailanggraph.features.exports.service",
-    "khoailanggraph.features.projects.router",
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
     "khoailanggraph.features.runs.resume",
@@ -244,6 +244,7 @@ module = [
     "khoailanggraph.features.runs.usage",
     "khoailanggraph.llm.registry",
     "khoailanggraph.llm.usage",
+    "khoailanggraph.modules.projects.infrastructure.router",
     "khoailanggraph.platform.http.idempotency",
     "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
@@ -307,8 +308,6 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.service",
     "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.models",
     "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.usage",
-    "khoailanggraph.features.projects.service -> khoailanggraph.features.artifacts.models",
-    "khoailanggraph.features.projects.service -> khoailanggraph.features.runs.models",
     "khoailanggraph.features.threads.service -> khoailanggraph.features.runs.models",
 ]
 
@@ -317,7 +316,7 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Inside a module, a layer imports only the layers below it"
 type = "layers"
-containers = ["khoailanggraph.modules.accounts"]
+containers = ["khoailanggraph.modules.accounts", "khoailanggraph.modules.projects"]
 layers = ["infrastructure", "application", "domain"]
 
 # The rules and the operations of a module know no framework and no shared code but the shared
@@ -328,6 +327,8 @@ type = "forbidden"
 source_modules = [
     "khoailanggraph.modules.accounts.domain",
     "khoailanggraph.modules.accounts.application",
+    "khoailanggraph.modules.projects.domain",
+    "khoailanggraph.modules.projects.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -364,6 +365,20 @@ allowed_importers = [
 ignore_imports = [
     # Not moved yet: they read the users, the settings and the model settings of the accounts.
     "khoailanggraph.features.runs.executor -> khoailanggraph.modules.accounts.infrastructure.tables",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the projects module and the composition roots import the inside of the projects"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.projects.domain",
+    "khoailanggraph.modules.projects.application",
+    "khoailanggraph.modules.projects.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.projects",
+    "khoailanggraph.api",
+    "khoailanggraph.main",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract

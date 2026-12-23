@@ -18,6 +18,10 @@ if TYPE_CHECKING:
 
     from khoailanggraph.features.runs.background import RunDispatcher
     from khoailanggraph.features.runs.executor import RunExecutor
+    from khoailanggraph.features.runs.project_activity import (
+        SqlRunOverview,
+        SqlUnfinishedRuns,
+    )
     from khoailanggraph.platform.jobs import JobHandler, JobKind
     from khoailanggraph.settings import DatabaseSettings, RunExecution
 
@@ -31,6 +35,8 @@ __all__ = [
     "recover_runs",
     "run_dispatcher",
     "run_executor",
+    "run_overview",
+    "unfinished_runs",
 ]
 
 # What starts the runs and the replies of an API process, with what the process opened.
@@ -85,3 +91,17 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     return RunDispatcher(
         run_job_dependencies, reply_job_dependencies, engine, open_session, executor, reply_tasks
     )
+
+
+def run_overview(db: AsyncSession) -> SqlRunOverview:
+    """The runs of the projects, as a list of projects shows them, read with the session `db`."""
+    from khoailanggraph.features.runs.project_activity import SqlRunOverview  # noqa: PLC0415
+
+    return SqlRunOverview(db)
+
+
+def unfinished_runs(db: AsyncSession) -> SqlUnfinishedRuns:
+    """Whether a project has a run that is not finished, read with the session `db`."""
+    from khoailanggraph.features.runs.project_activity import SqlUnfinishedRuns  # noqa: PLC0415
+
+    return SqlUnfinishedRuns(db)
