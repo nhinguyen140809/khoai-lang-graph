@@ -19,6 +19,7 @@ from khoailanggraph.modules.accounts.application.user_sessions import SessionCli
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
 from khoailanggraph.modules.accounts.infrastructure.hashing import (
     PASSWORD_HASHER,
+    PASSWORD_VERIFIER,
     SESSION_TOKENS,
 )
 from khoailanggraph.modules.accounts.infrastructure.repositories.user_sessions import (
@@ -76,7 +77,7 @@ async def test_a_session_used_again_soon_is_not_written(tmp_path: Path) -> None:
             sign_in = SignIn(users, sessions, clock=lambda: START)
             await registration.register("ada@example.com", "long enough", "Ada")
             token = await sign_in.sign_in(
-                PasswordSignInMethod(users, PASSWORD_HASHER),
+                PasswordSignInMethod(users, PASSWORD_VERIFIER),
                 PasswordCredentials(email="ada@example.com", password="long enough"),
                 SessionClient(),
             )

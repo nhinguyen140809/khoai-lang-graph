@@ -10,8 +10,8 @@ from khoailanggraph.shared.types.errors import field_invalid
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
-    from khoailanggraph.modules.accounts.application.ports import PasswordHasher
     from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
+    from khoailanggraph.modules.accounts.domain.password_verification import PasswordHasher
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.modules.accounts.domain.user import User
 

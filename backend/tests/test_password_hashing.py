@@ -73,3 +73,24 @@ async def test_a_sign_in_replaces_the_hash_of_an_older_account(
     assert (first.status_code, second.status_code) == (204, 204)
     assert stored is not None
     assert stored.startswith("$argon2id$")
+
+
+async def test_the_password_changes_when_the_stored_hash_has_whitespace_around_it(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    await client.post("/auth/register", json=REGISTER, headers=ORIGIN)
+    async with container_of(app).session_factory()() as session:
+        stored = await session.scalar(sa.select(UserRow.password_hash))
+        await session.execute(sa.update(UserRow).values(password_hash=f"{stored}\n"))
+        await session.commit()
+    await client.post(
+        "/auth/login", json={"email": REGISTER["email"], "password": PASSWORD}, headers=ORIGIN
+    )
+
+    changed = await client.post(
+        "/me/password",
+        json={"current_password": PASSWORD, "new_password": "another password"},
+        headers=ORIGIN,
+    )
+
+    assert changed.status_code == 204

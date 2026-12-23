@@ -18,6 +18,7 @@ from khoailanggraph.modules.accounts.application.user_settings_service import Us
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
 from khoailanggraph.modules.accounts.infrastructure.hashing import (
     PASSWORD_HASHER,
+    PASSWORD_VERIFIER,
     SESSION_TOKENS,
 )
 from khoailanggraph.modules.accounts.infrastructure.repositories.user_sessions import (
@@ -68,7 +69,7 @@ def user_sign_in(db: deps.DbSession, sessions: SignedInSessions) -> SignIn:
 
 def password_sign_in(db: deps.DbSession) -> PasswordSignInMethod:
     """The password as a sign-in method."""
-    return PasswordSignInMethod(SqlUserRepository(db), PASSWORD_HASHER)
+    return PasswordSignInMethod(SqlUserRepository(db), PASSWORD_VERIFIER)
 
 
 def password_registration(
@@ -92,6 +93,7 @@ def password_change(
         SqlUserRepository(db),
         sessions,
         passwords=PASSWORD_HASHER,
+        verifier=PASSWORD_VERIFIER,
         rules=PasswordRules(min_length=settings.auth.min_password_length),
         clock=utcnow,
     )

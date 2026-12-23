@@ -1,6 +1,6 @@
 """What the operations of the accounts need from outside the module, besides the repositories,
-the clock and the ids of the shared types: the hashing of passwords and tokens, and the rules of
-the workflow that the settings of a user must follow."""
+the clock and the ids of the shared types, and the hashing of passwords that the domain declares:
+the hashing of tokens, and the rules of the workflow that the settings of a user must follow."""
 
 from __future__ import annotations
 
@@ -12,20 +12,6 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user_settings import RunDefaults
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
-    from khoailanggraph.shared.types.password_check import PasswordCheck
-
-
-class PasswordHasher(Protocol):
-    """Hashes a password for storage and checks one against a stored hash."""
-
-    def hash_password(self, password: str) -> str:
-        """The hash to store for a password."""
-        ...
-
-    def verify_and_renew(self, password: str, stored: str) -> PasswordCheck:
-        """Whether the password matches the stored hash, and the hash to store in its place when
-        the stored one was made in an older way."""
-        ...
 
 
 class SessionTokens(Protocol):

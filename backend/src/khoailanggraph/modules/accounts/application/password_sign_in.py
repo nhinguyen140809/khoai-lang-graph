@@ -10,7 +10,7 @@ from khoailanggraph.modules.accounts.domain.user import normalized_email
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.accounts.application.ports import PasswordHasher
+    from khoailanggraph.modules.accounts.domain.password_verification import PasswordVerifier
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.modules.accounts.domain.user import User
 
@@ -27,17 +27,16 @@ class PasswordSignInMethod:
     """The password as a sign-in method. A hash made in an older way is replaced by a new one
     when the password matches it."""
 
-    def __init__(self, users: UserRepository, passwords: PasswordHasher) -> None:
+    def __init__(self, users: UserRepository, verifier: PasswordVerifier) -> None:
         self._users = users
-        self._passwords = passwords
+        self._verifier = verifier
 
     async def identify_user(self, credentials: PasswordCredentials) -> User:
         """The user of the email address when the password matches; `401` otherwise."""
         user = await self._users.by_email(normalized_email(credentials.email))
-        stored = user.password_hash.strip() if user is not None and user.password_hash else ""
-        if user is None or not stored:
+        if user is None:
             raise AppError(ErrorCode.UNAUTHENTICATED, messages.SIGN_IN_FAILED)
-        check = self._passwords.verify_and_renew(credentials.password, stored)
+        check = self._verifier.verify(user, credentials.password)
         if not check.matches:
             raise AppError(ErrorCode.UNAUTHENTICATED, messages.SIGN_IN_FAILED)
         if check.renewed_hash is not None:
