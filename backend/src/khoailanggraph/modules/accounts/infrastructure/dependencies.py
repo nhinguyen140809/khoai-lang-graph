@@ -3,6 +3,7 @@ database session of the request, and the cookie that carries the token of a sess
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Request
@@ -41,9 +42,17 @@ if TYPE_CHECKING:
         RunDefaultsRules,
     )
 
-# The rules of the workflow that the settings of a user follow, which the composition root gives.
-RUN_DEFAULTS_RULES: AppKey[RunDefaultsRules] = AppKey("run_defaults_rules")
-AGENT_ROLES: AppKey[AgentRoles] = AppKey("agent_roles")
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class AccountPorts:
+    """The ports of the accounts that the composition root fills: the rules of the workflow that
+    the settings of a user follow."""
+
+    run_defaults_rules: RunDefaultsRules
+    agent_roles: AgentRoles
+
+
+ACCOUNT_PORTS: AppKey[AccountPorts] = AppKey("account_ports")
 
 
 def session_token_cookie(settings: deps.CurrentSettings) -> SessionTokenCookie:
@@ -106,11 +115,12 @@ def user_profiles(db: deps.DbSession) -> Profiles:
 
 def user_settings_service(request: Request, db: deps.DbSession) -> UserSettingsService:
     """The settings of the users, checked against the rules of the workflow."""
+    ports = state_of(request.app, ACCOUNT_PORTS)
     return UserSettingsService(
         SqlUserSettingsRepository(db),
         SqlModelSettingRepository(db),
-        run_defaults_rules=state_of(request.app, RUN_DEFAULTS_RULES),
-        agent_roles=state_of(request.app, AGENT_ROLES),
+        run_defaults_rules=ports.run_defaults_rules,
+        agent_roles=ports.agent_roles,
         clock=utcnow,
     )
 
