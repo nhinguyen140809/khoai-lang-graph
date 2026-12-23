@@ -14,7 +14,7 @@ from khoailanggraph.modules.documents.domain.document import (
     VersionContent,
     given_title,
 )
-from khoailanggraph.shared.types.errors import not_found
+from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -100,7 +100,8 @@ class Documents:
         self, project_id: UUID, upload: Upload, document_format: DocumentFormat, now: datetime
     ) -> UploadedDocument:
         """The new document of the upload, or the document that it is a new version of; `404`
-        when that one is not a live document of the project."""
+        when that one is not a live document of the project, and `422 unsupported_format` when
+        the upload is not of its format."""
         if upload.document_id is None:
             document = UploadedDocument(
                 id=self._new_id(),
@@ -117,6 +118,9 @@ class Documents:
         found = await self._repository.by_id(upload.document_id)
         if found is None or not found.is_live_in(project_id):
             raise not_found(messages.DOCUMENT_NOT_FOUND)
+        if not found.accepts_version_of(document_format):
+            message = messages.VERSION_FORMAT_DIFFERS.format(format=found.format)
+            raise AppError(ErrorCode.UNSUPPORTED_FORMAT, message)
         document = found.after_new_version(upload.title, now)
         await self._repository.save(document)
         return document

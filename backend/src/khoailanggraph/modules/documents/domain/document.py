@@ -70,6 +70,11 @@ class UploadedDocument:
         """Whether the document is not deleted and is a document of the project."""
         return self.is_live() and self.project_id == project_id
 
+    def accepts_version_of(self, document_format: DocumentFormat) -> bool:
+        """Whether a file of the format may be a new version: every version of a document has the
+        format of its first file."""
+        return document_format == self.format
+
     def after_new_version(self, title: str | None, now: datetime) -> UploadedDocument:
         """The document after a new version is uploaded, under a new title when one is given."""
         new_title = given_title(title)

@@ -208,3 +208,20 @@ async def test_a_binary_file_with_the_extension_of_a_text_format_is_refused(
     assert refused.status_code == 422
     assert refused.json()["code"] == "unsupported_format"
     assert refused.json()["detail"] == "The file is not a txt file."
+
+
+async def test_a_new_version_of_another_format_than_its_document_is_refused(
+    client: AsyncClient, project_id: str
+) -> None:
+    """The format of a document is the one of its first file, and its text is read by it."""
+    first = (await upload(client, project_id, "survey.md", "# Survey")).json()
+
+    refused = await upload(
+        client, project_id, "survey.json", '{"a": 1}', first_version_id=first["id"]
+    )
+
+    assert refused.status_code == 422
+    assert refused.json()["code"] == "unsupported_format"
+    assert refused.json()["detail"] == "A new version of this document is a md file."
+    stored = await client.get(f"/documents/{first['id']}")
+    assert stored.json()["latest_version"] == 1
