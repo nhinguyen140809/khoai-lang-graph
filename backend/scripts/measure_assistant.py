@@ -36,11 +36,11 @@ from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import MessageAuthor, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.assistant.service import Asked, decide
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.llm import ModelClients, load_registry
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.platform.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -245,7 +245,7 @@ async def ask(sample: SampleProject, message: Message) -> Answer:
                 project=project,
                 thread=await session.get_one(ThreadRow, sample.thread_ids[message.key]),
                 content=message.message,
-                user=await session.get_one(UserRow, project.owner_id),
+                user_id=project.owner_id,
                 settings=settings.runs,
                 limits=settings.assistant,
                 clients=ModelClients(load_registry(settings.llm), settings.llm),

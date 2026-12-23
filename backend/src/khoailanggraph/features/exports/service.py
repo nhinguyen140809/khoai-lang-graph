@@ -24,7 +24,6 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.platform.file_store import FileStore
 
 
@@ -138,7 +137,7 @@ async def create_export(
     *,
     store: FileStore,
     project: ProjectRow,
-    user: UserRow,
+    user_id: UUID,
     body: schemas.ExportBody,
 ) -> ExportRow:
     """Generate the file of a template in a format from the documents of the project, and keep
@@ -152,7 +151,7 @@ async def create_export(
     row = ExportRow(
         id=new_id(),
         project_id=project.id,
-        requested_by=UUID(str(user.id)),
+        requested_by=user_id,
         template=body.template,
         format=body.format,
         status=ExportStatus.READY,

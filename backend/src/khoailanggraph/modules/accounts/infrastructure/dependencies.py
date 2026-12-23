@@ -1,52 +1,122 @@
-"""What the account routes take from their request."""
+"""What the account routes take from their request: the operations of the accounts over the
+database session of the request, and the cookie that carries the token of a session."""
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
-from khoailanggraph.features.me.current_user import SESSION_COOKIE
-from khoailanggraph.features.me.sign_in import PasswordSignIn
+from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
+from khoailanggraph.modules.accounts.application.password_change import (
+    PasswordChange,
+    PasswordRules,
+)
+from khoailanggraph.modules.accounts.application.password_sign_in import PasswordSignInMethod
+from khoailanggraph.modules.accounts.application.profile import Profiles
+from khoailanggraph.modules.accounts.application.registration import PasswordRegistration
+from khoailanggraph.modules.accounts.application.sign_in import SignIn
+from khoailanggraph.modules.accounts.application.user_sessions import UserSessions
+from khoailanggraph.modules.accounts.application.user_settings_service import UserSettingsService
+from khoailanggraph.modules.accounts.infrastructure.hashing import (
+    PASSWORD_HASHER,
+    SESSION_TOKENS,
+)
+from khoailanggraph.modules.accounts.infrastructure.repositories.user_sessions import (
+    SqlUserSessionRepository,
+)
+from khoailanggraph.modules.accounts.infrastructure.repositories.user_settings import (
+    SqlModelSettingRepository,
+    SqlUserSettingsRepository,
+)
+from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
+from khoailanggraph.platform.app_state import AppKey, state_of
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.session_cookie import SessionTokenCookie
+from khoailanggraph.platform.ids import new_id
 
 if TYPE_CHECKING:
-    from fastapi import Response
+    from khoailanggraph.modules.accounts.application.ports import (
+        AgentRoles,
+        RunDefaultsRules,
+    )
+
+# The rules of the workflow that the settings of a user follow, which the composition root gives.
+RUN_DEFAULTS_RULES: AppKey[RunDefaultsRules] = AppKey("run_defaults_rules")
+AGENT_ROLES: AppKey[AgentRoles] = AppKey("agent_roles")
 
 
-class SessionCookie:
-    """The httpOnly cookie that holds the raw token of a session in the browser."""
-
-    def __init__(self, *, secure: bool) -> None:
-        self._secure = secure
-
-    def set_on(self, response: Response, token: str) -> None:
-        """Have the browser keep the token."""
-        response.set_cookie(
-            key=SESSION_COOKIE,
-            value=token,
-            httponly=True,
-            samesite="lax",
-            secure=self._secure,
-            path="/",
-        )
+def session_token_cookie(settings: deps.CurrentSettings) -> SessionTokenCookie:
+    """The cookie of the session token, sent over HTTPS only when the settings say so."""
+    return SessionTokenCookie(secure=settings.auth.session_cookie_secure)
 
 
-def session_cookie(settings: deps.CurrentSettings) -> SessionCookie:
-    """The cookie, sent over HTTPS only when the settings say so."""
-    return SessionCookie(secure=settings.auth.session_cookie_secure)
+def user_sessions(db: deps.DbSession, settings: deps.CurrentSettings) -> UserSessions:
+    """The sessions of the users, each open for the lifetime that the auth settings give."""
+    return UserSessions(
+        SqlUserSessionRepository(db),
+        tokens=SESSION_TOKENS,
+        lifetime=settings.auth.session_lifetime,
+        clock=utcnow,
+        new_id=new_id,
+    )
 
 
-def password_sign_in(db: deps.DbSession, settings: deps.CurrentSettings) -> PasswordSignIn:
-    """The sign-in by the auth settings."""
-    return PasswordSignIn(db, settings.auth)
+def user_sign_in(db: deps.DbSession, sessions: SignedInSessions) -> SignIn:
+    """Signing in by any sign-in method, and signing out."""
+    return SignIn(SqlUserRepository(db), sessions, clock=utcnow)
 
 
-def default_monthly_budget(settings: deps.CurrentSettings) -> float | None:
-    """The budget (US dollars) of a user who has none of their own."""
-    return settings.runs.default_monthly_budget_usd
+def password_sign_in(db: deps.DbSession) -> PasswordSignInMethod:
+    """The password as a sign-in method."""
+    return PasswordSignInMethod(SqlUserRepository(db), PASSWORD_HASHER)
 
 
-Cookie = Annotated[SessionCookie, Depends(session_cookie)]
-SignIn = Annotated[PasswordSignIn, Depends(password_sign_in)]
-DefaultMonthlyBudget = Annotated[float | None, Depends(default_monthly_budget)]
+def password_registration(db: deps.DbSession) -> PasswordRegistration:
+    """Creating an account that signs in with a password."""
+    users = SqlUserRepository(db)
+    return PasswordRegistration(
+        users,
+        AccountCreation(users, SqlUserSettingsRepository(db), clock=utcnow, new_id=new_id),
+        passwords=PASSWORD_HASHER,
+    )
+
+
+def password_change(
+    db: deps.DbSession, settings: deps.CurrentSettings, sessions: SignedInSessions
+) -> PasswordChange:
+    """Changing a password, to one as long as the auth settings ask."""
+    return PasswordChange(
+        SqlUserRepository(db),
+        sessions,
+        passwords=PASSWORD_HASHER,
+        rules=PasswordRules(min_length=settings.auth.min_password_length),
+        clock=utcnow,
+    )
+
+
+def user_profiles(db: deps.DbSession) -> Profiles:
+    """The profiles of the users."""
+    return Profiles(SqlUserRepository(db), clock=utcnow)
+
+
+def user_settings_service(request: Request, db: deps.DbSession) -> UserSettingsService:
+    """The settings of the users, checked against the rules of the workflow."""
+    return UserSettingsService(
+        SqlUserSettingsRepository(db),
+        SqlModelSettingRepository(db),
+        run_defaults_rules=state_of(request.app, RUN_DEFAULTS_RULES),
+        agent_roles=state_of(request.app, AGENT_ROLES),
+        clock=utcnow,
+    )
+
+
+SessionCookie = Annotated[SessionTokenCookie, Depends(session_token_cookie)]
+SignedInSessions = Annotated[UserSessions, Depends(user_sessions)]
+UserSignIn = Annotated[SignIn, Depends(user_sign_in)]
+PasswordMethod = Annotated[PasswordSignInMethod, Depends(password_sign_in)]
+UserRegistration = Annotated[PasswordRegistration, Depends(password_registration)]
+UserPasswordChange = Annotated[PasswordChange, Depends(password_change)]
+UserProfiles = Annotated[Profiles, Depends(user_profiles)]
+SettingsService = Annotated[UserSettingsService, Depends(user_settings_service)]

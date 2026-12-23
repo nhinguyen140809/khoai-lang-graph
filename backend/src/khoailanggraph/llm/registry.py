@@ -10,12 +10,13 @@ freezes the run config; this registry only reads the file.
 from __future__ import annotations
 
 from functools import lru_cache
-from typing import TYPE_CHECKING, Any, Literal, NewType
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
 
 from khoailanggraph.shared.agents.tokens import TokenEstimator
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -27,8 +28,6 @@ if TYPE_CHECKING:
 DEFAULT_CHARS_PER_TOKEN = 2.5
 
 Capability = Literal["tool_calling", "structured_output", "streaming", "vision"]
-# The name of an agent role: the workflow defines the roles, the models file only names them.
-AgentRole = NewType("AgentRole", str)
 
 
 class ModelFacts(BaseModel):

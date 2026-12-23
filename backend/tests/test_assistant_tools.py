@@ -25,9 +25,9 @@ from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.assistant.tools.guide import task_pages
 from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
 from khoailanggraph.features.documents.models import SourceDocumentRow
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.settings import AssistantSettings
 from support.api_helpers import REGISTER
 from support.app import open_app
@@ -180,7 +180,7 @@ def _context(
     return ToolContext(
         session,
         project,
-        user,
+        user.id,
         default_budget_usd=None,
         run_config=run_config or RunConfig(models={}, review_checkpoints=[]),
         limits=AssistantSettings(),

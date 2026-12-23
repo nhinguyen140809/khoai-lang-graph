@@ -152,7 +152,7 @@ async def resume_run(
 
     A run that is not waiting at this interrupt answers 409 invalid_state.
     """
-    user_id = UUID(str(policy.user.id))
+    user_id = policy.user_id
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed

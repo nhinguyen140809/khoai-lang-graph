@@ -5,13 +5,23 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Request, Response
 
-from khoailanggraph.features.me import schemas, service
-from khoailanggraph.features.me.current_user import SESSION_COOKIE
-from khoailanggraph.features.me.dependencies import (
-    Cookie,  # noqa: TC001 - FastAPI reads the annotation at run time
-    SignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.accounts.application.password_sign_in import PasswordCredentials
+from khoailanggraph.modules.accounts.application.user_sessions import SessionClient
+from khoailanggraph.modules.accounts.infrastructure.auth_schemas import (
+    LoginBody,  # noqa: TC001 - FastAPI reads the annotation at run time
+    RegisterBody,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.platform.http import deps, rate_limit
+from khoailanggraph.modules.accounts.infrastructure.dependencies import (
+    PasswordMethod,  # noqa: TC001 - FastAPI reads the annotation at run time
+    SessionCookie,  # noqa: TC001 - FastAPI reads the annotation at run time
+    UserRegistration,  # noqa: TC001 - FastAPI reads the annotation at run time
+    UserSignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
+)
+from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
+    ProfileResponse,
+    profile_response,
+)
+from khoailanggraph.platform.http import rate_limit
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
@@ -23,37 +33,38 @@ router = APIRouter(tags=["auth"])
     status_code=201,
     dependencies=[rate_limit.AuthAttempt],
 )
-async def register(
-    body: schemas.RegisterBody,
-    db: deps.DbSession,
-) -> schemas.Me:
+async def register(body: RegisterBody, registration: UserRegistration) -> ProfileResponse:
     """201 with the created user (register does not open a session)."""
-    user = await service.register(db, body)
-    return service.me_view(user)
+    user = await registration.register(body.email, body.password, body.display_name)
+    return profile_response(user)
 
 
 @router.post("/auth/login", status_code=204, dependencies=[rate_limit.AuthAttempt])
 @raises(ErrorCode.UNAUTHENTICATED)
-async def login(
+async def login(  # noqa: PLR0913, PLR0917 - FastAPI passes each dependency as its own parameter
     request: Request,
     response: Response,
-    body: schemas.LoginBody,
-    sign_in: SignIn,
-    cookie: Cookie,
+    body: LoginBody,
+    sign_in: UserSignIn,
+    password: PasswordMethod,
+    cookie: SessionCookie,
 ) -> None:
     """204 with the session cookie; nothing else to read."""
     await rate_limit.count_login(request, body.email)
-    cookie.set_on(response, await sign_in.sign_in(body.email, body.password))
+    token = await sign_in.sign_in(
+        password,
+        PasswordCredentials(email=body.email, password=body.password),
+        SessionClient(),
+    )
+    cookie.set_on(response, token)
 
 
 @router.post("/auth/logout", status_code=204)
 async def logout(
-    request: Request,
-    response: Response,
-    db: deps.DbSession,
+    request: Request, response: Response, sign_in: UserSignIn, cookie: SessionCookie
 ) -> None:
     """204: revoke the current session and drop the cookie."""
-    cookie_token = request.cookies.get(SESSION_COOKIE, "")
-    if cookie_token:
-        await service.close_session(db, cookie_token)
-    response.delete_cookie(key=SESSION_COOKIE, path="/")
+    token = cookie.token_of(request)
+    if token is not None:
+        await sign_in.sign_out(token)
+    cookie.drop_from(response)

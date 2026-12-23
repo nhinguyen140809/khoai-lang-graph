@@ -22,10 +22,10 @@ from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK

@@ -18,17 +18,20 @@ from fastapi import APIRouter, Request
 from khoailanggraph.api import messages
 from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features import me, model_catalog, threads, workflow_definition
+from khoailanggraph.features import model_catalog, threads, workflow_definition
 from khoailanggraph.features.artifacts.router import router as artifacts_router
 from khoailanggraph.features.documents.router import router as documents_router
 from khoailanggraph.features.exports.router import router as exports_router
-from khoailanggraph.features.me import UserRow
-from khoailanggraph.features.me.account_router import router as account_router
-from khoailanggraph.features.me.router import router as me_router
 from khoailanggraph.features.projects.router import router as projects_router
 from khoailanggraph.features.runs.router import router as runs_router
+from khoailanggraph.features.runs.router import usage_router
+from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
+from khoailanggraph.modules.accounts.infrastructure.profile_router import router as profile_router
+from khoailanggraph.modules.accounts.infrastructure.security_router import router as security_router
+from khoailanggraph.modules.accounts.infrastructure.settings_router import router as settings_router
+from khoailanggraph.platform.http.current_user import SignedIn
 from khoailanggraph.platform.http.deps import OriginCheck
-from khoailanggraph.platform.http.request_state import user_of
+from khoailanggraph.platform.http.request_state import signed_in_user_of
 from khoailanggraph.shared.types.errors import not_found, unauthenticated
 
 if TYPE_CHECKING:
@@ -46,11 +49,13 @@ v1_router = APIRouter(
     dependencies=[OriginCheck],
     generate_unique_id_function=operation_id,
 )
-v1_router.include_router(me.auth_router)
+v1_router.include_router(auth_router)
 
-signed_in_router = APIRouter(dependencies=[me.SignedIn, RequestOfUserLimit])
-signed_in_router.include_router(me_router)
-signed_in_router.include_router(account_router)
+signed_in_router = APIRouter(dependencies=[SignedIn, RequestOfUserLimit])
+signed_in_router.include_router(profile_router)
+signed_in_router.include_router(security_router)
+signed_in_router.include_router(settings_router)
+signed_in_router.include_router(usage_router)
 signed_in_router.include_router(projects_router)
 signed_in_router.include_router(threads.router)
 signed_in_router.include_router(model_catalog.router)
@@ -72,6 +77,6 @@ unmatched_router = APIRouter(prefix=V1_PREFIX)
 )
 async def require_session(rest: str, request: Request) -> None:  # noqa: ARG001, RUF029 - older than the rule
     """The response to a path that no route serves: 401 without a session, 404 with one."""
-    if user_of(request, UserRow) is None:
+    if signed_in_user_of(request) is None:
         raise unauthenticated()
     raise not_found(messages.PAGE_NOT_FOUND)

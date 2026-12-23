@@ -1,4 +1,4 @@
-"""Users, sessions and settings — the account tables (dbml identity group)."""
+"""The tables of the accounts: users, their sessions, their settings and their model settings."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ from datetime import datetime
 from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.domain.statuses import UserRole, UserStatus
+from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
+from khoailanggraph.modules.accounts.domain.user_settings import DEFAULT_LANGUAGE, Theme
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -54,11 +55,13 @@ class UserSettingsRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "user_settings"
 
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
-    theme: Mapped[str] = mapped_column(String, default="system", nullable=False)
-    ui_language: Mapped[str] = mapped_column(String, default="en", nullable=False)
+    theme: Mapped[str] = mapped_column(String, default=Theme.SYSTEM, nullable=False)
+    ui_language: Mapped[str] = mapped_column(String, default=DEFAULT_LANGUAGE, nullable=False)
     # Null until the user chooses one.
     preferred_view: Mapped[str | None] = mapped_column(String, nullable=True)
-    default_output_language: Mapped[str] = mapped_column(String, default="en", nullable=False)
+    default_output_language: Mapped[str] = mapped_column(
+        String, default=DEFAULT_LANGUAGE, nullable=False
+    )
     default_run_config_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     notify_on_interrupt: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     notify_on_run_finished: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)

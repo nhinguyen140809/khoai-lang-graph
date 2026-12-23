@@ -48,7 +48,6 @@ from khoailanggraph.domain.statuses import (
 from khoailanggraph.features import threads
 from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.documents.service import sync_latest_texts
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
@@ -71,6 +70,7 @@ from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message_sync, lock_thread
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id

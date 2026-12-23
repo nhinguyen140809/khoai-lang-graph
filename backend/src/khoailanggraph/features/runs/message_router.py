@@ -11,7 +11,6 @@ from sqlalchemy import select
 from khoailanggraph.domain.statuses import (
     MessageDelivery,
 )
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.assistant import recorder as assistant_recorder
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.projects.schemas import RunDefaults
@@ -30,7 +29,7 @@ from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
-from khoailanggraph.platform.ids import UUID
+from khoailanggraph.platform.ids import UUID  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import ErrorCode
 
@@ -79,7 +78,7 @@ async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> d
 
 
 async def _start_reply_or_wait(
-    db: AsyncSession, user: me.UserRow, thread: ThreadRow, message: MessageRow
+    db: AsyncSession, user_id: UUID, thread: ThreadRow, message: MessageRow
 ) -> RunRow | dict[str, Any]:
     """The run of the assistant that replies to the message, or the response of a message that
     waits.
@@ -90,7 +89,7 @@ async def _start_reply_or_wait(
     ends under its own lock: it ends after the wait is committed, and sees the message.
     """
     try:
-        return await assistant_recorder.start_reply(db, user, thread, message)
+        return await assistant_recorder.start_reply(db, user_id, thread, message)
     except service.RunConflictError as conflict:
         message.run_id = conflict.existing.id
         return await _wait_for_run(db, message, conflict.existing)
@@ -111,17 +110,17 @@ async def _send(
     """
     choices = run_config.RunChoices(run_config=body.run_config, models=body.models)
     await policy.check_message(body.content, choices)
-    user, user_id = policy.user, UUID(str(policy.user.id))
+    user_id = policy.user_id
     # The thread may name any id; only the project of the caller is read, and a thread of another
     # user responds as missing.
-    await projects_service.own_project_row(db, thread.project_id, user)
+    await projects_service.get_project_row(db, thread.project_id, user_id)
 
     # The message is stored and the assistant replies to it as a job of the server: the request
     # ends here, and the run that replies is the run that the response names.
     message = await service.append_message(
         db, thread=thread, content=body.content, delivery=MessageDelivery.DELIVERED
     )
-    run = await _start_reply_or_wait(db, user, thread, message)
+    run = await _start_reply_or_wait(db, user_id, thread, message)
     if isinstance(run, dict):
         return run
     await dispatcher.commit_and_reply(

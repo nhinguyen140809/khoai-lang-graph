@@ -8,7 +8,6 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import FileResponse
 
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.exports import renderers, schemas, service
 from khoailanggraph.features.exports.dependencies import (
     ExportFiles,  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -16,6 +15,7 @@ from khoailanggraph.features.exports.dependencies import (
 )
 from khoailanggraph.features.projects import OwnedProject, OwnsProject
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
@@ -40,7 +40,7 @@ async def create_export(
     body: schemas.ExportBody,
     request: Request,
     files: ExportFiles,
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     idempotent: Idempotent,
 ) -> Any:  # noqa: ANN401 - older than the rule
@@ -56,7 +56,7 @@ async def create_export(
         db,
         store=files,
         project=project,
-        user=user,
+        user_id=user.id,
         body=body,
     )
     return await idempotent.remember(

@@ -30,7 +30,6 @@ from khoailanggraph.domain.statuses import (
 )
 from khoailanggraph.features.assistant import DecisionKind, recorder
 from khoailanggraph.features.assistant import service as assistant_service
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.projects import service as projects_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
@@ -40,6 +39,7 @@ from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.tracing import walk_trace
 from khoailanggraph.features.threads import lock_thread
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
+from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -87,7 +87,7 @@ class ReplyContext:
 class MessageRows:
     """The rows that a message is handled with."""
 
-    user: UserRow
+    user_id: UUID
     thread: ThreadRow
     project: ProjectRow
     message: MessageRow
@@ -97,7 +97,7 @@ class MessageRows:
 async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: MessageRows) -> None:
     """Hand a message about the work of the project to the main workflow: it starts a run, or
     waits as `pending` in the run of the thread that is unfinished."""
-    user, thread, project, message = rows.user, rows.thread, rows.project, rows.message
+    user_id, thread, project, message = rows.user_id, rows.thread, rows.project, rows.message
     unfinished = await service.unfinished_run_of_thread(
         session, thread.id, workflows.MAIN_WORKFLOW.name
     )
@@ -108,7 +108,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
     resolved = await run_config_rules.resolve_run_config(
         session,
         project,
-        user.id,
+        user_id,
         context.settings,
         rows.choices,
     )
@@ -121,7 +121,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
                 thread_id=thread.id,
                 project_id=thread.project_id,
                 number=number,
-                started_by=user.id,
+                started_by=user_id,
                 workflow_name=latest_definition().name,
                 workflow_version=latest_definition().version,
                 status=RunStatus.QUEUED,
@@ -170,10 +170,11 @@ class _RunWatcher:
 async def _reply_one(
     context: ReplyContext, session: AsyncSession, job: ReplyJob, *, is_retry: bool
 ) -> None:
-    user = await session.get(UserRow, job.user_id)
+    user_id = job.user_id
+    has_user = await accounts_facade(session).has_user(user_id)
     message = await session.get(MessageRow, job.message_id)
     run = await session.get(RunRow, job.run_id)
-    if user is None or message is None or run is None or run.status not in UNFINISHED_RUN_STATUSES:
+    if not has_user or message is None or run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return
     thread = await session.get(ThreadRow, message.thread_id)
     if thread is None:
@@ -181,16 +182,16 @@ async def _reply_one(
     if is_retry:
         await recorder.begin_again(session, run, STEP_LOST)
         await session.commit()
-    project = await projects_service.own_project_row(session, thread.project_id, user)
+    project = await projects_service.get_project_row(session, thread.project_id, user_id)
     watcher = _RunWatcher(session, run, message)
     resolved = await run_config_rules.resolve_run_config(
-        session, project, user.id, context.settings, job.choices
+        session, project, user_id, context.settings, job.choices
     )
     asked = assistant_service.Asked(
         project,
         thread,
         message.content,
-        user,
+        user_id,
         context.settings,
         context.assistant,
         context.clients,
@@ -207,7 +208,7 @@ async def _reply_one(
     # What deciding cost is kept apart: a message about the work has no run of the assistant.
     cost = await recorder.record_usage(session, run, outcome.model_id, outcome.usage)
     await assistant_service.record_reply_cost(
-        session, user, project, thread, replace(outcome, usage=cost)
+        session, user_id, project, thread, replace(outcome, usage=cost)
     )
     await recorder.discard_reply(session, run)
     # The assistant read the messages that came meanwhile with this one, and they all are about the
@@ -216,7 +217,7 @@ async def _reply_one(
         sent.run_id = None
         sent.delivered_in_step_id = None
         await enter_workflow(
-            context, session, MessageRows(user, thread, project, sent, job.choices)
+            context, session, MessageRows(user_id, thread, project, sent, job.choices)
         )
 
 
@@ -246,8 +247,7 @@ async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
     async with context.open_session() as session:
         message = await session.get(MessageRow, job.message_id)
         thread = None if message is None else await session.get(ThreadRow, message.thread_id)
-        user = await session.get(UserRow, job.user_id)
-        if thread is None or user is None:
+        if thread is None or not await accounts_facade(session).has_user(job.user_id):
             return
         await session.execute(lock_thread(thread.id))
         waiting = await _next_waiting(session, thread.id)
@@ -255,14 +255,14 @@ async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
             return
         waiting.delivery = MessageDelivery.DELIVERED
         try:
-            run = await recorder.start_reply(session, user, thread, waiting)
+            run = await recorder.start_reply(session, job.user_id, thread, waiting)
         except service.RunConflictError:
             # Another job replies in this thread now, and looks for the messages that wait when its
             # run ends.
             await session.rollback()
             return
         # What the sender of a message that waited chose is not kept: it takes the defaults.
-        await context.start_reply(session, ReplyJob(user.id, waiting.id, run.id))
+        await context.start_reply(session, ReplyJob(job.user_id, waiting.id, run.id))
         await session.commit()
 
 

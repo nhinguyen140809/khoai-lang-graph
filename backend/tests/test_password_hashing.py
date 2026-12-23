@@ -9,13 +9,15 @@ import pytest
 import sqlalchemy as sa
 
 from khoailanggraph.api.container import container_of
-from khoailanggraph.features.me import hashing
-from khoailanggraph.features.me.models import UserRow
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.shared.security.password_hashing import Argon2PasswordHasher
 from support.api_helpers import REGISTER
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
     from httpx import AsyncClient
+
+HASHER = Argon2PasswordHasher()
 
 PASSWORD = REGISTER["password"]
 ORIGIN = {"Origin": "http://localhost:3000"}
@@ -28,30 +30,30 @@ def _older_hash(password: str) -> str:
 
 
 def test_a_new_hash_is_argon2id_and_differs_each_time() -> None:
-    first, second = hashing.hash_password(PASSWORD), hashing.hash_password(PASSWORD)
+    first, second = HASHER.hash_password(PASSWORD), HASHER.hash_password(PASSWORD)
 
     assert first.startswith("$argon2id$")
     assert first != second
-    assert hashing.verify_and_renew(PASSWORD, first) == (True, None)
-    assert not hashing.verify_password("another password", first)
+    assert HASHER.verify_and_renew(PASSWORD, first) == (True, None)
+    assert not HASHER.verify_and_renew("another password", first)[0]
 
 
 def test_the_hash_of_an_older_account_still_matches_and_is_renewed() -> None:
-    is_valid, renewed = hashing.verify_and_renew(PASSWORD, _older_hash(PASSWORD))
+    is_valid, renewed = HASHER.verify_and_renew(PASSWORD, _older_hash(PASSWORD))
 
     assert is_valid
     assert renewed is not None
     assert renewed.startswith("$argon2id$")
-    assert hashing.verify_password(PASSWORD, renewed)
+    assert HASHER.verify_and_renew(PASSWORD, renewed)[0]
 
 
 def test_a_wrong_password_does_not_renew_the_hash() -> None:
-    assert hashing.verify_and_renew("another password", _older_hash(PASSWORD)) == (False, None)
+    assert HASHER.verify_and_renew("another password", _older_hash(PASSWORD)) == (False, None)
 
 
 @pytest.mark.parametrize("stored", ["", "plain", "pbkdf2_sha256$x", "pbkdf2_sha256$1$zz$00"])
 def test_a_hash_that_cannot_be_read_matches_no_password(stored: str) -> None:
-    assert not hashing.verify_password(PASSWORD, stored)
+    assert not HASHER.verify_and_renew(PASSWORD, stored)[0]
 
 
 async def test_a_sign_in_replaces_the_hash_of_an_older_account(

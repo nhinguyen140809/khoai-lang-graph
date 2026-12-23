@@ -11,7 +11,13 @@ from typing import TYPE_CHECKING
 
 from dependency_injector import providers
 
+from khoailanggraph.api.workflow_rules import LatestAgentRoles, latest_run_defaults_rules
 from khoailanggraph.features import model_catalog, runs
+from khoailanggraph.modules.accounts.infrastructure.dependencies import (
+    AGENT_ROLES,
+    RUN_DEFAULTS_RULES,
+)
+from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
 from khoailanggraph.platform.app_state import (
     SESSION_FACTORY,
     SETTINGS,
@@ -23,6 +29,7 @@ from khoailanggraph.platform.app_state import (
 )
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.http.rate_limit import RATE_LIMITER, make_limiter
+from khoailanggraph.platform.http.session_reading import SESSION_READER
 from khoailanggraph.process_container import ProcessContainer
 
 if TYPE_CHECKING:
@@ -45,6 +52,13 @@ class AppContainer(ProcessContainer):
     rate_limiter = providers.Singleton(
         make_limiter, ProcessContainer.settings.provided.rate_limits, session_factory
     )
+    session_reader = providers.Singleton(
+        AccountSessionReader,
+        open_session=session_factory,
+        touch_interval=ProcessContainer.settings.provided.auth.session_last_seen_interval,
+    )
+    agent_roles = providers.Singleton(LatestAgentRoles, ProcessContainer.model_registry)
+    run_defaults_rules = providers.Singleton(latest_run_defaults_rules)
     executor = providers.Singleton(
         runs.run_executor, ProcessContainer.settings.provided.runs.run_execution
     )
@@ -73,6 +87,9 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     SESSION_FACTORY.provide(state, container.session_factory)
     SYNC_ENGINE.provide(state, container.sync_engine)
     RATE_LIMITER.provide(state, container.rate_limiter)
+    SESSION_READER.provide(state, container.session_reader)
+    AGENT_ROLES.provide(state, container.agent_roles)
+    RUN_DEFAULTS_RULES.provide(state, container.run_defaults_rules)
     model_catalog.MODEL_REGISTRY.provide(state, container.model_registry)
     runs.RUN_DISPATCHER.provide(state, container.run_dispatcher)
     keep_state(app, state)

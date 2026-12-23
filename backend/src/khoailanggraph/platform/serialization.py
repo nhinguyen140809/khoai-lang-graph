@@ -14,12 +14,12 @@ from typing import Annotated
 
 from pydantic import PlainSerializer
 
+from khoailanggraph.shared.utc import assume_utc
+
 
 def iso_utc(value: datetime) -> str:
     """`2026-10-11T08:39:02.123456Z`, whatever tzinfo the row carried."""
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=UTC)
-    return value.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    return assume_utc(value).astimezone(UTC).isoformat().replace("+00:00", "Z")
 
 
 IsoDatetime = Annotated[datetime, PlainSerializer(iso_utc, return_type=str)]

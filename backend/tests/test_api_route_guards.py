@@ -17,7 +17,6 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.router import v1_router
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features import me
 from khoailanggraph.features.artifacts.dependencies import (
     owned_artifact,
     owned_item,
@@ -28,6 +27,7 @@ from khoailanggraph.features.exports.dependencies import owned_export
 from khoailanggraph.features.projects.dependencies import owned_project
 from khoailanggraph.features.runs.dependencies import owned_run
 from khoailanggraph.features.threads.dependencies import owned_thread
+from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
 from khoailanggraph.shared.types.media_types import MediaType
 from support.app import open_app
 from support.settings import make_settings
@@ -59,7 +59,7 @@ async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
 
 def _open_paths() -> set[str]:
     return {
-        f"{V1_PREFIX}{route.path}" for route in me.auth_router.routes if isinstance(route, APIRoute)
+        f"{V1_PREFIX}{route.path}" for route in auth_router.routes if isinstance(route, APIRoute)
     }
 
 

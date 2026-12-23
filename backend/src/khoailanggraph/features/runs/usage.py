@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
@@ -11,9 +10,11 @@ from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared import calendar_months
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
+    from datetime import datetime
     from uuid import UUID
 
     from sqlalchemy import Select
@@ -24,11 +25,10 @@ if TYPE_CHECKING:
 def month_bounds(month: str | None = None) -> tuple[datetime, datetime]:
     """The first moment of a calendar month in UTC (`YYYY-MM`, the current month by default) and
     the first moment of the next month."""
+    if month is not None:
+        return calendar_months.iso_month_bounds(month)
     now = utcnow()
-    year, number = (now.year, now.month) if month is None else map(int, month.split("-"))
-    start = datetime(year, number, 1, tzinfo=UTC)
-    end = datetime(year + (number == 12), number % 12 + 1, 1, tzinfo=UTC)  # noqa: PLR2004 - older than the rule
-    return start, end
+    return calendar_months.month_bounds(now.year, now.month)
 
 
 def runs_of_user_in(user_id: UUID, start: datetime, end: datetime) -> Select[Any]:

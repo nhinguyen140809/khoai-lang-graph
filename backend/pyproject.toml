@@ -232,7 +232,6 @@ module = [
     "khoailanggraph.features.exports.renderers",
     "khoailanggraph.features.exports.router",
     "khoailanggraph.features.exports.service",
-    "khoailanggraph.features.me.account",
     "khoailanggraph.features.projects.router",
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
@@ -282,6 +281,7 @@ type = "layers"
 layers = [
     "khoailanggraph.api",
     "khoailanggraph.features",
+    "khoailanggraph.modules",
     "khoailanggraph.agents",
     "khoailanggraph.llm | khoailanggraph.tools | khoailanggraph.integrations | khoailanggraph.platform",
     "khoailanggraph.settings",
@@ -307,11 +307,63 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.service",
     "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.models",
     "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.usage",
-    "khoailanggraph.features.me.account -> khoailanggraph.features.runs.models",
-    "khoailanggraph.features.me.account -> khoailanggraph.features.runs.usage",
     "khoailanggraph.features.projects.service -> khoailanggraph.features.artifacts.models",
     "khoailanggraph.features.projects.service -> khoailanggraph.features.runs.models",
     "khoailanggraph.features.threads.service -> khoailanggraph.features.runs.models",
+]
+
+# Inside a module, the infrastructure imports the application and the domain, the application
+# imports the domain, and never the other way.
+[[tool.importlinter.contracts]]
+name = "Inside a module, a layer imports only the layers below it"
+type = "layers"
+containers = ["khoailanggraph.modules.accounts"]
+layers = ["infrastructure", "application", "domain"]
+
+# The rules and the operations of a module know no framework and no shared code but the shared
+# types: what they need from outside, they declare as a port that the infrastructure implements.
+[[tool.importlinter.contracts]]
+name = "The domain and the application of a module import only the shared types"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.modules.accounts.domain",
+    "khoailanggraph.modules.accounts.application",
+]
+forbidden_modules = [
+    "khoailanggraph.api",
+    "khoailanggraph.features",
+    "khoailanggraph.agents",
+    "khoailanggraph.llm",
+    "khoailanggraph.tools",
+    "khoailanggraph.integrations",
+    "khoailanggraph.platform",
+    "khoailanggraph.settings",
+    "khoailanggraph.domain",
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "pydantic",
+]
+
+# Another module imports a module only from its package, the public API; the composition roots
+# wire the adapters of its infrastructure. The features not moved yet that read the tables of a
+# module are listed; each entry goes when its feature moves and declares a port instead.
+[[tool.importlinter.contracts]]
+name = "Only the module itself and the composition roots import the inside of a module"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.accounts.domain",
+    "khoailanggraph.modules.accounts.application",
+    "khoailanggraph.modules.accounts.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.accounts",
+    "khoailanggraph.api",
+    "khoailanggraph.main",
+]
+ignore_imports = [
+    # Not moved yet: they read the users, the settings and the model settings of the accounts.
+    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.accounts.infrastructure.tables",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
@@ -327,6 +379,7 @@ source_modules = ["khoailanggraph.platform.jobs"]
 forbidden_modules = [
     "khoailanggraph.api",
     "khoailanggraph.features",
+    "khoailanggraph.modules",
     "khoailanggraph.agents",
     "khoailanggraph.llm",
     "khoailanggraph.tools",
@@ -385,6 +438,7 @@ type = "forbidden"
 source_modules = [
     "khoailanggraph.api",
     "khoailanggraph.features",
+    "khoailanggraph.modules",
     "khoailanggraph.agents",
     "khoailanggraph.main",
     "khoailanggraph.worker",
@@ -416,14 +470,12 @@ ignore_imports = [
     "khoailanggraph.api.** -> fastapi",
     "khoailanggraph.features.*.router -> fastapi",
     "khoailanggraph.features.*.dependencies -> fastapi",
-    "khoailanggraph.features.me.account_router -> fastapi",
     "khoailanggraph.features.artifacts.editing_router -> fastapi",
     "khoailanggraph.features.artifacts.reading_router -> fastapi",
     "khoailanggraph.features.artifacts.trace_link_router -> fastapi",
-    "khoailanggraph.features.me.auth_router -> fastapi",
     "khoailanggraph.features.runs.message_router -> fastapi",
     "khoailanggraph.features.runs.review_router -> fastapi",
-    "khoailanggraph.features.me.current_user -> fastapi",
+    "khoailanggraph.modules.*.infrastructure.** -> fastapi",
     "khoailanggraph.platform.http.** -> fastapi",
     "khoailanggraph.platform.app_state -> fastapi",
 ]
@@ -440,6 +492,8 @@ ignore_imports = [
     "khoailanggraph.platform.** -> sqlalchemy",
     # Each feature keeps its tables and its queries.
     "khoailanggraph.features.** -> sqlalchemy",
+    # Each module keeps its tables and its repositories in its infrastructure.
+    "khoailanggraph.modules.*.infrastructure.** -> sqlalchemy",
 ]
 
 [[tool.importlinter.contracts]]
@@ -464,7 +518,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["pwdlib"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.features.me.hashing -> pwdlib"]
+ignore_imports = ["khoailanggraph.shared.security.password_hashing -> pwdlib"]
 
 [[tool.importlinter.contracts]]
 name = "Only the reading of HTML imports the text extraction library"

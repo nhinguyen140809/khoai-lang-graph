@@ -6,24 +6,21 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.request_state import user_of
+from khoailanggraph.platform.http.request_state import SignedInUser, signed_in_user_of
 from khoailanggraph.shared.types.errors import ErrorCode, unauthenticated
-
-SESSION_COOKIE = "khoailanggraph_session"
 
 
 @raises(ErrorCode.UNAUTHENTICATED)
-async def require_user(request: Request) -> UserRow:  # noqa: RUF029 - FastAPI runs a sync one in a thread
+async def require_user(request: Request) -> SignedInUser:  # noqa: RUF029 - FastAPI runs a sync one in a thread
     """The signed-in user that the session middleware found; 401 without one."""
-    user = user_of(request, UserRow)
+    user = signed_in_user_of(request)
     if user is None:
         raise unauthenticated()
     return user
 
 
-CurrentUser = Annotated["UserRow", Depends(require_user)]
+CurrentUser = Annotated[SignedInUser, Depends(require_user)]
 
 # The mark of a router or a route open only to a signed-in user: `dependencies=[SignedIn]`. A route
 # that reads the user takes `CurrentUser`; the request finds the user once for both.
