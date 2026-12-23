@@ -14,6 +14,7 @@ from khoailanggraph.shared.types.errors import (
     fields_invalid,
     invalid_state,
 )
+from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -54,11 +55,10 @@ class ProjectDraft:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ProjectChanges:
-    """The fields of a project to change: those that `given` names take the value here; a field
-    given as None is a problem, except the description."""
+class ProjectChanges(FieldChanges[ProjectField]):
+    """The fields of a project to change; a field given as None is a problem, except the
+    description."""
 
-    given: frozenset[ProjectField] = frozenset()
     name: str | None = None
     description: str | None = None
     status: ProjectStatus | None = None

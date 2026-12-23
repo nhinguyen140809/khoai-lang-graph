@@ -14,6 +14,9 @@ from khoailanggraph.shared.types.errors import AppError, FieldProblem
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
+    from enum import StrEnum
+
+    from pydantic import BaseModel
 
 # What separates the parts of the path of a field, as in `items.0.model_id`.
 _PATH_SEPARATOR = "."
@@ -33,6 +36,16 @@ def api_field_names(rename: Callable[[str], str]) -> Iterator[None]:
             for problem in error.errors
         ]
         raise AppError(error.code, error.detail, renamed) from error
+
+
+def given_fields[Field: StrEnum](
+    request_body: BaseModel, fields: type[Field], api_names: Mapping[str, str] | None = None
+) -> frozenset[Field]:
+    """The members of `fields` that the request body sent. A member is named in the body by its
+    name in `api_names`, or by its value when `api_names` leaves it out."""
+    renames = api_names or {}
+    field_of_api_name = {renames.get(field, field): field for field in fields}
+    return frozenset(field_of_api_name[name] for name in request_body.model_fields_set)
 
 
 def renamed_first_part(api_names: Mapping[str, str]) -> Callable[[str], str]:
