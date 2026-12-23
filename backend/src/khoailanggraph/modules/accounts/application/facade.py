@@ -1,0 +1,67 @@
+"""What other modules may read of the accounts. Every operation delegates to the repositories;
+the one rule it adds is that a deleted account counts as no user."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from khoailanggraph.modules.accounts.domain.user_settings import DEFAULT_LANGUAGE, RunDefaults
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from uuid import UUID
+
+    from khoailanggraph.modules.accounts.domain.repositories import (
+        ModelSettingRepository,
+        UserRepository,
+        UserSettingsRepository,
+    )
+    from khoailanggraph.modules.accounts.domain.user import User
+    from khoailanggraph.modules.accounts.domain.user_settings import Language
+    from khoailanggraph.shared.types.agent_role import AgentRole
+
+
+class AccountsFacade:
+    """The public API of the accounts: reads about a user that other modules need. A user who
+    deleted the account counts as no user. Reading never writes: a user who never saved settings
+    gets the defaults, which the facade does not store."""
+
+    def __init__(
+        self,
+        users: UserRepository,
+        settings: UserSettingsRepository,
+        model_settings: ModelSettingRepository,
+    ) -> None:
+        self._users = users
+        self._settings = settings
+        self._model_settings = model_settings
+
+    async def has_user(self, user_id: UUID) -> bool:
+        """Whether a user with this id exists and has not deleted the account."""
+        return await self._user(user_id) is not None
+
+    async def monthly_budget_usd(self, user_id: UUID) -> float | None:
+        """The monthly budget that the user set; None when they set none."""
+        user = await self._user(user_id)
+        return None if user is None else user.monthly_budget_usd
+
+    async def default_output_language(self, user_id: UUID) -> Language:
+        """The language that the documents of a new project of the user are written in."""
+        settings = await self._settings.of_user(user_id)
+        return DEFAULT_LANGUAGE if settings is None else settings.default_output_language
+
+    async def run_defaults(self, user_id: UUID) -> RunDefaults:
+        """The settings of a new run that the user set; every field None when they set none."""
+        settings = await self._settings.of_user(user_id)
+        return RunDefaults() if settings is None else settings.run_defaults
+
+    async def chosen_models(self, user_id: UUID) -> Mapping[AgentRole, str]:
+        """The model that the user chose for each agent role; a role missing has none chosen."""
+        return {
+            setting.agent_role: setting.model_id
+            for setting in await self._model_settings.of_user(user_id)
+        }
+
+    async def _user(self, user_id: UUID) -> User | None:
+        user = await self._users.by_id(user_id)
+        return None if user is None or user.is_deleted() else user

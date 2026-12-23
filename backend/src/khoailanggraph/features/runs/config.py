@@ -7,26 +7,23 @@ the user per agent role in the place of the user level.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
-from uuid import UUID
-
-from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
-from khoailanggraph.features.me.models import ModelSettingsRow, UserSettingsRow
 from khoailanggraph.features.projects.schemas import RunDefaults
 from khoailanggraph.features.runs import messages, service
+from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm import ModelRegistry
     from khoailanggraph.settings import RunSettings
@@ -105,11 +102,12 @@ async def resolve_run_config(
     choices: RunChoices,
 ) -> dict[str, Any]:
     """The frozen configuration of a run that starts now."""
-    settings_row = await session.get(UserSettingsRow, user_id)
+    accounts = accounts_facade(session)
+    run_defaults = asdict(await accounts.run_defaults(user_id))
     levels: list[dict[str, Any]] = [
         choices.run_config.model_dump(exclude_none=True) if choices.run_config is not None else {},
         read_object(project.run_config_json),
-        read_object(settings_row.default_run_config_json) if settings_row is not None else {},
+        run_defaults,
     ]
 
     def first(name: str, default: Any) -> Any:  # noqa: ANN401 - older than the rule
@@ -121,14 +119,11 @@ async def resolve_run_config(
     parameters = parameter_defaults()
     for level in reversed(levels):
         parameters.update(level.get("parameters") or {})
-    saved = await session.scalars(
-        select(ModelSettingsRow).where(ModelSettingsRow.user_id == user_id)
-    )
-    chosen = {row.agent_role: row.model_id for row in saved.all()}
-    resolved_models = {
+    chosen = await accounts.chosen_models(user_id)
+    resolved_models: dict[str, str] = {
         **service.role_models(),
         **server_models(),
-        **chosen,
+        **{str(agent_role): model_id for agent_role, model_id in chosen.items()},
         **read_object(project.model_overrides_json),
         **dict(choices.models or {}),
     }
@@ -148,11 +143,11 @@ class RunPolicy:
     def __init__(
         self,
         session: AsyncSession,
-        user: UserRow,
+        user_id: UUID,
         settings: RunSettings,
         registry: ModelRegistry,
     ) -> None:
-        self.user = user
+        self.user_id = user_id
         self._session = session
         self._settings = settings
         self._registry = registry
@@ -166,10 +161,10 @@ class RunPolicy:
 
     async def ensure_budget(self) -> None:
         """Raise `budget_exceeded` when the month of the user has no budget left."""
-        await service.ensure_budget(self._session, self.user, self._settings)
+        await service.ensure_budget(self._session, self.user_id, self._settings)
 
     async def resolve_config(self, project: ProjectRow, choices: RunChoices) -> dict[str, object]:
         """The settings a run starts with, from the choices down to the defaults."""
         return await resolve_run_config(
-            self._session, project, UUID(str(self.user.id)), self._settings, choices
+            self._session, project, self.user_id, self._settings, choices
         )

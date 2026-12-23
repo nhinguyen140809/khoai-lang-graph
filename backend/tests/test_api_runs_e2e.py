@@ -33,7 +33,7 @@ from support.settings import make_settings
 
 TEST_DB = Path(gettempdir()) / "khoailang-white-box-runs.db"
 
-REGISTER = {"email": "runs@example.com", "password": "secret", "display_name": "Runner"}
+REGISTER = {"email": "runs@example.com", "password": "secret12", "display_name": "Runner"}
 PROJECT_BODY = {"name": "Mentor platform", "description": None, "output_language": "en"}
 TASK = "I want to build an online platform for university students to find mentors."
 
@@ -66,7 +66,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def _setup(client: AsyncClient) -> tuple[str, str]:
     """Register, sign in, create the project, open its conversation."""
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json=PROJECT_BODY)
     project_id = project.json()["id"]
     thread = await client.post(f"/projects/{project_id}/threads")
@@ -176,7 +176,7 @@ async def test_a_retry_keeps_what_the_sender_chose_for_the_run(client: AsyncClie
 async def test_retry_creates_queued_run_with_lineage(client: AsyncClient) -> None:
     """POST /runs/{id}/retry records lineage and runs again from the chosen step."""
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json=PROJECT_BODY)
     project_id = project.json()["id"]
     thread = await client.post(f"/projects/{project_id}/threads")
@@ -202,7 +202,7 @@ async def test_a_retry_of_a_retry_starts_from_the_state_the_first_run_saved(
     """The steps of a retry start over at one: the state before the first of them is the one the
     run it retried saved before the step it retried from, not an empty one."""
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json=PROJECT_BODY)
     thread = await client.post(f"/projects/{project.json()['id']}/threads")
     message = await client.post(f"/threads/{thread.json()['id']}/messages", json={"content": TASK})
@@ -232,7 +232,7 @@ async def test_a_retry_of_a_retry_starts_from_the_state_the_first_run_saved(
 
 async def test_retry_rejects_step_of_another_run(client: AsyncClient) -> None:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json=PROJECT_BODY)
     project_id = project.json()["id"]
     thread = await client.post(f"/projects/{project_id}/threads")

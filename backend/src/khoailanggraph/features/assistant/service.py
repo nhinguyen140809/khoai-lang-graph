@@ -58,7 +58,6 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.assistant.watcher import Watcher
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.projects.models import ProjectRow
     from khoailanggraph.llm import ModelClients
     from khoailanggraph.settings import AssistantSettings, RunSettings
@@ -167,7 +166,7 @@ class Asked:
     project: ProjectRow
     thread: ThreadRow
     content: str
-    user: UserRow
+    user_id: UUID
     settings: RunSettings
     limits: AssistantSettings
     clients: ModelClients
@@ -186,7 +185,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     tools that this code does not expect ends the same way as a failure: the message enters the
     workflow, where it is never lost.
     """
-    project, thread, content, user = asked.project, asked.thread, asked.content, asked.user
+    project, thread, content = asked.project, asked.thread, asked.content
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, "assistant", ASSISTANT_PROMPT_VERSION)
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
@@ -208,7 +207,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     built.check_order(prompt.system + prompt.user)
     messages: list[Any] = list(prompt_loader.assemble_prompt(prompt, built.texts))
     budget = asked.settings.default_monthly_budget_usd
-    context = ToolContext(session, project, user, budget, asked.run_config, asked.limits)
+    context = ToolContext(session, project, asked.user_id, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
     work = _Work(model.model_id, meter, time.monotonic(), context.reads)
     arrivals = work.arrivals
@@ -283,14 +282,14 @@ def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
 
 async def record_reply_cost(
     session: AsyncSession,
-    user: UserRow,
+    user_id: UUID,
     project: ProjectRow,
     thread: ThreadRow,
     outcome: AssistantOutcome,
 ) -> None:
     """Keep what the message cost, so the usage view and the budget count it."""
     row = ReplyCostRow(
-        user_id=user.id,
+        user_id=user_id,
         project_id=project.id,
         thread_id=thread.id,
         kind=outcome.decision.kind,

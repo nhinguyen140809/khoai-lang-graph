@@ -11,6 +11,7 @@ from khoailanggraph.domain.statuses import InterruptStatus, StepStatus
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.llm.usage import usage_of
+from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.platform.json_bytes import read_list
 from khoailanggraph.shared.text import truncate
 
@@ -89,14 +90,11 @@ def _labels(entries: object) -> str:
 async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the month cost so far, against the budget of the user."""
     start, end = run_usage.month_bounds()
-    runs = await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user.id, start, end))
+    runs = await ctx.session.scalars(run_usage.runs_of_user_in(ctx.user_id, start, end))
     spent = run_usage.total_usage(list(runs))["cost_usd"]
-    spent += await run_usage.assistant_spend_of(ctx.session, ctx.user.id, start, end)
-    budget = (
-        ctx.user.monthly_budget_usd
-        if ctx.user.monthly_budget_usd is not None
-        else ctx.default_budget_usd
-    )
+    spent += await run_usage.assistant_spend_of(ctx.session, ctx.user_id, start, end)
+    own_budget = await accounts_facade(ctx.session).monthly_budget_usd(ctx.user_id)
+    budget = own_budget if own_budget is not None else ctx.default_budget_usd
     if budget is None:
         return f"spent {spent:.2f} US dollars this month, with no budget set"
     return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"

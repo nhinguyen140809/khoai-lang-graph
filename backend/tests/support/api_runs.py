@@ -44,7 +44,7 @@ async def client(app: FastAPI) -> AsyncIterator[AsyncClient]:
 async def open_thread(client: AsyncClient) -> str:
     """Register, sign in and open a thread in a new project; returns the id of the thread."""
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json={"name": "Mentors"})
     thread = await client.post(f"/projects/{project.json()['id']}/threads")
     return str(thread.json()["id"])

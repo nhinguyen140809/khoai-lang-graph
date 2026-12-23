@@ -22,10 +22,10 @@ from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )
-from khoailanggraph.features.me.models import UserRow
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK
@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 @pytest.fixture
 async def project_and_thread(client: AsyncClient) -> tuple[str, str]:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json={"name": "Mentors"})
     thread = await client.post(f"/projects/{project.json()['id']}/threads")
     return str(project.json()["id"]), str(thread.json()["id"])
@@ -365,7 +365,7 @@ async def _seed_item(app: FastAPI, project_id: str) -> str:
 
 async def test_the_definition_of_each_workflow_is_served_by_its_name(client: AsyncClient) -> None:
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
 
     assistance = await client.get("/workflow/definition?name=assistance")
     current = assistance_definition.WORKFLOW_VERSION

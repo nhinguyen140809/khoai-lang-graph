@@ -5,10 +5,12 @@ The state of a request is untyped, so every other module writes and reads its pa
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from fastapi import Request
 
 
@@ -23,38 +25,26 @@ def request_id_of(request: Request) -> str | None:
     return value if isinstance(value, str) else None
 
 
-def set_signed_in(
-    request: Request,
-    user: object | None,
-    session_id: UUID | None = None,
-    user_id: UUID | None = None,
-) -> None:
-    """Keep the user of the session of the request, the id of that session and the id of the user,
-    or no user."""
-    request.state.user = user
-    request.state.session_id = session_id
-    request.state.user_id = user_id
+@dataclass(frozen=True, slots=True)
+class SignedInUser:
+    """Who sent a request: the id of the user and the id of the session they signed in with."""
+
+    id: UUID
+    session_id: UUID
 
 
-def user_of[T](request: Request, kind: type[T]) -> T | None:
-    """The signed-in user of the request, checked to be of its kind; None without one."""
-    user = getattr(request.state, "user", None)
-    if user is None:
-        return None
-    if not isinstance(user, kind):
-        msg = f"the user of a request is not a {kind.__name__}"
-        raise TypeError(msg)
-    return user
+def set_signed_in(request: Request, user: SignedInUser | None) -> None:
+    """Keep the signed-in user of the request, or no user."""
+    request.state.signed_in_user = user
 
 
-def session_id_of(request: Request) -> UUID | None:
-    """The id of the session that the request was signed in with; None without one."""
-    value = getattr(request.state, "session_id", None)
-    return value if isinstance(value, UUID) else None
+def signed_in_user_of(request: Request) -> SignedInUser | None:
+    """The signed-in user of the request; None without one."""
+    value = getattr(request.state, "signed_in_user", None)
+    return value if isinstance(value, SignedInUser) else None
 
 
 def user_id_of(request: Request) -> UUID | None:
-    """The id of the signed-in user of the request, for code that does not know the kind of a
-    user; None without one."""
-    value = getattr(request.state, "user_id", None)
-    return value if isinstance(value, UUID) else None
+    """The id of the signed-in user of the request; None without one."""
+    user = signed_in_user_of(request)
+    return None if user is None else user.id

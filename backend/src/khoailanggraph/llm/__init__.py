@@ -2,12 +2,12 @@
 
 from khoailanggraph.llm.client import CallMeter, ModelClient, ModelClients
 from khoailanggraph.llm.registry import (
-    AgentRole,
     ModelProfile,
     ModelRegistry,
     load_registry,
 )
 from khoailanggraph.llm.tracing import turn_off_langsmith
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 __all__ = [
     "AgentRole",

@@ -7,11 +7,11 @@ from uuid import UUID
 
 from fastapi import APIRouter, Query, Request, Response
 
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects import OwnsProject
 from khoailanggraph.features.threads import schemas, service
 from khoailanggraph.features.threads.dependencies import OwnedThread  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
@@ -23,7 +23,7 @@ router = APIRouter(tags=["threads"])
 @router.get("/projects/{project_id}/threads", dependencies=[OwnsProject])
 async def list_threads(
     project_id: UUID,
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
@@ -43,7 +43,7 @@ async def list_threads(
 async def create_thread(
     project_id: UUID,
     request: Request,
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     response: Response,
 ) -> schemas.ThreadSummary:
@@ -60,7 +60,7 @@ async def create_thread(
 
 @router.get("/threads")
 async def list_user_threads(
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     project_id: Annotated[UUID | None, Query()] = None,
     cursor: Cursor = 0,

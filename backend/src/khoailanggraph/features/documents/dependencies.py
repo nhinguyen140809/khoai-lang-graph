@@ -7,13 +7,13 @@ from uuid import UUID
 
 from fastapi import Depends
 
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.documents import messages
 from khoailanggraph.features.documents.models import SourceDocumentRow
 from khoailanggraph.features.documents.uploads import DocumentUploads
 from khoailanggraph.features.projects import get_project_row
 from khoailanggraph.platform.file_store import FileStore
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode, not_found
 
@@ -34,7 +34,7 @@ Uploads = Annotated[DocumentUploads, Depends(document_uploads)]
 
 @raises(ErrorCode.NOT_FOUND)
 async def owned_document(
-    document_id: UUID, user: me.CurrentUser, db: deps.DbSession
+    document_id: UUID, user: CurrentUser, db: deps.DbSession
 ) -> SourceDocumentRow:
     """The live document of the path in a project of the signed-in user; any other id answers
     404."""

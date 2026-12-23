@@ -27,14 +27,13 @@ from sqlalchemy import func, select
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.agents.requirements_engineering import latest_definition
-from khoailanggraph.features.me import hashing
-from khoailanggraph.features.me import models as me_models
 from khoailanggraph.features.projects import models as project_models
 from khoailanggraph.features.runs import config as runs_config
 from khoailanggraph.features.runs import models as run_models
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.jobs import run_job
 from khoailanggraph.features.threads import models as thread_models
+from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.platform.db import (
     Base,
     ensure_schema,
@@ -45,12 +44,15 @@ from khoailanggraph.platform.db import (
 )
 from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.security.password_hashing import Argon2PasswordHasher
 
 # The scripted storyline lives with the test doubles (the test suite is its
 # other consumer); the seed reaches them through the tests directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tests"))
 
 from support.hermetic import install_fake_provider
+
+HASHER = Argon2PasswordHasher()
 
 DEMO_USER_ID = UUID("11b70000-0000-4000-8000-000000000001")
 PROJECT_IDS = {
@@ -116,19 +118,22 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
     sync_engine = make_sync_engine(settings.database)
 
     async with factory() as session:
-        existing = await session.scalar(select(func.count()).select_from(me_models.UserRow))
+        existing = await session.scalar(select(func.count()).select_from(account_tables.UserRow))
         if existing and not reset:
             print("database already seeded; use --reset to wipe and start over")
             return
 
-        user = me_models.UserRow(
+        user = account_tables.UserRow(
             id=DEMO_USER_ID,
             email="linh.pham@example.com",
-            password_hash=hashing.hash_password(DEMO_PASSWORD),
+            password_hash=HASHER.hash_password(DEMO_PASSWORD),
             display_name="Linh Pham",
         )
         session.add(user)
-        session.add(me_models.UserSettingsRow(user_id=DEMO_USER_ID, preferred_view=DEMO_VIEW))
+        # No relationship tells the session that the other rows point at the user, so without this
+        # it may insert them first.
+        await session.flush()
+        session.add(account_tables.UserSettingsRow(user_id=DEMO_USER_ID, preferred_view=DEMO_VIEW))
         for key, name, description, stamp, status in PROJECTS:
             session.add(
                 project_models.ProjectRow(

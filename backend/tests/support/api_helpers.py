@@ -17,14 +17,14 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from httpx import AsyncClient
 
-REGISTER = {"email": "edit@example.com", "password": "secret", "display_name": "Editor"}
+REGISTER = {"email": "edit@example.com", "password": "secret12", "display_name": "Editor"}
 TASK = "I want to build an online platform for university students to find mentors."
 
 
 async def seeded_run(client: AsyncClient) -> tuple[str, str]:
     """Sign in, create a project and run the workflow once; returns the project and thread ids."""
     await client.post("/auth/register", json=REGISTER)
-    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret"})
+    await client.post("/auth/login", json={"email": REGISTER["email"], "password": "secret12"})
     project = await client.post("/projects", json={"name": "Mentors", "output_language": "en"})
     project_id = project.json()["id"]
     thread = await client.post(f"/projects/{project_id}/threads")

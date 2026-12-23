@@ -25,7 +25,6 @@ from khoailanggraph.api.errors import (
 from khoailanggraph.api.openapi import ErrorDocumentingApp
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import unmatched_router, v1_router
-from khoailanggraph.api.session import session_middleware
 from khoailanggraph.features.runs import recover_runs
 from khoailanggraph.features.runs.jobs import run_job
 from khoailanggraph.llm import turn_off_langsmith
@@ -40,6 +39,7 @@ from khoailanggraph.platform.db import (
     ensure_schema,
     loggable_database_url,
 )
+from khoailanggraph.platform.http.session_reading import session_middleware
 from khoailanggraph.settings import (
     SCHEMA_ON_START,
     AppEnv,

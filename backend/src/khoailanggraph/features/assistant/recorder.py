@@ -30,10 +30,11 @@ from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.assistant.service import AssistantOutcome
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.features.threads.models import ThreadRow
     from khoailanggraph.llm.usage import Usage
 
@@ -68,7 +69,7 @@ def _run_config(language: str) -> dict[str, Any]:
 
 
 async def start_reply(
-    session: AsyncSession, user: UserRow, thread: ThreadRow, message: MessageRow
+    session: AsyncSession, user_id: UUID, thread: ThreadRow, message: MessageRow
 ) -> RunRow:
     """Write the run of the assistance workflow that replies to a message, while it works.
 
@@ -88,7 +89,7 @@ async def start_reply(
             thread_id=thread.id,
             project_id=thread.project_id,
             number=number,
-            started_by=user.id,
+            started_by=user_id,
             workflow_name=workflows.ASSISTANCE.name,
             workflow_version=workflows.ASSISTANCE.version,
             status=RunStatus.RUNNING,

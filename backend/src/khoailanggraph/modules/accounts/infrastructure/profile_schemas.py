@@ -1,0 +1,57 @@
+"""The request and response shapes of the profile of the signed-in user."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from pydantic import BaseModel, ConfigDict
+
+from khoailanggraph.modules.accounts.domain.user import UserRole, UserStatus
+from khoailanggraph.platform.serialization import IsoDatetime
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.accounts.domain.user import User
+
+
+class ProfileResponse(BaseModel):
+    """The account of the signed-in user."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    email: str
+    display_name: str
+    avatar_url: str | None
+    role: UserRole
+    status: UserStatus
+    email_verified_at: IsoDatetime | None
+    last_login_at: IsoDatetime | None
+    monthly_budget_usd: float | None
+    created_at: IsoDatetime
+    updated_at: IsoDatetime
+
+
+class ProfilePatch(BaseModel):
+    """The parts of the profile to change; a field left out keeps its value."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: str | None = None
+    avatar_url: str | None = None
+
+
+def profile_response(user: User) -> ProfileResponse:
+    """The profile of a user."""
+    return ProfileResponse(
+        id=str(user.id),
+        email=user.email,
+        display_name=user.display_name,
+        avatar_url=user.avatar_url,
+        role=user.role,
+        status=user.status,
+        email_verified_at=user.email_verified_at,
+        last_login_at=user.last_login_at,
+        monthly_budget_usd=user.monthly_budget_usd,
+        created_at=user.created_at,
+        updated_at=user.updated_at,
+    )

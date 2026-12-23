@@ -7,14 +7,14 @@ from __future__ import annotations
 
 from fastapi import Depends, Request
 
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http import rate_limit
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
 
 @raises(ErrorCode.RATE_LIMITED)
-async def count_request_of_user(request: Request, user: me.CurrentUser) -> None:
+async def count_request_of_user(request: Request, user: CurrentUser) -> None:
     """Refuse a user who sent too many requests lately, or let the request go on."""
     await rate_limit.count_request(request, user.id)
 

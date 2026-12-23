@@ -68,18 +68,19 @@ Import một module được phép thực hiện từ module khác (mọi import
 
 | Module | Được import | Khai báo để module khác implement | Lý do |
 |---|---|---|---|
-| Accounts | không | không | |
+| Accounts | Usage (tạm thời) | không | `GET /me` còn trả `monthly_budget_usd` cho đến khi field này bị bỏ (mục 4, usage) |
 | Projects | Accounts, Conversations, Documents, Artifacts, Comments, Runs, Exports | không | xóa dữ liệu của project ở mọi module |
 | Conversations | không | kiểm tra run chưa xong của một conversation (Runs) | |
 | Documents | không | không | |
 | Artifacts | không | không | |
 | Model access | không | không | |
+| Usage | không | không | |
 | Comments | Artifacts | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
 | Workflow | `domain` của Artifacts | các interface của workflow chính (Execution) | cùng một rule áp dụng cho ghi từ bước chạy và ghi từ request, nên không lệch nhau |
-| Assistant | Workflow | interface của assistant (Execution) | chưa ghi; nhóm bổ sung |
+| Assistant | Workflow, Usage | interface của assistant (Execution) | chưa ghi; nhóm bổ sung. Usage: ghi chi phí của reply, đọc budget còn lại cho tool `budget_left` |
 | Exports | Artifacts, Comments, Conversations, Documents | không | đọc dữ liệu để render ra định dạng xuất |
-| Runs | Conversations, Comments, Artifacts, `domain` của Workflow | không | run thuộc conversation, và cấu trúc workflow có một nguồn duy nhất để đọc |
-| Execution | Runs, Conversations, Documents, Artifacts, Comments, Model access, Workflow, Assistant, Projects | không | gom các module mà một bước dùng; đặt tên cho project chưa có tên |
+| Runs | Conversations, Comments, Artifacts, `domain` của Workflow, Usage | không | run thuộc conversation, và cấu trúc workflow có một nguồn duy nhất để đọc. Usage: kiểm tra budget trước khi nhận message và trước khi tạo run, đọc usage của run cho view của run |
+| Execution | Runs, Conversations, Documents, Artifacts, Comments, Model access, Workflow, Assistant, Projects, Usage | không | gom các module mà một bước dùng; đặt tên cho project chưa có tên |
 
 Projects chỉ import nhiều module để xóa dữ liệu của project; Execution gom các module mà một
 bước dùng. Execution import Projects không tạo vòng, vì Projects không import Execution.
@@ -113,7 +114,8 @@ backend/src/khoailanggraph/
 │   ├── artifacts/             # gồm rule của entry, trace link, content schema (từ domain/)
 │   ├── comments/              # mới
 │   ├── exports/
-│   ├── runs/                  # run và bảng của nó, event log, queue, cấu hình, usage
+│   ├── runs/                  # run và bảng của nó, event log, queue, cấu hình
+│   ├── usage/                 # ledger chi phí, budget theo kỳ, kiểm tra budget, báo cáo
 │   ├── execution/             # thực thi run; không có bảng
 │   ├── llm/                   # gọi provider (model access)
 │   ├── workflow/              # definition, prompt, node, graph (từ agents/)
@@ -140,7 +142,7 @@ Ví dụ module runs, theo hình class của `execution-classes.md`:
 modules/runs/
 ├── domain/           # Run (các transition và việc từ chối transition không hợp lệ),
 │                     # RunConfig
-├── application/      # RunService, RunConfigResolver, UsageQueries; interface
+├── application/      # RunService, RunConfigResolver; interface
 │                     # RunStateStore
 └── infrastructure/   # bảng runs và event log, DatabaseStateStore, router
 ```
@@ -157,7 +159,8 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Artifacts | `artifacts` | `features/artifacts`, `domain/` | artifact, item, trace link, rule toàn vẹn, version |
 | Comments | `comments` | mới (issue #132, #133) | comment của user trên entry |
 | Exports | `exports` | `features/exports` | render artifact ra định dạng xuất |
-| Runs | `runs` | `features/runs` (service, config, usage, router) | run, event log, queue, cấu hình run, usage |
+| Runs | `runs` | `features/runs` (service, config, router) | run, event log, queue, cấu hình run |
+| Usage | `usage` | `features/runs/usage.py`, `features/runs/monthly_usage.py`, bảng `assistant_turns`, cột `users.monthly_budget_usd` | chi phí của từng call tới model, budget theo kỳ, kiểm tra budget, báo cáo usage |
 | Execution | `execution` | `features/runs/executor.py` | thực thi run, guard, giữ state |
 | Model access | `llm` | `llm/` | provider, model profile, key mã hóa, giới hạn chi phí; không lưu usage |
 | Workflow | `workflow` | `agents/` | definition, prompt, node, chọn node kế tiếp (`next_node`), interface cần từ ngoài |
@@ -166,8 +169,8 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 Execution không có bảng. Runs giữ run và bảng của nó, nên request chỉ đọc hoặc đổi run không
 phụ thuộc các module mà việc thực thi một bước dùng. Model access không lưu usage: nó nhận
 giới hạn chi phí và budget từ bên gọi dưới dạng số, rồi trả usage của từng call; Execution
-đọc số tiền từ Runs, gọi Model access, rồi ghi usage trong một transaction ngắn riêng, nên
-chi phí của một lần thử bị ngắt vẫn được ghi.
+hỏi Usage số tiền còn lại, gọi Model access, rồi ghi chi phí của call vào Usage trong một
+transaction ngắn riêng, nên chi phí của một lần thử bị ngắt vẫn được ghi.
 
 ## 3. Các interface mà workflow cần từ ngoài
 
@@ -185,7 +188,7 @@ của nó cần. Execution implement từng interface bằng cách gọi module 
 | Upload reader | đọc document user đã upload | Documents |
 | Message reader | đọc message đang chờ | Conversations |
 | Comment reader | đọc comment mà bước phải xử lý và các comment chưa giải quyết khác | Comments |
-| Project reader (do Assistant khai báo) | đọc kết quả, comment, run và budget còn lại của project, không sửa gì | Artifacts, Comments, Runs, settings |
+| Project reader (do Assistant khai báo) | đọc kết quả, comment, run và budget còn lại của user, không sửa gì | Artifacts, Comments, Runs, Usage |
 
 Workflow không ghi entry hay state. Khi một bước kết thúc, step execution (Execution) kiểm
 tra kết quả bằng domain rule của Artifacts rồi lưu cùng state của run trong một transaction
@@ -225,10 +228,79 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `RunService` | CRUD, list, chi tiết run (từ service.py); các operation `resume`, `retry`, `cancel`. Hiện phần kiểm tra, ghi bảng và tạo job của chúng nằm trong hàm endpoint của `router.py`; endpoint chỉ còn đọc request, gọi operation và trả response |
 | `RunConfigResolver` | resolve config theo thứ tự request -> project -> setting rồi freeze (từ config.py) |
 | `ResumeRules` | validate câu trả lời của interrupt (từ resume.py) |
-| `UsageQueries` | tổng usage/cost cho budget và GET /me/usage (từ usage.py) |
 | `RunViews` | DTO mapper run/message/interrupt/step (từ các hàm `*_output` trong service.py) |
 | `RunEventReader` | đọc event của run từ một sequence cho trước, trong bảng `run_events`. Endpoint stream chỉ đổi event sang định dạng SSE và gửi heartbeat. Stream không đọc từ graph đang chạy, vì run có thể chạy ở process worker |
 | `RunJobHandler` | nhận job của một run từ worker (mục 5) và chạy run đó từ đầu hoặc từ bước bị mất; mỗi write của run chỉ được nhận từ worker còn giữ claim |
+
+### usage
+
+Usage giữ chi phí của mọi call tới model và budget của user. Hiện tại phần này chia cho ba
+module: Runs cộng usage vào `usage_json` của run và của step, Assistant ghi `assistant_turns`
+cho mỗi reply, Accounts giữ `users.monthly_budget_usd`. Báo cáo usage và việc kiểm tra budget
+đọc cả ba nơi. Cách chia này có ba lỗi, đã kiểm tra trên code:
+
+1. Chi phí của một run được tính vào tháng của `created_at` của run, không phải tháng mà call
+   diễn ra; run bắt đầu cuối tháng và chạy sang tháng sau tính toàn bộ vào tháng trước.
+2. Executor đọc số tiền user đã tiêu ở các run khác một lần lúc run bắt đầu (`spent_beside`),
+   nên hai run chạy cùng lúc của một user không thấy chi phí của nhau và cùng vượt budget.
+3. Mỗi lần kiểm tra budget đọc mọi run và mọi reply của tháng rồi giải mã `usage_json` trong
+   Python, thay vì một phép `SUM` trên index.
+
+Thêm một kỳ budget mới (ví dụ theo tuần) theo cách chia cũ cần sửa cả ba module. Usage gom
+phần này về một nơi theo mô hình phổ biến của usage metering: một ledger chỉ ghi thêm, và
+budget kiểm tra trên tổng của ledger trong kỳ.
+
+Domain:
+
+| Class | Trách nhiệm |
+|---|---|
+| `CostEntry` | một dòng của ledger, ứng với một call tới model: user, project, nguồn và id của nguồn, agent role, model id, token (input, output, cache read, cache write), `cost_usd`, `duration_ms`, thời điểm call kết thúc. Chỉ thêm, không sửa, không xóa |
+| `CostSource` | tập đóng các nguồn chi phí, bao gồm: `run_step` (id là step của run), `assistant_reply` (id là reply) |
+| `BudgetPeriod` | tập đóng các kỳ của budget, bao gồm: `month` (tháng theo lịch UTC). (mở rộng, optional) có thể bổ sung: `week` (tuần ISO bắt đầu từ thứ Hai, UTC) |
+| `Budget` | hạn mức của một user cho một kỳ, tính bằng US dollar. User không đặt budget cho một kỳ thì dùng mặc định của setting cho kỳ đó; mặc định không đặt thì kỳ đó không giới hạn |
+| `BudgetStatus` | số đã tiêu và số còn lại của một budget trong kỳ hiện tại; `is_spent()` là hàm thuần |
+| `CostLedger`, `BudgetRepository` | repository interface, nằm trong `domain` như ở Accounts |
+
+Application:
+
+| Class | Trách nhiệm |
+|---|---|
+| `CostRecording` | ghi một `CostEntry`, trong transaction của bên gọi. Execution gọi sau mỗi call của run, Assistant gọi sau mỗi call của reply |
+| `BudgetCheck` | `BudgetStatus` của mọi budget của user tại thời điểm hiện tại; từ chối bằng lỗi `budget_exceeded` khi một budget đã hết. Runs gọi trước khi nhận message và trước khi tạo run, Execution gọi trước mỗi call của run |
+| `UsageReport` | tổng usage của một kỳ và các nhóm theo ngày, project, agent role hoặc model (`GET /me/usage`) |
+| `UsageFacade` | public API: `record_cost`, `ensure_budget_left`, `budget_statuses`, `usage_of_runs` (usage của một list run, theo run và theo step) |
+
+Infrastructure: bảng `cost_entries` (index `(user_id, occurred_at)` cho tổng của kỳ và
+`(source, source_id)` cho usage của run), bảng `budgets` (`user_id`, `period`, `limit_usd`,
+unique theo user và kỳ), SQL repository, và endpoint `GET /me/usage` giữ nguyên path,
+operation id và response.
+
+Các quyết định:
+
+- Một dòng ledger cho mỗi call, không phải mỗi step: báo cáo nhóm được theo model và role, và
+  chi phí của call trong một step bị ngắt vẫn được ghi, như `record_call` của executor hiện tại.
+- Ledger là nguồn duy nhất của usage. Runs bỏ `usage_json` của run và step; view của run đọc
+  usage qua `usage_of_runs`, một query cho cả trang. Đổi lại, Runs import Usage.
+- Budget là giới hạn mềm: `BudgetCheck` đọc tổng đã tiêu trước mỗi call, nên các call chạy
+  song song có thể vượt budget tối đa bằng chi phí của chính chúng. Giới hạn cứng cần giữ
+  trước (reservation) chi phí ước tính rồi quyết toán sau call; chưa làm vì chưa có yêu cầu.
+- Giới hạn chi phí của một run (`max_cost_usd` trong cấu hình run) không phải budget: nó vẫn
+  thuộc Runs và Execution, chỉ đọc usage của run từ Usage.
+- Xóa project không xóa dòng ledger nào, vì tiền đã tiêu vẫn tính vào budget; `project_id`
+  của ledger không có foreign key. Tương tự, user đã xóa tài khoản vẫn giữ các dòng ledger.
+- Usage không import module nào, nên mọi module cần nó đều import được mà không tạo vòng.
+  Model access vẫn không lưu usage.
+- Hiện chưa có endpoint để user đặt budget; budget chỉ được đặt trong database. Endpoint đặt
+  budget theo kỳ thêm khi có yêu cầu.
+- `GET /me` còn trả `monthly_budget_usd`. Field này đọc qua `UsageFacade` và được đánh dấu
+  deprecated trong schema cho đến khi bị bỏ; budget của tháng đã có trong `GET /me/usage`
+  (`budget_usd`).
+
+Nguồn tham khảo, đều là blog của công ty bán sản phẩm billing nên chỉ là thực hành phổ biến,
+không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-backend),
+[Schematic](https://schematichq.com/blog/usage-spend-controls),
+[Stigg](https://www.stigg.io/blog-posts/your-ai-billing-works-your-usage-control-doesnt-heres-why-thats-the-next-engineering-problem),
+[Atlassian](https://www.atlassian.com/blog/atlassian-engineering/engineering-the-forge-billing-platform-for-reliability-and-scale).
 
 ### execution (tách từ executor.py 1.089 dòng)
 
@@ -264,7 +336,7 @@ Vị trí chính xác của từng class trong ba package của module được 
 | exports | `ExportService`, `Renderers` | render artifact ra định dạng xuất (renderers.py giữ) |
 | projects | `ProjectService`, `ProjectValidation` | project CRUD, idea, setting (validation.py giữ); operation `name_from_idea` (từ `RunWalker._name_project`) |
 | threads (Conversations) | `ThreadService`, `MessageSequence` | thread và message (sequence.py giữ) |
-| accounts | `AccountService`, `AuthHasher`, `MeRouter` | account, mật khẩu (hashing.py đổi tên AuthHasher); hash và mã hóa dùng `shared/security` |
+| accounts | `SignIn`, `SignInMethod`, `PasswordSignInMethod`, `AccountCreation`, `PasswordRegistration`, `PasswordVerifier`, `PasswordChange`, `UserSessions`, `SessionAuthentication`, `Profiles`, `UserSettingsService`, `AccountsFacade` | đăng nhập qua interface `SignInMethod`, mật khẩu là một implementation; mở và đóng session không phụ thuộc cách đăng nhập. `AccountCreation` tạo account cho mọi cách đăng nhập, `PasswordVerifier` (domain service) là nơi duy nhất kiểm tra mật khẩu. Cách đăng nhập mới (passkey, identity provider ngoài) là một class mới của interface, kèm bảng identity (issuer, subject) bên cạnh `users`; `users.password_hash` giữ nguyên cho đến khi có cách thứ hai. Hash và mã hóa dùng `shared/security` |
 | assistant | `AssistantService`, `AssistantRecorder`, `ReadTools` | chat trợ giúp, ghi cuộc trò chuyện, tool chỉ đọc (reads.py giữ) |
 | comments | `CommentService`, `CommentRepository` | comment của user trên entry; chưa có code |
 
@@ -301,7 +373,7 @@ là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả
 | Thành phần | Trách nhiệm |
 |---|---|
 | `api/` | tạo app, gắn endpoint của các module dưới `/api/v1`, kiểm tra session và membership của project, trả lỗi theo một format; KHÔNG tự dựng executor |
-| dependency của request | DB session, kiểm tra origin, idempotency nằm ở shared code (hiện là `platform/http/`); current user nằm ở `accounts` (hiện là `features/me`), module sở hữu user |
+| dependency của request | DB session, kiểm tra origin, idempotency nằm ở shared code (hiện là `platform/http/`); current user (`CurrentUser`, chỉ gồm id của user và của session) nằm ở `platform/http`, đọc session qua port `SessionReader` do `accounts` implement và composition root nối vào; nhờ vậy module khác không import `accounts` chỉ để biết ai đã đăng nhập |
 
 Composition root là nơi DUY NHẤT biết mọi implementation: mỗi entry point (API application,
 worker, evaluation harness) tạo implementation mà chương trình của nó cần rồi đưa cho các
@@ -377,6 +449,11 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `agents/prompts.py` | `modules/workflow` (`prompts/`) |
 | `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`; `threads`, `artifacts`, `llm` giữ tên hiện tại) |
 | `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
+| `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router) |
+| `ReplyCostRow` (`usage_json` của bảng `assistant_turns`), `record_reply_cost` | `cost_entries` với nguồn `assistant_reply`; `assistant_turns` giữ kind và model của reply |
+| `usage_json` của `runs` và `run_steps` | `cost_entries` với nguồn `run_step` |
+| `users.monthly_budget_usd`, setting `runs.defaults.monthly_budget_usd` | bảng `budgets` (kỳ `month`); setting thành mặc định của Usage |
+| phần budget của `UsageGate` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
 | `features/artifacts/service.py` (SqlArtifactSink + views + validate) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository` + `ContentValidator`; adapter của interface workflow nằm ở `modules/execution` |
 | `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | Module được import cả Model access và `domain` của Workflow; `modules/llm` chỉ giữ registry, không biết role nào tồn tại |
@@ -425,5 +502,9 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
 6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`.
 7. `ProviderRegistry` thay if/elif.
 8. Nhiều worker trên Postgres với `RunJobHandler`, theo `scale-worker-plan.md`. Bước này đã làm.
+9. Tách module Usage theo mục 4, sau bước 4, khi executor đã dùng session async. Migration
+   tạo `cost_entries` và `budgets`, rồi chép dữ liệu cũ: mỗi step và mỗi reply cũ thành một
+   dòng, vì dữ liệu cũ không giữ từng call. Bên ghi và bên đọc chuyển sang Usage trong cùng
+   PR; các cột cũ bị bỏ ở PR sau, khi dữ liệu đã chép được kiểm tra.
 
 Mỗi bước là một PR riêng, giữ nguyên hành vi ngoài, test của folder tương ứng đi kèm.

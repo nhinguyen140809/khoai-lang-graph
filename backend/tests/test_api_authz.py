@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 
 TEST_DB = Path(gettempdir()) / "khoailang-authz.db"
 ORIGIN = {"Origin": "http://localhost:3000"}
-OWNER = {"email": "owner@example.com", "password": "secret", "display_name": "Owner"}
-OTHER = {"email": "other@example.com", "password": "secret", "display_name": "Other"}
+OWNER = {"email": "owner@example.com", "password": "secret12", "display_name": "Owner"}
+OTHER = {"email": "other@example.com", "password": "secret12", "display_name": "Other"}
 IDEA = "A platform where students find mentors."
 
 

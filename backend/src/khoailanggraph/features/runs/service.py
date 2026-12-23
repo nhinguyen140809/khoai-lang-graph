@@ -18,6 +18,7 @@ from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAutho
 from khoailanggraph.features.runs import messages
 from khoailanggraph.features.threads.models import MessageRow, ThreadRow
 from khoailanggraph.features.threads.sequence import add_message, lock_thread
+from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
@@ -29,7 +30,6 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.features.me.models import UserRow
     from khoailanggraph.settings import RunSettings
 
 
@@ -377,17 +377,17 @@ async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:
         message.delivery = MessageDelivery.UNDELIVERED
 
 
-async def ensure_budget(session: AsyncSession, user: UserRow, settings: RunSettings) -> None:
+async def ensure_budget(session: AsyncSession, user_id: UUID, settings: RunSettings) -> None:
     """Answer `429 budget_exceeded` when the month of the user has no budget left for more work;
     a user with no budget of their own has the default."""
-    own = user.monthly_budget_usd
+    own = await accounts_facade(session).monthly_budget_usd(user_id)
     budget = own if own is not None else settings.default_monthly_budget_usd
     if budget is None:
         return
     start, end = usage.month_bounds()
-    runs = (await session.scalars(usage.runs_of_user_in(UUID(str(user.id)), start, end))).all()
+    runs = (await session.scalars(usage.runs_of_user_in(user_id, start, end))).all()
     spent = usage.total_usage(list(runs))["cost_usd"] + await usage.assistant_spend_of(
-        session, UUID(str(user.id)), start, end
+        session, user_id, start, end
     )
     if spent >= budget:
         raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)

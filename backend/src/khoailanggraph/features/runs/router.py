@@ -16,7 +16,6 @@ from khoailanggraph.domain.statuses import (
     InterruptStatus,
     RunStatus,
 )
-from khoailanggraph.features import me  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import (
@@ -28,6 +27,7 @@ from khoailanggraph.features.runs import (
     service,
 )
 from khoailanggraph.features.runs.dependencies import (
+    DefaultMonthlyBudget,
     OwnedRun,
     OwnsRun,
     Policy,
@@ -42,11 +42,14 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.features.runs.monthly_usage import usage_of_month
+from khoailanggraph.features.runs.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.threads import OwnsThread
 from khoailanggraph.features.threads import service as thread_service
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
@@ -259,7 +262,7 @@ async def retry_run(
     """Create a new run that starts from a step of this run. The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
-    user_id = UUID(str(policy.user.id))
+    user_id = policy.user_id
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
@@ -310,7 +313,7 @@ async def retry_run(
 @raises(ErrorCode.INVALID_STATE)
 async def cancel_run(
     run_id: UUID,
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
 ) -> schemas.Run:
     """Stop an unfinished run: the run becomes cancelled, a pending interrupt is cancelled
@@ -341,3 +344,20 @@ async def cancel_run(
     row.last_event_id = last
     await db.flush()
     return service.runs_output(row)
+
+
+# The usage of a user belongs to the account in the schema; it is counted from the runs.
+usage_router = APIRouter(tags=["account"])
+
+
+@usage_router.get("/me/usage")
+@raises(ErrorCode.INVALID_REQUEST)
+async def get_usage(
+    user: CurrentUser,
+    db: deps.DbSession,
+    default_budget: DefaultMonthlyBudget,
+    month: Annotated[str | None, Query()] = None,
+    group_by: Annotated[str | None, Query()] = None,
+) -> UsageResponse:
+    """The tokens and the cost of the user in a calendar month, in total and by group."""
+    return await usage_of_month(db, user.id, month, group_by, default_budget)

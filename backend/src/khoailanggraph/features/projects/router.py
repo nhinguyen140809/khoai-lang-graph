@@ -9,11 +9,12 @@ from uuid import UUID
 from fastapi import APIRouter, Query, Request, Response
 
 from khoailanggraph.domain.statuses import ProjectStatus
-from khoailanggraph.features import me, model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.features import model_catalog  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects import messages, schemas, service
 from khoailanggraph.features.projects.dependencies import OwnedProject  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.projects.service import ROLLUP_ORDER
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
@@ -29,7 +30,7 @@ router = APIRouter(tags=["projects"])
 @router.get("/projects")
 @raises(ErrorCode.INVALID_REQUEST)
 async def list_projects(
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     *,
     status: Annotated[ProjectStatus, Query()] = ProjectStatus.ACTIVE,
@@ -60,7 +61,7 @@ async def list_projects(
 async def create_project(
     body: schemas.ProjectBody,
     request: Request,
-    user: me.CurrentUser,
+    user: CurrentUser,
     db: deps.DbSession,
     idempotent: Idempotent,
 ) -> Any:  # noqa: ANN401 - older than the rule
@@ -75,7 +76,7 @@ async def create_project(
         raise field_invalid(field="name", message=messages.NAME_EMPTY)
     row = await service.create_project(
         db,
-        user,
+        user.id,
         schemas.ProjectBody(
             name=name, description=body.description, output_language=body.output_language
         ),

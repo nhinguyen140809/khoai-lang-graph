@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel
 
-from khoailanggraph.llm.registry import AgentRole, Capability
+from khoailanggraph.llm.registry import Capability
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 
 class ModelCatalogEntry(BaseModel):

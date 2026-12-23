@@ -25,10 +25,10 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ProjectStatus, RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
-from khoailanggraph.features.me.models import UserRow, UserSettingsRow
 from khoailanggraph.features.projects import messages, schemas
 from khoailanggraph.features.projects.models import ProjectRow
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
@@ -59,18 +59,6 @@ async def get_project_row(session: AsyncSession, project_id: UUID, owner_id: UUI
     """
     row = await session.get(ProjectRow, project_id)
     if row is None or row.deleted_at is not None or row.owner_id != owner_id:
-        raise not_found(messages.PROJECT_NOT_FOUND)
-    return row
-
-
-async def own_project_row(session: AsyncSession, project_id: UUID, user: UserRow) -> ProjectRow:
-    """The project row of this user, or the same 404 a missing id gets.
-
-    A project of another user answers as if it did not exist, so the answer tells nobody that it
-    does. Every path that reaches a project through an id it did not list itself uses this one.
-    """
-    row = await session.get(ProjectRow, project_id)
-    if row is None or row.deleted_at is not None or row.owner_id != user.id:
         raise not_found(messages.PROJECT_NOT_FOUND)
     return row
 
@@ -201,28 +189,19 @@ async def list_projects(
     return page_of(views, cursor=cursor, limit=limit)
 
 
-async def _default_output_language(session: AsyncSession, owner: UserRow) -> str:
-    """The `default_output_language` of the settings of the user; English without settings."""
-    language = await session.scalar(
-        select(UserSettingsRow.default_output_language).where(
-            UserSettingsRow.user_id == UUID(str(owner.id))
-        )
-    )
-    return language or "en"
-
-
 async def create_project(
     session: AsyncSession,
-    owner: UserRow,
+    owner_id: UUID,
     body: schemas.ProjectBody,
 ) -> ProjectRow:
     """Create one project; name whitespace is a 422 at the router, robust even here."""
     row = ProjectRow(
         id=new_id(),
-        owner_id=UUID(str(owner.id)),
+        owner_id=owner_id,
         name=body.name,
         description=body.description,
-        output_language=body.output_language or await _default_output_language(session, owner),
+        output_language=body.output_language
+        or await accounts_facade(session).default_output_language(owner_id),
         run_config_json=b"{}",
         model_overrides_json=b"{}",
         last_activity_at=utcnow(),
