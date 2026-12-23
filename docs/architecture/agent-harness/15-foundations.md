@@ -180,7 +180,7 @@ Luật về cấu trúc mà công cụ không kiểm tra được nằm ở `tes
 | Kích thước module | 400 dòng | Danh sách file hiện vượt, chỉ được giảm |
 | Không hằng số chính sách trong module của agent | Tên `MAX_*`, `*_LIMIT`, `*_TAIL`, `HISTORY_*` | `POLICY_CONSTANTS`: không còn hằng số nào; các giới hạn nằm trong `config/app.yaml`. Chỉ tính giá trị là số viết trong code |
 | Không có chỉ dẫn gửi cho model trong Python | Chuỗi trong message gửi model, viết ngoài file prompt | `MODEL_TEXTS`: không còn chỗ nào. Không bắt được chuỗi do một hàm khác trả về, như kết quả của một tool; mô tả field của output không tính, vì thuộc schema |
-| Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator` (mục 5) | Không có vi phạm |
+| Tên implementation | Kết thúc bằng từ cuối của interface, hoặc `Decorator`, hoặc `Facade` với facade của module (mục 5) | Không có vi phạm |
 | Giá trị của tập đóng có kiểu có tên | Field hoặc tham số tên `status`, `kind`, `role`, `type`, `stage`, `format`, `intent`, `direction`, `code`, `priority`, `mode`, `level` không được khai báo `str` | `BARE_STR_FIELDS`, chỉ được giảm |
 | Kiểu không được kiểm tra | Số `Any`, `cast`, `type: ignore` của từng module không tăng | `LOOSE_TYPES`, chỉ được giảm |
 | Đọc setting và state qua chỗ được cấp | Ngoài phần lắp ráp app (`main`, `api/`, `platform/http/`, `platform/app_state.py`, file `dependencies.py` của feature): không gọi `get_settings()`, không dựng class setting tại chỗ, không đọc `request.state` ngoài `platform/http/request_state.py`, không viết chuỗi `configurable` | `AMBIENT_READS`: không còn module nào |
@@ -262,6 +262,7 @@ Bổ sung cho naming của CONTRIBUTING (snake_case, PascalCase, UPPER_SNAKE_CAS
 | Implementation | Công nghệ hoặc cách làm ở đầu, interface ở cuối | `LangGraphCheckpointStore`, `SqlEntryRepository`, `InMemoryCheckpointStore` |
 | Fake trong test | `Fake*` khi có hành vi giả lập, `InMemory*` khi lưu thật trong bộ nhớ | `FakeWorkflowWalker`, `InMemoryCheckpointStore` |
 | Decorator | Việc thêm vào, rồi `Decorator` | `BudgetDecorator` |
+| Facade của module | Tên module, rồi `Facade`; có thể chuyển tiếp nguyên thao tác của module | `ProjectsFacade` |
 | Use case trong `application` | Động từ và tân ngữ | `StartRun`, `AnswerReview`, `RestoreItem` |
 | Lệnh của `ChangeSet` | Động từ và tân ngữ, không hậu tố | `AddEntry`, `Supersede` |
 | Specification | Mệnh đề đúng sai | `RequirementHasStory`, `NoCycle` |
