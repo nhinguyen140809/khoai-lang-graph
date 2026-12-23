@@ -20,7 +20,7 @@ Layers and wiring
 
 Entities
 - **An entity changes only through its methods**, named in the domain language (`rename`, `archive`, `restore`, `delete`, `revoke`), and each method checks the state it starts from. The application never assigns a lifecycle field.
-- **Deleted is final**: a change of a deleted entity answers as a missing one (`404`). A move to the state the entity is in changes nothing and leaves `updated_at` alone. Which other states block which changes is a product decision: ask, do not pick the strictest rule.
+- **Deleted is final**: a change of a deleted entity answers as a missing one (`404`). A move to the state the entity is in changes nothing and leaves `updated_at` alone.
 - Logic that knows no domain (soft deletion, a partial change of named fields) is written once in the shared code and used by every entity, with the entity passing in what differs (its not-found message, its field enum).
 - One concept has one word in every signature: the time of a change is `now: datetime` everywhere, not `at` in some methods.
 
