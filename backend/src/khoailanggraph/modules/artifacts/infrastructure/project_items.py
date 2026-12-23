@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.projects import ItemCounts
 
 if TYPE_CHECKING:

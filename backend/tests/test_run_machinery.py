@@ -16,11 +16,11 @@ from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.features.artifacts import change_set_of, save_changes
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.recovery import recover_runs
+from khoailanggraph.modules.artifacts import change_set_of, save_changes
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import read_object

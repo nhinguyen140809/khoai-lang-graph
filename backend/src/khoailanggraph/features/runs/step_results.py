@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.artifacts import save_changes
 from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.modules.artifacts import save_changes
 from khoailanggraph.platform.ids import UUID
 
 if TYPE_CHECKING:

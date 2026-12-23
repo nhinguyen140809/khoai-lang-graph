@@ -5,7 +5,7 @@ Items are `(key, kind)` and links `(source key, target key, link type)`.
 
 from __future__ import annotations
 
-from khoailanggraph.features.artifacts.traceability import Edge, Graph, Node
+from khoailanggraph.modules.artifacts.infrastructure.traceability import Edge, Graph, Node
 
 
 def graph(

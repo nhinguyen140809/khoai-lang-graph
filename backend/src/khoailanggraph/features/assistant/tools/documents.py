@@ -7,8 +7,8 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.features.artifacts.models import ArtifactRow
-from khoailanggraph.features.artifacts.service import list_artifact_items
+from khoailanggraph.modules.artifacts.infrastructure.service import list_artifact_items
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.modules.documents import documents_facade
 from khoailanggraph.platform.json_bytes import read_object
 

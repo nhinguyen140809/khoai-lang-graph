@@ -2,7 +2,8 @@
 
 The user changes an artifact, its items and the trace links of its items only while the run of the
 project waits for a review that takes changes: the run is `interrupted`, and its pending interrupt
-allows edits and lists the artifact. `ensure_editable` answers `409 invalid_state` otherwise.
+allows edits and lists the artifact. `check_edits_open` of the application answers `409
+invalid_state` otherwise.
 
 The functions that write take a synchronous session and are called with `session.run_sync`, so
 that a change of the user goes through the same helpers as the writes of the agents: a new
@@ -20,20 +21,23 @@ from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.domain.statuses import ChangeReason, InterruptStatus, ReviewStatus
-from khoailanggraph.features.artifacts import messages
-from khoailanggraph.features.artifacts.change_store import EditJournal, change_set_of, save_changes
-from khoailanggraph.features.artifacts.models import (
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure.change_store import (
+    EditJournal,
+    change_set_of,
+    save_changes,
+)
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+    bump_artifact,
+    item_revision_row,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRevisionRow,
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.features.artifacts.service import (
-    bump_artifact,
-    item_revision_row,
-)
-from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
@@ -42,10 +46,8 @@ from khoailanggraph.shared.types.errors import (
     not_found,
     version_conflict,
 )
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
     from khoailanggraph.platform.origin import Origin
@@ -55,30 +57,6 @@ REVIEW_STATUSES = frozenset(ReviewStatus)
 
 def _refuse(rule: RuleName, message: str, path: str = "") -> IntegrityError:
     return IntegrityError([Violation(rule, message, path)])
-
-
-# - the rule that lets a user change a document -
-
-
-async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
-    """The artifact takes changes only while a review that allows edits waits for the user."""
-    waiting = (
-        await session.scalars(
-            select(InterruptRow)
-            .join(RunRow, RunRow.id == InterruptRow.run_id)
-            .where(
-                RunRow.project_id == artifact.project_id,
-                RunRow.status == RunStatus.INTERRUPTED,
-                InterruptRow.status == InterruptStatus.PENDING,
-                InterruptRow.allow_edits.is_(True),
-            )
-        )
-    ).all()
-    for interrupt in waiting:
-        listed = read_list(interrupt.artifacts_json)
-        if str(artifact.id) in {str(entry.get("artifact_id")) for entry in listed}:
-            return
-    raise invalid_state(messages.EDITS_NOT_OPEN)
 
 
 # - reading the rows a change starts from -

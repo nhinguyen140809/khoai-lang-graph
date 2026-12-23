@@ -9,9 +9,10 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
-from khoailanggraph.features.artifacts import service as artifact_service
 from khoailanggraph.features.exports import messages, renderers, schemas
 from khoailanggraph.features.exports.models import ExportRow
+from khoailanggraph.modules.artifacts.infrastructure import service as artifact_service
+from khoailanggraph.modules.artifacts.infrastructure import traceability_reads
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
@@ -123,7 +124,7 @@ async def _gather(
         )
     matrix = None
     if template["key"] == "traceability_matrix":  # noqa: PLR2004 - older than the rule
-        matrix = (await artifact_service.traceability_matrix(session, project.id)).model_dump()
+        matrix = (await traceability_reads.traceability_matrix(session, project.id)).model_dump()
     return renderers.ExportData(
         project_name=project.name or "Untitled project",
         template_title=str(template["title"]),

@@ -7,8 +7,8 @@ from typing import Any
 import pytest
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.features.artifacts import traceability
-from khoailanggraph.features.artifacts.traceability import Chain, Direction
+from khoailanggraph.modules.artifacts.infrastructure import traceability
+from khoailanggraph.modules.artifacts.infrastructure.traceability import Chain, Direction
 from support.traceability_graph import ITEMS, LINKS, graph
 
 CHAIN = Chain.of(wf.latest_definition().documents.link_types())

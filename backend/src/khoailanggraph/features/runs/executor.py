@@ -38,7 +38,6 @@ from khoailanggraph.agents.requirements_engineering.state import REState, make_i
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.domain.statuses import DirectiveSource, InterruptStatus, StepStatus
-from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
@@ -60,6 +59,7 @@ from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hit
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.accounts import sync_accounts_facade
+from khoailanggraph.modules.artifacts import change_set_of, save_changes
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     SyncProjectsFacade,

@@ -26,6 +26,7 @@ if TYPE_CHECKING:
         SqlThreadRunOverview,
         SqlUnfinishedThreadRuns,
     )
+    from khoailanggraph.features.runs.waiting_reviews import SqlOpenReviews
     from khoailanggraph.platform.jobs import JobHandler, JobKind
     from khoailanggraph.settings import DatabaseSettings, RunExecution
 
@@ -36,6 +37,7 @@ __all__ = [
     "ReplyJobDependencies",
     "RunJobDependencies",
     "job_handlers",
+    "open_reviews",
     "recover_runs",
     "run_dispatcher",
     "run_executor",
@@ -111,6 +113,13 @@ def unfinished_runs(db: AsyncSession) -> SqlUnfinishedRuns:
     from khoailanggraph.features.runs.project_activity import SqlUnfinishedRuns  # noqa: PLC0415
 
     return SqlUnfinishedRuns(db)
+
+
+def open_reviews(db: AsyncSession) -> SqlOpenReviews:
+    """The reviews that wait for the user, read with the session `db`."""
+    from khoailanggraph.features.runs.waiting_reviews import SqlOpenReviews  # noqa: PLC0415
+
+    return SqlOpenReviews(db)
 
 
 def thread_run_overview(db: AsyncSession) -> SqlThreadRunOverview:

@@ -15,9 +15,9 @@ from sqlalchemy.orm import Session
 from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import LinkEntry, LinkType
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.features.artifacts import change_set_of, save_changes
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.features.runs.journal import RunJournal
+from khoailanggraph.modules.artifacts import change_set_of, save_changes
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, TraceLinkRow
 from support.api_helpers import seeded_run
 from support.params import as_params
 

@@ -16,12 +16,12 @@ from sqlalchemy import func, select
 from yaml import safe_load
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
-from khoailanggraph.features.artifacts.service import (
-    item_title,
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.artifacts.infrastructure.traceability_reads import (
     item_trace,
     traceability_coverage,
 )
+from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 

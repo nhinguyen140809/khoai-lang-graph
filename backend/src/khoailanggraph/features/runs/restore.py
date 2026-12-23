@@ -14,15 +14,18 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.domain.statuses import ChangeReason
-from khoailanggraph.features.artifacts import editing
-from khoailanggraph.features.artifacts.models import (
+from khoailanggraph.features.runs.models import RunStepRow
+from khoailanggraph.modules.artifacts.infrastructure import editing
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+    bump_artifact,
+    item_revision_row,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRevisionRow,
     ArtifactRow,
     TraceLinkRow,
 )
-from khoailanggraph.features.artifacts.service import bump_artifact, item_revision_row
-from khoailanggraph.features.runs.models import RunStepRow
 from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:

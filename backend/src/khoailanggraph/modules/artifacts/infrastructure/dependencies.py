@@ -1,18 +1,43 @@
-"""The artifact or the item that a route names by its id, for the owner of its project only."""
+"""What the routes of the artifacts take from their request: the artifact or the item that a route
+names by its id, for the owner of its project only, and the ports of the module."""
 
 from __future__ import annotations
 
-from typing import Annotated
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
-from fastapi import Depends
+from fastapi import Depends, Request
 
-from khoailanggraph.features.artifacts import access
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.artifacts.application.ports import OpenReviews
+from khoailanggraph.modules.artifacts.infrastructure import access
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.platform.app_state import AppKey, state_of
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
+
+if TYPE_CHECKING:
+    from collections.abc import Callable
+
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ArtifactPorts:
+    """The ports of the artifacts that the composition root fills, each built over the database
+    session of a request."""
+
+    open_reviews: Callable[[AsyncSession], OpenReviews]
+
+
+ARTIFACT_PORTS: AppKey[ArtifactPorts] = AppKey("artifact_ports")
+
+
+def open_reviews(request: Request, db: deps.DbSession) -> OpenReviews:
+    """The reviews that wait for the user, read with the session of the request."""
+    return state_of(request.app, ARTIFACT_PORTS).open_reviews(db)
 
 
 @raises(ErrorCode.NOT_FOUND)
@@ -43,3 +68,4 @@ OwnedItem = Annotated[ArtifactItemRow, Depends(owned_item)]
 OwnsItem = Depends(owned_item)
 OwnedItemOrDeleted = Annotated[ArtifactItemRow, Depends(owned_item_or_deleted)]
 OwnsItemOrDeleted = Depends(owned_item_or_deleted)
+Reviews = Annotated[OpenReviews, Depends(open_reviews)]

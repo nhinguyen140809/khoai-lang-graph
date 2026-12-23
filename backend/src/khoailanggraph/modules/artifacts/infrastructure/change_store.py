@@ -27,12 +27,19 @@ from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.keys import SchemaItemKeys
 from khoailanggraph.domain.rules import value_references
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup, SqlKeyNumbers
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
-from khoailanggraph.features.artifacts.service import (
+from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
+    SqlEntryLookup,
+    SqlKeyNumbers,
+)
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,
     write_artifact_revision,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
+    ArtifactItemRow,
+    ArtifactRow,
+    TraceLinkRow,
 )
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow

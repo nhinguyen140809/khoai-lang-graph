@@ -5,7 +5,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from khoailanggraph.features.artifacts import editing_router, reading_router, trace_link_router
+from khoailanggraph.modules.artifacts.infrastructure import (
+    editing_router,
+    reading_router,
+    trace_link_router,
+)
 
 router = APIRouter(tags=["artifacts"])
 router.include_router(reading_router.router)

@@ -7,7 +7,7 @@ import json
 from typing import TYPE_CHECKING, Any, cast
 
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
-from khoailanggraph.features.artifacts import messages
+from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:

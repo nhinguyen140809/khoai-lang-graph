@@ -10,22 +10,26 @@ from fastapi import APIRouter, Header, Request, Response
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.features.artifacts import (
+from khoailanggraph.modules.artifacts.application.edit_window import check_edits_open
+from khoailanggraph.modules.artifacts.application.ports import OpenReviews  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure import (
     access,
     change_store,
     editing,
-    messages,
+    revisions,
     schemas,
     service,
 )
-from khoailanggraph.features.artifacts.dependencies import (
+from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     OwnedArtifact,
     OwnedItem,
     OwnedItemOrDeleted,
     OwnsArtifact,
+    Reviews,
 )
-from khoailanggraph.features.artifacts.models import ArtifactRow
-from khoailanggraph.features.artifacts.reading_router import get_item
+from khoailanggraph.modules.artifacts.infrastructure.reading_router import get_item
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -41,6 +45,10 @@ from khoailanggraph.shared.types.errors import (
 )
 
 router = APIRouter()
+
+
+async def _check_edits_open(reviews: OpenReviews, artifact: ArtifactRow) -> None:
+    await check_edits_open(reviews, artifact.project_id, artifact.id)
 
 
 class PatchItemBody(BaseModel):
@@ -59,13 +67,14 @@ async def patch_item(
     row: OwnedItem,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
     body: PatchItemBody,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Item:
     """Edit an item: `If-Match` with another version answers 409; an item takes changes
     only while a review that allows edits waits for the user (409 invalid_state)."""
     current = await service.get_item(db, item_id)
-    await editing.ensure_editable(db, await access.artifact_of(db, row, user.id))
+    await _check_edits_open(reviews, await access.artifact_of(db, row, user.id))
     wanted = (if_match or "").strip('"')
     if if_match is not None and wanted not in {str(current.version), f'"v{current.version}"'}:
         msg = messages.AT_VERSION.format(what="item", version=current.version)
@@ -84,12 +93,12 @@ async def patch_item(
     origins.write(row, "updated", by)
     row.updated_at = utcnow()
     await db.flush()
-    db.add(service.item_revision_row(row, ChangeReason.USER_EDIT, by))
+    db.add(revisions.item_revision_row(row, ChangeReason.USER_EDIT, by))
     await db.flush()
     artifact = await db.get(ArtifactRow, row.artifact_id)
     if artifact is not None:
         await db.run_sync(
-            lambda session: service.bump_artifact(session, artifact, ChangeReason.USER_EDIT, by)
+            lambda session: revisions.bump_artifact(session, artifact, ChangeReason.USER_EDIT, by)
         )
     return await service.get_item(db, item_id)
 
@@ -106,10 +115,11 @@ async def patch_artifact(
     body: schemas.ArtifactPatch,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
     if_match: Annotated[str | None, Header()] = None,
 ) -> schemas.Artifact:
     """Change the title, summary, content or review status of an artifact."""
-    await editing.ensure_editable(db, artifact)
+    await _check_edits_open(reviews, artifact)
     fields = {key: getattr(body, key) for key in body.model_fields_set}
     by = _by(user)
     await db.run_sync(
@@ -126,7 +136,7 @@ async def list_artifact_revisions(
     db: deps.DbSession,
 ) -> Page[schemas.ArtifactRevision]:
     """The versions of an artifact, newest first, each with its content."""
-    return Page(items=await service.artifact_revisions(db, artifact_id), next_cursor=None)
+    return Page(items=await revisions.artifact_revisions(db, artifact_id), next_cursor=None)
 
 
 @router.post("/artifacts/{artifact_id}/restore")
@@ -137,9 +147,10 @@ async def restore_artifact(
     body: schemas.RestoreBody,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
 ) -> schemas.Artifact:
     """Make an old version of the artifact and of its items current again, as new versions."""
-    await editing.ensure_editable(db, artifact)
+    await _check_edits_open(reviews, artifact)
     by = _by(user)
     await db.run_sync(
         lambda session: editing.restore_artifact(session, artifact_id, body.version, by)
@@ -156,11 +167,12 @@ async def create_item(
     request: Request,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
     response: Response,
 ) -> schemas.Item:
     """Create an item or a section by hand; the server gives it its key and puts it last under
     its parent."""
-    await editing.ensure_editable(db, artifact)
+    await _check_edits_open(reviews, artifact)
     by = _by(user)
     row = await db.run_sync(
         lambda session: editing.create_item(
@@ -184,9 +196,10 @@ async def reorder_items(
     body: schemas.ReorderBody,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
 ) -> Response:
     """Change the order of the items under one parent."""
-    await editing.ensure_editable(db, artifact)
+    await _check_edits_open(reviews, artifact)
     by = _by(user)
     await db.run_sync(
         lambda session: editing.reorder_items(
@@ -203,9 +216,10 @@ async def delete_item(
     item: OwnedItem,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
 ) -> Response:
     """Soft delete an item: it leaves the lists and its versions stay readable."""
-    await editing.ensure_editable(db, await access.artifact_of(db, item, user.id))
+    await _check_edits_open(reviews, await access.artifact_of(db, item, user.id))
     by = _by(user)
     await db.run_sync(lambda session: editing.delete_item(session, item_id, by))
     return Response(status_code=204)
@@ -219,9 +233,10 @@ async def move_item(
     body: schemas.MoveBody,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
 ) -> schemas.Item:
     """Move an item, with everything inside it, under another parent of the same artifact."""
-    await editing.ensure_editable(db, await access.artifact_of(db, item, user.id))
+    await _check_edits_open(reviews, await access.artifact_of(db, item, user.id))
     by = _by(user)
     await db.run_sync(
         lambda session: editing.move_item(
@@ -243,9 +258,10 @@ async def restore_item(
     body: schemas.RestoreBody,
     user: CurrentUser,
     db: deps.DbSession,
+    reviews: Reviews,
 ) -> schemas.Item:
     """Make an old version of an item current again; it also brings back a deleted item."""
-    await editing.ensure_editable(db, await access.artifact_of(db, item, user.id))
+    await _check_edits_open(reviews, await access.artifact_of(db, item, user.id))
     by = _by(user)
     await db.run_sync(lambda session: editing.restore_item(session, item_id, body.version, by))
     return await service.get_item(db, item_id)

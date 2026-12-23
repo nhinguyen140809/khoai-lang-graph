@@ -9,7 +9,6 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from khoailanggraph.domain.statuses import InterruptStatus
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.runs import messages, schemas, service
 from khoailanggraph.features.runs import resume as resume_rules
 from khoailanggraph.features.runs.dependencies import (
@@ -23,6 +22,7 @@ from khoailanggraph.features.runs.models import (
     HumanDecisionRow,
     InterruptRow,
 )
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises

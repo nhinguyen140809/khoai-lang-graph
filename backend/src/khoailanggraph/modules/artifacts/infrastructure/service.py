@@ -2,255 +2,43 @@
 
 from __future__ import annotations
 
-import json
-from functools import lru_cache
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.registry import schema_dict
-from khoailanggraph.features.artifacts import messages, schemas, traceability
-from khoailanggraph.features.artifacts.models import (
+from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+    artifact_revision_at,
+    changed_columns,
+    copy_row,
+    item_at_revision,
+    item_revision_at,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
-    ArtifactRevisionRow,
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.features.artifacts.trace_links import current_links, link_view
-from khoailanggraph.platform import origin as origins
-from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.modules.artifacts.infrastructure.views import (
+    artifact_view,
+    item_view,
+    matches,
+    numbering_of,
+    outline_in_order,
+    outline_item_view,
+    outline_of,
+)
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.platform.paging import fetch_page, page_of
-from khoailanggraph.shared.types.errors import FieldProblem, not_found, validation_failed
+from khoailanggraph.shared.types.errors import FieldProblem, not_found
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
-    from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.statuses import ChangeReason
-    from khoailanggraph.platform.origin import Origin
-
-
-REVISION_VERSION = 1
-
-
-def item_revision_row(entry: ArtifactItemRow, reason: ChangeReason, by: Origin) -> ItemRevisionRow:
-    """The revision of an item at its current version: what the item was and who changed it."""
-    return ItemRevisionRow(
-        item_id=entry.id,
-        version=entry.version,
-        snapshot_json=json_bytes(
-            {
-                "content": read_object(entry.content_json),
-                "position": entry.position,
-                "parent_item_id": str(entry.parent_item_id) if entry.parent_item_id else None,
-                "review_status": entry.review_status,
-                "deleted": entry.deleted_at is not None,
-            }
-        ),
-        change_reason=reason,
-        **_changed(by),
-    )
-
-
-def _changed(by: Origin) -> dict[str, Any]:
-    """The `changed_*` columns of a revision row for an origin."""
-    return {
-        "changed_actor": by.actor,
-        "changed_agent_role": by.agent_role,
-        "changed_by_user_id": by.user_id,
-        "changed_run_id": by.run_id,
-        "changed_step_id": by.step_id,
-    }
-
-
-def write_artifact_revision(
-    session: Session, row: ArtifactRow, reason: ChangeReason, by: Origin
-) -> ArtifactRevisionRow:
-    """The revision of an artifact at its current version: what it was, the versions of its
-    items in outline order, and who changed it."""
-    item_rows = session.scalars(
-        select(ArtifactItemRow).where(
-            ArtifactItemRow.artifact_id == row.id, ArtifactItemRow.deleted_at.is_(None)
-        )
-    ).all()
-    item_versions = [
-        {"item_id": str(item.id), "version": item.version}
-        for item in outline_in_order(list(item_rows))
-    ]
-    revision = ArtifactRevisionRow(
-        artifact_id=row.id,
-        version=row.version,
-        snapshot_json=json_bytes(
-            {
-                "title": row.title,
-                "summary": row.summary,
-                "content": read_object(row.content_json),
-                "review_status": row.review_status,
-            }
-        ),
-        item_versions_json=json_bytes(item_versions),
-        change_reason=reason,
-        **_changed(by),
-    )
-    session.add(revision)
-    session.flush()
-    return revision
-
-
-def bump_artifact(session: Session, row: ArtifactRow, reason: ChangeReason, by: Origin) -> None:
-    """The artifact or one of its items changed: a new version of the artifact, with its
-    revision."""
-    row.version += 1
-    origins.write(row, "updated", by)
-    row.updated_at = utcnow()
-    session.flush()
-    write_artifact_revision(session, row, reason, by)
-
-
-def _origin_view(by: Origin) -> schemas.Origin:
-    return schemas.Origin(
-        actor=by.actor,
-        agent_role=by.agent_role,
-        user_id=None if by.user_id is None else str(by.user_id),
-        run_id=None if by.run_id is None else str(by.run_id),
-        step_id=None if by.step_id is None else str(by.step_id),
-    )
-
-
-def outline_of(rows: list[ArtifactItemRow]) -> dict[UUID, tuple[str, int]]:
-    """The outline number and depth of each item of one artifact.
-
-    The number is the position of the item among its siblings, joined with the numbers of its
-    ancestors (`3.2.1`); an artifact without sections numbers its items `1`, `2`, ... An item
-    whose parent is not among `rows` counts as top level.
-    """
-    present = {row.id for row in rows}
-    children: dict[UUID | None, list[ArtifactItemRow]] = {}
-    for row in rows:
-        parent = row.parent_item_id if row.parent_item_id in present else None
-        children.setdefault(parent, []).append(row)
-    for siblings in children.values():
-        siblings.sort(key=lambda row: (row.position, row.key))
-    numbering: dict[UUID, tuple[str, int]] = {}
-
-    def walk(parent: UUID | None, prefix: str, depth: int) -> None:
-        for index, row in enumerate(children.get(parent, []), start=1):
-            number = f"{prefix}{index}"
-            numbering[row.id] = (number, depth)
-            walk(row.id, f"{number}.", depth + 1)
-
-    walk(None, "", 1)
-    return numbering
-
-
-def outline_in_order(rows: list[ArtifactItemRow]) -> list[ArtifactItemRow]:
-    """The items of one artifact in outline order: a section, then what it contains."""
-    numbering = outline_of(rows)
-
-    def order(row: ArtifactItemRow) -> tuple[int, ...]:
-        return tuple(int(part) for part in numbering[row.id][0].split("."))
-
-    return sorted(rows, key=order)
-
-
-async def _numbering_of(
-    session: AsyncSession, artifact_ids: set[UUID]
-) -> dict[UUID, tuple[str, int]]:
-    """The outline of every artifact in `artifact_ids`, from their live items."""
-    if not artifact_ids:
-        return {}
-    rows = (
-        await session.scalars(
-            select(ArtifactItemRow).where(
-                ArtifactItemRow.artifact_id.in_(artifact_ids),
-                ArtifactItemRow.deleted_at.is_(None),
-            )
-        )
-    ).all()
-    by_artifact: dict[UUID, list[ArtifactItemRow]] = {}
-    for row in rows:
-        by_artifact.setdefault(row.artifact_id, []).append(row)
-    numbering: dict[UUID, tuple[str, int]] = {}
-    for items in by_artifact.values():
-        numbering |= outline_of(items)
-    return numbering
-
-
-def item_view(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> schemas.Item:  # noqa: D103 - older than the rule
-    return schemas.Item(**_item_fields(row, numbering))
-
-
-def outline_item_view(  # noqa: D103 - older than the rule
-    row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]
-) -> schemas.OutlineItem:
-    return schemas.OutlineItem(
-        **_item_fields(row, numbering), depth=numbering.get(row.id, ("1", 1))[1]
-    )
-
-
-def _item_fields(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> dict[str, Any]:
-    return {
-        "id": str(row.id),
-        "artifact_id": str(row.artifact_id),
-        "project_id": str(row.project_id),
-        "key": row.key,
-        "kind": row.kind,
-        "parent_item_id": None if row.parent_item_id is None else str(row.parent_item_id),
-        "position": row.position,
-        "outline_number": numbering.get(row.id, (str(row.position), 1))[0],
-        "schema_version": row.schema_version,
-        "version": row.version,
-        "review_status": row.review_status,
-        "created_by": _origin_view(origins.read(row, "created")),
-        "updated_by": _origin_view(origins.read(row, "updated")),
-        "created_at": row.created_at,
-        "updated_at": row.updated_at,
-        "content": read_object(row.content_json),
-    }
-
-
-def nested_outline(items: list[schemas.OutlineItem]) -> list[schemas.NestedOutlineItem]:
-    """The outline items as a forest: each item holds the items whose parent it is."""
-    nodes = {item.id: schemas.NestedOutlineItem(**item.model_dump(), children=[]) for item in items}
-    roots: list[schemas.NestedOutlineItem] = []
-    for item in items:
-        node = nodes[item.id]
-        parent = nodes.get(item.parent_item_id) if item.parent_item_id is not None else None
-        (parent.children if parent is not None else roots).append(node)
-    return roots
-
-
-def artifact_view(row: ArtifactRow, item_count: int) -> schemas.Artifact:
-    """The artifact row as the client reads it."""
-    return schemas.Artifact(
-        id=str(row.id),
-        kind=row.kind,
-        project_id=str(row.project_id),
-        title=row.title,
-        summary=row.summary,
-        schema_version=row.schema_version,
-        content=read_object(row.content_json),
-        subject_item_id=None if row.subject_item_id is None else str(row.subject_item_id),
-        version=row.version,
-        review_status=row.review_status,
-        item_count=item_count,
-        created_by=_origin_view(origins.read(row, "created")),
-        updated_by=_origin_view(origins.read(row, "updated")),
-        created_at=row.created_at,
-        updated_at=row.updated_at,
-    )
-
-
-def matches(item: schemas.Item, query: str) -> bool:
-    """Mock parity: substring on key or stringify of content (case-insensitive)."""
-    lowered = query.lower()
-    if lowered in item.key.lower():
-        return True
-    return lowered in json.dumps(item.content, ensure_ascii=False).lower()
+    from khoailanggraph.modules.artifacts.infrastructure import schemas
 
 
 async def search_project_items(  # noqa: PLR0913 - older than the rule
@@ -287,7 +75,7 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
             )
         ).all()
     )
-    numbering = await _numbering_of(session, {row.artifact_id for row in rows})
+    numbering = await numbering_of(session, {row.artifact_id for row in rows})
     views = [item_view(row, numbering) for row in rows]
     if query.strip():
         views = [view for view in views if matches(view, query.strip())]
@@ -351,253 +139,6 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
     return views, next_cursor
 
 
-@lru_cache
-def _title_field(kind: str) -> str | None:
-    field = schema_dict(kind).get("x-ui-title-field")
-    return None if field is None else str(field)
-
-
-def item_title(row: ArtifactItemRow) -> str:
-    """What an item is called: its title field, else its key."""
-    name = _title_field(str(row.kind))
-    value = None if name is None else read_object(row.content_json).get(name)
-    return value if isinstance(value, str) and value.strip() else str(row.key)
-
-
-async def _graph_of(
-    session: AsyncSession, project_id: UUID
-) -> tuple[traceability.Graph, dict[str, ArtifactItemRow]]:
-    """The live items of a project and the current links between them."""
-    rows = list(
-        (
-            await session.scalars(
-                select(ArtifactItemRow)
-                .where(
-                    ArtifactItemRow.project_id == project_id,
-                    ArtifactItemRow.deleted_at.is_(None),
-                )
-                .order_by(ArtifactItemRow.key)
-            )
-        ).all()
-    )
-    by_id = {str(row.id): row for row in rows}
-    nodes = {
-        key: traceability.Node(
-            id=key,
-            key=str(row.key),
-            kind=str(row.kind),
-            version=row.version,
-            review_status=str(row.review_status),
-            title=item_title(row),
-        )
-        for key, row in by_id.items()
-    }
-    edges = [
-        traceability.Edge(
-            id=str(link.id),
-            source=str(link.source_item_id),
-            target=str(link.target_item_id),
-            link_type=str(link.link_type),
-            target_version=link.target_version,
-        )
-        for link in await current_links(session, project_id)
-        if str(link.source_item_id) in nodes and str(link.target_item_id) in nodes
-    ]
-    return traceability.Graph(nodes=nodes, edges=edges), by_id
-
-
-async def traceability_matrix(session: AsyncSession, project_id: UUID) -> schemas.Matrix:
-    """Rows of `derived_from` chains from the top of the derivation to the interview; the
-    columns come from the workflow definition."""
-    graph, _rows = await _graph_of(session, project_id)
-    return schemas.Matrix.model_validate(
-        traceability.matrix(
-            graph, traceability.Chain.of(latest_definition().documents.link_types())
-        )
-    )
-
-
-async def traceability_coverage(session: AsyncSession, project_id: UUID) -> schemas.Coverage:
-    """The items of a project that need attention, by the reason."""
-    graph, _rows = await _graph_of(session, project_id)
-    return schemas.Coverage.model_validate(
-        traceability.coverage(
-            graph, traceability.Chain.of(latest_definition().documents.link_types())
-        )
-    )
-
-
-async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.ItemRevision]:
-    """The versions of one item, newest first; they stay readable after the item is deleted."""
-    row = await session.get(ArtifactItemRow, item_id)
-    if row is None:
-        raise not_found(messages.ITEM_NOT_FOUND)
-    history = list(
-        (
-            await session.scalars(
-                select(ItemRevisionRow)
-                .where(ItemRevisionRow.item_id == item_id)
-                .order_by(ItemRevisionRow.version.desc())
-            )
-        ).all()
-    )
-    return [
-        schemas.ItemRevision(
-            version=entry.version,
-            change_reason=entry.change_reason,
-            changed_by=_origin_view(origins.read(entry, "changed")),
-            created_at=entry.created_at,
-            content=read_object(entry.snapshot_json).get("content", {}),
-        )
-        for entry in history
-    ]
-
-
-def _parse_direction(direction: str) -> traceability.Direction:
-    if direction not in {"backward", "forward", "both"}:
-        raise validation_failed(messages.DIRECTION_INVALID)
-    return cast("traceability.Direction", direction)
-
-
-async def _trace_of(
-    session: AsyncSession,
-    project_id: UUID,
-    starts: list[str],
-    direction: str,
-    depth: int | None,
-) -> schemas.Trace:
-    graph, rows = await _graph_of(session, project_id)
-    nodes, edges = traceability.trace(
-        graph,
-        [start for start in starts if start in graph.nodes],
-        _parse_direction(direction),
-        depth,
-    )
-    links = {str(link.id): link for link in await current_links(session, project_id)}
-    return schemas.Trace(
-        items=[
-            schemas.TraceItem(
-                id=node.id,
-                artifact_id=str(rows[node.id].artifact_id),
-                key=node.key,
-                kind=node.kind,
-                version=node.version,
-                review_status=node.review_status,
-                content=read_object(rows[node.id].content_json),
-            )
-            for node in nodes
-        ],
-        links=[link_view(links[edge.id]) for edge in edges],
-    )
-
-
-async def artifact_revisions(
-    session: AsyncSession, artifact_id: UUID
-) -> list[schemas.ArtifactRevision]:
-    """The versions of one artifact, newest first, each with the content it had."""
-    row = await session.get(ArtifactRow, artifact_id)
-    if row is None or row.deleted_at is not None:
-        raise not_found(messages.ARTIFACT_NOT_FOUND)
-    history = (
-        await session.scalars(
-            select(ArtifactRevisionRow)
-            .where(ArtifactRevisionRow.artifact_id == artifact_id)
-            .order_by(ArtifactRevisionRow.version.desc())
-        )
-    ).all()
-    return [
-        schemas.ArtifactRevision(
-            version=entry.version,
-            change_reason=entry.change_reason,
-            changed_by=_origin_view(origins.read(entry, "changed")),
-            created_at=entry.created_at,
-            content=read_object(entry.snapshot_json).get("content", {}),
-        )
-        for entry in history
-    ]
-
-
-async def item_trace(
-    session: AsyncSession, item_id: UUID, *, direction: str, depth: int
-) -> schemas.Trace:
-    """The chain of one item, walked `depth` links backward, forward or both."""
-    row = await session.get(ArtifactItemRow, item_id)
-    if row is None or row.deleted_at is not None:
-        raise not_found(messages.ITEM_NOT_FOUND)
-    return await _trace_of(session, UUID(str(row.project_id)), [str(item_id)], direction, depth)
-
-
-async def artifact_trace(
-    session: AsyncSession, artifact_id: UUID, *, direction: str, depth: int | None
-) -> schemas.Trace:
-    """The chains of all the items of one artifact in one answer."""
-    row = await session.get(ArtifactRow, artifact_id)
-    if row is None or row.deleted_at is not None:
-        raise not_found(messages.ARTIFACT_NOT_FOUND)
-    items = (
-        await session.scalars(
-            select(ArtifactItemRow.id).where(
-                ArtifactItemRow.artifact_id == artifact_id, ArtifactItemRow.deleted_at.is_(None)
-            )
-        )
-    ).all()
-    return await _trace_of(
-        session, UUID(str(row.project_id)), [str(item) for item in items], direction, depth
-    )
-
-
-def _copy_row[RowT: (ArtifactItemRow, ArtifactRow)](row: RowT, **changes: Any) -> RowT:  # noqa: ANN401 - older than the rule
-    """A detached copy of a row with some columns replaced: an item or an artifact as it was."""
-    columns = {attr.key: getattr(row, attr.key) for attr in row.__mapper__.column_attrs}
-    return type(row)(**{**columns, **changes})
-
-
-def _changed_columns(
-    prefix: str, revision: ArtifactRevisionRow | ItemRevisionRow
-) -> dict[str, Any]:
-    """The `<prefix>_*` origin columns holding who made a revision."""
-    by = origins.read(revision, "changed")
-    return {
-        f"{prefix}_actor": by.actor,
-        f"{prefix}_agent_role": by.agent_role,
-        f"{prefix}_by_user_id": by.user_id,
-        f"{prefix}_run_id": by.run_id,
-        f"{prefix}_step_id": by.step_id,
-    }
-
-
-def _item_at(row: ArtifactItemRow, revision: ItemRevisionRow) -> ArtifactItemRow:
-    """The item as it was at one of its versions."""
-    snapshot = read_object(revision.snapshot_json)
-    parent = snapshot.get("parent_item_id")
-    return _copy_row(
-        row,
-        content_json=json_bytes(snapshot.get("content", {})),
-        position=snapshot.get("position", row.position),
-        parent_item_id=UUID(parent) if parent else None,
-        review_status=snapshot.get("review_status", row.review_status),
-        version=revision.version,
-        updated_at=revision.created_at,
-        **_changed_columns("updated", revision),
-    )
-
-
-async def _item_revision(session: AsyncSession, item_id: UUID, version: int) -> ItemRevisionRow:
-    revision = await session.get(ItemRevisionRow, (item_id, version))
-    if revision is None:
-        raise not_found(messages.VERSION_NOT_FOUND)
-    return revision
-
-
-async def _artifact_revision(
-    session: AsyncSession, artifact_id: UUID, version: int
-) -> ArtifactRevisionRow:
-    revision = await session.get(ArtifactRevisionRow, (artifact_id, version))
-    if revision is None:
-        raise not_found(messages.VERSION_NOT_FOUND)
-    return revision
-
-
 async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     artifact_id: UUID,
@@ -626,13 +167,13 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
             ).all()
         )
     else:
-        revision = await _artifact_revision(session, artifact_id, version)
+        revision = await artifact_revision_at(session, artifact_id, version)
         rows = []
         for entry in read_list(revision.item_versions_json):
             item = await session.get(ArtifactItemRow, UUID(entry["item_id"]))
             if item is not None:
-                item_revision = await _item_revision(session, item.id, int(entry["version"]))
-                rows.append(_item_at(item, item_revision))
+                item_revision = await item_revision_at(session, item.id, int(entry["version"]))
+                rows.append(item_at_revision(item, item_revision))
     numbering = outline_of(rows)
     kept = [
         row
@@ -653,9 +194,9 @@ async def get_item(
     row = await session.get(ArtifactItemRow, item_id)
     if row is None or (version is None and row.deleted_at is not None):
         raise not_found(messages.ITEM_NOT_FOUND)
-    numbering = await _numbering_of(session, {row.artifact_id})
+    numbering = await numbering_of(session, {row.artifact_id})
     if version is not None:
-        row = _item_at(row, await _item_revision(session, item_id, version))
+        row = item_at_revision(row, await item_revision_at(session, item_id, version))
     return item_view(row, numbering)
 
 
@@ -674,9 +215,9 @@ async def get_artifact(
             )
         )
         return artifact_view(row, int(count or 0))
-    revision = await _artifact_revision(session, artifact_id, version)
+    revision = await artifact_revision_at(session, artifact_id, version)
     snapshot = read_object(revision.snapshot_json)
-    then = _copy_row(
+    then = copy_row(
         row,
         title=snapshot.get("title", row.title),
         summary=snapshot.get("summary"),
@@ -684,6 +225,6 @@ async def get_artifact(
         review_status=snapshot.get("review_status", row.review_status),
         version=revision.version,
         updated_at=revision.created_at,
-        **_changed_columns("updated", revision),
+        **changed_columns("updated", revision),
     )
     return artifact_view(then, len(read_list(revision.item_versions_json)))

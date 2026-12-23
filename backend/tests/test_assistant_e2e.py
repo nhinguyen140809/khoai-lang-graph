@@ -21,7 +21,7 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from support.api_helpers import TASK, open_review, seeded_run
 from support.app import open_app
 from support.settings import make_settings

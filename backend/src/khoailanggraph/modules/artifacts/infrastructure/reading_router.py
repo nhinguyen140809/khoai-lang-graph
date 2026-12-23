@@ -10,13 +10,16 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
-from khoailanggraph.features.artifacts import (
+from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure import (
     kind_schemas,
-    messages,
+    revisions,
     schemas,
     service,
+    traceability_reads,
+    views,
 )
-from khoailanggraph.features.artifacts.dependencies import (
+from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     OwnedItemOrDeleted,
     OwnsArtifact,
     OwnsItemOrDeleted,
@@ -84,7 +87,7 @@ async def traceability_matrix(
 ) -> schemas.Matrix:
     """Rows of `derived_from` chains from the top of the derivation down to the interview;
     the columns come from the workflow definition."""
-    return await service.traceability_matrix(db, project_id)
+    return await traceability_reads.traceability_matrix(db, project_id)
 
 
 @router.get(
@@ -98,7 +101,7 @@ async def traceability_coverage(
 ) -> schemas.Coverage:
     """The items that need attention: requirements with no user story, requirements
     with no source, and items whose links to a changed target need a check."""
-    return await service.traceability_coverage(db, project_id)
+    return await traceability_reads.traceability_coverage(db, project_id)
 
 
 @router.get("/items/{item_id}/revisions", dependencies=[OwnsItemOrDeleted])
@@ -107,8 +110,8 @@ async def item_revisions(
     db: deps.DbSession,
 ) -> Page[schemas.ItemRevision]:
     """Version history of the item, newest first (the TIMELINE view)."""
-    revisions = await service.item_revisions(db, item_id)
-    return Page(items=revisions, next_cursor=None)
+    history = await revisions.item_revisions(db, item_id)
+    return Page(items=history, next_cursor=None)
 
 
 @router.get("/items/{item_id}/trace", dependencies=[OwnsItemOrDeleted])
@@ -121,7 +124,7 @@ async def item_trace(
 ) -> schemas.Trace:
     """The chain of one item: the items found and the links between them, walked `depth`
     links backward (where it came from), forward (what was built from it) or both."""
-    return await service.item_trace(db, item_id, direction=direction, depth=depth)
+    return await traceability_reads.item_trace(db, item_id, direction=direction, depth=depth)
 
 
 @router.get("/artifacts/{artifact_id}/trace", dependencies=[OwnsArtifact])
@@ -134,7 +137,9 @@ async def artifact_trace(
 ) -> schemas.Trace:
     """The chains of all the items of one artifact, from the interview to the backlog, in one
     answer; without `depth` a chain goes to its end."""
-    return await service.artifact_trace(db, artifact_id, direction=direction, depth=depth)
+    return await traceability_reads.artifact_trace(
+        db, artifact_id, direction=direction, depth=depth
+    )
 
 
 @router.get("/artifacts/{artifact_id}/items", dependencies=[OwnsArtifact])
@@ -163,7 +168,7 @@ async def list_artifact_items(
         cursor=cursor,
     )
     if shape == "tree":  # noqa: PLR2004 - older than the rule
-        return Page(items=service.nested_outline(items), next_cursor=next_cursor)
+        return Page(items=views.nested_outline(items), next_cursor=next_cursor)
     return Page(items=items, next_cursor=next_cursor)
 
 

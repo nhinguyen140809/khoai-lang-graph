@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 from sqlalchemy.orm import aliased
 
-from khoailanggraph.features.artifacts import schemas
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
+from khoailanggraph.modules.artifacts.infrastructure import schemas
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, TraceLinkRow
 from khoailanggraph.platform.paging import fetch_page
 
 if TYPE_CHECKING:

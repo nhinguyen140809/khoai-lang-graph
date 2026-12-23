@@ -18,7 +18,7 @@ from khoailanggraph.domain.entries import (
 )
 from khoailanggraph.domain.keys import KeyNumbers
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.artifacts.models import (
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRow,
     ProjectKeyCounterRow,
