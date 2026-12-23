@@ -69,21 +69,27 @@ Import một module được phép thực hiện từ module khác (mọi import
 | Module | Được import | Khai báo để module khác implement | Lý do |
 |---|---|---|---|
 | Accounts | Usage (tạm thời) | không | `GET /me` còn trả `monthly_budget_usd` cho đến khi field này bị bỏ (mục 4, usage) |
-| Projects | Accounts, Conversations, Documents, Artifacts, Comments, Runs, Exports | không | xóa dữ liệu của project ở mọi module |
-| Conversations | không | kiểm tra run chưa xong của một conversation (Runs) | |
-| Documents | không | không | |
-| Artifacts | không | không | |
+| Projects | Accounts | số run chưa xong, trạng thái tổng hợp của run và có run chưa xong không (Runs, port `RunOverview` cho danh sách và `UnfinishedRuns` cho việc xóa); số item theo kind (Artifacts, port `ItemCounts`) | dữ liệu của các module khác thuộc về một project, nên các module đó import Projects, không theo chiều ngược lại |
+| Conversations | Projects | kiểm tra run chưa xong của một conversation (Runs) | conversation thuộc một project |
+| Documents | Projects | không | document thuộc một project |
+| Artifacts | Projects | không | artifact thuộc một project |
 | Model access | không | không | |
 | Usage | không | không | |
-| Comments | Artifacts | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
+| Comments | Artifacts, Projects | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
 | Workflow | `domain` của Artifacts | các interface của workflow chính (Execution) | cùng một rule áp dụng cho ghi từ bước chạy và ghi từ request, nên không lệch nhau |
 | Assistant | Workflow, Usage | interface của assistant (Execution) | chưa ghi; nhóm bổ sung. Usage: ghi chi phí của reply, đọc budget còn lại cho tool `budget_left` |
-| Exports | Artifacts, Comments, Conversations, Documents | không | đọc dữ liệu để render ra định dạng xuất |
-| Runs | Conversations, Comments, Artifacts, `domain` của Workflow, Usage | không | run thuộc conversation, và cấu trúc workflow có một nguồn duy nhất để đọc. Usage: kiểm tra budget trước khi nhận message và trước khi tạo run, đọc usage của run cho view của run |
+| Exports | Artifacts, Comments, Conversations, Documents, Projects | không | đọc dữ liệu để render ra định dạng xuất |
+| Runs | Conversations, Comments, Artifacts, Projects, `domain` của Workflow, Usage | không | run thuộc conversation, và cấu trúc workflow có một nguồn duy nhất để đọc. Usage: kiểm tra budget trước khi nhận message và trước khi tạo run, đọc usage của run cho view của run |
 | Execution | Runs, Conversations, Documents, Artifacts, Comments, Model access, Workflow, Assistant, Projects, Usage | không | gom các module mà một bước dùng; đặt tên cho project chưa có tên |
 
-Projects chỉ import nhiều module để xóa dữ liệu của project; Execution gom các module mà một
-bước dùng. Execution import Projects không tạo vòng, vì Projects không import Execution.
+Projects không import module nào ngoài Accounts. Các module có dữ liệu thuộc về một project
+import Projects để kiểm tra quyền sở hữu project; khi Projects cần đọc dữ liệu của chúng, Projects
+khai báo port và module đó implement, composition root nối hai bên. Xóa project là xóa hẳn:
+Projects khai báo port `ProjectDataEraser`, mỗi module có dữ liệu của project implement và đăng ký
+với composition root, nên Projects vẫn không import module nào. Chi phí đã dùng không bị xóa theo
+project: Usage ghi chi phí vào ledger không gắn khóa ngoại với project, nên budget của tháng không
+giảm khi user xóa project. Vì vậy xóa hẳn chỉ làm sau khi có Usage; trước đó xóa project là soft
+delete (`deleted_at`). Execution gom các module mà một bước dùng.
 
 Đóng băng bằng import-linter, mỗi luật một contract:
 
@@ -153,7 +159,7 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Module (tên trong report) | Package đích | Từ hiện tại | Nội dung chính |
 |---|---|---|---|
 | Accounts | `accounts` | `features/me` | tài khoản, đăng nhập, session |
-| Projects | `projects` | `features/projects` | project, idea, setting, membership, xóa dữ liệu project |
+| Projects | `projects` | `features/projects` | project, idea, setting, membership, quyền mở project |
 | Conversations | `threads` | `features/threads` | thread và message |
 | Documents | `documents` | `features/documents` | upload, lưu, đọc document của project |
 | Artifacts | `artifacts` | `features/artifacts`, `domain/` | artifact, item, trace link, rule toàn vẹn, version |
@@ -334,7 +340,7 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 |---|---|---|
 | documents | `DocumentService`, `DocumentRepository` | upload, lưu, đọc documents của project |
 | exports | `ExportService`, `Renderers` | render artifact ra định dạng xuất (renderers.py giữ) |
-| projects | `ProjectService`, `ProjectValidation` | project CRUD, idea, setting (validation.py giữ); operation `name_from_idea` (từ `RunWalker._name_project`) |
+| projects | `Projects`, `ProjectChangeRules`, `ProjectSummaries`, `ProjectAccess`, `InitialMessages`, `FirstRunNaming`, `ProjectsFacade`, `SyncProjectsFacade` | tạo, sửa, xóa project (`Projects`), kiểm tra thay đổi bằng rule của workflow qua port (`ProjectChangeRules`); danh sách project kèm số liệu (`ProjectSummaries`); `ProjectAccess` trả project mà user được mở (404 cho mọi trường hợp khác); số liệu của run và item đọc qua port `RunOverview`, `UnfinishedRuns`, `ItemCounts`, mỗi lần đọc nhận nhiều project nên một danh sách tốn một query cho mỗi loại số liệu; message bắt đầu run đầu tiên (`record_initial_message`) và tên lấy từ ý tưởng (`name_from_idea`, từ `RunWalker._name_project`), có facade sync cho bước chạy không dùng `await`. Facade trả `ProjectSnapshot`, bản chỉ đọc của project, nên module khác chỉ đổi project qua thao tác của projects |
 | threads (Conversations) | `ThreadService`, `MessageSequence` | thread và message (sequence.py giữ) |
 | accounts | `SignIn`, `SignInMethod`, `PasswordSignInMethod`, `AccountCreation`, `PasswordRegistration`, `PasswordVerifier`, `PasswordChange`, `UserSessions`, `SessionAuthentication`, `Profiles`, `UserSettingsService`, `AccountsFacade` | đăng nhập qua interface `SignInMethod`, mật khẩu là một implementation; mở và đóng session không phụ thuộc cách đăng nhập. `AccountCreation` tạo account cho mọi cách đăng nhập, `PasswordVerifier` (domain service) là nơi duy nhất kiểm tra mật khẩu. Cách đăng nhập mới (passkey, identity provider ngoài) là một class mới của interface, kèm bảng identity (issuer, subject) bên cạnh `users`; `users.password_hash` giữ nguyên cho đến khi có cách thứ hai. Hash và mã hóa dùng `shared/security` |
 | assistant | `AssistantService`, `AssistantRecorder`, `ReadTools` | chat trợ giúp, ghi cuộc trò chuyện, tool chỉ đọc (reads.py giữ) |
@@ -388,8 +394,8 @@ Người dùng tạo project mà không cần đặt tên; run đầu tiên đ�
   tên vừa đặt, hoặc không trả gì.
 - **Thời điểm ở Execution.** `RunExecution` gọi operation ở bước đầu của run, trong cùng transaction
   với việc ghi bước đó. Khi có tên mới, Execution báo event `project_named` qua event log của Runs.
-- **Không đặt ở Runs hay Workflow.** Runs không import Projects, vì Projects đã import Runs để xóa dữ
-  liệu. Workflow không cần biết tên project để làm việc này.
+- **Không đặt ở Runs hay Workflow.** Đặt tên là việc của một bước chạy nên thuộc Execution; Runs
+  chỉ giữ run và event log. Workflow không cần biết tên project để làm việc này.
 
 ## 5. Worker (nấc 3) trong thiết kế này
 
@@ -426,7 +432,7 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 | Factory và Registry | `ProviderRegistry` đăng ký provider thay cho `if/elif` | thêm provider không sửa code cũ | đã có |
 | Adapter | adapter của Execution implement interface của workflow bằng operation của module khác | workflow không biết module nào ở phía sau | đã có |
 | Builder | `StateAssembler` dựng `REState` khởi tạo hoặc state resumed từ nhiều nguồn | tách việc lắp state khỏi việc chạy | gợi ý đặt tên |
-| Observer | Projects phát sự kiện "project bị xóa", mỗi module khai báo `ProjectDeletionHandler` và tự đăng ký | Projects không import 7 module chỉ để xóa dữ liệu | gợi ý; đổi lại thứ tự xử lý khó đoán hơn và lỗi của từng handler phải xử lý riêng |
+| Observer | Projects khai báo port `ProjectDataEraser`, mỗi module implement và đăng ký với composition root | Projects không import module nào chỉ để xóa dữ liệu | đã chọn; làm sau module Usage, vì chi phí phải còn lại khi project bị xóa. Mọi eraser chạy trong cùng transaction, nên lỗi ở một eraser hủy cả lần xóa |
 | Anti-Corruption Layer | module A dùng kiểu của module B hay đổi thì có một adapter trong `infrastructure` của A dịch sang kiểu của A | thay đổi của B chỉ ảnh hưởng một class | gợi ý, khi có import domain bị đổi thường xuyên |
 
 Repository, Unit of Work (transaction chung mà các repository tham gia, mục 1 quy tắc 7), Registry
@@ -493,7 +499,7 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
    CI chạy `lint-imports` với contract giữa các layer và contract cho mỗi thư viện ngoài (chỉ
    code làm adapter cho thư viện đó được import nó); contract giữa module chờ bước 3.
 3. Dựng khung ba package cho từng module, từ module không import module nào (Accounts,
-   Documents, Artifacts, Model access, Conversations) đến Projects và Execution theo bảng
+   Projects, Model access) đến Documents, Artifacts, Conversations và Execution theo bảng
    import ở mục 1. Mỗi module một PR.
 4. Sau khi #122, #123 merge: tách executor thành `runs` và `execution` theo mục 4; đây là bước
    đụng run logic nên không làm trước.
