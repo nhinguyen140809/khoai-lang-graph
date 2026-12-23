@@ -130,6 +130,9 @@ async def seed(reset: bool) -> None:  # noqa: FBT001 - older than the rule
             display_name="Linh Pham",
         )
         session.add(user)
+        # No relationship tells the session that the other rows point at the user, so without this
+        # it may insert them first.
+        await session.flush()
         session.add(account_tables.UserSettingsRow(user_id=DEMO_USER_ID, preferred_view=DEMO_VIEW))
         for key, name, description, stamp, status in PROJECTS:
             session.add(
