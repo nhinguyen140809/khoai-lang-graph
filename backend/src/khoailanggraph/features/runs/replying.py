@@ -22,12 +22,7 @@ from sqlalchemy import and_, or_, select
 from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import (
-    UNFINISHED_RUN_STATUSES,
-    MessageAuthor,
-    MessageDelivery,
-    RunStatus,
-)
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, MessageAuthor, MessageDelivery
 from khoailanggraph.features.assistant import DecisionKind, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.runs import config as run_config_rules
@@ -43,6 +38,7 @@ from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

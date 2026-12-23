@@ -9,9 +9,9 @@ from pydantic import BaseModel
 from khoailanggraph.domain.statuses import DirectiveSource
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.types.run_status import RunStatus
 
 InterruptStatus = Literal["pending", "resolved", "cancelled"]
-RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]
 
 
 class Usage(BaseModel):  # noqa: D101 - older than the rule

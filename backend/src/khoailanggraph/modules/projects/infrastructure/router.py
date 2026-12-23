@@ -7,7 +7,6 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Query, Request, Response
 
-from khoailanggraph.modules.projects.application.ports import RunStatusName
 from khoailanggraph.modules.projects.application.project_summaries import ProjectFilters
 from khoailanggraph.modules.projects.application.projects import ProjectDraft
 from khoailanggraph.modules.projects.domain.project import ProjectStatus
@@ -25,6 +24,7 @@ from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
 from khoailanggraph.platform.http.paths import path_to
 from khoailanggraph.platform.paging import page_of
 from khoailanggraph.shared.types.errors import ErrorCode, invalid_request
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -39,14 +39,14 @@ _PROJECT_FIELDS = renamed_first_part(schemas.PROJECT_API_NAMES)
 
 
 def _rollup_filter(
-    given: list[str] | None, known: Sequence[RunStatusName]
-) -> tuple[RunStatusName | None, ...]:
+    given: list[str] | None, known: Sequence[RunStatus]
+) -> tuple[RunStatus | None, ...]:
     """The rollup statuses that a list keeps, None for a project without a run; `400` for a value
     that names no status."""
     allowed = (_NO_RUN, *known)
     if any(value not in allowed for value in given or ()):
         raise invalid_request(_ROLLUP_FILTER_UNKNOWN.format(values=", ".join(allowed)))
-    return tuple(None if value == _NO_RUN else RunStatusName(value) for value in given or ())
+    return tuple(None if value == _NO_RUN else RunStatus(value) for value in given or ())
 
 
 @router.get("/projects")

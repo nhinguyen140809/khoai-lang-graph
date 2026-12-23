@@ -19,7 +19,7 @@ from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.domain.run_config import RunConfig, RunParameters
-from khoailanggraph.domain.statuses import ReviewStatus, RunStatus
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.assistant.tools.guide import task_pages
@@ -30,6 +30,7 @@ from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocum
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.settings import AssistantSettings
+from khoailanggraph.shared.types.run_status import RunStatus
 from support.api_helpers import REGISTER
 from support.app import open_app
 from support.settings import make_settings

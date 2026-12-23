@@ -9,9 +9,9 @@ from uuid import UUID
 from sqlalchemy import select
 
 from khoailanggraph.api.container import container_of
-from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactRow
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from fastapi import FastAPI

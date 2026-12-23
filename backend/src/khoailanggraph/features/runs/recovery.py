@@ -7,10 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import (
-    RunStatus,
-    StepStatus,
-)
+from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.runs import restore
 from khoailanggraph.features.runs.events import append_event
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
@@ -20,6 +17,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from uuid import UUID

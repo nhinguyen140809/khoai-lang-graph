@@ -8,10 +8,7 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import (
-    InterruptStatus,
-    RunStatus,
-)
+from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.runs import messages, schemas, service
 from khoailanggraph.features.runs import resume as resume_rules
@@ -41,6 +38,7 @@ from khoailanggraph.shared.types.errors import (
     invalid_state,
     not_found,
 )
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

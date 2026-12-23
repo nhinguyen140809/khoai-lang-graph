@@ -10,9 +10,9 @@ import structlog
 from sqlalchemy import select
 
 from khoailanggraph.agents.shared import catalogs
-from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable

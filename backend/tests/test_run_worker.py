@@ -16,7 +16,7 @@ from sqlalchemy import func, select
 
 from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.domain.statuses import RunStatus, StepStatus
+from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.artifacts.models import ArtifactItemRow, ProjectKeyCounterRow
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs import RUN_JOB, locking
@@ -29,6 +29,7 @@ from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution
+from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
 from support.api_runs import open_thread, pending_interrupt, resume_run
 from support.api_runs import send_task as send

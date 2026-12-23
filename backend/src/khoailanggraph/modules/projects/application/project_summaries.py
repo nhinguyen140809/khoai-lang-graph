@@ -14,13 +14,10 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.modules.projects.application.ports import (
-        ItemCounts,
-        RunOverview,
-        RunStatusName,
-    )
+    from khoailanggraph.modules.projects.application.ports import ItemCounts, RunOverview
     from khoailanggraph.modules.projects.domain.project import Project
     from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
+    from khoailanggraph.shared.types.run_status import RunStatus
 
 # The unfinished runs of a project whose runs are all finished.
 NO_UNFINISHED_RUNS = UnfinishedRunCounts(queued=0, running=0, interrupted=0)
@@ -34,7 +31,7 @@ class ProjectSummary:
     project: Project
     item_counts: Mapping[str, int]
     unfinished_run_counts: UnfinishedRunCounts
-    rollup_run_status: RunStatusName | None
+    rollup_run_status: RunStatus | None
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -43,7 +40,7 @@ class ProjectFilters:
     without a run) and the projects with activity after a time."""
 
     status: ProjectStatus = ProjectStatus.ACTIVE
-    rollup_run_statuses: Collection[RunStatusName | None] = ()
+    rollup_run_statuses: Collection[RunStatus | None] = ()
     last_activity_after: datetime | None = None
 
 
@@ -62,7 +59,7 @@ class ProjectSummaries:
         (summary,) = await self._summaries_of([project])
         return summary
 
-    def rollup_status_order(self) -> Sequence[RunStatusName]:
+    def rollup_status_order(self) -> Sequence[RunStatus]:
         """The statuses that the runs of a project may roll up to, from the one that needs the
         user most."""
         return self._runs.rollup_status_order()

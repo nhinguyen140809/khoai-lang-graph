@@ -42,7 +42,6 @@ from khoailanggraph.domain.statuses import (
     InterruptStatus,
     MessageAuthor,
     MessageDelivery,
-    RunStatus,
     StepStatus,
 )
 from khoailanggraph.features import threads
@@ -82,6 +81,7 @@ from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.settings import RunExecution
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping

@@ -9,9 +9,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.agents import workflows
-from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, RunStatus
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.modules.projects import RunStatusName, UnfinishedRunCounts
+from khoailanggraph.modules.projects import UnfinishedRunCounts
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -37,11 +38,11 @@ class SqlRunOverview:
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    def rollup_status_order(self) -> tuple[RunStatusName, ...]:  # noqa: PLR6301 - implements a port
+    def rollup_status_order(self) -> tuple[RunStatus, ...]:  # noqa: PLR6301 - implements a port
         """The statuses a project may roll up to, from the one that needs the user most."""
-        return tuple(RunStatusName(status) for status in ROLLUP_ORDER)
+        return tuple(status for status in ROLLUP_ORDER)
 
-    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatusName]:
+    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
         """The status that the latest run of each conversation of each project rolls up to: the
         one that needs the user most. A run that a later run of its conversation replaced no
         longer counts; a project before its first run is missing."""
@@ -61,7 +62,7 @@ class SqlRunOverview:
         for project_id, _number, status in latest.values():
             statuses[project_id].add(status)
         return {
-            project_id: next(RunStatusName(status) for status in ROLLUP_ORDER if status in found)
+            project_id: next(status for status in ROLLUP_ORDER if status in found)
             for project_id, found in statuses.items()
         }
 

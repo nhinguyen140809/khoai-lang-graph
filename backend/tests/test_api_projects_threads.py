@@ -12,11 +12,11 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.domain.statuses import RunStatus
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.project_activity import ROLLUP_ORDER
 from khoailanggraph.features.threads.models import ThreadRow
 from khoailanggraph.platform.http.pages import encode_cursor
+from khoailanggraph.shared.types.run_status import RunStatus
 from support.app import open_app
 from support.settings import make_settings
 

@@ -7,9 +7,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.types.run_status import RunStatus
 
 ThreadStatus = Literal["active", "archived"]
-RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]
 
 
 class ThreadPatch(BaseModel):

@@ -19,13 +19,13 @@ from khoailanggraph.domain.statuses import (
     UNFINISHED_RUN_STATUSES,
     DirectiveSource,
     InterruptStatus,
-    RunStatus,
     StepStatus,
 )
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.run_status import RunStatus
 
 # A thread has at most one unfinished run of each workflow.
 _UNFINISHED_SQL = "status IN ({})".format(

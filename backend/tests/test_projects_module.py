@@ -11,7 +11,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from khoailanggraph.modules.projects import ProjectStatus, RunStatusName
+from khoailanggraph.modules.projects import ProjectStatus
 from khoailanggraph.modules.projects.application.first_run import FirstRunNaming, InitialMessages
 from khoailanggraph.modules.projects.application.ports import UnfinishedRunCounts
 from khoailanggraph.modules.projects.application.project_access import ProjectAccess
@@ -31,6 +31,7 @@ from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_N
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Collection, Sequence
@@ -39,7 +40,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 NOW = datetime(2026, 12, 1, tzinfo=UTC)
-SUCCEEDED = RunStatusName("succeeded")
+SUCCEEDED = RunStatus("succeeded")
 NOT_A_MODEL = "not a model"
 
 
@@ -86,10 +87,10 @@ class FakeRunActivity:
         self._unfinished = unfinished
         self.reads: list[Collection[UUID]] = []
 
-    def rollup_status_order(self) -> tuple[RunStatusName, ...]:
+    def rollup_status_order(self) -> tuple[RunStatus, ...]:
         return (SUCCEEDED,)
 
-    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatusName]:
+    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
         self.reads.append(project_ids)
         return dict.fromkeys(project_ids, SUCCEEDED)
 

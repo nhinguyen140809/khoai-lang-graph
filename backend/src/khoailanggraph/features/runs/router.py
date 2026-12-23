@@ -11,11 +11,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import (
-    FINISHED_RUN_STATUSES,
-    InterruptStatus,
-    RunStatus,
-)
+from khoailanggraph.domain.statuses import FINISHED_RUN_STATUSES, InterruptStatus
 from khoailanggraph.features.runs import config as run_config
 from khoailanggraph.features.runs import (
     events,
@@ -64,6 +60,7 @@ from khoailanggraph.shared.types.errors import (
     run_already_active,
 )
 from khoailanggraph.shared.types.media_types import MediaType
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator

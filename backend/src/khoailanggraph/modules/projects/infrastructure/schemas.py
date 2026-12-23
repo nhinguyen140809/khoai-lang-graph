@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
-from typing import TYPE_CHECKING, Literal, cast
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -14,6 +14,7 @@ from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types import run_defaults
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.projects.application.project_summaries import ProjectSummary
@@ -22,8 +23,6 @@ if TYPE_CHECKING:
 PROJECT_API_NAMES: dict[str, str] = {ProjectField.RUN_DEFAULTS: "run_config"}
 # Every field that a change may name, by its name in the API.
 _FIELD_OF_API_NAME = {PROJECT_API_NAMES.get(field, field): field for field in ProjectField}
-
-RunStatus = Literal["queued", "running", "interrupted", "succeeded", "failed", "cancelled"]
 
 
 class UnfinishedRunCountsSchema(BaseModel):
@@ -100,7 +99,7 @@ def summary_response(summary: ProjectSummary) -> ProjectSummaryResponse:
         unfinished_run_counts=UnfinishedRunCountsSchema(
             queued=counts.queued, running=counts.running, interrupted=counts.interrupted
         ),
-        rollup_run_status=cast("RunStatus | None", summary.rollup_run_status),
+        rollup_run_status=summary.rollup_run_status,
         last_activity_at=project.last_activity_at,
         created_at=project.created_at,
         updated_at=project.updated_at,

@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from enum import StrEnum
 
+from khoailanggraph.shared.types.run_status import RunStatus
+
 
 class UserRole(StrEnum):
     """What an account may do."""
@@ -28,17 +30,6 @@ class ThreadStatus(StrEnum):
 
     ACTIVE = "active"
     ARCHIVED = "archived"
-
-
-class RunStatus(StrEnum):
-    """Where a run of a workflow stands."""
-
-    QUEUED = "queued"
-    RUNNING = "running"
-    INTERRUPTED = "interrupted"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    CANCELLED = "cancelled"
 
 
 # A run that has not ended: a thread has at most one such run of each workflow.

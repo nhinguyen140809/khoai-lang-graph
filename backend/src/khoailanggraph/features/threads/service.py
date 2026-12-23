@@ -3,13 +3,15 @@ project on first chat open, title nulled until the first message (§5)."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING
 from uuid import UUID  # noqa: TC003 - FastAPI cast at runtime
 
 from sqlalchemy import func, select
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.run_status import RunStatus
 
 from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, ThreadStatus
@@ -27,7 +29,7 @@ from khoailanggraph.shared.types.errors import (
 )
 
 
-async def latest_run_status(session: AsyncSession, thread_id: UUID) -> str | None:
+async def latest_run_status(session: AsyncSession, thread_id: UUID) -> RunStatus | None:
     """The status of the latest run of a thread, unfinished or ended; null before its first run."""
     return await session.scalar(
         select(RunRow.status)
@@ -65,9 +67,7 @@ async def thread_view(session: AsyncSession, row: ThreadRow) -> schemas.ThreadSu
         status=row.status,
         current_stage=row.current_stage,
         active_run_id=await active_run_of_thread(session, row.id),
-        latest_run_status=cast(
-            "schemas.RunStatus | None", await latest_run_status(session, row.id)
-        ),
+        latest_run_status=await latest_run_status(session, row.id),
         last_message_at=row.last_message_at,
         created_at=row.created_at,
         updated_at=row.updated_at,

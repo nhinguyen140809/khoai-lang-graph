@@ -20,7 +20,7 @@ from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus, RunStatus
+from khoailanggraph.domain.statuses import InterruptStatus, ReviewStatus
 from khoailanggraph.features.artifacts import messages
 from khoailanggraph.features.artifacts.change_store import EditJournal, change_set_of, save_changes
 from khoailanggraph.features.artifacts.models import (
@@ -42,6 +42,7 @@ from khoailanggraph.shared.types.errors import (
     not_found,
     version_conflict,
 )
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
