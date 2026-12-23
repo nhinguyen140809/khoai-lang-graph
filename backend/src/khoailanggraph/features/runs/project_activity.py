@@ -30,8 +30,9 @@ ROLLUP_ORDER = (
 )
 
 
-class SqlRunActivity:
-    """The runs of the projects in the `runs` table, read with one database session."""
+class SqlRunOverview:
+    """The runs of some projects in the `runs` table, as a list of projects shows them, read with
+    one database session."""
 
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
@@ -85,6 +86,14 @@ class SqlRunActivity:
             )
             for project_id, by_status in counts.items()
         }
+
+
+class SqlUnfinishedRuns:
+    """The runs of a project in the `runs` table that are not finished, read with one database
+    session."""
+
+    def __init__(self, db: AsyncSession) -> None:
+        self._db = db
 
     async def has_unfinished_run(self, project_id: UUID) -> bool:
         """Whether a run of the project is queued, running or waiting for a review."""
