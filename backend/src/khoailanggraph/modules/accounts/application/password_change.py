@@ -57,8 +57,6 @@ class PasswordChange:
             raise field_invalid(field="new_password", message=too_short)
         if new_password == current_password:
             raise field_invalid(field="new_password", message=messages.PASSWORD_UNCHANGED)
-        now = self._clock()
-        user.password_hash = self._passwords.hash_password(new_password)
-        user.updated_at = now
+        user.change_password_hash(self._passwords.hash_password(new_password), self._clock())
         await self._users.save(user)
         await self._sessions.revoke_others(user.id, current_session_id)

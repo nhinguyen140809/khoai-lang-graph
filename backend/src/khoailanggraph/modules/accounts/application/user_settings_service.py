@@ -107,12 +107,8 @@ class UserSettingsService:
         if problems:
             raise fields_invalid(problems)
         settings = await self.settings(user_id)
-        if not values:
-            return settings
-        for setting, value in values.items():
-            setattr(settings, setting, value)
-        settings.updated_at = self._clock()
-        await self._settings.save(settings)
+        if settings.change(values, self._clock()):
+            await self._settings.save(settings)
         return settings
 
     async def model_settings(self, user_id: UUID) -> Sequence[ModelSetting]:

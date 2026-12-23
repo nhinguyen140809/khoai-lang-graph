@@ -2,6 +2,7 @@
 of a field problem."""
 
 SESSION_NOT_FOUND = "The session does not exist."
+USER_NOT_FOUND = "The account does not exist."
 PASSWORD_WRONG = "The password is wrong."  # noqa: S105 - the words of an error
 PASSWORD_UNCHANGED = "Use a password that differs from the current one."  # noqa: S105 - the words of an error
 SIGN_IN_FAILED = "The email or the password is wrong."

@@ -88,16 +88,12 @@ class Profiles:
         problems = profile_problems(changes)
         if problems:
             raise fields_invalid(problems)
-        user = await self.profile(user_id)
+        user, now = await self.profile(user_id), self._clock()
         changed = False
         if ProfileField.DISPLAY_NAME in changes.given and changes.display_name is not None:
-            display_name = changes.display_name.strip()
-            changed |= display_name != user.display_name
-            user.display_name = display_name
+            changed |= user.change_display_name(changes.display_name, now)
         if ProfileField.AVATAR_URL in changes.given:
-            changed |= changes.avatar_url != user.avatar_url
-            user.avatar_url = changes.avatar_url
+            changed |= user.change_avatar(changes.avatar_url, now)
         if changed:
-            user.updated_at = self._clock()
             await self._users.save(user)
         return user
