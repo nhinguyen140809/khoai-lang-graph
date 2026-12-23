@@ -68,15 +68,16 @@ Các luật:
     (`class SqlItemCounts(ItemCounts)`), giống `implements` của Java; fake trong test cũng vậy.
     Type checker kiểm tra class ngay tại chỗ khai báo, và import của class cho thấy chiều phụ
     thuộc; vì interface nằm ở module ở dưới (luật 3), import này cùng chiều với import giữa hai
-    module. Adapter cho interface của một module mà Workflow cung cấp dữ liệu nằm ở Execution
-    hoặc composition root, vì Workflow không import module (luật 6). Class của shared code đã có
-    đúng các method của interface của một module không khai báo được interface đó, vì shared
-    code không import module (luật 4); `infrastructure` của module kế thừa class đó và khai báo
-    thêm interface (`class OpaqueSessionTokens(OpaqueTokens, SessionTokens)`). Repository tách
-    thành phần đọc và phần ghi (`UserReadRepository`, `UserWriteRepository`), và bên gọi chỉ
-    phụ thuộc vào phần nó dùng. Chỉ những gì không có class của dự án giữ structural:
-    hàm (`Endpoint` của route, `GraphNode` của node trong graph) và class của thư viện
-    (`UploadedFile` của web framework).
+    module. Module khác lấy adapter qua một hàm của package trả về interface (`item_directory(db)`,
+    như `projects_facade(db)`), không qua class trong `infrastructure`. Adapter cho interface của
+    một module mà Workflow cung cấp dữ liệu nằm ở Execution hoặc composition root, vì Workflow
+    không import module (luật 6). Class của shared code đã có đúng các method của interface của
+    một module không khai báo được interface đó, vì shared code không import module (luật 4);
+    `infrastructure` của module kế thừa class đó và khai báo thêm interface
+    (`class OpaqueSessionTokens(OpaqueTokens, SessionTokens)`). Repository tách thành phần đọc và
+    phần ghi (`UserReadRepository`, `UserWriteRepository`), và bên gọi chỉ phụ thuộc vào phần nó
+    dùng. Chỉ những gì không có class của dự án giữ structural: hàm (`Endpoint` của route,
+    `GraphNode` của node trong graph) và class của thư viện (`UploadedFile` của web framework).
 
 Import một module được phép thực hiện từ module khác (mọi import khác bị chặn):
 
@@ -86,7 +87,8 @@ Import một module được phép thực hiện từ module khác (mọi import
 | Projects | Accounts | số run chưa xong, trạng thái tổng hợp của run và có run chưa xong không (Runs, port `RunOverview` cho danh sách và `UnfinishedRuns` cho việc xóa); số item theo kind (Artifacts, port `ItemCounts`) | dữ liệu của các module khác thuộc về một project, nên các module đó import Projects, không theo chiều ngược lại |
 | Conversations | Projects | run đang chạy và trạng thái run mới nhất của một trang thread (Runs, port `ThreadRunOverview`); có run chưa xong không, khi xóa thread (Runs, port `UnfinishedThreadRuns`) | conversation thuộc một project |
 | Documents | Projects | không | document thuộc một project |
-| Artifacts | Projects | không | artifact thuộc một project |
+| Artifacts | Projects | review đang chờ user có cho sửa artifact không (Runs, port `OpenReviews`); đọc và ghi trace link trong transaction của thay đổi item (Trace links, port `TraceLinkStore`); kind, value list và rule của document trong workflow đang dùng (Workflow, port `WorkflowDocuments`) | artifact thuộc một project |
+| Trace links | Projects, Artifacts | link type của workflow đang dùng (Workflow, port `WorkflowLinkTypes`) | link nối hai item, nên Trace links import Artifacts: đọc item và artifact còn sống, title của item qua `ItemDirectory` và kiểm tra user mở được item hay artifact qua `ItemAccess`, hai interface mà Artifacts cung cấp. Artifacts ghi link qua port `TraceLinkStore` mà Trace links implement, nên Artifacts không import Trace links |
 | Model access | không | không | |
 | Model catalog | không | danh sách model mà app phục vụ (Model access, port `OfferedModels`); tên các agent role của workflow đang dùng (Workflow, port `WorkflowRoleNames`) | ghép registry với role của workflow, nên Model access không cần biết role nào tồn tại |
 | Usage | không | không | |
@@ -132,7 +134,8 @@ backend/src/khoailanggraph/
 │   ├── projects/
 │   ├── threads/
 │   ├── documents/
-│   ├── artifacts/             # gồm rule của entry, trace link, content schema (từ domain/)
+│   ├── artifacts/             # gồm rule của entry, content schema (từ domain/)
+│   ├── trace_links/           # trace link, matrix, coverage, trace hai chiều
 │   ├── comments/              # mới
 │   ├── exports/
 │   ├── runs/                  # run và bảng của nó, event log, queue, cấu hình
@@ -177,7 +180,8 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Projects | `projects` | `features/projects` | project, idea, setting, membership, quyền mở project |
 | Conversations | `threads` | `features/threads` | thread và message |
 | Documents | `documents` | `features/documents` | upload, lưu, đọc document của project |
-| Artifacts | `artifacts` | `features/artifacts`, `domain/` | artifact, item, trace link, rule toàn vẹn, version |
+| Artifacts | `artifacts` | `features/artifacts`, `domain/` | artifact, item, rule toàn vẹn, version |
+| Trace links | `trace_links` | `features/artifacts` (trace_links.py, traceability.py, route của trace link và traceability) | trace link giữa các item, matrix, coverage, trace hai chiều |
 | Comments | `comments` | mới (issue #132, #133) | comment của user trên entry |
 | Exports | `exports` | `features/exports` | render artifact ra định dạng xuất |
 | Runs | `runs` | `features/runs` (service, config, router) | run, event log, queue, cấu hình run |
@@ -344,12 +348,22 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 |---|---|
 | `domain/` | content schema, rule toàn vẹn của artifact, item và trace link, key generation, domain exception (từ `domain/` cũ) |
 | `ArtifactRepository` | truy vấn: outline, nested outline, item view, matches (từ nửa đọc của service.py) |
-| `SqlArtifactReader` / `SqlArtifactWriter` / `SqlTraceWriter` | repository đọc, ghi, ghi trace link (từ `SqlArtifactSink`); tham gia transaction do bên gọi mở |
+| `SqlArtifactReader` / `SqlArtifactWriter` | repository đọc, ghi (từ `SqlArtifactSink`); tham gia transaction do bên gọi mở. Trace link đọc và ghi qua port `TraceLinkStore`, Trace links implement trên cùng session |
+| `ArtifactUnitOfWork` | Unit of Work của một thay đổi trên session đồng bộ: gom session, `TraceLinkStore` và `WorkflowDocuments`, tạo change set rỗng theo rule của workflow, lưu các thay đổi của change set cùng trace link trong transaction của session. Bên sở hữu session commit. Request sửa entry và bước của run cùng dùng nó |
+| `SqlItemDirectory` | implement `ItemDirectory` và `ItemAccess`, hai interface mà Artifacts cung cấp cho Trace links, trên session của request: item và artifact còn sống, key và title của item, kiểm tra user mở được item hay artifact |
 | `ContentValidator` | validate_item_content + content schema (từ service.py) |
 | `EditingService` | sửa entry của user (giữ editing.py) |
-| `domain/trace` | graph của trace link và các phép tính trên nó: chuỗi kind, matrix, coverage, trace hai chiều (từ traceability.py, vốn là hàm thuần). Nằm ở `domain` để tool `entries_trace`, `entries_coverage` và check của validator dùng cùng phép tính với API, vì Workflow chỉ được import `domain` của Artifacts |
-| `TraceabilityService` | đọc item và link của project, dựng graph rồi gọi `domain/trace` (từ `_graph_of` và các hàm trace của service.py) |
 | `RevisionPolicy` | khi nào tạo version mới, origin của thay đổi (từ bump_artifact, item_revision_row) |
+
+### trace_links
+
+| Class | Trách nhiệm |
+|---|---|
+| `domain/traceability` | graph của trace link và các phép tính trên nó: chuỗi kind, matrix, coverage, trace hai chiều (từ traceability.py, vốn là hàm thuần). Nằm ở `domain` để tool `entries_trace`, `entries_coverage` và check của validator dùng cùng phép tính với API |
+| `SqlTraceLinkStore` | implement port `TraceLinkStore` của Artifacts trên session đồng bộ của bên gọi: đọc link theo source hoặc theo loại, thêm link (link cùng loại giữa hai item đó bị xóa mềm), cập nhật version mà link theo khi item có version mới mà nội dung không đổi; bỏ các link do các bước được chạy lại tạo ra khi retry |
+| `domain/trace_link` | `TraceLink`, bộ lọc link, và cách giữ link có hai đầu còn sống theo thứ tự key nguồn, loại, key đích |
+| `Traceability` (application) | đọc item qua `ItemDirectory` của Artifacts, link qua port `TraceLinkReadRepository`, link type qua port `WorkflowLinkTypes`; dựng graph rồi gọi `domain/traceability` cho danh sách link, matrix, coverage, trace của item và của artifact (từ `_graph_of` và các hàm trace của service.py) |
+| `SqlTraceLinkReadRepository` | implement port `TraceLinkReadRepository`: đọc link hiện tại của project theo bộ lọc |
 
 ### Các module còn lại
 
@@ -479,6 +493,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `users.monthly_budget_usd`, setting `runs.defaults.monthly_budget_usd` | bảng `budgets` (kỳ `month`); setting thành mặc định của Usage |
 | phần budget của `UsageGate` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
 | `features/artifacts/service.py` (SqlArtifactSink + views + validate) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository` + `ContentValidator`; adapter của interface workflow nằm ở `modules/execution` |
+| `features/artifacts/trace_links.py`, `traceability.py`, `trace_link_router.py`, các route traceability và trace | `modules/trace_links`: bảng `trace_links`, domain `traceability`, route danh sách link, matrix, coverage, trace của item và của artifact dưới tag `traceability`; Artifacts ghi link qua port `TraceLinkStore`, Trace links đọc item qua port `ItemDirectory`. Đã làm |
 | `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |

@@ -285,7 +285,7 @@ Mọi tool đọc trả mặc định dạng gọn (`concise`): key, kind, tiêu
 | `entries_read` | `keys` (tối đa 20), `response_format` | item theo key | Entry reader |
 | `entries_read_artifact` | `artifact_kind` | nội dung của artifact (cả phần không phải item, ví dụ plan và definitions), danh sách key của item | Entry reader; đóng #137 |
 | `entries_search` | `query`, `kinds?`, `limit` | item có chứa cụm từ, kèm đoạn trích | Entry reader |
-| `entries_trace` | `key`, `direction` (`up` hoặc `down`) | link và trích dẫn của item | Entry reader |
+| `entries_trace` | `key`, `direction` (`backward`: về các item nguồn, hoặc `forward`: tới các item làm ra từ nó) | link và trích dẫn của item | Entry reader; Execution cài bằng `Traceability` của Trace links, vì Workflow không import Trace links |
 | `entries_coverage` | `from_kind`, `to_kind`, `link_type` | item nguồn chưa có link tới kind đích (ví dụ requirement chưa có user story) | Entry reader; tính bằng code |
 
 ### 5.2 Transcript, nguồn và tài liệu
