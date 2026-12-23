@@ -86,8 +86,11 @@ class Threads:
         now = self._clock()
         if ThreadField.TITLE in changes.given and changes.title is not None:
             thread.rename(changes.title, now)
-        if ThreadField.STATUS in changes.given and changes.status is not None:
-            thread.change_status(changes.status, now)
+        if ThreadField.STATUS in changes.given:
+            if changes.status is ThreadStatus.ARCHIVED:
+                thread.archive(now)
+            elif changes.status is ThreadStatus.ACTIVE:
+                thread.restore(now)
         await self._threads.save(thread)
         return thread
 

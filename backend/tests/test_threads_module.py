@@ -28,13 +28,18 @@ LATER = datetime(2026, 12, 2, tzinfo=UTC)
 PROJECT_NOT_FOUND = "The project does not exist."
 
 
-def _thread(project_id: UUID, *, deleted_at: datetime | None = None) -> Thread:
+def _thread(
+    project_id: UUID,
+    *,
+    status: ThreadStatus = ThreadStatus.ACTIVE,
+    deleted_at: datetime | None = None,
+) -> Thread:
     return Thread(
         id=uuid4(),
         project_id=project_id,
         created_by=uuid4(),
         title=None,
-        status=ThreadStatus.ACTIVE,
+        status=status,
         current_stage=None,
         last_message_at=NOW,
         created_at=NOW,
@@ -221,6 +226,65 @@ def test_a_patch_names_only_the_fields_that_it_gives() -> None:
 
     assert changes.given == {ThreadField.TITLE}
     assert all(field.value in ThreadPatch.model_fields for field in ThreadField)
+
+
+async def test_an_archived_thread_takes_a_new_title_and_stays_archived() -> None:
+    thread = _thread(uuid4(), status=ThreadStatus.ARCHIVED)
+
+    await _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4())).update(
+        thread, ThreadChanges(given=frozenset({ThreadField.TITLE}), title="Plan")
+    )
+
+    assert (thread.title, thread.status, thread.updated_at) == (
+        "Plan",
+        ThreadStatus.ARCHIVED,
+        LATER,
+    )
+
+
+def test_the_title_a_thread_has_keeps_the_time_of_its_last_change() -> None:
+    thread = _thread(uuid4())
+    thread.rename("Plan", NOW)
+
+    thread.rename(" Plan ", LATER)
+
+    assert (thread.title, thread.updated_at) == ("Plan", NOW)
+
+
+async def test_a_title_and_an_archive_in_one_request_change_both() -> None:
+    thread = _thread(uuid4())
+
+    await _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4())).update(
+        thread,
+        ThreadChanges(given=frozenset(ThreadField), title="Plan", status=ThreadStatus.ARCHIVED),
+    )
+
+    assert (thread.title, thread.status) == ("Plan", ThreadStatus.ARCHIVED)
+
+
+async def test_a_status_that_the_thread_has_already_changes_nothing() -> None:
+    thread = _thread(uuid4())
+
+    await _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4())).update(
+        thread, ThreadChanges(given=frozenset({ThreadField.STATUS}), status=ThreadStatus.ACTIVE)
+    )
+
+    assert thread.updated_at == NOW
+
+
+async def test_a_deleted_thread_takes_no_change() -> None:
+    thread = _thread(uuid4(), deleted_at=NOW)
+    threads = _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4()))
+
+    with pytest.raises(AppError) as renaming:
+        await threads.update(
+            thread, ThreadChanges(given=frozenset({ThreadField.TITLE}), title="Plan")
+        )
+    with pytest.raises(AppError) as deleting:
+        await threads.delete(thread)
+
+    assert renaming.value.code == deleting.value.code == ErrorCode.NOT_FOUND
+    assert (thread.title, thread.deleted_at) == (None, NOW)
 
 
 async def test_a_delete_takes_the_lock_of_the_thread_before_reading_its_runs() -> None:

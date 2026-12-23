@@ -471,6 +471,7 @@ async def test_a_thread_can_be_retitled_archived_and_deleted(signed_in: AsyncCli
     cleared = await signed_in.patch(f"/threads/{thread_id}", json={"title": None})
     blank = await signed_in.patch(f"/threads/{thread_id}", json={"title": "  "})
     wrong = await signed_in.patch(f"/threads/{thread_id}", json={"status": "gone"})
+    renamed = await signed_in.patch(f"/threads/{thread_id}", json={"title": "Payment"})
     removed = await signed_in.delete(f"/threads/{thread_id}")
 
     assert (changed.json()["title"], changed.json()["status"]) == ("Booking", "archived")
@@ -478,6 +479,7 @@ async def test_a_thread_can_be_retitled_archived_and_deleted(signed_in: AsyncCli
     assert cleared.json()["errors"][0]["field"] == "title"
     assert blank.status_code == 422
     assert wrong.status_code == 422
+    assert (renamed.json()["title"], renamed.json()["status"]) == ("Payment", "archived")
     assert removed.status_code == 204
     assert (await signed_in.get(f"/threads/{thread_id}")).status_code == 404
     assert (await signed_in.get(f"/projects/{project_id}/threads")).json()["items"] == []
