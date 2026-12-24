@@ -74,6 +74,7 @@ Import một module được phép thực hiện từ module khác (mọi import
 | Documents | Projects | không | document thuộc một project |
 | Artifacts | Projects | không | artifact thuộc một project |
 | Model access | không | không | |
+| Model catalog | không | danh sách model mà app phục vụ (Model access, port `OfferedModels`); tên các agent role của workflow đang dùng (Workflow, port `WorkflowRoleNames`) | ghép registry với role của workflow, nên Model access không cần biết role nào tồn tại |
 | Usage | không | không | |
 | Comments | Artifacts, Projects | yêu cầu run xử lý comment (Runs) | comment gắn với entry |
 | Workflow | `domain` của Artifacts | các interface của workflow chính (Execution) | cùng một rule áp dụng cho ghi từ bước chạy và ghi từ request, nên không lệch nhau |
@@ -169,6 +170,7 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Usage | `usage` | `features/runs/usage.py`, `features/runs/monthly_usage.py`, bảng `assistant_turns`, cột `users.monthly_budget_usd` | chi phí của từng call tới model, budget theo kỳ, kiểm tra budget, báo cáo usage |
 | Execution | `execution` | `features/runs/executor.py` | thực thi run, guard, giữ state |
 | Model access | `llm` | `llm/` | provider, model profile, key mã hóa, giới hạn chi phí; không lưu usage |
+| Model catalog | `model_catalog` | `features/model_catalog` | danh sách model mà user được chọn, kèm các agent role mà từng model phục vụ |
 | Workflow | `workflow` | `agents/` | definition, prompt, node, chọn node kế tiếp (`next_node`), interface cần từ ngoài |
 | Assistant | `assistant` | `features/assistant` | chat trợ giúp; khai báo interface Project reader |
 
@@ -345,6 +347,7 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 | accounts | `SignIn`, `SignInMethod`, `PasswordSignInMethod`, `AccountCreation`, `PasswordRegistration`, `PasswordVerifier`, `PasswordChange`, `UserSessions`, `SessionAuthentication`, `Profiles`, `UserSettingsService`, `AccountsFacade` | đăng nhập qua interface `SignInMethod`, mật khẩu là một implementation; mở và đóng session không phụ thuộc cách đăng nhập. `AccountCreation` tạo account cho mọi cách đăng nhập, `PasswordVerifier` (domain service) là nơi duy nhất kiểm tra mật khẩu. Cách đăng nhập mới (passkey, identity provider ngoài) là một class mới của interface, kèm bảng identity (issuer, subject) bên cạnh `users`; `users.password_hash` giữ nguyên cho đến khi có cách thứ hai. Hash và mã hóa dùng `shared/security` |
 | assistant | `AssistantService`, `AssistantRecorder`, `ReadTools` | chat trợ giúp, ghi cuộc trò chuyện, tool chỉ đọc (reads.py giữ) |
 | comments | `CommentService`, `CommentRepository` | comment của user trên entry; chưa có code |
+| model_catalog | `ModelCatalog`, `OfferedModel`, `CatalogEntry` | danh sách model sắp theo id; model không nêu role nào thì phục vụ mọi role của workflow. Model đọc từ registry qua port `OfferedModels`, tên role đọc qua port `WorkflowRoleNames`; khả năng của model là enum `ModelCapability` trong shared types |
 
 ### llm (Model access)
 
@@ -462,7 +465,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | phần budget của `UsageGate` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
 | `features/artifacts/service.py` (SqlArtifactSink + views + validate) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository` + `ContentValidator`; adapter của interface workflow nằm ở `modules/execution` |
 | `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
-| `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | Module được import cả Model access và `domain` của Workflow; `modules/llm` chỉ giữ registry, không biết role nào tồn tại |
+| `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu |
 | `settings/` | `shared/settings` |
