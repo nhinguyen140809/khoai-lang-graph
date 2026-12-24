@@ -15,6 +15,7 @@ from khoailanggraph.shared.types.language import Language
 if TYPE_CHECKING:
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
     from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -82,6 +83,6 @@ class RunDefaultsRules(Protocol):
 class AgentRoles(Protocol):
     """Which models may serve each agent role of the workflow."""
 
-    def model_problems(self, agent_role: AgentRole, model_id: str) -> list[str]:
+    def model_problems(self, agent_role: AgentRole, model_id: ModelId) -> list[str]:
         """Why a model may not serve an agent role; empty when it may."""
         ...

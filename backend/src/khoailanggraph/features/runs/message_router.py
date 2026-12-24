@@ -30,7 +30,9 @@ from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, Page
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.ids import UUID  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -63,7 +65,7 @@ class MessageBody(BaseModel):
 
     content: str
     run_config: RunDefaultsSchema | None = None
-    models: dict[str, str] | None = None
+    models: dict[AgentRole, ModelId] | None = None
 
 
 async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> dict[str, Any]:

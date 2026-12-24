@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.types.model_id import ModelId
 
 
 class AccountsFacade:
@@ -57,7 +58,7 @@ class AccountsFacade:
         settings = await self._settings.of_user(user_id)
         return RunDefaults() if settings is None else settings.run_defaults
 
-    async def chosen_models(self, user_id: UUID) -> Mapping[AgentRole, str]:
+    async def chosen_models(self, user_id: UUID) -> Mapping[AgentRole, ModelId]:
         """The model that the user chose for each agent role; a role missing has none chosen."""
         return {
             setting.agent_role: setting.model_id

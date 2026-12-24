@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 
 # Parameters that a run stored before their removal still carries. They are dropped on read, so
 # that such a run can still be resumed or retried; nothing reads their value.
@@ -47,7 +49,7 @@ class ExecutionConfig(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    models: dict[str, str] = Field(default_factory=dict)
+    models: dict[AgentRole, ModelId] = Field(default_factory=dict)
     max_steps: int = Field(default=DEFAULT_MAX_STEPS, ge=1)
     max_cost_usd: float | None = None
 
@@ -57,7 +59,7 @@ class RunConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    models: dict[str, str]
+    models: dict[AgentRole, ModelId]
     review_checkpoints: list[str]
     output_language: Language = Language.EN
     max_steps: int = Field(default=DEFAULT_MAX_STEPS, ge=1)

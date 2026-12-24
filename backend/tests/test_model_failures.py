@@ -32,6 +32,7 @@ from khoailanggraph.modules.model_access.providers import (
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found, run_code_of
+from khoailanggraph.shared.types.model_id import ModelId
 from support.params import as_params
 
 if TYPE_CHECKING:
@@ -161,7 +162,7 @@ class AnsweringModel:
 
 
 def _client(model: object, provider: ModelProvider = OPENAI) -> ModelClient:
-    served = ServedModel("fake:one", cast("BaseChatModel", model), provider, None)
+    served = ServedModel(ModelId("fake:one"), cast("BaseChatModel", model), provider, None)
     return ModelClient(served, None, max_attempts=ATTEMPTS)
 
 

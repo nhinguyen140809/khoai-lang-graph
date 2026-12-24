@@ -13,6 +13,7 @@ from khoailanggraph.modules.model_access.providers import OPENAI_COMPATIBLE, PRO
 from khoailanggraph.modules.model_access.registry import DEFAULT_CHARS_PER_TOKEN
 from khoailanggraph.modules.model_access.tracing import with_trace
 from khoailanggraph.shared.agents.tokens import TokenEstimator
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -22,6 +23,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access.providers import ModelProvider
     from khoailanggraph.modules.model_access.registry import ModelProfile, ModelRegistry
     from khoailanggraph.settings import LlmSettings
+    from khoailanggraph.shared.types.model_id import ModelId
 
 # Counts the tokens of a text for a model whose profile gives no count of its own.
 DEFAULT_ESTIMATOR = TokenEstimator(DEFAULT_CHARS_PER_TOKEN)
@@ -32,7 +34,7 @@ class ServedModel:
     """A model ready to be called, with what is known of it. `profile` is its allowlist entry,
     None for a model that is not listed; `estimator` counts the tokens of a text for it."""
 
-    model_id: str
+    model_id: ModelId
     chat: BaseChatModel
     provider: ModelProvider
     profile: ModelProfile | None
@@ -45,28 +47,29 @@ class ModelFactory:
     def __init__(self, registry: ModelRegistry, settings: LlmSettings) -> None:
         self._registry = registry
         self._settings = settings
-        self._built: dict[tuple[str, float | None], ServedModel] = {}
+        self._built: dict[tuple[ModelId, float | None], ServedModel] = {}
 
     @property
-    def default_model_id(self) -> str:
+    def default_model_id(self) -> ModelId:
         """The model of a caller that names none."""
         return self._registry.default_model
 
-    def of_role(self, agent: str, models: Mapping[str, str] | None = None) -> ServedModel:
+    def of_role(self, agent: str, models: Mapping[AgentRole, ModelId] | None = None) -> ServedModel:
         """The model an agent uses for a run that chose `models`: the choice of the run, else the
         default of the agent."""
-        chosen = (models or {}).get(agent)
-        model_id = self._registry.model_for_role(agent) if chosen is None else chosen
+        role = AgentRole(agent)
+        chosen = (models or {}).get(role)
+        model_id = self._registry.model_for_role(role) if chosen is None else chosen
         return self.of_model(model_id, self._registry.default_temperature)
 
-    def of_model(self, model_id: str, temperature: float | None = None) -> ServedModel:
+    def of_model(self, model_id: ModelId, temperature: float | None = None) -> ServedModel:
         """The model of a `provider:model` id, whose calls are traced."""
         key = (model_id, temperature)
         if key not in self._built:
             self._built[key] = self._build(model_id, temperature)
         return self._built[key]
 
-    def _build(self, model_id: str, temperature: float | None) -> ServedModel:
+    def _build(self, model_id: ModelId, temperature: float | None) -> ServedModel:
         profile = self._registry.profile(model_id)
         provider = _provider_of(model_id, profile)
         spec = ModelSpec(
@@ -81,7 +84,7 @@ class ModelFactory:
         return ServedModel(model_id, chat, provider, profile, estimator)
 
 
-def _provider_of(model_id: str, profile: ModelProfile | None) -> ModelProvider:
+def _provider_of(model_id: ModelId, profile: ModelProfile | None) -> ModelProvider:
     """The provider that serves a model: the one its id names, else the OpenAI-compatible one when
     the model has an address of its own."""
     name = model_id.partition(":")[0]

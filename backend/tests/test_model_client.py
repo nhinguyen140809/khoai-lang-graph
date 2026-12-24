@@ -16,6 +16,7 @@ from khoailanggraph.modules.model_access.failures import ProviderCallError
 from khoailanggraph.modules.model_access.providers import OpenAIModelProvider
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 if TYPE_CHECKING:
@@ -76,7 +77,9 @@ class FakeMeter(CallMeter):
 
 
 def _client(model: ScriptedModel, meter: FakeMeter | None = None) -> ModelClient:
-    served = ServedModel("fake:one", cast("BaseChatModel", model), OpenAIModelProvider(), None)
+    served = ServedModel(
+        ModelId("fake:one"), cast("BaseChatModel", model), OpenAIModelProvider(), None
+    )
     return ModelClient(served, meter, max_attempts=3)
 
 

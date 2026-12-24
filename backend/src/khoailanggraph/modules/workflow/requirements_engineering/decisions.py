@@ -24,6 +24,7 @@ from pydantic import BaseModel
 from khoailanggraph.modules.workflow.requirements_engineering.decision_prompt import messages_of
 from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelClients
@@ -182,7 +183,9 @@ class LLMDecisionModel(DecisionModel):
                 )
         prompt_schema = create_model(f"Decision_{decision_id.replace('-', '_')}", **fields)
 
-        model_id = (self._settings.decision_model or self._clients.default_model_id).strip()
+        model_id = ModelId(
+            (self._settings.decision_model or self._clients.default_model_id).strip()
+        )
         outcome = self._clients.of_model(model_id).structured(
             messages_of(context, specs, self._settings.decision_max_input_chars),
             prompt_schema,

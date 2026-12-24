@@ -91,6 +91,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
+    from khoailanggraph.shared.types.model_id import ModelId
 
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
 # limit of the graph leaves room for them, so that the run reaches its own limit first.
@@ -160,7 +161,7 @@ class UsageGate(workflow.LlmGate):
         for note in self.notes.feed(text):
             self.walker.stream_note(note)
 
-    def record_call(self, role: str, model_id: str, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
+    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
         walker = self.walker
         walker.flush_text()
         walker.step_usage = add_usage(walker.step_usage, usage)

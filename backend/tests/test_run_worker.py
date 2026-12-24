@@ -51,6 +51,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.platform.jobs import Claim, JobHandler
+    from khoailanggraph.shared.types.model_id import ModelId
 
 LEASE = timedelta(minutes=5)
 NO_LEASE = timedelta(0)
@@ -409,7 +410,7 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
     assert claim is not None
     record = UsageGate.record_call
 
-    def stopping(gate: UsageGate, role: str, model_id: str, usage: Usage) -> None:
+    def stopping(gate: UsageGate, role: str, model_id: ModelId, usage: Usage) -> None:
         record(gate, role, model_id, usage)
         raise _Stop
 

@@ -21,6 +21,8 @@ from khoailanggraph.modules.model_access.providers import (
     OpenAIModelProvider,
 )
 from khoailanggraph.settings import LlmSettings, env_value, get_settings
+from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.model_id import ModelId
 from support.fake_llm import FakeChatModel
 
 if TYPE_CHECKING:
@@ -46,7 +48,7 @@ def _served(model_id: str) -> ServedModel:
     """A model of a registry with one model on its own endpoint and one on the gateway of the
     settings."""
     settings = LlmSettings(openai_base_url="https://gateway.example/v1", openai_api_key="gw-key")
-    return ModelFactory(LISTED, settings).of_model(model_id)
+    return ModelFactory(LISTED, settings).of_model(ModelId(model_id))
 
 
 def _key_of(model: ChatOpenAI) -> str:
@@ -94,13 +96,16 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
     clients = ModelClients(load_registry(settings), settings)
 
     assert clients.of_role("analyst").model_id == "openai:from-this-file"
-    assert clients.of_role("analyst", {"analyst": "openai:chosen"}).model_id == "openai:chosen"
+    assert (
+        clients.of_role("analyst", {AgentRole("analyst"): ModelId("openai:chosen")}).model_id
+        == "openai:chosen"
+    )
 
 
 def test_a_model_is_built_with_the_settings_of_its_factory() -> None:
     settings = LlmSettings(openai_api_key="key", llm_max_output_tokens=123)
 
-    model = ModelFactory(LISTED, settings).of_model("openai:any").chat
+    model = ModelFactory(LISTED, settings).of_model(ModelId("openai:any")).chat
 
     assert isinstance(model, ChatOpenAI)
     assert model.max_tokens == 123
@@ -110,10 +115,10 @@ def test_a_factory_builds_a_model_once_and_shares_it_with_no_other() -> None:
     settings = LlmSettings(openai_api_key="key")
     factory = ModelFactory(LISTED, settings)
 
-    first = factory.of_model("openai:any")
+    first = factory.of_model(ModelId("openai:any"))
 
-    assert factory.of_model("openai:any") is first
-    assert ModelFactory(LISTED, settings).of_model("openai:any") is not first
+    assert factory.of_model(ModelId("openai:any")) is first
+    assert ModelFactory(LISTED, settings).of_model(ModelId("openai:any")) is not first
 
 
 def test_the_name_in_the_id_chooses_the_provider(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -121,9 +126,13 @@ def test_the_name_in_the_id_chooses_the_provider(monkeypatch: pytest.MonkeyPatch
     monkeypatch.setenv("ANTHROPIC_API_KEY", "key")
     factory = ModelFactory(LISTED, LlmSettings(openai_api_key="key"))
 
-    assert isinstance(factory.of_model("anthropic:claude").provider, AnthropicModelProvider)
-    assert isinstance(factory.of_model("openai:unlisted").provider, OpenAIModelProvider)
-    assert isinstance(factory.of_model("gemini:gemini-2.5-flash").provider, OpenAIModelProvider)
+    assert isinstance(
+        factory.of_model(ModelId("anthropic:claude")).provider, AnthropicModelProvider
+    )
+    assert isinstance(factory.of_model(ModelId("openai:unlisted")).provider, OpenAIModelProvider)
+    assert isinstance(
+        factory.of_model(ModelId("gemini:gemini-2.5-flash")).provider, OpenAIModelProvider
+    )
 
 
 def test_a_base_url_without_a_key_variable_is_refused() -> None:
@@ -161,7 +170,7 @@ def test_a_model_takes_its_published_prices_and_keeps_what_its_entry_states(
 ) -> None:
     settings = _config(tmp_path, "priced_as: lab/m, input_price_per_mtok: 1")
 
-    profile = load_registry(settings).profile("openai:m")
+    profile = load_registry(settings).profile(ModelId("openai:m"))
 
     assert profile is not None
     assert profile.context_window == 1000
@@ -194,7 +203,9 @@ def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path)
 def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
     profile: ModelProfile | None, options: dict[str, str]
 ) -> None:
-    served = ServedModel("openai:m", FakeChatModel(demo=None), OpenAIModelProvider(), profile)
+    served = ServedModel(
+        ModelId("openai:m"), FakeChatModel(demo=None), OpenAIModelProvider(), profile
+    )
 
     assert ModelClient(served, None, max_attempts=1).options_without_reasoning == options
 
@@ -203,8 +214,8 @@ def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:
     profile = ModelProfile(id="a:own", label="own", context_window=1000, chars_per_token=2)
     built = ModelRegistry(default_model="a:own", chars_per_token=4, allowlist=[profile])
 
-    assert built.token_estimator("a:own").chars_per_token == 2
-    assert built.token_estimator("a:not-listed").chars_per_token == 4
+    assert built.token_estimator(ModelId("a:own")).chars_per_token == 2
+    assert built.token_estimator(ModelId("a:not-listed")).chars_per_token == 4
 
 
 def test_the_models_file_states_the_length_of_a_token() -> None:

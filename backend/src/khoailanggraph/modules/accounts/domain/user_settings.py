@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.model_id import ModelId
 
 
 class Theme(StrEnum):
@@ -68,7 +69,7 @@ class ModelSetting:
     """The model a user chose for one agent role; a role without one uses the server default."""
 
     agent_role: AgentRole
-    model_id: str
+    model_id: ModelId
     temperature: float | None = None
 
 

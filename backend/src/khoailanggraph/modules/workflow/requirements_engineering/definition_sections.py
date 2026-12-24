@@ -11,13 +11,14 @@ from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.requirements_engineering import messages
-from khoailanggraph.shared.types.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.model_access import ModelRegistry
+    from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 # A definition file, and its entries, as plain JSON.
@@ -151,7 +152,7 @@ class AgentRoles:
         return list(self.agent_roles())
 
     def model_problems(
-        self, prefix: str, choices: Mapping[str, object], registry: ModelRegistry
+        self, prefix: str, choices: Mapping[AgentRole, ModelId], registry: ModelRegistry
     ) -> list[FieldProblem]:
         """The problems of a map of agent role to model: the role is one of this version and the
         model is in the registry and may serve the role."""
@@ -159,12 +160,12 @@ class AgentRoles:
         roles = set(self.role_names())
         for role, model in choices.items():
             field = f"{prefix}.{role}"
-            profile = registry.profile(model) if isinstance(model, str) else None
+            profile = registry.profile(model)
             if role not in roles:
                 problems.append({"field": field, "message": messages.NOT_A_ROLE})
             elif profile is None:
                 problems.append({"field": field, "message": messages.NOT_A_MODEL})
-            elif not profile.serves(AgentRole(role)):
+            elif not profile.serves(role):
                 problems.append({"field": field, "message": messages.MODEL_DOES_NOT_SERVE_ROLE})
         return problems
 

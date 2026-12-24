@@ -11,7 +11,9 @@ from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
 from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 
@@ -25,7 +27,7 @@ class Usage(BaseModel):  # noqa: D101 - older than the rule
 
 
 class RunConfig(BaseModel):  # noqa: D101 - older than the rule
-    models: dict[str, str]
+    models: dict[AgentRole, ModelId]
     review_checkpoints: list[str]
     output_language: Language
     max_steps: int

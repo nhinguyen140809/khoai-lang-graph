@@ -19,6 +19,7 @@ from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -64,7 +65,7 @@ class ModelSettingSchema(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     agent_role: AgentRole
-    model_id: str
+    model_id: ModelId
     temperature: float | None = None
 
 

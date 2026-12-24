@@ -11,6 +11,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 
@@ -41,6 +42,6 @@ class AgentRoles(Protocol):
         """The names of the agent roles."""
         ...
 
-    def model_problems(self, agent_role: AgentRole, model_id: str) -> list[str]:
+    def model_problems(self, agent_role: AgentRole, model_id: ModelId) -> list[str]:
         """Why a model may not serve an agent role; empty when it may."""
         ...

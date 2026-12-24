@@ -26,6 +26,8 @@ if TYPE_CHECKING:
         StepResult,
     )
     from khoailanggraph.settings import AgentSettings, DecisionSettings
+    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.model_id import ModelId
 
 # The uploaded documents of a project, by the id of the project, as pages of the corpus.
 type ProjectDocuments = Callable[[str], Sequence[Mapping[str, str]]]
@@ -44,7 +46,7 @@ class _AgentMeter(CallMeter):
     def record_text(self, text: str) -> None:
         self.gate.record_text(self.agent, text)
 
-    def record_call(self, model_id: str, usage: Usage) -> None:
+    def record_call(self, model_id: ModelId, usage: Usage) -> None:
         self.gate.record_call(self.agent, model_id, usage)
 
 
@@ -74,7 +76,7 @@ class RunContext:
     # Counts and limits the calls of the models; without it, they are not counted.
     llm_gate: LlmGate | None = None
     # The model of each role that the run chose, over the default of the role.
-    models: Mapping[str, str] = field(default_factory=dict)
+    models: Mapping[AgentRole, ModelId] = field(default_factory=dict)
     project_documents: ProjectDocuments | None = None
     # The messages of the thread that the run answers, and the ones before them.
     pending_messages: Sequence[Mapping[str, str]] = ()

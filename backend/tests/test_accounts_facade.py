@@ -17,6 +17,7 @@ from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStat
 from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
@@ -43,7 +44,7 @@ class FakeEmptyUserSettingsRepository(UserSettingsReadRepository):
 
 class FakeChosenModelSettingRepository(ModelSettingReadRepository):
     async def of_user(self, user_id: UUID) -> Sequence[ModelSetting]:
-        return [ModelSetting(agent_role=PLANNER, model_id="model-a")]
+        return [ModelSetting(agent_role=PLANNER, model_id=ModelId("model-a"))]
 
 
 class FakeDeletedUserRepository(UserReadRepository):

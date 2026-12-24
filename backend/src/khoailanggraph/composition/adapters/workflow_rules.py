@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 # The field that the workflow names in a problem of a model setting.
@@ -30,7 +31,7 @@ class LatestAgentRoles(account_ports.AgentRoles, project_ports.AgentRoles):
         """The names of the agent roles."""
         return latest_definition().roles.role_names()
 
-    def model_problems(self, agent_role: AgentRole, model_id: str) -> list[str]:
+    def model_problems(self, agent_role: AgentRole, model_id: ModelId) -> list[str]:
         """Why the model may not serve the agent role; empty when it may."""
         problems = latest_definition().roles.model_problems(
             _MODELS_FIELD, {agent_role: model_id}, self._registry

@@ -18,6 +18,7 @@ from yaml import safe_load
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_capability import ModelCapability
+from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -62,9 +63,9 @@ class ModelProfile(ModelFacts):
     with neither uses the `OPENAI_BASE_URL` and `OPENAI_API_KEY` settings, as before.
     """
 
-    id: str
+    id: ModelId
     label: str
-    priced_as: str | None = None
+    priced_as: ModelId | None = None
     base_url: str | None = None
     api_key_env: str | None = None
     capabilities: list[ModelCapability] = Field(default_factory=list)
@@ -92,22 +93,22 @@ class ModelProfile(ModelFacts):
 class ModelRegistry(BaseModel):
     """The parsed `config/models.yaml`: defaults, per-role overrides, allowlist."""
 
-    default_model: str
+    default_model: ModelId
     default_temperature: float = 0.2
     max_retries: int = 2
     chars_per_token: PositiveFloat = DEFAULT_CHARS_PER_TOKEN
-    roles: dict[str, str] = Field(default_factory=dict)
+    roles: dict[AgentRole, ModelId] = Field(default_factory=dict)
     allowlist: list[ModelProfile] = Field(default_factory=list)
 
-    def profile(self, model_id: str) -> ModelProfile | None:
+    def profile(self, model_id: ModelId) -> ModelProfile | None:
         """The allowlist entry of a model id, None for a model that is not listed."""
         return next((entry for entry in self.allowlist if entry.id == model_id), None)
 
-    def model_for_role(self, role: str) -> str:
+    def model_for_role(self, role: AgentRole) -> ModelId:
         """The `provider:model` of a role; an unlisted role uses the default."""
         return self.roles.get(role, self.default_model)
 
-    def token_estimator(self, model_id: str) -> TokenEstimator:
+    def token_estimator(self, model_id: ModelId) -> TokenEstimator:
         """Estimates the tokens of a text for a model."""
         profile = self.profile(model_id)
         own = None if profile is None else profile.chars_per_token

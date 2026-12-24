@@ -18,6 +18,7 @@ from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none, to_naive_utc
 
@@ -31,7 +32,7 @@ if TYPE_CHECKING:
 
 # Reads the run defaults and the model overrides kept as JSON, checking each field.
 _RUN_DEFAULTS = TypeAdapter(RunDefaults)
-_MODEL_OVERRIDES = TypeAdapter(dict[AgentRole, str])
+_MODEL_OVERRIDES = TypeAdapter(dict[AgentRole, ModelId])
 
 
 def _project_of(row: ProjectRow) -> Project:
