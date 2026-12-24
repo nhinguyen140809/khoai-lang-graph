@@ -14,10 +14,10 @@ from httpx import ASGITransport, AsyncClient
 from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.domain.statuses import DirectiveSource, ReviewStatus
 from khoailanggraph.features.runs.models import DirectiveRow
 from khoailanggraph.platform.http.pages import encode_cursor
-from support.api_helpers import open_review
+from support.api_helpers import review_item
 from support.app import open_app
 from support.settings import make_settings
 
@@ -420,31 +420,6 @@ async def test_models_catalog_serves_allowlist(client: AsyncClient) -> None:
     assert {"planner", "analyst", "validator"} <= set(entry["allowed_roles"])
 
 
-async def test_patch_item_and_version_conflict(app: FastAPI, client: AsyncClient) -> None:
-    project_id, _thread_id = await seeded_run(client)
-    await open_review(app, project_id)
-    listing = await client.get(f"/projects/{project_id}/items")
-    first = listing.json()["items"][0]
-    item_id = first["id"]
-    version = first["version"]
-
-    updated = await client.patch(
-        f"/items/{item_id}",
-        headers={"If-Match": str(version)},
-        json={"review_status": "approved"},
-    )
-    assert updated.status_code == 200
-    assert updated.json()["version"] == version + 1
-
-    stale = await client.patch(
-        f"/items/{item_id}",
-        headers={"If-Match": str(version)},
-        json={"review_status": "draft"},
-    )
-    assert stale.status_code == 409
-    assert stale.json()["code"] == "version_conflict"
-
-
 async def test_artifact_items_outline(client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
 
@@ -540,40 +515,11 @@ async def test_items_can_be_listed_by_the_run_that_wrote_them(client: AsyncClien
     assert other.json()["items"] == []
 
 
-async def test_a_user_edit_is_a_revision_credited_to_the_user(
-    app: FastAPI, client: AsyncClient
-) -> None:
-    project_id, _thread_id = await seeded_run(client)
-    await open_review(app, project_id)
-    listing = await client.get(f"/projects/{project_id}/items")
-    first = listing.json()["items"][0]
-
-    await client.patch(
-        f"/items/{first['id']}",
-        headers={"If-Match": str(first["version"])},
-        json={"review_status": "approved"},
-    )
-
-    revisions = (await client.get(f"/items/{first['id']}/revisions")).json()["items"]
-    assert revisions[0]["version"] == first["version"] + 1
-    assert revisions[0]["change_reason"] == "user_edit"
-    assert revisions[0]["changed_by"]["actor"] == "user"
-    assert revisions[0]["changed_by"]["user_id"] is not None
-    edited = await client.get(f"/items/{first['id']}")
-    assert edited.json()["updated_by"]["actor"] == "user"
-    assert edited.json()["created_by"]["actor"] == "agent"
-
-
 async def test_an_item_can_be_read_at_an_earlier_version(app: FastAPI, client: AsyncClient) -> None:
     project_id, _thread_id = await seeded_run(client)
-    await open_review(app, project_id)
     listing = await client.get(f"/projects/{project_id}/items", params={"kind": "spec_requirement"})
     first = listing.json()["items"][0]
-    await client.patch(
-        f"/items/{first['id']}",
-        headers={"If-Match": str(first["version"])},
-        json={"review_status": "rejected"},
-    )
+    await review_item(app, first["id"], ReviewStatus.REJECTED)
 
     before = await client.get(f"/items/{first['id']}", params={"version": first["version"]})
     after = await client.get(f"/items/{first['id']}", params={"version": first["version"] + 1})
@@ -583,7 +529,7 @@ async def test_an_item_can_be_read_at_an_earlier_version(app: FastAPI, client: A
     assert before.json()["version"] == first["version"]
     assert before.json()["updated_by"]["actor"] == "agent"
     assert after.json()["review_status"] == "rejected"
-    assert after.json()["updated_by"]["actor"] == "user"
+    assert after.json()["updated_by"]["agent_role"] == "validator"
     assert missing.status_code == 404
     assert set(before.json()) == ITEM_FIELDS
 
@@ -615,16 +561,11 @@ async def test_the_items_of_an_artifact_can_be_read_as_they_were(
     app: FastAPI, client: AsyncClient
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
-    await open_review(app, project_id)
     artifacts = await client.get(f"/projects/{project_id}/artifacts")
     spec = next(a for a in artifacts.json()["items"] if a["kind"] == "requirement_specification")
     now = (await client.get(f"/artifacts/{spec['id']}/items")).json()["items"]
     target = now[0]
-    await client.patch(
-        f"/items/{target['id']}",
-        headers={"If-Match": str(target["version"])},
-        json={"review_status": "rejected"},
-    )
+    await review_item(app, target["id"], ReviewStatus.REJECTED)
     edited = (await client.get(f"/artifacts/{spec['id']}")).json()
 
     then = await client.get(f"/artifacts/{spec['id']}/items", params={"version": spec["version"]})
@@ -633,7 +574,7 @@ async def test_the_items_of_an_artifact_can_be_read_as_they_were(
         f"/artifacts/{spec['id']}/items", params={"version": edited["version"]}
     )
 
-    assert edited["version"] == spec["version"] + 1, "an edit of an item is a new artifact version"
+    assert edited["version"] == spec["version"] + 1, "an item version is an artifact version"
     assert [entry["id"] for entry in then.json()["items"]] == [entry["id"] for entry in now]
     assert then.json()["items"][0]["review_status"] == target["review_status"]
     assert latest.json()["items"][0]["review_status"] == "rejected"
@@ -710,7 +651,6 @@ async def test_a_link_to_an_item_that_changed_afterwards_needs_a_check(
     app: FastAPI, client: AsyncClient
 ) -> None:
     project_id, _thread_id = await seeded_run(client)
-    await open_review(app, project_id)
     links = (
         await client.get(
             f"/projects/{project_id}/trace-links", params={"link_type": "derived_from"}
@@ -724,11 +664,7 @@ async def test_a_link_to_an_item_that_changed_afterwards_needs_a_check(
     }
     link = next(link for link in links if link["target_item_id"] in specs)
     target = specs[link["target_item_id"]]
-    await client.patch(
-        f"/items/{target['id']}",
-        headers={"If-Match": str(target["version"])},
-        json={"review_status": "rejected"},
-    )
+    await review_item(app, target["id"], ReviewStatus.REJECTED)
 
     coverage = (await client.get(f"/projects/{project_id}/traceability/coverage")).json()
 

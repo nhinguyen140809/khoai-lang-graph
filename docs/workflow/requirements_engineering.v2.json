@@ -220,7 +220,6 @@
       "stage": "intent_routing",
       "prompt": "A few questions, so that I understand what you want changed. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "options": [],
       "questions": [],
       "agent_questions": true
@@ -248,7 +247,6 @@
       "stage": "planning_review",
       "prompt": "A few questions, so that the plan, the research and the interviews fit your situation. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "options": [],
       "questions": [],
       "agent_questions": true
@@ -283,7 +281,6 @@
       "stage": "persona_review",
       "prompt": "A few questions about the interviewees, so that the interviews focus on what matters to you. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "asks_before": "checkpoint_personas",
       "options": [],
       "questions": [],
@@ -300,7 +297,6 @@
       "review_artifact_kinds": [
         "persona_catalog"
       ],
-      "allow_edits": true,
       "options": [
         { "key": "approve", "label": "Approve the interviewees", "requires_feedback": false, "approves": true, "is_default": true },
         { "key": "other", "label": "Something else", "requires_feedback": true, "approves": false, "is_default": false }
@@ -344,7 +340,6 @@
       "stage": "analysis_review",
       "prompt": "A few questions about the analysis, so that the specification settles what only you can decide. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "asks_before": "checkpoint_analysis",
       "options": [],
       "questions": [],
@@ -361,7 +356,6 @@
       "review_artifact_kinds": [
         "requirements_analysis"
       ],
-      "allow_edits": true,
       "options": [
         { "key": "accept", "label": "Approve analysis", "requires_feedback": false, "approves": true, "is_default": true },
         { "key": "reject_reanalyse", "label": "Redo the analysis", "requires_feedback": true, "approves": false, "is_default": false },
@@ -387,7 +381,6 @@
       "stage": "specification_review",
       "prompt": "A few questions, so that the specification settles what only you can decide before I write it. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "asks_before": "checkpoint_spec",
       "options": [],
       "questions": [],
@@ -404,7 +397,6 @@
       "review_artifact_kinds": [
         "requirement_specification"
       ],
-      "allow_edits": true,
       "options": [
         { "key": "ok", "label": "Approve the specification", "requires_feedback": false, "approves": true, "is_default": true },
         { "key": "not_ok", "label": "Ask for changes", "requires_feedback": true, "approves": false, "is_default": false },

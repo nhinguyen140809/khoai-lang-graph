@@ -1,4 +1,5 @@
-"""Helpers of the API tests that run the scripted workflow and edit its documents."""
+"""Helpers of the API tests that run the scripted workflow and change its documents as its steps
+do."""
 
 from __future__ import annotations
 
@@ -9,13 +10,20 @@ from uuid import UUID
 from sqlalchemy import select
 
 from khoailanggraph.composition.container import container_of
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+    bump_artifact,
+    item_revision_row,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.platform import origin as origins
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
     from httpx import AsyncClient
+    from sqlalchemy.orm import Session
 
 REGISTER = {"email": "edit@example.com", "password": "secret12", "display_name": "Editor"}
 TASK = "I want to build an online platform for university students to find mentors."
@@ -36,7 +44,6 @@ async def open_review(
     app: FastAPI,
     project_id: str,
     *,
-    allow_edits: bool = True,
     artifact_ids: list[str] | None = None,
     status: str = "interrupted",
 ) -> None:
@@ -61,7 +68,6 @@ async def open_review(
                 run_id=run.id,
                 node="checkpoint_analysis",
                 prompt="Review the documents.",
-                allow_edits=allow_edits,
                 artifacts_json=json.dumps(
                     [
                         {"artifact_id": artifact, "kind": "x", "title": "t", "version": 1}
@@ -70,4 +76,37 @@ async def open_review(
                 ).encode(),
             )
         )
+        await session.commit()
+
+
+async def set_run_status(app: FastAPI, project_id: str, status: RunStatus) -> None:
+    """Put the run of the project in `status`."""
+    async with container_of(app).session_factory()() as session:
+        run = (
+            await session.scalars(select(RunRow).where(RunRow.project_id == UUID(project_id)))
+        ).one()
+        run.status = status
+        await session.commit()
+
+
+async def review_item(app: FastAPI, item_id: str, review_status: ReviewStatus) -> None:
+    """Give an item a new version with another review status, as a step of the agents writes it:
+    the item, its revision and a new version of its artifact."""
+
+    def write(session: Session) -> None:
+        item = session.get(ArtifactItemRow, UUID(item_id))
+        assert item is not None
+        artifact = session.get(ArtifactRow, item.artifact_id)
+        assert artifact is not None
+        by = origins.Origin.of_agent("validator")
+        item.review_status = review_status
+        item.version += 1
+        origins.write(item, "updated", by)
+        session.flush()
+        session.add(item_revision_row(item, ChangeReason.REVIEWED, by))
+        session.flush()
+        bump_artifact(session, artifact, ChangeReason.REVIEWED, by)
+
+    async with container_of(app).session_factory()() as session:
+        await session.run_sync(write)
         await session.commit()

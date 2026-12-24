@@ -23,7 +23,6 @@ from khoailanggraph.domain.changes import (
 )
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.keys import SchemaItemKeys
-from khoailanggraph.domain.rules import value_references
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
     SqlEntryLookup,
@@ -42,7 +41,6 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
-from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -77,26 +75,6 @@ class ChangeJournal(Protocol):
         """An item was added."""
 
 
-class EditJournal(ChangeJournal):
-    """The changes that a user makes in a document: credited to the user, told to nobody."""
-
-    def __init__(self, by: Origin) -> None:
-        self._by = by
-
-    def origin(self, *, by_user: bool = False) -> Origin:  # noqa: ARG002 - always the user
-        """The user."""
-        return self._by
-
-    def tell(self, event: ChangeEvent, data: dict[str, object]) -> None:
-        """The user sees the change in the answer of the request."""
-
-    def wrote_artifact(self, artifact_id: str) -> None:
-        """No report refers to it."""
-
-    def wrote_item(self, item_id: str) -> None:
-        """No report refers to it."""
-
-
 class ArtifactUnitOfWork:
     """The changes of the artifacts over one synchronous session: the entries that a change set
     reads, the rules of the workflow that it checks, and the save of its changes with their trace
@@ -125,12 +103,6 @@ class ArtifactUnitOfWork:
             SchemaItemKeys(SqlKeyNumbers(self.session)),
             lambda: str(new_id()),
         )
-
-    def offered_values(self, item: ArtifactItemRow) -> dict[str, list[str]]:
-        """The values that the project offers to the fields of an item, by where they come
-        from."""
-        references = value_references(ItemKind(item.kind))
-        return self.change_set().entries.offered_values(str(item.project_id), references)
 
     def save(self, changes: ChangeSet, journal: ChangeJournal) -> None:
         """Write the changes in their order, and empty the change set; the trace links go through
@@ -354,5 +326,4 @@ __all__ = [
     "ArtifactUnitOfWork",
     "ChangeEvent",
     "ChangeJournal",
-    "EditJournal",
 ]

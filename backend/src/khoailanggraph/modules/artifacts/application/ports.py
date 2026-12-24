@@ -32,12 +32,11 @@ class WorkflowDocuments(Protocol):
         ...
 
 
-class OpenReviews(Protocol):
-    """The reviews of the runs of a project that wait for the user."""
+class ProjectRuns(Protocol):
+    """The runs of a project, as a restore of its documents asks of them."""
 
-    async def allow_edits_of(self, project_id: UUID, artifact_id: UUID) -> bool:
-        """Whether a review that waits for the user in the project allows edits and lists the
-        artifact."""
+    async def has_queued_or_running_run(self, project_id: UUID) -> bool:
+        """Whether a run of the project is queued or running: a step of it runs or is about to."""
         ...
 
 

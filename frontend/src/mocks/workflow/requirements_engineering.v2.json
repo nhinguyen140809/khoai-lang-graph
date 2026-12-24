@@ -230,7 +230,6 @@
       "stage": "intent_routing",
       "prompt": "A few questions, so that I understand what you want changed. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "options": [],
       "questions": [],
       "agent_questions": true
@@ -258,7 +257,6 @@
       "stage": "planning_review",
       "prompt": "A few questions, so that the plan, the research and the interviews fit your situation. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "options": [],
       "questions": [],
       "agent_questions": true
@@ -293,7 +291,6 @@
       "stage": "persona_review",
       "prompt": "A few questions about the interviewees, so that the interviews focus on what matters to you. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "asks_before": "checkpoint_personas",
       "options": [],
       "questions": [],
@@ -308,7 +305,6 @@
       "stage": "persona_review",
       "prompt": "Review the personas. Edit them if needed, then approve them.",
       "review_artifact_kinds": ["persona_catalog"],
-      "allow_edits": true,
       "options": [
         {
           "key": "approve",
@@ -364,7 +360,6 @@
       "stage": "analysis_review",
       "prompt": "A few questions about the analysis, so that the specification settles what only you can decide. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "asks_before": "checkpoint_analysis",
       "options": [],
       "questions": [],
@@ -379,7 +374,6 @@
       "stage": "analysis_review",
       "prompt": "Review the requirements analysis. Accept it, or reject it with feedback.",
       "review_artifact_kinds": ["requirements_analysis"],
-      "allow_edits": true,
       "options": [
         {
           "key": "accept",
@@ -429,7 +423,6 @@
       "stage": "specification_review",
       "prompt": "A few questions, so that the specification settles what only you can decide before I write it. Answer what you can; any of them may be left blank.",
       "review_artifact_kinds": [],
-      "allow_edits": false,
       "asks_before": "checkpoint_spec",
       "options": [],
       "questions": [],
@@ -444,7 +437,6 @@
       "stage": "specification_review",
       "prompt": "Review the requirement specification. Mark it OK, or not OK with feedback.",
       "review_artifact_kinds": ["requirement_specification"],
-      "allow_edits": true,
       "options": [
         {
           "key": "ok",

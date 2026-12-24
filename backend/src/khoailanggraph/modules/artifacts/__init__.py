@@ -1,9 +1,9 @@
 """The artifacts of a project and their items: the documents that the runs write and the user
-reviews and edits."""
+reviews."""
 
 from khoailanggraph.modules.artifacts.application.item_directory import ItemAccess, ItemDirectory
 from khoailanggraph.modules.artifacts.application.ports import (
-    OpenReviews,
+    ProjectRuns,
     TraceLinkStore,
     WorkflowDocuments,
 )
@@ -23,7 +23,7 @@ __all__ = [
     "ItemDirectory",
     "KindLayout",
     "LabeledField",
-    "OpenReviews",
+    "ProjectRuns",
     "SqlEntryLookup",
     "SqlItemCounts",
     "TraceLinkStore",

@@ -45,7 +45,6 @@
       "stage": "persona_review",
       "prompt": "Review the personas. Edit them if needed, then approve them.",
       "review_artifact_kinds": ["persona_catalog"],
-      "allow_edits": true,
       "options": [
         { "key": "approve", "label": "Approve the interviewees", "requires_feedback": false, "approves": true, "is_default": true }
       ],
@@ -64,7 +63,6 @@
       "stage": "analysis_review",
       "prompt": "Review the requirements analysis. Accept it, or reject it with feedback.",
       "review_artifact_kinds": ["requirements_analysis"],
-      "allow_edits": true,
       "options": [
         { "key": "accept", "label": "Approve analysis", "requires_feedback": false, "approves": true, "is_default": true },
         { "key": "reject_reanalyse", "label": "Redo the analysis", "requires_feedback": true, "approves": false, "is_default": false },
@@ -82,7 +80,6 @@
       "stage": "specification_review",
       "prompt": "Review the requirement specification. Mark it OK, or not OK with feedback.",
       "review_artifact_kinds": ["requirement_specification"],
-      "allow_edits": true,
       "options": [
         { "key": "ok", "label": "Approve the specification", "requires_feedback": false, "approves": true, "is_default": true },
         { "key": "not_ok", "label": "Ask for changes", "requires_feedback": true, "approves": false, "is_default": false }
