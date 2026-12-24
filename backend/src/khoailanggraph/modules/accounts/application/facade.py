@@ -14,6 +14,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.domain.repositories import (
         ModelSettingRepository,
+        SyncUserRepository,
         UserRepository,
         UserSettingsRepository,
     )
@@ -66,3 +67,16 @@ class AccountsFacade:
     async def _user(self, user_id: UUID) -> User | None:
         user = await self._users.by_id(user_id)
         return None if user is None or user.is_deleted() else user
+
+
+class SyncAccountsFacade:
+    """The public API of the accounts for a run that walks its steps without awaiting."""
+
+    def __init__(self, users: SyncUserRepository) -> None:
+        self._users = users
+
+    def monthly_budget_usd(self, user_id: UUID) -> float | None:
+        """The monthly budget that the user set; None when they set none. The budget of a user who
+        deleted the account still holds, so that a run they started keeps its limit."""
+        user = self._users.by_id(user_id)
+        return None if user is None else user.monthly_budget_usd

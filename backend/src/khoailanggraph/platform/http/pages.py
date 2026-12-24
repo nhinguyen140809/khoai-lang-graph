@@ -48,6 +48,10 @@ Cursor = Annotated[
     Query(ge=0, json_schema_extra={"type": "string"}),
 ]
 
+# The `?limit=` of a list: how many items a page holds at most. A route gives it a default,
+# `DEFAULT_LIMIT` unless the list is read whole, as an outline is.
+PageLimit = Annotated[int, Query(ge=1, le=MAX_LIMIT)]
+
 
 class Page[ItemT](BaseModel):
     """Every list endpoint answers `{ items, next_cursor }`; the cursor is opaque, and a list that

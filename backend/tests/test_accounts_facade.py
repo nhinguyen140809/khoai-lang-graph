@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from khoailanggraph.modules.accounts import AccountsFacade
+from khoailanggraph.modules.accounts import AccountsFacade, SyncAccountsFacade
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 PLANNER = AgentRole("planner")
 
 
-class _NoUsers:
+class FakeNoUsers:
     async def by_id(self, user_id: UUID) -> User | None:
         return None
 
@@ -37,7 +37,7 @@ class _ChosenModels:
         return [ModelSetting(agent_role=PLANNER, model_id="model-a")]
 
 
-class _DeletedUser:
+class FakeDeletedUser:
     async def by_id(self, user_id: UUID) -> User | None:
         now = datetime.now(UTC)
         return User(
@@ -58,7 +58,7 @@ class _DeletedUser:
 
 
 def _facade() -> AccountsFacade:
-    return AccountsFacade(_NoUsers(), _NoSettings(), _ChosenModels())  # type: ignore[arg-type]
+    return AccountsFacade(FakeNoUsers(), _NoSettings(), _ChosenModels())  # type: ignore[arg-type]
 
 
 async def test_a_user_without_settings_reads_the_defaults() -> None:
@@ -74,7 +74,7 @@ async def test_an_unknown_user_has_no_budget_and_does_not_exist() -> None:
 
 
 async def test_a_deleted_user_counts_as_no_user() -> None:
-    facade = AccountsFacade(_DeletedUser(), _NoSettings(), _ChosenModels())  # type: ignore[arg-type]
+    facade = AccountsFacade(FakeDeletedUser(), _NoSettings(), _ChosenModels())  # type: ignore[arg-type]
     user_id = uuid4()
     assert not await facade.has_user(user_id)
     assert await facade.monthly_budget_usd(user_id) is None
@@ -82,3 +82,43 @@ async def test_a_deleted_user_counts_as_no_user() -> None:
 
 async def test_the_chosen_models_are_keyed_by_agent_role() -> None:
     assert await _facade().chosen_models(uuid4()) == {PLANNER: "model-a"}
+
+
+class FakeSyncUsers:
+    def __init__(self, user: User | None) -> None:
+        self._user = user
+
+    def by_id(self, user_id: UUID) -> User | None:
+        return self._user
+
+
+def _user_with_budget(budget: float, *, deleted: bool) -> User:
+    now = datetime.now(UTC)
+    return User(
+        id=uuid4(),
+        email="linh@example.com",
+        password_hash=None,
+        display_name="Linh",
+        avatar_url=None,
+        role=UserRole.USER,
+        status=UserStatus.ACTIVE,
+        email_verified_at=None,
+        last_login_at=None,
+        monthly_budget_usd=budget,
+        created_at=now,
+        updated_at=now,
+        deleted_at=now if deleted else None,
+    )
+
+
+def test_the_sync_facade_reads_the_budget_of_a_live_or_deleted_user() -> None:
+    budgets = [
+        SyncAccountsFacade(FakeSyncUsers(user)).monthly_budget_usd(uuid4())
+        for user in (
+            _user_with_budget(5.0, deleted=False),
+            _user_with_budget(5.0, deleted=True),
+            None,
+        )
+    ]
+
+    assert budgets == [5.0, 5.0, None]

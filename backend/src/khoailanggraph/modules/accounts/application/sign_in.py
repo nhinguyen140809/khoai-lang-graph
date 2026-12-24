@@ -38,7 +38,7 @@ class SignIn:
         user = await method.identify_user(credentials)
         if not user.may_sign_in():
             raise AppError(ErrorCode.UNAUTHENTICATED, messages.SIGN_IN_FAILED)
-        user.last_login_at = self._clock()
+        user.record_sign_in(self._clock())
         await self._users.save(user)
         return await self._sessions.open_session(user.id, client)
 

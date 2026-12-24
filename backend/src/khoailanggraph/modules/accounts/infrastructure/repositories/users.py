@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
 
 def _user_of(row: UserRow) -> User:
@@ -79,3 +80,15 @@ class SqlUserRepository:
         row = await self._db.get_one(UserRow, user.id)
         _write_user(row, user)
         await self._db.flush()
+
+
+class SyncSqlUserRepository:
+    """The users in the `users` table, for a caller that does not await."""
+
+    def __init__(self, db: Session) -> None:
+        self._db = db
+
+    def by_id(self, user_id: UUID) -> User | None:
+        """The user with this id, deleted or not; None when there is none."""
+        row = self._db.get(UserRow, user_id)
+        return None if row is None else _user_of(row)

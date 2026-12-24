@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated
-
-from fastapi import APIRouter, Query
+from fastapi import APIRouter
 
 from khoailanggraph.features.model_catalog.catalog import catalog_entries
 from khoailanggraph.features.model_catalog.dependencies import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.features.model_catalog.schemas import ModelCatalogEntry  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.paging import page_of
 
 router = APIRouter(tags=["models"])
@@ -19,7 +17,7 @@ router = APIRouter(tags=["models"])
 async def list_models(
     registry: ServedModels,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[ModelCatalogEntry]:
     """The models a user may pick, ordered by `model_id`."""
     window, next_cursor = page_of(catalog_entries(registry), cursor=cursor, limit=limit)

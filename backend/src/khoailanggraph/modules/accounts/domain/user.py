@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.accounts.domain import messages
 from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
@@ -49,6 +50,38 @@ class User(SoftDeletable):
     def may_sign_in(self) -> bool:
         """Whether the account is active and not deleted."""
         return not self.is_deleted() and self.status == UserStatus.ACTIVE
+
+    def change_display_name(self, display_name: str, now: datetime) -> bool:
+        """Show the user under the name, the text without the whitespace around it; True when it
+        differs from the name they had, and only then the time of the last change moves."""
+        self.check_not_deleted(messages.USER_NOT_FOUND)
+        trimmed = display_name.strip()
+        if trimmed == self.display_name:
+            return False
+        self.display_name = trimmed
+        self.updated_at = now
+        return True
+
+    def change_avatar(self, avatar_url: str | None, now: datetime) -> bool:
+        """Show the picture at the address, or none when it is None; True when it differs from
+        the avatar they had, and only then the time of the last change moves."""
+        self.check_not_deleted(messages.USER_NOT_FOUND)
+        if avatar_url == self.avatar_url:
+            return False
+        self.avatar_url = avatar_url
+        self.updated_at = now
+        return True
+
+    def change_password_hash(self, password_hash: str, now: datetime) -> None:
+        """Keep the hash of a new password in place of the one they had."""
+        self.check_not_deleted(messages.USER_NOT_FOUND)
+        self.password_hash = password_hash
+        self.updated_at = now
+
+    def record_sign_in(self, now: datetime) -> None:
+        """Keep the time of the last sign-in; the account itself does not change."""
+        self.check_not_deleted(messages.USER_NOT_FOUND)
+        self.last_login_at = now
 
 
 def normalized_email(email: str) -> str:

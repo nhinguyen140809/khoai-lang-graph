@@ -371,10 +371,6 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.main",
 ]
-ignore_imports = [
-    # Not moved yet: they read the users, the settings and the model settings of the accounts.
-    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.accounts.infrastructure.tables",
-]
 
 [[tool.importlinter.contracts]]
 name = "Only the projects module and the composition roots import the inside of the projects"

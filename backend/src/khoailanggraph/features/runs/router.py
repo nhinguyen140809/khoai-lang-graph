@@ -47,7 +47,7 @@ from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.pages import MAX_LIMIT, Cursor, Page
+from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.platform.paging import fetch_page
@@ -75,7 +75,7 @@ async def list_runs(
     thread_id: UUID,
     db: deps.DbSession,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
     workflow: Annotated[str | None, Query()] = None,
 ) -> Page[schemas.Run]:
     """The runs of one thread, newest first: every run, or only those of the workflow that
@@ -103,7 +103,7 @@ async def get_run_steps(
     run_id: UUID,
     db: deps.DbSession,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.RunStep]:
     """Run steps in order, with usage and produced ItemRefs."""
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
@@ -188,7 +188,7 @@ async def list_directives(
     run_id: UUID,
     db: deps.DbSession,
     cursor: Cursor = 0,
-    limit: Annotated[int, Query(ge=1, le=MAX_LIMIT)] = 50,
+    limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Directive]:
     """The directives of a run with their items, ordered by iteration: why the run looped."""
     statement = (

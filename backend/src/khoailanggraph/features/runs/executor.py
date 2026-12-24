@@ -59,7 +59,7 @@ from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
-from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.accounts import sync_accounts_facade
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     SyncProjectsFacade,
@@ -242,9 +242,8 @@ class RunWalker:
             return self._finish()
 
     def _load_budget(self) -> None:
-        user = self.session.get(UserRow, self.run.started_by)
+        budget = sync_accounts_facade(self.session).monthly_budget_usd(self.run.started_by)
         runs = self.dependencies.runs
-        budget = user.monthly_budget_usd if user is not None else None
         self.month_budget = runs.default_monthly_budget_usd if budget is None else budget
         self.month_before = run_usage_totals.spent_beside(self.session, self.run)
 

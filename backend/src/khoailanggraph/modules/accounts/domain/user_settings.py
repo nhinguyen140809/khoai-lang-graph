@@ -11,6 +11,7 @@ from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from datetime import datetime
     from uuid import UUID
 
@@ -50,6 +51,16 @@ class UserSettings:
     notify_on_run_finished: bool
     created_at: datetime
     updated_at: datetime
+
+    def change[Setting: str](self, values: Mapping[Setting, object], now: datetime) -> bool:
+        """Give each setting that `values` names, by its attribute name, the new value; True when
+        one differs from the value it had, and only then the time of the last change moves."""
+        changed = {name: value for name, value in values.items() if getattr(self, name) != value}
+        for name, value in changed.items():
+            setattr(self, name, value)
+        if changed:
+            self.updated_at = now
+        return bool(changed)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
