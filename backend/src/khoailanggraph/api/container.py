@@ -11,13 +11,19 @@ from typing import TYPE_CHECKING
 
 from dependency_injector import providers
 
+from khoailanggraph.agents.requirements_engineering import latest_link_types
 from khoailanggraph.api.workflow_rules import LatestAgentRoles, LatestRunDefaultsRules
-from khoailanggraph.features import artifacts, runs
+from khoailanggraph.features import runs
+from khoailanggraph.modules import artifacts, trace_links
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AccountPorts,
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
+from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
+    ARTIFACT_PORTS,
+    ArtifactPorts,
+)
 from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
     MODEL_CATALOG_PORTS,
     MODEL_REGISTRY,
@@ -29,6 +35,10 @@ from khoailanggraph.modules.projects.infrastructure.dependencies import (
     ProjectPorts,
 )
 from khoailanggraph.modules.threads.infrastructure.dependencies import THREAD_PORTS, ThreadPorts
+from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
+    TRACE_LINK_PORTS,
+    TraceLinkPorts,
+)
 from khoailanggraph.platform.app_state import (
     SESSION_FACTORY,
     SETTINGS,
@@ -121,6 +131,18 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         state,
         lambda: ThreadPorts(
             run_overview=runs.thread_run_overview, unfinished_runs=runs.unfinished_thread_runs
+        ),
+    )
+    TRACE_LINK_PORTS.provide(
+        state,
+        lambda: TraceLinkPorts(link_types=latest_link_types),
+    )
+    ARTIFACT_PORTS.provide(
+        state,
+        lambda: ArtifactPorts(
+            open_reviews=runs.open_reviews,
+            trace_link_store=trace_links.trace_link_store,
+            workflow_documents=runs.latest_workflow_documents(),
         ),
     )
     MODEL_CATALOG_PORTS.provide(

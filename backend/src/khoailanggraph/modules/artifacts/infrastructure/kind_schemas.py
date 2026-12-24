@@ -7,15 +7,20 @@ import json
 from typing import TYPE_CHECKING, Any, cast
 
 from khoailanggraph.domain.registry import schema_dict, schema_dict_at
-from khoailanggraph.features.artifacts import messages
+from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering import WorkflowDefinition
+    from collections.abc import Mapping, Sequence
+
+    from khoailanggraph.modules.artifacts.application.ports import WorkflowDocuments
+
+# The value lists of a definition: the value entries of each list, by the name of the list.
+type ValueLists = Mapping[str, Sequence[Mapping[str, object]]]
 
 
 def _with_value_lists(
-    kind: str, value_lists: dict[str, Any], version: int | None = None
+    kind: str, value_lists: ValueLists, version: int | None = None
 ) -> dict[str, Any]:
     """The content schema of a kind (at `version`, else the current one), with the allowed values
     of every field that names a value list filled in from the definition."""
@@ -40,17 +45,17 @@ def _with_value_lists(
     return cast("dict[str, Any]", output)
 
 
-def artifact_kinds_response(definition: WorkflowDefinition) -> dict[str, Any]:
+def artifact_kinds_response(workflow_documents: WorkflowDocuments) -> dict[str, Any]:
     """The artifact-kinds of the definition, the shape mocks serve (§5)."""
-    value_lists = definition.documents.value_lists()
+    rules = workflow_documents.rules()
+    value_lists = rules.value_lists
     item_versions = {
-        str(kind): int(entry.get("schema_version", 1))
-        for kind, entry in definition.documents.item_kinds().items()
+        str(kind): _schema_version(entry) for kind, entry in workflow_documents.item_kinds().items()
     }
     artifact_kinds: list[dict[str, Any]] = []
-    for artifact in definition.documents.artifact_kinds().values():
+    for artifact in rules.artifact_kinds.values():
         item_kinds = []
-        for item_kind in artifact.get("item_kinds", []):
+        for item_kind in _listed(artifact.get("item_kinds")):
             item_kinds.append(  # noqa: PERF401 - older than the rule
                 {
                     "kind": str(item_kind),
@@ -61,20 +66,34 @@ def artifact_kinds_response(definition: WorkflowDefinition) -> dict[str, Any]:
         artifact_kinds.append(
             {
                 "kind": str(artifact.get("kind")),
-                "schema_version": int(artifact.get("schema_version", 1)),
+                "schema_version": _schema_version(artifact),
                 "schema": _with_value_lists(str(artifact.get("kind")), value_lists),
                 "item_kinds": item_kinds,
             }
         )
     return {
-        "workflow_version": definition.version,
+        "workflow_version": workflow_documents.version,
         "artifact_kinds": artifact_kinds,
     }
 
 
-def content_schema_at(definition: WorkflowDefinition, kind: str, version: int) -> dict[str, Any]:
+def content_schema_at(
+    workflow_documents: WorkflowDocuments, kind: str, version: int
+) -> dict[str, Any]:
     """The content schema of an artifact kind or an item kind at one version, as the client
     shows what was stored with it; 404 when the kind or the version does not exist."""
     if schema_dict_at(kind, version) is None:
         raise not_found(messages.SCHEMA_NOT_FOUND)
-    return _with_value_lists(kind, definition.documents.value_lists(), version)
+    return _with_value_lists(kind, workflow_documents.rules().value_lists, version)
+
+
+def _schema_version(kind_entry: Mapping[str, object]) -> int:
+    """The version of the content schema that a kind of the definition names; 1 when it names
+    none."""
+    version = kind_entry.get("schema_version", 1)
+    return version if isinstance(version, int) else int(str(version))
+
+
+def _listed(value: object) -> list[object]:
+    """A list of the definition; empty when it is missing."""
+    return list(value) if isinstance(value, list) else []

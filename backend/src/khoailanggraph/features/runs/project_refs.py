@@ -8,7 +8,7 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import StagedEntryReader, next_persona
 from khoailanggraph.domain.entries import ArtifactKind
-from khoailanggraph.features.artifacts.models import ArtifactRow
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 
 if TYPE_CHECKING:
     from uuid import UUID

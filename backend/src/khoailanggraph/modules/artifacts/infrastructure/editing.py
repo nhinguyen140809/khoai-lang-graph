@@ -2,7 +2,8 @@
 
 The user changes an artifact, its items and the trace links of its items only while the run of the
 project waits for a review that takes changes: the run is `interrupted`, and its pending interrupt
-allows edits and lists the artifact. `ensure_editable` answers `409 invalid_state` otherwise.
+allows edits and lists the artifact. `check_edits_open` of the application answers `409
+invalid_state` otherwise.
 
 The functions that write take a synchronous session and are called with `session.run_sync`, so
 that a change of the user goes through the same helpers as the writes of the agents: a new
@@ -16,24 +17,22 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.domain.statuses import ChangeReason, InterruptStatus, ReviewStatus
-from khoailanggraph.features.artifacts import messages
-from khoailanggraph.features.artifacts.change_store import EditJournal, change_set_of, save_changes
-from khoailanggraph.features.artifacts.models import (
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure.change_store import EditJournal
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+    bump_artifact,
+    item_revision_row,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ArtifactRevisionRow,
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.features.artifacts.service import (
-    bump_artifact,
-    item_revision_row,
-)
-from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
@@ -42,12 +41,11 @@ from khoailanggraph.shared.types.errors import (
     not_found,
     version_conflict,
 )
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.artifacts.infrastructure.change_store import ArtifactUnitOfWork
     from khoailanggraph.platform.origin import Origin
 
 REVIEW_STATUSES = frozenset(ReviewStatus)
@@ -55,30 +53,6 @@ REVIEW_STATUSES = frozenset(ReviewStatus)
 
 def _refuse(rule: RuleName, message: str, path: str = "") -> IntegrityError:
     return IntegrityError([Violation(rule, message, path)])
-
-
-# - the rule that lets a user change a document -
-
-
-async def ensure_editable(session: AsyncSession, artifact: ArtifactRow) -> None:
-    """The artifact takes changes only while a review that allows edits waits for the user."""
-    waiting = (
-        await session.scalars(
-            select(InterruptRow)
-            .join(RunRow, RunRow.id == InterruptRow.run_id)
-            .where(
-                RunRow.project_id == artifact.project_id,
-                RunRow.status == RunStatus.INTERRUPTED,
-                InterruptRow.status == InterruptStatus.PENDING,
-                InterruptRow.allow_edits.is_(True),
-            )
-        )
-    ).all()
-    for interrupt in waiting:
-        listed = read_list(interrupt.artifacts_json)
-        if str(artifact.id) in {str(entry.get("artifact_id")) for entry in listed}:
-            return
-    raise invalid_state(messages.EDITS_NOT_OPEN)
 
 
 # - reading the rows a change starts from -
@@ -139,7 +113,7 @@ def _check_version(current: int, if_match: str | None, what: str) -> None:
 
 
 def patch_artifact(
-    session: Session,
+    unit_of_work: ArtifactUnitOfWork,
     artifact_id: UUID,
     *,
     fields: dict[str, Any],
@@ -147,6 +121,7 @@ def patch_artifact(
     by: Origin,
 ) -> ArtifactRow:
     """Change the title, summary, content or review status of an artifact."""
+    session = unit_of_work.session
     row = _live_artifact(session, artifact_id)
     _check_version(row.version, if_match, "artifact")
     problems: list[Violation] = []
@@ -159,7 +134,7 @@ def patch_artifact(
     merged = {**read_object(row.content_json), **(fields.get("content") or {})}
     if "content" in fields:  # noqa: PLR2004 - older than the rule
         problems += domain_rules.validate_content(
-            str(row.kind), merged, value_lists=latest_definition().documents.value_lists()
+            str(row.kind), merged, value_lists=unit_of_work.workflow_documents.rules().value_lists
         )
     if problems:
         raise IntegrityError(problems)
@@ -224,7 +199,7 @@ def restore_artifact(session: Session, artifact_id: UUID, version: int, by: Orig
 
 
 def create_item(  # noqa: PLR0913 - older than the rule
-    session: Session,
+    unit_of_work: ArtifactUnitOfWork,
     artifact_id: UUID,
     *,
     kind: str,
@@ -234,12 +209,12 @@ def create_item(  # noqa: PLR0913 - older than the rule
 ) -> ArtifactItemRow:
     """Create an item or a section by hand: the server gives it its key and puts it last under
     its parent."""
-    _live_artifact(session, artifact_id)
-    changes = change_set_of(session)
+    _live_artifact(unit_of_work.session, artifact_id)
+    changes = unit_of_work.change_set()
     parent_id = None if parent_item_id is None else str(parent_item_id)
     added = changes.add_item(str(artifact_id), ItemKind(kind), content, parent_id)
-    save_changes(session, changes, EditJournal(by))
-    return _item(session, UUID(added.id))
+    unit_of_work.save(changes, EditJournal(by))
+    return _item(unit_of_work.session, UUID(added.id))
 
 
 def reorder_items(
@@ -268,7 +243,7 @@ def reorder_items(
 
 
 def move_item(
-    session: Session,
+    unit_of_work: ArtifactUnitOfWork,
     item_id: UUID,
     *,
     parent_item_id: UUID | None,
@@ -276,12 +251,12 @@ def move_item(
     by: Origin,
 ) -> ArtifactItemRow:
     """Move an item, with everything inside it, under another parent of the same artifact."""
-    _live_artifact(session, _item(session, item_id).artifact_id)
-    changes = change_set_of(session)
+    _live_artifact(unit_of_work.session, _item(unit_of_work.session, item_id).artifact_id)
+    changes = unit_of_work.change_set()
     parent_id = None if parent_item_id is None else str(parent_item_id)
     changes.move_item(str(item_id), parent_id, position, reason=ChangeReason.USER_EDIT)
-    save_changes(session, changes, EditJournal(by))
-    return _item(session, item_id)
+    unit_of_work.save(changes, EditJournal(by))
+    return _item(unit_of_work.session, item_id)
 
 
 def delete_item(session: Session, item_id: UUID, by: Origin) -> None:

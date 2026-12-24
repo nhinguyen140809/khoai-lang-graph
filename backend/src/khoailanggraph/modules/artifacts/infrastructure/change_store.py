@@ -8,9 +8,8 @@ from __future__ import annotations
 from functools import singledispatchmethod
 from typing import TYPE_CHECKING, Literal, Protocol
 
-from sqlalchemy import select, update
+from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import (
     ArtifactApproved,
@@ -27,12 +26,18 @@ from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.keys import SchemaItemKeys
 from khoailanggraph.domain.rules import value_references
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.features.artifacts.entry_store import SqlEntryLookup, SqlKeyNumbers
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
-from khoailanggraph.features.artifacts.service import (
+from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
+    SqlEntryLookup,
+    SqlKeyNumbers,
+)
+from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,
     write_artifact_revision,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import (
+    ArtifactItemRow,
+    ArtifactRow,
 )
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
@@ -45,6 +50,10 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.domain.changes import Change
+    from khoailanggraph.modules.artifacts.application.ports import (
+        TraceLinkStore,
+        WorkflowDocuments,
+    )
     from khoailanggraph.platform.origin import Origin
 
 # The reasons that the revisions of these changes carry.
@@ -88,34 +97,59 @@ class EditJournal(ChangeJournal):
         """No report refers to it."""
 
 
-def change_set_of(session: Session) -> ChangeSet:
-    """An empty change set over the entries that the session reads."""
-    keys = SchemaItemKeys(SqlKeyNumbers(session))
-    return ChangeSet(
-        SqlEntryLookup(session), latest_definition().documents.rules(), keys, lambda: str(new_id())
-    )
+class ArtifactUnitOfWork:
+    """The changes of the artifacts over one synchronous session: the entries that a change set
+    reads, the rules of the workflow that it checks, and the save of its changes with their trace
+    links, all in the transaction of the session, which the owner of the session commits."""
 
+    def __init__(
+        self,
+        session: Session,
+        link_store: TraceLinkStore,
+        workflow_documents: WorkflowDocuments,
+    ) -> None:
+        self.session = session
+        self.workflow_documents = workflow_documents
+        self._link_store = link_store
 
-def offered_values(session: Session, item: ArtifactItemRow) -> dict[str, list[str]]:
-    """The values that the project offers to the fields of an item, by where they come from."""
-    references = value_references(ItemKind(item.kind))
-    return change_set_of(session).entries.offered_values(str(item.project_id), references)
+    @property
+    def entries(self) -> SqlEntryLookup:
+        """The saved entries and trace links of the projects, as the session reads them."""
+        return SqlEntryLookup(self.session, self._link_store)
 
+    def change_set(self) -> ChangeSet:
+        """An empty change set over the saved entries, under the rules of the workflow."""
+        return ChangeSet(
+            self.entries,
+            self.workflow_documents.rules(),
+            SchemaItemKeys(SqlKeyNumbers(self.session)),
+            lambda: str(new_id()),
+        )
 
-def save_changes(session: Session, changes: ChangeSet, journal: ChangeJournal) -> None:
-    """Write the changes in their order, and empty the change set."""
-    saver = _Saver(session, journal)
-    saver.check_versions(changes.changes)
-    for change in changes.changes:
-        saver.save(change)
-    changes.clear()
+    def offered_values(self, item: ArtifactItemRow) -> dict[str, list[str]]:
+        """The values that the project offers to the fields of an item, by where they come
+        from."""
+        references = value_references(ItemKind(item.kind))
+        return self.change_set().entries.offered_values(str(item.project_id), references)
+
+    def save(self, changes: ChangeSet, journal: ChangeJournal) -> None:
+        """Write the changes in their order, and empty the change set; the trace links go through
+        the store of the links on the same session, in the same transaction."""
+        saver = _Saver(self.session, self._link_store, journal)
+        saver.check_versions(changes.changes)
+        for change in changes.changes:
+            saver.save(change)
+        changes.clear()
 
 
 class _Saver:
     """Writes one change at a time."""
 
-    def __init__(self, session: Session, journal: ChangeJournal) -> None:
+    def __init__(
+        self, session: Session, link_store: TraceLinkStore, journal: ChangeJournal
+    ) -> None:
         self._session = session
+        self._link_store = link_store
         self._journal = journal
 
     def check_versions(self, changes: Sequence[Change]) -> None:
@@ -254,36 +288,14 @@ class _Saver:
 
     @save.register
     def _(self, change: LinkAdded) -> None:
-        link, target = change.link, self._item(change.link.target_id)
-        by = self._journal.origin()
-        same = (
-            TraceLinkRow.source_item_id == UUID(link.source_id),
-            TraceLinkRow.target_item_id == target.id,
-            TraceLinkRow.link_type == link.link_type,
-            TraceLinkRow.deleted_at.is_(None),
+        target, by = self._item(change.link.target_id), self._journal.origin()
+        self._link_store.add_link(
+            change.link,
+            project_id=str(target.project_id),
+            target_version=target.version,
+            run_id=by.run_id,
+            step_id=by.step_id,
         )
-        self._session.execute(
-            update(TraceLinkRow)
-            .where(*same)
-            .values(deleted_at=utcnow())
-            .execution_options(synchronize_session=False)
-        )
-        self._session.add(
-            TraceLinkRow(
-                id=new_id(),
-                project_id=target.project_id,
-                link_type=link.link_type,
-                source_item_id=UUID(link.source_id),
-                target_item_id=target.id,
-                target_version=target.version,
-                source_quote=link.source_quote,
-                target_quote=link.target_quote,
-                note=link.note,
-                created_by_run_id=by.run_id,
-                created_by_step_id=by.step_id,
-            )
-        )
-        self._session.flush()
 
     # - helpers -
     def _artifact(self, artifact_id: str) -> ArtifactRow:
@@ -299,16 +311,7 @@ class _Saver:
     def _links_follow(self, item: ArtifactItemRow) -> None:
         """The words of the item did not change with its last version: a link that was up to date
         with the version before is up to date with this one."""
-        self._session.execute(
-            update(TraceLinkRow)
-            .where(
-                TraceLinkRow.target_item_id == item.id,
-                TraceLinkRow.target_version == item.version - 1,
-                TraceLinkRow.deleted_at.is_(None),
-            )
-            .values(target_version=item.version)
-            .execution_options(synchronize_session=False)
-        )
+        self._link_store.follow_version(str(item.id), item.version)
 
     def _write_item(self, row: ArtifactItemRow, reason: ChangeReason, by: Origin) -> None:
         """The next version of a changed item, with its revision."""
@@ -348,10 +351,8 @@ class _Saver:
 
 
 __all__ = [
+    "ArtifactUnitOfWork",
     "ChangeEvent",
     "ChangeJournal",
     "EditJournal",
-    "change_set_of",
-    "offered_values",
-    "save_changes",
 ]

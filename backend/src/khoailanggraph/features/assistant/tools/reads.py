@@ -15,13 +15,10 @@ from uuid import UUID
 from sqlalchemy import func, select
 from yaml import safe_load
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
-from khoailanggraph.features.artifacts.service import (
-    item_title,
-    item_trace,
-    traceability_coverage,
-)
+from khoailanggraph.agents.requirements_engineering import latest_definition, latest_link_types
+from khoailanggraph.modules import trace_links
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 
@@ -121,8 +118,13 @@ async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001
     return truncate("\n".join(lines), ctx.limits.assistant_read_max_chars)
 
 
+def _traceability(ctx: ToolContext) -> trace_links.Traceability:
+    """The reads of the trace links over the session of the tool."""
+    return trace_links.build_traceability(ctx.session, latest_link_types)
+
+
 async def trace_item(ctx: ToolContext, key: str | None) -> str:
-    """Where an item came from: the links and the quotes that carry the evidence."""
+    """Where an item came from and what was built from it, with the quotes of the links."""
     if key is None or not key.strip():
         return "No key was given. Name the item by its key, such as REQ-003."
     row = await _item_by_key(ctx, key.strip())
@@ -130,11 +132,8 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
         return f"This project has no item with the key {key.strip()}."
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
-    trace = await item_trace(
-        ctx.session,
-        UUID(str(row.id)),
-        direction="both",
-        depth=ctx.limits.assistant_read_trace_depth,
+    trace = await _traceability(ctx).item_trace(
+        UUID(str(row.id)), direction="both", depth=ctx.limits.assistant_read_trace_depth
     )
     if not trace.links:
         return f"{row.key} has no trace link."
@@ -217,7 +216,8 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
 
 async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
     """The items that lack a link they should have, or whose link is out of date, by reason."""
-    coverage = await traceability_coverage(ctx.session, UUID(str(ctx.project.id)))
+    reads = _traceability(ctx)
+    coverage = trace_links.coverage_view(await reads.coverage(UUID(str(ctx.project.id))))
     shown = ctx.limits.assistant_read_max_gap_items
     lines: list[str] = []
     for gap in coverage.gaps:

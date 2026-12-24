@@ -9,17 +9,19 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
-from khoailanggraph.features.artifacts import (
+from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure import (
     kind_schemas,
-    messages,
+    revisions,
     schemas,
     service,
+    views,
 )
-from khoailanggraph.features.artifacts.dependencies import (
+from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     OwnedItemOrDeleted,
     OwnsArtifact,
     OwnsItemOrDeleted,
+    WorkflowDocumentsOf,
 )
 from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps
@@ -77,64 +79,14 @@ async def list_project_artifacts(
     return Page(items=artifacts, next_cursor=next_cursor)
 
 
-@router.get("/projects/{project_id}/traceability/matrix", dependencies=[OwnsProject])
-async def traceability_matrix(
-    project_id: UUID,
-    db: deps.DbSession,
-) -> schemas.Matrix:
-    """Rows of `derived_from` chains from the top of the derivation down to the interview;
-    the columns come from the workflow definition."""
-    return await service.traceability_matrix(db, project_id)
-
-
-@router.get(
-    "/projects/{project_id}/traceability/coverage",
-    response_model_exclude_none=True,
-    dependencies=[OwnsProject],
-)
-async def traceability_coverage(
-    project_id: UUID,
-    db: deps.DbSession,
-) -> schemas.Coverage:
-    """The items that need attention: requirements with no user story, requirements
-    with no source, and items whose links to a changed target need a check."""
-    return await service.traceability_coverage(db, project_id)
-
-
 @router.get("/items/{item_id}/revisions", dependencies=[OwnsItemOrDeleted])
 async def item_revisions(
     item_id: UUID,
     db: deps.DbSession,
 ) -> Page[schemas.ItemRevision]:
     """Version history of the item, newest first (the TIMELINE view)."""
-    revisions = await service.item_revisions(db, item_id)
-    return Page(items=revisions, next_cursor=None)
-
-
-@router.get("/items/{item_id}/trace", dependencies=[OwnsItemOrDeleted])
-async def item_trace(
-    item_id: UUID,
-    db: deps.DbSession,
-    *,
-    direction: Annotated[str, Query()] = "both",
-    depth: Annotated[int, Query(ge=1, le=100)] = 5,
-) -> schemas.Trace:
-    """The chain of one item: the items found and the links between them, walked `depth`
-    links backward (where it came from), forward (what was built from it) or both."""
-    return await service.item_trace(db, item_id, direction=direction, depth=depth)
-
-
-@router.get("/artifacts/{artifact_id}/trace", dependencies=[OwnsArtifact])
-async def artifact_trace(
-    artifact_id: UUID,
-    db: deps.DbSession,
-    *,
-    direction: Annotated[str, Query()] = "both",
-    depth: Annotated[int | None, Query(ge=1, le=100)] = None,
-) -> schemas.Trace:
-    """The chains of all the items of one artifact, from the interview to the backlog, in one
-    answer; without `depth` a chain goes to its end."""
-    return await service.artifact_trace(db, artifact_id, direction=direction, depth=depth)
+    history = await revisions.item_revisions(db, item_id)
+    return Page(items=history, next_cursor=None)
 
 
 @router.get("/artifacts/{artifact_id}/items", dependencies=[OwnsArtifact])
@@ -163,7 +115,7 @@ async def list_artifact_items(
         cursor=cursor,
     )
     if shape == "tree":  # noqa: PLR2004 - older than the rule
-        return Page(items=service.nested_outline(items), next_cursor=next_cursor)
+        return Page(items=views.nested_outline(items), next_cursor=next_cursor)
     return Page(items=items, next_cursor=next_cursor)
 
 
@@ -191,9 +143,9 @@ async def get_item(
 
 
 @router.get("/artifact-kinds")
-async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
+async def list_artifact_kinds(workflow_documents: WorkflowDocumentsOf) -> Any:  # noqa: ANN401 - older than the rule
     """The kinds of artifacts and items of the workflow definition, with their content schemas."""
-    return kind_schemas.artifact_kinds_response(latest_definition())
+    return kind_schemas.artifact_kinds_response(workflow_documents)
 
 
 @router.get("/content-schemas/{kind}/{schema_version}")
@@ -201,8 +153,9 @@ async def list_artifact_kinds() -> Any:  # noqa: ANN401 - older than the rule
 async def get_content_schema(
     kind: str,
     schema_version: int,
+    workflow_documents: WorkflowDocumentsOf,
 ) -> JSONResponse:
     """The content schema of one artifact kind or item kind at one version: to show a document
     stored with an older version. It never changes, so it can be cached for ever."""
-    schema = kind_schemas.content_schema_at(latest_definition(), kind, schema_version)
+    schema = kind_schemas.content_schema_at(workflow_documents, kind, schema_version)
     return JSONResponse(content=schema, headers={"Cache-Control": deps.KEPT_FOREVER})

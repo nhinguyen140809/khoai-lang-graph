@@ -34,7 +34,6 @@ if TYPE_CHECKING:
     from khoailanggraph.settings import RunSettings
 
 
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.features.runs import schemas, usage
 from khoailanggraph.features.runs.models import (
@@ -44,6 +43,7 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.tools.document_search import make_document_search as make_document_search  # noqa: PLC0414 - the seam

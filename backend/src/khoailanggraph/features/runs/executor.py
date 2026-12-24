@@ -38,10 +38,10 @@ from khoailanggraph.agents.requirements_engineering.state import REState, make_i
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.domain.statuses import DirectiveSource, InterruptStatus, StepStatus
-from khoailanggraph.features.artifacts import change_set_of, save_changes
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
+from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import (
@@ -227,7 +227,7 @@ class RunWalker:
             self.run_usage = usage_of(run.usage_json)
             self._load_budget()
             self.journal = RunJournal(session, run_id=run.id, thread_id=self.thread.id)
-            self.changes = change_set_of(session)
+            self.changes = run_unit_of_work(session).change_set()
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
             with walk_trace(run, is_resumed=resume_interrupt is not None) as self.trace:
@@ -345,7 +345,7 @@ class RunWalker:
         if chosen.get("approves"):
             for ref in read_list(interrupt.artifacts_json):
                 self.changes.approve_artifact(str(ref["artifact_id"]))
-            save_changes(self.session, self.changes, self.journal)
+            run_unit_of_work(self.session).save(self.changes, self.journal)
         target = routing.next_after_checkpoint(interrupt.node, state)
         self._settle_asked_idea(interrupt.node, target, state, clarifications)
         if option == routing.OTHER_OPTION:

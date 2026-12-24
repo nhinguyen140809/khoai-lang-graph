@@ -33,14 +33,15 @@ from structlog.testing import capture_logs
 
 import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, ArtifactRow, TraceLinkRow
 from khoailanggraph.features.assistant.service import Asked, decide
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.llm import ModelClients, load_registry
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.threads import MessageAuthor
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.platform.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes

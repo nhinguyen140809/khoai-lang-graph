@@ -17,17 +17,21 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.router import v1_router
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features.artifacts.dependencies import (
+from khoailanggraph.features.exports.dependencies import owned_export
+from khoailanggraph.features.runs.dependencies import owned_run
+from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
+from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     owned_artifact,
     owned_item,
     owned_item_or_deleted,
 )
-from khoailanggraph.features.exports.dependencies import owned_export
-from khoailanggraph.features.runs.dependencies import owned_run
-from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
 from khoailanggraph.modules.documents.infrastructure.dependencies import owned_document
 from khoailanggraph.modules.projects.infrastructure.dependencies import owned_project
 from khoailanggraph.modules.threads.infrastructure.dependencies import owned_thread
+from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
+    open_artifact,
+    open_item_or_deleted,
+)
 from khoailanggraph.shared.types.media_types import MediaType
 from support.app import open_app
 from support.settings import make_settings
@@ -125,8 +129,8 @@ OWNED_BY_ID: dict[str, set[Callable[..., Awaitable[object]]]] = {
     "project_id": {owned_project},
     "thread_id": {owned_thread},
     "run_id": {owned_run},
-    "artifact_id": {owned_artifact},
-    "item_id": {owned_item, owned_item_or_deleted},
+    "artifact_id": {owned_artifact, open_artifact},
+    "item_id": {owned_item, owned_item_or_deleted, open_item_or_deleted},
     "document_id": {owned_document},
     "export_id": {owned_export},
 }

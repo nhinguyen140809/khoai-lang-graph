@@ -6,8 +6,8 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from khoailanggraph.features.artifacts.models import ArtifactItemRow
-from khoailanggraph.features.artifacts.service import outline_in_order, outline_of
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.artifacts.infrastructure.views import outline_in_order, outline_of
 from support.outline_cases import CASES, OutlineCase
 
 

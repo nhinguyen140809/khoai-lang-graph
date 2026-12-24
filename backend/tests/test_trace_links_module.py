@@ -1,0 +1,44 @@
+"""The rules of the trace links that hold without a database."""
+
+from __future__ import annotations
+
+from uuid import UUID, uuid4
+
+from khoailanggraph.domain.entries import LinkType
+from khoailanggraph.modules.trace_links.domain.trace_link import TraceLink, live_links_in_order
+
+
+def _link(source: UUID, target: UUID, link_type: str, link_id: UUID | None = None) -> TraceLink:
+    return TraceLink(
+        id=str(link_id or uuid4()),
+        source_item_id=str(source),
+        target_item_id=str(target),
+        link_type=LinkType(link_type),
+        target_version=1,
+    )
+
+
+def test_a_link_with_an_end_that_is_not_live_is_left_out() -> None:
+    live, deleted = uuid4(), uuid4()
+    kept = _link(live, live, "derived_from")
+
+    found = live_links_in_order(
+        [kept, _link(live, deleted, "derived_from"), _link(deleted, live, "derived_from")],
+        {str(live): "FR-1"},
+    )
+
+    assert found == [kept]
+
+
+def test_links_come_by_source_key_then_type_then_target_key_then_id() -> None:
+    story, requirement, need = uuid4(), uuid4(), uuid4()
+    keys = {str(story): "US-1", str(requirement): "FR-1", str(need): "NEED-1"}
+    first_id, second_id = sorted([uuid4(), uuid4()])
+    later_type = _link(story, need, "evidenced_by")
+    later_target = _link(story, requirement, "derived_from", second_id)
+    earlier_id = _link(story, requirement, "derived_from", first_id)
+    earlier_source = _link(requirement, need, "derived_from")
+
+    found = live_links_in_order([later_type, later_target, earlier_id, earlier_source], keys)
+
+    assert found == [earlier_source, earlier_id, later_target, later_type]

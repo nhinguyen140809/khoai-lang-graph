@@ -15,9 +15,10 @@ from sqlalchemy.orm import Session
 from khoailanggraph.api.container import container_of
 from khoailanggraph.domain.entries import LinkEntry, LinkType
 from khoailanggraph.domain.errors import IntegrityError
-from khoailanggraph.features.artifacts import change_set_of, save_changes
-from khoailanggraph.features.artifacts.models import ArtifactItemRow, TraceLinkRow
+from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.journal import RunJournal
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from support.api_helpers import seeded_run
 from support.params import as_params
 
@@ -65,9 +66,9 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
             for a, b in itertools.combinations(requirements, 2)
             if frozenset((a, b)) not in linked
         )
-        changes = change_set_of(session)
+        changes = run_unit_of_work(session).change_set()
         changes.add_link(LinkEntry(LinkType(case.link_type), str(first), str(second)))
-        save_changes(session, changes, RunJournal(session))
+        run_unit_of_work(session).save(changes, RunJournal(session))
 
         with pytest.raises(IntegrityError):
             changes.add_link(LinkEntry(LinkType(case.link_type), str(second), str(first)))

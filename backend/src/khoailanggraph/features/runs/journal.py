@@ -12,9 +12,10 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.agents.requirements_engineering import ArtifactRef, ItemRef, latest_definition
-from khoailanggraph.features.artifacts import ChangeJournal, SqlEntryLookup
+from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.llm.note_stream import fit_note
+from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.platform.clock import utcnow
@@ -112,7 +113,7 @@ class RunJournal(ChangeJournal):
         links to the artifacts and the items it wrote."""
         if self.thread_id is None:
             return
-        entries = SqlEntryLookup(self.session)
+        entries = run_unit_of_work(self.session).entries
         written = [entries.artifact(key) for key in self._touched_artifacts]
         artifacts = [
             ArtifactRef(
@@ -179,7 +180,7 @@ class RunJournal(ChangeJournal):
 
     def produced(self) -> list[ItemRef]:
         """The items the node in progress or the last node wrote, as references."""
-        entries = SqlEntryLookup(self.session)
+        entries = run_unit_of_work(self.session).entries
         written = [entries.item(key) for key in self._touched_items]
         return [
             ItemRef(item_id=entry.id, kind=entry.kind, key=entry.key, version=entry.version)
