@@ -7,6 +7,12 @@ from typing import TYPE_CHECKING
 from uuid import uuid4
 
 from khoailanggraph.modules.accounts import AccountsFacade, SyncAccountsFacade
+from khoailanggraph.modules.accounts.domain.repositories import (
+    ModelSettingReadRepository,
+    SyncUserRepository,
+    UserReadRepository,
+    UserSettingsReadRepository,
+)
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -22,22 +28,28 @@ if TYPE_CHECKING:
 PLANNER = AgentRole("planner")
 
 
-class FakeNoUsers:
+class FakeEmptyUserRepository(UserReadRepository):
     async def by_id(self, user_id: UUID) -> User | None:
         return None
 
+    async def by_email(self, email: str) -> User | None:
+        return None
 
-class _NoSettings:
+
+class FakeEmptyUserSettingsRepository(UserSettingsReadRepository):
     async def of_user(self, user_id: UUID) -> UserSettings | None:
         return None
 
 
-class _ChosenModels:
+class FakeChosenModelSettingRepository(ModelSettingReadRepository):
     async def of_user(self, user_id: UUID) -> Sequence[ModelSetting]:
         return [ModelSetting(agent_role=PLANNER, model_id="model-a")]
 
 
-class FakeDeletedUser:
+class FakeDeletedUserRepository(UserReadRepository):
+    async def by_email(self, email: str) -> User | None:
+        return None
+
     async def by_id(self, user_id: UUID) -> User | None:
         now = datetime.now(UTC)
         return User(
@@ -58,7 +70,11 @@ class FakeDeletedUser:
 
 
 def _facade() -> AccountsFacade:
-    return AccountsFacade(FakeNoUsers(), _NoSettings(), _ChosenModels())  # type: ignore[arg-type]
+    return AccountsFacade(
+        FakeEmptyUserRepository(),
+        FakeEmptyUserSettingsRepository(),
+        FakeChosenModelSettingRepository(),
+    )
 
 
 async def test_a_user_without_settings_reads_the_defaults() -> None:
@@ -74,7 +90,11 @@ async def test_an_unknown_user_has_no_budget_and_does_not_exist() -> None:
 
 
 async def test_a_deleted_user_counts_as_no_user() -> None:
-    facade = AccountsFacade(FakeDeletedUser(), _NoSettings(), _ChosenModels())  # type: ignore[arg-type]
+    facade = AccountsFacade(
+        FakeDeletedUserRepository(),
+        FakeEmptyUserSettingsRepository(),
+        FakeChosenModelSettingRepository(),
+    )
     user_id = uuid4()
     assert not await facade.has_user(user_id)
     assert await facade.monthly_budget_usd(user_id) is None
@@ -84,7 +104,7 @@ async def test_the_chosen_models_are_keyed_by_agent_role() -> None:
     assert await _facade().chosen_models(uuid4()) == {PLANNER: "model-a"}
 
 
-class FakeSyncUsers:
+class FakeSyncUsers(SyncUserRepository):
     def __init__(self, user: User | None) -> None:
         self._user = user
 

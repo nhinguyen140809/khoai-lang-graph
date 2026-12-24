@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select, update
 
+from khoailanggraph.modules.accounts.domain.repositories import UserSessionRepository
 from khoailanggraph.modules.accounts.domain.user_session import UserSession
 from khoailanggraph.modules.accounts.infrastructure.tables import (
     SessionRow,
@@ -34,7 +35,7 @@ def _session_of(row: SessionRow) -> UserSession:
     )
 
 
-class SqlUserSessionRepository:
+class SqlUserSessionRepository(UserSessionRepository):
     """The sessions, in the table of sessions."""
 
     def __init__(self, db: AsyncSession) -> None:

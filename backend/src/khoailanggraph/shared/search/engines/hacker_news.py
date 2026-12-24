@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, Field
 
 from khoailanggraph.shared.html_text import strip_tags
+from khoailanggraph.shared.search.contract import SearchEngine
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions
@@ -32,7 +33,7 @@ class _Answer(BaseModel):
 
 
 @dataclass(frozen=True)
-class HackerNewsSearchEngine:
+class HackerNewsSearchEngine(SearchEngine):
     """Asks for the posts that hold every word of a query and have a text of their own."""
 
     reader: HttpReader

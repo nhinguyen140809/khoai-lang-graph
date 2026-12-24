@@ -13,7 +13,14 @@ import pytest
 
 from khoailanggraph.modules.projects import ProjectStatus
 from khoailanggraph.modules.projects.application.first_run import FirstRunNaming, InitialMessages
-from khoailanggraph.modules.projects.application.ports import UnfinishedRunCounts
+from khoailanggraph.modules.projects.application.ports import (
+    AgentRoles,
+    ItemCounts,
+    RunDefaultsRules,
+    RunOverview,
+    UnfinishedRunCounts,
+    UnfinishedRuns,
+)
 from khoailanggraph.modules.projects.application.project_access import ProjectAccess
 from khoailanggraph.modules.projects.application.project_summaries import (
     ProjectFilters,
@@ -27,6 +34,10 @@ from khoailanggraph.modules.projects.application.projects import (
     Projects,
 )
 from khoailanggraph.modules.projects.domain.project import NAME_FROM_IDEA_LENGTH, Project
+from khoailanggraph.modules.projects.domain.repositories import (
+    ProjectRepository,
+    SyncProjectRepository,
+)
 from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_NAMES, ProjectPatch
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -66,7 +77,7 @@ def _project(
     )
 
 
-class InMemoryProjectRepository:
+class InMemoryProjectRepository(ProjectRepository):
     def __init__(self, *projects: Project) -> None:
         self.projects = {project.id: project for project in projects}
 
@@ -88,7 +99,7 @@ class InMemoryProjectRepository:
         self.projects[project.id] = project
 
 
-class FakeRunActivity:
+class FakeRunActivity(RunOverview, UnfinishedRuns):
     def __init__(self, *, unfinished: bool = False) -> None:
         self._unfinished = unfinished
         self.reads: list[Collection[UUID]] = []
@@ -114,12 +125,12 @@ class FakeRunActivity:
         return self._unfinished
 
 
-class FakeItemCounts:
+class FakeItemCounts(ItemCounts):
     async def live_item_counts(self, project_ids: Collection[UUID]) -> dict[UUID, dict[str, int]]:
         return {}
 
 
-class InMemorySyncProjectRepository:
+class InMemorySyncProjectRepository(SyncProjectRepository):
     """The two repositories over the same projects, as a request and a run see them."""
 
     def __init__(self, *projects: Project) -> None:
@@ -132,12 +143,12 @@ class InMemorySyncProjectRepository:
         self.projects[project.id] = project
 
 
-class FakeRunDefaultsRules:
+class FakeRunDefaultsRules(RunDefaultsRules):
     def run_defaults_problems(self, prefix: str, defaults: RunDefaults) -> list[FieldProblem]:
         return []
 
 
-class FakeAgentRoles:
+class FakeAgentRoles(AgentRoles):
     def model_problems(self, agent_role: AgentRole, model_id: str) -> list[str]:
         return [NOT_A_MODEL]
 

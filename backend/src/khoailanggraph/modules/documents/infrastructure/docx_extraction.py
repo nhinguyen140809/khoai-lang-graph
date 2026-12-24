@@ -9,7 +9,7 @@ from io import BytesIO
 from docx import Document
 from docx.table import Table
 
-from khoailanggraph.modules.documents.application.ports import UnreadableFileError
+from khoailanggraph.modules.documents.application.ports import TextExtractor, UnreadableFileError
 from khoailanggraph.shared.text import tidy_lines
 
 # A DOCX file is a ZIP package whose body is this part.
@@ -33,7 +33,7 @@ def _rows_of(table: Table) -> list[str]:
     return [_CELL_SEPARATOR.join(cell.text for cell in row.cells) for row in table.rows]
 
 
-class DocxExtractor:
+class DocxExtractor(TextExtractor):
     """The text of a Word document: its paragraphs, and the rows of its tables with their cells
     on one line. A body that unpacks to more than `max_unpacked_size` bytes is refused, so that a
     small package cannot fill the memory once unpacked."""

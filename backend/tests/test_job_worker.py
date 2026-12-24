@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.platform.jobs import JobKind, SqlJobQueue, Worker, WorkerLimits
+from khoailanggraph.platform.jobs import JobHandler, JobKind, SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.platform.jobs.models import JobStatus
 from support.jobs import KIND, add_job, jobs_engine, rows
 
@@ -34,7 +34,7 @@ def engine(tmp_path: Path) -> Iterator[Engine]:
     engine.dispose()
 
 
-class FakeHandler:
+class FakeHandler(JobHandler):
     """Notes what it was given, and does what the test says."""
 
     def __init__(self, work: Callable[[Claim], None] = lambda _claim: None) -> None:

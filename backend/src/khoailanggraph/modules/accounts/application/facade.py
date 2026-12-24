@@ -13,10 +13,10 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.accounts.domain.repositories import (
-        ModelSettingRepository,
+        ModelSettingReadRepository,
         SyncUserRepository,
-        UserRepository,
-        UserSettingsRepository,
+        UserReadRepository,
+        UserSettingsReadRepository,
     )
     from khoailanggraph.modules.accounts.domain.user import User
     from khoailanggraph.shared.types.agent_role import AgentRole
@@ -30,9 +30,9 @@ class AccountsFacade:
 
     def __init__(
         self,
-        users: UserRepository,
-        settings: UserSettingsRepository,
-        model_settings: ModelSettingRepository,
+        users: UserReadRepository,
+        settings: UserSettingsReadRepository,
+        model_settings: ModelSettingReadRepository,
     ) -> None:
         self._users = users
         self._settings = settings

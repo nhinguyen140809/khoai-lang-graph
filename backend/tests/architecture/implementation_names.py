@@ -20,40 +20,6 @@ def _bases(node: ast.ClassDef) -> set[str]:
     return {ast.unparse(base).split("[")[0].split(".")[-1] for base in node.bases}
 
 
-def _methods(node: ast.ClassDef) -> set[str]:
-    return {
-        item.name
-        for item in node.body
-        if isinstance(item, ast.FunctionDef | ast.AsyncFunctionDef)
-        and not item.name.startswith("_")
-    }
-
-
-def _attributes(node: ast.ClassDef) -> set[str]:
-    """The public attributes that the class declares or that its methods set on `self`."""
-    names = {
-        item.target.id
-        for item in node.body
-        if isinstance(item, ast.AnnAssign) and isinstance(item.target, ast.Name)
-    }
-    for item in ast.walk(node):
-        targets = (
-            item.targets
-            if isinstance(item, ast.Assign)
-            else [item.target]
-            if isinstance(item, ast.AnnAssign)
-            else []
-        )
-        names |= {
-            target.attr
-            for target in targets
-            if isinstance(target, ast.Attribute)
-            and isinstance(target.value, ast.Name)
-            and target.value.id == "self"
-        }
-    return {name for name in names if not name.startswith("_")}
-
-
 def _last_word(name: str) -> str:
     found = LAST_WORD.search(name)
     return found.group() if found else name
@@ -61,29 +27,21 @@ def _last_word(name: str) -> str:
 
 def misnamed_in(trees: dict[str, ast.Module]) -> set[str]:
     """`class -> interface` for each implementation with another name. A class implements an
-    interface when it names it as a base, or has all its public methods, and its attributes too. An
-    interface of attributes only is a shape of data, and leaves the names free."""
+    interface when it names it as a base, as every implementation does; a class that only has the
+    same methods is not counted, since a common method name (`of_user`) says nothing of its
+    role."""
     classes = [
         (module, node)
         for module, tree in trees.items()
         for node in ast.walk(tree)
         if isinstance(node, ast.ClassDef)
     ]
-    interfaces = {
-        node.name: (_methods(node), _attributes(node))
-        for _, node in classes
-        if "Protocol" in _bases(node)
-    }
+    interfaces = {node.name for _, node in classes if "Protocol" in _bases(node)}
     found = set()
     for module, node in classes:
         if node.name in interfaces:
             continue
-        mine = {
-            name
-            for name, (methods, fields) in interfaces.items()
-            if name in _bases(node)
-            or (methods and methods <= _methods(node) and fields <= _attributes(node))
-        }
+        mine = interfaces & _bases(node)
         endings = {DECORATOR, FACADE, *(_last_word(name) for name in mine)}
         # Two interfaces may ask for the same methods; the name of one of them is enough.
         if mine and not node.name.endswith(tuple(endings)):

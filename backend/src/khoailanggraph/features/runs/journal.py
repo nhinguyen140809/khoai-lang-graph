@@ -12,7 +12,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.agents.requirements_engineering import ArtifactRef, ItemRef, latest_definition
-from khoailanggraph.features.artifacts import SqlEntryLookup
+from khoailanggraph.features.artifacts import ChangeJournal, SqlEntryLookup
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
@@ -52,7 +52,7 @@ def step_note_fields(note: Mapping[str, str]) -> dict[str, str] | None:
     )
 
 
-class RunJournal:
+class RunJournal(ChangeJournal):
     """Who writes to a project now, and what the client is told of it: the notes, the reports and
     the events of a run. Without a run it keeps no events."""
 

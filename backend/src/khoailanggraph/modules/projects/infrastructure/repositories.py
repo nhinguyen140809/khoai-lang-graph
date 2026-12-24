@@ -10,6 +10,10 @@ from pydantic import TypeAdapter
 from sqlalchemy import select
 
 from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
+from khoailanggraph.modules.projects.domain.repositories import (
+    ProjectRepository,
+    SyncProjectRepository,
+)
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -63,7 +67,7 @@ def _write_project(row: ProjectRow, project: Project) -> None:
     row.deleted_at = project.deleted_at
 
 
-class SqlProjectRepository:
+class SqlProjectRepository(ProjectRepository):
     """The projects in the `projects` table."""
 
     def __init__(self, db: AsyncSession) -> None:
@@ -116,7 +120,7 @@ class SqlProjectRepository:
         await self._db.flush()
 
 
-class SyncSqlProjectRepository:
+class SyncSqlProjectRepository(SyncProjectRepository):
     """The projects in the `projects` table, for a caller that does not await."""
 
     def __init__(self, db: Session) -> None:

@@ -15,6 +15,7 @@ from khoailanggraph.shared.search.combinations import (
     RoutedSearch,
     TimedSearch,
 )
+from khoailanggraph.shared.search.contract import PageReader, SearchEngine
 from khoailanggraph.shared.search.engine_decorators import (
     ShorterQueryDecorator,
     TitleMatchDecorator,
@@ -37,7 +38,7 @@ LONG = timedelta(seconds=5)
 SHORT = timedelta(milliseconds=50)
 
 
-class FakeEchoEngine:
+class FakeEchoEngine(SearchEngine):
     """Finds one page named after the query, and the same page for all; fails for `bad`."""
 
     def __init__(self) -> None:
@@ -110,7 +111,7 @@ def test_a_domain_stands_for_its_sub_domains(options: SearchOptions, expected: l
     assert urls(DomainFilterDecorator(inner).search(["q"], options).hits) == expected
 
 
-class FakePages:
+class FakePages(PageReader):
     """Every page reads the same, but one cannot be read."""
 
     def read_page(self, found: SearchHit, _deadline: float | None) -> str:
@@ -189,7 +190,7 @@ def test_fixed_options_win_over_those_of_the_caller() -> None:
     assert inner.asked[0][1] == {"news": True, "route": "news"}
 
 
-class FakeStrictEngine:
+class FakeStrictEngine(SearchEngine):
     """Finds a page only for a query of two words at most."""
 
     def __init__(self) -> None:
@@ -214,7 +215,7 @@ def test_a_query_is_shortened_until_it_finds_something() -> None:
     assert pauses == [3.0, 3.0]
 
 
-class FakeTitledEngine:
+class FakeTitledEngine(SearchEngine):
     """Finds the same two titles for every query."""
 
     def find(

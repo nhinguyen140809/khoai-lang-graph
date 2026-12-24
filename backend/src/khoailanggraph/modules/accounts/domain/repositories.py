@@ -16,8 +16,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting, UserSettings
 
 
-class UserRepository(Protocol):
-    """The users."""
+class UserReadRepository(Protocol):
+    """The users, read only."""
 
     async def by_id(self, user_id: UUID) -> User | None:
         """The user of an id, deleted or not; None when there is none."""
@@ -27,6 +27,10 @@ class UserRepository(Protocol):
         """The user of a normalized email address; None when there is none."""
         ...
 
+
+class UserWriteRepository(Protocol):
+    """The users, written."""
+
     async def add(self, user: User) -> None:
         """Keep a new user."""
         ...
@@ -34,6 +38,10 @@ class UserRepository(Protocol):
     async def save(self, user: User) -> None:
         """Write the fields of a user that was read from here."""
         ...
+
+
+class UserRepository(UserReadRepository, UserWriteRepository, Protocol):
+    """The users, read and written."""
 
 
 class SyncUserRepository(Protocol):
@@ -81,12 +89,16 @@ class UserSessionRepository(Protocol):
         ...
 
 
-class UserSettingsRepository(Protocol):
-    """The settings of the users."""
+class UserSettingsReadRepository(Protocol):
+    """The settings of the users, read only."""
 
     async def of_user(self, user_id: UUID) -> UserSettings | None:
         """The settings of a user; None for a user who has none yet."""
         ...
+
+
+class UserSettingsWriteRepository(Protocol):
+    """The settings of the users, written."""
 
     async def add(self, settings: UserSettings) -> None:
         """Keep the first settings of a user."""
@@ -97,13 +109,25 @@ class UserSettingsRepository(Protocol):
         ...
 
 
-class ModelSettingRepository(Protocol):
-    """The model each user chose for each agent role."""
+class UserSettingsRepository(UserSettingsReadRepository, UserSettingsWriteRepository, Protocol):
+    """The settings of the users, read and written."""
+
+
+class ModelSettingReadRepository(Protocol):
+    """The model each user chose for each agent role, read only."""
 
     async def of_user(self, user_id: UUID) -> Sequence[ModelSetting]:
         """The model settings of a user, by agent role."""
         ...
 
+
+class ModelSettingWriteRepository(Protocol):
+    """The model each user chose for each agent role, written."""
+
     async def replace(self, user_id: UUID, model_settings: Sequence[ModelSetting]) -> None:
         """Replace every model setting of a user with these."""
         ...
+
+
+class ModelSettingRepository(ModelSettingReadRepository, ModelSettingWriteRepository, Protocol):
+    """The model each user chose for each agent role, read and written."""

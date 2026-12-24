@@ -13,7 +13,7 @@ if TYPE_CHECKING:
         SessionClient,
         UserSessions,
     )
-    from khoailanggraph.modules.accounts.domain.repositories import UserRepository
+    from khoailanggraph.modules.accounts.domain.repositories import UserWriteRepository
     from khoailanggraph.shared.types.clock import Clock
 
 
@@ -21,7 +21,7 @@ class SignIn:
     """Opens a session for the user that a sign-in method identifies, and notes when they last
     signed in."""
 
-    def __init__(self, users: UserRepository, sessions: UserSessions, *, clock: Clock) -> None:
+    def __init__(self, users: UserWriteRepository, sessions: UserSessions, *, clock: Clock) -> None:
         self._users = users
         self._sessions = sessions
         self._clock = clock

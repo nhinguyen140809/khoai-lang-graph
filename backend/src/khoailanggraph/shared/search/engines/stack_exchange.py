@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel
 
 from khoailanggraph.shared.html_text import strip_tags
+from khoailanggraph.shared.search.contract import SearchEngine
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions
@@ -34,7 +35,7 @@ class _Answer(BaseModel):
 
 
 @dataclass
-class StackExchangeSearchEngine:
+class StackExchangeSearchEngine(SearchEngine):
     """Asks one site, such as `ux`, for the posts that hold every word of a query."""
 
     reader: HttpReader

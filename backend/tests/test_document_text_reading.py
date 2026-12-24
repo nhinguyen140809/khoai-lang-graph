@@ -8,7 +8,11 @@ from datetime import UTC, datetime
 from uuid import UUID, uuid4
 
 from khoailanggraph.modules.documents.application.documents import Documents, Upload
-from khoailanggraph.modules.documents.application.ports import UnreadableFileError
+from khoailanggraph.modules.documents.application.ports import (
+    TextExtractor,
+    TextQueue,
+    UnreadableFileError,
+)
 from khoailanggraph.modules.documents.application.text_reading import QueuedTexts, TextReading
 from khoailanggraph.modules.documents.domain.document import (
     DocumentFormat,
@@ -16,6 +20,7 @@ from khoailanggraph.modules.documents.domain.document import (
     TextStatus,
     UploadedDocument,
 )
+from khoailanggraph.modules.documents.domain.repositories import QueuedTextRepository
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
 from support.documents import InMemoryDocumentRepository, InMemoryFileStore
 
@@ -23,7 +28,7 @@ NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
 MAX_CHARS = 20
 
 
-class InMemoryTextQueue:
+class InMemoryTextQueue(TextQueue):
     def __init__(self, formats: frozenset[DocumentFormat]) -> None:
         self.formats = formats
         self.version_ids: list[UUID] = []
@@ -32,7 +37,7 @@ class InMemoryTextQueue:
         self.version_ids.append(version_id)
 
 
-class FakeUnreadableExtractor:
+class FakeUnreadableExtractor(TextExtractor):
     def recognizes(self, payload: bytes) -> bool:
         return True
 
@@ -40,7 +45,7 @@ class FakeUnreadableExtractor:
         raise UnreadableFileError(payload[:max_chars])
 
 
-class InMemorySyncRepository:
+class InMemorySyncRepository(QueuedTextRepository):
     """Reads and writes the versions of an in-memory repository, as the worker does."""
 
     def __init__(self, stored: InMemoryDocumentRepository) -> None:

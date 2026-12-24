@@ -11,10 +11,15 @@ from uuid import UUID, uuid4
 import pytest
 
 from khoailanggraph.modules.threads.application.facade import ThreadSnapshot
+from khoailanggraph.modules.threads.application.ports import ThreadRunOverview, UnfinishedThreadRuns
 from khoailanggraph.modules.threads.application.thread_access import ThreadAccess
 from khoailanggraph.modules.threads.application.thread_summaries import ThreadSummaries
 from khoailanggraph.modules.threads.application.threads import ThreadChanges, ThreadField, Threads
 from khoailanggraph.modules.threads.domain import messages
+from khoailanggraph.modules.threads.domain.repositories import (
+    ThreadReadRepository,
+    ThreadWriteRepository,
+)
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage, ThreadStatus
 from khoailanggraph.modules.threads.infrastructure.schemas import ThreadPatch, thread_changes
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
@@ -48,7 +53,7 @@ def _thread(
     )
 
 
-class InMemoryThreadRepository:
+class InMemoryThreadRepository(ThreadReadRepository, ThreadWriteRepository):
     def __init__(self, *threads: Thread) -> None:
         self.threads = {thread.id: thread for thread in threads}
         self.calls: list[str] = []
@@ -77,7 +82,7 @@ class InMemoryThreadRepository:
         self.calls.append("lock")
 
 
-class FakeThreadRuns:
+class FakeThreadRuns(ThreadRunOverview, UnfinishedThreadRuns):
     """The runs of the threads: one unfinished run per thread when `unfinished`; it records the
     reads, in order with the locks of the repository that it shares the call list with."""
 

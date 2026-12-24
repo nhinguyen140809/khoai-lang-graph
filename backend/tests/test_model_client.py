@@ -9,6 +9,7 @@ from openai import LengthFinishReasonError
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
+from khoailanggraph.llm import CallMeter
 from khoailanggraph.llm.client import Choices, ModelClient
 from khoailanggraph.llm.factory import ServedModel
 from khoailanggraph.llm.failures import ProviderCallError
@@ -55,7 +56,7 @@ class ScriptedModel:
         return self.schema.model_validate(reply) if isinstance(reply, dict) else reply
 
 
-class FakeMeter:
+class FakeMeter(CallMeter):
     def __init__(self, allowed: int = 100) -> None:
         self.allowed = allowed
         self.recorded = 0

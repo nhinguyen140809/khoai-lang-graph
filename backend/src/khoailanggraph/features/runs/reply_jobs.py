@@ -15,7 +15,7 @@ from khoailanggraph.features.runs.job_kinds import REPLY_JOB
 from khoailanggraph.features.runs.jobs import GIVEN_UP, enqueue_run
 from khoailanggraph.features.runs.replying import ReplyContext, ReplyJob, give_up, reply_to_message
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
-from khoailanggraph.platform.jobs import enqueue
+from khoailanggraph.platform.jobs import JobHandler, enqueue
 from khoailanggraph.platform.json_bytes import json_bytes
 
 if TYPE_CHECKING:
@@ -38,7 +38,7 @@ def enqueue_reply(session: AsyncSession, job: ReplyJob) -> None:
     enqueue(session, REPLY_JOB, {**ids, "input": choices_input(job.choices)})
 
 
-class ReplyJobHandler:
+class ReplyJobHandler(JobHandler):
     """Takes the message of a job: replies to it, or hands it to the main workflow."""
 
     def __init__(self, dependencies: ReplyJobDependencies, database: DatabaseSettings) -> None:

@@ -103,7 +103,7 @@ def _as_float(value: Any) -> float | None:  # noqa: ANN401 - older than the rule
 # ---------------------------------------------------------------------------
 
 
-class MockDecisionModel:  # noqa: D101 - older than the rule
+class MockDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
     provider_name = "mock"
     calibrated = True
 
@@ -147,7 +147,7 @@ _DEFAULT_NOUL_SPLIT = 0.5
 # ---------------------------------------------------------------------------
 
 
-class LLMDecisionModel:
+class LLMDecisionModel(DecisionModel):
     """The gateway LLM answering the bounded questions (DECISION_PROVIDER=llm).
 
     Uncalibrated by design: the answers carry no confidence, so the policy
@@ -229,7 +229,7 @@ def _jev_answer(spec: DecisionSpec, raw: Any) -> DecisionAnswer:  # noqa: ANN401
     return DecisionAnswer(name=spec.name, value=choice, probability=None, confidence=confidence)
 
 
-class JevDecisionModel:  # noqa: D101 - older than the rule
+class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
     provider_name = "jev"
     calibrated = True
 

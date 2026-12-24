@@ -68,7 +68,7 @@ class ChangeJournal(Protocol):
         """An item was added."""
 
 
-class EditJournal:
+class EditJournal(ChangeJournal):
     """The changes that a user makes in a document: credited to the user, told to nobody."""
 
     def __init__(self, by: Origin) -> None:

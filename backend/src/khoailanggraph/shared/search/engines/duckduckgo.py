@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.shared.html_text import main_text, strip_tags
+from khoailanggraph.shared.search.contract import PageReader, SearchEngine
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
@@ -39,7 +40,7 @@ _BOT_CHECK = "anomaly"
 
 
 @dataclass(frozen=True)
-class DuckDuckGoSearchEngine:
+class DuckDuckGoSearchEngine(SearchEngine):
     """Asks DuckDuckGo, which answers with one page of titles and snippets."""
 
     reader: HttpReader
@@ -61,7 +62,7 @@ class DuckDuckGoSearchEngine:
 
 
 @dataclass(frozen=True)
-class WebPageReader:
+class WebPageReader(PageReader):
     """Downloads the page of a hit, up to a size, and keeps the start of its text."""
 
     reader: HttpReader

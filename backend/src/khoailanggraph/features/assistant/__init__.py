@@ -8,5 +8,6 @@ touches the graph.
 """
 
 from khoailanggraph.features.assistant.schemas import DecisionKind, UiCommand
+from khoailanggraph.features.assistant.watcher import Watcher
 
-__all__ = ["DecisionKind", "UiCommand"]
+__all__ = ["DecisionKind", "UiCommand", "Watcher"]

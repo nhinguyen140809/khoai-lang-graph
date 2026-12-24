@@ -3,6 +3,10 @@ modules read a thread through the facade, and a route that names a thread guards
 `OwnedThreadSnapshot` or `OwnsThread`."""
 
 from khoailanggraph.modules.threads.application.facade import ThreadsFacade, ThreadSnapshot
+from khoailanggraph.modules.threads.application.ports import (
+    ThreadRunOverview,
+    UnfinishedThreadRuns,
+)
 from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.dependencies import (
     OwnedThreadSnapshot,
@@ -15,7 +19,9 @@ __all__ = [
     "MessageDelivery",
     "OwnedThreadSnapshot",
     "OwnsThread",
+    "ThreadRunOverview",
     "ThreadSnapshot",
     "ThreadsFacade",
+    "UnfinishedThreadRuns",
     "threads_facade",
 ]

@@ -10,11 +10,13 @@ from sqlalchemy import func, select
 from khoailanggraph.domain.entries import (
     ArtifactEntry,
     ArtifactKind,
+    EntryLookup,
     ItemEntry,
     ItemKind,
     LinkEntry,
     LinkType,
 )
+from khoailanggraph.domain.keys import KeyNumbers
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.artifacts.models import (
     ArtifactItemRow,
@@ -30,7 +32,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
 
-class SqlEntryLookup:
+class SqlEntryLookup(EntryLookup):
     """The saved entries, read through the session of the caller."""
 
     def __init__(self, session: Session) -> None:
@@ -107,7 +109,7 @@ class SqlEntryLookup:
         ]
 
 
-class SqlKeyNumbers:
+class SqlKeyNumbers(KeyNumbers):
     """The key counters of the projects. A number is taken in the transaction of the caller, apart
     from the item that uses it: when the item is never saved, the number is left out."""
 

@@ -105,21 +105,13 @@ INTERFACE = "class DocumentSearch(Protocol):\n    def search(self): ...\n"
         ("class WebSearch(DocumentSearch): ...", set()),
         ("class SitesDecorator:\n    def search(self): ...", set()),
         ("class ResearchFacade:\n    def search(self): ...", set()),
-        ("class Finder:\n    def search(self): ...", {"one.Finder -> DocumentSearch"}),
+        ("class Finder:\n    def search(self): ...", set()),
         ("class Finder(DocumentSearch): ...", {"one.Finder -> DocumentSearch"}),
         ("class Finder:\n    def find(self): ...", set()),
     ],
 )
 def test_an_implementation_with_another_name_is_found(code: str, found: set[str]) -> None:
     assert misnamed_in({"one": ast.parse(INTERFACE + code)}) == found
-
-
-def test_a_class_without_the_attributes_of_an_interface_does_not_implement_it() -> None:
-    interface = "class Upload(Protocol):\n    name: str\n    def read(self): ...\n"
-    reader = "class Reader:\n    def read(self): ...\n"
-    file = "class File:\n    def __init__(self):\n        self.name = ''\n    def read(self): ...\n"
-
-    assert misnamed_in({"one": ast.parse(interface + reader + file)}) == {"one.File -> Upload"}
 
 
 @pytest.mark.parametrize(

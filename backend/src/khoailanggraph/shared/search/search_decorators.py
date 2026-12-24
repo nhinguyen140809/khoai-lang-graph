@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from khoailanggraph.shared.search.engine_search import REQUEST_FAILURES
 from khoailanggraph.shared.search.hits import filter_by_domain
 
@@ -14,7 +14,6 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from khoailanggraph.shared.search.contract import (
-        DocumentSearch,
         PageReader,
         SearchHit,
         SearchOptions,
@@ -22,7 +21,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class DomainFilterDecorator:
+class DomainFilterDecorator(DocumentSearch):
     """Applies the domains of the options to the hits, for a source that cannot do it itself."""
 
     inner: DocumentSearch
@@ -44,7 +43,7 @@ class DomainFilterDecorator:
 
 
 @dataclass(frozen=True)
-class SitesDecorator:
+class SitesDecorator(DocumentSearch):
     """Searches only the sites that the caller prefers, or else the suggested ones. It is meant to
     run next to a search of the whole web, so that a site is a hint and never a limit."""
 
@@ -67,7 +66,7 @@ class SitesDecorator:
 
 
 @dataclass(frozen=True)
-class FixedOptionsDecorator:
+class FixedOptionsDecorator(DocumentSearch):
     """Searches with some options that the caller does not choose."""
 
     inner: DocumentSearch
@@ -86,7 +85,7 @@ class FixedOptionsDecorator:
 
 
 @dataclass(frozen=True)
-class QueryWordsDecorator:
+class QueryWordsDecorator(DocumentSearch):
     """Adds the words that a kind of document usually carries to each query without any of them."""
 
     inner: DocumentSearch
@@ -108,7 +107,7 @@ class QueryWordsDecorator:
 
 
 @dataclass(frozen=True)
-class PageTextDecorator:
+class PageTextDecorator(DocumentSearch):
     """Gives the first hits the text of their page, since a snippet is often too short to use."""
 
     inner: DocumentSearch

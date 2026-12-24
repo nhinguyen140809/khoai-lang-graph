@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.agents.requirements_engineering.entry_access import ANY_KIND
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactRecord,
+    EntryReader,
     ItemRecord,
     LinkRecord,
 )
@@ -18,7 +19,7 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
 
 
-class StagedEntryReader:
+class StagedEntryReader(EntryReader):
     """Reads the entries as the changes of the step leave them, of the kinds the step may read."""
 
     def __init__(self, entries: StagedEntryLookup, access: EntryAccess = ANY_KIND) -> None:

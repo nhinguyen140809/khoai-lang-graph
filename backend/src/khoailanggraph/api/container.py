@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from dependency_injector import providers
 
-from khoailanggraph.api.workflow_rules import LatestAgentRoles, latest_run_defaults_rules
+from khoailanggraph.api.workflow_rules import LatestAgentRoles, LatestRunDefaultsRules
 from khoailanggraph.features import artifacts, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
@@ -69,7 +69,7 @@ class AppContainer(ProcessContainer):
         touch_interval=ProcessContainer.settings.provided.auth.session_last_seen_interval,
     )
     agent_roles = providers.Singleton(LatestAgentRoles, ProcessContainer.model_registry)
-    run_defaults_rules = providers.Singleton(latest_run_defaults_rules)
+    run_defaults_rules = providers.Singleton(LatestRunDefaultsRules)
     executor = providers.Singleton(
         runs.run_executor, ProcessContainer.settings.provided.runs.run_execution
     )

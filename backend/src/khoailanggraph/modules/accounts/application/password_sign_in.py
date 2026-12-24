@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.accounts.application.sign_in_method import SignInMethod
 from khoailanggraph.modules.accounts.domain import messages
 from khoailanggraph.modules.accounts.domain.user import normalized_email
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -23,7 +24,7 @@ class PasswordCredentials:
     password: str
 
 
-class PasswordSignInMethod:
+class PasswordSignInMethod(SignInMethod[PasswordCredentials]):
     """The password as a sign-in method. A hash made in an older way is replaced by a new one
     when the password matches it."""
 

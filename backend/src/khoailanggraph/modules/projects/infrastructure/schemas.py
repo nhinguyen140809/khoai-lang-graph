@@ -12,7 +12,6 @@ from khoailanggraph.modules.projects.domain.project import ProjectStatus
 from khoailanggraph.platform.http.field_names import given_fields
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
-from khoailanggraph.shared.types import run_defaults
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -112,10 +111,6 @@ def project_changes(patch: ProjectPatch) -> ProjectChanges:
         name=patch.name,
         description=patch.description,
         status=patch.status,
-        run_defaults=(
-            None
-            if patch.run_config is None
-            else run_defaults.RunDefaults(**patch.run_config.model_dump())
-        ),
+        run_defaults=(None if patch.run_config is None else patch.run_config.to_run_defaults()),
         model_overrides=patch.model_overrides,
     )

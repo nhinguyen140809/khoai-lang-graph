@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm.providers.contract import EarlyFinish
+from khoailanggraph.llm.providers.contract import EarlyFinish, ModelProvider
 from khoailanggraph.settings import env_value
 
 if TYPE_CHECKING:
@@ -24,7 +24,7 @@ EARLY_FINISH_REASONS = {
 }
 
 
-class OpenAIModelProvider:
+class OpenAIModelProvider(ModelProvider):
     """Calls the chat completions API of OpenAI, or of a gateway or provider that copies it."""
 
     def chat_model(self, spec: ModelSpec) -> BaseChatModel:  # noqa: PLR6301 - the provider protocol calls it on an instance

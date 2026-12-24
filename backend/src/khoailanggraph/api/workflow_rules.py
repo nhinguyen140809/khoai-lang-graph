@@ -6,17 +6,20 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering import latest_definition
+from khoailanggraph.modules.accounts.application import ports as account_ports
+from khoailanggraph.modules.projects.application import ports as project_ports
 
 if TYPE_CHECKING:
     from khoailanggraph.llm import ModelRegistry
-    from khoailanggraph.modules.accounts.application.ports import RunDefaultsRules
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.errors import FieldProblem
+    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 # The field that the workflow names in a problem of a model setting.
 _MODELS_FIELD = "models"
 
 
-class LatestAgentRoles:
+class LatestAgentRoles(account_ports.AgentRoles, project_ports.AgentRoles):
     """The agent roles of the latest definition, and the models of the registry that may serve
     each."""
 
@@ -35,6 +38,11 @@ class LatestAgentRoles:
         return [problem["message"] for problem in problems]
 
 
-def latest_run_defaults_rules() -> RunDefaultsRules:
+class LatestRunDefaultsRules(account_ports.RunDefaultsRules, project_ports.RunDefaultsRules):
     """The rules that run defaults follow in the latest definition."""
-    return latest_definition().run_defaults_rules
+
+    def run_defaults_problems(  # noqa: PLR6301 - implements a port
+        self, prefix: str, defaults: RunDefaults
+    ) -> list[FieldProblem]:
+        """The problems of the run defaults, each at the path of its field under `prefix`."""
+        return latest_definition().run_defaults_rules.run_defaults_problems(prefix, defaults)

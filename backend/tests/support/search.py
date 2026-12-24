@@ -6,7 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,7 +25,7 @@ def urls(hits: Sequence[SearchHit]) -> list[str]:
 
 
 @dataclass
-class FakeScriptedSearch:
+class FakeScriptedSearch(DocumentSearch):
     """Answers every search with the same hits, after some seconds."""
 
     hits: Sequence[SearchHit] = ()

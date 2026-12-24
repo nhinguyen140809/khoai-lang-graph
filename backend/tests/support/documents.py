@@ -5,7 +5,12 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.documents.application.ports import DocumentFileStore
 from khoailanggraph.modules.documents.domain.document import DocumentPage
+from khoailanggraph.modules.documents.domain.repositories import (
+    DocumentReadRepository,
+    DocumentWriteRepository,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -14,7 +19,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.documents.domain.document import DocumentVersion, UploadedDocument
 
 
-class InMemoryDocumentRepository:
+class InMemoryDocumentRepository(DocumentReadRepository, DocumentWriteRepository):
     def __init__(self) -> None:
         self.documents: dict[UUID, UploadedDocument] = {}
         self.versions: list[DocumentVersion] = []
@@ -59,7 +64,7 @@ class FailingVersionRepository(InMemoryDocumentRepository):
         raise RuntimeError(document_id)
 
 
-class InMemoryFileStore:
+class InMemoryFileStore(DocumentFileStore):
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
 

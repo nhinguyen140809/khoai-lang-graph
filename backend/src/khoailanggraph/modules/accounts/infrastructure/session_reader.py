@@ -12,6 +12,7 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_sessions i
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http.request_state import SignedInUser
+from khoailanggraph.platform.http.session_reading import SessionReader
 
 if TYPE_CHECKING:
     from datetime import timedelta
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 
-class AccountSessionReader:
+class AccountSessionReader(SessionReader):
     """Finds the user of a live session in a transaction of its own, and writes the last use of
     the session at most once per `touch_interval`."""
 

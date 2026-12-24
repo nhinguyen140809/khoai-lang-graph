@@ -52,7 +52,7 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.features.runs.project_refs import heard_persona, project_refs
-from khoailanggraph.features.runs.sql_directive_sink import DirectiveSink
+from khoailanggraph.features.runs.sql_directive_sink import SqlDirectiveSink
 from khoailanggraph.features.runs.step_results import forget_results, save_results
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
@@ -120,7 +120,7 @@ class RunExecutor:
             thread.join(timeout)
 
 
-class UsageGate:
+class UsageGate(workflow.LlmGate):
     """Around every call to a model: the limits before it, the usage after it."""
 
     def __init__(self, walker: RunWalker) -> None:
@@ -353,7 +353,7 @@ class RunWalker:
             # intent router, and the router writes the directive for the step that does the work.
             self._say_something_else(decision.feedback or "")
         elif option and not chosen.get("approves"):
-            directive = DirectiveSink(self.session, lambda: None).create_directive(
+            directive = SqlDirectiveSink(self.session, lambda: None).create_directive(
                 str(self.run.id),
                 "rework",
                 target_node=target,
@@ -534,7 +534,7 @@ class RunWalker:
             changes=self.changes,
             keep_result=self.results.append,
             note_stream=self.journal.add_notes,
-            directive_sink=DirectiveSink(
+            directive_sink=SqlDirectiveSink(
                 self.session, lambda: self.step.id if self.step is not None else None
             ),
             llm_gate=UsageGate(self),

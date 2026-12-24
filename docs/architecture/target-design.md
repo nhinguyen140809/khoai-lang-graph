@@ -39,7 +39,8 @@ Các luật:
    `application` được import là public API của module.
 3. **Không có vòng**: không module nào import module đang import nó. Module cần một module như
    vậy thì khai báo interface riêng cho module kia implement (cách phá vòng của Acyclic
-   Dependencies Principle).
+   Dependencies Principle). Interface chỉ do module ở dưới khai báo; hai module không khai báo
+   interface cho nhau.
 4. **Shared code** không import module nào. Chỉ `infrastructure` của module và entry point
    được import shared code, trừ shared types mà mọi package được import.
 5. **Entry point** (API application, worker, evaluation harness) tạo implementation mà
@@ -63,6 +64,19 @@ Các luật:
    gọn thì không thêm Facade, vì chính `application` đã là public API. Facade không tự ngăn
    được import thẳng vào bên trong module; việc đó do contract 2 ở danh sách dưới đây đảm
    nhiệm.
+10. **Implementation khai báo interface mà nó implement** bằng cách kế thừa Protocol
+    (`class SqlItemCounts(ItemCounts)`), giống `implements` của Java; fake trong test cũng vậy.
+    Type checker kiểm tra class ngay tại chỗ khai báo, và import của class cho thấy chiều phụ
+    thuộc; vì interface nằm ở module ở dưới (luật 3), import này cùng chiều với import giữa hai
+    module. Adapter cho interface của một module mà Workflow cung cấp dữ liệu nằm ở Execution
+    hoặc composition root, vì Workflow không import module (luật 6). Class của shared code đã có
+    đúng các method của interface của một module không khai báo được interface đó, vì shared
+    code không import module (luật 4); `infrastructure` của module kế thừa class đó và khai báo
+    thêm interface (`class OpaqueSessionTokens(OpaqueTokens, SessionTokens)`). Repository tách
+    thành phần đọc và phần ghi (`UserReadRepository`, `UserWriteRepository`), và bên gọi chỉ
+    phụ thuộc vào phần nó dùng. Chỉ những gì không có class của dự án giữ structural:
+    hàm (`Endpoint` của route, `GraphNode` của node trong graph) và class của thư viện
+    (`UploadedFile` của web framework).
 
 Import một module được phép thực hiện từ module khác (mọi import khác bị chặn):
 
@@ -182,9 +196,10 @@ transaction ngắn riêng, nên chi phí của một lần thử bị ngắt v�
 
 ## 3. Các interface mà workflow cần từ ngoài
 
-Nguyên tắc: interface sống cùng consumer (workflow cần gì thì workflow khai báo), adapter viết
-structural Protocol (không kế thừa, như hiện tại). Mỗi role nhận đúng những interface mà task
-của nó cần. Execution implement từng interface bằng cách gọi module ghi ở cột cuối.
+Nguyên tắc: interface sống cùng consumer (workflow cần gì thì workflow khai báo), adapter khai
+báo interface mà nó implement bằng cách kế thừa Protocol (mục 1, luật 10). Mỗi role nhận đúng
+những interface mà task của nó cần. Execution implement từng interface bằng cách gọi module ghi
+ở cột cuối.
 
 | Interface | Dùng để | Implement bằng |
 |---|---|---|
@@ -422,7 +437,7 @@ giúp nấc 1 lên nấc 3 không đổi engine.
 | O | thêm provider: đăng ký vào ProviderRegistry; thêm node/edge/prompt: sửa definition.json; thêm hành vi giữa bước: append StepGuard; thêm worker: thêm process, không sửa code; thêm chức năng: thêm một module, các module khác không đổi |
 | L | interface nhỏ với hợp đồng rõ + `safe_node` đồng nhất lỗi; không có cặp class biến thể thay hành vi của nhau; test hợp đồng từng interface trong CI |
 | I | ArtifactSink 16 method không còn là interface của workflow; workflow nhận đúng các interface đọc ở mục 3, mỗi role chỉ nhận những interface task của nó cần |
-| D | `application` khai báo interface, `infrastructure` implement; workflow chỉ import `domain` của Artifacts và interface của chính nó; module không import `infrastructure` của nhau; mọi wiring nằm ở composition root; adapter không import interface (structural) |
+| D | `application` khai báo interface, `infrastructure` implement; workflow chỉ import `domain` của Artifacts và interface của chính nó; module không import `infrastructure` của nhau; mọi wiring nằm ở composition root; adapter kế thừa interface mà nó implement |
 
 ### Design pattern
 

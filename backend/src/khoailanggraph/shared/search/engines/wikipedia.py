@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel
 
 from khoailanggraph.shared.html_text import strip_tags
+from khoailanggraph.shared.search.contract import PageReader, SearchEngine
 from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
@@ -45,7 +46,7 @@ class _PageAnswer(BaseModel):
 
 
 @dataclass(frozen=True)
-class WikipediaSearchEngine:
+class WikipediaSearchEngine(SearchEngine):
     """Asks the search of the English Wikipedia, which answers with titles and snippets."""
 
     reader: HttpReader
@@ -81,7 +82,7 @@ class WikipediaSearchEngine:
 
 
 @dataclass(frozen=True)
-class WikipediaPageReader:
+class WikipediaPageReader(PageReader):
     """Reads the plain text of a page of Wikipedia, found by the title of the hit."""
 
     reader: HttpReader

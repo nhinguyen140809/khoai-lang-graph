@@ -6,6 +6,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.search.contract import SearchEngine
+
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
@@ -18,7 +20,7 @@ _YEAR_LENGTH = 4
 
 
 @dataclass(frozen=True)
-class ArxivSearchEngine:
+class ArxivSearchEngine(SearchEngine):
     """Asks arXiv for the papers that hold every word of a query."""
 
     reader: HttpReader

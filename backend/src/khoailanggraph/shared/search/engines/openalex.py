@@ -7,6 +7,8 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
+from khoailanggraph.shared.search.contract import SearchEngine
+
 if TYPE_CHECKING:
     from khoailanggraph.shared.search.contract import SearchHit, SearchOptions
     from khoailanggraph.shared.search.http_reader import HttpReader
@@ -49,7 +51,7 @@ class _Answer(BaseModel):
 
 
 @dataclass(frozen=True)
-class OpenAlexSearchEngine:
+class OpenAlexSearchEngine(SearchEngine):
     """Asks OpenAlex for the papers that have an abstract."""
 
     reader: HttpReader
