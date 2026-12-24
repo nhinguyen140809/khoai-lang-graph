@@ -13,8 +13,9 @@ from khoailanggraph.shared.observability.tracing import OpenSpan, open_span, spa
 if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
-    from khoailanggraph.domain.changes import Change
     from khoailanggraph.features.runs.models import RunRow, RunStepRow
+
+    from khoailanggraph.domain.changes import Change
 
 
 class WalkTrace:

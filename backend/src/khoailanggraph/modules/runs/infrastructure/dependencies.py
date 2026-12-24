@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
 
 from fastapi import Depends, Request
-
-from khoailanggraph.features.runs import RUN_DISPATCHER, service
 from khoailanggraph.features.runs.config import RunPolicy
 from khoailanggraph.features.runs.models import RunRow
+
+from khoailanggraph.features.runs import RUN_DISPATCHER, service
 from khoailanggraph.modules.model_catalog import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.app_state import state_of
 from khoailanggraph.platform.http import (
@@ -22,7 +22,6 @@ from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-
     from khoailanggraph.features.runs.background import RunDispatcher
 
 

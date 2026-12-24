@@ -7,24 +7,24 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import structlog
-from sqlalchemy import select
-
-from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.job_kinds import RUN_JOB
 from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow, RunRow
 from khoailanggraph.features.runs.recovery import fail_stopped_run
+from sqlalchemy import select
+
+from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import JobHandler, enqueue
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
+    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
     from khoailanggraph.platform.jobs import Claim
 
 GIVEN_UP = "The run was started again several times, and each time it stopped before its end."

@@ -6,15 +6,16 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.models import DirectiveRow
+
 from khoailanggraph.platform.ids import UUID
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from sqlalchemy.orm import Session
-
     from khoailanggraph.features.runs.journal import RunJournal
     from khoailanggraph.features.runs.tracing import WalkTrace
+    from sqlalchemy.orm import Session
+
     from khoailanggraph.modules.workflow import StepResult
 
 

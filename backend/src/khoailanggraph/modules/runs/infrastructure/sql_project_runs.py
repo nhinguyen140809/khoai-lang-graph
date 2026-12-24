@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.features.runs.models import RunRow
 from sqlalchemy import exists, select
 
-from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.artifacts import ProjectRuns
 from khoailanggraph.shared.types.run_status import RunStatus
 

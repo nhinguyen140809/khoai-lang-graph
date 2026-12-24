@@ -36,8 +36,6 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.model_id import ModelId
 
 
-from khoailanggraph.features.assistant.schemas import UiCommand
-from khoailanggraph.features.runs import schemas, usage
 from khoailanggraph.features.runs.models import (
     DirectiveRow,
     HumanDecisionRow,
@@ -45,6 +43,9 @@ from khoailanggraph.features.runs.models import (
     RunRow,
     RunStepRow,
 )
+
+from khoailanggraph.features.assistant.schemas import UiCommand
+from khoailanggraph.features.runs import schemas, usage
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow

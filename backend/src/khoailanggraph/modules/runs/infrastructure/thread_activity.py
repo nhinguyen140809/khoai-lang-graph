@@ -5,10 +5,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.features.runs.models import RunRow
 from sqlalchemy import func, select
 
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
-from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.threads import ThreadRunOverview, UnfinishedThreadRuns
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 

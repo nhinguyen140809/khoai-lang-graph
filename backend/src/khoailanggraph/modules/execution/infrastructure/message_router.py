@@ -6,12 +6,6 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Request
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
-
-from khoailanggraph.features.assistant import recorder as assistant_recorder
-from khoailanggraph.features.runs import config as run_config
-from khoailanggraph.features.runs import replying, schemas, service
 from khoailanggraph.features.runs.dependencies import (
     Policy,
     RunRequestLimit,
@@ -20,6 +14,12 @@ from khoailanggraph.features.runs.dependencies import (
 from khoailanggraph.features.runs.models import (
     RunRow,
 )
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from khoailanggraph.features.assistant import recorder as assistant_recorder
+from khoailanggraph.features.runs import config as run_config
+from khoailanggraph.features.runs import replying, schemas, service
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.threads import MessageDelivery, OwnedThreadSnapshot, OwnsThread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
@@ -35,9 +35,8 @@ from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
-    from sqlalchemy.ext.asyncio import AsyncSession
-
     from khoailanggraph.features.runs.background import RunDispatcher
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 router = APIRouter()
 

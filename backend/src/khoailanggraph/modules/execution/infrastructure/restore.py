@@ -11,10 +11,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.features.runs.models import RunStepRow
 from sqlalchemy import select
 
 from khoailanggraph.domain.statuses import ChangeReason
-from khoailanggraph.features.runs.models import RunStepRow
 from khoailanggraph.modules.artifacts.infrastructure import user_versions
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,

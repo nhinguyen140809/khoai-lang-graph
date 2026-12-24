@@ -17,6 +17,10 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import structlog
+from khoailanggraph.features.runs.config import RunChoices
+from khoailanggraph.features.runs.locking import lock_run
+from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.features.runs.tracing import walk_trace
 from sqlalchemy import and_, or_, select
 
 from khoailanggraph.domain.run_config import RunConfig
@@ -25,10 +29,6 @@ from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
-from khoailanggraph.features.runs.config import RunChoices
-from khoailanggraph.features.runs.locking import lock_run
-from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.runs.tracing import walk_trace
 from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery

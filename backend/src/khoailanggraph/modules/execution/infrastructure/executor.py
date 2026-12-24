@@ -27,15 +27,6 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
-from sqlalchemy import func, select
-from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
-
-from khoailanggraph.domain.errors import NotNumberedError
-from khoailanggraph.domain.run_config import ExecutionConfig
-from khoailanggraph.domain.statuses import InterruptStatus
-from khoailanggraph.features.runs import config as run_config_rules
-from khoailanggraph.features.runs import messages, recovery, restore, service
-from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.journal import RunJournal
 from khoailanggraph.features.runs.locking import lock_run
@@ -52,6 +43,15 @@ from khoailanggraph.features.runs.step_results import forget_results, save_resul
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
+
+from khoailanggraph.domain.errors import NotNumberedError
+from khoailanggraph.domain.run_config import ExecutionConfig
+from khoailanggraph.domain.statuses import InterruptStatus
+from khoailanggraph.features.runs import config as run_config_rules
+from khoailanggraph.features.runs import messages, recovery, restore, service
+from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
 from khoailanggraph.modules.model_access import NoteStream, Usage, add_usage, usage_of, zero_usage
@@ -87,10 +87,10 @@ from khoailanggraph.shared.types.run_status import RunStatus
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
     from sqlalchemy import Engine
 
     from khoailanggraph.domain.change_set import ChangeSet
-    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
     from khoailanggraph.shared.types.model_id import ModelId
 
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the

@@ -9,19 +9,6 @@ from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
-
-from khoailanggraph.domain.statuses import FINISHED_RUN_STATUSES, InterruptStatus
-from khoailanggraph.features.runs import config as run_config
-from khoailanggraph.features.runs import (
-    events,
-    message_router,
-    messages,
-    review_router,
-    schemas,
-    service,
-)
 from khoailanggraph.features.runs.dependencies import (
     DefaultMonthlyBudget,
     OwnedRun,
@@ -39,7 +26,20 @@ from khoailanggraph.features.runs.models import (
     RunStepRow,
 )
 from khoailanggraph.features.runs.monthly_usage import usage_of_month
-from khoailanggraph.features.runs.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.features.runs.usage_schemas import UsageResponse
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from khoailanggraph.domain.statuses import FINISHED_RUN_STATUSES, InterruptStatus
+from khoailanggraph.features.runs import config as run_config
+from khoailanggraph.features.runs import (
+    events,
+    message_router,
+    messages,
+    review_router,
+    schemas,
+    service,
+)
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.threads import OwnsThread, threads_facade
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow

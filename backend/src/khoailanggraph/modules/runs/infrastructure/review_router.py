@@ -6,12 +6,6 @@ from http import HTTPStatus
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
-
-from khoailanggraph.domain.statuses import InterruptStatus
-from khoailanggraph.features.runs import messages, schemas, service
-from khoailanggraph.features.runs import resume as resume_rules
 from khoailanggraph.features.runs.dependencies import (
     OwnsRun,
     Policy,
@@ -23,6 +17,12 @@ from khoailanggraph.features.runs.models import (
     HumanDecisionRow,
     InterruptRow,
 )
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from khoailanggraph.domain.statuses import InterruptStatus
+from khoailanggraph.features.runs import messages, schemas, service
+from khoailanggraph.features.runs import resume as resume_rules
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
