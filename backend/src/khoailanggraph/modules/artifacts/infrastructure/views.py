@@ -4,12 +4,11 @@ their titles."""
 from __future__ import annotations
 
 import json
-from functools import lru_cache
 from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.kind_layouts import layout_of
 from khoailanggraph.modules.artifacts.infrastructure import schemas
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
@@ -17,6 +16,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 )
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -172,20 +172,16 @@ def matches(item: schemas.Item, query: str) -> bool:
     return lowered in json.dumps(item.content, ensure_ascii=False).lower()
 
 
-@lru_cache
-def _title_field(kind: str) -> str | None:
-    field = schema_dict(kind).get("x-ui-title-field")
-    return None if field is None else str(field)
-
-
 def item_title(row: ArtifactItemRow) -> str:
     """What an item is called: its title field, else its key."""
-    return _title_or_key(_title_field(str(row.kind)), read_object(row.content_json), str(row.key))
+    return _title_or_key(
+        layout_of(ItemKind(row.kind)).title_field, read_object(row.content_json), str(row.key)
+    )
 
 
 def entry_title(item: ItemEntry) -> str:
     """What the item of an entry is called: its title field, else its key."""
-    return _title_or_key(_title_field(item.kind), item.content, item.key)
+    return _title_or_key(layout_of(item.kind).title_field, item.content, item.key)
 
 
 def _title_or_key(title_field: str | None, content: Mapping[str, object], key: str) -> str:

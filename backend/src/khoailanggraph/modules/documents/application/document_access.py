@@ -10,7 +10,7 @@ from khoailanggraph.shared.types.errors import not_found
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from khoailanggraph.modules.documents.application.ports import IsProjectOpen
+    from khoailanggraph.modules.documents.application.ports import ProjectAccessCheck
     from khoailanggraph.modules.documents.domain.document import UploadedDocument
     from khoailanggraph.modules.documents.domain.repositories import DocumentReadRepository
 
@@ -18,9 +18,11 @@ if TYPE_CHECKING:
 class DocumentAccess:
     """Finds a live document in a project that the user may open."""
 
-    def __init__(self, repository: DocumentReadRepository, is_project_open: IsProjectOpen) -> None:
+    def __init__(
+        self, repository: DocumentReadRepository, can_open_project: ProjectAccessCheck
+    ) -> None:
         self._repository = repository
-        self._is_project_open = is_project_open
+        self._can_open_project = can_open_project
 
     async def open_document(self, document_id: UUID, user_id: UUID) -> UploadedDocument:
         """The live document, when the user may open its project; `not_found` otherwise, with the
@@ -28,6 +30,6 @@ class DocumentAccess:
         document = await self._repository.by_id(document_id)
         if document is None or not document.is_live():
             raise not_found(messages.DOCUMENT_NOT_FOUND)
-        if not await self._is_project_open(document.project_id, user_id):
+        if not await self._can_open_project(document.project_id, user_id):
             raise not_found(messages.DOCUMENT_NOT_FOUND)
         return document

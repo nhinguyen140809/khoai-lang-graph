@@ -52,7 +52,7 @@ def user_threads(request: Request, db: deps.DbSession) -> Threads:
     projects = projects_facade(db)
     return Threads(
         SqlThreadRepository(db),
-        open_project=projects.open_project,
+        ensure_project_open=projects.open_project,
         runs=state_of(request.app, THREAD_PORTS).unfinished_runs(db),
         clock=utcnow,
         new_id=new_id,
@@ -64,8 +64,8 @@ def thread_summaries(request: Request, db: deps.DbSession) -> ThreadSummaries:
     projects = projects_facade(db)
     return ThreadSummaries(
         SqlThreadRepository(db),
-        open_project=projects.open_project,
-        project_ids_open_to=projects.ids_open_to,
+        ensure_project_open=projects.open_project,
+        accessible_project_ids=projects.ids_open_to,
         runs=state_of(request.app, THREAD_PORTS).run_overview(db),
     )
 

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.threads.application.ports import (
-        OpenProject,
+        ProjectAccessGuard,
         UnfinishedThreadRuns,
     )
     from khoailanggraph.modules.threads.domain.repositories import ThreadWriteRepository
@@ -45,13 +45,13 @@ class Threads:
         self,
         threads: ThreadWriteRepository,
         *,
-        open_project: OpenProject,
+        ensure_project_open: ProjectAccessGuard,
         runs: UnfinishedThreadRuns,
         clock: Clock,
         new_id: IdSource,
     ) -> None:
         self._threads = threads
-        self._open_project = open_project
+        self._ensure_project_open = ensure_project_open
         self._runs = runs
         self._clock = clock
         self._new_id = new_id
@@ -59,7 +59,7 @@ class Threads:
     async def create(self, project_id: UUID, user_id: UUID) -> Thread:
         """Create an empty thread of a project that the user may open; its first message later
         fills it. A project that the user may not open raises `not_found`."""
-        await self._open_project(project_id, user_id)
+        await self._ensure_project_open(project_id, user_id)
         now = self._clock()
         thread = Thread(
             id=self._new_id(),

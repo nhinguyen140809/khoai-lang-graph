@@ -7,6 +7,7 @@ from khoailanggraph.modules.artifacts.application.ports import (
     TraceLinkStore,
     WorkflowDocuments,
 )
+from khoailanggraph.modules.artifacts.domain.kind_layouts import KindLayout, LabeledField, layout_of
 from khoailanggraph.modules.artifacts.infrastructure.change_store import (
     ArtifactUnitOfWork,
     ChangeJournal,
@@ -20,6 +21,8 @@ __all__ = [
     "ChangeJournal",
     "ItemAccess",
     "ItemDirectory",
+    "KindLayout",
+    "LabeledField",
     "OpenReviews",
     "SqlEntryLookup",
     "SqlItemCounts",
@@ -27,4 +30,5 @@ __all__ = [
     "WorkflowDocuments",
     "item_access",
     "item_directory",
+    "layout_of",
 ]

@@ -128,7 +128,7 @@ def _threads(
 ) -> Threads:
     return Threads(
         repository,
-        open_project=projects.open_project,
+        ensure_project_open=projects.open_project,
         runs=FakeThreadRuns(repository.calls, unfinished=unfinished),
         clock=lambda: LATER,
         new_id=uuid4,
@@ -140,8 +140,8 @@ def _summaries(
 ) -> ThreadSummaries:
     return ThreadSummaries(
         repository,
-        open_project=projects.open_project,
-        project_ids_open_to=projects.ids_open_to,
+        ensure_project_open=projects.open_project,
+        accessible_project_ids=projects.ids_open_to,
         runs=runs,
     )
 

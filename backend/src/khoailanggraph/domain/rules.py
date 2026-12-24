@@ -22,7 +22,7 @@ from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.errors import RuleName, Violation
 from khoailanggraph.domain.links import SECTION_KIND, SUPERSEDES, allowed_target_kinds
-from khoailanggraph.domain.registry import all_kinds, schema_dict
+from khoailanggraph.domain.registry import all_kinds, schema_dict, schema_dict_at
 from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
@@ -37,14 +37,17 @@ MAX_SECTION_DEPTH = 4
 def schema_with_value_lists(
     kind: str,
     value_lists: Mapping[str, Sequence[Mapping[str, Any]]],
+    version: int | None = None,
 ) -> dict[str, Any]:
-    """A kind's content schema with every `x-value-list` field given its enum.
+    """A kind's content schema (at `version`, else the canonical one; empty when that version does
+    not exist) with every `x-value-list` field given its enum.
 
     Mirrors what the client sees: the keys of the named value list of the
     definition in use become the field's enum (null appended when the field is
     nullable), and each value's description joins the field description.
     """
-    schema = copy.deepcopy(dict(schema_dict(kind)))
+    source = schema_dict(kind) if version is None else schema_dict_at(kind, version)
+    schema = copy.deepcopy(dict(source or {}))
     for _field, spec in schema.get("properties", {}).items():  # noqa: PERF102 - older than the rule
         if not isinstance(spec, dict) or "x-value-list" not in spec:  # noqa: PLR2004 - older than the rule
             continue
