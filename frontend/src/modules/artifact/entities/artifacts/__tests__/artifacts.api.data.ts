@@ -1,7 +1,7 @@
 import { artifactFixtureByKind } from '@/mocks/artifacts/fixtures/artifacts.fixtures'
 import { projectIds } from '@/mocks/shared/db'
 import { apiEndpoints } from '@/shared/api/endpoints'
-import { HttpMethod, HttpStatus } from '@/shared/api/http'
+import { HttpHeader, HttpMethod, HttpStatus } from '@/shared/api/http'
 import { serverErrorOn } from '@/test/msw'
 import type { SentRequestCase } from '@/test/suites'
 
@@ -45,8 +45,13 @@ export const sentRequestCases = [
   },
   {
     name: 'restores a version of an artifact',
-    call: () => restoreArtifact(plan.id, 1),
-    request: { method: 'POST', path: `${artifactPath}/restore`, body: { version: 1 } },
+    call: () => restoreArtifact(plan.id, 1, plan.version),
+    request: {
+      method: 'POST',
+      path: `${artifactPath}/restore`,
+      body: { version: 1 },
+      headers: { [HttpHeader.IfMatch]: String(plan.version) },
+    },
   },
 ] satisfies SentRequestCase[]
 

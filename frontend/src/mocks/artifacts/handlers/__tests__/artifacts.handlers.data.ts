@@ -1,5 +1,5 @@
 import { apiEndpoints } from '@/shared/api/endpoints'
-import { HttpStatus } from '@/shared/api/http'
+import { HttpHeader, HttpStatus } from '@/shared/api/http'
 import type { RejectedRequestCase } from '@/test/suites'
 
 import { projectIds } from '../../../shared/db'
@@ -7,6 +7,7 @@ import { artifactFixtureByKind } from '../../fixtures/artifacts.fixtures'
 
 const analysis = artifactFixtureByKind(projectIds.mentor, 'requirements_analysis')
 const artifactPath = apiEndpoints.artifact.path({ artifactId: analysis.id })
+const readAnalysis = { [HttpHeader.IfMatch]: String(analysis.version) }
 
 /** A request the handlers refuse, and the status and code of the answer. */
 export const artifactRejectedCases: RejectedRequestCase[] = [
@@ -36,6 +37,7 @@ export const artifactRejectedCases: RejectedRequestCase[] = [
     method: 'POST',
     path: `${artifactPath}/restore`,
     body: { version: 9 },
+    headers: readAnalysis,
     status: HttpStatus.UnprocessableContent,
     answer: { code: 'validation_failed' },
   },
@@ -45,8 +47,18 @@ export const artifactRejectedCases: RejectedRequestCase[] = [
     method: 'POST',
     path: `${artifactPath}/restore`,
     body: { version: 1 },
+    headers: readAnalysis,
     status: HttpStatus.Conflict,
     answer: { code: 'invalid_state' },
+  },
+  {
+    name: 'refuses a restore from a version the artifact no longer has',
+    method: 'POST',
+    path: `${artifactPath}/restore`,
+    body: { version: 1 },
+    headers: { [HttpHeader.IfMatch]: String(analysis.version - 1) },
+    status: HttpStatus.Conflict,
+    answer: { code: 'version_conflict' },
   },
   {
     name: 'refuses a read of the versions of an artifact when the scenario answers an error',
@@ -87,4 +99,4 @@ export const scenarioCases = [
   },
 ]
 
-export { analysis }
+export { analysis, readAnalysis }

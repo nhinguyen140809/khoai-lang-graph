@@ -1,16 +1,21 @@
 import { screen } from '@testing-library/react'
+import { http } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 
 import {
   artifactFixtureByKind,
   itemFixtureByKey,
 } from '@/mocks/artifacts/fixtures/artifacts.fixtures'
+import { server } from '@/mocks/msw-server.setup'
 import { projectIds } from '@/mocks/shared/db'
+import { versionConflict } from '@/mocks/shared/http/response'
 import { recordChangeMessages } from '@/modules/artifact/entities'
+import { apiEndpoints } from '@/shared/api/endpoints'
 import { openPage } from '@/test/msw'
 import { renderWithProviders } from '@/test/render'
 import { expectText, pressButton, spyOnToast } from '@/test/steps'
 
+import { restoreMessages } from '../../restore.constants'
 import { RestoreVersionDialog } from '../RestoreVersionDialog'
 
 const item = itemFixtureByKey(projectIds.mentor, 'AR-007')
@@ -67,6 +72,27 @@ describe('RestoreVersionDialog', () => {
     await pressButton('Restore')
 
     expect(toasts).toHaveBeenCalledWith(recordChangeMessages.locked)
+  })
+
+  it('says that the content changed when the item moved on since it was read', async () => {
+    const toasts = spyOnToast('error')
+    // Another change made a new version after the page read the item.
+    server.use(
+      http.post(apiEndpoints.itemRestore.pattern, () => versionConflict('The item moved on.')),
+    )
+    renderWithProviders(
+      <RestoreVersionDialog
+        revisionKey={`item:${item.id}@1`}
+        open
+        onOpenChange={() => undefined}
+        onClosed={() => undefined}
+        onChanged={() => undefined}
+      />,
+    )
+
+    await pressButton('Restore')
+
+    expect(toasts).toHaveBeenCalledWith(restoreMessages.changedSince)
   })
 
   it('speaks of a document when the record is an artifact', async () => {

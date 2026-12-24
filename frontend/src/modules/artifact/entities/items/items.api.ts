@@ -86,19 +86,31 @@ export function getItem(itemId: string, version?: number): Promise<ArtifactItem>
   })
 }
 
-/** Deletes an item; its versions stay readable. A section that still holds items cannot be deleted. */
-export function deleteItem(itemId: string): Promise<void> {
+/**
+ * Deletes an item; its versions stay readable. A section that still holds items cannot be deleted.
+ * `readVersion` is the version the user read: an item that moved on since answers a version conflict.
+ */
+export function deleteItem(itemId: string, readVersion: number): Promise<void> {
   return apiCommand(apiEndpoints.item.path({ itemId }), {
     action: 'delete the item',
     method: HttpMethod.Delete,
+    readVersion,
   })
 }
 
-/** Makes an old version of an item current again, as a new version. */
-export function restoreItem(itemId: string, version: number): Promise<ArtifactItem> {
+/**
+ * Makes an old version of an item current again, as a new version. `readVersion` is the version
+ * the user read: an item that moved on since answers a version conflict.
+ */
+export function restoreItem(
+  itemId: string,
+  version: number,
+  readVersion: number,
+): Promise<ArtifactItem> {
   return apiRequest(apiEndpoints.itemRestore.path({ itemId }), itemSchema, {
     action: 'restore the item',
     method: HttpMethod.Post,
     body: { version },
+    readVersion,
   })
 }

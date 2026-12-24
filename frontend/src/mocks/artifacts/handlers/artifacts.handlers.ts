@@ -26,6 +26,7 @@ import {
 import {
   artifactNotFound,
   invalidRestoreVersion,
+  refuseStaleVersion,
   refuseWhileStepMayRun,
   versionNotFound,
 } from '../artifacts.problems'
@@ -75,7 +76,8 @@ export const artifactHandlers = [
     await answerScenario('restore-artifact')
     const artifact = findArtifact(pathParam(params, 'artifactId'))
     if (artifact === undefined) return artifactNotFound()
-    const refused = refuseWhileStepMayRun(artifact.project_id)
+    const refused =
+      refuseWhileStepMayRun(artifact.project_id) ?? refuseStaleVersion(request, artifact)
     if (refused !== null) return refused
     const { version } = await readBodyFields(request)
     const target = artifactRevisions(artifact).find((entry) => entry.version === version)

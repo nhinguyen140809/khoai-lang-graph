@@ -78,23 +78,23 @@ export const sentRequestCases: {
   sent: {
     method: HttpMethod
     type: string | null
-    trace: string | null
+    readVersion: string | null
     key: string | null
     body: unknown
   }
 }[] = [
   {
-    name: 'a body as JSON, with the headers given',
+    name: 'a body as JSON, with the version read in If-Match',
     options: {
       action: 'save the thing',
       method: 'PUT',
       body: { name: 'A' },
-      headers: { 'X-Trace': 't1' },
+      readVersion: 3,
     },
     sent: {
       method: 'PUT',
       type: MediaType.Json,
-      trace: 't1',
+      readVersion: '3',
       key: null,
       body: { name: 'A' },
     },
@@ -102,7 +102,7 @@ export const sentRequestCases: {
   {
     name: 'no content type without a body',
     options: { action: 'load the thing' },
-    sent: { method: 'GET', type: null, trace: null, key: null, body: null },
+    sent: { method: 'GET', type: null, readVersion: null, key: null, body: null },
   },
   {
     name: 'an idempotency key as a header, with the body',
@@ -112,12 +112,12 @@ export const sentRequestCases: {
       body: { a: 1 },
       idempotencyKey: 'k1',
     },
-    sent: { method: 'POST', type: MediaType.Json, trace: null, key: 'k1', body: { a: 1 } },
+    sent: { method: 'POST', type: MediaType.Json, readVersion: null, key: 'k1', body: { a: 1 } },
   },
   {
     name: 'an idempotency key without a body',
     options: { action: 'retry the thing', method: 'POST', idempotencyKey: 'k2' },
-    sent: { method: 'POST', type: null, trace: null, key: 'k2', body: null },
+    sent: { method: 'POST', type: null, readVersion: null, key: 'k2', body: null },
   },
 ]
 

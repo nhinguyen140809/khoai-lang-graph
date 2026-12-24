@@ -46,7 +46,7 @@ describe('apiRequest', () => {
         received = {
           method: request.method,
           type: request.headers.get(HttpHeader.ContentType),
-          trace: request.headers.get('X-Trace'),
+          readVersion: request.headers.get(HttpHeader.IfMatch),
           key: request.headers.get(HttpHeader.IdempotencyKey),
           body: text === '' ? null : (JSON.parse(text) as unknown),
         }

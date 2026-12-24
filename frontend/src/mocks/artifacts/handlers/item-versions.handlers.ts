@@ -7,15 +7,20 @@ import { invalidState, noContent } from '../../shared/http/response'
 import { answerScenario } from '../../shared/scenario'
 import { changeItem, recordArtifactChange } from '../artifacts.changes'
 import { childrenOf, findItem, findItemWithDeleted, itemRevisions } from '../artifacts.lookup'
-import { invalidRestoreVersion, itemNotFound, refuseWhileStepMayRun } from '../artifacts.problems'
+import {
+  invalidRestoreVersion,
+  itemNotFound,
+  refuseStaleVersion,
+  refuseWhileStepMayRun,
+} from '../artifacts.problems'
 
 /** The endpoints by which the user deletes an item or makes an old version of it current again. */
 export const itemVersionHandlers = [
-  http.delete(apiEndpoints.item.pattern, async ({ params }) => {
+  http.delete(apiEndpoints.item.pattern, async ({ params, request }) => {
     await answerScenario('delete-item')
     const item = findItem(pathParam(params, 'itemId'))
     if (item === undefined) return itemNotFound()
-    const refused = refuseWhileStepMayRun(item.project_id)
+    const refused = refuseWhileStepMayRun(item.project_id) ?? refuseStaleVersion(request, item)
     if (refused !== null) return refused
     if (childrenOf(item.artifact_id, item.id).length > 0) {
       return invalidState('The item still holds items; move or delete them first.')
@@ -29,7 +34,7 @@ export const itemVersionHandlers = [
     await answerScenario('restore-item')
     const item = findItemWithDeleted(pathParam(params, 'itemId'))
     if (item === undefined) return itemNotFound()
-    const refused = refuseWhileStepMayRun(item.project_id)
+    const refused = refuseWhileStepMayRun(item.project_id) ?? refuseStaleVersion(request, item)
     if (refused !== null) return refused
     const { version } = await readBodyFields(request)
     const target = itemRevisions(item).find((entry) => entry.version === version)

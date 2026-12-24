@@ -1,4 +1,4 @@
-import { useLatestRun } from '@/modules/run/entities/@x/project'
+import { isQueuedOrRunning, useLatestRun } from '@/modules/run/entities/@x/project'
 import { threadsByAttention, useProjectThreads } from '@/modules/thread/entities/@x/project'
 import { pageItems } from '@/shared/api/query-client'
 
@@ -26,14 +26,12 @@ export function useProjectRunResult(projectId: string): ProjectRunResult {
   return { state: 'success', run: run.data, threads: sorted }
 }
 
-/** The statuses of a run whose agents write to the documents of the project; a run that waits for the user writes nothing. */
-const writingRunStatuses = ['queued', 'running'] as const
-
 /**
  * Whether the agents of a project write now: its shown run works, so its documents change while
  * it goes. The pages of the trace follow while it does, and reload once when it stops.
  */
 export function useIsProjectWriting(projectId: string): boolean {
   const run = shownRun(useProjectRunResult(projectId))
-  return run !== null && (writingRunStatuses as readonly string[]).includes(run.status)
+  // A queued or running run writes; a run that waits for the user writes nothing.
+  return run !== null && isQueuedOrRunning(run.status)
 }

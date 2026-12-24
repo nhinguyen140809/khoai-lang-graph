@@ -8,7 +8,7 @@ import {
 import { projectIds } from '@/mocks/shared/db'
 import { renderHookWithProviders } from '@/test/render'
 
-import { restoreArtifact } from '../../../artifacts/artifacts.api'
+import { getArtifact, restoreArtifact } from '../../../artifacts/artifacts.api'
 import { useArtifact, useProjectArtifacts } from '../../../artifacts/hooks/useArtifactQueries'
 import { restoreItem } from '../../items.api'
 import { useApplyRecordChange } from '../useApplyRecordChange'
@@ -35,13 +35,19 @@ describe('useApplyRecordChange', () => {
     })
     const listLoadedAt = result.current.list.dataUpdatedAt
 
-    const restoredItem = await restoreItem(item.id, item.version)
+    const restoredItem = await restoreItem(item.id, item.version, item.version)
     await result.current.apply({ type: 'item', record: restoredItem })
     await waitFor(() => {
       expect(result.current.item.data?.version).toBe(item.version + 1)
     })
 
-    const restoredArtifact = await restoreArtifact(analysis.id, analysis.version)
+    // The restore of the item gave the analysis a new version: the restore reads the one it has now.
+    const analysisNow = await getArtifact(analysis.id)
+    const restoredArtifact = await restoreArtifact(
+      analysis.id,
+      analysis.version,
+      analysisNow.version,
+    )
     await result.current.apply({ type: 'artifact', record: restoredArtifact })
     await waitFor(() => {
       expect(result.current.artifact.data?.version).toBe(restoredArtifact.version)

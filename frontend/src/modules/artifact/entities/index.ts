@@ -4,6 +4,7 @@ export { allowedValues } from './artifacts/allowed-values.utils'
 export { getArtifact, listProjectArtifacts, restoreArtifact } from './artifacts/artifacts.api'
 export { reviewStatusLabels } from './artifacts/artifacts.constants'
 export { artifactKeys } from './artifacts/artifacts.keys'
+export { artifactDetailQuery } from './artifacts/artifacts.queries'
 export type {
   Artifact,
   ArtifactFilters,
@@ -50,6 +51,7 @@ export {
   restoreItem,
 } from './items/items.api'
 export { itemKeys } from './items/items.keys'
+export { itemDetailQuery } from './items/items.queries'
 export type {
   ArtifactItem,
   ArtifactItemFilters,

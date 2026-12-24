@@ -33,11 +33,20 @@ export function getArtifact(artifactId: string, version?: number): Promise<Artif
   )
 }
 
-/** Makes an old version of an artifact and of its items current again, as new versions. */
-export function restoreArtifact(artifactId: string, version: number): Promise<Artifact> {
+/**
+ * Makes an old version of an artifact and of its items current again, as new versions.
+ * `readVersion` is the version the user read: an artifact that moved on since answers a version
+ * conflict.
+ */
+export function restoreArtifact(
+  artifactId: string,
+  version: number,
+  readVersion: number,
+): Promise<Artifact> {
   return apiRequest(apiEndpoints.artifactRestore.path({ artifactId }), artifactSchema, {
     action: 'restore the artifact',
     method: HttpMethod.Post,
     body: { version },
+    readVersion,
   })
 }

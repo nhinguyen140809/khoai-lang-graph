@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 
 import type { Artifact, ArtifactItem, OutlineItem, Revision } from '@/modules/artifact/entities'
 import { apiEndpoints } from '@/shared/api/endpoints'
-import { HttpStatus } from '@/shared/api/http'
+import { HttpHeader, HttpStatus } from '@/shared/api/http'
 import { callApi, getApiItems, openPage } from '@/test/msw'
 import { itRejectsRequests } from '@/test/suites'
 
 import { changeItem, recordArtifactChange } from '../../artifacts.changes'
-import { findItem } from '../../artifacts.lookup'
+import { findArtifact, findItem, findItemWithDeleted } from '../../artifacts.lookup'
 import { analyzedPath, itemVersionRejectedCases } from './item-versions.handlers.data'
 import { analysis, analysisItems, analyzedRequirement } from './items.handlers.data'
 
@@ -27,12 +27,27 @@ async function readAnalysis() {
   ).body as Artifact
 }
 
+// The header that names the version of a record the mock server holds now, as a reader has it.
+function readVersionOf(record: { version: number } | undefined) {
+  if (record === undefined) throw new Error('The record is missing')
+  return { [HttpHeader.IfMatch]: String(record.version) }
+}
+
 function deleteItem() {
-  return callApi({ method: 'DELETE', path: analyzedPath })
+  return callApi({
+    method: 'DELETE',
+    path: analyzedPath,
+    headers: readVersionOf(findItem(analyzedRequirement.id)),
+  })
 }
 
 function restoreItemVersion(version: number) {
-  return callApi({ method: 'POST', path: `${analyzedPath}/restore`, body: { version } })
+  return callApi({
+    method: 'POST',
+    path: `${analyzedPath}/restore`,
+    body: { version },
+    headers: readVersionOf(findItemWithDeleted(analyzedRequirement.id)),
+  })
 }
 
 function restoreAnalysisVersion(version: number) {
@@ -40,6 +55,7 @@ function restoreAnalysisVersion(version: number) {
     method: 'POST',
     path: apiEndpoints.artifactRestore.path({ artifactId: analysis.id }),
     body: { version },
+    headers: readVersionOf(findArtifact(analysis.id)),
   })
 }
 

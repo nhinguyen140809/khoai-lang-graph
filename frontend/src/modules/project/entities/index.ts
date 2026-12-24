@@ -48,6 +48,7 @@ export {
   unfinishedRunCount,
 } from './projects/projects.utils'
 export { ProjectRunStreams } from './run-status/components/ProjectRunStreams'
+export { useHasQueuedOrRunningRun } from './run-status/hooks/useHasQueuedOrRunningRun'
 export { useIsProjectWriting, useProjectRunResult } from './run-status/hooks/useProjectRunResult'
 export type { ProjectRunResult } from './run-status/project-run-result.types'
 export { shownRun } from './run-status/project-run-result.utils'

@@ -54,7 +54,7 @@ describe('items api', () => {
   })
 
   it('reads an item as it was at an older version', async () => {
-    await deleteItem(analyzedRequirement.id)
+    await deleteItem(analyzedRequirement.id, analyzedRequirement.version)
 
     const older = await getItem(analyzedRequirement.id, analyzedRequirement.version)
 
@@ -62,11 +62,17 @@ describe('items api', () => {
   })
 
   it('does not find a deleted item again', async () => {
-    await deleteItem(analyzedRequirement.id)
+    await deleteItem(analyzedRequirement.id, analyzedRequirement.version)
 
     await expect(getItem(analyzedRequirement.id)).rejects.toMatchObject({
       status: HttpStatus.NotFound,
     })
+  })
+
+  it('answers a version conflict for a deletion from a version the item no longer has', async () => {
+    await expect(
+      deleteItem(analyzedRequirement.id, analyzedRequirement.version - 1),
+    ).rejects.toMatchObject({ status: HttpStatus.Conflict, code: 'version_conflict' })
   })
 
   itSendsRequests(sentRequestCases)

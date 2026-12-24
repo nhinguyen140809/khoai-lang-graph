@@ -7,7 +7,7 @@ import {
 import { projectIds } from '@/mocks/shared/db'
 import { emptyResponse } from '@/mocks/shared/http/response'
 import { apiEndpoints } from '@/shared/api/endpoints'
-import { HttpMethod, HttpStatus } from '@/shared/api/http'
+import { HttpHeader, HttpMethod, HttpStatus } from '@/shared/api/http'
 import { serverErrorOn } from '@/test/msw'
 import type { SentRequestCase } from '@/test/suites'
 
@@ -100,13 +100,23 @@ export const sentRequestCases = [
   },
   {
     name: 'deletes an item',
-    call: () => deleteItem(requirement.id),
-    request: { method: 'DELETE', path: itemPath, body: null },
+    call: () => deleteItem(requirement.id, requirement.version),
+    request: {
+      method: 'DELETE',
+      path: itemPath,
+      body: null,
+      headers: { [HttpHeader.IfMatch]: String(requirement.version) },
+    },
   },
   {
     name: 'restores a version of an item',
-    call: () => restoreItem(requirement.id, 1),
-    request: { method: 'POST', path: `${itemPath}/restore`, body: { version: 1 } },
+    call: () => restoreItem(requirement.id, 1, requirement.version),
+    request: {
+      method: 'POST',
+      path: `${itemPath}/restore`,
+      body: { version: 1 },
+      headers: { [HttpHeader.IfMatch]: String(requirement.version) },
+    },
   },
 ] satisfies SentRequestCase[]
 
@@ -125,7 +135,7 @@ export const apiErrorCases = [
   {
     name: 'a deletion of a section that still holds items',
     refuse: () => http.delete(apiEndpoints.item.pattern, () => emptyResponse(HttpStatus.Conflict)),
-    call: () => deleteItem(section.id),
+    call: () => deleteItem(section.id, section.version),
     error: {
       status: HttpStatus.Conflict,
       code: null,

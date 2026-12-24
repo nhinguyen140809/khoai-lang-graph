@@ -6,7 +6,12 @@ import { callApi, getApiItems, openPage } from '@/test/msw'
 import { itRejectsRequests } from '@/test/suites'
 
 import { projectIds } from '../../../shared/db'
-import { analysis, artifactRejectedCases, scenarioCases } from './artifacts.handlers.data'
+import {
+  analysis,
+  artifactRejectedCases,
+  readAnalysis,
+  scenarioCases,
+} from './artifacts.handlers.data'
 
 const artifactPath = apiEndpoints.artifact.path({ artifactId: analysis.id })
 
@@ -34,6 +39,7 @@ describe('the artifact handlers', () => {
       method: 'POST',
       path: `${artifactPath}/restore`,
       body: { version: 2 },
+      headers: readAnalysis,
     })
 
     expect(restored.body).toMatchObject({

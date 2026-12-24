@@ -9,9 +9,10 @@ import {
 } from '@/modules/workflow/entities/@x/artifact'
 import { cursorPagesOptions, type HookQueryOptions } from '@/shared/api/query-client'
 
-import { getItem, listArtifactItems, listProjectItems } from '../items.api'
+import { listArtifactItems, listProjectItems } from '../items.api'
 import { itemsPageSize, outlinePageSize, prefetchStaleMs } from '../items.constants'
 import { itemKeys } from '../items.keys'
+import { itemDetailQuery } from '../items.queries'
 import type { ArtifactItem, ArtifactItemFilters, ProjectItemFilters } from '../items.types'
 
 const itemsOfEachKind = (results: readonly { data: { items: ArtifactItem[] } | undefined }[]) =>
@@ -73,11 +74,7 @@ export function useItem(
   version?: number,
   { isEnabled = true }: HookQueryOptions = {},
 ) {
-  return useQuery({
-    queryKey: itemKeys.detail(itemId, version),
-    queryFn: () => getItem(itemId, version),
-    enabled: isEnabled,
-  })
+  return useQuery({ ...itemDetailQuery(itemId, version), enabled: isEnabled })
 }
 
 /**
@@ -90,11 +87,7 @@ export function usePrefetchItem() {
     (itemId: string) => {
       // A failure here is not shown: the page asks again when the item is opened.
       queryClient
-        .query({
-          queryKey: itemKeys.detail(itemId),
-          queryFn: () => getItem(itemId),
-          staleTime: prefetchStaleMs,
-        })
+        .query({ ...itemDetailQuery(itemId), staleTime: prefetchStaleMs })
         .catch(() => undefined)
     },
     [queryClient],

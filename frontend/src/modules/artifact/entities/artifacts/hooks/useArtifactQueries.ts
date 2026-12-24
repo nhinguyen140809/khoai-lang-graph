@@ -5,8 +5,9 @@ import type { ContentField } from '@/modules/workflow/entities/@x/artifact'
 import type { HookQueryOptions } from '@/shared/api/query-client'
 
 import { allowedValues } from '../allowed-values.utils'
-import { getArtifact, listProjectArtifacts } from '../artifacts.api'
+import { listProjectArtifacts } from '../artifacts.api'
 import { artifactKeys } from '../artifacts.keys'
+import { artifactDetailQuery } from '../artifacts.queries'
 import type { ArtifactFilters } from '../artifacts.types'
 
 /** The artifacts of a project, narrowed by the filters, in the order of the stages that make them. */
@@ -28,11 +29,7 @@ export function useArtifact(
   version?: number,
   { isEnabled = true }: HookQueryOptions = {},
 ) {
-  return useQuery({
-    queryKey: artifactKeys.detail(artifactId, version),
-    queryFn: () => getArtifact(artifactId, version),
-    enabled: isEnabled,
-  })
+  return useQuery({ ...artifactDetailQuery(artifactId, version), enabled: isEnabled })
 }
 
 /**
