@@ -16,15 +16,6 @@ UNFINISHED_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING, RunSta
 FINISHED_RUN_STATUSES = frozenset(RunStatus) - UNFINISHED_RUN_STATUSES
 
 
-class StepStatus(StrEnum):
-    """Where one step of a run stands."""
-
-    RUNNING = "running"
-    SUCCEEDED = "succeeded"
-    FAILED = "failed"
-    SKIPPED = "skipped"
-
-
 class InterruptStatus(StrEnum):
     """Whether a question of a run to the user waits, got its answer or was dropped."""
 
@@ -59,12 +50,3 @@ class ExportStatus(StrEnum):
     PENDING = "pending"
     READY = "ready"
     FAILED = "failed"
-
-
-class DirectiveSource(StrEnum):
-    """Where the instruction of a directive came from."""
-
-    MESSAGE = "message"
-    REVIEW_FEEDBACK = "review_feedback"
-    REWORK = "rework"
-    VALIDATION = "validation"

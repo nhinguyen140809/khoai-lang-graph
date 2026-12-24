@@ -9,7 +9,7 @@ from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
 from khoailanggraph.domain.keys import SchemaItemKeys
 from khoailanggraph.domain.links import SECTION_KIND
-from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
+from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 

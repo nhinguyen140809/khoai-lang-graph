@@ -18,7 +18,7 @@ from yaml import safe_load
 from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.artifacts.infrastructure.views import item_title
-from khoailanggraph.modules.workflow.requirements_engineering import (
+from khoailanggraph.modules.workflow import (
     latest_definition,
     latest_link_types,
 )

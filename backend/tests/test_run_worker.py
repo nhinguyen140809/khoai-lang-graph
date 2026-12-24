@@ -16,7 +16,6 @@ from sqlalchemy import func, select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs import RUN_JOB, locking
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
@@ -28,6 +27,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ProjectKeyCounterRow,
 )
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow

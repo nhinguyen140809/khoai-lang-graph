@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, nodes, routing
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    checkpoints,
+    node_ids,
+    nodes,
+    routing,
+)
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     AnalystOutput,
@@ -22,6 +27,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.task_brief import 
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
+
+    from khoailanggraph.modules.workflow import NodeId
 
 # The questions of the agent come with an `ask` checkpoint; its spec is the review one with them on.
 SPEC = {**wf.latest_definition().graph.nodes()["checkpoint_analysis"], "agent_questions": True}
@@ -234,22 +241,22 @@ def test_an_ask_without_a_brief_has_no_question() -> None:
     assert checkpoints._questions_to_ask(ask, {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
 
 
-def _outcome(node: str, feedback: str, *, automatic: bool = False) -> CheckpointOutcome:
+def _outcome(node: NodeId, feedback: str, *, automatic: bool = False) -> CheckpointOutcome:
     return CheckpointOutcome(node=node, option="", feedback=feedback, automatic=automatic)
 
 
 def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_it() -> None:
     state = {
         "checkpoint_outcomes": [
-            _outcome("ask_spec", "- How long until a room is released? Fifteen minutes"),
-            _outcome("checkpoint_spec", "Split the booking requirement."),
+            _outcome(node_ids.ASK_SPEC, "- How long until a room is released? Fifteen minutes"),
+            _outcome(node_ids.CHECKPOINT_SPEC, "Split the booking requirement."),
             # The agent asked again after a rework, and the user said the same.
-            _outcome("ask_spec", "- How long until a room is released? Fifteen minutes"),
-            _outcome("ask_spec", "- How many steps on a phone? Five steps"),
+            _outcome(node_ids.ASK_SPEC, "- How long until a room is released? Fifteen minutes"),
+            _outcome(node_ids.ASK_SPEC, "- How many steps on a phone? Five steps"),
         ]
     }
 
-    decided = TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions("checkpoint_spec")
+    decided = TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(node_ids.CHECKPOINT_SPEC)
 
     assert decided.splitlines().count("- How long until a room is released? Fifteen minutes") == 1
     assert "- How many steps on a phone? Five steps" in decided
@@ -259,12 +266,16 @@ def test_what_the_user_answered_to_the_questions_before_a_review_is_read_after_i
 def test_questions_that_were_not_answered_are_not_read_as_decisions() -> None:
     state = {
         "checkpoint_outcomes": [
-            _outcome("ask_spec", "- A default nobody chose? Fifteen minutes", automatic=True),
-            _outcome("ask_analysis", "- Another review's question? Keep them"),
+            _outcome(
+                node_ids.ASK_SPEC, "- A default nobody chose? Fifteen minutes", automatic=True
+            ),
+            _outcome(node_ids.ASK_ANALYSIS, "- Another review's question? Keep them"),
         ]
     }
 
-    assert TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions("checkpoint_spec") == ""
+    assert (
+        TaskBrief(outcomes=state["checkpoint_outcomes"]).decisions(node_ids.CHECKPOINT_SPEC) == ""
+    )
 
 
 def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
@@ -287,4 +298,4 @@ def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
 def test_a_draft_replaces_the_questions_that_were_asked_before_it() -> None:
     state: Any = {"review_briefs": {"checkpoint_spec": {"questions": [{"key": "limit"}]}}}
 
-    assert nodes._review_for(state, "checkpoint_spec", object()) == {"review_briefs": {}}  # noqa: SLF001 - older than the rule
+    assert nodes._review_for(state, node_ids.CHECKPOINT_SPEC, object()) == {"review_briefs": {}}  # noqa: SLF001 - older than the rule

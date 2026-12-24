@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
@@ -24,7 +25,7 @@ class KindNotDeclaredError(Exception):
 class EntryAccess:
     """The kinds a step may read and write; None for any kind."""
 
-    node: str
+    node: NodeId
     reads: frozenset[ArtifactKind] | None = None
     writes: frozenset[ArtifactKind] | None = None
 
@@ -42,10 +43,10 @@ class EntryAccess:
 
 
 # A step that may read and write any kind: no node of the workflow runs it.
-ANY_KIND = EntryAccess("any")
+ANY_KIND = EntryAccess(NodeId("any"))
 
 
-def access_of(node_id: str) -> EntryAccess:
+def access_of(node_id: NodeId) -> EntryAccess:
     """The kinds that the step of a node may read and write, as the definition gives them."""
     node = latest_definition().graph.nodes()[node_id]
     role = node.get("agent_role")
@@ -58,12 +59,12 @@ def access_of(node_id: str) -> EntryAccess:
     return EntryAccess(node_id)
 
 
-def writers_of(kinds: Collection[ArtifactKind]) -> list[str]:
+def writers_of(kinds: Collection[ArtifactKind]) -> list[NodeId]:
     """The agent nodes whose step writes one of `kinds`, in the order of the definition."""
     return [
-        node_id
+        NodeId(node_id)
         for node_id in latest_definition().graph.nodes()
-        if (writes := access_of(node_id).writes) is not None
+        if (writes := access_of(NodeId(node_id)).writes) is not None
         and node_id not in latest_definition().graph.checkpoint_nodes()
         and writes & set(kinds)
     ]

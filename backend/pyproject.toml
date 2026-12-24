@@ -331,6 +331,7 @@ layers = ["infrastructure", "application", "domain"]
 name = "The domain and the application of a module import only the shared types"
 type = "forbidden"
 source_modules = [
+    "khoailanggraph.modules.workflow.domain",
     "khoailanggraph.modules.accounts.domain",
     "khoailanggraph.modules.accounts.application",
     "khoailanggraph.modules.projects.domain",
@@ -754,3 +755,34 @@ type = "forbidden"
 source_modules = ["khoailanggraph.domain", "khoailanggraph.shared.types"]
 forbidden_modules = ["structlog", "yaml", "anyio"]
 allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Only the workflow module and the composition roots import the inside of the workflow"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.workflow.application",
+    "khoailanggraph.modules.workflow.assistance",
+    "khoailanggraph.modules.workflow.domain",
+    "khoailanggraph.modules.workflow.prompts",
+    "khoailanggraph.modules.workflow.requirements_engineering",
+    "khoailanggraph.modules.workflow.shared",
+    "khoailanggraph.modules.workflow.workflows",
+]
+allowed_importers = [
+    "khoailanggraph.modules.workflow",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+ignore_imports = [
+    # Not moved yet: the assistant and the endpoint of the definition still live in the features;
+    # each entry goes when its feature moves into a module and reads the workflow through the
+    # names that the package exports.
+    "khoailanggraph.features.assistant.commands -> khoailanggraph.modules.workflow.shared.catalogs",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.workflow.assistance.definition",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.assistance",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.assistance.definition",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.prompts",
+    "khoailanggraph.features.assistant.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
+    "khoailanggraph.features.workflow_definition.router -> khoailanggraph.modules.workflow.shared",
+]

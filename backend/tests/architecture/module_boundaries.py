@@ -9,8 +9,9 @@ from architecture.baseline.module_boundaries import INTERNAL_IMPORTS
 from architecture.ratchet import Rule, each_once
 from architecture.sources import PACKAGE, is_module, short, source_files
 
-# Packages whose direct children are modules with a public API.
-MODULE_PARENTS = ("khoailanggraph.features", "khoailanggraph.modules.workflow")
+# Packages whose direct children are modules with a public API. The modules of `modules/` keep
+# their boundaries with the protected contracts of import-linter.
+MODULE_PARENTS = ("khoailanggraph.features",)
 
 
 def _imported_modules(tree: ast.Module) -> set[str]:

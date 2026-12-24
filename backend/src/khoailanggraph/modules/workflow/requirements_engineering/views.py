@@ -18,7 +18,7 @@ from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.shared.numbered_keys import nested_number
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import ItemRecord
+    from khoailanggraph.modules.workflow.application.ports import ItemRecord
 
 
 def _ordered_content(kind: str, content: dict[str, object]) -> dict[str, object]:

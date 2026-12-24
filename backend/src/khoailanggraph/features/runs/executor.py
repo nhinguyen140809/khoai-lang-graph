@@ -32,7 +32,7 @@ from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session 
 
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
-from khoailanggraph.domain.statuses import DirectiveSource, InterruptStatus, StepStatus
+from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import messages, recovery, restore, service
 from khoailanggraph.features.runs import usage as run_usage_totals
@@ -54,6 +54,7 @@ from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.llm.note_stream import NoteStream
 from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
+from khoailanggraph.modules import workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
@@ -64,17 +65,15 @@ from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync, lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow import requirements_engineering as workflow
-from khoailanggraph.modules.workflow.requirements_engineering import (
-    RunContext,
-    StepResult,
-    review,
-    routing,
-)
-from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
-from khoailanggraph.modules.workflow.requirements_engineering.ports import RunLimitError
-from khoailanggraph.modules.workflow.requirements_engineering.state import (
+from khoailanggraph.modules.workflow import (
+    DirectiveSource,
+    NodeId,
     REState,
+    RunContext,
+    RunLimitError,
+    StepResult,
+    StepStatus,
+    build_re_graph,
     make_initial_state,
 )
 from khoailanggraph.platform.clock import utcnow
@@ -263,7 +262,7 @@ class RunWalker:
         lost_step = recovery.undo_lost_step(self.session, self.run, answered)
         saved = recovery.last_saved_state(self.session, self.run) if lost_step is not None else None
         if lost_step is not None and saved is not None:
-            return self._state_to_walk_on(saved, lost_step.node)
+            return self._state_to_walk_on(saved, NodeId(lost_step.node))
         if resume_interrupt is not None:
             return self._resumed_state(resume_interrupt)
         if retry.get("retry_from_step_id"):
@@ -306,7 +305,7 @@ class RunWalker:
                 project_refs(self.session, self.changes.entries, self.project.id)
             )
             state["current_stage"] = self.run.current_stage
-            state["start_at"] = "intent_router"
+            state["start_at"] = workflow.node_ids.INTENT_ROUTER
         return state
 
     def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
@@ -325,7 +324,9 @@ class RunWalker:
         state = cast("REState", read_object(step.state_json))
         option = str(decision.option or "")
         asked, given = read_list(interrupt.questions_json), read_object(decision.answers_json)
-        outcome = review.answered_outcome(interrupt.node, option, decision.feedback, asked, given)
+        outcome = workflow.answered_outcome(
+            NodeId(interrupt.node), option, decision.feedback, asked, given
+        )
         state["checkpoint_outcomes"] = [*state["checkpoint_outcomes"], outcome]
         feedback = outcome["feedback"]
         if feedback:
@@ -354,9 +355,9 @@ class RunWalker:
             for ref in read_list(interrupt.artifacts_json):
                 self.changes.approve_artifact(str(ref["artifact_id"]))
             run_unit_of_work(self.session).save(self.changes, self.journal)
-        target = routing.next_after_checkpoint(interrupt.node, state)
-        self._settle_asked_idea(interrupt.node, target, state, clarifications)
-        if option == routing.OTHER_OPTION:
+        target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
+        self._settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)
+        if option == workflow.OTHER_OPTION:
             # Something else: the words of the user are a message of the thread, which goes to the
             # intent router, and the router writes the directive for the step that does the work.
             self._say_something_else(decision.feedback or "")
@@ -378,7 +379,7 @@ class RunWalker:
         step.state_json = _dumps(state)
         return state
 
-    def _state_to_walk_on(self, saved: bytes, node: str) -> REState:
+    def _state_to_walk_on(self, saved: bytes, node: NodeId) -> REState:
         """A stored state, ready to begin at a node."""
         state = cast("REState", read_object(saved))
         state["status"] = "running"
@@ -390,7 +391,7 @@ class RunWalker:
 
     @staticmethod
     def _settle_asked_idea(
-        node: str, target: str, state: REState, clarifications: list[str]
+        node: NodeId, target: NodeId, state: REState, clarifications: list[str]
     ) -> None:
         """What the user answered to questions that no review follows.
 
@@ -479,13 +480,13 @@ class RunWalker:
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
                 self._give_to_router(sent)
         else:
-            state = self._state_to_walk_on(previous.state_json, original.node)
+            state = self._state_to_walk_on(previous.state_json, NodeId(original.node))
             if original.node == "intent_router":  # noqa: PLR2004 - older than the rule
                 # The step read the messages that were handed to it; its retry reads them again.
                 self._give_to_router(
                     self._user_messages(MessageRow.delivered_in_step_id == original.id)
                 )
-        state["start_at"] = original.node
+        state["start_at"] = NodeId(original.node)
         restore.bring_back(
             self.session,
             self.project.id,
@@ -527,7 +528,7 @@ class RunWalker:
             if not restart:
                 return
             state = cast("REState", dict(self.state or state))  # type: ignore[unreachable]
-            state["start_at"] = "intent_router"
+            state["start_at"] = workflow.node_ids.INTENT_ROUTER
 
     def _recursion_limit(self) -> int:
         return max(self.limits.max_steps * SUPERSTEPS_PER_STEP, MIN_RECURSION_LIMIT)

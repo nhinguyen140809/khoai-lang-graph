@@ -7,13 +7,13 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.runs import restore
 from khoailanggraph.features.runs.events import append_event
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin

@@ -13,14 +13,14 @@ import structlog
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.links import SUPERSEDES
 from khoailanggraph.domain.statuses import ChangeReason
-from khoailanggraph.modules.workflow.requirements_engineering.ports import RunLimitError
+from khoailanggraph.modules.workflow.application.ports import RunLimitError
 from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, MutableMapping, Sequence
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import ItemRecord
+    from khoailanggraph.modules.workflow.application.ports import ItemRecord
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
     from khoailanggraph.shared.types.workflow_kinds import ItemKind
 

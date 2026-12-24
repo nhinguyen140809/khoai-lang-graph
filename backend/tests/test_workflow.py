@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_engineering import nodes, routing
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids, nodes, routing
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     EvidencedBy,
     MessageLink,
@@ -27,27 +27,26 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
-        EntryReader,
-        ItemRecord,
-    )
-    from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
-    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow import EntryReader, ItemRecord, REState, RunContext
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.modules.workflow import (
+    DirectiveSource,
+    ItemRef,
+    RunLimitError,
+    build_re_graph,
+    latest_definition,
+    upload_hit,
+)
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
-from khoailanggraph.modules.workflow.requirements_engineering import upload_hit
 from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
     origin_of,
     with_every_upload,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
@@ -63,8 +62,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     InterviewerTurnOutput,
     ResolutionDraft,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.ports import RunLimitError
-from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
 from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
 from khoailanggraph.shared.types.workflow_kinds import LinkType
@@ -696,7 +693,7 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
     state = _state_asking_before_the_plan()
     state["initial_intent"] += "\n\nClarifications from the user:\n- How do students sign in?: own"
     state["checkpoint_outcomes"] = [
-        {"node": "checkpoint_plan", "option": "", "feedback": "", "automatic": False}
+        {"node": node_ids.CHECKPOINT_PLAN, "option": "", "feedback": "", "automatic": False}
     ]
     state["review_briefs"] = {
         "checkpoint_plan": {"questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]}
@@ -917,7 +914,7 @@ def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the
     assert update["routed_target"] == "ask_message"
     assert "rework_directives" not in update, "no directive before the message is understood"
     assert routing.route_after_intent_router({**run_state(), **update}) == "ask_message"  # type: ignore[typeddict-item]
-    assert routing.next_after_checkpoint("ask_message", run_state()) == "intent_router"
+    assert routing.next_after_checkpoint(node_ids.ASK_MESSAGE, run_state()) == "intent_router"
 
 
 def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() -> None:
@@ -983,7 +980,7 @@ def test_a_later_planning_round_reads_what_the_user_asked_to_change_and_the_plan
             directives.create_directive(
                 "run-1",
                 "intent",
-                target_node="planner",
+                target_node=node_ids.PLANNER,
                 source=DirectiveSource.MESSAGE,
                 iteration=0,
                 instruction="Include the faculty among the stakeholders.",

@@ -17,6 +17,8 @@ from __future__ import annotations
 import operator
 from typing import Annotated, Any, NotRequired, TypedDict
 
+from khoailanggraph.modules.workflow.domain.node_id import NodeId
+
 
 class ItemRef(TypedDict):  # noqa: D101 - older than the rule
     item_id: str
@@ -41,7 +43,7 @@ class RunError(TypedDict):  # noqa: D101 - older than the rule
 class CheckpointOutcome(TypedDict):
     """Which option (and feedback) a checkpoint resolved with, in this run."""
 
-    node: str
+    node: NodeId
     option: str
     feedback: str
     # True when the checkpoint was not in `review_checkpoints` and took its default option.
@@ -78,11 +80,11 @@ class REState(TypedDict):
     # The verdict of the latest validator pass: pass | fail.
     response_validator_status: str
     # Where the intent router routed this round (one of the steps a message may go to).
-    routed_target: str
+    routed_target: NodeId
 
     # — runtime channels of the executor, not part of the workflow state it shows —
     # The node that a walk begins at (a resume or a retry) instead of the entry rule.
-    start_at: str
+    start_at: NodeId
     # The review a checkpoint hands to the executor when it pauses the run.
     interrupt_payload: dict[str, object] | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
@@ -121,8 +123,8 @@ def make_initial_state(
         checkpoint_outcomes=[],
         response_analyst_status="",
         response_validator_status="",
-        routed_target="",
-        start_at="",
+        routed_target=NodeId(""),
+        start_at=NodeId(""),
         interrupt_payload=None,
         review_briefs={},
         heard_personas=[],

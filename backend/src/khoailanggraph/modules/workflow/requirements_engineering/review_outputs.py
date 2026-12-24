@@ -3,13 +3,14 @@ questions that it asks before it writes its document."""
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ConfigDict, Field, create_model
 
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
 )
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     NarratedOutput,
     OutputModel,
@@ -26,6 +27,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.review import (
     PROMPT_LENGTH,
     QUESTION_LENGTH,
 )
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.domain.node_id import NodeId
 
 # The number of choices of a selection, as the descriptions say it.
 _CHOICES = f"{MIN_CHOICES} to {MAX_CHOICES}"
@@ -147,7 +151,7 @@ class ReviewOutput(ReviewBriefOutput):
     )
 
 
-def _review_for(checkpoint: str, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:  # noqa: ANN401 - older than the rule
+def _review_for(checkpoint: NodeId, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:  # noqa: ANN401 - older than the rule
     """The review of one checkpoint: the key of each suggestion is one of the options that the
     checkpoint has, which the schema tells the model with what each one is."""
     options = workflow_definition.latest_definition().graph.nodes()[checkpoint]["options"]
@@ -173,9 +177,9 @@ def _review_for(checkpoint: str, base: type[ReviewBriefOutput] = ReviewOutput) -
 
 
 # The personas and the specification ask before they are written, so their reviews hold no question.
-PersonasReview = _review_for("checkpoint_personas", ReviewBriefOutput)
-AnalysisReview = _review_for("checkpoint_analysis")
-SpecificationReview = _review_for("checkpoint_spec", ReviewBriefOutput)
+PersonasReview = _review_for(node_ids.CHECKPOINT_PERSONAS, ReviewBriefOutput)
+AnalysisReview = _review_for(node_ids.CHECKPOINT_ANALYSIS)
+SpecificationReview = _review_for(node_ids.CHECKPOINT_SPEC, ReviewBriefOutput)
 
 
 class _QuestionsOutput(NarratedOutput):

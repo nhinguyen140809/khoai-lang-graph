@@ -21,10 +21,11 @@ from khoailanggraph.shared.prompt_files import fill, load_text
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         ArtifactDirectiveRecord,
         DirectiveSink,
     )
+    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_engineering.state import (
         CheckpointOutcome,
         REState,
@@ -61,7 +62,7 @@ class TaskBrief:
         lines = "\n".join(f"- {line}" for line in dict.fromkeys(done))
         return instruction_of(*asked, fill(HANDLED, {"handled": lines}))
 
-    def feedback(self, checkpoint: str) -> str:
+    def feedback(self, checkpoint: NodeId) -> str:
         """What the user wrote at the latest review of `checkpoint`, when it was not answered by
         itself."""
         for outcome in reversed(self.outcomes):
@@ -69,7 +70,7 @@ class TaskBrief:
                 return outcome["feedback"] if not outcome.get("automatic") else ""
         return ""
 
-    def decisions(self, checkpoint: str) -> str:
+    def decisions(self, checkpoint: NodeId) -> str:
         """What the user decided before `checkpoint` goes on, when they answered questions of the
         agent: what they answered at its latest review, and what they answered to the questions
         that were asked before it (the node with `asks_before` of `checkpoint`), in every round of
@@ -90,7 +91,7 @@ class TaskBrief:
         return instruction_of(self.feedback(checkpoint), "\n".join(lines))
 
 
-def brief_of(node: str, state: REState, directives: DirectiveSink | None) -> TaskBrief:
+def brief_of(node: NodeId, state: REState, directives: DirectiveSink | None) -> TaskBrief:
     """The brief of a step of `node`: the directives of the run that are for the node."""
     outcomes = list(state.get("checkpoint_outcomes", []))
     if directives is None:

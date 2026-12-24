@@ -12,12 +12,13 @@ from collections.abc import Callable
 
 from langgraph.graph import END
 
-from khoailanggraph.modules.workflow.requirements_engineering import orchestrator
+from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids, orchestrator
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 
 
-def _latest_outcome(state: REState, node_id: str) -> str:
+def _latest_outcome(state: REState, node_id: NodeId) -> str:
     for outcome in reversed(state.get("checkpoint_outcomes", [])):
         if outcome["node"] == node_id:
             return str(outcome["option"])
@@ -54,7 +55,7 @@ def route_after_personas(state: REState) -> str:
     something else goes to the intent router."""
     if route_error(state):
         return route_error(state)
-    if _latest_outcome(state, "checkpoint_personas") == OTHER_OPTION:
+    if _latest_outcome(state, node_ids.CHECKPOINT_PERSONAS) == OTHER_OPTION:
         return "intent_router"
     return "analyst" if orchestrator.interviews_complete(state) else "interviewer"
 
@@ -85,7 +86,7 @@ def route_after_analysis(state: REState) -> str:
     for something else, to the intent router."""
     if route_error(state):
         return route_error(state)
-    option = _latest_outcome(state, "checkpoint_analysis")
+    option = _latest_outcome(state, node_ids.CHECKPOINT_ANALYSIS)
     if option == OTHER_OPTION:
         return "intent_router"
     if option == "reject_reanalyse":  # noqa: PLR2004 - older than the rule
@@ -99,7 +100,7 @@ def route_after_spec(state: REState) -> str:
     """`checkpoint_spec → {backlog_manager, requirement_engineer}`."""
     if route_error(state):
         return route_error(state)
-    option = _latest_outcome(state, "checkpoint_spec")
+    option = _latest_outcome(state, node_ids.CHECKPOINT_SPEC)
     if option == OTHER_OPTION:
         return "intent_router"
     if option == "not_ok":  # noqa: PLR2004 - older than the rule
@@ -138,7 +139,7 @@ def route_after_intent_router(state: REState) -> str:
     return target if target in allowed else "analyst"
 
 
-def _route_after_author(ask_node: str, written: str) -> Callable[[REState], str]:
+def _route_after_author(ask_node: NodeId, written: NodeId) -> Callable[[REState], str]:
     """The route of an agent that asks before it writes: a round that left questions goes to the
     checkpoint that asks them, and the agent comes back to write; a round that wrote its document
     goes on to `written`."""
@@ -173,14 +174,16 @@ def _route_after_ask(review_node: str) -> Callable[[REState], str]:
     return route
 
 
-route_after_planner = _route_after_author("checkpoint_plan", "corpus_builder")
+route_after_planner = _route_after_author(node_ids.CHECKPOINT_PLAN, node_ids.CORPUS_BUILDER)
 route_after_plan = _back_to("planner")
-route_after_persona_generator = _route_after_author("ask_personas", "checkpoint_personas")
+route_after_persona_generator = _route_after_author(
+    node_ids.ASK_PERSONAS, node_ids.CHECKPOINT_PERSONAS
+)
 route_after_ask_personas = _back_to("persona_generator")
 # The questions of the analyst are about what the specification settles, so their answers go on
 # to the requirement engineer and never back to the analyst.
 route_after_ask_analysis = _route_after_ask("checkpoint_analysis")
-route_after_requirement_engineer = _route_after_author("ask_spec", "checkpoint_spec")
+route_after_requirement_engineer = _route_after_author(node_ids.ASK_SPEC, node_ids.CHECKPOINT_SPEC)
 route_after_ask_spec = _back_to("requirement_engineer")
 route_after_ask_message = _route_after_ask("intent_router")
 
@@ -197,7 +200,7 @@ CHECKPOINT_ROUTES = {
 }
 
 
-def next_after_checkpoint(node_id: str, state: REState) -> str:
+def next_after_checkpoint(node_id: NodeId, state: REState) -> NodeId:
     """The node the workflow continues at once a checkpoint holds its outcome: the edge the chosen
     option names; the end of the walk when the state is failed."""
-    return CHECKPOINT_ROUTES[node_id](state)
+    return NodeId(CHECKPOINT_ROUTES[node_id](state))

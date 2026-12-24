@@ -35,12 +35,24 @@ from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import ChangeReason, DirectiveSource
+from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.llm import ModelClient
 from khoailanggraph.modules.workflow import prompts as prompt_loader
+from khoailanggraph.modules.workflow.application.ports import (
+    DirectiveItem,
+    DirectiveSink,
+    EntryReader,
+    ItemRecord,
+    RunLimitError,
+    Search,
+)
+from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
+from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import (
     corpus_search,
     kinds,
+    node_ids,
     orchestrator,
     page_grading,
     plan_queries,
@@ -112,13 +124,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.personas import (
     keep_grounded,
     persona_content,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.ports import (
-    DirectiveItem,
-    DirectiveSink,
-    EntryReader,
-    ItemRecord,
-    RunLimitError,
-)
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
     StageKey,
@@ -131,7 +136,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.review_outputs imp
     SpecificationQuestionsOutput,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
-from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering.single_artifacts import (
     write_single_artifact,
 )
@@ -169,7 +173,7 @@ Known = dict[str, ItemRef]
 
 
 def _log_decision(
-    node: str,
+    node: NodeId,
     decision_id: str,
     result: DecisionResult,
     applied: list[AppliedDecision],
@@ -193,7 +197,7 @@ def _log_decision(
 # Config access and the one LLM call helper
 
 
-def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
+def _review_for(state: REState, checkpoint: NodeId, output: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
     """The state update that keeps what a node wrote for the review after it.
 
     The brief replaces whatever an earlier round left for that checkpoint, the questions asked
@@ -206,7 +210,7 @@ def _review_for(state: REState, checkpoint: str, output: Any) -> dict[str, Any]:
     return {"review_briefs": briefs}
 
 
-def _may_ask(state: REState, step: ReadingStep, ask_node: str) -> bool:
+def _may_ask(state: REState, step: ReadingStep, ask_node: NodeId) -> bool:
     """Whether an agent starts by asking: the checkpoint that asks is on for the run and has no
     outcome in it yet. It gets one when the user answers, or when the agent finds nothing to ask,
     so an agent that comes back after a rework does not weigh the same questions again."""
@@ -215,7 +219,7 @@ def _may_ask(state: REState, step: ReadingStep, ask_node: str) -> bool:
 
 
 def _with_questions(
-    state: REState, ask_node: str, questions: Sequence[BaseModel]
+    state: REState, ask_node: NodeId, questions: Sequence[BaseModel]
 ) -> dict[str, Any]:
     """The review briefs with the questions that `ask_node` asks, replacing any left by an earlier
     round."""
@@ -232,7 +236,7 @@ class AskFirst:
     questions to the user, the output of the questions, and the task of that round."""
 
     role: str
-    ask_node: str
+    ask_node: NodeId
     schema: type[BaseModel]
     task: str
 
@@ -514,7 +518,7 @@ def _evidence_links(
 # The elicitation nodes
 
 
-@safe_node("planner")
+@safe_node(node_ids.PLANNER)
 def planner_node(
     state: REState,
     context: RunContext,
@@ -551,14 +555,16 @@ def planner_node(
     return {
         **asked.update,
         "elicitation_plan": dict(created),
-        "review_briefs": _with_questions(state, "checkpoint_plan", []),
+        "review_briefs": _with_questions(state, node_ids.CHECKPOINT_PLAN, []),
         "current_stage": "planning",
     }
 
 
 PLANNER_CLARIFY_TASK = load_text(PROMPTS_PACKAGE, "_planner_questions", 1)
 PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
-PLANNER_ASKS = AskFirst("planner", "checkpoint_plan", PlannerQuestionsOutput, PLANNER_CLARIFY_TASK)
+PLANNER_ASKS = AskFirst(
+    node_ids.PLANNER, node_ids.CHECKPOINT_PLAN, PlannerQuestionsOutput, PLANNER_CLARIFY_TASK
+)
 
 
 def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
@@ -568,7 +574,7 @@ def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
     return {
         "output_language": _language(step.run_config),
         "intent": state["initial_intent"],
-        "directive": step.brief.instruction(step.brief.feedback("checkpoint_plan")),
+        "directive": step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN)),
         "current_plan": "(none yet)"
         if record is None
         else json.dumps(record["content"], ensure_ascii=False),
@@ -604,7 +610,7 @@ def _search_for_corpus(
     state: REState,
     context: RunContext,
     step: ReadingStep,
-    search: corpus_search.Search,
+    search: Search,
     brief: list[BaseMessage],
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, as the brief says."""
@@ -629,7 +635,7 @@ def _search_for_corpus(
     return corpus_search.run_search_loop(search_with, setup, brief)
 
 
-@safe_node("corpus_builder")
+@safe_node(node_ids.CORPUS_BUILDER)
 def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
@@ -647,7 +653,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     plan_record, topics, stakeholder_types = _plan_terms(step)
     corpus_record = entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
     held = of_kind(live_items(entries, corpus_record), kinds.SOURCE_DOCUMENT)
-    directive = step.brief.instruction(step.brief.feedback("checkpoint_plan"))
+    directive = step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN))
     wanted = int(run_config.parameters.target_sources_num)
 
     search = context.research_search
@@ -799,7 +805,7 @@ def group_name(name: str, known: list[str]) -> str:
     )
 
 
-@safe_node("stakeholder_miner")
+@safe_node(node_ids.STAKEHOLDER_MINER)
 def stakeholder_miner_node(
     state: REState,
     context: RunContext,
@@ -903,7 +909,7 @@ def stakeholder_miner_node(
     return {"current_stage": "research"}
 
 
-@safe_node("persona_generator")
+@safe_node(node_ids.PERSONA_GENERATOR)
 def persona_generator_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
@@ -949,7 +955,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         "faces": "\n".join(catalog_view_lines()),
         "target_personas_num": str(run_config.parameters.target_personas_num),
         "current_personas": prompt_views(current) or "(none yet)",
-        "decisions": step.brief.instruction(step.brief.decisions("checkpoint_personas"))
+        "decisions": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_PERSONAS))
         or "(none)",
     }
     asked = _ask_before_writing(state, context, step, PERSONAS_ASK, inputs)
@@ -1018,7 +1024,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         **interviews_to_hold(entries, step.project_id, kept, adds=bool(personas)),
         "current_stage": "persona_generation",
         **asked.update,
-        **_review_for(state, "checkpoint_personas", draft),
+        **_review_for(state, node_ids.CHECKPOINT_PERSONAS, draft),
     }
 
 
@@ -1026,7 +1032,7 @@ PERSONAS_ASK_TASK = load_text(PROMPTS_PACKAGE, "_personas_questions", 1)
 PERSONAS_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_personas_write", 1)
 PERSONAS_REVISE_TASK = load_text(PROMPTS_PACKAGE, "_personas_revise", 1)
 PERSONAS_ASK = AskFirst(
-    "persona_generator", "ask_personas", PersonaQuestionsOutput, PERSONAS_ASK_TASK
+    node_ids.PERSONA_GENERATOR, node_ids.ASK_PERSONAS, PersonaQuestionsOutput, PERSONAS_ASK_TASK
 )
 
 
@@ -1174,8 +1180,8 @@ def _ask_interviewer(
             # ended interviews before their first question (5 of 6 replays of a real turn).
             "limit_reached": "yes" if limit_reached else "no",
             "directive": step.brief.instruction(
-                step.brief.decisions("checkpoint_personas"),
-                step.brief.feedback("checkpoint_analysis"),
+                step.brief.decisions(node_ids.CHECKPOINT_PERSONAS),
+                step.brief.feedback(node_ids.CHECKPOINT_ANALYSIS),
             ),
             "open_assumptions": open_assumptions_lines(step),
         },
@@ -1265,7 +1271,7 @@ def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
 # The interview loop
 
 
-@safe_node("interviewer")
+@safe_node(node_ids.INTERVIEWER)
 def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
@@ -1350,7 +1356,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             if verdict is not None and applied.action in {"auto", "applied_unrated"}:
                 stop = stop or bool(verdict)
             _log_decision(
-                "interviewer",
+                node_ids.INTERVIEWER,
                 "interview_turn_policy",
                 decision_result,
                 [applied],
@@ -1515,7 +1521,7 @@ def aspect_lines(aspects: Sequence[Mapping[str, str]]) -> str:
     )
 
 
-@safe_node("persona_agent")
+@safe_node(node_ids.PERSONA_AGENT)
 def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
@@ -1628,7 +1634,7 @@ def _keep_valid[RefT: str | ItemLink](
     return kept
 
 
-@safe_node("analyst")
+@safe_node(node_ids.ANALYST)
 def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
@@ -1672,7 +1678,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),
             "current_analysis": current_lines,
-            "directive": step.brief.instruction(step.brief.decisions("checkpoint_analysis")),
+            "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS)),
         },
         analysis_fields(plan_topic_values),
     )
@@ -1790,7 +1796,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     return {
         "response_analyst_status": "needs_interviews" if unresolved else "ok",
         "current_stage": "analysis",
-        **_review_for(state, "checkpoint_analysis", analysis),
+        **_review_for(state, node_ids.CHECKPOINT_ANALYSIS, analysis),
     }
 
 
@@ -1817,7 +1823,7 @@ def _rework_items(step: ReadingStep, open_issues: list[dict[str, Any]]) -> list[
     return items
 
 
-@safe_reading_node("rework_elicitation")
+@safe_reading_node(node_ids.REWORK_ELICITATION)
 def rework_elicitation_node(
     state: REState,
     context: RunContext,
@@ -1849,7 +1855,7 @@ def rework_elicitation_node(
     directive_id = _directive_sink(context).create_directive(
         context.run_id,
         "rework",
-        target_node="interviewer",
+        target_node=node_ids.INTERVIEWER,
         source=DirectiveSource.REWORK,
         iteration=int(state["iteration_count"]),
         instruction=instruction,
@@ -1927,11 +1933,11 @@ def _close_resolved(
 SPEC_ASK_TASK = load_text(PROMPTS_PACKAGE, "_specification_questions", 1)
 SPEC_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_specification_write", 1)
 SPEC_ASKS = AskFirst(
-    "requirement_engineer", "ask_spec", SpecificationQuestionsOutput, SPEC_ASK_TASK
+    node_ids.REQUIREMENT_ENGINEER, node_ids.ASK_SPEC, SpecificationQuestionsOutput, SPEC_ASK_TASK
 )
 
 
-@safe_node("requirement_engineer")
+@safe_node(node_ids.REQUIREMENT_ENGINEER)
 def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
@@ -1995,7 +2001,8 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         or "(none)",
         "current_specification": current_lines,
         "directive": step.brief.instruction(
-            step.brief.decisions("checkpoint_analysis"), step.brief.decisions("checkpoint_spec")
+            step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS),
+            step.brief.decisions(node_ids.CHECKPOINT_SPEC),
         ),
     }
     asked = _ask_before_writing(state, context, step, SPEC_ASKS, inputs)
@@ -2082,7 +2089,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             }:
                 spec_draft.priority = priority_choice.chosen
         _log_decision(
-            "requirement_engineer",
+            node_ids.REQUIREMENT_ENGINEER,
             "spec_type_priority_review",
             decision_result,
             list(decision_applied.values()),
@@ -2143,11 +2150,11 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     return {
         "current_stage": "specification",
         **asked.update,
-        **_review_for(state, "checkpoint_spec", draft),
+        **_review_for(state, node_ids.CHECKPOINT_SPEC, draft),
     }
 
 
-@safe_node("backlog_manager")
+@safe_node(node_ids.BACKLOG_MANAGER)
 def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     _state: REState,
     context: RunContext,
@@ -2171,7 +2178,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
             "output_language": _language(run_config),
             "specification": spec_lines,
             "current_backlog": current_lines,
-            "directive": step.brief.instruction(step.brief.decisions("checkpoint_spec")),
+            "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_SPEC)),
         },
         SCHEMA_SAYS_ALL,
     )
@@ -2293,7 +2300,7 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
     return issues
 
 
-@safe_node("validator")
+@safe_node(node_ids.VALIDATOR)
 def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
@@ -2396,7 +2403,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         if human_applied is not None and human_applied.needs_human:  # type: ignore[redundant-expr]
             bits.append("flagged for human attention")
         _log_decision(
-            "validator",
+            node_ids.VALIDATOR,
             "validation_status_review",
             decision_result,
             applied_items,
@@ -2559,7 +2566,7 @@ def _unread_uploads(step: ReadingStep, context: RunContext) -> list[str]:
     return [str(page["title"]) for page in new_pages(documents_tool(step.project_id), held)]
 
 
-@safe_reading_node("intent_router")
+@safe_reading_node(node_ids.INTENT_ROUTER)
 def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
@@ -2595,15 +2602,15 @@ def intent_router_node(  # noqa: D103 - older than the rule
         history="\n".join(context.message_history),
         output_language=_language(run_config),
     )
-    target = _reachable_target(directive.target_node, entries, step.project_id)
+    target = NodeId(_reachable_target(directive.target_node, entries, step.project_id))
     if target != directive.target_node:
         logger.warning("router target moved back", wanted=directive.target_node, to=target)
     # The planner asks its own questions about the idea: the router asks for the other steps.
     if (
         directive.questions
         and not clarified
-        and target != "planner"  # noqa: PLR2004 - older than the rule
-        and "ask_message" in run_config.review_checkpoints  # noqa: PLR2004 - older than the rule
+        and target != node_ids.PLANNER
+        and node_ids.ASK_MESSAGE in run_config.review_checkpoints
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
         _tell_user(context, step, directive)
@@ -2617,7 +2624,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         return {
             "review_briefs": briefs,
             "current_stage": "intent_routing",
-            "routed_target": "ask_message",
+            "routed_target": node_ids.ASK_MESSAGE,
         }
     directive_id = _directive_sink(context).create_directive(
         context.run_id,

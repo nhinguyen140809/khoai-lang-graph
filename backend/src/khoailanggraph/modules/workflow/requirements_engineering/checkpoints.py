@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.modules.workflow.requirements_engineering import review
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids, review
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import stop_prior_failure
 from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, REState
@@ -19,7 +19,8 @@ from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
+    from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFn
 
 
@@ -38,7 +39,7 @@ def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str,
 
 
 def make_checkpoint(
-    node_id: str,
+    node_id: NodeId,
     artifact_kind: str,
 ) -> NodeFn:
     """Build one human-review checkpoint node from the definition's node.
@@ -118,11 +119,11 @@ def make_checkpoint(
     return node
 
 
-checkpoint_plan = make_checkpoint("checkpoint_plan", "elicitation_plan")
-ask_personas = make_checkpoint("ask_personas", "persona_catalog")
-ask_analysis = make_checkpoint("ask_analysis", "requirements_analysis")
-ask_spec = make_checkpoint("ask_spec", "requirement_specification")
-ask_message = make_checkpoint("ask_message", "elicitation_plan")
-checkpoint_personas = make_checkpoint("checkpoint_personas", "persona_catalog")
-checkpoint_analysis = make_checkpoint("checkpoint_analysis", "requirements_analysis")
-checkpoint_spec = make_checkpoint("checkpoint_spec", "requirement_specification")
+checkpoint_plan = make_checkpoint(node_ids.CHECKPOINT_PLAN, "elicitation_plan")
+ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, "persona_catalog")
+ask_analysis = make_checkpoint(node_ids.ASK_ANALYSIS, "requirements_analysis")
+ask_spec = make_checkpoint(node_ids.ASK_SPEC, "requirement_specification")
+ask_message = make_checkpoint(node_ids.ASK_MESSAGE, "elicitation_plan")
+checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, "persona_catalog")
+checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, "requirements_analysis")
+checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, "requirement_specification")

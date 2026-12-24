@@ -21,6 +21,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_engineering.state import CheckpointOutcome
 
 _RULES = workflow_definition.latest_definition().graph.question_rules()
@@ -174,7 +175,7 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
 
 
 def answered_outcome(
-    node: str,
+    node: NodeId,
     option: str,
     feedback: str | None,
     questions: Sequence[Mapping[str, Any]],
@@ -191,7 +192,7 @@ def answered_outcome(
     }
 
 
-def unasked_outcome(node: str) -> CheckpointOutcome:
+def unasked_outcome(node: NodeId) -> CheckpointOutcome:
     """The outcome of a checkpoint that had nothing to ask: its default option, or none for a
     checkpoint that only asks, taken at once."""
     options = workflow_definition.latest_definition().graph.nodes()[node].get("options", [])

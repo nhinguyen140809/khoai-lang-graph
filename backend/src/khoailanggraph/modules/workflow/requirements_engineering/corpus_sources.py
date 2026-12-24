@@ -13,7 +13,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import ItemRecord
+    from khoailanggraph.modules.workflow.application.ports import ItemRecord
 
 # How much of a document the corpus shows of it, when the system and not the model writes it.
 SOURCE_EXCERPT_LENGTH = 400

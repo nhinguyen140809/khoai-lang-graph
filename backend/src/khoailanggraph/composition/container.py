@@ -41,7 +41,7 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TRACE_LINK_PORTS,
     TraceLinkPorts,
 )
-from khoailanggraph.modules.workflow.requirements_engineering import latest_link_types
+from khoailanggraph.modules.workflow import latest_link_types
 from khoailanggraph.platform.app_state import (
     SESSION_FACTORY,
     SETTINGS,

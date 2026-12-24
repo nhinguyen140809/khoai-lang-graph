@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         ArtifactRecord,
         EntryReader,
         ItemRecord,

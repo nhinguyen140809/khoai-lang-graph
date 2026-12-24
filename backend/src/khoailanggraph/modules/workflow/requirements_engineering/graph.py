@@ -25,6 +25,7 @@ from typing import TYPE_CHECKING, Any, Protocol
 
 from langgraph.graph import END, START, StateGraph
 
+from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import routing
 from khoailanggraph.modules.workflow.requirements_engineering.checkpoints import (
     ask_analysis,
@@ -50,7 +51,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
     stakeholder_miner_node,
     validator_node,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 
 if TYPE_CHECKING:

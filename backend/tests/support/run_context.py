@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.llm import ModelClients, load_registry
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
+from khoailanggraph.modules.workflow import RunContext, latest_definition
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
 from support.fake_data import DEMO_INTENT
 from support.fake_search import demo_research_search
@@ -15,7 +14,7 @@ from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import DirectiveSink
+    from khoailanggraph.modules.workflow import DirectiveSink
 
 # Every role answers with the scripted model of the tests.
 SCRIPTED_MODELS = dict.fromkeys(latest_definition().roles.agent_roles(), "fake:demo")

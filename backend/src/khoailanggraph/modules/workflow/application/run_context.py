@@ -17,12 +17,12 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.llm import ModelClient, ModelClients
     from khoailanggraph.llm.usage import Usage
-    from khoailanggraph.modules.workflow.requirements_engineering.corpus_search import Search
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         DirectiveSink,
         LlmGate,
+        Search,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.step_result import (
+    from khoailanggraph.modules.workflow.application.step_result import (
         NoteStream,
         StepResult,
     )

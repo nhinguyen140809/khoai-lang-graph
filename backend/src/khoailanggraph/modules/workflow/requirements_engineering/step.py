@@ -12,23 +12,24 @@ from functools import wraps
 from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import StepStatus
-from khoailanggraph.modules.workflow.requirements_engineering.entry_access import access_of
-from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
-from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
-from khoailanggraph.modules.workflow.requirements_engineering.step_result import (
+from khoailanggraph.modules.workflow.application.step_result import (
     Note,
     NoteStream,
     StepResult,
 )
+from khoailanggraph.modules.workflow.domain.step_status import StepStatus
+from khoailanggraph.modules.workflow.requirements_engineering.entry_access import access_of
+from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
+from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief, brief_of
 from khoailanggraph.shared.types.errors import run_code_of
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import EntryReader
-    from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
+    from khoailanggraph.modules.workflow.application.ports import EntryReader
+    from khoailanggraph.modules.workflow.application.run_context import RunContext
+    from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 
 # A node as the graph calls it: the state and the context of the run, and the update of the state.
@@ -87,7 +88,7 @@ type WritingNode = Callable[[REState, RunContext, StepContext], dict[str, object
 type ReadingNode = Callable[[REState, RunContext, ReadingStep], dict[str, object]]
 
 
-def safe_node(node_id: str) -> Callable[[WritingNode], NodeFn]:
+def safe_node(node_id: NodeId) -> Callable[[WritingNode], NodeFn]:
     """The node `node_id` of the definition, which writes, as the graph calls it: it reads and
     writes the kinds that the definition gives it, and its failures end its step."""
     access = access_of(node_id)
@@ -107,7 +108,7 @@ def safe_node(node_id: str) -> Callable[[WritingNode], NodeFn]:
     return guard
 
 
-def safe_reading_node(node_id: str) -> Callable[[ReadingNode], NodeFn]:
+def safe_reading_node(node_id: NodeId) -> Callable[[ReadingNode], NodeFn]:
     """The node `node_id` of the definition, which writes no entry, as the graph calls it: it is
     given no way to write one, and reads the kinds that the definition gives it."""
     access = access_of(node_id)

@@ -17,7 +17,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import Artif
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         EntryReader,
         ItemRecord,
     )

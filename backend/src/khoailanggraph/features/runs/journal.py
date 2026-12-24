@@ -17,7 +17,7 @@ from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow.requirements_engineering import (
+from khoailanggraph.modules.workflow import (
     ArtifactRef,
     ItemRef,
     latest_definition,

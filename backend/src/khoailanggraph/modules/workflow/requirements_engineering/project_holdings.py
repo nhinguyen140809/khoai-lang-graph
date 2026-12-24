@@ -37,7 +37,7 @@ from khoailanggraph.shared.text import shorten
 if TYPE_CHECKING:
     from collections.abc import Collection, Iterable, Mapping, Sequence
 
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         EntryReader,
         ItemRecord,
     )

@@ -14,9 +14,23 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.statuses import DirectiveSource
+    from collections.abc import Sequence
+
     from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
+    from khoailanggraph.modules.workflow.domain.node_id import NodeId
+    from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+
+
+class Search(Protocol):
+    """Searches for some queries, with the options of `SearchWeb` when there are any."""
+
+    def __call__(
+        self, queries: Sequence[str], options: SearchOptions | None = None, /
+    ) -> SearchResult:
+        """The documents found for the queries, the best first."""
+        ...
 
 
 class RunLimitError(AppError):
@@ -66,7 +80,7 @@ class ArtifactDirectiveRecord(TypedDict):
     id: str
     kind: str
     source: DirectiveSource
-    target_node: str
+    target_node: NodeId
     instruction: str
     iteration: int
     item_ids: list[str]
@@ -112,7 +126,7 @@ class DirectiveSink(Protocol):
         run_id: str,
         kind: str,
         *,
-        target_node: str,
+        target_node: NodeId,
         source: DirectiveSource,
         iteration: int,
         instruction: str,

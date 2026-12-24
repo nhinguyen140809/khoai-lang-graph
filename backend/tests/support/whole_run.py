@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.requirements_engineering.state import make_initial_state
+from khoailanggraph.modules.workflow import make_initial_state
 from support.fake_data import DEMO_INTENT, DemoData
 from support.run_context import SCRIPTED_MODELS
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow import REState
 
 # Where an agent may ask the user before it writes.
 ASKS = ["checkpoint_plan", "ask_personas", "ask_spec"]

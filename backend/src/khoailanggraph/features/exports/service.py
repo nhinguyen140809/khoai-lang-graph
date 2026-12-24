@@ -13,7 +13,7 @@ from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts.infrastructure import service as artifact_service
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
-from khoailanggraph.modules.workflow.requirements_engineering import (
+from khoailanggraph.modules.workflow import (
     latest_definition,
     latest_link_types,
 )

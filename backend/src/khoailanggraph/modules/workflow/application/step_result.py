@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
-    from khoailanggraph.domain.statuses import StepStatus
+    from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 
 # A short note of a step to the user, with a `kind` and a `text`.
 type Note = Mapping[str, str]

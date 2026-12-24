@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, ItemRef
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         ArtifactRecord,
         ItemRecord,
     )

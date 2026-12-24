@@ -11,7 +11,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import project_items
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+    from khoailanggraph.modules.workflow.application.ports import (
         EntryReader,
         ItemRecord,
     )

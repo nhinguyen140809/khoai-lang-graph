@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
-from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
     EntryReader,
     ItemRecord,
     LinkRecord,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.entries import ItemEntry

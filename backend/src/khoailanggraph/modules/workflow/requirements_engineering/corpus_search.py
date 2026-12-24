@@ -30,16 +30,15 @@ from khoailanggraph.modules.workflow.requirements_engineering.search_report impo
 from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, Tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.prompt_files import fill, load_text
-from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.workflow.application.ports import Search
     from khoailanggraph.settings import AgentSettings
     from khoailanggraph.shared.agents.loop import Chat
+    from khoailanggraph.shared.search.contract import SearchOptions
 
-# Searches for some queries, with the options of `SearchWeb` when there are any.
-Search = Callable[..., SearchResult]
 # Says who speaks in the pages that a query found.
 Grade = Callable[[str, "Sequence[Mapping[str, object]]"], list[Voice]]
 

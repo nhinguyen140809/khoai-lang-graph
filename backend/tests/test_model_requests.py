@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
+from khoailanggraph.modules.workflow import build_re_graph
 from support import snapshots
 from support.api_helpers import seeded_run
 from support.fake_llm import FakeChatModel

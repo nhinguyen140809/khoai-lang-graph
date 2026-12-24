@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.projects import RunOverview, UnfinishedRunCounts, UnfinishedRuns
-from khoailanggraph.modules.workflow import workflows
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -50,7 +50,7 @@ class SqlRunOverview(RunOverview):
             await self._db.execute(
                 select(RunRow.project_id, RunRow.thread_id, RunRow.number, RunRow.status).where(
                     RunRow.project_id.in_(project_ids),
-                    RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
+                    RunRow.workflow_name == MAIN_WORKFLOW.name,
                 )
             )
         ).all()

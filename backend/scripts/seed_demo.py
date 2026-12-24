@@ -33,7 +33,7 @@ from khoailanggraph.features.runs.jobs import run_job
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
 from khoailanggraph.modules.threads.infrastructure import tables as thread_models
-from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
+from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.platform.db import (
     Base,
     ensure_schema,

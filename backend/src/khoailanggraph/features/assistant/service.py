@@ -43,8 +43,8 @@ from khoailanggraph.llm.usage import Usage, zero_usage
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.modules.workflow import prompts as prompt_loader
-from khoailanggraph.modules.workflow import workflows
 from khoailanggraph.modules.workflow.assistance import ASSISTANT_RECIPE
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.platform.clock import utcnow
@@ -81,7 +81,7 @@ async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str
             select(RunRow.status, RunRow.current_stage)
             .where(
                 RunRow.project_id == project.id,
-                RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
+                RunRow.workflow_name == MAIN_WORKFLOW.name,
             )
             .order_by(RunRow.created_at.desc(), RunRow.number.desc())
             .limit(1)

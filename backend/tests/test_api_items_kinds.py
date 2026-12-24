@@ -13,8 +13,9 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.statuses import DirectiveSource, ReviewStatus
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.modules.workflow import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.api_helpers import review_item

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.features.runs.models import DirectiveRow
-from khoailanggraph.modules.workflow.requirements_engineering import DirectiveSink
+from khoailanggraph.modules.workflow import DirectiveSink, NodeId
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 
@@ -14,10 +14,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.statuses import DirectiveSource
-    from khoailanggraph.modules.workflow.requirements_engineering import (
+    from khoailanggraph.modules.workflow import (
         ArtifactDirectiveRecord,
         DirectiveItem,
+        DirectiveSource,
     )
 
 
@@ -33,7 +33,7 @@ class SqlDirectiveSink(DirectiveSink):
         run_id: str,
         kind: str,
         *,
-        target_node: str,
+        target_node: NodeId,
         source: DirectiveSource,
         iteration: int,
         instruction: str,
@@ -68,7 +68,7 @@ class SqlDirectiveSink(DirectiveSink):
             "id": str(row.id),
             "kind": row.kind,
             "source": row.source,
-            "target_node": row.target_node,
+            "target_node": NodeId(row.target_node),
             "iteration": row.iteration,
             "instruction": row.instruction,
             "item_ids": [str(entry["item_id"]) for entry in read_list(row.items_json)],

@@ -16,11 +16,11 @@ from khoailanggraph.domain.faces import age_tag_of, sanitize_face
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.modules.workflow.application.ports import ItemRecord
     from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
         NewPersonaV2,
         PersonaSetOutput,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.ports import ItemRecord
 
 logger = structlog.get_logger(__name__)
 

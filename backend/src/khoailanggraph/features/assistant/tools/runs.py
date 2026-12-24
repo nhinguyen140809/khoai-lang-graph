@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import InterruptStatus, StepStatus
+from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.modules.accounts import accounts_facade
-from khoailanggraph.modules.workflow import workflows
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW, StepStatus
 from khoailanggraph.platform.json_bytes import read_list
 from khoailanggraph.shared.text import truncate
 
@@ -28,7 +28,7 @@ async def latest_run(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 
         select(RunRow)
         .where(
             RunRow.project_id == ctx.project.id,
-            RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
+            RunRow.workflow_name == MAIN_WORKFLOW.name,
         )
         .order_by(RunRow.created_at.desc(), RunRow.number.desc())
         .limit(1)

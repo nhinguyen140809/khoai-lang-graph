@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.application import ports as account_ports
 from khoailanggraph.modules.projects.application import ports as project_ports
-from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
+from khoailanggraph.modules.workflow import latest_definition
 
 if TYPE_CHECKING:
     from khoailanggraph.llm import ModelRegistry

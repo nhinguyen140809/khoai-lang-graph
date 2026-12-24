@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 import khoailanggraph.llm.factory as llm_factory
+from khoailanggraph.modules.workflow import build_re_graph, latest_definition
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT
@@ -19,8 +20,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.context_recipes im
     RoleName,
     recipe_of,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
-from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 from khoailanggraph.shared.agents.context import ContextBuilder, Recipe, SectionRule, Stability
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.observability.tracing import OpenSpan, span

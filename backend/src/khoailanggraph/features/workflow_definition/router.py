@@ -10,8 +10,7 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from khoailanggraph.features.workflow_definition import messages
-from khoailanggraph.modules.workflow import shared, workflows
-from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
+from khoailanggraph.modules.workflow import latest_definition, shared, workflow_named
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode, not_found
@@ -32,7 +31,7 @@ async def get_workflow_definition(
     version, which a client may keep, and 404 when the workflow or the version was never
     published.
     """
-    chosen = workflows.workflow_named(name or latest_definition().name)
+    chosen = workflow_named(name or latest_definition().name)
     if chosen is None:
         raise not_found(messages.WORKFLOW_NOT_FOUND)
     raw = chosen.definition_bytes_for(version)

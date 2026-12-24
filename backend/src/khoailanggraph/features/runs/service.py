@@ -19,7 +19,7 @@ from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message, lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
+from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
