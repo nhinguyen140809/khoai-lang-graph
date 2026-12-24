@@ -42,11 +42,3 @@ class ReviewStatus(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
     SUPERSEDED = "superseded"
-
-
-class ExportStatus(StrEnum):
-    """Whether the file of an export is being made, ready or failed."""
-
-    PENDING = "pending"
-    READY = "ready"
-    FAILED = "failed"

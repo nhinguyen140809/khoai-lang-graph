@@ -15,6 +15,7 @@ from khoailanggraph.composition.adapters.offered_models import RegistryOfferedMo
 from khoailanggraph.composition.adapters.workflow_rules import (
     LatestAgentRoles,
     LatestRunDefaultsRules,
+    latest_export_templates,
 )
 from khoailanggraph.features import runs
 from khoailanggraph.modules import artifacts
@@ -23,10 +24,12 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     AccountPorts,
 )
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
+from khoailanggraph.modules.artifacts import layout_of
 from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     ARTIFACT_PORTS,
     ArtifactPorts,
 )
+from khoailanggraph.modules.exports.infrastructure.dependencies import EXPORT_PORTS, ExportPorts
 from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
     MODEL_CATALOG_PORTS,
     MODEL_REGISTRY,
@@ -145,6 +148,14 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         lambda: ArtifactPorts(
             project_runs=runs.project_runs,
             workflow_documents=runs.latest_workflow_documents(),
+        ),
+    )
+    EXPORT_PORTS.provide(
+        state,
+        lambda: ExportPorts(
+            export_templates=latest_export_templates,
+            link_types=latest_link_types,
+            kind_layouts=layout_of,
         ),
     )
     MODEL_CATALOG_PORTS.provide(

@@ -1,6 +1,7 @@
 """The artifacts of a project and their items: the documents that the runs write and the user
 reviews."""
 
+from khoailanggraph.modules.artifacts.application.current_documents import CurrentDocuments
 from khoailanggraph.modules.artifacts.application.item_directory import ItemAccess, ItemDirectory
 from khoailanggraph.modules.artifacts.application.ports import (
     ProjectRuns,
@@ -12,6 +13,7 @@ from khoailanggraph.modules.artifacts.infrastructure.change_store import (
     ArtifactUnitOfWork,
     ChangeJournal,
 )
+from khoailanggraph.modules.artifacts.infrastructure.document_reads import current_documents
 from khoailanggraph.modules.artifacts.infrastructure.entry_store import SqlEntryLookup
 from khoailanggraph.modules.artifacts.infrastructure.item_reads import item_access, item_directory
 from khoailanggraph.modules.artifacts.infrastructure.project_items import SqlItemCounts
@@ -19,6 +21,7 @@ from khoailanggraph.modules.artifacts.infrastructure.project_items import SqlIte
 __all__ = [
     "ArtifactUnitOfWork",
     "ChangeJournal",
+    "CurrentDocuments",
     "ItemAccess",
     "ItemDirectory",
     "KindLayout",
@@ -28,6 +31,7 @@ __all__ = [
     "SqlItemCounts",
     "TraceLinkStore",
     "WorkflowDocuments",
+    "current_documents",
     "item_access",
     "item_directory",
     "layout_of",

@@ -230,9 +230,6 @@ module = [
     "khoailanggraph.features.assistant.recorder",
     "khoailanggraph.features.assistant.service",
     "khoailanggraph.features.assistant.tools.registry",
-    "khoailanggraph.features.exports.renderers",
-    "khoailanggraph.features.exports.router",
-    "khoailanggraph.features.exports.service",
     "khoailanggraph.features.runs.config",
     "khoailanggraph.features.runs.executor",
     "khoailanggraph.features.runs.resume",
@@ -322,6 +319,7 @@ containers = [
     "khoailanggraph.modules.model_catalog",
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.modules.trace_links",
+    "khoailanggraph.modules.exports",
 ]
 layers = ["infrastructure", "application", "domain"]
 
@@ -342,6 +340,8 @@ source_modules = [
     "khoailanggraph.modules.threads.application",
     "khoailanggraph.modules.model_catalog.domain",
     "khoailanggraph.modules.model_catalog.application",
+    "khoailanggraph.modules.exports.domain",
+    "khoailanggraph.modules.exports.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -391,14 +391,15 @@ forbidden_modules = [
     "pydantic",
 ]
 
-# The artifacts and the trace links read the workflow definition only through the ports that the
-# composition roots fill.
+# The artifacts, the trace links and the exports read the workflow definition only through the
+# ports that the composition roots fill.
 [[tool.importlinter.contracts]]
-name = "The artifacts and the trace links do not import the workflow"
+name = "The artifacts, the trace links and the exports do not import the workflow"
 type = "forbidden"
 source_modules = [
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.modules.trace_links",
+    "khoailanggraph.modules.exports",
 ]
 forbidden_modules = ["khoailanggraph.modules.workflow"]
 
@@ -412,6 +413,7 @@ forbidden_modules = [
     "khoailanggraph.modules.accounts",
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.modules.documents",
+    "khoailanggraph.modules.exports",
     "khoailanggraph.modules.model_catalog",
     "khoailanggraph.modules.projects",
     "khoailanggraph.modules.threads",
@@ -476,6 +478,21 @@ allowed_importers = [
 ]
 
 [[tool.importlinter.contracts]]
+name = "Only the exports module and the composition roots import the inside of the exports"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.exports.domain",
+    "khoailanggraph.modules.exports.application",
+    "khoailanggraph.modules.exports.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.exports",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
 name = "Only the trace links module and the composition roots import the inside of the trace links"
 type = "protected"
 protected_modules = [
@@ -504,16 +521,14 @@ allowed_importers = [
     "khoailanggraph.main",
 ]
 ignore_imports = [
-    # Not moved yet: the runs, the assistant and the exports read and write the rows of the
-    # artifacts; each entry goes when its feature moves and reads them through the facade of the
-    # artifacts.
+    # Not moved yet: the runs and the assistant read and write the rows of the artifacts; each
+    # entry goes when its feature moves and reads them through the facade of the artifacts.
     "khoailanggraph.features.assistant.commands -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.assistant.tools.documents -> khoailanggraph.modules.artifacts.infrastructure.service",
     "khoailanggraph.features.assistant.tools.documents -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.views",
     "khoailanggraph.features.assistant.tools.registry -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.features.exports.service -> khoailanggraph.modules.artifacts.infrastructure.service",
     "khoailanggraph.features.runs.project_refs -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.user_versions",
     "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",

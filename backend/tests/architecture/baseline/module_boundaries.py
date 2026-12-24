@@ -1,7 +1,6 @@
 """Imports into the files of another module, as `importer -> imported`."""
 
 INTERNAL_IMPORTS: set[str] = {
-    "api.router -> features.exports.router",
     "api.router -> features.runs.router",
     "features.assistant.commands -> features.runs.models",
     "features.assistant.recorder -> features.runs.models",

@@ -17,7 +17,6 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.router import v1_router
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.features.exports.dependencies import owned_export
 from khoailanggraph.features.runs.dependencies import owned_run
 from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
 from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
@@ -26,6 +25,7 @@ from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     owned_item_or_deleted,
 )
 from khoailanggraph.modules.documents.infrastructure.dependencies import owned_document
+from khoailanggraph.modules.exports.infrastructure.dependencies import owned_export
 from khoailanggraph.modules.projects.infrastructure.dependencies import owned_project
 from khoailanggraph.modules.threads.infrastructure.dependencies import owned_thread
 from khoailanggraph.modules.trace_links.infrastructure.dependencies import (

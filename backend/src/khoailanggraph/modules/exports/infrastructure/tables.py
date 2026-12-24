@@ -1,21 +1,22 @@
-"""The exports of a project: a file generated from its documents, for download."""
+"""The table of the exports of a project: a file made from its documents, for download."""
 
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
-from khoailanggraph.features.exports.renderers import ExportFormat
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.domain.statuses import ExportStatus
+from khoailanggraph.modules.exports.domain.export import ExportFormat, ExportStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
 
 
-class ExportRow(Base):  # noqa: D101 - older than the rule
+class ExportRow(Base):
+    """An export, with the versions of the artifacts it holds as a JSON list."""
+
     __tablename__ = "exports"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
