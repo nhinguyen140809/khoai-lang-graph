@@ -14,6 +14,7 @@ from khoailanggraph.agents.requirements_engineering.definition import latest_def
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.llm import factory as llm_factory
 from khoailanggraph.llm.providers import PROVIDERS
+from khoailanggraph.llm.providers.contract import ModelProvider
 from support.fake_data import make_demo_data
 from support.fake_llm import FakeChatModel
 from support.fake_search import FakeDocumentSearch
@@ -29,7 +30,7 @@ FAKE_PROVIDER = "fake"
 FAKE_MODEL_ID = f"{FAKE_PROVIDER}:demo"
 
 
-class FakeModelProvider:
+class FakeModelProvider(ModelProvider):
     """Serves the scripted model; the name of the model names its dataset."""
 
     def chat_model(self, spec: ModelSpec) -> BaseChatModel:

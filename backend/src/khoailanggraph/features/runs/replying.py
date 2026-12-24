@@ -23,7 +23,7 @@ from khoailanggraph.agents import workflows
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
-from khoailanggraph.features.assistant import DecisionKind, recorder
+from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.features.runs import config as run_config_rules
 from khoailanggraph.features.runs import service
@@ -139,7 +139,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
     await context.start_run(session, run.id)
 
 
-class _RunWatcher:
+class _RunWatcher(Watcher):
     """What the assistant tells its run while it works, kept as the run's rows as it goes: a call of
     a tool shows at once, and a message that came into the run is taken in for the next step."""
 

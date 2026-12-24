@@ -18,7 +18,7 @@ from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker
 from khoailanggraph.features.runs.models import DirectiveRow, HumanDecisionRow, RunEventRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
-from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from support.api_helpers import TASK
 from support.api_runs import (
     app,
@@ -33,9 +33,13 @@ from support.fake_data import DemoData, plan_answer
 __all__ = ["app", "client"]
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     import pytest
     from fastapi import FastAPI
     from httpx import AsyncClient
+
+    from khoailanggraph.shared.search.contract import SearchOptions
 
 
 async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClient) -> None:
@@ -385,8 +389,14 @@ async def test_a_tool_that_runs_too_long_fails_the_run_with_timeout(
 ) -> None:
     _set_runs(app, tool_timeout=timedelta(milliseconds=50))
 
-    class FakeSlowSearch:
-        def search(self, _queries: object, _options: object = None) -> SearchResult:
+    class FakeSlowSearch(DocumentSearch):
+        def search(
+            self,
+            queries: Sequence[str],
+            options: SearchOptions | None = None,
+            *,
+            deadline: float | None = None,
+        ) -> SearchResult:
             time.sleep(0.5)
             return SearchResult([])
 

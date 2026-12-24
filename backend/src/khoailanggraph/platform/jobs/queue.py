@@ -125,7 +125,7 @@ def _now(session: Session) -> datetime:
     return moment.astimezone(UTC).replace(tzinfo=None)
 
 
-class SqlJobQueue:
+class SqlJobQueue(JobQueue):
     """`JobQueue` on the table `jobs`, the same on SQLite and PostgreSQL."""
 
     def __init__(self, engine: Engine) -> None:

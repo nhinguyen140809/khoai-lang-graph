@@ -9,14 +9,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.shared.observability.tracing import in_current_context
-from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from khoailanggraph.shared.search.hits import fused
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterable, Mapping, Sequence
     from datetime import timedelta
 
-    from khoailanggraph.shared.search.contract import DocumentSearch, SearchOptions
+    from khoailanggraph.shared.search.contract import SearchOptions
 
 
 def named_route(_queries: Sequence[str], options: SearchOptions) -> str:
@@ -25,7 +25,7 @@ def named_route(_queries: Sequence[str], options: SearchOptions) -> str:
 
 
 @dataclass(frozen=True)
-class RoutedSearch:
+class RoutedSearch(DocumentSearch):
     """Sends a search to one of several, chosen by its options or its queries."""
 
     routes: Mapping[str, DocumentSearch]
@@ -46,7 +46,7 @@ class RoutedSearch:
 
 
 @dataclass(frozen=True)
-class FallbackSearch:
+class FallbackSearch(DocumentSearch):
     """Asks its searches in order until one finds something."""
 
     searches: Sequence[DocumentSearch]
@@ -81,7 +81,7 @@ class TimedSearch:
 
 
 @dataclass(frozen=True)
-class MergedSearch:
+class MergedSearch(DocumentSearch):
     """Runs its searches side by side and ranks their hits together."""
 
     searches: Sequence[TimedSearch]

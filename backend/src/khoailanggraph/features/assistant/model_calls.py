@@ -9,6 +9,7 @@ import structlog
 
 from khoailanggraph.features.assistant.fallback_replies import ASK_FOR_WORDS
 from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
+from khoailanggraph.llm import CallMeter
 from khoailanggraph.llm.usage import add_usage, zero_usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.prompt_files import fill
@@ -24,7 +25,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 
-class MessageMeter:
+class MessageMeter(CallMeter):
     """Adds up what the calls for one message used. No call is refused: the budget is checked
     before the message is taken."""
 

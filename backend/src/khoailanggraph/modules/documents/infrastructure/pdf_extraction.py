@@ -7,7 +7,7 @@ from io import BytesIO
 
 from pypdf import PdfReader
 
-from khoailanggraph.modules.documents.application.ports import UnreadableFileError
+from khoailanggraph.modules.documents.application.ports import TextExtractor, UnreadableFileError
 from khoailanggraph.shared.text import tidy_lines
 
 # A PDF file names itself within its first bytes: the mark, and how far into the file readers
@@ -33,7 +33,7 @@ def _texts_of_pages(reader: PdfReader, max_chars: int) -> list[str]:
     return texts
 
 
-class PdfExtractor:
+class PdfExtractor(TextExtractor):
     """The text of a PDF that holds text; a scanned page, which is only a picture, gives none."""
 
     def recognizes(self, payload: bytes) -> bool:  # noqa: PLR6301 - implements a port

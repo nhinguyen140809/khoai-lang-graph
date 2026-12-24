@@ -5,7 +5,7 @@ run defaults. `WorkflowDefinition` holds one of each.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 from jsonschema import Draft202012Validator
 
@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.llm import ModelRegistry
     from khoailanggraph.shared.types.errors import FieldProblem
+    from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 # A definition file, and its entries, as plain JSON.
 type Document = Mapping[str, Any]
@@ -32,15 +33,6 @@ _DEFAULT = "default"
 def _keyed(document: Document, name: str) -> Entries:
     """A list of `{key: ...}` entries of the definition, keyed by that key."""
     return {str(entry["key"]): entry for entry in document.get(name, [])}
-
-
-class RunDefaultsFields(Protocol):
-    """The fields of run defaults to check, of a project or of a user; null means not set."""
-
-    review_checkpoints: list[str] | None
-    max_steps: int | None
-    max_cost_usd: float | None
-    parameters: dict[str, object] | None
 
 
 class DefinitionGraph:
@@ -208,7 +200,7 @@ class RunDefaultsRules:
         properties = self.run_parameters_schema()["properties"]
         return {name: spec["default"] for name, spec in properties.items() if _DEFAULT in spec}
 
-    def run_defaults_problems(self, prefix: str, defaults: RunDefaultsFields) -> list[FieldProblem]:
+    def run_defaults_problems(self, prefix: str, defaults: RunDefaults) -> list[FieldProblem]:
         """The problems of run defaults, as `{field, message}` at the path of the field under
         `prefix`: the reviews are checkpoints, the limits are in range, and each parameter is one
         of this version and fits its schema."""

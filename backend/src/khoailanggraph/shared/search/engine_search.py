@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.shared.search.contract import SearchResult
+from khoailanggraph.shared.search.contract import DocumentSearch, SearchResult
 from khoailanggraph.shared.search.hits import fused
 
 if TYPE_CHECKING:
@@ -27,7 +27,7 @@ REQUEST_FAILURES = (OSError, HTTPException, ValueError)
 
 
 @dataclass(frozen=True)
-class EngineSearch:
+class EngineSearch(DocumentSearch):
     """Asks one source every query, with a pause between two. A query that fails is skipped, and
     the result names the source."""
 

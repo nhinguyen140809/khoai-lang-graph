@@ -5,7 +5,7 @@ from __future__ import annotations
 from itertools import count
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
+from khoailanggraph.agents.requirements_engineering import DirectiveSink, latest_definition
 from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
@@ -145,7 +145,7 @@ class InMemoryStepResults:
         ]
 
 
-class InMemoryDirectiveSink:
+class InMemoryDirectiveSink(DirectiveSink):
     """A `DirectiveSink` over a list, for tests and the demo."""
 
     def __init__(self) -> None:

@@ -45,7 +45,7 @@ class KeyNumbers(Protocol):
         """The next number of a counter of a project; a number is given once."""
 
 
-class SchemaItemKeys:
+class SchemaItemKeys(ItemKeys):
     """Numbers the items as the content schema of their kind says."""
 
     def __init__(self, numbers: KeyNumbers) -> None:

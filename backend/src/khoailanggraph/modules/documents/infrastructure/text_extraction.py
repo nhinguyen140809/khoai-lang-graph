@@ -9,6 +9,7 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.documents.application.ports import TextExtractor
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.docx_extraction import DocxExtractor
 from khoailanggraph.modules.documents.infrastructure.pdf_extraction import PdfExtractor
@@ -17,8 +18,6 @@ from khoailanggraph.shared.text import tidy_lines
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
-
-    from khoailanggraph.modules.documents.application.ports import TextExtractor
 
 # How the bytes of an upload are read as text; a byte that is not UTF-8 becomes a replacement mark.
 _ENCODING = "utf-8"
@@ -32,7 +31,7 @@ _NUL = b"\x00"
 
 
 @dataclass(frozen=True, slots=True)
-class TextFileExtractor:
+class TextFileExtractor(TextExtractor):
     """A file of a text format, which `to_text` turns from what is written into what a reader
     sees."""
 

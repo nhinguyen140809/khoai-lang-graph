@@ -16,7 +16,7 @@ from khoailanggraph.features.runs.locking import lock_run
 from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow, RunRow
 from khoailanggraph.features.runs.recovery import fail_stopped_run
 from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.jobs import enqueue
+from khoailanggraph.platform.jobs import JobHandler, enqueue
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -57,7 +57,7 @@ def run_job(
         resume = None
 
 
-class RunJobHandler:
+class RunJobHandler(JobHandler):
     """Walks the run of a job to its end or to its next review."""
 
     def __init__(self, engine: Engine, dependencies: RunJobDependencies) -> None:

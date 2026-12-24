@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm.providers.contract import EarlyFinish
+from khoailanggraph.llm.providers.contract import EarlyFinish, ModelProvider
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -22,7 +22,7 @@ EARLY_STOP_REASONS = {
 }
 
 
-class AnthropicModelProvider:
+class AnthropicModelProvider(ModelProvider):
     """Calls the API of Anthropic."""
 
     def chat_model(self, spec: ModelSpec) -> BaseChatModel:  # noqa: PLR6301 - the provider protocol calls it on an instance

@@ -13,6 +13,7 @@ from khoailanggraph.modules.documents.application.document_queries import Docume
 from khoailanggraph.modules.documents.application.documents import Documents
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import UploadedDocument
+from khoailanggraph.modules.documents.infrastructure.document_files import LocalDocumentFileStore
 from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
 from khoailanggraph.modules.documents.infrastructure.text_extraction import (
     extractors_by_format,
@@ -20,7 +21,6 @@ from khoailanggraph.modules.documents.infrastructure.text_extraction import (
 from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.file_store import FileStore
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
@@ -34,7 +34,7 @@ def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Doc
     storage = settings.storage
     return Documents(
         SqlDocumentRepository(db),
-        files=FileStore(storage.documents_dir),
+        files=LocalDocumentFileStore(storage.documents_dir),
         texts=TextReading(
             extractors_by_format(storage.max_unpacked_size), storage.max_document_chars
         ),

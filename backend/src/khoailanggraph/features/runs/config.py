@@ -54,7 +54,7 @@ def request_problems(
     problems: list[FieldProblem] = []
     if run_config is not None:
         problems += latest_definition().run_defaults_rules.run_defaults_problems(
-            "run_config", run_config
+            "run_config", run_config.to_run_defaults()
         )
     if models is not None:
         problems += latest_definition().roles.model_problems("models", models, registry)

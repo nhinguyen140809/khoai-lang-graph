@@ -15,6 +15,12 @@ from khoailanggraph.modules.documents.domain.document import (
     UploadedDocument,
     VersionContent,
 )
+from khoailanggraph.modules.documents.domain.repositories import (
+    DocumentReadRepository,
+    DocumentTextRepository,
+    DocumentWriteRepository,
+    QueuedTextRepository,
+)
 from khoailanggraph.modules.documents.infrastructure.tables import (
     DocumentVersionRow,
     UploadedDocumentRow,
@@ -86,7 +92,7 @@ def _version_row(version: DocumentVersion) -> DocumentVersionRow:
     )
 
 
-class SqlDocumentRepository:
+class SqlDocumentRepository(DocumentReadRepository, DocumentWriteRepository):
     """The documents in the `source_documents` table and their versions in `document_versions`,
     as they are read (`DocumentReadRepository`) and as they are added and changed
     (`DocumentWriteRepository`)."""
@@ -167,7 +173,7 @@ class SqlDocumentRepository:
         return _version_of(row)
 
 
-class SyncSqlDocumentRepository:
+class SyncSqlDocumentRepository(QueuedTextRepository, DocumentTextRepository):
     """The documents in their tables, for a caller that does not await: the versions whose text is
     read after the upload (`QueuedTextRepository`) and the texts of a project
     (`DocumentTextRepository`)."""

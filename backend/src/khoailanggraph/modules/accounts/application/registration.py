@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.application.account_creation import AccountCreation
     from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
     from khoailanggraph.modules.accounts.domain.password_verification import PasswordHasher
-    from khoailanggraph.modules.accounts.domain.repositories import UserRepository
+    from khoailanggraph.modules.accounts.domain.repositories import UserReadRepository
     from khoailanggraph.modules.accounts.domain.user import User
 
 
@@ -22,7 +22,7 @@ class PasswordRegistration:
 
     def __init__(
         self,
-        users: UserRepository,
+        users: UserReadRepository,
         accounts: AccountCreation,
         *,
         passwords: PasswordHasher,

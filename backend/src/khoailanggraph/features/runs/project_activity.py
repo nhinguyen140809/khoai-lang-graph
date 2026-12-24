@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.modules.projects import UnfinishedRunCounts
+from khoailanggraph.modules.projects import RunOverview, UnfinishedRunCounts, UnfinishedRuns
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -31,7 +31,7 @@ ROLLUP_ORDER = (
 )
 
 
-class SqlRunOverview:
+class SqlRunOverview(RunOverview):
     """The runs of some projects in the `runs` table, as a list of projects shows them, read with
     one database session."""
 
@@ -89,7 +89,7 @@ class SqlRunOverview:
         }
 
 
-class SqlUnfinishedRuns:
+class SqlUnfinishedRuns(UnfinishedRuns):
     """The runs of a project in the `runs` table that are not finished, read with one database
     session."""
 

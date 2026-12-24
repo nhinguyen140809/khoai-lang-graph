@@ -11,6 +11,8 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from khoailanggraph.llm import CallMeter
+
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.corpus_search import Search
     from khoailanggraph.agents.requirements_engineering.ports import DirectiveSink, LlmGate
@@ -25,7 +27,7 @@ type ProjectDocuments = Callable[[str], Sequence[Mapping[str, str]]]
 
 
 @dataclass(frozen=True)
-class _AgentMeter:
+class _AgentMeter(CallMeter):
     """The gate of the run, told which agent its calls are for."""
 
     gate: LlmGate

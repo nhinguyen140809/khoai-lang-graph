@@ -97,7 +97,7 @@ class LoopTool(Protocol):
 
 
 @dataclass(frozen=True)
-class Tool[ArgsT: BaseModel]:
+class Tool[ArgsT: BaseModel](LoopTool):
     """Something the model may call: the schema of its arguments, whose name is the name of the
     tool, and what to run with them. `run` returns what the model reads.
 

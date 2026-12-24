@@ -10,6 +10,7 @@ from sqlalchemy import func, select
 from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.modules.threads import ThreadRunOverview, UnfinishedThreadRuns
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.run_status import RunStatus
 
 
-class SqlThreadRunOverview:
+class SqlThreadRunOverview(ThreadRunOverview):
     """The runs of the main workflow of some threads in the `runs` table, as a list of threads
     shows them, read with one database session."""
 
@@ -55,7 +56,7 @@ class SqlThreadRunOverview:
         return {thread_id: status for thread_id, (_, status) in latest.items()}
 
 
-class SqlUnfinishedThreadRuns:
+class SqlUnfinishedThreadRuns(UnfinishedThreadRuns):
     """The runs of a thread in the `runs` table that are not finished, read with one database
     session."""
 

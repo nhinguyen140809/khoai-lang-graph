@@ -19,7 +19,6 @@ from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
-from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -94,7 +93,7 @@ def settings_changes(patch: UserSettingsPatch) -> SettingsChanges:
         ui_language=patch.ui_language,
         preferred_view=patch.preferred_view,
         default_output_language=patch.default_output_language,
-        run_defaults=None if run_defaults is None else RunDefaults(**run_defaults.model_dump()),
+        run_defaults=None if run_defaults is None else run_defaults.to_run_defaults(),
         notify_on_interrupt=patch.notify_on_interrupt,
         notify_on_run_finished=patch.notify_on_run_finished,
     )

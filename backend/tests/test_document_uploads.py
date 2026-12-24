@@ -13,13 +13,16 @@ from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.text_extraction import (
     extractors_by_format,
 )
-from khoailanggraph.modules.documents.infrastructure.upload_reading import UploadReader
+from khoailanggraph.modules.documents.infrastructure.upload_reading import (
+    UploadedFile,
+    UploadReader,
+)
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 MEGABYTE = 1024 * 1024
 
 
-class _FakeFile:
+class _FakeFile(UploadedFile):
     """An uploaded file that says how much of it was read."""
 
     def __init__(self, size: int) -> None:

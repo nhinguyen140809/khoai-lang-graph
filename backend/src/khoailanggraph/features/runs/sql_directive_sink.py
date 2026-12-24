@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.agents.requirements_engineering import DirectiveSink
 from khoailanggraph.features.runs.models import DirectiveRow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.statuses import DirectiveSource
 
 
-class DirectiveSink:
+class SqlDirectiveSink(DirectiveSink):
     """Records the directives that the nodes issue, with the step that issued them."""
 
     def __init__(self, session: Session, step_id: Callable[[], UUID | None]) -> None:

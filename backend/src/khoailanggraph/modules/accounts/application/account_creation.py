@@ -9,8 +9,8 @@ from khoailanggraph.modules.accounts.domain.user_settings import default_setting
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.repositories import (
-        UserRepository,
-        UserSettingsRepository,
+        UserSettingsWriteRepository,
+        UserWriteRepository,
     )
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
@@ -23,8 +23,8 @@ class AccountCreation:
 
     def __init__(
         self,
-        users: UserRepository,
-        settings: UserSettingsRepository,
+        users: UserWriteRepository,
+        settings: UserSettingsWriteRepository,
         *,
         clock: Clock,
         new_id: IdSource,

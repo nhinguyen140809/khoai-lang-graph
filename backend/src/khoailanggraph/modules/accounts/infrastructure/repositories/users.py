@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from khoailanggraph.modules.accounts.domain.repositories import SyncUserRepository, UserRepository
 from khoailanggraph.modules.accounts.domain.user import User
 from khoailanggraph.modules.accounts.infrastructure.tables import (
     UserRow,
@@ -52,7 +53,7 @@ def _write_user(row: UserRow, user: User) -> None:
     row.deleted_at = user.deleted_at
 
 
-class SqlUserRepository:
+class SqlUserRepository(UserRepository):
     """The users, in the table of users."""
 
     def __init__(self, db: AsyncSession) -> None:
@@ -82,7 +83,7 @@ class SqlUserRepository:
         await self._db.flush()
 
 
-class SyncSqlUserRepository:
+class SyncSqlUserRepository(SyncUserRepository):
     """The users in the `users` table, for a caller that does not await."""
 
     def __init__(self, db: Session) -> None:

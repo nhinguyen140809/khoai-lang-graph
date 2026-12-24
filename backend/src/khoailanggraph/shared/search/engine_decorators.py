@@ -8,11 +8,12 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from khoailanggraph.shared.search.contract import SearchEngine
+
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
     from khoailanggraph.shared.search.contract import (
-        SearchEngine,
         SearchHit,
         SearchOptions,
     )
@@ -23,7 +24,7 @@ _SHORTEST_WORD = 4
 
 
 @dataclass(frozen=True)
-class TitleMatchDecorator:
+class TitleMatchDecorator(SearchEngine):
     """Keeps the documents whose title is about the query, for a source that also finds its words
     scattered over a text on something else."""
 
@@ -49,7 +50,7 @@ def _stems(text: str) -> set[str]:
 
 
 @dataclass(frozen=True)
-class ShorterQueryDecorator:
+class ShorterQueryDecorator(SearchEngine):
     """Asks again with the first words only, for a source that wants every word in a document and
     so finds nothing for a long query."""
 

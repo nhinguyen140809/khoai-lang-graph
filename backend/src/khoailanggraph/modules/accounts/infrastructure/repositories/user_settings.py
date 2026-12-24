@@ -9,6 +9,10 @@ from typing import TYPE_CHECKING
 from pydantic import TypeAdapter
 from sqlalchemy import delete, select
 
+from khoailanggraph.modules.accounts.domain.repositories import (
+    ModelSettingRepository,
+    UserSettingsRepository,
+)
 from khoailanggraph.modules.accounts.domain.user_settings import (
     ModelSetting,
     Theme,
@@ -63,7 +67,7 @@ def _write_settings(row: UserSettingsRow, settings: UserSettings) -> None:
     row.updated_at = settings.updated_at
 
 
-class SqlUserSettingsRepository:
+class SqlUserSettingsRepository(UserSettingsRepository):
     """The settings, in the table of user settings."""
 
     def __init__(self, db: AsyncSession) -> None:
@@ -88,7 +92,7 @@ class SqlUserSettingsRepository:
         await self._db.flush()
 
 
-class SqlModelSettingRepository:
+class SqlModelSettingRepository(ModelSettingRepository):
     """The model settings, in the table of user model settings."""
 
     def __init__(self, db: AsyncSession) -> None:

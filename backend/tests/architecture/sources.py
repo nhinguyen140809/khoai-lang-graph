@@ -53,6 +53,10 @@ def source_files() -> tuple[SourceFile, ...]:
 
 
 def is_module(dotted: str) -> bool:
-    """True when the dotted name is a module or a package of the source tree."""
-    base = SRC.joinpath(*dotted.split("."))
-    return base.with_suffix(".py").exists() or base.is_dir()
+    """True when the dotted name is a module or a package of the source tree. The names are
+    compared as written, also on a file system that ignores case, so that a class (`Watcher`) is
+    not taken for the module beside it (`watcher.py`)."""
+    *parents, last = dotted.split(".")
+    folder = SRC.joinpath(*parents)
+    names = {path.name for path in folder.iterdir()} if folder.is_dir() else set()
+    return f"{last}.py" in names or (last in names and folder.joinpath(last).is_dir())

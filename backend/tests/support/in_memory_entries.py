@@ -5,6 +5,9 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
+from khoailanggraph.domain.entries import EntryLookup
+from khoailanggraph.domain.keys import KeyNumbers
+
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
@@ -17,7 +20,7 @@ if TYPE_CHECKING:
     )
 
 
-class InMemoryEntryLookup:
+class InMemoryEntryLookup(EntryLookup):
     """An `EntryLookup` over dicts, which a test fills."""
 
     def __init__(self) -> None:
@@ -60,7 +63,7 @@ class InMemoryEntryLookup:
         ]
 
 
-class InMemoryKeyNumbers:
+class InMemoryKeyNumbers(KeyNumbers):
     """The counters of the item keys, by project and counter, from the last numbers given."""
 
     def __init__(self, last: Mapping[tuple[str, str], int] | None = None) -> None:

@@ -4,18 +4,24 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.entries import ArtifactEntry, ArtifactKind, ItemEntry, LinkEntry
+from khoailanggraph.domain.entries import (
+    ArtifactEntry,
+    ArtifactKind,
+    EntryLookup,
+    ItemEntry,
+    LinkEntry,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from khoailanggraph.domain.entries import EntryLookup, LinkType
+    from khoailanggraph.domain.entries import LinkType
 
 
 type Snapshot = tuple[dict[str, ArtifactEntry], dict[str, ItemEntry], list[LinkEntry]]
 
 
-class StagedEntryLookup:  # noqa: PLR0904 - the interface, and a way to keep each entry
+class StagedEntryLookup(EntryLookup):  # noqa: PLR0904 - the interface, and a way to keep each entry
     """Reads an entry as the changes left it, or as it was saved when nothing changed it."""
 
     def __init__(self, saved: EntryLookup) -> None:

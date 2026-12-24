@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.features.artifacts.models import ArtifactItemRow
+from khoailanggraph.modules.projects import ItemCounts
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
 
-class SqlItemCounts:
+class SqlItemCounts(ItemCounts):
     """The items in the `artifact_items` table, read with one database session."""
 
     def __init__(self, db: AsyncSession) -> None:

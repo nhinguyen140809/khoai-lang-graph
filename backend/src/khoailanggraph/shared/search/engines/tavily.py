@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
+from khoailanggraph.shared.search.contract import SearchEngine
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
@@ -27,7 +28,7 @@ class _Answer(BaseModel):
 
 
 @dataclass(frozen=True)
-class TavilySearchEngine:
+class TavilySearchEngine(SearchEngine):
     """Asks Tavily, which reads the pages itself and applies every option of a search."""
 
     reader: HttpReader

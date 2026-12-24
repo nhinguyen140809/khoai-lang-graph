@@ -6,6 +6,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
+from khoailanggraph.modules.threads.domain.repositories import (
+    ThreadReadRepository,
+    ThreadWriteRepository,
+)
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage, ThreadStatus
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
@@ -44,7 +48,7 @@ def _write_changes(row: ThreadRow, thread: Thread) -> None:
     row.deleted_at = thread.deleted_at
 
 
-class SqlThreadRepository:
+class SqlThreadRepository(ThreadReadRepository, ThreadWriteRepository):
     """The threads in the `threads` table."""
 
     def __init__(self, db: AsyncSession) -> None:

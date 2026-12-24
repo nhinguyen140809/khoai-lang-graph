@@ -65,7 +65,7 @@ class Overflow(Protocol):
         ...
 
 
-class RefuseOverflow:
+class RefuseOverflow(Overflow):
     """For a section that the model cannot do without: the step stops instead."""
 
     def fit(  # noqa: PLR6301 - the shape of an overflow
@@ -79,7 +79,7 @@ class RefuseOverflow:
 
 
 @dataclass(frozen=True)
-class LatestOverflow:
+class LatestOverflow(Overflow):
     """Keeps the last chunks, for a section whose newest chunk matters most. `notice` writes the
     line above them that says how many earlier chunks are left out."""
 
@@ -111,7 +111,7 @@ class LatestOverflow:
 
 
 @dataclass(frozen=True)
-class IndexOverflow:
+class IndexOverflow(Overflow):
     """Replaces the chunks by a list of what there is, for a reader that has a tool to open each of
     them. `index` writes the list."""
 

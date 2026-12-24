@@ -10,8 +10,10 @@ from khoailanggraph.agents.requirements_engineering.orchestrator import next_per
 from khoailanggraph.agents.requirements_engineering.ports import (
     ArtifactDirectiveRecord,
     DirectiveItem,
+    DirectiveSink,
     EntryReader,
     ItemRecord,
+    LlmGate,
     RunLimitError,
 )
 from khoailanggraph.agents.requirements_engineering.run_context import RunContext
@@ -23,9 +25,11 @@ __all__ = [
     "ArtifactDirectiveRecord",
     "ArtifactRef",
     "DirectiveItem",
+    "DirectiveSink",
     "EntryReader",
     "ItemRecord",
     "ItemRef",
+    "LlmGate",
     "REState",
     "RunContext",
     "RunLimitError",
