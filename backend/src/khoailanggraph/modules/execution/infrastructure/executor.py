@@ -82,7 +82,7 @@ from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Actor, Origin
-from khoailanggraph.settings import RunExecution
+from khoailanggraph.settings import RunExecutionMode
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -109,8 +109,8 @@ def _dumps(value: Any) -> bytes:  # noqa: ANN401 - older than the rule
 class RunExecutor:
     """Where the jobs of the runs execute: on a thread of the process, or inline."""
 
-    def __init__(self, mode: RunExecution) -> None:
-        self.inline = mode == RunExecution.INLINE
+    def __init__(self, mode: RunExecutionMode) -> None:
+        self.inline = mode == RunExecutionMode.INLINE
         self._threads: list[threading.Thread] = []
 
     async def submit(self, job: Callable[[], None]) -> None:

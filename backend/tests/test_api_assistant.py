@@ -27,7 +27,7 @@ from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.platform import numbering
-from khoailanggraph.settings import RunExecution
+from khoailanggraph.settings import RunExecutionMode
 from support.api_helpers import REGISTER, TASK
 from support.api_runs import app, client
 from support.scripted_assistant import (
@@ -512,7 +512,7 @@ async def test_the_request_ends_while_the_assistant_works_and_the_run_follows_it
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecutionMode.BACKGROUND)))
     OPEN.clear()
     try:
         with assistant_replies(kind="general", text="You can read the interviews first."):
@@ -542,7 +542,7 @@ async def test_a_question_that_comes_while_the_assistant_replies_waits_for_that_
     app: FastAPI, client: AsyncClient, project_and_thread: tuple[str, str]
 ) -> None:
     _project_id, thread_id = project_and_thread
-    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecutionMode.BACKGROUND)))
     OPEN.clear()
     ASKED.clear()
     try:
@@ -576,7 +576,7 @@ async def test_a_call_shows_in_the_run_before_the_reply_is_there(
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
-    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecutionMode.BACKGROUND)))
     answer = {"kind": "general", "text": "REQ-003 shows the review round."}
     with assistant_replies(**answer):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
@@ -607,7 +607,7 @@ async def test_a_message_that_comes_while_the_assistant_works_is_read_in_its_nex
 ) -> None:
     project_id, thread_id = project_and_thread
     await _seed_item(app, project_id)
-    container_of(app).executor.override(providers.Object(RunExecutor(RunExecution.BACKGROUND)))
+    container_of(app).executor.override(providers.Object(RunExecutor(RunExecutionMode.BACKGROUND)))
     with assistant_replies(kind="general", text="REQ-003 shows the review round, and so on."):
         STEPS.append({"tool_calls": [{"tool": "read_item", "key": "REQ-003"}]})
         # The model is held in its first step while the second message comes.

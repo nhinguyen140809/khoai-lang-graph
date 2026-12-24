@@ -19,7 +19,7 @@ from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.platform.db import loggable_database_url
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.process_container import ProcessContainer
-from khoailanggraph.settings import RunExecution, get_settings
+from khoailanggraph.settings import RunExecutionMode, get_settings
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.observability.tracing import configure_tracing
 
@@ -82,7 +82,7 @@ def main() -> None:
     configure_logging(settings.logging.log_level, settings.logging.log_format)
     turn_off_langsmith()
     stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())
-    if settings.runs.run_execution != RunExecution.WORKER:
+    if settings.runs.run_execution != RunExecutionMode.WORKER:
         logger.warning("the API walks the runs itself", run_execution=settings.runs.run_execution)
     container = WorkerContainer(settings=settings)
     container.model_registry()  # refuses to start on a models config that is not valid

@@ -14,7 +14,7 @@ from khoailanggraph.modules.execution.infrastructure.replying import (
     ReplyJob,
     reply_to_message,
 )
-from khoailanggraph.settings import RunExecution
+from khoailanggraph.settings import RunExecutionMode
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -47,7 +47,7 @@ class RunDispatcher:
     ) -> None:
         """Commit what the request wrote and start the walk of its run, which reads those rows: by
         a worker, in the background of this process, or waited for in inline mode."""
-        if self.run_job_dependencies.runs.run_execution == RunExecution.WORKER:
+        if self.run_job_dependencies.runs.run_execution == RunExecutionMode.WORKER:
             enqueue_run(session, run_id, resume_interrupt)
             await session.commit()
             return
@@ -61,7 +61,7 @@ class RunDispatcher:
     async def commit_and_reply(self, session: AsyncSession, job: ReplyJob) -> None:
         """Commit what the request wrote and start the reply to its message, which reads those
         rows: by a worker, as a task of this process, or waited for in inline mode."""
-        if self.reply_job_dependencies.runs.run_execution == RunExecution.WORKER:
+        if self.reply_job_dependencies.runs.run_execution == RunExecutionMode.WORKER:
             enqueue_reply(session, job)
             await session.commit()
             return

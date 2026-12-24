@@ -25,7 +25,7 @@ if TYPE_CHECKING:
         RunJobDependencies,
     )
     from khoailanggraph.platform.jobs import JobHandler, JobKind
-    from khoailanggraph.settings import DatabaseSettings, RunExecution
+    from khoailanggraph.settings import DatabaseSettings, RunExecutionMode
 
 # What starts the runs and the replies of an API process, with what the process opened.
 RUN_DISPATCHER: AppKey[RunDispatcher] = AppKey("run_dispatcher")
@@ -57,7 +57,7 @@ def recover_runs(engine: Engine) -> list[UUID]:
     return recovery.recover_runs(engine)
 
 
-def run_executor(run_execution: RunExecution) -> RunExecutor:
+def run_executor(run_execution: RunExecutionMode) -> RunExecutor:
     """What walks the runs of an API process, in the way the settings name."""
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor  # noqa: PLC0415
 

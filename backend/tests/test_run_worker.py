@@ -37,7 +37,7 @@ from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
-from khoailanggraph.settings import RunExecution
+from khoailanggraph.settings import RunExecutionMode
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
 from support.api_runs import open_thread, pending_interrupt, resume_run
@@ -71,7 +71,7 @@ class _Stop(BaseException):
 async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
     settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'worker.db'}",
-        run_execution=RunExecution.WORKER,
+        run_execution=RunExecutionMode.WORKER,
     )
     async with open_app(settings) as application:
         yield application
