@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from dependency_injector import providers
 
-from khoailanggraph.agents.requirements_engineering import latest_link_types
 from khoailanggraph.composition.adapters.offered_models import RegistryOfferedModels
 from khoailanggraph.composition.adapters.workflow_rules import (
     LatestAgentRoles,
@@ -42,6 +41,7 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TRACE_LINK_PORTS,
     TraceLinkPorts,
 )
+from khoailanggraph.modules.workflow.requirements_engineering import latest_link_types
 from khoailanggraph.platform.app_state import (
     SESSION_FACTORY,
     SETTINGS,

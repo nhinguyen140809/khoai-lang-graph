@@ -19,8 +19,6 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import and_, or_, select
 
-from khoailanggraph.agents import workflows
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
@@ -36,6 +34,8 @@ from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.workflow import workflows
+from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes

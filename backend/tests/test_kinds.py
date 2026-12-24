@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition, kinds
-from khoailanggraph.agents.requirements_engineering.closed_fields import NO_STAGE
+from khoailanggraph.modules.workflow.requirements_engineering import definition, kinds
+from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import NO_STAGE
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.workflow_document import DOCUMENT
 

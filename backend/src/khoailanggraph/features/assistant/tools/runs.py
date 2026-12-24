@@ -6,12 +6,12 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import InterruptStatus, StepStatus
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.workflow import workflows
 from khoailanggraph.platform.json_bytes import read_list
 from khoailanggraph.shared.text import truncate
 

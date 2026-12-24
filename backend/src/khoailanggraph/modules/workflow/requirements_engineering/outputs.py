@@ -1,0 +1,612 @@
+"""Structured output models of the version 1 nodes (prompts.md: output models).
+
+An agent returns items and directives — never prose to parse: every response
+is one of these Pydantic models, parsed from a structured-output tool call.
+New items carry a response-unique `ref`; existing items are referenced by
+`key`, only to change lifecycle fields. Trace links are returned as fields
+named after link types (keys/refs of targets), and the artifact store turns
+them into trace-link rows.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Annotated, Any, Literal
+
+from pydantic import (
+    BeforeValidator,
+    Field,
+    create_model,
+    model_validator,
+)
+
+from khoailanggraph.domain.artifacts import ElicitationPlanContent
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    definition as workflow_definition,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
+    ItemTitle,
+    NarratedOutput,
+    OutputModel,
+    Rationale,
+    Report,
+    Summary,
+    keys_of,
+)
+
+# Pydantic resolves the field annotations at run time, so these stay out of a type-checking block.
+from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (  # noqa: TC001
+    AnalysisReview,
+    ReviewQuestionOutput,
+    SpecificationReview,
+)
+from khoailanggraph.shared.types.vocabulary import Vocabulary
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+DEFAULT_QUALITY = None
+
+_QUOTE_NOTE = (
+    "One run of words, at most 300 characters, copied exactly from one text field of the item."
+)
+
+
+class EvidencedBy(OutputModel):
+    """One interview message a requirement was taken from, with the words it quotes."""
+
+    message: str
+    target_quote: str = Field(description=f"The words of the message. {_QUOTE_NOTE}")
+
+    def as_link(self) -> MessageLink:  # noqa: D102 - older than the rule
+        return MessageLink(message=self.message, target_quote=self.target_quote)
+
+
+class ItemLink(OutputModel):
+    """A link to an item with the words it is about, on one side or both."""
+
+    item: str
+    source_quote: str | None = Field(
+        default=None, description=f"The words of this item that the link is about. {_QUOTE_NOTE}"
+    )
+    target_quote: str | None = Field(
+        default=None, description=f"The words of the linked item that it is about. {_QUOTE_NOTE}"
+    )
+
+
+class MessageLink(OutputModel):
+    """A link to an interview message with the words of the answer."""
+
+    message: str
+    target_quote: str | None = Field(
+        default=None, description=f"The words of the answer. {_QUOTE_NOTE}"
+    )
+
+
+# A link names the item by its key or ref; an object adds the words the link is about.
+LinkRef = str | ItemLink
+
+
+class NewPersona(OutputModel):
+    """A persona draft; the system assigns the key and the interview status."""
+
+    ref: str
+    name: str
+    stakeholder_type: str
+    background: str
+    expertise: str
+    goals: list[str]
+    interests: list[str]
+    constraints: list[str]
+    priorities: list[str]
+    concerns: list[str]
+    behavioral_tendencies: str
+
+
+class GeneratorOutput(NarratedOutput):
+    """The frame of the persona catalog plus its persona items."""
+
+    report: Report
+    selection_rationale: Rationale
+    uncovered_stakeholder_types: list[str]
+    personas: list[NewPersona]
+
+
+class NewSource(OutputModel):
+    """A curated research document draft; the system assigns the key."""
+
+    ref: str
+    title: str
+    url: str
+    publisher: str
+    source_type: str = Field(
+        description="What kind of document this is: one of " + keys_of("source_type") + "."
+    )
+    year: str = ""
+    excerpt: str
+    text: str = ""
+    relevance_reason: Rationale
+    origin: Literal["web", "upload"] = "web"
+
+
+class CorpusBuilderOutput(NarratedOutput):
+    """The kept documents of the research corpus, with the reason each was kept."""
+
+    report: Report
+    selection_rationale: Rationale
+    sources: list[NewSource]
+
+
+class NewObservation(OutputModel):
+    """One mined stakeholder perspective; the system assigns the key."""
+
+    ref: str
+    stakeholder_name: str
+    description: str
+    dimension: str
+    evidence: str
+    source: str
+
+
+class MinerOutput(NarratedOutput):
+    """The stakeholder observations mined from one source document."""
+
+    report: Report
+    observations: list[NewObservation]
+
+
+class PlannerOutput(ElicitationPlanContent, NarratedOutput):
+    """The plan content verbatim, and the report; the planner produces no items."""
+
+    report: Report
+    summary: Summary
+
+
+class InterviewerTurnOutput(OutputModel):  # noqa: D101 - older than the rule
+    question: str
+    stop: bool = False
+    summary: str | None = Field(
+        default=None,
+        description=(
+            "When you stop: one sentence, at most 160 characters, about what the interviewee said "
+            "(who they are, then what they care about), using only what they said. Null when you "
+            "ask a question."
+        ),
+    )
+
+    report: str | None = Field(
+        default=None,
+        description=(
+            "When you stop: one to three sentences to the user, in the output language, about "
+            "what this interview showed: who the person is and what matters most to them. The "
+            "summary is for the document; this is for the user, so say it in your own words and "
+            "do not copy the summary. Name things by what they say, never by their key. You may "
+            "use Markdown for **bold**, *italic* and a short list; never headings, tables, "
+            "links or code. When you name three or more things side by side, put them in a "
+            "list with one `- ` bullet per thing. Null when you ask a question."
+        ),
+    )
+
+    covered_by_last_answer: list[str] = Field(
+        default_factory=list,
+        description=(
+            "The data of the plan that the last answer of the person gave, each copied exactly as "
+            "the plan lists it. Judge by what the person actually said, not by what they might "
+            "know. Empty on the first turn and when the answer gave none."
+        ),
+    )
+    topic: str | None = Field(
+        default=None,
+        description="The topic of the plan that your question is about, copied as written.",
+    )
+    question_kind: Literal["opening", "follow_up", "new_topic"] | None = Field(
+        default=None,
+        description=(
+            "`opening` for the question that starts the interview, `follow_up` when it digs into "
+            "what the person just said, `new_topic` when it moves on. Null when you stop."
+        ),
+    )
+    follows_up_on: str | None = Field(
+        default=None,
+        description=(
+            "For a follow-up, the key of the message that it digs into, as it is listed in the "
+            "transcript. Null otherwise."
+        ),
+    )
+    top_findings: list[str] = Field(
+        default_factory=list,
+        description=(
+            "When you stop: the three or four problems or wishes that this interview raised, one "
+            "plain sentence each, in the output language, using only what the person said."
+        ),
+    )
+    follow_ups: list[str] = Field(
+        default_factory=list,
+        description=(
+            "When you stop: questions that the interview left open for a later round, in the "
+            "output language. Empty when nothing is left open."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _a_question_has_its_kind(self) -> InterviewerTurnOutput:
+        if not self.stop and self.question_kind is None:
+            msg = "say what kind of question you ask"
+            raise ValueError(msg)
+        return self
+
+    @model_validator(mode="after")
+    def _a_stop_comes_with_a_summary_and_a_report(self) -> InterviewerTurnOutput:
+        if self.stop and not (self.summary and self.summary.strip()):
+            msg = "write the summary of the interview when you stop"
+            raise ValueError(msg)
+        if self.stop and not (self.report and self.report.strip()):
+            msg = "write the report of the interview when you stop"
+            raise ValueError(msg)
+        return self
+
+
+def interviewer_output_for(
+    data_items: Sequence[str], topics: Sequence[str], message_keys: Sequence[str]
+) -> type[InterviewerTurnOutput]:
+    """`InterviewerTurnOutput` whose data, topic and message keys can only be the ones given.
+
+    The schema lists them as the allowed values of the fields that name one, so what the
+    interviewer ties to the plan and to the transcript always exists there.
+    """
+    fields: dict[str, Any] = {}
+    if data_items:
+        data: Any = Literal[tuple(data_items)]
+        fields["covered_by_last_answer"] = (
+            list[data],
+            Field(
+                default_factory=list,
+                description=InterviewerTurnOutput.model_fields[
+                    "covered_by_last_answer"
+                ].description,
+            ),
+        )
+    if topics:
+        topic: Any = Literal[tuple(topics)]
+        fields["topic"] = (
+            topic | None,
+            Field(
+                default=None, description=InterviewerTurnOutput.model_fields["topic"].description
+            ),
+        )
+    if message_keys:
+        key: Any = Literal[tuple(message_keys)]
+        fields["follows_up_on"] = (
+            key | None,
+            Field(
+                default=None,
+                description=InterviewerTurnOutput.model_fields["follows_up_on"].description,
+            ),
+        )
+    if not fields:
+        return InterviewerTurnOutput
+    schema: Any = create_model("InterviewerTurnOutput", __base__=InterviewerTurnOutput, **fields)
+    return schema
+
+
+class PersonaAnswerOutput(OutputModel):  # noqa: D101 - older than the rule
+    answer: str = Field(
+        description=(
+            "What the person says, in first person, in one to three sentences and at most 400 "
+            "characters, as in a real interview. Say more only when asked to walk through "
+            "something."
+        )
+    )
+
+
+class RawRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    statement: str
+    topic: str | None
+    stated_by: str
+    evidenced_by: list[EvidencedBy] = Field(min_length=1)
+    supersedes: list[str] = Field(default_factory=list)
+
+
+def _enum(name: str, fallback: tuple[str, ...]) -> object:
+    """A Literal of the value list of the current definition version.
+
+    The provider enforces the enum at generation time, so a value outside the
+    list cannot reach the store. A value that differs in its form only, such as
+    `Must`, is read as the one of the list.
+    """
+    entries = workflow_definition.latest_definition().documents.value_lists().get(name, [])
+    values = tuple(str(entry["key"]) for entry in entries) or fallback
+    vocabulary = Vocabulary(values)
+
+    def spelled_as_listed(value: object) -> object:
+        return (vocabulary.same_as(value) or value) if isinstance(value, str) else value
+
+    return Annotated[Literal[values], BeforeValidator(spelled_as_listed)]
+
+
+Priority = _enum("priority", ("must", "should", "could", "wont"))
+AmbiguityType = _enum("ambiguity_type", ("lexical", "syntactic", "semantic", "vague", "incomplete"))
+ConflictType = _enum(
+    "conflict_type", ("between_requirements", "between_stakeholders", "with_constraint")
+)
+
+
+class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    statement: str
+    type: Literal["functional", "non_functional", "constraint"]
+    quality_category: str | None = DEFAULT_QUALITY
+    priority: Priority  # type: ignore[valid-type]
+    rationale: str
+    derived_from: list[LinkRef] = Field(min_length=1)
+    involves: list[str]
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class LatentNeedDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    description: str
+    reasoning: str
+    confidence: Literal["low", "medium", "high"]
+    disposition: Literal["open", "promoted", "dismissed"] = "open"
+    evidenced_by: list[EvidencedBy] = Field(min_length=1)
+    involves: list[str]
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class AssumptionDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    statement: str
+    reasoning: str
+    impact_if_wrong: str
+    impact: int = Field(
+        ge=1,
+        le=5,
+        description=(
+            "From 1 to 5: how much the work would change if the assumption were wrong. Use 5 for "
+            "an assumption that the whole design rests on, and 1 for one that changes a detail."
+        ),
+    )
+    validation_status: Literal["unverified", "confirmed", "invalidated"]
+    validation_plan: str = Field(
+        description=(
+            "One sentence, in the output language, that says how the assumption can be checked and "
+            "who can confirm it, such as asking the coordinator at the next interview."
+        )
+    )
+    concerns: list[LinkRef]
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    description: str
+    ambiguity_type: AmbiguityType  # type: ignore[valid-type]
+    ambiguous_text: str
+    interpretations: list[str] = Field(
+        description=(
+            "The different ways the wording can be read, one in each entry, in the output "
+            "language, so that the user can settle the issue by choosing one. Two or more; "
+            "leave it empty only for missing information, where nothing can be chosen yet."
+        )
+    )
+    clarifying_question: str
+    status: Literal["open", "resolved", "dismissed"]
+    resolution: str | None
+    concerns: list[LinkRef]
+    resolved_by: str | MessageLink | None
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    description: str
+    conflict_type: ConflictType  # type: ignore[valid-type]
+    severity: Literal["low", "medium", "high"]
+    proposed_resolutions: list[str]
+    status: Literal["open", "resolved", "dismissed"]
+    resolution: str | None
+    resolution_strategy: str | None = Field(
+        default=None,
+        description=(
+            "When the conflict is resolved, how it was settled: one of "
+            + keys_of("resolution_strategy")
+            + ". Null while it is open."
+        ),
+    )
+    concerns: list[LinkRef]
+    involves: list[str]
+    resolved_by: str | MessageLink | None
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class AnalystOutput(NarratedOutput):  # noqa: D101 - older than the rule
+    report: Report
+    review: AnalysisReview | None = Field(
+        default=None,
+        description=(
+            "The review that follows this step: what the user is asked. Leave it out when the "
+            "review has nothing to add to its usual question."
+        ),
+    )
+    summary: Summary
+    raw_requirements: list[RawRequirementDraft]
+    analyzed_requirements: list[AnalyzedRequirementDraft]
+    latent_needs: list[LatentNeedDraft]
+    assumptions: list[AssumptionDraft]
+    ambiguity_issues: list[AmbiguityIssueDraft]
+    conflicts: list[ConflictDraft]
+    key_findings: list[str]
+    open_questions: list[str]
+
+
+class Definition(OutputModel):  # noqa: D101 - older than the rule
+    term: str
+    definition: str
+
+
+class ResolutionDraft(OutputModel):  # noqa: D101 - older than the rule
+    ambiguity: str = Field(
+        description=(
+            "The key of the open ambiguity or conflict of the analysis that these requirements "
+            "settle, as the analysis lists it."
+        )
+    )
+    resolution: str = Field(
+        description=(
+            "What this specification decides about it, in one sentence, in the output language: "
+            "the answer a reader would otherwise still be looking for."
+        )
+    )
+
+
+class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: str
+    statement: str
+    type: Literal["functional", "non_functional", "constraint"]
+    quality_category: str | None = DEFAULT_QUALITY
+    priority: Priority  # type: ignore[valid-type]
+    rationale: str
+    acceptance_criteria: list[str]
+    fit_criterion: str | None
+    verification_method: Literal["test", "inspection", "demonstration", "analysis"]
+    derived_from: list[LinkRef] = Field(min_length=1)
+    depends_on: list[str]
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class EngineerOutput(NarratedOutput):
+    """The frame of the specification plus its requirement items."""
+
+    report: Report
+    review: SpecificationReview | None = Field(
+        default=None,
+        description=(
+            "The review that follows this step: what the user is asked. Leave it out when the "
+            "review has nothing to add to its usual question."
+        ),
+    )
+    summary: Summary
+    purpose: str
+    scope: str
+    out_of_scope: list[str]
+    definitions: list[Definition]
+    requirements: list[NewSpecRequirement]
+    resolutions: list[ResolutionDraft] = Field(
+        default_factory=list,
+        description=(
+            "The open questions of the analysis that these requirements settle, one entry each. "
+            "Leave it empty when this pass settles none."
+        ),
+    )
+
+
+class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
+    given: str
+    when: str
+    then: str
+
+
+class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    item_type: Literal["epic", "user_story"]
+    title: str
+    as_a: str | None
+    i_want: str | None
+    so_that: str | None
+    acceptance_criteria: list[AcceptanceCriterionDraft]
+    priority: Priority  # type: ignore[valid-type]
+    story_points: int | None
+    derived_from: list[LinkRef] = Field(min_length=1)
+    depends_on: list[str]
+    supersedes: list[str] = Field(default_factory=list)
+
+
+class BacklogOutput(NarratedOutput):
+    """The frame of the backlog plus its items, in backlog order."""
+
+    report: Report
+    summary: Summary
+    product_goal: str
+    prioritization_notes: str | None
+    definition_of_done: list[str] = Field(
+        description=(
+            "What every item must meet before it counts as done, for the whole team, in the "
+            "output language, three to six conditions such as that the criteria pass and the "
+            "change is reviewed. It is apart from the acceptance criteria of one item."
+        )
+    )
+    items: list[NewBacklogItem]
+
+
+class ValidationIssueDraft(OutputModel):  # noqa: D101 - older than the rule
+    ref: str
+    title: ItemTitle
+    category: str
+    severity: Literal["low", "medium", "high"]
+    description: str
+    suggestion: str | None
+    flags: list[LinkRef]
+
+
+class ValidationCheckDraft(OutputModel):  # noqa: D101 - older than the rule
+    check: str = Field(
+        description=(
+            "What you checked, in the output language, such as that every requirement can be "
+            "tested or that every story implements a requirement."
+        )
+    )
+    result: str = Field(
+        description="How the check came out: one of " + keys_of("check_result") + "."
+    )
+    note: str = Field(description="One sentence, in the output language, that says why.")
+
+
+class ValidatorOutput(NarratedOutput):  # noqa: D101 - older than the rule
+    report: Report
+    status: Literal["pass", "fail"]
+    checks: list[ValidationCheckDraft] = Field(
+        description=(
+            "Every check that you made, one entry each, so that a pass says what it passed. "
+            "Cover completeness, consistency, testability and traceability."
+        )
+    )
+    issues: list[ValidationIssueDraft]
+
+
+ROUTER_TARGETS = Literal[
+    "planner",
+    "corpus_builder",
+    "persona_generator",
+    "interviewer",
+    "analyst",
+    "requirement_engineer",
+    "backlog_manager",
+]
+
+
+class IntentDirectiveOutput(NarratedOutput):  # noqa: D101 - older than the rule
+    report: Report
+    target_node: ROUTER_TARGETS
+    instruction: str
+    about: list[str]
+    questions: list[ReviewQuestionOutput] = Field(
+        default_factory=list,
+        description=(
+            "Only when the message is too unclear for you to tell which step should act or what "
+            "it should change: at most three questions that settle it, and then the target and "
+            "the instruction are only your best guess. Leave the list empty when the message is "
+            "clear enough, which is the usual case. Prefer `single_select` or `multi_select` "
+            "with two to four choices that you propose and your own assumption in "
+            "`default_choice_keys`, so that the user only has to pick. Use `free_text` only "
+            "when no set of choices could fit. The user can always answer something else, so "
+            "do not add a choice for it."
+        ),
+    )

@@ -14,7 +14,6 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
-from khoailanggraph.agents.shared.catalogs import guide_page
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.registry import all_kinds, schema_dict
@@ -29,6 +28,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
+from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.settings import AssistantSettings
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.api_helpers import REGISTER

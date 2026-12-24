@@ -12,9 +12,6 @@ import pytest
 import sqlalchemy as sa
 from dependency_injector import providers
 
-from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents.assistance import definition as assistance_definition
-from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.assistant import DecisionKind
 from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
@@ -26,6 +23,9 @@ from khoailanggraph.features.runs.executor import RunExecutor
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.workflow import prompts as prompt_loader
+from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
+from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.platform import numbering
 from khoailanggraph.settings import RunExecution
 from support.api_helpers import REGISTER, TASK

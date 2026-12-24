@@ -7,22 +7,25 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.agents.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_engineering import nodes
+from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     DecisionAnswer,
     DecisionResult,
 )
-from khoailanggraph.agents.requirements_engineering.definition import latest_definition
-from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
+from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    REState,
+    make_initial_state,
+)
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryStepResults
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.decision_spec import DecisionSpec
     from khoailanggraph.llm import ModelClients
+    from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 
 
 ROLES = sorted(latest_definition().roles.agent_roles())

@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.projects import RunOverview, UnfinishedRunCounts, UnfinishedRuns
+from khoailanggraph.modules.workflow import workflows
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:

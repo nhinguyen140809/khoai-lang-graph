@@ -7,13 +7,16 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import latest_definition, latest_link_types
 from khoailanggraph.domain.statuses import ExportStatus, ReviewStatus
 from khoailanggraph.features.exports import messages, renderers, schemas
 from khoailanggraph.features.exports.models import ExportRow
 from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts.infrastructure import service as artifact_service
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    latest_definition,
+    latest_link_types,
+)
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list

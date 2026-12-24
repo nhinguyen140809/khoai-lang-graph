@@ -4,6 +4,6 @@ the file itself rather than what the app reads from it."""
 import json
 from typing import Any
 
-from khoailanggraph.agents.requirements_engineering import definition
+from khoailanggraph.modules.workflow.requirements_engineering import definition
 
 DOCUMENT: dict[str, Any] = json.loads(definition.definition_bytes())

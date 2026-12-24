@@ -7,8 +7,8 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.links import has_cycle, link_pair_allowed
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from links_cases import CYCLE_CASES, PAIR_CASES, CycleCase, PairCase
 from support.params import as_params
 

@@ -6,18 +6,23 @@ import inspect
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.agents.requirements_engineering.entry_access import writers_of
-from khoailanggraph.agents.requirements_engineering.kinds import RESEARCH_CORPUS, VALIDATION_REPORT
-from khoailanggraph.agents.requirements_engineering.nodes import REWRITTEN_AFTER_VALIDATION
-from khoailanggraph.agents.requirements_engineering.step import (
+from khoailanggraph.domain.changes import ArtifactCreated
+from khoailanggraph.domain.statuses import StepStatus
+from khoailanggraph.modules.workflow.requirements_engineering import nodes
+from khoailanggraph.modules.workflow.requirements_engineering.entry_access import writers_of
+from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
+    RESEARCH_CORPUS,
+    VALIDATION_REPORT,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
+    REWRITTEN_AFTER_VALIDATION,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
     StepContext,
     safe_node,
     safe_reading_node,
 )
-from khoailanggraph.domain.changes import ArtifactCreated
-from khoailanggraph.domain.statuses import StepStatus
 from support.in_memory_sinks import InMemoryStepResults
 from support.run_context import fake_run_context
 from support.scripted_run import run_state
@@ -25,9 +30,9 @@ from support.scripted_run import run_state
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.agents.requirements_engineering.run_context import RunContext
-    from khoailanggraph.agents.requirements_engineering.state import REState
-    from khoailanggraph.agents.requirements_engineering.step_result import Note
+    from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
+    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow.requirements_engineering.step_result import Note
 
 NOTE = {"kind": "finding", "text": "The plan has two topics."}
 

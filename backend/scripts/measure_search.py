@@ -30,16 +30,16 @@ from pathlib import Path
 from statistics import mean
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.agents.requirements_engineering.page_grading import (
+from khoailanggraph.llm import (
+    ModelClients,
+    load_registry,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
     HEARD,
     PageLabels,
     Voice,
     best_first,
     voices_of,
-)
-from khoailanggraph.llm import (
-    ModelClients,
-    load_registry,
 )
 from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of

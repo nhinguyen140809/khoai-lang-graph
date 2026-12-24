@@ -12,8 +12,8 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
 
 from .guide import concepts_page
 

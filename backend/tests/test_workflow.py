@@ -19,29 +19,36 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents.requirements_engineering import nodes, routing
-from khoailanggraph.agents.requirements_engineering.outputs import (
+from khoailanggraph.modules.workflow.requirements_engineering import nodes, routing
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     EvidencedBy,
     MessageLink,
     NewSource,
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.ports import EntryReader, ItemRecord
-    from khoailanggraph.agents.requirements_engineering.run_context import RunContext
-    from khoailanggraph.agents.requirements_engineering.state import REState
-    from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
+    from khoailanggraph.modules.workflow.requirements_engineering.ports import (
+        EntryReader,
+        ItemRecord,
+    )
+    from khoailanggraph.modules.workflow.requirements_engineering.run_context import RunContext
+    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 
-from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering import upload_hit
-from khoailanggraph.agents.requirements_engineering.corpus_sources import (
+from khoailanggraph.domain import rules as domain_rules
+from khoailanggraph.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.domain.run_config import RunConfig
+from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.modules.workflow import prompts as prompt_loader
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_engineering import upload_hit
+from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
     origin_of,
     with_every_upload,
 )
-from khoailanggraph.agents.requirements_engineering.definition import latest_definition
-from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.kinds import (
+from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
     EVIDENCED_BY,
@@ -51,19 +58,15 @@ from khoailanggraph.agents.requirements_engineering.kinds import (
     REQUIREMENTS_ANALYSIS,
     RESEARCH_CORPUS,
 )
-from khoailanggraph.agents.requirements_engineering.nodes import PROMPTS_PACKAGE
-from khoailanggraph.agents.requirements_engineering.outputs import (
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import PROMPTS_PACKAGE
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     InterviewerTurnOutput,
     ResolutionDraft,
 )
-from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
-from khoailanggraph.agents.requirements_engineering.state import ItemRef
-from khoailanggraph.agents.requirements_engineering.step import StepContext
-from khoailanggraph.agents.requirements_engineering.views import transcript_lines
-from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError, StaleItemError
-from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.modules.workflow.requirements_engineering.ports import RunLimitError
+from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
+from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
+from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
 from khoailanggraph.shared.types.workflow_kinds import LinkType
 from support.fake_data import (
     DEMO_INTENT,

@@ -13,9 +13,9 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.agents.requirements_engineering import StepResult
     from khoailanggraph.features.runs.journal import RunJournal
     from khoailanggraph.features.runs.tracing import WalkTrace
+    from khoailanggraph.modules.workflow.requirements_engineering import StepResult
 
 
 def save_results(

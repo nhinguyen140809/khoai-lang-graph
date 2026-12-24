@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import outputs, review_outputs
+from khoailanggraph.modules.workflow.requirements_engineering import outputs, review_outputs
 
 PROMPTS = Path(outputs.__file__).parent / "prompts"
 FENCE = re.compile(r"```json\n(.*?)```", re.DOTALL)

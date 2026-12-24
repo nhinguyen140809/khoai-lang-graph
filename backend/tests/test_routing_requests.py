@@ -9,8 +9,8 @@ from typing import Any, get_args
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.agents.requirements_engineering.outputs import ROUTER_TARGETS
+from khoailanggraph.modules.workflow.requirements_engineering import nodes
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import ROUTER_TARGETS
 from support.scripts import load_script
 
 STEPS = set(get_args(ROUTER_TARGETS))

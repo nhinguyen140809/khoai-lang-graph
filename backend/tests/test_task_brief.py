@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief, brief_of
 from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief, brief_of
 from support.in_memory_sinks import InMemoryDirectiveSink
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 
 HANDLED_HEADING = "Asked before in this run and already done"
 

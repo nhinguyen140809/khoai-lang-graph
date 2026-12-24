@@ -11,11 +11,11 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.statuses import DirectiveSource, ReviewStatus
 from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.platform.http.pages import encode_cursor
 from support.api_helpers import review_item
 from support.app import open_app

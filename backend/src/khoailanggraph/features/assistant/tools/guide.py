@@ -8,7 +8,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.shared import catalogs
+from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.text import truncate
 
 if TYPE_CHECKING:

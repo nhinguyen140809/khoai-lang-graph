@@ -200,22 +200,22 @@ disallow_any_explicit = true
 [[tool.mypy.overrides]]
 # The modules that wrote `Any` when the rule was added; a test keeps the list shrinking.
 module = [
-    "khoailanggraph.agents.assistance.definition",
-    "khoailanggraph.agents.requirements_engineering.checkpoints",
-    "khoailanggraph.agents.requirements_engineering.corpus_search",
-    "khoailanggraph.agents.requirements_engineering.decision_spec",
-    "khoailanggraph.agents.requirements_engineering.decisions",
-    "khoailanggraph.agents.requirements_engineering.definition_sections",
-    "khoailanggraph.agents.requirements_engineering.graph",
-    "khoailanggraph.agents.requirements_engineering.nodes",
-    "khoailanggraph.agents.requirements_engineering.outputs",
-    "khoailanggraph.agents.requirements_engineering.persona_outputs",
-    "khoailanggraph.agents.requirements_engineering.personas",
-    "khoailanggraph.agents.requirements_engineering.review",
-    "khoailanggraph.agents.requirements_engineering.review_outputs",
-    "khoailanggraph.agents.requirements_engineering.state",
-    "khoailanggraph.agents.requirements_engineering.views",
-    "khoailanggraph.agents.shared.catalogs",
+    "khoailanggraph.modules.workflow.assistance.definition",
+    "khoailanggraph.modules.workflow.requirements_engineering.checkpoints",
+    "khoailanggraph.modules.workflow.requirements_engineering.corpus_search",
+    "khoailanggraph.modules.workflow.requirements_engineering.decision_spec",
+    "khoailanggraph.modules.workflow.requirements_engineering.decisions",
+    "khoailanggraph.modules.workflow.requirements_engineering.definition_sections",
+    "khoailanggraph.modules.workflow.requirements_engineering.graph",
+    "khoailanggraph.modules.workflow.requirements_engineering.nodes",
+    "khoailanggraph.modules.workflow.requirements_engineering.outputs",
+    "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
+    "khoailanggraph.modules.workflow.requirements_engineering.personas",
+    "khoailanggraph.modules.workflow.requirements_engineering.review",
+    "khoailanggraph.modules.workflow.requirements_engineering.review_outputs",
+    "khoailanggraph.modules.workflow.requirements_engineering.state",
+    "khoailanggraph.modules.workflow.requirements_engineering.views",
+    "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.api.errors",
     "khoailanggraph.domain.faces.catalog",
     "khoailanggraph.domain.links",
@@ -284,7 +284,6 @@ layers = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.agents",
     "khoailanggraph.llm | khoailanggraph.tools | khoailanggraph.integrations | khoailanggraph.platform",
     "khoailanggraph.settings",
     "khoailanggraph.domain",
@@ -347,7 +346,7 @@ forbidden_modules = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.features",
-    "khoailanggraph.agents",
+    "khoailanggraph.modules.workflow",
     "khoailanggraph.llm",
     "khoailanggraph.tools",
     "khoailanggraph.integrations",
@@ -379,7 +378,7 @@ forbidden_modules = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.features",
-    "khoailanggraph.agents",
+    "khoailanggraph.modules.workflow",
     "khoailanggraph.llm",
     "khoailanggraph.tools",
     "khoailanggraph.integrations",
@@ -400,7 +399,7 @@ source_modules = [
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.modules.trace_links",
 ]
-forbidden_modules = ["khoailanggraph.agents"]
+forbidden_modules = ["khoailanggraph.modules.workflow"]
 
 # The trace links build on the items, so they import the artifacts and never the other way: the
 # trace links read the items through the `ItemDirectory` of the artifacts, and implement the
@@ -576,7 +575,6 @@ forbidden_modules = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.agents",
     "khoailanggraph.llm",
     "khoailanggraph.tools",
     "khoailanggraph.domain",
@@ -603,8 +601,8 @@ forbidden_modules = ["langgraph"]
 allow_indirect_imports = true
 ignore_imports = [
     # Not moved yet: the graph is built in the workflow package until the graph walker exists.
-    "khoailanggraph.agents.requirements_engineering.graph -> langgraph",
-    "khoailanggraph.agents.requirements_engineering.routing -> langgraph",
+    "khoailanggraph.modules.workflow.requirements_engineering.graph -> langgraph",
+    "khoailanggraph.modules.workflow.requirements_engineering.routing -> langgraph",
 ]
 
 [[tool.importlinter.contracts]]
@@ -624,7 +622,7 @@ ignore_imports = [
     "khoailanggraph.llm.providers.openai -> openai",
     "khoailanggraph.llm.providers.anthropic -> langchain_anthropic",
     # The optional provider of the decision layer, created where the decision is taken.
-    "khoailanggraph.agents.requirements_engineering.decisions -> typesafe_sdk",
+    "khoailanggraph.modules.workflow.requirements_engineering.decisions -> typesafe_sdk",
 ]
 
 [[tool.importlinter.contracts]]
@@ -636,7 +634,6 @@ source_modules = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.agents",
     "khoailanggraph.main",
     "khoailanggraph.worker",
 ]
@@ -644,13 +641,13 @@ forbidden_modules = ["khoailanggraph.llm.factory", "khoailanggraph.llm.providers
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
-name = "Only the agents, their loop and the model access import LangChain"
+name = "Only the workflow, the agent loop and the model access import LangChain"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["langchain_core"]
 allow_indirect_imports = true
 ignore_imports = [
-    "khoailanggraph.agents.** -> langchain_core",
+    "khoailanggraph.modules.workflow.** -> langchain_core",
     "khoailanggraph.llm.** -> langchain_core",
     # The loop speaks in the messages of LangChain, whichever provider answers.
     "khoailanggraph.shared.agents.loop -> langchain_core",

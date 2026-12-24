@@ -6,9 +6,9 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.modules.trace_links.domain import traceability
 from khoailanggraph.modules.trace_links.domain.traceability import Chain, Direction
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from support.traceability_graph import ITEMS, LINKS, graph
 
 CHAIN = Chain.of(wf.latest_definition().documents.link_types())

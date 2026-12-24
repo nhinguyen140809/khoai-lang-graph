@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.threads import ThreadRunOverview, UnfinishedThreadRuns
+from khoailanggraph.modules.workflow import workflows
 
 if TYPE_CHECKING:
     from collections.abc import Collection

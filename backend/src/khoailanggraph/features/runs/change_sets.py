@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.modules.artifacts import ArtifactUnitOfWork, WorkflowDocuments
 from khoailanggraph.modules.trace_links import trace_link_store
+from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -4,19 +4,21 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import checkpoints, nodes, routing
-from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering.outputs import (
+from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, nodes, routing
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     AnalystOutput,
     EngineerOutput,
 )
-from khoailanggraph.agents.requirements_engineering.persona_outputs import GeneratorOutputV2
-from khoailanggraph.agents.requirements_engineering.review import (
+from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
+    GeneratorOutputV2,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.review import (
     checkpoint_review,
     describe_answers,
 )
-from khoailanggraph.agents.requirements_engineering.state import CheckpointOutcome
-from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief
+from khoailanggraph.modules.workflow.requirements_engineering.state import CheckpointOutcome
+from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief
 
 if TYPE_CHECKING:
     from pydantic import BaseModel

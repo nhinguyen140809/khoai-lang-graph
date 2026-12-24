@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering import DirectiveSink
 from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.modules.workflow.requirements_engineering import DirectiveSink
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 
@@ -14,11 +14,11 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.agents.requirements_engineering import (
+    from khoailanggraph.domain.statuses import DirectiveSource
+    from khoailanggraph.modules.workflow.requirements_engineering import (
         ArtifactDirectiveRecord,
         DirectiveItem,
     )
-    from khoailanggraph.domain.statuses import DirectiveSource
 
 
 class SqlDirectiveSink(DirectiveSink):

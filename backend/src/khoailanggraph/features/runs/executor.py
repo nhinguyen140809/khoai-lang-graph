@@ -30,11 +30,6 @@ from typing import TYPE_CHECKING, Any, cast
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
-from khoailanggraph.agents import requirements_engineering as workflow
-from khoailanggraph.agents.requirements_engineering import RunContext, StepResult, review, routing
-from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
-from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
-from khoailanggraph.agents.requirements_engineering.state import REState, make_initial_state
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.domain.statuses import DirectiveSource, InterruptStatus, StepStatus
@@ -69,6 +64,19 @@ from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync, lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.workflow import requirements_engineering as workflow
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    RunContext,
+    StepResult,
+    review,
+    routing,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_engineering.ports import RunLimitError
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    REState,
+    make_initial_state,
+)
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id

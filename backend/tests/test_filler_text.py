@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from khoailanggraph.agents.requirements_engineering.outputs import CorpusBuilderOutput
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import CorpusBuilderOutput
 
 
 def _corpus(rationale: str) -> CorpusBuilderOutput:

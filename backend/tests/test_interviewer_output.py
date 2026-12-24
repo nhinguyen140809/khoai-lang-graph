@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from khoailanggraph.agents.requirements_engineering.outputs import InterviewerTurnOutput
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import InterviewerTurnOutput
 
 
 def test_a_question_has_neither_a_summary_nor_a_report() -> None:

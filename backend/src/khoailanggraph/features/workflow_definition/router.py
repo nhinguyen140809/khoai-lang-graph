@@ -9,9 +9,9 @@ from typing import Annotated
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.agents import shared, workflows
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.workflow_definition import messages
+from khoailanggraph.modules.workflow import shared, workflows
+from khoailanggraph.modules.workflow.requirements_engineering import latest_definition
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode, not_found

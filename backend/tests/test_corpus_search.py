@@ -7,8 +7,10 @@ from typing import TYPE_CHECKING, Any
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
-from khoailanggraph.agents.requirements_engineering import definition as workflow_definition
-from khoailanggraph.agents.requirements_engineering.corpus_search import (
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    definition as workflow_definition,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.corpus_search import (
     SEARCH_TOOL,
     SearchSetup,
     SearchWeb,

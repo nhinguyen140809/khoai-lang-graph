@@ -7,11 +7,11 @@ from typing import TYPE_CHECKING
 import pytest
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 
-from khoailanggraph.agents.requirements_engineering.corpus_search import (
+from khoailanggraph.modules.workflow.requirements_engineering.corpus_search import (
     SearchSetup,
     run_search_loop,
 )
-from khoailanggraph.agents.requirements_engineering.page_grading import Voice, voices_of
+from khoailanggraph.modules.workflow.requirements_engineering.page_grading import Voice, voices_of
 from support.run_context import AGENT_LIMITS
 from support.search import FakeScriptedSearch, hit
 

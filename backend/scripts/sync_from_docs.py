@@ -13,14 +13,14 @@ What is copied:
 - `docs/faces/faces.catalog.json` to `domain/faces/`, which the persona
   generator reads to pick the face of a persona;
 - every `docs/workflow/requirements_engineering.v<N>.json` to
-  `agents/requirements_engineering/definition.v<N>.json`;
-- every `docs/workflow/assistance.v<N>.json` to `agents/assistance/definition.v<N>.json`;
+  `modules/workflow/requirements_engineering/definition.v<N>.json`;
+- every `docs/workflow/assistance.v<N>.json` to `modules/workflow/assistance/definition.v<N>.json`;
 - `docs/workflow/definition.schema.json`, `docs/workflow/acts.catalog.json` and
-  `docs/workflow/commands.catalog.json` to `agents/shared/`, which every workflow reads;
-- every `docs/guide/*.md`, the pages for the users of the app, to `agents/shared/guide/`;
+  `docs/workflow/commands.catalog.json` to `modules/workflow/shared/`, which every workflow reads;
+- every `docs/guide/*.md`, the pages for the users of the app, to `modules/workflow/shared/guide/`;
 - every `docs/workflow/prompts/*.md` (the template and the example prompts) to
-  `agents/requirements_engineering/prompts/`. The prompts of the other roles live only in the
-  package.
+  `modules/workflow/requirements_engineering/prompts/`. The prompts of the other roles live
+  only in the package.
 
 A copy whose source is gone is reported (and removed when writing).
 """
@@ -40,9 +40,9 @@ FACES_SRC = REPO_ROOT / "docs" / "faces"
 FACES_DST = PACKAGE / "domain" / "faces"
 WORKFLOW_SRC = REPO_ROOT / "docs" / "workflow"
 GUIDE_SRC = REPO_ROOT / "docs" / "guide"
-WORKFLOW_DST = PACKAGE / "agents" / "requirements_engineering"
-SHARED_DST = PACKAGE / "agents" / "shared"
-ASSISTANCE_DST = PACKAGE / "agents" / "assistance"
+WORKFLOW_DST = PACKAGE / "modules" / "workflow" / "requirements_engineering"
+SHARED_DST = PACKAGE / "modules" / "workflow" / "shared"
+ASSISTANCE_DST = PACKAGE / "modules" / "workflow" / "assistance"
 
 _DEFINITION_NAME = re.compile(r"^requirements_engineering\.v(\d+)\.json$")
 _ASSISTANCE_NAME = re.compile(r"^assistance\.v(\d+)\.json$")

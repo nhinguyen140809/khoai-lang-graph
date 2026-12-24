@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.agents.requirements_engineering.outputs import ItemLink, MessageLink
 from khoailanggraph.domain import rules
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_engineering import nodes
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink, MessageLink
 from support.quote_cases import CASES, QuoteCase
 
 

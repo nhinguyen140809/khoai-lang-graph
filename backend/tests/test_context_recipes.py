@@ -9,18 +9,18 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 import khoailanggraph.llm.factory as llm_factory
-from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.agents.assistance.context_recipe import ASSISTANT
-from khoailanggraph.agents.requirements_engineering.context_recipes import (
+from khoailanggraph.modules.workflow import prompts as prompt_loader
+from khoailanggraph.modules.workflow.assistance import definition as assistance
+from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT
+from khoailanggraph.modules.workflow.requirements_engineering.context_recipes import (
     COMMENTS,
     RECIPES,
     USER_MESSAGES,
     RoleName,
     recipe_of,
 )
-from khoailanggraph.agents.requirements_engineering.definition import latest_definition
-from khoailanggraph.agents.requirements_engineering.graph import build_re_graph
+from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 from khoailanggraph.shared.agents.context import ContextBuilder, Recipe, SectionRule, Stability
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.observability.tracing import OpenSpan, span
@@ -35,9 +35,9 @@ if TYPE_CHECKING:
 
     from langchain_core.messages import BaseMessage
 
-    from khoailanggraph.agents.prompts import LoadedPrompt
+    from khoailanggraph.modules.workflow.prompts import LoadedPrompt
 
-RE_PACKAGE = "khoailanggraph.agents.requirements_engineering"
+RE_PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
 ESTIMATOR = TokenEstimator(4)
 
 
@@ -49,7 +49,9 @@ def _prompt_of(role: str) -> LoadedPrompt:
 
 def _assistant_prompt() -> LoadedPrompt:
     version = assistance.prompt_version("assistant")
-    return prompt_loader.load_cached("khoailanggraph.agents.assistance", "assistant", version)
+    return prompt_loader.load_cached(
+        "khoailanggraph.modules.workflow.assistance", "assistant", version
+    )
 
 
 def _cases() -> list[tuple[Recipe, LoadedPrompt]]:
