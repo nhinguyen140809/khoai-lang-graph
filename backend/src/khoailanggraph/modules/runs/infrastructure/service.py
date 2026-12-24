@@ -8,7 +8,7 @@ workflow offline.
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any, Literal, cast
+from typing import TYPE_CHECKING, Any, cast
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -19,7 +19,7 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import definition_of_run
+from khoailanggraph.modules.workflow import checkpoint_purpose, definition_of_run
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -107,12 +107,8 @@ def interrupt_output(
         run_id=str(row.run_id),
         step_id=str(row.step_id) if row.step_id else None,
         node=row.node,
-        purpose=cast(
-            "Literal['review', 'ask']",
-            definition_of_run(workflow_version)
-            .graph.nodes()
-            .get(row.node, {})
-            .get("purpose", "review"),
+        purpose=checkpoint_purpose(
+            definition_of_run(workflow_version).graph.nodes().get(row.node, {})
         ),
         prompt=row.prompt,
         options=read_list(row.options_json),

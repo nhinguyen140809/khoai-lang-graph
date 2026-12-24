@@ -10,7 +10,9 @@ from typing import TYPE_CHECKING, Any
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.entry_rules import DefinitionRules
+from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.requirements_engineering import messages
+from khoailanggraph.modules.workflow.shared import definition_schema
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -29,6 +31,16 @@ type Entries = dict[str, Entry]
 _CHECKPOINT = "checkpoint"
 _AGENT = "agent"
 _DEFAULT = "default"
+_PURPOSE = "purpose"
+# The purpose of a checkpoint that does not state one, as the schema of every definition sets it.
+_DEFAULT_PURPOSE = CheckpointPurpose(
+    definition_schema()["$defs"]["checkpointNode"]["properties"][_PURPOSE][_DEFAULT]
+)
+
+
+def checkpoint_purpose(node: Mapping[str, object]) -> CheckpointPurpose:
+    """What the user does at a checkpoint node; a node that states no purpose is a review."""
+    return CheckpointPurpose(str(node.get(_PURPOSE, _DEFAULT_PURPOSE)))
 
 
 def _keyed(document: Document, name: str) -> Entries:

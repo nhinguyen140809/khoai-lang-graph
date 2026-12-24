@@ -40,7 +40,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.runs.infrastructure.review_router": 1,
     "modules.runs.infrastructure.router": 1,
     "modules.runs.infrastructure.schemas": 5,
-    "modules.runs.infrastructure.service": 5,
+    "modules.runs.infrastructure.service": 4,
     "modules.runs.infrastructure.usage": 1,
     "modules.model_access.registry": 1,
     "modules.model_access.usage": 3,

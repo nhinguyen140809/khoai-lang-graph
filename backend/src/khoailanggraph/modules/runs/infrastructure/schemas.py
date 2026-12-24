@@ -7,7 +7,7 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
-from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
+from khoailanggraph.modules.workflow import CheckpointPurpose, DirectiveSource, StepStatus
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
@@ -132,7 +132,7 @@ class Interrupt(BaseModel):
     run_id: str
     step_id: str | None
     node: str
-    purpose: Literal["review", "ask"]
+    purpose: Literal[CheckpointPurpose.REVIEW, CheckpointPurpose.ASK]
     prompt: str
     options: list[dict[str, Any]]
     questions: list[dict[str, Any]]

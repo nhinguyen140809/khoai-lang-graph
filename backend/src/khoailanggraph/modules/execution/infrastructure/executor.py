@@ -66,6 +66,7 @@ from khoailanggraph.modules.threads.infrastructure.history import history_line, 
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync, lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import (
+    CheckpointPurpose,
     DirectiveSource,
     NodeId,
     REState,
@@ -401,7 +402,7 @@ class RunWalker:
         with the message, so that it reads the message together with the answers, even when the
         user left them blank."""
         spec = workflow.latest_definition().graph.nodes().get(node, {})
-        if spec.get("purpose") != "ask" or "asks_before" in spec:  # noqa: PLR2004 - older than the rule
+        if workflow.checkpoint_purpose(spec) is not CheckpointPurpose.ASK or "asks_before" in spec:  # noqa: PLR2004 - older than the rule
             return
         text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
         if target == "intent_router":  # noqa: PLR2004 - older than the rule
