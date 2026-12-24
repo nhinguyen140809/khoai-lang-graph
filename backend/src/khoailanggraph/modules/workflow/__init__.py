@@ -12,6 +12,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
     ItemRecord,
     LlmGate,
+    RoleModelProblems,
     RunLimitError,
     Search,
 )
@@ -73,6 +74,7 @@ __all__ = [
     "LlmGate",
     "NodeId",
     "REState",
+    "RoleModelProblems",
     "RunContext",
     "RunLimitError",
     "Search",

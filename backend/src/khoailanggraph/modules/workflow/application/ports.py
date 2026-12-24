@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
@@ -159,3 +159,8 @@ class LlmGate(Protocol):
     def record_call(self, role: AgentRole, model_id: ModelId, usage: Usage) -> None:
         """Add the usage of one call to the step in progress and to the run."""
         ...
+
+
+# Why a model may not be chosen for an agent role: it is not a model that may be chosen, or it is
+# not allowed for that role. Empty when it may.
+type RoleModelProblems = Callable[[AgentRole, ModelId], list[str]]

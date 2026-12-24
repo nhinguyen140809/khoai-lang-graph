@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
 
+from khoailanggraph.modules.model_access import messages
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_capability import ModelCapability
@@ -103,6 +104,16 @@ class ModelRegistry(BaseModel):
     def profile(self, model_id: ModelId) -> ModelProfile | None:
         """The allowlist entry of a model id, None for a model that is not listed."""
         return next((entry for entry in self.allowlist if entry.id == model_id), None)
+
+    def role_model_problems(self, role: AgentRole, model_id: ModelId) -> list[str]:
+        """Why the model may not be chosen for the agent role: it is not listed, or it is not
+        allowed for that role. Empty when it may."""
+        profile = self.profile(model_id)
+        if profile is None:
+            return [messages.NOT_A_MODEL]
+        if not profile.serves(role):
+            return [messages.ROLE_NOT_ALLOWED_FOR_MODEL]
+        return []
 
     def model_for_role(self, role: AgentRole) -> ModelId:
         """The `provider:model` of a role; an unlisted role uses the default."""
