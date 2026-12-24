@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm import ModelClients, load_registry
+from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow import RunContext, latest_definition
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
 from support.fake_data import DEMO_INTENT

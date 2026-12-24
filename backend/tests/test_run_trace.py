@@ -11,7 +11,7 @@ import pytest
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel
 
-from khoailanggraph.llm.tracing import with_trace
+from khoailanggraph.modules.model_access.tracing import with_trace
 from khoailanggraph.shared.observability.logging import LogFormat, LogLevel, configure_logging
 from khoailanggraph.shared.observability.tracing import OpenSpan, span
 from support.api_runs import app, client, open_thread, pending_interrupt, resume_run, send_task

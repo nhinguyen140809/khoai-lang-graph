@@ -24,7 +24,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.llm import ModelRegistry
+    from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import RunSettings
 

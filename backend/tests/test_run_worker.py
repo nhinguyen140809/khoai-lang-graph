@@ -21,11 +21,11 @@ from khoailanggraph.features.runs import RUN_JOB, locking
 from khoailanggraph.features.runs.executor import RunWalker, UsageGate
 from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
 from khoailanggraph.features.runs.usage import spent_beside
-from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
+from khoailanggraph.modules.model_access import usage_of
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Select
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.platform.jobs import Claim, JobHandler
 
 LEASE = timedelta(minutes=5)

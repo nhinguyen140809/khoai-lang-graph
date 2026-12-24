@@ -11,12 +11,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm import CallMeter
+from khoailanggraph.modules.model_access import CallMeter
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
-    from khoailanggraph.llm import ModelClient, ModelClients
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import ModelClient, ModelClients, Usage
     from khoailanggraph.modules.workflow.application.ports import (
         DirectiveSink,
         LlmGate,

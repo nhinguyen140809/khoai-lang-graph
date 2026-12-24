@@ -199,8 +199,8 @@ Tool result lỗi có dạng `{ "error": { "code": "...", "message": "...", "hin
 
 Việc đổi lỗi gồm hai phần, để thêm provider mà không sửa phần phân loại:
 
-- **Adapter của provider** (`llm/providers/`): mỗi provider là một class implement `ModelProvider`. Class này tạo client và cho biết câu trả lời kết thúc sớm vì lý do nào (`EarlyFinish`: bị từ chối hoặc bị cắt), đọc từ lỗi riêng của thư viện hoặc từ metadata của câu trả lời. Provider dùng giao thức của OpenAI ở địa chỉ riêng dùng chung một adapter.
-- **Phần phân loại** (`llm/failures.py`): đổi lỗi chung của `langchain_core` và `EarlyFinish` thành lỗi có mã. `ModelClient` dựa vào kết quả để quyết định có thử lại hay không.
+- **Adapter của provider** (`modules/model_access/providers/`): mỗi provider là một class implement `ModelProvider`. Class này tạo client và cho biết câu trả lời kết thúc sớm vì lý do nào (`EarlyFinish`: bị từ chối hoặc bị cắt), đọc từ lỗi riêng của thư viện hoặc từ metadata của câu trả lời. Provider dùng giao thức của OpenAI ở địa chỉ riêng dùng chung một adapter.
+- **Phần phân loại** (`modules/model_access/failures.py`): đổi lỗi chung của `langchain_core` và `EarlyFinish` thành lỗi có mã. `ModelClient` dựa vào kết quả để quyết định có thử lại hay không.
 
 Đã làm: cả bốn mã ở cột cuối dành cho lỗi của lời gọi, và việc không thử lại khi lỗi chắc chắn lặp lại (từ chối, quá dài, sai key, sai model). Chưa làm: fallback sang model khác, chiến lược overflow, và nhận ra câu trả lời kết thúc sớm trong lượt hội thoại có tool (`ModelClient.turn`), nơi câu trả lời đó vẫn được trả về như bình thường. Với provider dùng giao thức của OpenAI, lỗi quá dài được thư viện nhận ra qua nội dung thông báo; thông báo viết khác thành `provider_error`.
 

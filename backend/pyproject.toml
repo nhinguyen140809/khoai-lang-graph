@@ -242,8 +242,8 @@ module = [
     "khoailanggraph.features.runs.schemas",
     "khoailanggraph.features.runs.service",
     "khoailanggraph.features.runs.usage",
-    "khoailanggraph.llm.registry",
-    "khoailanggraph.llm.usage",
+    "khoailanggraph.modules.model_access.registry",
+    "khoailanggraph.modules.model_access.usage",
     "khoailanggraph.modules.projects.infrastructure.router",
     "khoailanggraph.platform.http.idempotency",
     "khoailanggraph.platform.json_bytes",
@@ -284,7 +284,7 @@ layers = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.llm | khoailanggraph.tools | khoailanggraph.integrations | khoailanggraph.platform",
+    "khoailanggraph.tools | khoailanggraph.integrations | khoailanggraph.platform",
     "khoailanggraph.settings",
     "khoailanggraph.domain",
     "khoailanggraph.shared",
@@ -348,7 +348,7 @@ forbidden_modules = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules.workflow",
-    "khoailanggraph.llm",
+    "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
     "khoailanggraph.integrations",
     "khoailanggraph.platform",
@@ -380,7 +380,7 @@ forbidden_modules = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules.workflow",
-    "khoailanggraph.llm",
+    "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
     "khoailanggraph.integrations",
     "khoailanggraph.platform",
@@ -592,7 +592,7 @@ forbidden_modules = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.llm",
+    "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
     "khoailanggraph.domain",
 ]
@@ -635,9 +635,9 @@ forbidden_modules = [
 ]
 allow_indirect_imports = true
 ignore_imports = [
-    "khoailanggraph.llm.providers.openai -> langchain_openai",
-    "khoailanggraph.llm.providers.openai -> openai",
-    "khoailanggraph.llm.providers.anthropic -> langchain_anthropic",
+    "khoailanggraph.modules.model_access.providers.openai -> langchain_openai",
+    "khoailanggraph.modules.model_access.providers.openai -> openai",
+    "khoailanggraph.modules.model_access.providers.anthropic -> langchain_anthropic",
     # The optional provider of the decision layer, created where the decision is taken.
     "khoailanggraph.modules.workflow.requirements_engineering.decisions -> typesafe_sdk",
 ]
@@ -654,7 +654,7 @@ source_modules = [
     "khoailanggraph.main",
     "khoailanggraph.worker",
 ]
-forbidden_modules = ["khoailanggraph.llm.factory", "khoailanggraph.llm.providers"]
+forbidden_modules = ["khoailanggraph.modules.model_access.factory", "khoailanggraph.modules.model_access.providers"]
 allow_indirect_imports = true
 
 [[tool.importlinter.contracts]]
@@ -665,7 +665,7 @@ forbidden_modules = ["langchain_core"]
 allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.modules.workflow.** -> langchain_core",
-    "khoailanggraph.llm.** -> langchain_core",
+    "khoailanggraph.modules.model_access.** -> langchain_core",
     # The loop speaks in the messages of LangChain, whichever provider answers.
     "khoailanggraph.shared.agents.loop -> langchain_core",
 ]
@@ -785,4 +785,26 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.prompts",
     "khoailanggraph.features.assistant.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.features.workflow_definition.router -> khoailanggraph.modules.workflow.shared",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the model access module and the composition roots import the inside of the model access"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.model_access.client",
+    "khoailanggraph.modules.model_access.factory",
+    "khoailanggraph.modules.model_access.failures",
+    "khoailanggraph.modules.model_access.note_stream",
+    "khoailanggraph.modules.model_access.providers",
+    "khoailanggraph.modules.model_access.registry",
+    "khoailanggraph.modules.model_access.tracing",
+    "khoailanggraph.modules.model_access.usage",
+]
+allowed_importers = [
+    "khoailanggraph.modules.model_access",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+    "khoailanggraph.process_container",
+    "khoailanggraph.worker",
 ]

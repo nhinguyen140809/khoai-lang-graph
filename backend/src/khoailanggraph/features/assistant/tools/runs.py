@@ -9,8 +9,8 @@ from sqlalchemy import select
 from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.runs import usage as run_usage
 from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.llm.usage import usage_of
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.model_access import usage_of
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW, StepStatus
 from khoailanggraph.platform.json_bytes import read_list
 from khoailanggraph.shared.text import truncate

@@ -52,10 +52,9 @@ from khoailanggraph.features.runs.step_results import forget_results, save_resul
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
-from khoailanggraph.llm.note_stream import NoteStream
-from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
+from khoailanggraph.modules.model_access import NoteStream, Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     SyncProjectsFacade,

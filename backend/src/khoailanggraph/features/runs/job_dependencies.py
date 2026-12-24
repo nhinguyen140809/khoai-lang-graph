@@ -6,10 +6,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm import ModelClients
+from khoailanggraph.modules.model_access import ModelClients
 
 if TYPE_CHECKING:
-    from khoailanggraph.llm import ModelRegistry
+    from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.settings import (
         AgentSettings,
         AssistantSettings,

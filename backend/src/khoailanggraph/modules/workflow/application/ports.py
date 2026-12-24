@@ -16,7 +16,7 @@ from khoailanggraph.shared.types.errors import AppError
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult

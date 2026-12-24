@@ -23,10 +23,13 @@ from langchain_openai.chat_models.base import (
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
-from khoailanggraph.llm.client import ModelClient
-from khoailanggraph.llm.factory import ServedModel
-from khoailanggraph.llm.failures import ProviderCallError, failure_of
-from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
+from khoailanggraph.modules.model_access import ModelClient
+from khoailanggraph.modules.model_access.factory import ServedModel
+from khoailanggraph.modules.model_access.failures import ProviderCallError, failure_of
+from khoailanggraph.modules.model_access.providers import (
+    AnthropicModelProvider,
+    OpenAIModelProvider,
+)
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found, run_code_of
 from support.params import as_params
@@ -34,7 +37,7 @@ from support.params import as_params
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.providers import ModelProvider
+    from khoailanggraph.modules.model_access.providers import ModelProvider
 
 ATTEMPTS = 3
 OPENAI = OpenAIModelProvider()

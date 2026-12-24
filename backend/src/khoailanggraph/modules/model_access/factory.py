@@ -9,9 +9,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm.providers import OPENAI_COMPATIBLE, PROVIDERS, ModelSpec
-from khoailanggraph.llm.registry import DEFAULT_CHARS_PER_TOKEN
-from khoailanggraph.llm.tracing import with_trace
+from khoailanggraph.modules.model_access.providers import OPENAI_COMPATIBLE, PROVIDERS, ModelSpec
+from khoailanggraph.modules.model_access.registry import DEFAULT_CHARS_PER_TOKEN
+from khoailanggraph.modules.model_access.tracing import with_trace
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 
 if TYPE_CHECKING:
@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.providers import ModelProvider
-    from khoailanggraph.llm.registry import ModelProfile, ModelRegistry
+    from khoailanggraph.modules.model_access.providers import ModelProvider
+    from khoailanggraph.modules.model_access.registry import ModelProfile, ModelRegistry
     from khoailanggraph.settings import LlmSettings
 
 # Counts the tokens of a text for a model whose profile gives no count of its own.

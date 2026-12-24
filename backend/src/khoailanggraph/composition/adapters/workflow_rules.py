@@ -10,7 +10,7 @@ from khoailanggraph.modules.projects.application import ports as project_ports
 from khoailanggraph.modules.workflow import latest_definition
 
 if TYPE_CHECKING:
-    from khoailanggraph.llm import ModelRegistry
+    from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.run_defaults import RunDefaults

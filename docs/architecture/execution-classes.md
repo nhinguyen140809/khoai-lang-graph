@@ -60,7 +60,7 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 12 | Agent roles | `nodes.py`: each `*_node` function becomes the three methods of its `ModelRole` subclass, `make_checkpoint` becomes `ReviewRole`; `outputs.py`, `review.py`, `corpus_search.run_search_loop` |
 | 13 | PromptLoader | `modules/workflow/prompts.py` (`load_cached`, `assemble_prompt`), unchanged |
 | 14 | MeteredModelClient | `executor.UsageGate`, `_load_budget`, the retry of `nodes._invoke`, `nodes._chat_turn`, `features/runs/usage.py` |
-| 15 | ModelFactory, providers, UsageHandler | `llm/factory.py` (`ModelFactory`, `ServedModel`), `llm/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `llm/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `llm/registry.py` |
+| 15 | ModelFactory, providers, UsageHandler | `modules/model_access/factory.py` (`ModelFactory`, `ServedModel`), `modules/model_access/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `modules/model_access/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `modules/model_access/registry.py` |
 | 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`; DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |
 | 17 | StepResult and its save | `domain/rules.py` (`validate_content`, `check_link`, `check_quote`), `EntryRules`, `ChangeSet`, and `save_changes`, called once at the end of the step |
 | 18 | AssistantRole | `features/assistant/service.decide`, `recorder.py`, `tools/reads.py` |

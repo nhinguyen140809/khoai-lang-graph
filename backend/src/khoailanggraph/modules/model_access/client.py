@@ -20,14 +20,14 @@ import structlog
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.llm.factory import ModelFactory
-from khoailanggraph.llm.failures import (
+from khoailanggraph.modules.model_access.factory import ModelFactory
+from khoailanggraph.modules.model_access.failures import (
     EarlyFinishHandler,
     ProviderCallError,
     early_finish_failure,
     failure_of,
 )
-from khoailanggraph.llm.usage import UsageHandler
+from khoailanggraph.modules.model_access.usage import UsageHandler
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.validation_issues import (
     InvalidOutputError,
@@ -42,10 +42,10 @@ if TYPE_CHECKING:
 
     from langchain_core.messages import BaseMessage
 
-    from khoailanggraph.llm.factory import ServedModel
-    from khoailanggraph.llm.failures import CallFailure
-    from khoailanggraph.llm.registry import ModelRegistry
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access.factory import ServedModel
+    from khoailanggraph.modules.model_access.failures import CallFailure
+    from khoailanggraph.modules.model_access.registry import ModelRegistry
+    from khoailanggraph.modules.model_access.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.tokens import TokenEstimator

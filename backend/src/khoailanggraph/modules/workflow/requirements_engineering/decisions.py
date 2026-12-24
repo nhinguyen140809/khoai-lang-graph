@@ -26,7 +26,7 @@ from khoailanggraph.settings import DecisionFallback, DecisionProvider, Decision
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 
 if TYPE_CHECKING:
-    from khoailanggraph.llm import ModelClients
+    from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 
 

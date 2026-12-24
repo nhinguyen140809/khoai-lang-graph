@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-import khoailanggraph.llm.factory as llm_factory
+import khoailanggraph.modules.model_access.factory as llm_factory
 from khoailanggraph.modules.workflow import build_re_graph, latest_definition
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance

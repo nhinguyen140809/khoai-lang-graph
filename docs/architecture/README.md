@@ -101,7 +101,7 @@ This section describes the code as it is. The target structure (modules cut by f
 | `api/` | Mounts the feature routers under `/api/v1`; finds the user of a session, limits the requests of a user, and turns every error into a response |
 | `features/` | One package per business feature: `me` (account, sessions, settings), `projects`, `threads`, `runs`, `artifacts`, `documents`, `exports`, `assistant`. Each has a router, schemas, a service and models. `runs/` also holds the run executor (`executor.py`, `background.py`), which walks the workflow graph and saves the state after each step |
 | `modules/workflow/` | The workflows (the folder `agents/` of the diagram): `requirements_engineering/` (graph, nodes, routing, state, prompts, output models, the ports the graph needs from outside, and the versioned definition) and `assistance/` (the definition and the prompt of the assistant), see [Workflow definitions](../workflow/README.md); `shared/` holds the definition schema, the catalogs and the common settings of the prompts |
-| `llm/` | The only place that creates chat models: resolves an agent role to a provider and model from `config/models.yaml`, and computes the usage and cost of a call from the tokens the provider reports. The cost limits are checked by the run executor before each call |
+| `modules/model_access/` | The only place that creates chat models: resolves an agent role to a provider and model from `config/models.yaml`, and computes the usage and cost of a call from the tokens the provider reports. The cost limits are checked by the run executor before each call |
 | `tools/` | The web and paper search that the corpus builder uses |
 | `integrations/` | Empty |
 | `platform/` | Database engine and session, the origin of an edit, serialization helpers; `platform/http/` holds what the routers of every feature need: the request dependencies, the page envelope, idempotency and the counting of the rate limits |
@@ -115,8 +115,8 @@ Reading the diagram: a solid arrow means "may import", and the dashed arrow mean
 
 Rules visible in the diagram:
 
-- `modules/workflow/` imports `llm/`, `domain/`, `settings/` and `shared/` only. It never imports `features/`, `api/`, another module or the database session, so the workflow runs without the API.
-- `research/`, once built, uses the same `modules/workflow/`, `llm/` and `tools/` as the product, so no agent code is duplicated.
+- `modules/workflow/` imports `modules/model_access/`, `domain/`, `settings/` and `shared/` only. It never imports `features/`, `api/`, another module or the database session, so the workflow runs without the API.
+- `research/`, once built, uses the same `modules/workflow/`, `modules/model_access/` and `tools/` as the product, so no agent code is duplicated.
 - `domain/` imports no other module and does no input or output. Its models and rules are plain functions over data, so they are tested without a database, a model or the workflow runtime. The workflow uses its models as the output format of an agent, and the artifact feature uses the same models and rules to validate what is saved, so the two cannot disagree. The schemas are listed in [Content schemas](../schemas/README.md), the rules in [Data shape: integrity rules](../DATA_SHAPE.md#integrity-rules).
 - The workflow runtime is part of the application layer, not hidden behind an interface: `modules/workflow/` uses LangGraph directly to build the graph (`graph.py`, `routing.py`). The pauses at the review points, the saved state and the retries are made by the run executor in `features/runs/`, not by the persistence of LangGraph (issue #131). Only the business rules are kept free of it.
 - `tools/` imports only `settings/`. The run executor hands the search to the workflow through the run config when a run starts.

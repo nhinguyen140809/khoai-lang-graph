@@ -8,8 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.model_catalog.domain.offered_model import OfferedModel
 
 if TYPE_CHECKING:
-    from khoailanggraph.llm import ModelRegistry
-    from khoailanggraph.llm.registry import ModelProfile
+    from khoailanggraph.modules.model_access import ModelProfile, ModelRegistry
 
 
 class RegistryOfferedModels:

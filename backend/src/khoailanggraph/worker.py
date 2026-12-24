@@ -15,7 +15,7 @@ from dependency_injector import providers
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.features.runs import REPLY_JOB, RUN_JOB, job_handlers
-from khoailanggraph.llm import turn_off_langsmith
+from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.platform.db import loggable_database_url
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.process_container import ProcessContainer

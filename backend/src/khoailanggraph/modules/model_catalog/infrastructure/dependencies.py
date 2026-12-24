@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
-from khoailanggraph.llm import ModelRegistry
+from khoailanggraph.modules.model_access import ModelRegistry
 from khoailanggraph.modules.model_catalog.application.catalog import ModelCatalog
 from khoailanggraph.modules.model_catalog.application.ports import (  # noqa: TC001 - the dataclass reads its annotations at run time
     OfferedModels,

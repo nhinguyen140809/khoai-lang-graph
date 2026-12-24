@@ -8,10 +8,18 @@ import pytest
 from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
-from khoailanggraph.llm import ModelClient, ModelClients
-from khoailanggraph.llm.factory import ModelFactory, ServedModel
-from khoailanggraph.llm.providers import AnthropicModelProvider, OpenAIModelProvider
-from khoailanggraph.llm.registry import ModelProfile, ModelRegistry, load_registry
+from khoailanggraph.modules.model_access import (
+    ModelClient,
+    ModelClients,
+    ModelProfile,
+    ModelRegistry,
+    load_registry,
+)
+from khoailanggraph.modules.model_access.factory import ModelFactory, ServedModel
+from khoailanggraph.modules.model_access.providers import (
+    AnthropicModelProvider,
+    OpenAIModelProvider,
+)
 from khoailanggraph.settings import LlmSettings, env_value, get_settings
 from support.fake_llm import FakeChatModel
 

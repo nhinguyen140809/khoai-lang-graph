@@ -9,7 +9,7 @@ from unittest.mock import patch
 import pytest
 from pydantic import ValidationError
 
-import khoailanggraph.llm.factory as llm_factory
+import khoailanggraph.modules.model_access.factory as llm_factory
 from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
     generator_output_for,
 )

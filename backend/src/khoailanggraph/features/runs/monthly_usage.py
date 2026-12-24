@@ -16,8 +16,8 @@ from khoailanggraph.features.runs.usage_schemas import (
     UsageResponse,
     UsageTotalsSchema,
 )
-from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.model_access import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.shared import calendar_months
 from khoailanggraph.shared.types.errors import invalid_request
 

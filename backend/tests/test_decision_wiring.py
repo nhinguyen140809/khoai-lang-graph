@@ -24,7 +24,7 @@ from support.in_memory_sinks import InMemoryStepResults
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
-    from khoailanggraph.llm import ModelClients
+    from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 
 

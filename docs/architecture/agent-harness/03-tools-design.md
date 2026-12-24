@@ -253,7 +253,7 @@ Các chỗ sau không thuộc cơ chế này:
 
 Cách chia này giống Pydantic AI: lỗi của structured output và lỗi của tham số tool đều quay về model qua `ModelRetry` và có giới hạn số lần, còn ứng dụng chỉ thêm hàm kiểm tra của nó ([output](https://pydantic.dev/docs/ai/core-concepts/output/), [tools](https://pydantic.dev/docs/ai/tools-toolsets/tools-advanced/)). Luật "khác hình thức thì nhận" và bảng phần riêng là quyết định của thiết kế này.
 
-**Cổng gọi model.** Mọi lần gọi model đi qua `ModelClient` (`llm/client.py`), để không chỗ nào bỏ qua được việc kiểm câu trả lời:
+**Cổng gọi model.** Mọi lần gọi model đi qua `ModelClient` (`modules/model_access/client.py`), để không chỗ nào bỏ qua được việc kiểm câu trả lời:
 
 - `structured` bắt buộc nhận danh sách `ClosedField`: field nào lấy giá trị từ danh sách, danh sách đó là gì, và làm gì khi không có giá trị phù hợp. Chỗ gọi không có field như vậy phải ghi rõ `SCHEMA_SAYS_ALL`.
 - Package `llm` chỉ đưa ra `ModelClient`, không đưa ra chat model của LangChain. Một import contract cấm mọi module khác import `llm.factory`, nên việc gọi model ngoài cổng làm CI thất bại.

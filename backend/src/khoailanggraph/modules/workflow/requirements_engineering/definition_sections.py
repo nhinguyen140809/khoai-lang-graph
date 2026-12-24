@@ -10,13 +10,13 @@ from typing import TYPE_CHECKING, Any
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.entry_rules import DefinitionRules
-from khoailanggraph.llm import AgentRole
 from khoailanggraph.modules.workflow.requirements_engineering import messages
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.llm import ModelRegistry
+    from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
