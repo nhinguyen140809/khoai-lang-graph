@@ -13,7 +13,7 @@ from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import nodes
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
+from khoailanggraph.domain.entries import LinkEntry
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.features.runs.change_sets import run_unit_of_work
@@ -25,6 +25,7 @@ from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRo
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.api_runs import app, client, open_thread, pending_interrupt, send_task
 
 if TYPE_CHECKING:

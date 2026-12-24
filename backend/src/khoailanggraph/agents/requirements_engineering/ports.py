@@ -14,9 +14,9 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.entries import ArtifactKind
     from khoailanggraph.domain.statuses import DirectiveSource
     from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
 class RunLimitError(AppError):

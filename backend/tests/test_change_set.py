@@ -8,10 +8,11 @@ from typing import TYPE_CHECKING
 import pytest
 
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, ItemChanged
-from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkEntry
+from khoailanggraph.domain.entries import LinkEntry
 from khoailanggraph.domain.errors import IntegrityError, RuleName, StaleItemError
 from khoailanggraph.domain.links import SUPERSEDES
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 from support.change_sets import (
     ANALYSIS,
     ASSUMPTION,

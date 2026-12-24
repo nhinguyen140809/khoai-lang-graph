@@ -12,14 +12,9 @@ from khoailanggraph.domain.entries import LinkEntry
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.entry_access import EntryAccess
     from khoailanggraph.domain.change_set import ChangeSet
-    from khoailanggraph.domain.entries import (
-        ArtifactEntry,
-        ArtifactKind,
-        ItemEntry,
-        ItemKind,
-        LinkType,
-    )
+    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.domain.statuses import ChangeReason
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 
 class StepChanges:

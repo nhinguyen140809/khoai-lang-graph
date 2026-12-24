@@ -14,7 +14,7 @@ from khoailanggraph.agents.requirements_engineering.definition import latest_def
 from khoailanggraph.agents.requirements_engineering.nodes import stop_prior_failure
 from khoailanggraph.agents.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.agents.requirements_engineering.step import StepContext, safe_node
-from khoailanggraph.domain.entries import ArtifactKind
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

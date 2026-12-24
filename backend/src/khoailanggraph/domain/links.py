@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.domain.entries import ItemKind, LinkType
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence

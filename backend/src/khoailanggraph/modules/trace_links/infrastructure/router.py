@@ -8,7 +8,6 @@ from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query
 
-from khoailanggraph.domain.entries import LinkType  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.modules.trace_links.application.traceability import direction_named
 from khoailanggraph.modules.trace_links.domain.trace_link import LinkFilter
@@ -20,6 +19,7 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
 )
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.paging import page_of
+from khoailanggraph.shared.types.workflow_kinds import LinkType  # noqa: TC001 - FastAPI reads the annotation at run time
 
 router = APIRouter(tags=["traceability"])
 

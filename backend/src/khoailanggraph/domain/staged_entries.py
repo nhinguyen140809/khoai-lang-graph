@@ -4,18 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.entries import (
-    ArtifactEntry,
-    ArtifactKind,
-    EntryLookup,
-    ItemEntry,
-    LinkEntry,
-)
+from khoailanggraph.domain.entries import ArtifactEntry, EntryLookup, ItemEntry, LinkEntry
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Sequence
 
-    from khoailanggraph.domain.entries import LinkType
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 type Snapshot = tuple[dict[str, ArtifactEntry], dict[str, ItemEntry], list[LinkEntry]]

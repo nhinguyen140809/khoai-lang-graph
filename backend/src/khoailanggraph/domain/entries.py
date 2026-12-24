@@ -4,17 +4,14 @@ items."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, NewType, Protocol
+from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.domain.statuses import ReviewStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-# The workflow definition lists the values of these.
-ArtifactKind = NewType("ArtifactKind", str)
-ItemKind = NewType("ItemKind", str)
-LinkType = NewType("LinkType", str)
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,13 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.domain.entries import (
-    ArtifactEntry,
-    ArtifactKind,
-    EntryLookup,
-    ItemEntry,
-    ItemKind,
-)
+from khoailanggraph.domain.entries import ArtifactEntry, EntryLookup, ItemEntry
 from khoailanggraph.domain.keys import KeyNumbers
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
@@ -23,12 +17,14 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 )
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.entries import LinkEntry, LinkType
+    from khoailanggraph.domain.entries import LinkEntry
     from khoailanggraph.modules.artifacts.application.ports import TraceLinkStore
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 class SqlEntryLookup(EntryLookup):

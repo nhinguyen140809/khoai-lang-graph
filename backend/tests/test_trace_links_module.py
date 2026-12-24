@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from uuid import UUID, uuid4
 
-from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.modules.trace_links.domain.trace_link import TraceLink, live_links_in_order
+from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 def _link(source: UUID, target: UUID, link_type: str, link_id: UUID | None = None) -> TraceLink:

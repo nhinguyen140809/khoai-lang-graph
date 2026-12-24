@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import StagedEntryReader, next_persona
-from khoailanggraph.domain.entries import ArtifactKind
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from uuid import UUID

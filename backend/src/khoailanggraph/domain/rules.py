@@ -28,7 +28,8 @@ from khoailanggraph.shared.text import collapse_whitespace
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.domain.entries import ArtifactKind, ItemEntry, ItemKind
+    from khoailanggraph.domain.entries import ItemEntry
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 MAX_SECTION_DEPTH = 4
 

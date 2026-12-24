@@ -18,7 +18,6 @@ from uuid import UUID
 from sqlalchemy import select
 
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.domain import messages
@@ -41,6 +40,7 @@ from khoailanggraph.shared.types.errors import (
     not_found,
     version_conflict,
 )
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

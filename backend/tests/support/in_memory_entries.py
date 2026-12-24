@@ -11,13 +11,8 @@ from khoailanggraph.domain.keys import KeyNumbers
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.domain.entries import (
-        ArtifactEntry,
-        ArtifactKind,
-        ItemEntry,
-        LinkEntry,
-        LinkType,
-    )
+    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, LinkType
 
 
 class InMemoryEntryLookup(EntryLookup):

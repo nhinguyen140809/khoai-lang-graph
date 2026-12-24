@@ -6,10 +6,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.modules.trace_links.application.ports import TraceLinkReadRepository
 from khoailanggraph.modules.trace_links.domain.trace_link import TraceLink
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
+from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 if TYPE_CHECKING:
     from uuid import UUID

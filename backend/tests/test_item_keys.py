@@ -7,8 +7,8 @@ from itertools import combinations
 import pytest
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.keys import ItemPlace, SchemaItemKeys, key_prefixes, keys_in
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
 from support.change_sets import (
     MESSAGE,
     PROJECT,

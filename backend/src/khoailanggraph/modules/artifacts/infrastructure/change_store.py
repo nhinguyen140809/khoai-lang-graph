@@ -21,7 +21,6 @@ from khoailanggraph.domain.changes import (
     ItemSuperseded,
     LinkAdded,
 )
-from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.keys import SchemaItemKeys
 from khoailanggraph.domain.rules import value_references
@@ -43,6 +42,7 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
