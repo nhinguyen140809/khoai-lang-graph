@@ -401,6 +401,22 @@ source_modules = [
 ]
 forbidden_modules = ["khoailanggraph.modules.workflow"]
 
+# The workflow describes the graphs and their steps: what a step needs from the data of another
+# module, it declares as a port that the composition roots fill, so it imports no other module.
+[[tool.importlinter.contracts]]
+name = "The workflow imports no other module"
+type = "forbidden"
+source_modules = ["khoailanggraph.modules.workflow"]
+forbidden_modules = [
+    "khoailanggraph.modules.accounts",
+    "khoailanggraph.modules.artifacts",
+    "khoailanggraph.modules.documents",
+    "khoailanggraph.modules.model_catalog",
+    "khoailanggraph.modules.projects",
+    "khoailanggraph.modules.threads",
+    "khoailanggraph.modules.trace_links",
+]
+
 # The trace links build on the items, so they import the artifacts and never the other way: the
 # trace links read the items through the `ItemDirectory` of the artifacts, and implement the
 # `TraceLinkStore` port through which the artifacts write the links.
