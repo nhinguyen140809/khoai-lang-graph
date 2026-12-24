@@ -503,7 +503,6 @@ Table interrupts {
   prompt text [not null]
   options jsonb [not null, note: 'List of key, label, requires_feedback, approves, is_default; empty when the interrupt only asks questions']
   questions jsonb [not null, default: '[]', note: 'List of key, type, prompt, required, choices, min_selected, max_selected, default_answer, source; each choice has key, label, requires_text; default_answer has the shape of an answer']
-  allow_edits boolean [not null, default: false]
   status interrupt_status [not null, default: 'pending']
   created_at timestamptz [not null]
   resolved_at timestamptz

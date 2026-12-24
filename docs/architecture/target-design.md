@@ -87,7 +87,7 @@ Import một module được phép thực hiện từ module khác (mọi import
 | Projects | Accounts | số run chưa xong, trạng thái tổng hợp của run và có run chưa xong không (Runs, port `RunOverview` cho danh sách và `UnfinishedRuns` cho việc xóa); số item theo kind (Artifacts, port `ItemCounts`) | dữ liệu của các module khác thuộc về một project, nên các module đó import Projects, không theo chiều ngược lại |
 | Conversations | Projects | run đang chạy và trạng thái run mới nhất của một trang thread (Runs, port `ThreadRunOverview`); có run chưa xong không, khi xóa thread (Runs, port `UnfinishedThreadRuns`) | conversation thuộc một project |
 | Documents | Projects | không | document thuộc một project |
-| Artifacts | Projects | review đang chờ user có cho sửa artifact không (Runs, port `OpenReviews`); đọc và ghi trace link trong transaction của thay đổi item (Trace links, port `TraceLinkStore`); kind, value list và rule của document trong workflow đang dùng (Workflow, port `WorkflowDocuments`) | artifact thuộc một project |
+| Artifacts | Projects | project có run đang `queued` hoặc `running` không, để chặn restore và xóa item của user (Runs, port `ProjectRuns`); đọc và ghi trace link trong transaction của thay đổi item (Trace links, port `TraceLinkStore`); kind, value list và rule của document trong workflow đang dùng (Workflow, port `WorkflowDocuments`) | artifact thuộc một project |
 | Trace links | Projects, Artifacts | link type của workflow đang dùng (Workflow, port `WorkflowLinkTypes`) | link nối hai item, nên Trace links import Artifacts: đọc item và artifact còn sống, title của item qua `ItemDirectory` và kiểm tra user mở được item hay artifact qua `ItemAccess`, hai interface mà Artifacts cung cấp. Artifacts ghi link qua port `TraceLinkStore` mà Trace links implement, nên Artifacts không import Trace links |
 | Model access | không | không | |
 | Model catalog | không | danh sách model mà app phục vụ (Model access, port `OfferedModels`); tên các agent role của workflow đang dùng (Workflow, port `WorkflowRoleNames`) | ghép registry với role của workflow, nên Model access không cần biết role nào tồn tại |
@@ -351,10 +351,9 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 | `domain/` | content schema, rule toàn vẹn của artifact, item và trace link, key generation, domain exception (từ `domain/` cũ) |
 | `ArtifactRepository` | truy vấn: outline, nested outline, item view, matches (từ nửa đọc của service.py) |
 | `SqlArtifactReader` / `SqlArtifactWriter` | repository đọc, ghi (từ `SqlArtifactSink`); tham gia transaction do bên gọi mở. Trace link đọc và ghi qua port `TraceLinkStore`, Trace links implement trên cùng session |
-| `ArtifactUnitOfWork` | Unit of Work của một thay đổi trên session đồng bộ: gom session, `TraceLinkStore` và `WorkflowDocuments`, tạo change set rỗng theo rule của workflow, lưu các thay đổi của change set cùng trace link trong transaction của session. Bên sở hữu session commit. Request sửa entry và bước của run cùng dùng nó |
+| `ArtifactUnitOfWork` | Unit of Work của một thay đổi trên session đồng bộ: gom session, `TraceLinkStore` và `WorkflowDocuments`, tạo change set rỗng theo rule của workflow, lưu các thay đổi của change set cùng trace link trong transaction của session. Bên sở hữu session commit. Bước của run dùng nó |
 | `SqlItemDirectory` | implement `ItemDirectory` và `ItemAccess`, hai interface mà Artifacts cung cấp cho Trace links, trên session của request: item và artifact còn sống, key và title của item, kiểm tra user mở được item hay artifact |
-| `ContentValidator` | validate_item_content + content schema (từ service.py) |
-| `EditingService` | sửa entry của user (giữ editing.py) |
+| `UserVersions` | restore version cũ và xóa item của user, chỉ khi không có run `queued` hoặc `running` trong project và từ version user đã đọc (`If-Match`) (`user_versions.py`, rule ở `application/user_changes.py`) |
 | `RevisionPolicy` | khi nào tạo version mới, origin của thay đổi (từ bump_artifact, item_revision_row) |
 
 ### trace_links
@@ -497,7 +496,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `usage_json` của `runs` và `run_steps` | `cost_entries` với nguồn `run_step` |
 | `users.monthly_budget_usd`, setting `runs.defaults.monthly_budget_usd` | bảng `budgets` (kỳ `month`); setting thành mặc định của Usage |
 | phần budget của `UsageGate` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
-| `features/artifacts/service.py` (SqlArtifactSink + views + validate) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository` + `ContentValidator`; adapter của interface workflow nằm ở `modules/execution` |
+| `features/artifacts/service.py` (SqlArtifactSink + views) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository`; adapter của interface workflow nằm ở `modules/execution` |
 | `features/artifacts/trace_links.py`, `traceability.py`, `trace_link_router.py`, các route traceability và trace | `modules/trace_links`: bảng `trace_links`, domain `traceability`, route danh sách link, matrix, coverage, trace của item và của artifact dưới tag `traceability`; Artifacts ghi link qua port `TraceLinkStore`, Trace links đọc item qua port `ItemDirectory`. Đã làm |
 | `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
