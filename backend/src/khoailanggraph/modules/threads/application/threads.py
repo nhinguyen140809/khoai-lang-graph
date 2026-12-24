@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.threads.domain import messages
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadStatus
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid, invalid_state
+from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -30,11 +31,9 @@ class ThreadField(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class ThreadChanges:
-    """The fields of a thread to change: those that `given` names take the value here; a field
-    given as None is a problem."""
+class ThreadChanges(FieldChanges[ThreadField]):
+    """The fields of a thread to change; a field given as None is a problem."""
 
-    given: frozenset[ThreadField] = frozenset()
     title: str | None = None
     status: ThreadStatus | None = None
 

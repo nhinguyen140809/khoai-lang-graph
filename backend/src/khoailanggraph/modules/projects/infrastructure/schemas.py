@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.projects.application.projects import ProjectChanges, ProjectField
 from khoailanggraph.modules.projects.domain.project import ProjectStatus
+from khoailanggraph.platform.http.field_names import given_fields
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types import run_defaults
@@ -21,8 +22,6 @@ if TYPE_CHECKING:
 
 # The fields of a project that the API names otherwise than `Project` does, by their name there.
 PROJECT_API_NAMES: dict[str, str] = {ProjectField.RUN_DEFAULTS: "run_config"}
-# Every field that a change may name, by its name in the API.
-_FIELD_OF_API_NAME = {PROJECT_API_NAMES.get(field, field): field for field in ProjectField}
 
 
 class UnfinishedRunCountsSchema(BaseModel):
@@ -109,7 +108,7 @@ def summary_response(summary: ProjectSummary) -> ProjectSummaryResponse:
 def project_changes(patch: ProjectPatch) -> ProjectChanges:
     """The changes that a PATCH body names."""
     return ProjectChanges(
-        given=frozenset(_FIELD_OF_API_NAME[name] for name in patch.model_fields_set),
+        given=given_fields(patch, ProjectField, PROJECT_API_NAMES),
         name=patch.name,
         description=patch.description,
         status=patch.status,

@@ -9,7 +9,8 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.documents.domain import messages
-from khoailanggraph.shared.types.errors import invalid_state, not_found
+from khoailanggraph.shared.types.errors import invalid_state
+from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -53,7 +54,7 @@ def extension_of(filename: str) -> str:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class UploadedDocument:
+class UploadedDocument(SoftDeletable):
     """A document of a project: its title, the file it came from, and its latest version. It
     cannot be changed: a change makes a new value, which the repository keeps."""
 
@@ -69,7 +70,7 @@ class UploadedDocument:
 
     def is_live(self) -> bool:
         """Whether the document is not deleted."""
-        return self.deleted_at is None
+        return not self.is_deleted()
 
     def is_live_in(self, project_id: UUID) -> bool:
         """Whether the document is not deleted and is a document of the project."""
@@ -83,19 +84,15 @@ class UploadedDocument:
     def after_new_version(self, title: str | None, now: datetime) -> UploadedDocument:
         """The document after a new version is uploaded, under a new title when one is given. A
         deleted document takes no version and reads like a missing one."""
-        self._check_live()
+        self.check_not_deleted(messages.DOCUMENT_NOT_FOUND)
         new_title = given_title(title)
         return replace(self, title=self.title if new_title is None else new_title, updated_at=now)
 
     def deleted(self, now: datetime) -> UploadedDocument:
         """The document left out of the lists; its versions stay stored. A deleted document
         reads like a missing one, so it cannot be deleted again."""
-        self._check_live()
+        self.check_not_deleted(messages.DOCUMENT_NOT_FOUND)
         return replace(self, deleted_at=now)
-
-    def _check_live(self) -> None:
-        if not self.is_live():
-            raise not_found(messages.DOCUMENT_NOT_FOUND)
 
 
 class TextStatus(StrEnum):

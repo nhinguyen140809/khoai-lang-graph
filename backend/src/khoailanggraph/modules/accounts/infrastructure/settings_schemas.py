@@ -14,6 +14,7 @@ from khoailanggraph.modules.accounts.application.user_settings_service import (
 )
 from khoailanggraph.modules.accounts.domain import user_settings
 from khoailanggraph.modules.accounts.domain.user_settings import Theme, View
+from khoailanggraph.platform.http.field_names import given_fields
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -25,10 +26,6 @@ if TYPE_CHECKING:
 
 # The settings that the API names otherwise than `UserSettings` does, by their name there.
 SETTING_API_NAMES: dict[str, str] = {SettingField.RUN_DEFAULTS: "default_run_config"}
-# Every setting, by its name in the API.
-_SETTING_OF_API_NAME = {
-    SETTING_API_NAMES.get(setting, setting): setting for setting in SettingField
-}
 
 
 class UserSettingsResponse(BaseModel):
@@ -92,7 +89,7 @@ def settings_changes(patch: UserSettingsPatch) -> SettingsChanges:
     """The settings that a patch names, each with its new value."""
     run_defaults = patch.default_run_config
     return SettingsChanges(
-        given=frozenset(_SETTING_OF_API_NAME[name] for name in patch.model_fields_set),
+        given=given_fields(patch, SettingField, SETTING_API_NAMES),
         theme=patch.theme,
         ui_language=patch.ui_language,
         preferred_view=patch.preferred_view,

@@ -12,6 +12,7 @@ from khoailanggraph.modules.accounts.domain.user_settings import (
     default_settings,
 )
 from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid
+from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -50,11 +51,9 @@ class SettingField(StrEnum):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class SettingsChanges:
-    """The settings to change: those that `given` names take the value here, and none of them
-    may be None."""
+class SettingsChanges(FieldChanges[SettingField]):
+    """The settings to change; none of those given may be None."""
 
-    given: frozenset[SettingField] = frozenset()
     theme: Theme | None = None
     ui_language: Language | None = None
     preferred_view: View | None = None
@@ -62,10 +61,6 @@ class SettingsChanges:
     run_defaults: RunDefaults | None = None
     notify_on_interrupt: bool | None = None
     notify_on_run_finished: bool | None = None
-
-    def values(self) -> dict[SettingField, object]:
-        """The value of each setting that `given` names."""
-        return {setting: getattr(self, setting) for setting in self.given}
 
 
 class UserSettingsService:

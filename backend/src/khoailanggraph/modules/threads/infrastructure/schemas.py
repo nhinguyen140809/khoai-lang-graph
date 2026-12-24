@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.threads.application.threads import ThreadChanges, ThreadField
 from khoailanggraph.modules.threads.domain.thread import ThreadStatus
+from khoailanggraph.platform.http.field_names import given_fields
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -63,7 +64,7 @@ def summary_response(summary: ThreadSummary) -> ThreadSummaryResponse:
 def thread_changes(patch: ThreadPatch) -> ThreadChanges:
     """The changes that a PATCH body names."""
     return ThreadChanges(
-        given=frozenset(ThreadField(name) for name in patch.model_fields_set),
+        given=given_fields(patch, ThreadField),
         title=patch.title,
         status=patch.status,
     )
