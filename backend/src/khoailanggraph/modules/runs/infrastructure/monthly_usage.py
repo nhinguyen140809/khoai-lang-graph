@@ -11,6 +11,7 @@ from sqlalchemy import select
 from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.model_access import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.infrastructure import calendar_months
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
 from khoailanggraph.modules.runs.infrastructure.usage_schemas import (
@@ -18,7 +19,6 @@ from khoailanggraph.modules.runs.infrastructure.usage_schemas import (
     UsageResponse,
     UsageTotalsSchema,
 )
-from khoailanggraph.shared import calendar_months
 from khoailanggraph.shared.types.errors import invalid_request
 
 if TYPE_CHECKING:

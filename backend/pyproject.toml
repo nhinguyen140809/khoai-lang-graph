@@ -874,7 +874,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["pwdlib"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.shared.security.password_hashing -> pwdlib"]
+ignore_imports = ["khoailanggraph.modules.accounts.infrastructure.password_hashing -> pwdlib"]
 
 [[tool.importlinter.contracts]]
 name = "Only the reading of HTML imports the text extraction library"

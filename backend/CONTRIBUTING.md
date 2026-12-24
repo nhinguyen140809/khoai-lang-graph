@@ -67,7 +67,7 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/`, the `infrastructure` of each module |
 | `pydantic_settings`, `dotenv` | `settings/` |
-| `pwdlib` | `shared/security/password_hashing.py` |
+| `pwdlib` | `modules/accounts/infrastructure/password_hashing.py` |
 | `opentelemetry` | `shared/observability/tracing.py` |
 | `trafilatura` | `shared/html_text.py` |
 | `structlog`, `yaml`, `anyio` | Anywhere but `domain/` and `shared/types/` |

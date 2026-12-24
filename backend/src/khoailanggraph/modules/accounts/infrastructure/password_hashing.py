@@ -15,7 +15,7 @@ from pwdlib.exceptions import UnknownHashError
 from pwdlib.hashers import HasherProtocol
 from pwdlib.hashers.argon2 import Argon2Hasher
 
-from khoailanggraph.shared.types.password_check import PasswordCheck
+from khoailanggraph.modules.accounts.domain.password_check import PasswordCheck
 
 
 class _Pbkdf2Reader(HasherProtocol):

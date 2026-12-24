@@ -27,6 +27,7 @@ from sqlalchemy import func, select
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
+from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
 from khoailanggraph.modules.runs.infrastructure import config as runs_config
@@ -44,7 +45,6 @@ from khoailanggraph.platform.db import (
 )
 from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
-from khoailanggraph.shared.security.password_hashing import Argon2PasswordHasher
 
 # The scripted storyline lives with the test doubles (the test suite is its
 # other consumer); the seed reaches them through the tests directory.

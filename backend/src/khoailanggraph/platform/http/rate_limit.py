@@ -11,9 +11,9 @@ from fastapi import Depends, Request
 
 from khoailanggraph.platform.app_state import AppKey, settings_of, state_of
 from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.platform.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
 from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore
 from khoailanggraph.settings import RateLimitStoreKind
-from khoailanggraph.shared.rate_limit import MemoryRateLimitStore, RateLimit, RateLimiter
 from khoailanggraph.shared.types.errors import ErrorCode, RateLimitedError
 
 if TYPE_CHECKING:
