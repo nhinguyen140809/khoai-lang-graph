@@ -27,38 +27,39 @@ from dataclasses import dataclass, field, replace
 from functools import partial
 from typing import TYPE_CHECKING, Any, cast
 
-from khoailanggraph.features.runs.change_sets import run_unit_of_work
-from khoailanggraph.features.runs.journal import RunJournal
-from khoailanggraph.features.runs.locking import lock_run
-from khoailanggraph.features.runs.models import (
-    HumanDecisionRow,
-    InterruptRow,
-    RunEventRow,
-    RunRow,
-    RunStepRow,
-)
-from khoailanggraph.features.runs.project_refs import heard_persona, project_refs
-from khoailanggraph.features.runs.sql_directive_sink import SqlDirectiveSink
-from khoailanggraph.features.runs.step_results import forget_results, save_results
-from khoailanggraph.features.runs.tool_calls import call_tool
-from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
-from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
-from khoailanggraph.domain.statuses import InterruptStatus
-from khoailanggraph.features.runs import config as run_config_rules
-from khoailanggraph.features.runs import messages, recovery, restore, service
-from khoailanggraph.features.runs import usage as run_usage_totals
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
+from khoailanggraph.modules.execution.infrastructure import recovery, restore, step_results
+from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
+from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona, project_refs
+from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
+from khoailanggraph.modules.execution.infrastructure.tool_calls import call_tool
+from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace, walk_trace
+from khoailanggraph.modules.execution.infrastructure.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.modules.model_access import NoteStream, Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     SyncProjectsFacade,
     sync_projects_facade,
+)
+from khoailanggraph.modules.runs import InterruptStatus
+from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.infrastructure import config as run_config_rules
+from khoailanggraph.modules.runs.infrastructure import service
+from khoailanggraph.modules.runs.infrastructure import usage as run_usage_totals
+from khoailanggraph.modules.runs.infrastructure.locking import lock_run
+from khoailanggraph.modules.runs.infrastructure.tables import (
+    HumanDecisionRow,
+    InterruptRow,
+    RunEventRow,
+    RunRow,
+    RunStepRow,
 )
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
@@ -87,10 +88,10 @@ from khoailanggraph.shared.types.run_status import RunStatus
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
     from sqlalchemy import Engine
 
     from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.modules.execution.infrastructure.job_dependencies import RunJobDependencies
     from khoailanggraph.shared.types.model_id import ModelId
 
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
@@ -257,7 +258,7 @@ class RunWalker:
     # — the state a walk begins with —
     def _initial_state(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
-        retry = read_object(self.run.input_json)
+        retried_from = run_config_rules.retry_from_step_of(self.run.input_json)
         answered = self.session.get(InterruptRow, resume_interrupt) if resume_interrupt else None
         lost_step = recovery.undo_lost_step(self.session, self.run, answered)
         saved = recovery.last_saved_state(self.session, self.run) if lost_step is not None else None
@@ -265,8 +266,8 @@ class RunWalker:
             return self._state_to_walk_on(saved, NodeId(lost_step.node))
         if resume_interrupt is not None:
             return self._resumed_state(resume_interrupt)
-        if retry.get("retry_from_step_id"):
-            return self._retried_state(UUID(str(retry["retry_from_step_id"])))
+        if retried_from is not None:
+            return self._retried_state(retried_from)
         return self._started_state()
 
     def _user_messages(self, *where: Any) -> list[MessageRow]:  # noqa: ANN401 - older than the rule
@@ -450,10 +451,10 @@ class RunWalker:
         if previous is not None:
             return previous
         run = self.session.get(RunRow, step.run_id)
-        retried_from = read_object(run.input_json).get("retry_from_step_id") if run else None
-        if not retried_from:
+        retried_from = run_config_rules.retry_from_step_of(run.input_json) if run else None
+        if retried_from is None:
             return None
-        retried = self.session.get(RunStepRow, UUID(str(retried_from)))
+        retried = self.session.get(RunStepRow, retried_from)
         return self._step_before(retried) if retried is not None else None
 
     def _retried_state(self, from_step_id: UUID) -> REState:
@@ -747,8 +748,8 @@ class RunWalker:
         step.finished_at = utcnow()
         self.store_usage()
         if not failed:
-            save_results(self.session, self.results, self.journal, self.trace)
-        forget_results(self.results)
+            step_results.save_results(self.session, self.results, self.journal, self.trace)
+        step_results.forget_results(self.results)
         step.produced_json = _dumps(self.journal.produced())
         step.state_json = _dumps(state)
         if failed:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs import messages
+from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.workflow import RunLimitError
 from khoailanggraph.shared.observability.genai import tool_call
 from khoailanggraph.shared.time_limit import call_within

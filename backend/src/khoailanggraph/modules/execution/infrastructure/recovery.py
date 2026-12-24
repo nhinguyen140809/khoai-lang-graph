@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.events import append_event
-from khoailanggraph.features.runs.models import InterruptRow, RunRow, RunStepRow
 from sqlalchemy import select
 
-from khoailanggraph.features.runs import restore
+from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.model_access import usage_of
+from khoailanggraph.modules.runs.infrastructure.events import append_event
+from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.workflow import StepStatus

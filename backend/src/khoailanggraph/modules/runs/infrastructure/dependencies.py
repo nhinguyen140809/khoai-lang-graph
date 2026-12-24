@@ -1,28 +1,45 @@
-"""What the run routes take from their request."""
+"""What the run routes take from their request, and the operations of the runs built for it."""
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Annotated, Protocol
 from uuid import UUID
 
 from fastapi import Depends, Request
-from khoailanggraph.features.runs.config import RunPolicy
-from khoailanggraph.features.runs.models import RunRow
 
-from khoailanggraph.features.runs import RUN_DISPATCHER, service
 from khoailanggraph.modules.model_catalog import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.app_state import state_of
+from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.runs.application.run_access import RunAccess
+from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
+from khoailanggraph.modules.runs.application.run_resumption import RunResumption
+from khoailanggraph.modules.runs.application.run_retry import RunRetry
+from khoailanggraph.modules.runs.domain.run import Run
+from khoailanggraph.modules.runs.infrastructure.config import RunPolicy
+from khoailanggraph.modules.runs.infrastructure.repositories import (
+    SqlInterruptRepository,
+    SqlRunRepository,
+)
+from khoailanggraph.modules.runs.infrastructure.run_adapters import (
+    PolicyRetrySettingsResolution,
+    SettingsMonthlyBudget,
+    SqlThreadOfRun,
+)
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
+from khoailanggraph.platform.app_state import AppKey, state_of
+from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.http import (
     deps,
     rate_limit,
 )
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
     from fastapi import FastAPI
-    from khoailanggraph.features.runs.background import RunDispatcher
+    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 def run_policy(
@@ -48,20 +65,85 @@ async def count_run_request(request: Request, user: CurrentUser) -> None:
 RunRequestLimit = Depends(count_run_request)
 
 
-def run_dispatcher(app: FastAPI) -> RunDispatcher:
-    """What starts the runs and the replies of the app."""
-    return state_of(app, RUN_DISPATCHER)
+class RunStarts(Protocol):
+    """What starts the walk of a run once a request has written it."""
+
+    async def commit_and_start(
+        self, session: AsyncSession, run_id: UUID, resume_interrupt: UUID | None = None
+    ) -> None:
+        """Commit what the request wrote and start the walk of the run, from the answer to the
+        interrupt `resume_interrupt` when there is one."""
+        ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RunPorts:
+    """The ports of the runs that the composition root fills."""
+
+    run_starts: RunStarts
+
+
+RUN_PORTS: AppKey[RunPorts] = AppKey("run_ports")
+
+
+def run_starts(app: FastAPI) -> RunStarts:
+    """What starts the walk of the runs of the app."""
+    return state_of(app, RUN_PORTS).run_starts
+
+
+def run_access(db: deps.DbSession) -> RunAccess:
+    """The runs of the projects that a user may open."""
+    return RunAccess(SqlRunRepository(db), can_open_project=projects_facade(db).is_open_to)
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def owned_run(run_id: UUID, user: CurrentUser, db: deps.DbSession) -> RunRow:
+async def owned_run(run_id: UUID, user: CurrentUser, db: deps.DbSession) -> Run:
     """The run of the path in a project of the signed-in user; any other id answers 404."""
-    return await service.get_run_row(db, run_id, UUID(str(user.id)))
+    return await run_access(db).open_run(run_id, UUID(str(user.id)))
 
 
-# A type for a route that reads the row, a mark for one that only needs the check.
-OwnedRun = Annotated[RunRow, Depends(owned_run)]
+@raises(ErrorCode.NOT_FOUND)
+async def owned_run_row(run: Annotated[Run, Depends(owned_run)], db: deps.DbSession) -> RunRow:
+    """The row of the run of the path in a project of the signed-in user; any other id answers
+    404."""
+    return await db.get_one(RunRow, run.id)
+
+
+# A type for a route that reads the run or its row, a mark for one that only needs the check.
+OwnedRun = Annotated[Run, Depends(owned_run)]
+OwnedRunRow = Annotated[RunRow, Depends(owned_run_row)]
 OwnsRun = Depends(owned_run)
+
+
+def run_cancellation(db: deps.DbSession) -> RunCancellation:
+    """Stopping the runs, with the session of the request."""
+    return RunCancellation(
+        SqlRunRepository(db),
+        SqlInterruptRepository(db),
+        thread=SqlThreadOfRun(db),
+        clock=utcnow,
+    )
+
+
+def run_retry(db: deps.DbSession, policy: Policy, settings: deps.CurrentSettings) -> RunRetry:
+    """Starting the runs again from a step, with the session of the request."""
+    return RunRetry(
+        SqlRunRepository(db),
+        budget=SettingsMonthlyBudget(db, settings.runs),
+        settings=PolicyRetrySettingsResolution(db, policy),
+        new_id=new_id,
+    )
+
+
+def run_resumption(db: deps.DbSession, settings: deps.CurrentSettings) -> RunResumption:
+    """Answering the interrupts of the runs, with the session of the request."""
+    return RunResumption(
+        SqlRunRepository(db),
+        SqlInterruptRepository(db),
+        budget=SettingsMonthlyBudget(db, settings.runs),
+        clock=utcnow,
+        new_id=new_id,
+    )
 
 
 def default_monthly_budget(settings: deps.CurrentSettings) -> float | None:

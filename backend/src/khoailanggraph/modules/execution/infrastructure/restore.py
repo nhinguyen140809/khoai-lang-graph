@@ -11,7 +11,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.models import RunStepRow
 from sqlalchemy import select
 
 from khoailanggraph.domain.statuses import ChangeReason
@@ -25,6 +24,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRevisionRow,
     ArtifactRow,
 )
+from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
 from khoailanggraph.modules.trace_links import remove_links_of_steps
 from khoailanggraph.platform.clock import utcnow
 

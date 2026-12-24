@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.features.runs.models import RunRow
 from sqlalchemy import select
 
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.modules.model_access import Usage, add_usage, usage_of, zero_usage
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.shared import calendar_months
 

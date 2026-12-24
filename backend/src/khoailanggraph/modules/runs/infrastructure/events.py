@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.models import RunEventRow
 from sqlalchemy import func, select
 
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.platform.numbering import insert_numbered, next_number
 

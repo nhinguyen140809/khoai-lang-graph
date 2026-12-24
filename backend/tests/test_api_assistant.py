@@ -18,11 +18,11 @@ from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.service import (
     PROMPTS_PACKAGE,
 )
-from khoailanggraph.features.runs import service as runs_service
-from khoailanggraph.features.runs.executor import RunExecutor
-from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
+from khoailanggraph.modules.runs.infrastructure import service as runs_service
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.shared import catalogs

@@ -17,8 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.assistant.models import ReplyCostRow
-from khoailanggraph.features.runs import RUN_JOB
-from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
+from khoailanggraph.modules.execution import RUN_JOB
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecution

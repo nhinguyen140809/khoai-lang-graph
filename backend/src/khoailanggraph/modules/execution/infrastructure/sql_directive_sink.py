@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.models import DirectiveRow
-
+from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
 from khoailanggraph.modules.workflow import DirectiveSink, NodeId
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list

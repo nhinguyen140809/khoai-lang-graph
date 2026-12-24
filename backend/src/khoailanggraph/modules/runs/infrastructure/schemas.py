@@ -1,4 +1,4 @@
-"""Pydantic shapes of the runs feature (§5, contract parity)."""
+"""The shapes of the runs, their steps, their review and their directives in the API."""
 
 from __future__ import annotations
 
@@ -6,9 +6,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from khoailanggraph.domain.statuses import InterruptStatus
-from khoailanggraph.features.assistant.schemas import UiCommand
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -104,31 +102,6 @@ class ArtifactRef(BaseModel):  # noqa: D101 - older than the rule
     kind: str
     title: str
     version: int
-
-
-class Message(BaseModel):  # noqa: D101 - older than the rule
-    id: str
-    thread_id: str
-    sequence: int
-    run_id: str | None
-    author: MessageAuthor
-    agent_role: str | None
-    content: str
-    artifact_refs: list[ArtifactRef]
-    item_refs: list[ItemRef]
-    delivery: MessageDelivery | None
-    delivered_in_step_id: str | None
-    # What an answer of the assistant asks the client to run once; empty on every other message.
-    commands: list[UiCommand] = []
-    created_at: IsoDatetime
-
-
-class SendMessageResponse(BaseModel):
-    """The message, and the run that took it: the run of the work of the project, or the run of the
-    assistant that is answering the message."""
-
-    message: Message
-    run: Run
 
 
 class QuestionAnswer(BaseModel):

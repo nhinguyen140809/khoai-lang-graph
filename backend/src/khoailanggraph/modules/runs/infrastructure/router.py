@@ -7,57 +7,45 @@ import json as jsonlib
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
-from khoailanggraph.features.runs.dependencies import (
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.runs.application.run_retry import RunRetry  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.infrastructure import events, review_router, schemas, service
+from khoailanggraph.modules.runs.infrastructure.dependencies import (
     DefaultMonthlyBudget,
     OwnedRun,
+    OwnedRunRow,
     OwnsRun,
-    Policy,
     RunRequestLimit,
-    run_dispatcher,
+    run_cancellation,
+    run_retry,
+    run_starts,
 )
-from khoailanggraph.features.runs.locking import lock_owned_run
-from khoailanggraph.features.runs.models import (
+from khoailanggraph.modules.runs.infrastructure.monthly_usage import usage_of_month
+from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
-    InterruptRow,
     RunEventRow,
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.features.runs.monthly_usage import usage_of_month
-from khoailanggraph.features.runs.usage_schemas import UsageResponse
-from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
-
-from khoailanggraph.domain.statuses import FINISHED_RUN_STATUSES, InterruptStatus
-from khoailanggraph.features.runs import config as run_config
-from khoailanggraph.features.runs import (
-    events,
-    message_router,
-    messages,
-    review_router,
-    schemas,
-    service,
-)
-from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.threads import OwnsThread, threads_facade
-from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
-from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.modules.runs.infrastructure.usage_schemas import UsageResponse  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.threads import OwnsThread
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.ids import UUID, new_id
-from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.platform.ids import UUID
+from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
-    field_invalid,
-    invalid_state,
     not_found,
-    run_already_active,
 )
 from khoailanggraph.shared.types.media_types import MediaType
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -67,7 +55,6 @@ if TYPE_CHECKING:
 
 
 router = APIRouter(tags=["runs"])
-router.include_router(message_router.router)
 router.include_router(review_router.router)
 
 
@@ -94,7 +81,7 @@ async def list_runs(
 
 @router.get("/runs/{run_id}")
 async def get_run(  # noqa: D103 - older than the rule
-    row: OwnedRun,
+    row: OwnedRunRow,
 ) -> schemas.Run:
     return service.runs_output(row)
 
@@ -205,7 +192,7 @@ async def list_directives(
 @router.get("/runs/{run_id}/state")
 async def get_run_state(
     run_id: UUID,
-    run: OwnedRun,
+    run: OwnedRunRow,
     db: deps.DbSession,
 ) -> schemas.RunState:
     """The workflow state after the latest step that saved one."""
@@ -221,7 +208,7 @@ async def get_run_state(
 @router.get("/runs/{run_id}/steps/{step_id}/state")
 async def get_step_state(
     run_id: UUID,
-    run: OwnedRun,
+    run: OwnedRunRow,
     step_id: UUID,
     db: deps.DbSession,
 ) -> schemas.RunState:
@@ -248,9 +235,9 @@ class RetryBody(BaseModel):
 )
 @raises(ErrorCode.RUN_ALREADY_ACTIVE, ErrorCode.BUDGET_EXCEEDED, ErrorCode.INVALID_STATE)
 async def retry_run(
-    run_id: UUID,
     run: OwnedRun,
-    policy: Policy,
+    user: CurrentUser,
+    retries: Annotated[RunRetry, Depends(run_retry)],
     db: deps.DbSession,
     idempotent: Idempotent,
     request: Request,
@@ -259,50 +246,14 @@ async def retry_run(
     """Create a new run that starts from a step of this run. The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
-    user_id = policy.user_id
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    if await service.project_has_active_run(db, run.project_id):
-        raise run_already_active(messages.RUN_ALREADY_ACTIVE)
-    step = await db.get(RunStepRow, body.from_step_id)
-    if step is None or step.run_id != run_id:
-        raise field_invalid(field="from_step_id", message=messages.NOT_A_STEP)
-    await policy.ensure_budget()
-    await threads_facade(db).open_thread(run.thread_id, user_id)
-    project = await projects_facade(db).open_project(run.project_id, user_id)
-    choices = run_config.choices_of(run.input_json)
-    resolved = await policy.resolve_config(project, choices)
-    run_input = {
-        "retry_from_step_id": str(step.id),
-        **run_config.choices_input(choices),
-    }
-    try:
-        retry = await service.create_run(
-            db,
-            run.thread_id,
-            lambda number: RunRow(
-                id=new_id(),
-                thread_id=run.thread_id,
-                project_id=run.project_id,
-                number=number,
-                started_by=user_id,
-                workflow_name=run.workflow_name,
-                workflow_version=run.workflow_version,
-                status=RunStatus.QUEUED,
-                current_stage=step.stage,
-                run_config_json=json_bytes(resolved),
-                usage_json=json_bytes(service.ZERO_USAGE),
-                retry_of_run_id=run.id,
-                input_json=json_bytes(run_input),
-            ),
-        )
-    except service.RunConflictError:
-        # Another request started a run of the thread between the check above and the write.
-        raise run_already_active(messages.RUN_ALREADY_ACTIVE) from None
-    await run_dispatcher(request.app).commit_and_start(db, retry.id)
-    await db.refresh(retry)
-    result = service.runs_output(retry).model_dump(mode="json")
+    retry = await retries.retry(run, UUID(str(user.id)), body.from_step_id)
+    await run_starts(request.app).commit_and_start(db, retry.id)
+    row = await db.get_one(RunRow, retry.id)
+    await db.refresh(row)
+    result = service.runs_output(row).model_dump(mode="json")
     return await idempotent.remember(HTTPStatus.ACCEPTED, result)
 
 
@@ -310,34 +261,17 @@ async def retry_run(
 @raises(ErrorCode.INVALID_STATE)
 async def cancel_run(
     run_id: UUID,
-    user: CurrentUser,
+    cancellation: Annotated[RunCancellation, Depends(run_cancellation)],
     db: deps.DbSession,
 ) -> schemas.Run:
     """Stop an unfinished run: the run becomes cancelled, a pending interrupt is cancelled
     with it and the stream sends `done`. A walk in progress stops at the end of its step; items
     already written stay. A finished run responds 409. Takes the lock of the thread first."""
-    row = await lock_owned_run(db, run_id)
-    thread = await db.get_one(ThreadRow, row.thread_id)
-    if row.status in FINISHED_RUN_STATUSES:
-        msg = messages.RUN_ALREADY_FINISHED.format(status=row.status)
-        raise invalid_state(msg)
-    row.status = RunStatus.CANCELLED
-    row.finished_at = utcnow()
-    for pending in (
-        await db.scalars(
-            select(InterruptRow).where(
-                InterruptRow.run_id == run_id,
-                InterruptRow.status == InterruptStatus.PENDING,
-            )
-        )
-    ).all():
-        pending.status = InterruptStatus.CANCELLED
-    thread.current_stage = row.current_stage
-    await service.undeliver_pending(db, row.thread_id)
+    await cancellation.cancel(run_id)
     await db.commit()
     done = {"status": RunStatus.CANCELLED}
     last = await events.append_event_beside_walk(db, run_id, "done", done)
-    row = await service.get_run_row(db, run_id, UUID(str(user.id)))
+    row = await db.get_one(RunRow, run_id)
     row.last_event_id = last
     await db.flush()
     return service.runs_output(row)

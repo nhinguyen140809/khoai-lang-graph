@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.features.runs.journal import step_note_fields
+from khoailanggraph.modules.execution.infrastructure.journal import step_note_fields
 
 
 def test_a_note_of_a_tool_keeps_the_name_of_the_tool() -> None:

@@ -4,18 +4,17 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.change_sets import run_unit_of_work
-from khoailanggraph.features.runs.models import DirectiveRow
-
+from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
+from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
 from khoailanggraph.platform.ids import UUID
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.features.runs.journal import RunJournal
-    from khoailanggraph.features.runs.tracing import WalkTrace
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+    from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
     from khoailanggraph.modules.workflow import StepResult
 
 

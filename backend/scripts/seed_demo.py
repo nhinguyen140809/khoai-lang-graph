@@ -26,12 +26,12 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
-from khoailanggraph.features.runs import config as runs_config
-from khoailanggraph.features.runs import models as run_models
-from khoailanggraph.features.runs import service as runs_service
-from khoailanggraph.features.runs.jobs import run_job
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
+from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.projects.infrastructure import tables as project_models
+from khoailanggraph.modules.runs.infrastructure import config as runs_config
+from khoailanggraph.modules.runs.infrastructure import service as runs_service
+from khoailanggraph.modules.runs.infrastructure import tables as run_models
 from khoailanggraph.modules.threads.infrastructure import tables as thread_models
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.platform.db import (

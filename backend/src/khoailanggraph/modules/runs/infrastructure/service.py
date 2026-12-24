@@ -13,16 +13,16 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
-from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
-from khoailanggraph.features.runs import messages
 from khoailanggraph.modules.accounts import accounts_facade
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message, lock_thread
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
+from khoailanggraph.modules.threads import MessageDelivery
+from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
-from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
+from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -36,19 +36,15 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.model_id import ModelId
 
 
-from khoailanggraph.features.runs.models import (
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.runs.infrastructure import schemas, usage
+from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     HumanDecisionRow,
     InterruptRow,
     RunRow,
     RunStepRow,
 )
-
-from khoailanggraph.features.assistant.schemas import UiCommand
-from khoailanggraph.features.runs import schemas, usage
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
-from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.tools.document_search import make_document_search as make_document_search  # noqa: PLC0414 - the seam
 
 ZERO_USAGE: dict[str, Any] = {
@@ -100,26 +96,6 @@ def runs_output(row: RunRow) -> schemas.Run:
     )
 
 
-def message_output(row: MessageRow) -> schemas.Message:  # noqa: D103 - older than the rule
-    return schemas.Message(
-        id=str(row.id),
-        thread_id=str(row.thread_id),
-        sequence=row.sequence,
-        run_id=str(row.run_id) if row.run_id else None,
-        author=row.author,
-        agent_role=row.agent_role,
-        content=row.content,
-        delivery=row.delivery,
-        delivered_in_step_id=str(row.delivered_in_step_id) if row.delivered_in_step_id else None,
-        artifact_refs=[
-            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifact_refs_json)
-        ],
-        item_refs=[schemas.ItemRef.model_validate(ref) for ref in read_list(row.item_refs_json)],
-        commands=[UiCommand.model_validate(command) for command in read_list(row.commands_json)],
-        created_at=row.created_at,
-    )
-
-
 def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> schemas.Interrupt:
     """An interrupt with its options, questions and decision; a question written without a
     source is one of the definition."""
@@ -155,48 +131,6 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
             decided_at=decision.created_at,
         ),
     )
-
-
-async def project_has_active_run(session: AsyncSession, project_id: UUID) -> bool:  # noqa: D103 - older than the rule
-    statement = (
-        select(func.count())
-        .select_from(RunRow)
-        .where(
-            RunRow.project_id == project_id,
-            RunRow.status.in_(UNFINISHED_RUN_STATUSES),
-        )
-    )
-    return bool((await session.scalar(statement)) or 0)
-
-
-async def append_message(
-    session: AsyncSession,
-    *,
-    thread: ThreadRow,
-    content: str,
-    delivery: MessageDelivery = MessageDelivery.STARTED_RUN,
-) -> MessageRow:
-    """The user's chat message, the only way a run starts (§5).
-
-    A message the assistant answers is stored with `delivery="delivered"` and never becomes the
-    project's initial intent, because no run reads it.
-    """
-    row = await add_message(
-        session,
-        thread.id,
-        lambda sequence: MessageRow(
-            thread_id=thread.id,
-            sequence=sequence,
-            author=MessageAuthor.USER,
-            content=content,
-            delivery=delivery,  # "pending" while a run is still open
-        ),
-    )
-    thread.last_message_at = utcnow()
-    await session.flush()
-    if delivery == MessageDelivery.STARTED_RUN:
-        await projects_facade(session).record_initial_message(thread.project_id, row.id)
-    return row
 
 
 def workflow_state_values(state: Mapping[str, Any]) -> dict[str, Any]:
@@ -243,14 +177,6 @@ def run_step_output(row: RunStepRow) -> schemas.RunStep:
         started_at=row.started_at,
         finished_at=row.finished_at,
     )
-
-
-async def get_run_row(session: AsyncSession, run_id: UUID, owner_id: UUID) -> RunRow:
-    """The run row of this owner; a run of another user answers like a missing one."""
-    row = await session.get(RunRow, run_id)
-    if row is None or not await projects_facade(session).is_open_to(row.project_id, owner_id):
-        raise not_found(messages.RUN_NOT_FOUND)
-    return row
 
 
 async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.Directive:

@@ -7,28 +7,32 @@ the user per agent role in the place of the user level.
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
+
+from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
-from khoailanggraph.features.runs import messages, service
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
+from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.runs.domain.run import NewRun
     from khoailanggraph.settings import RunSettings
-    from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.model_id import ModelId
 
 
 def server_models() -> dict[AgentRole, ModelId]:
@@ -66,36 +70,67 @@ def request_problems(
         raise fields_invalid(problems)
 
 
-CHOICES_KEY = "choices"
-
-
-@dataclass(frozen=True)
-class RunChoices:
+class RunChoices(BaseModel):
     """What the sender of a message chose for a run that the message may start."""
+
+    model_config = ConfigDict(frozen=True)
 
     run_config: RunDefaultsSchema | None = None
     models: dict[AgentRole, ModelId] | None = None
 
+    def is_empty(self) -> bool:
+        """Whether the sender chose nothing."""
+        return self.run_config is None and not self.models
 
-def choices_input(choices: RunChoices) -> dict[str, Any]:
-    """What the sender chose for one run, kept in the input of the run: the resolved configuration
-    cannot tell a choice from a saved setting, and a retry has to repeat the choices only."""
-    chosen: dict[str, Any] = {}
-    if choices.run_config is not None:
-        chosen["run_config"] = choices.run_config.model_dump(mode="json", exclude_none=True)
-    if choices.models:
-        chosen["models"] = dict(choices.models)
-    return {CHOICES_KEY: chosen} if chosen else {}
+
+class RunInput(BaseModel):
+    """The input that a run keeps: the step a retry starts from, and what the sender chose. The
+    resolved configuration cannot tell a choice from a saved setting, and a retry has to repeat
+    the choices only."""
+
+    model_config = ConfigDict(frozen=True)
+
+    retry_from_step_id: UUID | None = None
+    choices: RunChoices | None = None
+
+    def stored(self) -> dict[str, object]:
+        """The input as the run keeps it, without the parts that are not set."""
+        return self.model_dump(mode="json", exclude_none=True)
+
+
+def _kept_choices(choices: RunChoices) -> RunChoices | None:
+    """The choices as an input keeps them: none when the sender chose nothing."""
+    if choices.is_empty():
+        return None
+    return RunChoices(run_config=choices.run_config, models=choices.models or None)
+
+
+def choices_input(choices: RunChoices) -> dict[str, object]:
+    """The input of a run that keeps only what the sender chose."""
+    return RunInput(choices=_kept_choices(choices)).stored()
+
+
+def run_input_of(new_run: NewRun) -> dict[str, object]:
+    """The input that a new run keeps: the step a retry starts from and the choices of the
+    sender."""
+    chosen = RunInput.model_validate(new_run.chosen_settings).choices
+    return RunInput(retry_from_step_id=new_run.retry_from_step_id, choices=chosen).stored()
+
+
+def retry_from_step_of(run_input: bytes | None) -> UUID | None:
+    """The step that a retry starts from, kept in the input of the run; None for a run that is not
+    a retry."""
+    return RunInput.model_validate(read_object(run_input)).retry_from_step_id
 
 
 def choices_of(run_input: bytes | None) -> RunChoices:
+    """The choices kept in the input of a run, as the run keeps it."""
+    return choices_from_input(read_object(run_input))
+
+
+def choices_from_input(run_input: Mapping[str, object]) -> RunChoices:
     """The choices kept in the input of a run."""
-    chosen = read_object(run_input).get(CHOICES_KEY) or {}
-    config = chosen.get("run_config")
-    return RunChoices(
-        run_config=None if config is None else RunDefaultsSchema.model_validate(config),
-        models=chosen.get("models"),
-    )
+    return RunInput.model_validate(run_input).choices or RunChoices()
 
 
 async def resolve_run_config(

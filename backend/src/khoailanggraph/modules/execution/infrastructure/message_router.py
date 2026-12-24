@@ -6,23 +6,29 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Request
-from khoailanggraph.features.runs.dependencies import (
-    Policy,
-    RunRequestLimit,
-    run_dispatcher,
-)
-from khoailanggraph.features.runs.models import (
-    RunRow,
-)
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
 from khoailanggraph.features.assistant import recorder as assistant_recorder
-from khoailanggraph.features.runs import config as run_config
-from khoailanggraph.features.runs import replying, schemas, service
+from khoailanggraph.modules.execution import RUN_DISPATCHER
+from khoailanggraph.modules.execution.infrastructure import (
+    message_schemas,
+    replying,
+    thread_messages,
+)
 from khoailanggraph.modules.projects import projects_facade
+from khoailanggraph.modules.runs.infrastructure import config as run_config
+from khoailanggraph.modules.runs.infrastructure import service
+from khoailanggraph.modules.runs.infrastructure.dependencies import (
+    Policy,
+    RunRequestLimit,
+)
+from khoailanggraph.modules.runs.infrastructure.tables import (
+    RunRow,
+)
 from khoailanggraph.modules.threads import MessageDelivery, OwnedThreadSnapshot, OwnsThread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.platform.app_state import state_of
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
@@ -35,10 +41,17 @@ from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
-    from khoailanggraph.features.runs.background import RunDispatcher
+    from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession
 
-router = APIRouter()
+    from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher
+
+router = APIRouter(tags=["runs"])
+
+
+def run_dispatcher(app: FastAPI) -> RunDispatcher:
+    """What starts the runs and the replies of the app."""
+    return state_of(app, RUN_DISPATCHER)
 
 
 @router.get("/threads/{thread_id}/messages", dependencies=[OwnsThread])
@@ -47,14 +60,16 @@ async def list_messages(
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
-) -> Page[schemas.Message]:
+) -> Page[message_schemas.Message]:
     """The chat messages of a thread in the order they were sent: what the user wrote and the
     report of each step of the agents, with the artifacts and the items it refers to."""
     statement = (
         select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(items=[service.message_output(row) for row in rows], next_cursor=next_cursor)
+    return Page(
+        items=[thread_messages.message_output(row) for row in rows], next_cursor=next_cursor
+    )
 
 
 class MessageBody(BaseModel):
@@ -72,7 +87,7 @@ async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> d
     message.delivery = MessageDelivery.PENDING
     await db.flush()
     return {
-        "message": service.message_output(message).model_dump(mode="json"),
+        "message": thread_messages.message_output(message).model_dump(mode="json"),
         "run": service.runs_output(run).model_dump(mode="json"),
     }
 
@@ -117,7 +132,7 @@ async def _send(
 
     # The message is stored and the assistant replies to it as a job of the server: the request
     # ends here, and the run that replies is the run that the response names.
-    message = await service.append_message(
+    message = await thread_messages.append_message(
         db, thread=thread, content=body.content, delivery=MessageDelivery.DELIVERED
     )
     run = await _start_reply_or_wait(db, user_id, thread, message)
@@ -137,7 +152,7 @@ async def _send(
     await db.refresh(message)
     run = await db.get(RunRow, message.run_id or run.id, populate_existing=True) or run
     return {
-        "message": service.message_output(message).model_dump(mode="json"),
+        "message": thread_messages.message_output(message).model_dump(mode="json"),
         "run": service.runs_output(run).model_dump(mode="json"),
     }
 
@@ -145,7 +160,7 @@ async def _send(
 @router.post(
     "/threads/{thread_id}/messages",
     status_code=HTTPStatus.CREATED,
-    response_model=schemas.SendMessageResponse,
+    response_model=message_schemas.SendMessageResponse,
     dependencies=[RunRequestLimit],
 )
 @raises(ErrorCode.BUDGET_EXCEEDED, ErrorCode.INVALID_STATE)

@@ -9,11 +9,16 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import structlog
-from khoailanggraph.features.runs.config import choices_input, choices_of
-from khoailanggraph.features.runs.job_kinds import REPLY_JOB
-from khoailanggraph.features.runs.jobs import GIVEN_UP, enqueue_run
-from khoailanggraph.features.runs.replying import ReplyContext, ReplyJob, give_up, reply_to_message
 
+from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB
+from khoailanggraph.modules.execution.infrastructure.jobs import GIVEN_UP, enqueue_run
+from khoailanggraph.modules.execution.infrastructure.replying import (
+    ReplyContext,
+    ReplyJob,
+    give_up,
+    reply_to_message,
+)
+from khoailanggraph.modules.runs.infrastructure.config import choices_input, choices_of
 from khoailanggraph.platform.db import make_async_engine, make_session_factory
 from khoailanggraph.platform.jobs import JobHandler, enqueue
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -21,9 +26,11 @@ from khoailanggraph.platform.json_bytes import json_bytes
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
-    from khoailanggraph.features.runs.job_dependencies import ReplyJobDependencies
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
+        ReplyJobDependencies,
+    )
     from khoailanggraph.platform.jobs import Claim
     from khoailanggraph.settings import DatabaseSettings
 

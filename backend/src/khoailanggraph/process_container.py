@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from dependency_injector import containers, providers
 
-from khoailanggraph.features import runs
+from khoailanggraph.modules import execution
 from khoailanggraph.modules.model_access import load_registry
 from khoailanggraph.platform.db import open_sync_engine
 from khoailanggraph.settings import Settings
@@ -21,7 +21,7 @@ class ProcessContainer(containers.DeclarativeContainer):
     model_registry = providers.Singleton(load_registry, settings.provided.llm)
     sync_engine = providers.Resource(open_sync_engine, settings.provided.database)
     run_job_dependencies = providers.Singleton(
-        runs.RunJobDependencies,
+        execution.RunJobDependencies,
         runs=settings.provided.runs,
         agents=settings.provided.agents,
         decisions=settings.provided.decisions,
@@ -30,7 +30,7 @@ class ProcessContainer(containers.DeclarativeContainer):
         registry=model_registry,
     )
     reply_job_dependencies = providers.Singleton(
-        runs.ReplyJobDependencies,
+        execution.ReplyJobDependencies,
         runs=settings.provided.runs,
         assistant=settings.provided.assistant,
         llm=settings.provided.llm,

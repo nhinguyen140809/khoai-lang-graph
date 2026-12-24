@@ -14,7 +14,7 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.runs.models import HumanDecisionRow, InterruptRow
+from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow
 from support.app import open_app
 from support.settings import make_settings
 

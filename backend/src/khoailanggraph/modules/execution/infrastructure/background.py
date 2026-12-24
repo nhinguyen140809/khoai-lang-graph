@@ -7,23 +7,27 @@ import asyncio
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.jobs import enqueue_run, run_job
-from khoailanggraph.features.runs.reply_jobs import enqueue_reply
-from khoailanggraph.features.runs.replying import ReplyContext, ReplyJob, reply_to_message
-
+from khoailanggraph.modules.execution.infrastructure.jobs import enqueue_run, run_job
+from khoailanggraph.modules.execution.infrastructure.reply_jobs import enqueue_reply
+from khoailanggraph.modules.execution.infrastructure.replying import (
+    ReplyContext,
+    ReplyJob,
+    reply_to_message,
+)
 from khoailanggraph.settings import RunExecution
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from uuid import UUID
 
-    from khoailanggraph.features.runs.executor import RunExecutor
-    from khoailanggraph.features.runs.job_dependencies import (
+    from sqlalchemy import Engine
+    from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
+    from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
         ReplyJobDependencies,
         RunJobDependencies,
     )
-    from sqlalchemy import Engine
-    from sqlalchemy.ext.asyncio import AsyncSession
 
 
 @dataclass(frozen=True)

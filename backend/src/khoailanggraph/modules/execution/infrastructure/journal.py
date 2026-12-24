@@ -9,12 +9,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.features.runs.change_sets import run_unit_of_work
-from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts import ChangeJournal
+from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.model_access import fit_note
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import (
