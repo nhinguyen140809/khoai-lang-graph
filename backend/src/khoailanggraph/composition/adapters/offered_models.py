@@ -1,4 +1,5 @@
-"""The models of the registry of the process, as the catalog offers them."""
+"""The models of the registry of the process, as the catalog of models offers them: the composition
+root joins the two, so that neither the catalog nor the model access imports the other."""
 
 from __future__ import annotations
 

@@ -14,8 +14,8 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
-from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs import RUN_JOB, locking

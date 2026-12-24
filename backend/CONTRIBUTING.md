@@ -42,7 +42,8 @@ Current layout and rules, enforced by import-linter in `just lint` and CI:
 ```text
 features/*    -> modules/*, agents, llm, tools, integrations, platform, domain, settings
 modules/*     -> agents, llm, tools, integrations, platform, domain, settings  (inside: see below)
-api/          -> features/* (through their package and routers), platform, domain, settings
+api/          -> features/* (through their package and routers), platform, domain, settings  (the HTTP edge)
+composition/  -> everything                    (the composition root: the container, the tables of every module, and the adapters between modules)
 agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
 tools         -> agents.ports, integrations, platform, domain, settings
 llm           -> settings
@@ -178,7 +179,7 @@ Take the first line that fits:
 
 ## Dependency injection
 
-**dependency-injector**, used only at the edges. The process containers are in place: `ProcessContainer` in `process_container.py` holds what both processes build (the model registry, the sync engine, and the dependencies of a run job and of a reply job), and `AppContainer` in `api/container.py` for the API and `WorkerContainer` in `worker.py` extend it. The run and step containers are not in place yet.
+**dependency-injector**, used only at the edges. The process containers are in place: `ProcessContainer` in `process_container.py` holds what both processes build (the model registry, the sync engine, and the dependencies of a run job and of a reply job), and `AppContainer` in `composition/container.py` for the API and `WorkerContainer` in `worker.py` extend it. The run and step containers are not in place yet.
 
 | Container | Lives for | Providers | Examples |
 |---|---|---|---|
@@ -196,7 +197,7 @@ Take the first line that fits:
 - A route whose request may be repeated with an `Idempotency-Key` takes `Idempotent`: it responds to a repeat with `replay()` and keeps its response with `remember()`, in the transaction of its work.
 - A guard declares the errors it responds with by `@raises(...)` of `platform/http/guard_errors.py`, for every method or for some; the schema of each operation lists the errors of its guards and `422` when its parameters or its body can be refused (`api/openapi.py`). A route adds `@raises(...)` for every error that its body or the services it calls raise, such as `409 invalid_state` when no review allows edits. The suite checks each error it sees against the schema (`tests/support/documented_errors.py`): an error that a test gets and the schema of its operation does not list fails that test.
 - Each feature router groups its operations under one tag of the schema.
-- FastAPI routes take services through `Depends` with a function that reads a value of the state of the app by its `AppKey`, for example `ServedModels` of the `model_catalog` module reads `MODEL_REGISTRY`. The module that uses a value declares its key with the type of the value; `keep_container` in `api/container.py` provides each key from a provider of the container, so a value comes back with its type and no name is looked up as a string. A module declares one key for all the ports that the root fills for it, a frozen dataclass such as `ProjectPorts` under `PROJECT_PORTS`, not one key per port: the root builds it with its constructor, so a port left out fails the type check instead of a request.
+- FastAPI routes take services through `Depends` with a function that reads a value of the state of the app by its `AppKey`, for example `ServedModels` of the `model_catalog` module reads `MODEL_REGISTRY`. The module that uses a value declares its key with the type of the value; `keep_container` in `composition/container.py` provides each key from a provider of the container, so a value comes back with its type and no name is looked up as a string. A module declares one key for all the ports that the root fills for it, a frozen dataclass such as `ProjectPorts` under `PROJECT_PORTS`, not one key per port: the root builds it with its constructor, so a port left out fails the type check instead of a request.
 - Unit tests build classes directly with fakes; integration tests use `container.override(...)` with in-memory implementations.
 - Registries are `Singleton` providers of the `AppContainer`, never module-level singletons.
 - Interfaces exist where there are at least two implementations, counting an in-memory or fake one used by tests or eval.

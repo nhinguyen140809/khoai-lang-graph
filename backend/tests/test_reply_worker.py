@@ -14,8 +14,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.runs import RUN_JOB
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow

@@ -12,7 +12,7 @@ import pytest
 from sqlalchemy import select
 
 from khoailanggraph.agents.requirements_engineering import nodes
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus

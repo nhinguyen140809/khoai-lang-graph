@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.entries import ArtifactKind
 from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.project_refs import ARTIFACT_FIELDS, project_refs

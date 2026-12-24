@@ -89,7 +89,7 @@ Bốn luật đi kèm:
 
 ### 3.4 Container của process và phần còn lại
 
-`ProcessContainer` (`process_container.py`), `AppContainer` (`api/container.py`) và `WorkerContainer` (`worker.py`) đã có; hai container sau kế thừa `ProcessContainer`. `RunContainer` và `StepContainer` chưa có. Bảng dưới ghi cách làm hiện tại và việc còn lại:
+`ProcessContainer` (`process_container.py`), `AppContainer` (`composition/container.py`) và `WorkerContainer` (`worker.py`) đã có; hai container sau kế thừa `ProcessContainer`. `RunContainer` và `StepContainer` chưa có. Bảng dưới ghi cách làm hiện tại và việc còn lại:
 
 | Việc | Cách làm hiện tại | Khi có `RunContainer` |
 |---|---|---|

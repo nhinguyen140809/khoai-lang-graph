@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING
 import structlog
 from dependency_injector import providers
 
-import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
+import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.features.runs import REPLY_JOB, RUN_JOB, job_handlers
 from khoailanggraph.llm import turn_off_langsmith
 from khoailanggraph.platform.db import loggable_database_url

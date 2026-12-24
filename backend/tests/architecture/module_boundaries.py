@@ -38,6 +38,9 @@ def internal_imports() -> set[str]:
     """`importer -> imported` for each import into the files of another module."""
     found = set()
     for source in source_files():
+        # The composition root may import the inside of every module.
+        if source.module.startswith(f"{PACKAGE}.composition."):
+            continue
         mine = _owning_module(source.module)
         for imported in _imported_modules(source.tree):
             target = _owning_module(imported)

@@ -15,8 +15,7 @@ import structlog
 from fastapi.exceptions import RequestValidationError
 from sqlalchemy import text
 
-import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
-from khoailanggraph.api.container import AppContainer, container_of, keep_container
+import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.api.errors import (
     app_error_handler,
     request_validation_handler,
@@ -25,6 +24,7 @@ from khoailanggraph.api.errors import (
 from khoailanggraph.api.openapi import ErrorDocumentingApp
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import unmatched_router, v1_router
+from khoailanggraph.composition.container import AppContainer, container_of, keep_container
 from khoailanggraph.features.runs import recover_runs
 from khoailanggraph.features.runs.jobs import run_job
 from khoailanggraph.llm import turn_off_langsmith

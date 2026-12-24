@@ -31,7 +31,7 @@ from typing import TYPE_CHECKING, Any
 
 from structlog.testing import capture_logs
 
-import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
+import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.features.assistant.service import Asked, decide
 from khoailanggraph.features.runs.models import RunRow

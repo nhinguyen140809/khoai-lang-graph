@@ -12,7 +12,7 @@ from sqlalchemy import engine_from_config, pool
 # Make `khoailanggraph` importable when alembic runs from the backend dir.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from khoailanggraph.api import models_registry  # noqa: F401 - registers tables
+from khoailanggraph.composition import table_registry  # noqa: F401 - registers tables
 from khoailanggraph.platform.db import Base
 from khoailanggraph.settings import get_settings
 

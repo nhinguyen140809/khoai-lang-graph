@@ -1,10 +1,8 @@
-"""The model registry: importing this module registers every ORM table.
+"""The tables of every module: importing this module registers them on `Base.metadata`.
 
-The api layer is the composition root of the HTTP wiring, so this is where
-the feature models come together — imports below it (platform, domain) stay
-ignorant of features, exactly as the import rules demand. Tests and
-migrations import this module to have the tables on Base.metadata.
-"""
+The composition root may import the inside of every module, so the tables come together here and
+no module needs to know the tables of another. The entry points, the migrations and the tests
+import it."""
 
 from khoailanggraph.features.assistant.models import *  # noqa: F403
 from khoailanggraph.features.exports.models import *  # noqa: F403

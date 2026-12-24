@@ -12,7 +12,11 @@ from typing import TYPE_CHECKING
 from dependency_injector import providers
 
 from khoailanggraph.agents.requirements_engineering import latest_link_types
-from khoailanggraph.api.workflow_rules import LatestAgentRoles, LatestRunDefaultsRules
+from khoailanggraph.composition.adapters.offered_models import RegistryOfferedModels
+from khoailanggraph.composition.adapters.workflow_rules import (
+    LatestAgentRoles,
+    LatestRunDefaultsRules,
+)
 from khoailanggraph.features import runs
 from khoailanggraph.modules import artifacts, trace_links
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
@@ -29,7 +33,6 @@ from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
     MODEL_REGISTRY,
     ModelCatalogPorts,
 )
-from khoailanggraph.modules.model_catalog.infrastructure.offered_models import RegistryOfferedModels
 from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
