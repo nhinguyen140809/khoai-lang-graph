@@ -58,7 +58,7 @@ class Threads:
 
     async def create(self, project_id: UUID, user_id: UUID) -> Thread:
         """Create an empty thread of a project that the user may open; its first message later
-        fills it. A project that the user may not open answers `404`."""
+        fills it. A project that the user may not open raises `not_found`."""
         await self._open_project(project_id, user_id)
         now = self._clock()
         thread = Thread(

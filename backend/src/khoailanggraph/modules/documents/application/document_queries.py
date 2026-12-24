@@ -29,7 +29,7 @@ class DocumentQueries:
         self, document_id: UUID, version: int | None = None
     ) -> DocumentWithVersions:
         """A live document with all its versions, and the version asked for: the latest one when
-        none is asked for. A missing document or version answers `404`."""
+        none is asked for. A missing document or version raises `not_found`."""
         document = await self._repository.by_id(document_id)
         if document is None or not document.is_live():
             raise not_found(messages.DOCUMENT_NOT_FOUND)

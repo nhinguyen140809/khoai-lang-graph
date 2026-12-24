@@ -14,6 +14,6 @@ class SignInMethod[Credentials](Protocol):
     """Finds the user that some credentials prove, or refuses them."""
 
     async def identify_user(self, credentials: Credentials) -> User:
-        """The user whom the credentials prove; `401` when they prove no one. It never tells
-        which part of the credentials was wrong."""
+        """The user whom the credentials prove; `unauthenticated` when they prove no one. It never
+        tells which part of the credentials was wrong."""
         ...

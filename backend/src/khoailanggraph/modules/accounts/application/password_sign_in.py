@@ -33,7 +33,7 @@ class PasswordSignInMethod(SignInMethod[PasswordCredentials]):
         self._verifier = verifier
 
     async def identify_user(self, credentials: PasswordCredentials) -> User:
-        """The user of the email address when the password matches; `401` otherwise."""
+        """The user of the email address when the password matches; `unauthenticated` otherwise."""
         user = await self._users.by_email(normalized_email(credentials.email))
         if user is None:
             raise AppError(ErrorCode.UNAUTHENTICATED, messages.SIGN_IN_FAILED)

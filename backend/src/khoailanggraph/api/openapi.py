@@ -13,6 +13,7 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, FastAPI
 from fastapi.routing import APIRoute
 
+from khoailanggraph.api.error_statuses import HTTP_STATUSES
 from khoailanggraph.api.errors import Problem
 from khoailanggraph.platform.http.guard_errors import errors_of
 from khoailanggraph.shared.types.errors import ERRORS, ErrorCode
@@ -128,7 +129,7 @@ def _problem_responses(codes: Iterable[ErrorCode]) -> dict[str, object]:
     """The responses of these errors, one for each status, named by the titles of its codes."""
     titles: dict[int, list[str]] = {}
     for code in codes:
-        status = ERRORS[code].http_status
+        status = HTTP_STATUSES.get(code)
         if status is not None:
             titles.setdefault(status, []).append(ERRORS[code].title)
     return {

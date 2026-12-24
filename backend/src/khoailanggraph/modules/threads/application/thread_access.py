@@ -24,7 +24,7 @@ class ThreadAccess:
 
     async def open_thread(self, thread_id: UUID, user_id: UUID) -> Thread:
         """The thread, when it is not deleted and the user may open its project. Any other thread
-        answers `404` like a missing one, so an id cannot tell that a thread of another user
+        raises `not_found` like a missing one, so an id cannot tell that a thread of another user
         exists."""
         thread = await self._threads.by_id(thread_id)
         if (

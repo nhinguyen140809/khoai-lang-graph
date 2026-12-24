@@ -12,7 +12,8 @@ if TYPE_CHECKING:
 
 # Whether the user, the second argument, may open the project, the first one.
 type IsProjectOpen = Callable[[UUID, UUID], Awaitable[bool]]
-# Check that the user, the second argument, may open the project, the first one; `404` otherwise.
+# Check that the user, the second argument, may open the project, the first one; `not_found`
+# otherwise.
 type OpenProject = Callable[[UUID, UUID], Awaitable[object]]
 # The ids of the projects that the user may open.
 type ProjectIdsOpenTo = Callable[[UUID], Awaitable[Sequence[UUID]]]

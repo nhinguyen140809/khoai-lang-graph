@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
@@ -33,7 +34,9 @@ def _file_url(request: Request) -> Callable[[UUID], str]:
     return lambda export_id: path_to(request, download_export, export_id=export_id)
 
 
-@router.post("/projects/{project_id}/exports", status_code=201, response_model=schemas.Export)
+@router.post(
+    "/projects/{project_id}/exports", status_code=HTTPStatus.CREATED, response_model=schemas.Export
+)
 @raises(ErrorCode.INVALID_STATE)
 async def create_export(
     project: OwnedProjectSnapshot,
@@ -60,7 +63,7 @@ async def create_export(
         body=body,
     )
     return await idempotent.remember(
-        201,
+        HTTPStatus.CREATED,
         service.export_view(row, _file_url(request)).model_dump(mode="json"),
         {"Location": path_to(request, get_export, export_id=row.id)},
     )

@@ -1,9 +1,8 @@
 """The error codes of the application, what each one means, and the error that carries one.
 
 Every code is defined here once. A place that fails names the code and what is particular to this
-failure (`detail`, field problems); the status, the title and the problem type come from the
-registry. Turning an error into an HTTP answer or into the error of a run happens in one place of
-each layer.
+failure (`detail`, field problems); the title comes from the registry. The layer that answers
+requests and the runs each turn an error into their own answer, in one place.
 """
 
 from __future__ import annotations
@@ -18,9 +17,9 @@ if TYPE_CHECKING:
 
 
 class Layer(StrEnum):
-    """Where a code can appear."""
+    """Where in a run a code can appear; a code that only a request fails with appears in none.
+    Which codes a request answers with is for the layer that answers requests to say."""
 
-    HTTP = "http"
     RUN = "run"
     STEP = "step"
 
@@ -58,44 +57,43 @@ class ErrorCode(StrEnum):
 
 @dataclass(frozen=True)
 class ErrorSpec:
-    """What a code means: where it appears, its HTTP status there, and its short summary."""
+    """What a code means: where in a run it appears and its short summary."""
 
     layers: frozenset[Layer]
-    http_status: int | None
     title: str
 
 
-_HTTP = frozenset({Layer.HTTP})
+_REQUEST_ONLY: frozenset[Layer] = frozenset()
 _RUN = frozenset({Layer.RUN, Layer.STEP})
 
 ERRORS: Mapping[ErrorCode, ErrorSpec] = MappingProxyType(
     {
-        ErrorCode.INVALID_REQUEST: ErrorSpec(_HTTP, 400, "Invalid request"),
-        ErrorCode.UNAUTHENTICATED: ErrorSpec(_HTTP, 401, "Unauthenticated"),
-        ErrorCode.FORBIDDEN: ErrorSpec(_HTTP, 403, "Forbidden"),
-        ErrorCode.NOT_FOUND: ErrorSpec(_HTTP, 404, "Not found"),
-        ErrorCode.CONFLICT: ErrorSpec(_HTTP, 409, "Conflict"),
-        ErrorCode.RUN_ALREADY_ACTIVE: ErrorSpec(_HTTP, 409, "Run already active"),
-        ErrorCode.VERSION_CONFLICT: ErrorSpec(_HTTP, 409, "Version conflict"),
-        ErrorCode.INVALID_STATE: ErrorSpec(_HTTP, 409, "Invalid state"),
-        ErrorCode.IDEMPOTENCY_CONFLICT: ErrorSpec(_HTTP, 422, "Idempotency conflict"),
-        ErrorCode.VALIDATION_FAILED: ErrorSpec(_HTTP, 422, "Validation failed"),
-        ErrorCode.UNSUPPORTED_FORMAT: ErrorSpec(_HTTP, 422, "Unsupported format"),
-        ErrorCode.TOO_LARGE: ErrorSpec(_HTTP, 422, "Too large"),
-        ErrorCode.RATE_LIMITED: ErrorSpec(_HTTP, 429, "Rate limited"),
-        ErrorCode.BUDGET_EXCEEDED: ErrorSpec(_HTTP | _RUN, 429, "Budget exceeded"),
-        ErrorCode.PROVIDER_ERROR: ErrorSpec(_HTTP | _RUN, 502, "Provider error"),
-        ErrorCode.OUTPUT_INVALID: ErrorSpec(_RUN, None, "Output invalid"),
-        ErrorCode.REFUSED: ErrorSpec(_RUN, None, "Refused"),
-        ErrorCode.CONTEXT_OVERFLOW: ErrorSpec(_RUN, None, "Context overflow"),
-        ErrorCode.INTERNAL_ERROR: ErrorSpec(_HTTP, 500, "Internal error"),
-        ErrorCode.NODE_FAILED: ErrorSpec(_RUN, None, "Node failed"),
-        ErrorCode.STEP_LIMIT_EXCEEDED: ErrorSpec(_RUN, None, "Step limit exceeded"),
-        ErrorCode.COST_LIMIT_EXCEEDED: ErrorSpec(_RUN, None, "Cost limit exceeded"),
-        ErrorCode.TIMEOUT: ErrorSpec(_RUN, None, "Timeout"),
-        ErrorCode.SERVER_RESTARTED: ErrorSpec(_RUN, None, "Server restarted"),
-        ErrorCode.ITEM_CONFLICT: ErrorSpec(_RUN, None, "Item conflict"),
-        ErrorCode.ASSISTANT_FAILED: ErrorSpec(_RUN, None, "Assistant failed"),
+        ErrorCode.INVALID_REQUEST: ErrorSpec(_REQUEST_ONLY, "Invalid request"),
+        ErrorCode.UNAUTHENTICATED: ErrorSpec(_REQUEST_ONLY, "Unauthenticated"),
+        ErrorCode.FORBIDDEN: ErrorSpec(_REQUEST_ONLY, "Forbidden"),
+        ErrorCode.NOT_FOUND: ErrorSpec(_REQUEST_ONLY, "Not found"),
+        ErrorCode.CONFLICT: ErrorSpec(_REQUEST_ONLY, "Conflict"),
+        ErrorCode.RUN_ALREADY_ACTIVE: ErrorSpec(_REQUEST_ONLY, "Run already active"),
+        ErrorCode.VERSION_CONFLICT: ErrorSpec(_REQUEST_ONLY, "Version conflict"),
+        ErrorCode.INVALID_STATE: ErrorSpec(_REQUEST_ONLY, "Invalid state"),
+        ErrorCode.IDEMPOTENCY_CONFLICT: ErrorSpec(_REQUEST_ONLY, "Idempotency conflict"),
+        ErrorCode.VALIDATION_FAILED: ErrorSpec(_REQUEST_ONLY, "Validation failed"),
+        ErrorCode.UNSUPPORTED_FORMAT: ErrorSpec(_REQUEST_ONLY, "Unsupported format"),
+        ErrorCode.TOO_LARGE: ErrorSpec(_REQUEST_ONLY, "Too large"),
+        ErrorCode.RATE_LIMITED: ErrorSpec(_REQUEST_ONLY, "Rate limited"),
+        ErrorCode.BUDGET_EXCEEDED: ErrorSpec(_RUN, "Budget exceeded"),
+        ErrorCode.PROVIDER_ERROR: ErrorSpec(_RUN, "Provider error"),
+        ErrorCode.OUTPUT_INVALID: ErrorSpec(_RUN, "Output invalid"),
+        ErrorCode.REFUSED: ErrorSpec(_RUN, "Refused"),
+        ErrorCode.CONTEXT_OVERFLOW: ErrorSpec(_RUN, "Context overflow"),
+        ErrorCode.INTERNAL_ERROR: ErrorSpec(_REQUEST_ONLY, "Internal error"),
+        ErrorCode.NODE_FAILED: ErrorSpec(_RUN, "Node failed"),
+        ErrorCode.STEP_LIMIT_EXCEEDED: ErrorSpec(_RUN, "Step limit exceeded"),
+        ErrorCode.COST_LIMIT_EXCEEDED: ErrorSpec(_RUN, "Cost limit exceeded"),
+        ErrorCode.TIMEOUT: ErrorSpec(_RUN, "Timeout"),
+        ErrorCode.SERVER_RESTARTED: ErrorSpec(_RUN, "Server restarted"),
+        ErrorCode.ITEM_CONFLICT: ErrorSpec(_RUN, "Item conflict"),
+        ErrorCode.ASSISTANT_FAILED: ErrorSpec(_RUN, "Assistant failed"),
     }
 )
 

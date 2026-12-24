@@ -99,8 +99,8 @@ class Documents:
     async def _document_of_upload(
         self, project_id: UUID, upload: Upload, document_format: DocumentFormat, now: datetime
     ) -> UploadedDocument:
-        """The new document of the upload, or the document that it is a new version of; `404`
-        when that one is not a live document of the project, and `422 unsupported_format` when
+        """The new document of the upload, or the document that it is a new version of; `not_found`
+        when that one is not a live document of the project, and `unsupported_format` when
         the upload is not of its format."""
         if upload.document_id is None:
             document = UploadedDocument(

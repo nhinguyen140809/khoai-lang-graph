@@ -57,8 +57,8 @@ class ThreadSummaries:
     async def of_project(
         self, project_id: UUID, user_id: UUID, *, cursor: int, limit: int
     ) -> ThreadSummaryPage:
-        """The threads of a project that the user may open, the latest message first; `404` for
-        any other project."""
+        """The threads of a project that the user may open, the latest message first; `not_found`
+        for any other project."""
         await self._open_project(project_id, user_id)
         page = await self._threads.page_of_projects([project_id], cursor=cursor, limit=limit)
         return await self._summaries_of(page)

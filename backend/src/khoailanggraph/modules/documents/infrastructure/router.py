@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
@@ -28,7 +29,7 @@ router = APIRouter(tags=["documents"])
 
 @router.post(
     "/projects/{project_id}/documents",
-    status_code=201,
+    status_code=HTTPStatus.CREATED,
     response_model=schemas.DocumentDetailResponse,
     dependencies=[OwnsProject],
 )
@@ -61,7 +62,7 @@ async def upload_document(
         await queries.with_versions(version.document_id, version.version)
     )
     return JSONResponse(
-        status_code=201,
+        status_code=HTTPStatus.CREATED,
         content=detail.model_dump(mode="json"),
         headers={"Location": path_to(request, get_document, document_id=detail.id)},
     )
@@ -92,8 +93,8 @@ async def get_document(
     return schemas.detail_response(await queries.with_versions(document_id, version))
 
 
-@router.delete("/documents/{document_id}", status_code=204)
+@router.delete("/documents/{document_id}", status_code=HTTPStatus.NO_CONTENT)
 async def delete_document(document: OwnedDocument, documents: ProjectDocuments) -> Response:
     """Soft delete: the lists leave it, the versions stay readable."""
     await documents.delete(document)
-    return Response(status_code=204)
+    return Response(status_code=HTTPStatus.NO_CONTENT)

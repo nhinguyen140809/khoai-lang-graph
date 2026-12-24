@@ -22,8 +22,9 @@ class ProjectAccess:
         self._projects = projects
 
     async def open_project(self, project_id: UUID, user_id: UUID) -> Project:
-        """The project, when the user owns it and it is not deleted. Any other project answers
-        `404` like a missing one, so an id cannot tell that a project of another user exists."""
+        """The project, when the user owns it and it is not deleted. Any other project raises
+        `not_found` like a missing one, so an id cannot tell that a project of another user
+        exists."""
         project = await self._projects.by_id(project_id)
         if project is None or not project.is_open_to(user_id):
             raise not_found(messages.PROJECT_NOT_FOUND)

@@ -45,7 +45,7 @@ class TextReading:
         self._queue = queue
 
     def format_of(self, filename: str) -> DocumentFormat:
-        """The format of the file when the documents can read it; `422 unsupported_format`
+        """The format of the file when the documents can read it; `unsupported_format`
         otherwise."""
         document_format = DocumentFormat.of_filename(filename)
         if document_format is None or document_format not in self._extractors:
@@ -57,7 +57,7 @@ class TextReading:
         return document_format
 
     def ensure_recognized(self, document_format: DocumentFormat, payload: bytes) -> None:
-        """Refuse with `422 unsupported_format` bytes that are not a file of the format."""
+        """Refuse with `unsupported_format` bytes that are not a file of the format."""
         if not self._extractors[document_format].recognizes(payload):
             message = messages.FORMAT_NOT_RECOGNIZED.format(format=document_format)
             raise AppError(ErrorCode.UNSUPPORTED_FORMAT, message)
@@ -73,7 +73,7 @@ class TextReading:
 
     async def _text_now(self, document_format: DocumentFormat, payload: bytes) -> str:
         """The text of the file, read in a thread so that the event loop goes on serving;
-        `422 unsupported_format` when it cannot be read."""
+        `unsupported_format` when it cannot be read."""
         extractor = self._extractors[document_format]
         try:
             text = await to_thread.run_sync(extractor.plain_text, payload, self._max_chars)

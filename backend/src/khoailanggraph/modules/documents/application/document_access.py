@@ -23,8 +23,8 @@ class DocumentAccess:
         self._is_project_open = is_project_open
 
     async def open_document(self, document_id: UUID, user_id: UUID) -> UploadedDocument:
-        """The live document, when the user may open its project; `404` otherwise, with the same
-        message for a document of a project that the user may not open as for an unknown id."""
+        """The live document, when the user may open its project; `not_found` otherwise, with the
+        same message for a document of a project that the user may not open as for an unknown id."""
         document = await self._repository.by_id(document_id)
         if document is None or not document.is_live():
             raise not_found(messages.DOCUMENT_NOT_FOUND)

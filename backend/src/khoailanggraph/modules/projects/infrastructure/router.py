@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime  # noqa: TC003 - FastAPI reads the annotation at run time
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Query, Request, Response
@@ -80,7 +81,9 @@ async def list_projects(
     return Page(items=views, next_cursor=next_cursor)
 
 
-@router.post("/projects", status_code=201, response_model=schemas.ProjectSummaryResponse)
+@router.post(
+    "/projects", status_code=HTTPStatus.CREATED, response_model=schemas.ProjectSummaryResponse
+)
 async def create_project(
     body: schemas.CreateProjectBody,
     request: Request,
@@ -130,9 +133,9 @@ async def update_project(
     return schemas.summary_response(await summaries.summary(changed))
 
 
-@router.delete("/projects/{project_id}", status_code=204)
+@router.delete("/projects/{project_id}", status_code=HTTPStatus.NO_CONTENT)
 @raises(ErrorCode.INVALID_STATE)
 async def delete_project(project: OwnedProject, projects: UserProjects) -> Response:
     """Soft delete a project; one with an unfinished run answers 409."""
     await projects.delete(project)
-    return Response(status_code=204)
+    return Response(status_code=HTTPStatus.NO_CONTENT)
