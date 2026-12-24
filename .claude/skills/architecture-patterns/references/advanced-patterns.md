@@ -56,7 +56,7 @@ from typing import Protocol
 
 from ordering.domain.value_objects.product_snapshot import ProductSnapshot
 
-class CatalogClientPort(Protocol):
+class CatalogClient(Protocol):
     """
     Ordering's view of product data. Uses Ordering's own value object,
     not Catalog's Product entity.
@@ -80,11 +80,11 @@ class ProductSnapshot:
 
 # ordering/adapters/acl/catalog_http_client.py
 import httpx
-from ordering.domain.interfaces.catalog_client import CatalogClientPort
+from ordering.domain.interfaces.catalog_client import CatalogClient
 from ordering.domain.value_objects.product_snapshot import ProductSnapshot
 from ordering.domain.value_objects.money import Money
 
-class CatalogHttpClient(CatalogClientPort):
+class CatalogHttpClient(CatalogClient):
     """
     ACL adapter: calls Catalog's HTTP API and translates
     Catalog's response schema into Ordering's ProductSnapshot.
@@ -113,7 +113,7 @@ class CatalogHttpClient(CatalogClientPort):
 
 
 # Test ACL with a stub — no HTTP required
-class StubCatalogClient(CatalogClientPort):
+class StubCatalogClient(CatalogClient):
     def __init__(self, products: dict[str, ProductSnapshot]):
         self._products = products
 

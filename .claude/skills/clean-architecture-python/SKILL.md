@@ -10,7 +10,7 @@ description: Provides implementation patterns for Clean Architecture, Hexagonal 
 The examples below already follow these rules; when another source shows otherwise, these win.
 
 Layers and wiring
-- **Ports are `typing.Protocol` classes or `Callable` aliases**, not `ABC` classes, split by use (a read and a write repository) instead of one repository with every method. An adapter fits a port by its shape and never imports it.
+- **Ports are `typing.Protocol` classes or `Callable` aliases**, not `ABC` classes, split by use: a read and a write repository (`UserReadRepository`, `UserWriteRepository`), and one that extends both (`UserRepository`) for the use cases that read and write, so that each caller depends only on what it uses and a fake implements all of what it names. An implementation, a fake in a test included, names the port it implements as its base (`class SqlUserRepository(UserRepository)`), as `implements` does in Java: the type checker checks the class where it is written, and its import shows the direction it depends in. Only the lower side declares a port, so that import keeps the one direction; two modules that each declared a port for the other would import each other. A class of the shared code that already has the methods of a port cannot name it, since shared code imports no module: the infrastructure of the module subclasses it and names the port too (`class OpaqueSessionTokens(OpaqueTokens, SessionTokens)`). Another module reaches an adapter through a function of the package that returns the port (`item_directory(db) -> ItemDirectory`), never through the class of its infrastructure. Only what has no class of the project stays structural: a `Callable` port or a callback `Protocol` (one `__call__`, for keyword arguments that `Callable` cannot express), filled by a function or a bound method, and a `Protocol` that describes a class of a library.
 - **A repository never commits.** The unit of work is the request (or the job): one session, committed once by the code that opened it, so that every repository one use case calls commits together.
 - **A DI library stays in the composition roots.** A project may wire its objects with a container library (such as `dependency_injector`) or with plain constructors; either way only the composition roots import it, and an import-linter contract says so. Domain, application and module code take their dependencies as constructor parameters and never use `@inject` or a provider; FastAPI dependencies read what the root built. When a module needs several ports from the root, they travel as one frozen dataclass under one key, so that a port left out fails the type check.
 - **Time and ids come in through the constructor** (`Clock`, `IdSource`): never `datetime.utcnow()` (deprecated and naive), `datetime.now()` or `uuid4()` inside the domain or a use case.
@@ -119,7 +119,7 @@ Create application-specific business rules:
 
 Create concrete implementations of domain interfaces:
 
-1. Implement Repository classes whose methods match the Protocol
+1. Implement Repository classes that name their Protocol as base
 2. Use SQLAlchemy async sessions; never commit inside a repository
 3. Map between domain entities and database rows
 4. Create FastAPI routers that parse the request, call the use case and map the response
@@ -229,9 +229,13 @@ class UserReadRepository(Protocol):
     async def by_email(self, email: Email) -> User | None: ...
 
 
-class UserWriteRepository(UserReadRepository, Protocol):
+class UserWriteRepository(Protocol):
     async def add(self, user: User) -> None: ...
     async def save(self, user: User) -> None: ...
+
+
+class UserRepository(UserReadRepository, UserWriteRepository, Protocol):
+    """For the use cases that read and write the users."""
 ```
 
 ### Example 3: Use Case Layer
@@ -245,7 +249,7 @@ from app.shared.errors import conflict, fields_invalid
 from app.shared.ids import IdSource
 from app.users.domain import messages
 from app.users.domain.email import Email
-from app.users.domain.repositories import UserWriteRepository
+from app.users.domain.repositories import UserRepository
 from app.users.domain.user import User, UserStatus
 
 
@@ -256,7 +260,7 @@ class NewUser:
 
 
 class CreateUser:
-    def __init__(self, users: UserWriteRepository, *, clock: Clock, new_id: IdSource) -> None:
+    def __init__(self, users: UserRepository, *, clock: Clock, new_id: IdSource) -> None:
         self._users = users
         self._clock = clock
         self._new_id = new_id
@@ -291,12 +295,13 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.users.domain.email import Email
+from app.users.domain.repositories import UserRepository
 from app.users.domain.user import User
 from app.users.infrastructure.models import UserRow
 
 
-class SqlUserRepository:
-    """Fits `UserWriteRepository`; it flushes but never commits: the request owns the commit."""
+class SqlUserRepository(UserRepository):
+    """It flushes but never commits: the request owns the commit."""
 
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
@@ -452,13 +457,14 @@ import pytest
 from app.shared.errors import AppError, ErrorCode
 from app.users.application.create_user import CreateUser, NewUser
 from app.users.domain.email import Email
+from app.users.domain.repositories import UserRepository
 from app.users.domain.user import User
 
 NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 @dataclass
-class InMemoryUserRepository:
+class InMemoryUserRepository(UserRepository):
     users: dict[UUID, User] = field(default_factory=dict)
 
     async def by_id(self, user_id: UUID) -> User | None:
@@ -541,4 +547,4 @@ async def test_a_taken_email_is_refused() -> None:
 
 ## Source
 
-Vendored from github.com/giuseppe-trisciuoglio/developer-kit (plugins/developer-kit-python/skills/clean-architecture), commit fe73fb3, 2026-12-23. MIT license. Changes of this repo: renamed from `clean-architecture` to `clean-architecture-python`; the `allowed-tools` line removed so that the skill grants no tool without a prompt; the section "Local rules" added at the top; the project structure, the instructions, the eight examples and two best practices rewritten to follow those rules (Protocol ports, no commit in a repository, DI library only in the composition roots, injected clock and ids, errors instead of success flags, guarded entity methods); the two upstream references removed, since their examples contradict the rules; `references/spring-boot-mapping.md` added.
+Vendored from github.com/giuseppe-trisciuoglio/developer-kit (plugins/developer-kit-python/skills/clean-architecture), commit fe73fb3, 2026-12-23. MIT license. Changes of this repo: renamed from `clean-architecture` to `clean-architecture-python`; the `allowed-tools` line removed so that the skill grants no tool without a prompt; the section "Local rules" added at the top; the project structure, the instructions, the eight examples and two best practices rewritten to follow those rules (Protocol ports that adapters name as their base, no commit in a repository, DI library only in the composition roots, injected clock and ids, errors instead of success flags, guarded entity methods); the two upstream references removed, since their examples contradict the rules; `references/spring-boot-mapping.md` added.

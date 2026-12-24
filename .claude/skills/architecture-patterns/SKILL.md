@@ -7,7 +7,7 @@ description: Implement proven backend architecture patterns including Clean Arch
 
 ## Local rules (they override the rest of this skill)
 
-- Ports in Python are `typing.Protocol` classes or `Callable` aliases, not `ABC` base classes: an adapter fits a port by its shape, so it never imports the port, and a fake in a test needs no base class.
+- Ports in Python are `typing.Protocol` classes or `Callable` aliases, not `ABC` base classes. An adapter, and a fake in a test, names the port it implements as its base (`class InMemoryUserRepository(UserRepository)`), as `implements` does in Java, so the type checker checks it where it is written and its import shows the direction it depends in.
 - A use case raises the error type of the project (an error with a code that the HTTP layer maps to a status) instead of returning a `success` flag; the caller cannot forget to check it.
 - For a modular monolith (several bounded contexts in one deploy), read `evolutionary-modular-architecture` as well; for the mapping from Spring Boot terms, read `clean-architecture-python/references/spring-boot-mapping.md`; for the full rules of a Python backend, read `clean-architecture-python`.
 
@@ -86,6 +86,7 @@ from uuid import UUID, uuid4
 import pytest
 
 from app.users.application.create_user import CreateUser, NewUser
+from app.users.domain.repositories import UserRepository
 from app.users.domain.user import User
 from app.shared.errors import AppError, ErrorCode
 
@@ -93,8 +94,8 @@ NOW = datetime(2026, 1, 1, tzinfo=UTC)
 
 
 @dataclass
-class InMemoryUserRepository:
-    """Fits the `UserRepository` Protocol by its shape; it imports no port and no base class."""
+class InMemoryUserRepository(UserRepository):
+    """The users in a dict, for the tests of the use cases."""
 
     users: dict[UUID, User] = field(default_factory=dict)
 
@@ -166,4 +167,4 @@ For detailed DDD bounded context mapping, full multi-service project trees, Anti
 
 ## Source
 
-Vendored from github.com/wshobson/agents (plugins/backend-development/skills/architecture-patterns), commit a6ee654, 2026-12-23. MIT license. Changes of this repo: the section "Local rules" added at the top; the testing example rewritten with a Protocol-shaped fake and a raised error; `references/details.md` removed (it repeats `clean-architecture-python` with ABC ports and success flags); in `references/advanced-patterns.md` the multi-service tree and the DI-library wiring removed, the ACL port made a Protocol, and the event time and the use case result fixed.
+Vendored from github.com/wshobson/agents (plugins/backend-development/skills/architecture-patterns), commit a6ee654, 2026-12-23. MIT license. Changes of this repo: the section "Local rules" added at the top; the testing example rewritten with a fake that names its Protocol as base and a raised error; `references/details.md` removed (it repeats `clean-architecture-python` with ABC ports and success flags); in `references/advanced-patterns.md` the multi-service tree and the DI-library wiring removed, the ACL port made a Protocol, and the event time and the use case result fixed. In `references/advanced-patterns.md`, the port `CatalogClientPort` became `CatalogClient`, since a port takes no `Port` suffix.

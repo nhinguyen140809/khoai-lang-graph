@@ -9,6 +9,8 @@ For a reader who thinks in Spring Boot: the same roles, and what plays them in a
 | Value object (`record`) | `@dataclass(frozen=True, slots=True)` | Validated in `__post_init__` or a factory. |
 | `enum` | `StrEnum` | Stored as text by a `TypeDecorator`; one enum per closed set. |
 | Repository interface (port) | `typing.Protocol` in `domain/repositories.py` | Split read and write by use. |
+| `class X implements Port` | `class X(Port)`, the Protocol as base | The type checker checks the class; the import shows the dependency. |
+| Adapter over a shared or library class | `class X(SharedClass, Port)` in the module's `infrastructure/` | Shared code imports no module, so the module's subclass names the port. |
 | `@Repository` adapter | `Sql*Repository` in `infrastructure/` | Maps rows to entities; never commits. |
 | `@Service` / use case | Class in `application/` with constructor injection | Orders the calls; the entity decides. |
 | `@Transactional` | The session of the request, committed once at its end | A job opens and commits its own session. |

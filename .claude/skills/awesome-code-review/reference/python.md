@@ -183,6 +183,8 @@ def render(obj: object) -> None:
         obj.draw()
 ```
 
+In a project whose ports are Protocols (see the skill `clean-architecture-python`), a class of the project that implements one names it as its base (`class SqlUserRepository(UserRepository)`), so that the type checker checks it where it is written. Structural typing stays for functions and for classes of a library.
+
 ---
 
 ## 异步编程

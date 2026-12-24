@@ -233,4 +233,4 @@ Language-agnostic patterns applicable to all code reviews:
 
 ## Source
 
-Vendored from github.com/awesome-skills/code-review-skill (skill: code-review-skill), commit 4850184, 2026-11-06. MIT license.
+Vendored from github.com/awesome-skills/code-review-skill (skill: code-review-skill), commit 4850184, 2026-11-06. MIT license. The note on Protocols as bases in `reference/python.md` is an addition of this repo.

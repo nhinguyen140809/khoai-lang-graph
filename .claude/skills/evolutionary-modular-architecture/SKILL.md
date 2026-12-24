@@ -13,7 +13,7 @@ metadata:
 
 - The principles, the DDD reference, the communication reference and the resilience reference apply to any stack; the NestJS remarks do not apply to a Python backend. Boundaries are checked by import-linter contracts.
 - A Python project that already keeps the layer folders `domain/`, `application/`, `infrastructure/` inside each module keeps them; flat-by-aggregate is an option for a new project, not a reason to move files. The dependency rule is the same either way, and import-linter contracts check it.
-- In Python, the facade of a module is the class that its `__init__.py` exports, with frozen DTOs; a port that another module fills is a `Protocol` or a `Callable` alias that the composition root binds.
+- In Python, the facade of a module is the class that its `__init__.py` exports, with frozen DTOs; a port that another module fills is a `Protocol`, which the adapter names as its base, or a `Callable` alias that the composition root binds. Only the lower module declares a port, so the imports of the adapters keep one direction between two modules.
 - The outbox in a Python monolith is a job table written in the same session as the change and run by a worker after the commit; handlers are idempotent.
 
 Design and build platforms as an **evolutionary modular monolith**: strong logical boundaries from day one (DDD bounded contexts, flat-by-aggregate modules, an Anti-Corruption Layer around every external system, event-driven communication, resilience by default) while keeping physical boundaries (separate deploys, separate databases) as a later, optional step. Start simple, evolve granularity only when the product and the team justify it — never reverse-engineer microservices from hype.
