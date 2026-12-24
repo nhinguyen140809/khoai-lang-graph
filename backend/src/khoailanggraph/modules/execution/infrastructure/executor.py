@@ -83,6 +83,7 @@ from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Actor, Origin
 from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -137,7 +138,7 @@ class UsageGate(workflow.LlmGate):
         # Reads the notes of the answer that the model writes now; each call starts a new one.
         self.notes = NoteStream(walker.dependencies.agents.max_notes_per_answer)
 
-    def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
+    def before_call(self, role: AgentRole) -> None:  # noqa: ARG002, D102 - older than the rule
         walker = self.walker
         self.notes = NoteStream(walker.dependencies.agents.max_notes_per_answer)
         limit_seconds = walker.dependencies.runs.step_timeout.total_seconds()
@@ -157,13 +158,13 @@ class UsageGate(workflow.LlmGate):
             msg = messages.MONTH_BUDGET_SPENT.format(budget=budget)
             raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)
 
-    def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
+    def record_text(self, role: AgentRole, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
         self.walker.buffer_text(text)
         # A note is sent as soon as the model has written it, not when the whole answer is done.
         for note in self.notes.feed(text):
             self.walker.stream_note(note)
 
-    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
+    def record_call(self, role: AgentRole, model_id: ModelId, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
         walker = self.walker
         walker.flush_text()
         walker.step_usage = add_usage(walker.step_usage, usage)
@@ -695,7 +696,9 @@ class RunWalker:
         self.step_usage = zero_usage()
         self.step_calls = 0
         self.step_model = None
-        self.journal.begin_node(step.id, step.agent_role)
+        self.journal.begin_node(
+            step.id, None if step.agent_role is None else AgentRole(step.agent_role)
+        )
         self.journal.tell(
             "node_start",
             {

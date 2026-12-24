@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
+    from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
@@ -146,15 +147,15 @@ class LlmGate(Protocol):
     """The one place around every call to a model: it checks the limits before the call and
     records the usage after it."""
 
-    def before_call(self, role: str) -> None:
+    def before_call(self, role: AgentRole) -> None:
         """Raise `RunLimitError` when the cost limit of the run or the budget of the user does not
         allow another call."""
         ...
 
-    def record_text(self, role: str, text: str) -> None:
+    def record_text(self, role: AgentRole, text: str) -> None:
         """A piece of the text the model is generating."""
         ...
 
-    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:
+    def record_call(self, role: AgentRole, model_id: ModelId, usage: Usage) -> None:
         """Add the usage of one call to the step in progress and to the run."""
         ...

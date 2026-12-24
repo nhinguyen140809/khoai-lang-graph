@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from types import MappingProxyType
 
+from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
 from khoailanggraph.shared.agents.context import Recipe, SectionRule, Stability
 
 _FIXED = SectionRule(Stability.FIXED)
@@ -14,7 +15,7 @@ _SLOW = SectionRule(Stability.SLOW)
 _STEP = SectionRule(Stability.STEP)
 
 ASSISTANT = Recipe(
-    "assistant",
+    ASSISTANT_ROLE,
     MappingProxyType(
         {
             "output_language": _FIXED,

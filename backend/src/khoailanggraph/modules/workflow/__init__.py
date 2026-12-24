@@ -17,6 +17,7 @@ from khoailanggraph.modules.workflow.application.ports import (
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.application.step_result import StepResult
+from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
@@ -57,6 +58,7 @@ from khoailanggraph.modules.workflow.workflows import (
 
 __all__ = [
     "ASSISTANCE",
+    "ASSISTANT_ROLE",
     "MAIN_WORKFLOW",
     "OTHER_OPTION",
     "ArtifactDirectiveRecord",

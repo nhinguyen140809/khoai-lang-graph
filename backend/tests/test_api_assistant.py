@@ -241,7 +241,9 @@ async def test_a_repeated_request_gets_one_reply(
 
 async def test_the_prompt_of_the_assistant_loads() -> None:
     prompt = prompt_loader.load_prompt(
-        PROMPTS_PACKAGE, "assistant", assistance_definition.prompt_version("assistant")
+        PROMPTS_PACKAGE,
+        assistance_definition.ASSISTANT_ROLE,
+        assistance_definition.prompt_version(assistance_definition.ASSISTANT_ROLE),
     )
     assert prompt.role == "assistant"
     assert {item.name for item in prompt.inputs} >= {

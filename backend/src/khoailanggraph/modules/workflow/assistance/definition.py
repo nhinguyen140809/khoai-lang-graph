@@ -12,6 +12,8 @@ import json
 from importlib import resources
 from typing import Any
 
+from khoailanggraph.shared.types.agent_role import AgentRole
+
 _PACKAGE = "khoailanggraph.modules.workflow.assistance"
 _DEFINITION_FILE = "definition.v1.json"
 
@@ -19,8 +21,17 @@ DEFINITION: dict[str, Any] = json.loads(
     (resources.files(_PACKAGE) / _DEFINITION_FILE).read_text(encoding="utf-8")
 )
 
+# The kind of a node that an agent role runs.
+_AGENT_NODE_KIND = "agent"
+
 WORKFLOW_NAME: str = str(DEFINITION["name"])
 WORKFLOW_VERSION: int = int(DEFINITION["version"])
+# The one agent role of the workflow, which answers the message.
+(ASSISTANT_ROLE,) = (AgentRole(str(entry["key"])) for entry in DEFINITION["agent_roles"])
+# The one agent node of the workflow, whose step answers the message.
+(ASSISTANT_NODE,) = (
+    str(node["id"]) for node in DEFINITION["nodes"] if node["kind"] == _AGENT_NODE_KIND
+)
 
 
 def tools() -> dict[str, dict[str, Any]]:
@@ -28,7 +39,7 @@ def tools() -> dict[str, dict[str, Any]]:
     return {str(entry["key"]): entry for entry in DEFINITION["tools"]}
 
 
-def prompt_version(role: str) -> int:
+def prompt_version(role: AgentRole) -> int:
     """The version of the prompt that the definition names for one agent role."""
     roles = {str(entry["key"]): entry for entry in DEFINITION["agent_roles"]}
     return int(roles[role]["prompt_version"])

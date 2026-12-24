@@ -49,6 +49,7 @@ from khoailanggraph.modules.workflow.application.ports import (
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     corpus_search,
     kinds,
@@ -161,6 +162,7 @@ from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
@@ -235,7 +237,7 @@ class AskFirst:
     """How an agent asks before it writes its document: the role, the checkpoint that puts the
     questions to the user, the output of the questions, and the task of that round."""
 
-    role: str
+    role: AgentRole
     ask_node: NodeId
     schema: type[BaseModel]
     task: str
@@ -294,7 +296,7 @@ def _language(run_config: RunConfig) -> str:
 
 
 def _invoke[T: BaseModel](
-    role: str,
+    role: AgentRole,
     context: RunContext,
     schema: type[T],
     prompt_values: Mapping[str, str],
@@ -305,7 +307,7 @@ def _invoke[T: BaseModel](
 
 
 def _ask[T: BaseModel](
-    role: str,
+    role: AgentRole,
     client: ModelClient,
     schema: type[T],
     prompt_values: Mapping[str, str],
@@ -536,7 +538,7 @@ def planner_node(
     if asked.waits:
         return {**asked.update, "current_stage": "planning"}
     plan: PlannerOutput = _invoke(
-        "planner",
+        roles.PLANNER,
         context,
         PlannerOutput,
         {**known, "task": PLANNER_PLAN_TASK},
@@ -563,7 +565,7 @@ def planner_node(
 PLANNER_CLARIFY_TASK = load_text(PROMPTS_PACKAGE, "_planner_questions", 1)
 PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
 PLANNER_ASKS = AskFirst(
-    node_ids.PLANNER, node_ids.CHECKPOINT_PLAN, PlannerQuestionsOutput, PLANNER_CLARIFY_TASK
+    roles.PLANNER, node_ids.CHECKPOINT_PLAN, PlannerQuestionsOutput, PLANNER_CLARIFY_TASK
 )
 
 
@@ -615,7 +617,7 @@ def _search_for_corpus(
 ) -> list[dict[str, Any]]:
     """The pages that the corpus builder finds by searching on its own, as the brief says."""
     idea = str(state["initial_intent"])
-    client = context.client_of("corpus_builder")
+    client = context.client_of(roles.CORPUS_BUILDER)
 
     def chat_with(tool: type[BaseModel], **options: str) -> Chat:
         return lambda messages: client.turn(messages, [tool], options)
@@ -680,7 +682,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     known_urls = {str(hit.get("url", "")) for hit in hits}
 
     draft: CorpusBuilderOutput = _invoke(
-        "corpus_builder",
+        roles.CORPUS_BUILDER,
         context,
         CorpusBuilderOutput,
         {
@@ -844,7 +846,7 @@ def stakeholder_miner_node(
     for record in source_records:
         document = str(record["content"].get("text", ""))
         draft: MinerOutput = _invoke(
-            "stakeholder_miner",
+            roles.STAKEHOLDER_MINER,
             context,
             MinerOutput,
             {
@@ -963,7 +965,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
         return {**asked.update, "current_stage": "persona_generation"}
     current_keys = [item["key"] for item in current]
     draft: GeneratorOutputV2 | PersonaRevisionOutput = _invoke(
-        "persona_generator",
+        roles.PERSONA_GENERATOR,
         context,
         generator_output_for(
             sorted(known_observations),
@@ -1032,7 +1034,7 @@ PERSONAS_ASK_TASK = load_text(PROMPTS_PACKAGE, "_personas_questions", 1)
 PERSONAS_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_personas_write", 1)
 PERSONAS_REVISE_TASK = load_text(PROMPTS_PACKAGE, "_personas_revise", 1)
 PERSONAS_ASK = AskFirst(
-    node_ids.PERSONA_GENERATOR, node_ids.ASK_PERSONAS, PersonaQuestionsOutput, PERSONAS_ASK_TASK
+    roles.PERSONA_GENERATOR, node_ids.ASK_PERSONAS, PersonaQuestionsOutput, PERSONAS_ASK_TASK
 )
 
 
@@ -1160,7 +1162,7 @@ def _ask_interviewer(
     data_items = plan_data_items(plan)
     recent = _recent_messages(context, messages)
     turn: InterviewerTurnOutput = _invoke(
-        "interviewer",
+        roles.INTERVIEWER,
         context,
         interviewer_output_for(
             data_items,
@@ -1547,7 +1549,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
 
     recent = _recent_messages(context, messages)
     answer: PersonaAnswerOutput = _invoke(
-        "persona_agent",
+        roles.PERSONA_AGENT,
         context,
         PersonaAnswerOutput,
         {
@@ -1669,7 +1671,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     analysis: AnalystOutput = _invoke(
-        "analyst",
+        roles.ANALYST,
         context,
         AnalystOutput,
         {
@@ -1933,7 +1935,7 @@ def _close_resolved(
 SPEC_ASK_TASK = load_text(PROMPTS_PACKAGE, "_specification_questions", 1)
 SPEC_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_specification_write", 1)
 SPEC_ASKS = AskFirst(
-    node_ids.REQUIREMENT_ENGINEER, node_ids.ASK_SPEC, SpecificationQuestionsOutput, SPEC_ASK_TASK
+    roles.REQUIREMENT_ENGINEER, node_ids.ASK_SPEC, SpecificationQuestionsOutput, SPEC_ASK_TASK
 )
 
 
@@ -2009,7 +2011,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     if asked.waits:
         return {**asked.update, "current_stage": "specification"}
     draft: EngineerOutput = _invoke(
-        "requirement_engineer",
+        roles.REQUIREMENT_ENGINEER,
         context,
         EngineerOutput,
         {**inputs, "task": SPEC_WRITE_TASK},
@@ -2171,7 +2173,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     current_lines = prompt_views(current_items) if current_items else "(empty)"
 
     draft: BacklogOutput = _invoke(
-        "backlog_manager",
+        roles.BACKLOG_MANAGER,
         context,
         BacklogOutput,
         {
@@ -2328,7 +2330,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
 
     iteration = int(state["iteration_count"]) + 1
     draft: ValidatorOutput = _invoke(
-        "validator",
+        roles.VALIDATOR,
         context,
         ValidatorOutput,
         {
@@ -2542,7 +2544,7 @@ def ask_router(
 ) -> IntentDirectiveOutput:
     """The step that the router chooses for the messages, from what the project holds."""
     return _ask(
-        "intent_router",
+        roles.INTENT_ROUTER,
         client,
         IntentDirectiveOutput,
         {
@@ -2596,7 +2598,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         unread_uploads=_unread_uploads(step, context),
     )
     directive = ask_router(
-        context.client_of("intent_router"),
+        context.client_of(roles.INTENT_ROUTER),
         project.holdings,
         messages=messages,
         history="\n".join(context.message_history),

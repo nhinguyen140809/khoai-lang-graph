@@ -251,7 +251,7 @@ class ModelClients:
 
     def of_role(
         self,
-        agent: str,
+        agent: AgentRole,
         models: Mapping[AgentRole, ModelId] | None = None,
         meter: CallMeter | None = None,
     ) -> ModelClient:

@@ -61,7 +61,7 @@ class RunStep(BaseModel):  # noqa: D101 - older than the rule
     run_id: str
     sequence: int
     node: str
-    agent_role: str | None
+    agent_role: AgentRole | None
     stage: str
     status: StepStatus
     iteration: int

@@ -47,7 +47,7 @@ def _prompt_of(role: str) -> LoadedPrompt:
 
 
 def _assistant_prompt() -> LoadedPrompt:
-    version = assistance.prompt_version("assistant")
+    version = assistance.prompt_version(assistance.ASSISTANT_ROLE)
     return prompt_loader.load_cached(
         "khoailanggraph.modules.workflow.assistance", "assistant", version
     )

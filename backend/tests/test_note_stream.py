@@ -11,6 +11,7 @@ from khoailanggraph.modules.execution.infrastructure.executor import UsageGate
 from khoailanggraph.modules.model_access import NoteStream, fit_note
 from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.types.agent_role import AgentRole
 from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
@@ -111,7 +112,7 @@ def test_the_gate_sends_each_note_while_the_output_is_still_coming() -> None:
     cut = text.index("report")
 
     for start in range(0, cut, 9):
-        gate.record_text("analyst", text[start : min(start + 9, cut)])
+        gate.record_text(AgentRole("analyst"), text[start : min(start + 9, cut)])
 
     # Both notes are out before the rest of the answer has been written.
     assert walker.notes == NOTES

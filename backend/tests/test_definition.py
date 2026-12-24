@@ -13,6 +13,7 @@ from jsonschema import Draft202012Validator
 from khoailanggraph.domain import registry
 from khoailanggraph.domain.entry_rules import PerProject
 from khoailanggraph.modules.workflow import CheckpointPurpose, checkpoint_purpose
+from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs
 from support.workflow_document import DOCUMENT
@@ -82,6 +83,10 @@ def test_every_named_id_exists() -> None:
     for role in wf.latest_definition().roles.agent_roles().values():
         for kind in [*role.get("reads", []), *role.get("writes", [])]:
             assert str(kind) in artifact_kinds, (role["key"], kind)
+
+
+def test_every_agent_role_that_a_node_names_in_code_is_one_of_the_definition() -> None:
+    assert set(wf.latest_definition().roles.role_names()) >= agent_roles.NAMED_IN_CODE
 
 
 def test_every_agent_role_says_which_kinds_it_reads_and_writes() -> None:

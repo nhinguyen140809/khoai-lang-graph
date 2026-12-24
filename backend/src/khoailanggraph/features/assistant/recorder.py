@@ -40,8 +40,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 
-# The only node and stage of the workflow: the definition names them, and the step is theirs.
-NODE = "assistant"
+# The only node of the workflow: the definition names it and its stage, and the step is theirs.
+NODE = assistance.ASSISTANT_NODE
 
 
 def _stage() -> str:

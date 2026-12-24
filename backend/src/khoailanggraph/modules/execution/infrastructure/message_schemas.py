@@ -8,6 +8,7 @@ from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef, ItemRef, Run
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 
 class Message(BaseModel):  # noqa: D101 - older than the rule
@@ -16,7 +17,7 @@ class Message(BaseModel):  # noqa: D101 - older than the rule
     sequence: int
     run_id: str | None
     author: MessageAuthor
-    agent_role: str | None
+    agent_role: AgentRole | None
     content: str
     artifact_refs: list[ArtifactRef]
     item_refs: list[ItemRef]

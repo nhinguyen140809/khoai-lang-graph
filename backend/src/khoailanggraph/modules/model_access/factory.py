@@ -54,7 +54,9 @@ class ModelFactory:
         """The model of a caller that names none."""
         return self._registry.default_model
 
-    def of_role(self, agent: str, models: Mapping[AgentRole, ModelId] | None = None) -> ServedModel:
+    def of_role(
+        self, agent: AgentRole, models: Mapping[AgentRole, ModelId] | None = None
+    ) -> ServedModel:
         """The model an agent uses for a run that chose `models`: the choice of the run, else the
         default of the agent."""
         role = AgentRole(agent)

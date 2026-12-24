@@ -19,6 +19,8 @@ from khoailanggraph.modules.runs.infrastructure.usage_schemas import (
     UsageResponse,
     UsageTotalsSchema,
 )
+from khoailanggraph.modules.workflow import ASSISTANT_ROLE
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import invalid_request
 
 if TYPE_CHECKING:
@@ -26,11 +28,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+
 GROUPS = ("day", "project", "agent_role", "model")
 # The group of the days, which is ordered by day rather than by cost.
 _DAY_GROUP = "day"
-# The agent role that the costs of the assistant are counted under.
-_ASSISTANT_ROLE = "assistant"
 
 
 def _totals(usage: Usage) -> UsageTotalsSchema:
@@ -66,7 +67,7 @@ async def usage_of_month(
     groups: dict[str, Usage] = {}
 
     def add(
-        usage: Usage, day: str, project_id: UUID, agent_role: str | None, model: str | None
+        usage: Usage, day: str, project_id: UUID, agent_role: AgentRole | None, model: str | None
     ) -> None:
         nonlocal total
         total = add_usage(total, usage)
@@ -84,7 +85,7 @@ async def usage_of_month(
             usage_of(step.usage_json),
             calendar_months.iso_day(step.started_at),
             project_id,
-            step.agent_role,
+            None if step.agent_role is None else AgentRole(step.agent_role),
             step.model_id,
         )
     # The assistant answers before any run exists, so its turns stand beside the steps rather than
@@ -94,7 +95,7 @@ async def usage_of_month(
             usage_of(cost.usage_json),
             calendar_months.iso_day(cost.created_at),
             cost.project_id,
-            _ASSISTANT_ROLE,
+            ASSISTANT_ROLE,
             cost.model_id,
         )
     ordered = sorted(

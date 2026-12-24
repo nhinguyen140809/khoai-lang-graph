@@ -16,11 +16,7 @@ from khoailanggraph.modules.model_access import CallMeter
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.modules.model_access import ModelClient, ModelClients, Usage
-    from khoailanggraph.modules.workflow.application.ports import (
-        DirectiveSink,
-        LlmGate,
-        Search,
-    )
+    from khoailanggraph.modules.workflow.application.ports import DirectiveSink, LlmGate, Search
     from khoailanggraph.modules.workflow.application.step_result import (
         NoteStream,
         StepResult,
@@ -38,7 +34,7 @@ class _AgentMeter(CallMeter):
     """The gate of the run, told which agent its calls are for."""
 
     gate: LlmGate
-    agent: str
+    agent: AgentRole
 
     def before_call(self) -> None:
         self.gate.before_call(self.agent)
@@ -82,7 +78,7 @@ class RunContext:
     pending_messages: Sequence[Mapping[str, str]] = ()
     message_history: Sequence[str] = ()
 
-    def client_of(self, agent: str) -> ModelClient:
+    def client_of(self, agent: AgentRole) -> ModelClient:
         """The model of an agent, whose calls count for the run."""
         meter = None if self.llm_gate is None else _AgentMeter(self.llm_gate, agent)
         return self.clients.of_role(agent, self.models, meter)

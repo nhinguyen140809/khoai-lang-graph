@@ -66,7 +66,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 PROMPTS_PACKAGE = "khoailanggraph.modules.workflow.assistance"
-ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
+ASSISTANT_PROMPT_VERSION = assistance.prompt_version(assistance.ASSISTANT_ROLE)
 
 
 def _language(project: ProjectSnapshot) -> str:
@@ -185,12 +185,14 @@ async def decide(  # noqa: PLR0914 - older than the rule
     workflow, where it is never lost.
     """
     project, thread, content = asked.project, asked.thread, asked.content
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, "assistant", ASSISTANT_PROMPT_VERSION)
+    prompt = prompt_loader.load_cached(
+        PROMPTS_PACKAGE, assistance.ASSISTANT_ROLE, ASSISTANT_PROMPT_VERSION
+    )
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
     meter = MessageMeter()
-    model = asked.clients.of_role("assistant", models, meter)
+    model = asked.clients.of_role(assistance.ASSISTANT_ROLE, models, meter)
     sections = ASSISTANT_RECIPE.sections_of(
         {
             "output_language": _language(project),
@@ -319,7 +321,7 @@ async def record_reply(
             sequence=sequence,
             run_id=run_id,
             author="agent",
-            agent_role="assistant",
+            agent_role=assistance.ASSISTANT_ROLE,
             content=decision.text,
             artifact_refs_json=json_bytes(list(reads.artifacts.values())),
             item_refs_json=json_bytes(list(reads.items.values())),

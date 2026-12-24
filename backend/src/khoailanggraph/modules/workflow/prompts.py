@@ -24,9 +24,11 @@ from khoailanggraph.shared.prompt_files import (
     read_prompt_file,
     strip_comments,
 )
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
+
 
 # The package whose `prompts` folder holds the common settings.
 COMMON_PACKAGE = "khoailanggraph.modules.workflow.shared"
@@ -52,7 +54,7 @@ class LoadedPrompt(BaseModel):
     `system` is the whole System part: the common settings of the app first when the prompt
     names a version of them (`common` in its front matter), then the sections of the role."""
 
-    role: str
+    role: AgentRole
     version: int
     description: str
     output: str
@@ -68,7 +70,7 @@ FIRST_COMMON_TOPIC = "app"
 _COMMON_TOPIC_PATTERN = re.compile(r"^([a-z][a-z_]*)\.v([1-9][0-9]*)$")
 
 
-def _common_of(role: str, version: int, declared: object) -> str:
+def _common_of(role: AgentRole, version: int, declared: object) -> str:
     """The common settings that a prompt names in `common`, in the order it names them.
 
     `common` is either one version of the whole common settings (`common: 1`, the form of the first
@@ -96,7 +98,7 @@ def _common_of(role: str, version: int, declared: object) -> str:
     return "\n\n".join(load_text(COMMON_PACKAGE, f"_{topic}", number) for topic, number in topics)
 
 
-def load_prompt(graph_package: str, role: str, version: int) -> LoadedPrompt:
+def load_prompt(graph_package: str, role: AgentRole, version: int) -> LoadedPrompt:
     """Ingest and validate one prompt file of one graph."""
     raw = strip_comments(read_prompt_file(graph_package, role, version))
     if not raw.startswith("---\n") or "\n---\n" not in raw[4:]:  # noqa: PLR2004 - older than the rule
@@ -154,7 +156,7 @@ def _split_sections(markdown: str) -> dict[str, str]:
     return {"system": system.replace("# System", "", 1), "user": user}
 
 
-def _validate_system_sections(role: str, version: int, system: str) -> None:
+def _validate_system_sections(role: AgentRole, version: int, system: str) -> None:
     titles = [line[3:].strip().lower() for line in system.splitlines() if line.startswith("## ")]
     allowed = _REQUIRED_SYSTEM_H2 + _OPTIONAL_SYSTEM_H2
     for title in titles:
@@ -171,7 +173,7 @@ def _validate_system_sections(role: str, version: int, system: str) -> None:
         raise ValueError(msg)
 
 
-def _validate_user_sections(role: str, version: int, user: str) -> None:
+def _validate_user_sections(role: AgentRole, version: int, user: str) -> None:
     titles = [line[3:].strip().lower() for line in user.splitlines() if line.startswith("## ")]
     if titles != _REQUIRED_USER_H2:
         msg = (
@@ -182,7 +184,7 @@ def _validate_user_sections(role: str, version: int, user: str) -> None:
 
 
 def _validate_placeholders(
-    role: str,
+    role: AgentRole,
     version: int,
     parts: dict[str, str],
     inputs: Sequence[PromptInput],
@@ -227,6 +229,6 @@ def assemble_prompt(
 
 
 @lru_cache
-def load_cached(graph_package: str, role: str, version: int) -> LoadedPrompt:
+def load_cached(graph_package: str, role: AgentRole, version: int) -> LoadedPrompt:
     """Parse once per process (prompts are versioned and immutable; tests load all)."""
     return load_prompt(graph_package, role, version)
