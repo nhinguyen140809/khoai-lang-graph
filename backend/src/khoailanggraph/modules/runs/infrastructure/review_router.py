@@ -15,6 +15,7 @@ from khoailanggraph.modules.runs.application.run_resumption import (
 )
 from khoailanggraph.modules.runs.infrastructure import schemas, service
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
+    OwnedRun,
     OwnsRun,
     RunRequestLimit,
     run_resumption,
@@ -39,9 +40,10 @@ from khoailanggraph.shared.types.errors import (
 router = APIRouter()
 
 
-@router.get("/runs/{run_id}/interrupts", dependencies=[OwnsRun])
+@router.get("/runs/{run_id}/interrupts")
 async def list_interrupts(
     run_id: UUID,
+    run: OwnedRun,
     db: deps.DbSession,
     status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
     cursor: Cursor = 0,
@@ -60,7 +62,9 @@ async def list_interrupts(
             await db.scalars(select(HumanDecisionRow).where(HumanDecisionRow.run_id == run_id))
         ).all()
     }
-    views = [service.interrupt_output(row, decisions.get(row.id)) for row in rows]
+    views = [
+        service.interrupt_output(row, decisions.get(row.id), run.workflow_version) for row in rows
+    ]
     return Page(items=views, next_cursor=next_cursor)
 
 

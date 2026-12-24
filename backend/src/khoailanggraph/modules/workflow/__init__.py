@@ -25,6 +25,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
+    definition_of_run,
     latest_definition,
     latest_link_types,
 )
@@ -77,6 +78,7 @@ __all__ = [
     "answered_outcome",
     "build_re_graph",
     "definition_at",
+    "definition_of_run",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",

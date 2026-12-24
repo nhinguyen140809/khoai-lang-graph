@@ -19,7 +19,7 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import latest_definition
+from khoailanggraph.modules.workflow import definition_of_run
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -96,9 +96,11 @@ def runs_output(row: RunRow) -> schemas.Run:
     )
 
 
-def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> schemas.Interrupt:
-    """An interrupt with its options, questions and decision; a question written without a
-    source is one of the definition."""
+def interrupt_output(
+    row: InterruptRow, decision: HumanDecisionRow | None, workflow_version: int
+) -> schemas.Interrupt:
+    """An interrupt with its options, questions and decision, its purpose read from the definition
+    version of its run; a question written without a source is one of the definition."""
     questions = read_list(row.questions_json)
     return schemas.Interrupt(
         id=str(row.id),
@@ -107,7 +109,10 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
         node=row.node,
         purpose=cast(
             "Literal['review', 'ask']",
-            latest_definition().graph.nodes().get(row.node, {}).get("purpose", "review"),
+            definition_of_run(workflow_version)
+            .graph.nodes()
+            .get(row.node, {})
+            .get("purpose", "review"),
         ),
         prompt=row.prompt,
         options=read_list(row.options_json),
@@ -133,10 +138,11 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
     )
 
 
-def workflow_state_values(state: Mapping[str, Any]) -> dict[str, Any]:
+def workflow_state_values(state: Mapping[str, Any], workflow_version: int) -> dict[str, Any]:
     """The values of the workflow state that a run shows: the fields of the `state_schema` of
-    the definition, as plain JSON. They hold references to artifacts and items, never copies."""
-    fields = latest_definition().graph.state_schema()["properties"]
+    the definition version of the run, as plain JSON. They hold references to artifacts and items,
+    never copies."""
+    fields = definition_of_run(workflow_version).graph.state_schema()["properties"]
     return cast(
         "dict[str, Any]",
         json.loads(json.dumps({k: v for k, v in state.items() if k in fields}, default=str)),
@@ -214,7 +220,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
 def run_state_output(run: RunRow, step: RunStepRow | None) -> schemas.RunState:
     """The workflow state a step saved; a run without a saved step has no values yet."""
     values = (
-        workflow_state_values(read_object(step.state_json))
+        workflow_state_values(read_object(step.state_json), run.workflow_version)
         if step is not None and step.state_json is not None
         else {}
     )
