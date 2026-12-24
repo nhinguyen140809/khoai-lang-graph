@@ -461,7 +461,6 @@ Cho tới khi executor được tách (G27), LangGraph vẫn gọi node. Vì v�
 
 | Trong `execution-classes.md` | Thay đổi theo tài liệu này |
 |---|---|
-| Run dừng ở review point mà không dùng checkpointer hay `interrupt()` | A3 chọn checkpointer và `interrupt()` (mục 6) |
 | `ModelRole` là cách duy nhất để một role gọi model | Thêm `LoopRole` cho kiểu `loop`. `ModelRole.build_prompt` gọi `ContextBuilder` theo công thức của role |
 | `MeteredModelClient` xử lý budget, retry và usage | Tách thành `BudgetDecorator`, `TransientRetryDecorator`, `TracingDecorator` và `CacheDecorator` (mục 10.2) |
 | `StepResult` có `entries`, `versions`, `links` | Ba trường này được thay bằng `changes: ChangeSet`; thêm `state_update`, `report`, `notes`, `review` và `outcome` |
