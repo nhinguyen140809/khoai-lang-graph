@@ -29,7 +29,7 @@ Theo luật này, chỉ dẫn gửi cho model chỉ nằm trong file prompt, cò
 
 File `.md` của role vẫn là phần đầu của mọi request mà role đó gửi:
 
-1. `agents/prompts.py` đọc file, kiểm tra front matter và các heading bắt buộc, bỏ comment HTML.
+1. `modules/workflow/prompts.py` đọc file, kiểm tra front matter và các heading bắt buộc, bỏ comment HTML.
 2. Phần System gồm `_common.v<n>.md` (nếu file khai `common`) rồi các section của role; phần User có các placeholder `{{ name }}` khai trong `inputs`.
 3. `assemble_prompt` trả cặp message: system trước, user sau.
 

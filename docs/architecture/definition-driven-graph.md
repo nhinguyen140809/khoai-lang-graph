@@ -143,7 +143,7 @@ Khi edge `returns` hết lượt, engine chuyển sang edge kế tiếp:
 - Với mỗi node nguồn có edge có điều kiện: `add_conditional_edges(nguồn, router, [các đích])`, trong đó `router` gọi `next_node` theo luật mục 3.3.
 - `registry` là một từ điển `id -> hàm node`. Node của review point tiếp tục được sinh bởi `make_checkpoint` từ dữ liệu của node trong definition, `rework_elicitation` và các agent node đăng ký theo id. Khi `nodes.py` được tách file, `registry` là chỗ duy nhất liệt kê tên hàm.
 
-Vị trí của code mới: `next_node`, danh mục điều kiện và kiểm tra lúc nạp thuộc Workflow, là hàm thuần và không import LangGraph; `GraphWalker` thuộc `infrastructure` của Execution. Trước khi có cấu trúc module, `next_node` và kiểm tra lúc nạp nằm trong `agents/shared/`, danh mục điều kiện trong `agents/requirements_engineering/conditions.py`, và phần dựng graph nằm trong `graph.py`, file mà contract import còn cho phép import LangGraph tới khi `GraphWalker` thay nó.
+Vị trí của code mới: `next_node`, danh mục điều kiện và kiểm tra lúc nạp thuộc Workflow, là hàm thuần và không import LangGraph; `GraphWalker` thuộc `infrastructure` của Execution. Trước khi có cấu trúc module, `next_node` và kiểm tra lúc nạp nằm trong `modules/workflow/shared/`, danh mục điều kiện trong `modules/workflow/requirements_engineering/conditions.py`, và phần dựng graph nằm trong `graph.py`, file mà contract import còn cho phép import LangGraph tới khi `GraphWalker` thay nó.
 
 ### 3.6 Kiểm tra lúc nạp
 

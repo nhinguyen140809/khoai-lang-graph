@@ -51,14 +51,14 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 3 | JobQueue | Built: `platform/jobs`, on a table of its own. `background.commit_and_start` writes the job of a run when `RUN_EXECUTION=worker` |
 | 4 | Worker, RunJobHandler | Built: `platform/jobs/worker.py` and `features/runs/jobs.py`. A lease that runs out takes the place of a sweeper; `recovery.undo_lost_step` lets the next worker go on instead of failing the run |
 | 5 | RunExecution | `RunWalker.execute`, `_entry`, `_fail_unexpected`, `_finish` |
-| 6 | GraphWalker | `agents/requirements_engineering/graph.py` (`build_re_graph`), `routing.route_start` for the start edge, the `recursion_limit` of `_graph_config` |
+| 6 | GraphWalker | `modules/workflow/requirements_engineering/graph.py` (`build_re_graph`), `routing.route_start` for the start edge, the `recursion_limit` of `_graph_config` |
 | 7 | StepExecution | `executor.py`: `_begin_step`, `_on_step_done`, `_record_checkpoint`, `_hand_messages_to_router`; error codes of `nodes.safe_node` |
 | 8 | Guards | `executor.py`: `_cancelled`, the step limit and the pending messages in `_on_task_start`, `_pending_messages` |
 | 9 | DatabaseStateStore | `RunWalker.commit`, the step row of `_begin_step` and `_on_step_done`, `RunJournal.emit` for `append_event` |
-| 10 | WorkflowDefinition, registry | `agents/requirements_engineering/definition.py`, `agents/workflows.py` (`workflow_named`), `agents/shared/definition.schema.json` |
+| 10 | WorkflowDefinition, registry | `modules/workflow/requirements_engineering/definition.py`, `modules/workflow/workflows.py` (`workflow_named`), `modules/workflow/shared/definition.schema.json` |
 | 11 | Conditions, `next_step` | `routing.py` (the route functions, `next_after_checkpoint`), `orchestrator.interviews_complete` |
 | 12 | Agent roles | `nodes.py`: each `*_node` function becomes the three methods of its `ModelRole` subclass, `make_checkpoint` becomes `ReviewRole`; `outputs.py`, `review.py`, `corpus_search.run_search_loop` |
-| 13 | PromptLoader | `agents/prompts.py` (`load_cached`, `assemble_prompt`), unchanged |
+| 13 | PromptLoader | `modules/workflow/prompts.py` (`load_cached`, `assemble_prompt`), unchanged |
 | 14 | MeteredModelClient | `executor.UsageGate`, `_load_budget`, the retry of `nodes._invoke`, `nodes._chat_turn`, `features/runs/usage.py` |
 | 15 | ModelFactory, providers, UsageHandler | `llm/factory.py` (`ModelFactory`, `ServedModel`), `llm/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `llm/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `llm/registry.py` |
 | 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`; DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |

@@ -49,7 +49,7 @@ Trade-offs: a small loader must parse the file and check it, and placeholders ar
 
 ## 3. Prompt file
 
-Location in the code: `agents/<graph_name>/prompts/<agent_role>.v<version>.md`, with the common settings of the app in `agents/shared/prompts/_<topic>.v<version>.md`, one file per topic (the first prompts name the whole settings in one `_common.v1.md`). Until the backend exists, drafts live in [`docs/workflow/prompts/`](../workflow/prompts/).
+Location in the code: `modules/workflow/<graph_name>/prompts/<agent_role>.v<version>.md`, with the common settings of the app in `modules/workflow/shared/prompts/_<topic>.v<version>.md`, one file per topic (the first prompts name the whole settings in one `_common.v1.md`). Until the backend exists, drafts live in [`docs/workflow/prompts/`](../workflow/prompts/).
 
 A file has a front matter block and a body with two parts:
 
@@ -150,7 +150,7 @@ A provider caches only a prefix above a minimum length, about a thousand tokens 
 
 ## 6. Output models
 
-An agent returns items through an output model, never as free text that is parsed afterwards. The output model of a role is a Pydantic model in `agents/`, built from the content models of `domain/`:
+An agent returns items through an output model, never as free text that is parsed afterwards. The output model of a role is a Pydantic model in `modules/workflow/`, built from the content models of `domain/`:
 
 - Each returned item has the content fields of its kind, minus the fields marked `readOnly` and those set by the user.
 - A new item has a `ref`, a short name unique within the response such as `R1`. An existing item has its `key`, and an agent returns one only to change its lifecycle fields; a change of what an item says is a new item with a `supersedes` link, see [Data shape: two levels](../DATA_SHAPE.md#two-levels-artifact-and-item). The server assigns keys to new items.
@@ -206,7 +206,7 @@ An agent returns items through an output model, never as free text that is parse
 ## 10. Files
 
 ```text
-backend/src/khoailanggraph/agents/
+backend/src/khoailanggraph/modules/workflow/
 ├── prompts.py                         loader: parse, check, render
 ├── shared/
 │   └── prompts/                       common settings, which the roles of every graph may name

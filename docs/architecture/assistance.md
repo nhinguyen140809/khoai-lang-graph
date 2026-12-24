@@ -39,7 +39,7 @@ Two things are common to every workflow, and one thing is the workflow's own.
 | | Common (abstract) | The workflow's own (concrete) |
 |---|---|---|
 | What it is | `Workflow`: its name, its current version and the definition it serves for any version | The module of its definition and its agents |
-| Where | `agents/workflows.py` | `agents/requirements_engineering/`, `agents/assistance/` |
+| Where | `modules/workflow/workflows.py` | `modules/workflow/requirements_engineering/`, `modules/workflow/assistance/` |
 | Executing a run | none: the way a run executes is the workflow's own | `RunWalker` walks a graph in the background and may pause at a review; `AssistanceRecorder` answers in the request and ends the run |
 
 A thread holds at most one unfinished run of each workflow (`queued`, `running` or `interrupted`):

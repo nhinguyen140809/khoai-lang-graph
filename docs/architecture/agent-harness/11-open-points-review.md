@@ -19,7 +19,7 @@
 
 ### 1.1 Open point
 
-- Open point không phải entity. Code dựng nó lúc review từ các item đang mở: ambiguity và conflict của analysis, validation issue của report mới nhất, và assumption chưa ai xác nhận (`agents/requirements_engineering/points.py`: `analysis_points`, `report_points`, `assumption_points`).
+- Open point không phải entity. Code dựng nó lúc review từ các item đang mở: ambiguity và conflict của analysis, validation issue của report mới nhất, và assumption chưa ai xác nhận (`modules/workflow/requirements_engineering/points.py`: `analysis_points`, `report_points`, `assumption_points`).
 - Workflow definition v3 chỉ khai báo kind nào là "issue": khối `issue` của `ambiguity_issue`, `conflict` và `validation_issue` gồm `status_field`, `open_values` (`["open"]`), `about_link_types` (`concerns` hoặc `flags`) và `party_link_types`. Câu hỏi, lựa chọn, thứ tự và luật đóng điểm nằm trong code.
 - Mỗi điểm thành một câu hỏi của review, điểm nặng nhất đứng trước. Lựa chọn là các cách đọc hoặc cách giải quyết mà agent đề xuất; một lựa chọn có trường đánh dấu `keeps` thì giữ nguyên tài liệu (đóng điểm của check, hoặc xác nhận assumption). Điểm bỏ trống thì vẫn mở, và không lần sửa tự động nào được thay đổi điểm đó.
 - Trạng thái của các điểm nằm trong state của run, trong khoảng 25 kênh mới của `state.py`, mỗi kênh là một dict theo key của issue. Ví dụ: `left_points`, `dismissed_points`, `accepted_points`, `point_choices`, `pass_conditions`, `answered_points`, `awaited_values`, `described_as`, `stale_points`, `fix_rounds`, `targeted_points`, `remarks`, `quiet_points`, `request_points`, `settled_issues`, `typed_points`.
@@ -47,7 +47,7 @@ Vì vậy người dùng chỉ thấy pass condition như một câu chữ; khô
 
 ### 1.4 Review round
 
-Luật nằm ở `agents/requirements_engineering/rounds.py`:
+Luật nằm ở `modules/workflow/requirements_engineering/rounds.py`:
 
 - Chỉ sự thật mà code kiểm tra được mới chặn tài liệu: phát hiện của check do code làm (ví dụ requirement không có story), hoặc yêu cầu của người dùng mà không bước nào thực hiện hoặc bước đó từ chối.
 - Mọi đánh giá của model, dù model gọi là nặng tới đâu, chỉ là remark: người dùng đọc và có thể yêu cầu sửa; remark không tự mở lần sửa hay vòng mới.
