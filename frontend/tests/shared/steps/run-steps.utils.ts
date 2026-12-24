@@ -109,25 +109,3 @@ export async function openTreeItem(page: Page, name: string | RegExp) {
 export async function openItem(page: Page, projectId: string, itemId: string) {
   await page.goto(`/projects/${projectId}/items/${itemId}`)
 }
-
-/** Opens the form that edits the item on screen. */
-export async function startEditingItem(page: Page) {
-  await page.getByRole('button', { name: 'More actions' }).first().click()
-  await page.getByRole('menuitem', { name: 'Edit' }).click()
-}
-
-/** Writes a field of the form that edits an item. */
-export async function fillItemField(page: Page, field: string, value: string) {
-  await page.getByRole('textbox', { name: field }).fill(value)
-}
-
-/** Saves the form that edits an item. */
-export async function saveItem(page: Page) {
-  await page.getByRole('button', { name: 'Save' }).click()
-}
-
-/** Leaves the form that edits an item without saving, and confirms that the changes are lost. */
-export async function discardItemEdit(page: Page) {
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await page.getByRole('alertdialog').getByRole('button', { name: 'Discard' }).click()
-}

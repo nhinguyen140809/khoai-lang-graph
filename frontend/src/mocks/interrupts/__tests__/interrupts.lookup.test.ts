@@ -40,7 +40,6 @@ describe('interruptsOfRun', () => {
       node: 'checkpoint_analysis',
       step_id: step?.id,
       prompt: 'Review the requirements analysis. Accept it, or reject it with feedback.',
-      allow_edits: true,
       status: 'pending',
       resolved_at: null,
     })

@@ -51,7 +51,6 @@ describe('resumeRun', () => {
         option: 'accept',
         feedback: null,
         answers: {},
-        modified_items: [],
       },
       'answer-key',
     )

@@ -8,7 +8,6 @@ import {
   useItem,
   useItemSchema,
 } from '@/modules/artifact/entities'
-import { useIsEditing } from '@/modules/artifact/features/edit'
 import { RestoreVersionMenuItem } from '@/modules/artifact/features/restore'
 import { useItemLinks } from '@/modules/trace/entities'
 import { isNavigable } from '@/modules/workflow/entities'
@@ -30,10 +29,10 @@ import { ItemNavigator } from './ItemNavigator'
 import { ItemRelated } from './ItemRelated'
 
 /**
- * The page of one item, in a tab of its own, in three modes: Read shows the title with Edit, the
- * key line with the link line under it, and the fields with the quoted words marked, each opening
- * the card of the items at the other end of its link, with the history surface in the corner; History shows the selected version in
- * place of the fields; Edit shows the form alone. An item of a kind that is read in place in its
+ * The page of one item, in a tab of its own, in two modes: Read shows the title with its actions,
+ * the key line with the link line under it, and the fields with the quoted words marked, each
+ * opening the card of the items at the other end of its link, with the history surface in the
+ * corner; History shows the selected version in place of the fields. An item of a kind that is read in place in its
  * document, or that does not exist, shows the state instead.
  * @view developer
  */
@@ -46,7 +45,7 @@ export function ItemPage({ projectId, itemId }: { projectId: string; itemId: str
   // The page has a tab of its own while it loads or fails too. The record on show may be the one of
   // the item before, until the new one arrives, and the tab is the one of what is on show.
   const shown = item.isError ? undefined : record
-  const keepTab = useItemTab(projectId, shown?.id ?? itemId, shown)
+  useItemTab(projectId, shown?.id ?? itemId, shown)
   const notFound = (
     <NotFoundState
       title={itemPageMessages.notFound.title}
@@ -69,26 +68,16 @@ export function ItemPage({ projectId, itemId }: { projectId: string; itemId: str
   }
   // An item that is read in place in its document has no page of its own.
   if (schema !== undefined && !isNavigable(schema)) return notFound
-  return <ItemPageBody projectId={projectId} record={record} keepTab={keepTab} />
+  return <ItemPageBody projectId={projectId} record={record} />
 }
 
-function ItemPageBody({
-  projectId,
-  record,
-  keepTab,
-}: {
-  projectId: string
-  record: ArtifactItem
-  /** Keeps the tab of the page; the first change of the page calls it. */
-  keepTab: () => void
-}) {
+function ItemPageBody({ projectId, record }: { projectId: string; record: ArtifactItem }) {
   const target = { type: 'item' as const, id: record.id }
-  const isEditing = useIsEditing(target)
-  const page = useItemPage(projectId, record, { isEditing })
+  const page = useItemPage(projectId, record)
   const links = useItemLinks(record.id)
   const pageRef = useRef<HTMLDivElement>(null)
   const { isShown, show, holdProps } = useIdleVisibility(pageRef, { idleMs: navigatorIdleMs })
-  useItemCommands(page.neighbors, page.moveTo, show, { isEnabled: !isEditing })
+  useItemCommands(page.neighbors, page.moveTo, show)
 
   return (
     <ItemPageContext
@@ -97,8 +86,6 @@ function ItemPageBody({
         record,
         page,
         links,
-        isEditing,
-        keepTab,
       }}
     >
       <div ref={pageRef} className="flex h-full flex-col">
@@ -121,33 +108,29 @@ function ItemPageBody({
               </article>
             </ViewTransition>
           </ScrollArea>
-          {!isEditing && (
-            <>
-              <HistorySurface
+          <HistorySurface
+            target={target}
+            currentVersion={record.version}
+            view={page.history}
+            renderRestore={(version) => (
+              <RestoreVersionMenuItem
                 target={target}
-                currentVersion={record.version}
-                view={page.history}
-                renderRestore={(version) => (
-                  <RestoreVersionMenuItem
-                    target={target}
-                    version={version}
-                    lockedReason={page.lockedReason}
-                  />
-                )}
+                version={version}
+                lockedReason={page.lockedReason}
               />
-              <ItemNavigator
-                neighbors={page.neighbors}
-                isShown={isShown}
-                holdProps={holdProps}
-                onPrevious={() => {
-                  page.moveTo(page.neighbors.previous, 'previous')
-                }}
-                onNext={() => {
-                  page.moveTo(page.neighbors.next, 'next')
-                }}
-              />
-            </>
-          )}
+            )}
+          />
+          <ItemNavigator
+            neighbors={page.neighbors}
+            isShown={isShown}
+            holdProps={holdProps}
+            onPrevious={() => {
+              page.moveTo(page.neighbors.previous, 'previous')
+            }}
+            onNext={() => {
+              page.moveTo(page.neighbors.next, 'next')
+            }}
+          />
         </div>
       </div>
     </ItemPageContext>

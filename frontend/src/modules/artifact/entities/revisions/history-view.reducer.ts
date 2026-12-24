@@ -7,8 +7,6 @@ export interface HistoryViewState {
   showsChanges: boolean
   /** The current version the state has already seen: a new one is selected and keeps the level. */
   seenCurrentVersion: number
-  /** Whether the surface was already hidden: turning hidden closes it. */
-  wasHidden: boolean
 }
 
 /**
@@ -24,19 +22,15 @@ export type HistoryViewAction =
   | { type: 'stepBack'; currentVersion: number }
   | { type: 'select'; version: number }
   | { type: 'setShowsChanges'; showsChanges: boolean }
-  | { type: 'see'; currentVersion: number; isHidden: boolean }
+  | { type: 'see'; currentVersion: number }
 
 /** The state before any change: closed, on the current version of the record. */
-export function initialHistoryViewState(
-  currentVersion: number,
-  isHidden: boolean,
-): HistoryViewState {
+export function initialHistoryViewState(currentVersion: number): HistoryViewState {
   return {
     level: 'closed',
     selectedVersion: currentVersion,
     showsChanges: false,
     seenCurrentVersion: currentVersion,
-    wasHidden: isHidden,
   }
 }
 
@@ -66,19 +60,14 @@ export function applyHistoryViewAction(
       return { ...state, selectedVersion: action.version }
     case 'setShowsChanges':
       return { ...state, showsChanges: action.showsChanges }
-    case 'see': {
-      // A new current version (a restore, a save) is selected and keeps the level; the edit mode
-      // closes the surface.
-      let next = state
-      if (next.seenCurrentVersion !== action.currentVersion) {
-        next = {
-          ...next,
-          seenCurrentVersion: action.currentVersion,
-          selectedVersion: action.currentVersion,
-        }
-      }
-      if (action.isHidden && !next.wasHidden) next = { ...next, level: 'closed' }
-      return next.wasHidden === action.isHidden ? next : { ...next, wasHidden: action.isHidden }
-    }
+    case 'see':
+      // A new current version (a restore, a write of the agents) is selected and keeps the level.
+      return state.seenCurrentVersion === action.currentVersion
+        ? state
+        : {
+            ...state,
+            seenCurrentVersion: action.currentVersion,
+            selectedVersion: action.currentVersion,
+          }
   }
 }

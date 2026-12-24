@@ -1,31 +1,18 @@
 import { ErrorBoundary } from 'react-error-boundary'
 
 import { RevisionContent } from '@/modules/artifact/entities'
-import { EditItemForm } from '@/modules/artifact/features/edit'
 import { ItemDetails } from '@/modules/documents/entities'
 
 import { useItemPageContext } from '../hooks/useItemPageContext'
 import { FieldMarkPopover } from './FieldMarkPopover'
 
 /**
- * What the page shows under the title, in the mode it is in: the form to edit the item, the
- * selected version in the place of the fields, or the fields with the quoted words marked.
+ * What the page shows under the title, in the mode it is in: the selected version in the place of
+ * the fields, or the fields with the quoted words marked.
  */
 export function ItemBody() {
-  const { projectId, record, page, links, isEditing, keepTab } = useItemPageContext()
+  const { projectId, record, page, links } = useItemPageContext()
 
-  if (isEditing) {
-    if (page.schema === undefined) return null
-    return (
-      <EditItemForm
-        item={record}
-        schema={page.schema}
-        lockedReason={page.lockedReason}
-        onChanged={page.reloadTraces}
-        onFirstChange={keepTab}
-      />
-    )
-  }
   if (page.isHistoryOpen && page.schema !== undefined) {
     return (
       <RevisionContent

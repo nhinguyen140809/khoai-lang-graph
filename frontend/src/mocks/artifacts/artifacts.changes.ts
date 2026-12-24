@@ -2,23 +2,18 @@ import {
   type Artifact,
   type ArtifactItem,
   type ChangeReason,
-  reviewStatus,
   type Revision,
 } from '@/modules/artifact/entities'
 import type { ContentValues } from '@/modules/workflow/entities'
 
-import { IdPrefix, mockId, mockNow } from '../shared/db'
-import { allItems, childrenOf, findArtifact, itemsWithDeleted } from './artifacts.lookup'
-import { artifactOverrides, createdItems, itemOverrides } from './artifacts.store'
-import type { ArtifactChangeSet, ItemChangeSet, NewItemRecord } from './artifacts.types'
+import { mockNow } from '../shared/db'
+import { allItems, findArtifact } from './artifacts.lookup'
+import { artifactOverrides, itemOverrides } from './artifacts.store'
+import type { ArtifactChangeSet, ItemChangeSet } from './artifacts.types'
 import { userOrigin } from './origins.utils'
 
-// What the user does to the artifacts and the items in the mock server: each change gives a record
-// a new version and keeps the versions before it.
-
-// The ids of the items that the user made start here, above those of the fixtures: the projects of
-// the fixtures number their items by thousands, so the base of `createdId` would reach them.
-const CREATED_ITEM_BASE = 100_000
+// What the user does to the artifacts and the items in the mock server, a restore or a deletion:
+// each change gives a record a new version and keeps the versions before it.
 
 function revisionOf(
   version: number,
@@ -75,30 +70,6 @@ export function changeItem(item: ArtifactItem, change: ItemChangeSet, reason: Ch
   })
 }
 
-/**
- * Gives the items the positions 1, 2, ... in the order given; each item that changes place gets a
- * new version.
- */
-export function renumberChildren(ordered: ArtifactItem[]) {
-  ordered.forEach((item, index) => {
-    if (item.position !== index + 1) changeItem(item, { position: index + 1 }, 'user_edit')
-  })
-}
-
-/**
- * Puts an item under a parent, or at the top level when it is null, at a position from 1; the
- * other children of the new parent keep their order around it.
- */
-export function moveItem(item: ArtifactItem, parentItemId: string | null, position: number) {
-  const siblings = childrenOf(item.artifact_id, parentItemId).filter(({ id }) => id !== item.id)
-  const index = Math.min(position - 1, siblings.length)
-  changeItem(item, { parent_item_id: parentItemId, position: index + 1 }, 'user_edit')
-  siblings.forEach((sibling, order) => {
-    const place = order < index ? order + 1 : order + 2
-    if (sibling.position !== place) changeItem(sibling, { position: place }, 'user_edit')
-  })
-}
-
 // The version of each item of an artifact, by item id, as the items are now.
 function itemVersionsOf(artifactId: string): Record<string, number> {
   return Object.fromEntries(
@@ -147,51 +118,4 @@ export function changeArtifact(
 export function recordArtifactChange(artifactId: string, reason: ChangeReason) {
   const artifact = findArtifact(artifactId)
   if (artifact !== undefined) changeArtifact(artifact, {}, reason)
-}
-
-/** Adds an item made by the user, last under its parent, with the next key of its kind. */
-export function addItem(artifact: Artifact, record: NewItemRecord): ArtifactItem {
-  const created = createdItems.get()
-  const keyPattern = new RegExp(`^${record.keyPrefix}-(\\d+)$`)
-  const lastNumber = Math.max(
-    0,
-    ...itemsWithDeleted()
-      .filter(({ project_id }) => project_id === artifact.project_id)
-      .map(({ key }) => Number(keyPattern.exec(key)?.[1] ?? 0)),
-  )
-  const siblings = allItems().filter(
-    ({ artifact_id, parent_item_id }) =>
-      artifact_id === artifact.id && parent_item_id === record.parentItemId,
-  )
-  const createdAt = mockNow()
-  const item: ArtifactItem = {
-    id: mockId(IdPrefix.Item, CREATED_ITEM_BASE + created.length + 1),
-    artifact_id: artifact.id,
-    project_id: artifact.project_id,
-    key: `${record.keyPrefix}-${String(lastNumber + 1).padStart(3, '0')}`,
-    kind: record.kind,
-    parent_item_id: record.parentItemId,
-    position: Math.max(0, ...siblings.map(({ position }) => position)) + 1,
-    // The number comes with the place in the outline, which every read gives it.
-    outline_number: '',
-    schema_version: record.schemaVersion,
-    version: 1,
-    review_status: reviewStatus.draft,
-    created_by: userOrigin,
-    updated_by: userOrigin,
-    created_at: createdAt,
-    updated_at: createdAt,
-    content: record.content,
-  }
-  createdItems.set([...created, item])
-  itemOverrides.set({
-    ...itemOverrides.get(),
-    [item.id]: {
-      ...fieldsOf(item),
-      version: 1,
-      updated_at: createdAt,
-      history: [revisionOf(1, 'user_edit', item.content, createdAt)],
-    },
-  })
-  return item
 }

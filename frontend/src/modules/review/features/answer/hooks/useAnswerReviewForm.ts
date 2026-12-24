@@ -19,8 +19,7 @@ import { useAnswerReview } from './useAnswerReview'
  * one send that finishes the whole answer.
  */
 export function useAnswerReviewForm(interrupt: Interrupt, run: Run) {
-  const { answer, isPending, isItemsLoading } = useAnswerReview(run, interrupt)
-  const isBusy = isPending || isItemsLoading
+  const { answer, isPending: isBusy } = useAnswerReview(run, interrupt)
   const schema = useMemo(() => answerReviewFormSchema(interrupt), [interrupt])
   const startOption = defaultOption(interrupt.options)
   const form = useForm<AnswerReviewFormValues>({

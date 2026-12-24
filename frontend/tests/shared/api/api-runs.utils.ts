@@ -54,7 +54,6 @@ export interface ApiInterrupt {
   status: string
   options: ApiOption[]
   questions: ApiQuestion[]
-  allow_edits: boolean
   review_artifacts: { artifact_id: string; kind: string; title: string; version: number }[]
 }
 
@@ -228,7 +227,6 @@ interface Answer {
   option?: string
   feedback?: string
   answers?: Record<string, unknown>
-  modified_items?: { item_id: string; version: number }[]
 }
 
 /** The reply to the answer of a review, as it is, for a test that expects it to be refused. */
@@ -286,11 +284,6 @@ export async function listItems(api: ApiClient, artifactId: string): Promise<Api
   return expectPage(
     await api.get<ApiPage<ApiItem>>(`/artifacts/${artifactId}/items`, { limit: 200 }),
   ).items
-}
-
-/** The reply to the edit of the content of an item, as it is. */
-export function editItem(api: ApiClient, item: ApiItem, content: Record<string, unknown>) {
-  return api.patch<ApiItem>(`/items/${item.id}`, { content: { ...item.content, ...content } })
 }
 
 /** The reply to the request of an export of a project, as it is. */

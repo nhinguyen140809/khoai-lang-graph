@@ -11,7 +11,6 @@ function openOnTwo(): HistoryViewState {
     selectedVersion: 2,
     showsChanges: true,
     seenCurrentVersion: 3,
-    wasHidden: false,
   }
 }
 
@@ -24,15 +23,15 @@ export const actionCases: {
 }[] = [
   {
     name: 'sees nothing change and keeps the state as it is',
-    state: initialHistoryViewState(3, false),
-    action: { type: 'see', currentVersion: 3, isHidden: false },
-    next: initialHistoryViewState(3, false),
+    state: initialHistoryViewState(3),
+    action: { type: 'see', currentVersion: 3 },
+    next: initialHistoryViewState(3),
   },
   {
     name: 'opens onto the selected version',
-    state: initialHistoryViewState(3, false),
+    state: initialHistoryViewState(3),
     action: { type: 'open' },
-    next: { ...initialHistoryViewState(3, false), level: 'version' },
+    next: { ...initialHistoryViewState(3), level: 'version' },
   },
   {
     name: 'closing selects the current version again and turns the changes off',
@@ -73,19 +72,7 @@ export const actionCases: {
   {
     name: 'a new current version is selected and keeps the level',
     state: openOnTwo(),
-    action: { type: 'see', currentVersion: 4, isHidden: false },
+    action: { type: 'see', currentVersion: 4 },
     next: { ...openOnTwo(), seenCurrentVersion: 4, selectedVersion: 4 },
-  },
-  {
-    name: 'turning hidden closes the surface',
-    state: openOnTwo(),
-    action: { type: 'see', currentVersion: 3, isHidden: true },
-    next: { ...openOnTwo(), level: 'closed', wasHidden: true },
-  },
-  {
-    name: 'turning shown leaves the surface as it is',
-    state: { ...openOnTwo(), level: 'closed', wasHidden: true },
-    action: { type: 'see', currentVersion: 3, isHidden: false },
-    next: { ...openOnTwo(), level: 'closed' },
   },
 ]

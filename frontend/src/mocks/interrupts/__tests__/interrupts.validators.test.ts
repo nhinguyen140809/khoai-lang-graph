@@ -4,9 +4,8 @@ import type { Interrupt } from '@/modules/review/entities'
 import { assertPresent } from '@/shared/lib/guards'
 import { openPage } from '@/test/msw'
 
-import { itemFixtureByKey } from '../../artifacts/fixtures/artifacts.fixtures'
 import { findRun } from '../../runs/lookup/runs.lookup'
-import { projectIds, runIds } from '../../shared/db'
+import { runIds } from '../../shared/db'
 import { pendingInterruptOf } from '../interrupts.lookup'
 import { answerProblems, validateResumeBody } from '../interrupts.validators'
 import {
@@ -37,23 +36,6 @@ describe('validateResumeBody', () => {
 
     expect('problems' in checked && checked.problems).toEqual(problems)
   })
-
-  it('refuses edits on an interrupt that does not allow them', () => {
-    const edited = itemFixtureByKey(projectIds.mentor, 'AR-001')
-    const checked = validateResumeBody(
-      { ...pendingReview(), allow_edits: false },
-      {
-        option: 'accept',
-        feedback: null,
-        answers: {},
-        modified_items: [{ item_id: edited.id, version: 1 }],
-      },
-    )
-
-    expect('problems' in checked && checked.problems).toEqual([
-      { field: 'modified_items', message: 'This review does not accept edits.' },
-    ])
-  })
 })
 
 describe('validateResumeBody of an interrupt that only asks questions', () => {
@@ -65,7 +47,6 @@ describe('validateResumeBody of an interrupt that only asks questions', () => {
       option: null,
       feedback: null,
       answers: apiExampleAnswers,
-      modified_items: [],
     })
 
     expect(!('problems' in checked) && checked.decision).toMatchObject({
@@ -73,7 +54,6 @@ describe('validateResumeBody of an interrupt that only asks questions', () => {
       option: null,
       feedback: null,
       answers: apiExampleAnswers,
-      modified_items: [],
     })
   })
 
@@ -83,7 +63,6 @@ describe('validateResumeBody of an interrupt that only asks questions', () => {
       option: 'yes',
       feedback: null,
       answers: apiExampleAnswers,
-      modified_items: [],
     })
 
     expect('problems' in checked && checked.problems).toEqual([
@@ -97,7 +76,6 @@ describe('validateResumeBody of an interrupt that only asks questions', () => {
       option: null,
       feedback: null,
       answers: { payments: apiExampleAnswers.payments },
-      modified_items: [],
     })
 
     expect('problems' in checked && checked.problems).toEqual([
@@ -111,7 +89,6 @@ describe('validateResumeBody of an interrupt that only asks questions', () => {
       option: null,
       feedback: null,
       answers: { ...apiExampleAnswers, color: { choice_keys: [], text: null, number: null } },
-      modified_items: [],
     })
 
     expect('problems' in checked && checked.problems).toEqual([

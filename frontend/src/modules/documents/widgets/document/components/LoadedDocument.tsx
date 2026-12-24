@@ -12,12 +12,10 @@ import {
   itemAnchorId,
   RevisionContent,
   useHistoryView,
-  useItemSchema,
 } from '@/modules/artifact/entities'
-import { EditArtifactForm, useIsEditing } from '@/modules/artifact/features/edit'
 import { RestoreVersionMenuItem } from '@/modules/artifact/features/restore'
-import { useEditLockReason } from '@/modules/documents/entities'
-import { markRangesOf, useLinkQuotesOf, useReloadTraces } from '@/modules/trace/entities'
+import { useRestoreLockReason } from '@/modules/documents/entities'
+import { markRangesOf, useLinkQuotesOf } from '@/modules/trace/entities'
 import { extensionFieldText } from '@/modules/workflow/entities'
 import { errorMessageOf } from '@/shared/api/error'
 import { PageLink } from '@/shared/components/frame'
@@ -25,32 +23,25 @@ import { ScrollArea } from '@/shared/components/ui/scroll-area'
 import { useScrollIntoViewById } from '@/shared/lib/viewport'
 import { RouteParam, routes, useRouteParam } from '@/shared/routes'
 
-import { DocumentActionsMenu } from './DocumentActionsMenu'
 import { MessageMarkPopover } from './MessageMarkPopover'
 
 export function LoadedDocument({
   document,
   projectId,
   isUnderReview,
-  keepTab,
 }: {
   document: Extract<ArtifactDocumentResult, { state: 'success' }>
   projectId: string
   isUnderReview: boolean
-  keepTab: () => void
 }) {
   const project = routes.project(projectId)
   const target = { type: 'artifact' as const, id: document.artifact.id }
-  const isEditing = useIsEditing(target)
-  const lockedReason = useEditLockReason(projectId, document.artifact.id)
-  const history = useHistoryView(document.artifact.version, { isHidden: isEditing })
-  const reloadTraces = useReloadTraces()
+  const lockedReason = useRestoreLockReason(projectId)
+  const history = useHistoryView(document.artifact.version)
   const targetItemId = useRouteParam(RouteParam.Item)
   // The quoted words of the messages of a transcript: read while the document holds one.
   const hasMessages = hasTranscript(document.blocks)
-  const quotes = useLinkQuotesOf(document.artifact.id, {
-    isEnabled: hasMessages && !isEditing,
-  })
+  const quotes = useLinkQuotesOf(document.artifact.id, { isEnabled: hasMessages })
   // The marks are the only thing the quotes give, so a failed load only says so, and the
   // transcript reads without them.
   const quotesError = quotes.state === 'error' ? quotes.error : null
@@ -59,7 +50,6 @@ export function LoadedDocument({
       toast.error(errorMessageOf(quotesError))
     }
   }, [quotesError])
-  const { schema: artifactSchema } = useItemSchema(document.artifact)
   useScrollIntoViewById(targetItemId === null ? null : itemAnchorId(targetItemId), {
     block: 'center',
     focus: true,
@@ -87,59 +77,41 @@ export function LoadedDocument({
   return (
     <div className="relative h-full">
       <ScrollArea selfScrolling keepScroll="page" className="h-full">
-        {isEditing ? (
-          <div className="mx-auto max-w-3xl space-y-6 p-6">
-            <h1 className="text-2xl font-semibold">{document.artifact.title}</h1>
-            {artifactSchema !== undefined && (
-              <EditArtifactForm
-                artifact={document.artifact}
-                schema={artifactSchema}
-                lockedReason={lockedReason}
-                onChanged={reloadTraces}
-                onFirstChange={keepTab}
-              />
-            )}
-          </div>
-        ) : (
-          <ArtifactDocument
-            data={document}
-            isUnderReview={isUnderReview}
-            targetItemId={targetItemId}
-            messageMarks={messageMarks}
-            renderMessageMark={(range, children) => (
-              <ErrorBoundary fallbackRender={() => children} resetKeys={[document.artifact.id]}>
-                <MessageMarkPopover projectId={projectId} quotes={quotes} range={range}>
-                  {children}
-                </MessageMarkPopover>
-              </ErrorBoundary>
-            )}
-            fieldsView={
-              history.level !== 'closed' ? (
-                <RevisionContent target={target} view={history} fields={fields} />
-              ) : undefined
-            }
-            actions={<DocumentActionsMenu target={target} lockedReason={lockedReason} />}
-            renderItemLink={(item, title) => (
-              <PageLink href={project.item(item.id)}>{title}</PageLink>
-            )}
-            renderItemIdLink={(itemId, children) => (
-              <PageLink href={project.item(itemId)} className="hover:no-underline">
+        <ArtifactDocument
+          data={document}
+          isUnderReview={isUnderReview}
+          targetItemId={targetItemId}
+          messageMarks={messageMarks}
+          renderMessageMark={(range, children) => (
+            <ErrorBoundary fallbackRender={() => children} resetKeys={[document.artifact.id]}>
+              <MessageMarkPopover projectId={projectId} quotes={quotes} range={range}>
                 {children}
-              </PageLink>
-            )}
-          />
-        )}
-      </ScrollArea>
-      {!isEditing && (
-        <HistorySurface
-          target={target}
-          currentVersion={document.artifact.version}
-          view={history}
-          renderRestore={(version) => (
-            <RestoreVersionMenuItem target={target} version={version} lockedReason={lockedReason} />
+              </MessageMarkPopover>
+            </ErrorBoundary>
+          )}
+          fieldsView={
+            history.level !== 'closed' ? (
+              <RevisionContent target={target} view={history} fields={fields} />
+            ) : undefined
+          }
+          renderItemLink={(item, title) => (
+            <PageLink href={project.item(item.id)}>{title}</PageLink>
+          )}
+          renderItemIdLink={(itemId, children) => (
+            <PageLink href={project.item(itemId)} className="hover:no-underline">
+              {children}
+            </PageLink>
           )}
         />
-      )}
+      </ScrollArea>
+      <HistorySurface
+        target={target}
+        currentVersion={document.artifact.version}
+        view={history}
+        renderRestore={(version) => (
+          <RestoreVersionMenuItem target={target} version={version} lockedReason={lockedReason} />
+        )}
+      />
     </div>
   )
 }

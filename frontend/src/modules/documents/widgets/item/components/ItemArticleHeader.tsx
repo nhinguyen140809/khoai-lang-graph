@@ -14,7 +14,7 @@ import { ItemLinkLineBlock, LinkLineError } from './ItemLinks'
  * other page has the key line and the link line under the title.
  */
 export function ItemArticleHeader() {
-  const { record, page, isEditing } = useItemPageContext()
+  const { record, page } = useItemPageContext()
   const hasAvatar = page.view?.hasAvatar ?? false
 
   return (
@@ -34,7 +34,7 @@ export function ItemArticleHeader() {
         >
           {hasAvatar && <ItemKeyLineBlock />}
         </ItemHeading>
-        {!isEditing && <ItemActionsMenu record={record} lockedReason={page.lockedReason} />}
+        <ItemActionsMenu record={record} />
       </div>
       {!hasAvatar && (
         <>
@@ -48,7 +48,7 @@ export function ItemArticleHeader() {
 
 /** Whether the lines of the item show: only the reading of the item has them. */
 function isReading(context: ReturnType<typeof useItemPageContext>): boolean {
-  return !(context.isEditing || context.page.isHistoryOpen || context.page.status === undefined)
+  return !(context.page.isHistoryOpen || context.page.status === undefined)
 }
 
 /** The key line of the item, which only the reading of the item shows. */

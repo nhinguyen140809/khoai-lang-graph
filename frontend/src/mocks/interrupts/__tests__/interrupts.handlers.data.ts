@@ -21,7 +21,6 @@ function answerBody(option: string | null, changes: Record<string, unknown> = {}
     option,
     feedback: null,
     answers: {},
-    modified_items: [],
     ...changes,
   }
 }

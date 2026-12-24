@@ -1,9 +1,7 @@
-import type { ArtifactItem } from '@/modules/artifact/entities'
 import type {
   Interrupt,
   InterruptOption,
   InterruptQuestion,
-  ModifiedItem,
   ResumeRunBody,
 } from '@/modules/review/entities'
 import type { CheckpointOption, QuestionAnswer } from '@/modules/workflow/entities'
@@ -92,28 +90,17 @@ export function answerProblem(
   return missing === undefined ? null : { type: 'explainChoice', label: missing.label }
 }
 
-/** The body that answers the review with the values of the form and the items edited before it. */
+/** The body that answers the review with the values of the form. */
 export function resumeRunBody(
-  interrupt: Interrupt,
+  interrupt: Pick<Interrupt, 'id'>,
   values: AnswerReviewFormValues,
-  editedItems: readonly ArtifactItem[],
 ): ResumeRunBody {
   return {
     interrupt_id: interrupt.id,
     option: values.option,
     feedback: isBlank(values.feedback) ? null : values.feedback.trim(),
     answers: values.answers,
-    modified_items: modifiedItemsOf(interrupt, editedItems),
   }
-}
-
-/** The edited items as the resume body names them; none when the review does not take edits. */
-export function modifiedItemsOf(
-  interrupt: Pick<Interrupt, 'allow_edits'>,
-  items: readonly ArtifactItem[],
-): ModifiedItem[] {
-  if (!interrupt.allow_edits) return []
-  return items.map(({ id, version }) => ({ item_id: id, version }))
 }
 
 /** The element `by` places from `current` in the list, going round past its ends; the first or the last when `current` is not in it. */

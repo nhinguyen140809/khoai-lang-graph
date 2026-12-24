@@ -224,16 +224,6 @@ screenshots('Documents', (shot) => {
     await shoot({ hover: row })
   })
 
-  shot('Item in edit mode', async ({ page, user, shoot }) => {
-    await openItem(page, analysis, 'List mentors by field')
-
-    // Edit sits in the "..." menu beside the title, with the trace and the link actions.
-    await page.getByRole('button', { name: 'More actions' }).click()
-    await page.getByRole('menuitem', { name: 'Edit', exact: true }).click()
-    await user.expectRole('textbox', 'Title')
-    await shoot({ fullPage: true })
-  })
-
   shot(
     'History at the level of the list with the changes of a version',
     async ({ page, user, shoot }) => {

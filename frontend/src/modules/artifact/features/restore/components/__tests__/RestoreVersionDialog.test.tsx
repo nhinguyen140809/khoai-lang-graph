@@ -6,6 +6,8 @@ import {
   itemFixtureByKey,
 } from '@/mocks/artifacts/fixtures/artifacts.fixtures'
 import { projectIds } from '@/mocks/shared/db'
+import { recordChangeMessages } from '@/modules/artifact/entities'
+import { openPage } from '@/test/msw'
 import { renderWithProviders } from '@/test/render'
 import { expectText, pressButton, spyOnToast } from '@/test/steps'
 
@@ -49,7 +51,8 @@ describe('RestoreVersionDialog', () => {
 
   it('stays open with a toast when the restore fails', async () => {
     const toasts = spyOnToast('error')
-    // The specification is not under review: the mock refuses the change.
+    // The run works: the mock refuses the change.
+    openPage('/?mock-run-status=running')
     const specificationItem = itemFixtureByKey(projectIds.mentor, 'REQ-001')
     renderWithProviders(
       <RestoreVersionDialog
@@ -63,9 +66,7 @@ describe('RestoreVersionDialog', () => {
 
     await pressButton('Restore')
 
-    expect(toasts).toHaveBeenCalledWith(
-      'This document cannot change now. It can change while it waits for your review.',
-    )
+    expect(toasts).toHaveBeenCalledWith(recordChangeMessages.locked)
   })
 
   it('speaks of a document when the record is an artifact', async () => {

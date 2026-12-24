@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { type ContentValues, contentValuesSchema } from '@/modules/workflow/entities/@x/artifact'
+import { contentValuesSchema } from '@/modules/workflow/entities/@x/artifact'
 
 import { originSchema, type ReviewStatus, reviewStatuses } from '../artifacts/artifacts.types'
 
@@ -78,25 +78,4 @@ export interface ArtifactItemFilters extends ItemFilters {
   parentItemId?: string | undefined
   /** The items as they were when the artifact was at this version. */
   version?: number | undefined
-}
-
-/** The body of a change of an item: the fields it sets, the others stay as they are. */
-export interface UpdateItemBody {
-  /** The fields of the content to set, which join the content the item has. */
-  content?: ContentValues | undefined
-  review_status?: ReviewStatus | undefined
-}
-
-/** The body that makes an item by hand: the server gives it its key and puts it last under its parent. */
-export interface CreateItemBody {
-  kind: string
-  content: ContentValues
-  /** The section or epic that holds it; null or left out for the top level. */
-  parent_item_id?: string | null | undefined
-}
-
-/** The body that moves an item: under this parent, at this position among its children. */
-export interface MoveItemBody {
-  parent_item_id: string | null
-  position: number
 }

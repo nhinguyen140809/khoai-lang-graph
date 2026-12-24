@@ -70,7 +70,6 @@ describe('POST /runs/{run_id}/resume', () => {
       option: 'accept',
       feedback: null,
       answers: {},
-      modified_items: [],
     })
 
     expect(answered).toMatchObject({
@@ -89,7 +88,6 @@ describe('POST /runs/{run_id}/resume', () => {
       option: 'accept',
       feedback: null,
       answers: {},
-      modified_items: [],
     }
     const path = apiEndpoints.runResume.path({ runId: runIds.mentorMain3 })
     const headers = { [HttpHeader.IdempotencyKey]: 'answer-once' }

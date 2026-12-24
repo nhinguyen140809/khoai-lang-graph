@@ -113,7 +113,6 @@ const checkpointNodeSchema = z.object({
   prompt: z.string(),
   /** The kinds of the artifacts under review. */
   review_artifact_kinds: z.array(z.string()),
-  allow_edits: z.boolean(),
   options: z.array(checkpointOptionSchema),
   questions: z.array(checkpointQuestionSchema),
   /** Whether the agent before the checkpoint may add questions at run time. */

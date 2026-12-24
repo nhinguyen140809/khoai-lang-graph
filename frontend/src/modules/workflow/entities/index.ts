@@ -31,7 +31,6 @@ export type { ReviewableCheckpoint } from './checkpoints/checkpoints.types'
 export { reviewableCheckpoints } from './checkpoints/checkpoints.utils'
 export { checkpointNodes } from './checkpoints/checkpoints.utils'
 export { useReviewableCheckpoints } from './checkpoints/hooks/useCheckpointQueries'
-export { ContentFieldInput } from './content/components/content-input/ContentFieldInput'
 export { ContentFieldList } from './content/components/ContentFieldList'
 export { ContentFieldValue } from './content/components/ContentFieldValue'
 export { InlineFieldValues } from './content/components/InlineFieldValues'
@@ -50,21 +49,14 @@ export { listColumns, summaryFields } from './content/fields/list-columns.utils'
 export { useValueLabelOf } from './content/value-labels/hooks/useValueLabelOf'
 export { nonStatusTone } from './content/value-labels/value-labels.utils'
 export { avatarOf } from './content/values/avatar.utils'
-export type { ContentFormValues } from './content/values/content-form.schema'
-export { contentFormValuesSchema, withContentProblems } from './content/values/content-form.schema'
 export type { ContentValues, ValueDefinition } from './content/values/content-values.types'
 export { contentValuesSchema } from './content/values/content-values.types'
 export {
-  changedFields,
   contentChanges,
   findQuote,
   hasGroupedRatings,
   hasListValue,
-  initialValue,
-  toStoredContent,
-  validateContent,
   valueTitle,
-  withoutEmptyEntries,
 } from './content/values/content-values.utils'
 export { useItemTitleOf } from './content/values/hooks/useItemTitleOf'
 export { extensionFieldText, itemTitle } from './content/values/item-title.utils'

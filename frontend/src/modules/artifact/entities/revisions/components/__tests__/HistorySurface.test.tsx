@@ -23,8 +23,8 @@ import { HistorySurface } from '../HistorySurface'
 import { historyCurrentVersion, historyTarget } from './history.fixtures.data'
 
 /** The surface with the state of its history, which the page holds. */
-function Surface({ isHidden = false }: { isHidden?: boolean }) {
-  const view = useHistoryView(historyCurrentVersion, { isHidden })
+function Surface() {
+  const view = useHistoryView(historyCurrentVersion)
   return (
     <HistorySurface
       target={historyTarget}

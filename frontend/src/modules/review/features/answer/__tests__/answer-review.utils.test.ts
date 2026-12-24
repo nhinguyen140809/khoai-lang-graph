@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 
-import type { ArtifactItem } from '@/modules/artifact/entities'
 import type { InterruptOption, InterruptQuestion } from '@/modules/review/entities'
 import type { CheckpointOption, QuestionAnswer } from '@/modules/workflow/entities'
 
@@ -16,7 +15,6 @@ import {
   isKeptByField,
   isSendByEnter,
   isTextLine,
-  modifiedItemsOf,
   neighborOf,
   resumeRunBody,
   stepKeyOf,
@@ -119,31 +117,20 @@ describe('answerProblem', () => {
   })
 })
 
-describe('resumeRunBody and modifiedItemsOf', () => {
+describe('resumeRunBody', () => {
   it('builds the body with the chosen option, the feedback trimmed and the answers', () => {
+    const answers = { users: answer({ choice_keys: ['students'] }) }
     const body = resumeRunBody(
-      { id: 'i1', allow_edits: true } as never,
-      {
-        option: 'reject',
-        feedback: '  Ask both sides.  ',
-        answers: { users: answer({ choice_keys: ['students'] }) },
-      },
-      [],
+      { id: 'i1' },
+      { option: 'reject', feedback: '  Ask both sides.  ', answers },
     )
 
-    expect(body).toMatchObject({
+    expect(body).toEqual({
       interrupt_id: 'i1',
       option: 'reject',
       feedback: 'Ask both sides.',
-      modified_items: [],
+      answers,
     })
-  })
-
-  it('gives no modified item when the review does not take edits', () => {
-    const items = [{ id: 'i1', version: 2 } as ArtifactItem]
-
-    expect(modifiedItemsOf({ allow_edits: false }, items)).toEqual([])
-    expect(modifiedItemsOf({ allow_edits: true }, items)).toEqual([{ item_id: 'i1', version: 2 }])
   })
 })
 
