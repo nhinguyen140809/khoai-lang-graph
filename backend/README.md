@@ -25,9 +25,8 @@ backend/
 │   ├── agents/                 # LangGraph graphs; never import features/ or api/
 │   ├── modules/model_access/                    # provider-agnostic model layer (role -> model)
 │   ├── shared/                 # code that knows no business: document search, logging, types
-│   ├── tools/ integrations/    # agent tools and external clients
+│   ├── tools/                  # builds the document search of a run from the settings
 │   ├── platform/               # db engine, storage, run executor
-│   ├── domain/                # content models + integrity rules; imports nothing
 │   └── settings/               # one class per concern: environment + config/app.yaml
 ├── migrations/                 # Alembic (created with the first schema)
 └── tests/                      # pytest: unit + API parity (httpx/ASGI)

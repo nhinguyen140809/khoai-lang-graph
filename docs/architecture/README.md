@@ -100,12 +100,11 @@ This section describes the code as it is. The target structure (modules cut by f
 |---|---|
 | `api/` | Mounts the feature routers under `/api/v1`; finds the user of a session, limits the requests of a user, and turns every error into a response |
 | `features/` | One package per business feature: `me` (account, sessions, settings), `projects`, `threads`, `runs`, `artifacts`, `documents`, `exports`, `assistant`. Each has a router, schemas, a service and models. `runs/` also holds the run executor (`executor.py`, `background.py`), which walks the workflow graph and saves the state after each step |
-| `modules/workflow/` | The workflows (the folder `agents/` of the diagram): `requirements_engineering/` (graph, nodes, routing, state, prompts, output models, the ports the graph needs from outside, and the versioned definition) and `assistance/` (the definition and the prompt of the assistant), see [Workflow definitions](../workflow/README.md); `shared/` holds the definition schema, the catalogs and the common settings of the prompts |
+| `modules/workflow/` | The workflows (the folder `agents/` of the diagram): `requirements_engineering/` (graph, nodes, routing, state, prompts, output models, the ports the graph needs from outside, and the versioned definition) and `assistance/` (the definition and the prompt of the assistant), see [Workflow definitions](../workflow/README.md); `shared/` holds the definition schema, the catalogs and the common settings of the prompts; `infrastructure/` serves the definition and the catalog of acts over HTTP |
 | `modules/model_access/` | The only place that creates chat models: resolves an agent role to a provider and model from `config/models.yaml`, and computes the usage and cost of a call from the tokens the provider reports. The cost limits are checked by the run executor before each call |
 | `tools/` | The web and paper search that the corpus builder uses |
-| `integrations/` | Empty |
 | `platform/` | Database engine and session, the origin of an edit, serialization helpers; `platform/http/` holds what the routers of every feature need: the request dependencies, the page envelope, idempotency and the counting of the rate limits |
-| `domain/` | Business rules that need no infrastructure: content schemas of the artifact kinds and item kinds, integrity rules of artifacts, items and trace links, key format, domain errors. Imports no other module |
+| `modules/artifacts/domain/` | Business rules that need no infrastructure: content schemas of the artifact kinds and item kinds (`content/`), integrity rules of artifacts, items and trace links, key format, domain errors. Imports no other module |
 | `shared/` | Code that knows no business: `types/` (the error of the API and the media types) and `observability/` (the setup of logging) |
 | `settings/` | Application settings, one class per concern |
 
