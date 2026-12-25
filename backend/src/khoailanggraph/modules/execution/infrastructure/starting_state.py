@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 
 from khoailanggraph.modules import workflow
@@ -34,7 +35,7 @@ from khoailanggraph.modules.workflow import (
     ReviewBrief,
     make_initial_state,
 )
-from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
@@ -49,6 +50,9 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.random_ids import UUID
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
+# The questions of a review and the answers of the user, as their rows keep them.
+_ASKED = TypeAdapter(list[workflow.AskedQuestion])
+_ANSWERS = TypeAdapter(dict[str, workflow.QuestionAnswer])
 
 
 @dataclass
@@ -110,7 +114,7 @@ class StartingState:
             state["start_at"] = INTENT_ROUTER
         return state
 
-    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0912, PLR0915, PLR0914 - older than the rule
+    def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0915, PLR0914 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
         interrupt = self.walk.session.get(InterruptRow, interrupt_id)
         decision = self.walk.session.scalar(
@@ -125,7 +129,8 @@ class StartingState:
             raise ValueError(msg)
         state = workflow.checked_state(read_object(step.state_json))
         option = str(decision.option or "")
-        asked, given = read_list(interrupt.questions_json), read_object(decision.answers_json)
+        asked = _ASKED.validate_python(read_list(interrupt.questions_json))
+        given = _ANSWERS.validate_python(read_object(decision.answers_json))
         outcome = workflow.answered_outcome(
             NodeId(interrupt.node), option, decision.feedback, asked, given
         )
@@ -133,28 +138,22 @@ class StartingState:
         feedback = outcome["feedback"]
         if feedback:
             state["human_feedback"] = [*state["human_feedback"], feedback]
-        answers = read_object(decision.answers_json)
-        prompts = {
-            str(q.get("key")): str(q.get("prompt", q.get("key")))
-            for q in read_list(interrupt.questions_json)
-        }
+        prompts = {question["key"]: question["prompt"] for question in asked}
         clarifications = []
-        for key, answer in (answers or {}).items():
-            if not isinstance(answer, dict):
-                continue
-            text = answer.get("text") or ", ".join(answer.get("choice_keys") or [])
-            if not text and answer.get("number") is not None:
-                text = str(answer.get("number"))
+        for key, answer in given.items():
+            text = answer["text"] or ", ".join(answer["choice_keys"])
+            if not text and answer["number"] is not None:
+                text = str(answer["number"])
             if text:
-                clarifications.append(f"- {prompts.get(str(key), str(key))}: {text}")
+                clarifications.append(f"- {prompts.get(key, key)}: {text}")
         state["status"] = RunStatus.RUNNING
         state["interrupt_payload"] = None
         chosen: Mapping[str, object] = next(
-            (entry for entry in read_list(interrupt.options_json) if entry["key"] == option), {}
+            (entry for entry in read_objects(interrupt.options_json) if entry["key"] == option), {}
         )
         self.walk.journal.user_id = decision.decided_by
         if chosen.get("approves"):
-            for ref in read_list(interrupt.artifacts_json):
+            for ref in read_objects(interrupt.artifacts_json):
                 self.walk.changes.approve_artifact(parse_artifact_id(str(ref["artifact_id"])))
             run_unit_of_work(self.walk.session).save(self.walk.changes, self.walk.journal)
         target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
@@ -187,7 +186,7 @@ class StartingState:
         state["status"] = RunStatus.RUNNING
         state["error"] = None
         state["interrupt_payload"] = None
-        state["run_config"] = self.walk.config
+        state["run_config"] = dict(self.walk.config)
         state["start_at"] = node
         return state
 

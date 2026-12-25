@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import item_versions
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     artifact_revision_at,
     changed_columns,
@@ -150,10 +151,10 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     else:
         revision = await artifact_revision_at(session, artifact_id, version)
         rows = []
-        for entry in read_list(revision.item_versions_json):
+        for entry in item_versions(revision.item_versions_json):
             item = await session.get(ArtifactItemRow, UUID(entry["item_id"]))
             if item is not None:
-                item_revision = await item_revision_at(session, item.id, int(entry["version"]))
+                item_revision = await item_revision_at(session, item.id, entry["version"])
                 rows.append(item_at_revision(item, item_revision))
     numbering = outline_of(rows)
     kept = [

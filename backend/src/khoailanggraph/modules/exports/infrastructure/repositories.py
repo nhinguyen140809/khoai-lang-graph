@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
+from pydantic import TypeAdapter
 from sqlalchemy import select
 
 from khoailanggraph.modules.exports.domain.export import Export, ExportPage, IncludedArtifact
@@ -16,7 +17,7 @@ from khoailanggraph.modules.exports.infrastructure.tables import ExportRow
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.database.paging import fetch_page
 from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind  # noqa: TC001 - pydantic reads the annotations of a TypedDict at run time
 from khoailanggraph.shared.utc import assume_utc
 
 if TYPE_CHECKING:
@@ -25,6 +26,18 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
+
+class _IncludedRecord(TypedDict):
+    """An artifact that an export holds, as its row keeps it."""
+
+    artifact_id: str
+    kind: ArtifactKind
+    title: str
+    version: int
+
+
+_INCLUDED = TypeAdapter(list[_IncludedRecord])
 
 
 def _export_of(row: ExportRow) -> Export:
@@ -40,12 +53,12 @@ def _export_of(row: ExportRow) -> Export:
         storage_key=row.storage_key,
         included_artifacts=tuple(
             IncludedArtifact(
-                artifact_id=parse_artifact_id(str(entry["artifact_id"])),
-                kind=ArtifactKind(str(entry["kind"])),
-                title=str(entry["title"]),
-                version=int(entry["version"]),
+                artifact_id=parse_artifact_id(entry["artifact_id"]),
+                kind=entry["kind"],
+                title=entry["title"],
+                version=entry["version"],
             )
-            for entry in read_list(row.included_artifacts_json)
+            for entry in _INCLUDED.validate_python(read_list(row.included_artifacts_json))
         ),
         created_at=assume_utc(row.created_at),
         updated_at=assume_utc(row.updated_at),

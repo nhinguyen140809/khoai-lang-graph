@@ -11,10 +11,8 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.shared.catalogs": 2,
     "modules.artifacts.domain.content.registry": 4,
     "modules.artifacts.domain.rules": 1,
-    "modules.artifacts.infrastructure.user_versions": 1,
     "modules.artifacts.infrastructure.tables": 1,
     "modules.execution.infrastructure.graph_walker": 4,
     "modules.model_access.registry": 1,
     "modules.model_access.usage": 3,
-    "shared.database.json_bytes": 2,
 }

@@ -24,7 +24,12 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.workflow import StageName
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.database.json_bytes import (
+    json_bytes,
+    read_list,
+    read_object,
+    read_objects,
+)
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -77,8 +82,8 @@ def _interrupt_of_row(row: InterruptRow) -> Interrupt:
         step_id=row.step_id,
         node=row.node,
         prompt=row.prompt,
-        options=tuple(read_list(row.options_json)),
-        questions=tuple(read_list(row.questions_json)),
+        options=tuple(read_objects(row.options_json)),
+        questions=tuple(read_objects(row.questions_json)),
         reviewed_artifact_ids=frozenset(
             UUID(ArtifactRef.model_validate(ref).artifact_id)
             for ref in read_list(row.artifacts_json)

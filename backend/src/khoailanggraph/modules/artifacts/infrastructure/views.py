@@ -131,7 +131,7 @@ class _ItemFields(TypedDict):
     updated_by: schemas.Origin
     created_at: datetime
     updated_at: datetime
-    content: dict[str, object]
+    content: Mapping[str, object]
 
 
 def _item_fields(row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]) -> _ItemFields:

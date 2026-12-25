@@ -7,7 +7,10 @@ of `json_bytes` is assigned to the column.
 from __future__ import annotations
 
 import json
-from typing import Any
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from pydantic import JsonValue
 
 
 def json_bytes(value: object) -> bytes:
@@ -15,17 +18,24 @@ def json_bytes(value: object) -> bytes:
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
-def read_object(column: bytes | None) -> dict[str, Any]:
+def read_object(column: bytes | None) -> dict[str, JsonValue]:
     """The JSON object of a column; empty when the column holds nothing or something else."""
     value = _read(column)
     return value if isinstance(value, dict) else {}
 
 
-def read_list(column: bytes | None) -> list[Any]:
+def read_list(column: bytes | None) -> list[JsonValue]:
     """The JSON list of a column; empty when the column holds nothing or something else."""
     value = _read(column)
     return value if isinstance(value, list) else []
 
 
-def _read(column: bytes | None) -> object:
-    return json.loads(column) if column else None
+def read_objects(column: bytes | None) -> list[dict[str, JsonValue]]:
+    """The JSON objects of a column that holds a list of them; an entry that is not an object is
+    left out."""
+    return [entry for entry in read_list(column) if isinstance(entry, dict)]
+
+
+def _read(column: bytes | None) -> JsonValue:
+    value: JsonValue = json.loads(column) if column else None
+    return value

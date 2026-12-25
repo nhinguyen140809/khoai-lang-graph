@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import operator
 from enum import StrEnum
-from typing import Annotated, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Annotated, NotRequired, TypedDict
 
 from pydantic import TypeAdapter
 
@@ -36,6 +36,9 @@ from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGr
     ArtifactKind,
     ItemKind,
 )
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
 class ItemRef(TypedDict):  # noqa: D101 - older than the rule
@@ -193,7 +196,7 @@ def read_state_update(fields: object) -> REStateUpdate:
 def make_initial_state(
     project_id: str,
     initial_intent: str,
-    run_config: dict[str, object],
+    run_config: Mapping[str, object],
     *,
     first_run: bool,
 ) -> REState:
@@ -201,7 +204,7 @@ def make_initial_state(
     return REState(
         project_id=project_id,
         initial_intent=initial_intent,
-        run_config=run_config,
+        run_config=dict(run_config),
         first_run=first_run,
         elicitation_plan=None,
         research_corpus=None,

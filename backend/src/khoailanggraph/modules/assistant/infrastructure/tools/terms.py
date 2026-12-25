@@ -31,9 +31,9 @@ async def _project_meaning(ctx: ToolContext, name: str) -> str | None:
     document = await latest_artifact(ctx, DEFINING_DOCUMENT)
     if document is None:
         return None
-    content = read_object(document.content_json)
-    for entry in content.get("definitions") or []:
-        if normal(str(entry.get("term", ""))) == name:
+    definitions = read_object(document.content_json).get("definitions")
+    for entry in definitions if isinstance(definitions, list) else []:
+        if isinstance(entry, dict) and normal(str(entry.get("term", ""))) == name:
             ctx.reads.note_artifact(document)
             return str(entry.get("definition", ""))
     return None

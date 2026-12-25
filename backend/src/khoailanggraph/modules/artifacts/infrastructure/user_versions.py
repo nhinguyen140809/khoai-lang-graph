@@ -14,14 +14,20 @@ a new version of the artifact and its revision.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.application.user_changes import check_read_version
 from khoailanggraph.modules.artifacts.domain import messages
-from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
+from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
+    ItemSnapshot,
+    artifact_snapshot,
+    item_snapshot,
+    item_versions,
+)
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,
@@ -33,7 +39,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ItemRevisionRow,
 )
 from khoailanggraph.shared.database import origin as origins
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.errors import invalid_state, not_found
@@ -80,15 +86,15 @@ def _changed_item(row: ArtifactItemRow, reason: ChangeReason, by: Origin, sessio
 
 
 def _apply_snapshot(
-    row: ArtifactItemRow, snapshot: dict[str, Any], live_parents: set[ItemId]
+    row: ArtifactItemRow, snapshot: ItemSnapshot, live_parents: set[ItemId]
 ) -> None:
     """Put an item back to what a revision says: its content, place and review status."""
     row.content_json = json_bytes(snapshot.get("content", {}))
-    row.position = int(snapshot.get("position", row.position))
+    row.position = snapshot.get("position", row.position)
     parent = snapshot.get("parent_item_id")
     parent_id = ItemId(UUID(parent)) if parent else None
     row.parent_item_id = parent_id if parent_id in live_parents else None
-    row.review_status = ReviewStatus(snapshot.get("review_status", row.review_status))
+    row.review_status = snapshot.get("review_status", row.review_status)
 
 
 def restore_artifact(
@@ -109,14 +115,14 @@ def put_artifact_back(
     revision = session.get(ArtifactRevisionRow, (artifact_id, version))
     if revision is None:
         raise not_found(messages.VERSION_NOT_FOUND)
-    snapshot = read_object(revision.snapshot_json)
+    snapshot = artifact_snapshot(revision.snapshot_json)
     row.title = snapshot.get("title", row.title)
     row.summary = snapshot.get("summary")
     row.content_json = json_bytes(snapshot.get("content", {}))
     row.review_status = snapshot.get("review_status", row.review_status)
     wanted = {
-        ItemId(UUID(entry["item_id"])): int(entry["version"])
-        for entry in read_list(revision.item_versions_json)
+        ItemId(UUID(entry["item_id"])): entry["version"]
+        for entry in item_versions(revision.item_versions_json)
     }
     every = list(
         session.scalars(select(ArtifactItemRow).where(ArtifactItemRow.artifact_id == artifact_id))
@@ -128,7 +134,7 @@ def put_artifact_back(
             if then is None:
                 continue
             item.deleted_at = None
-            _apply_snapshot(item, read_object(then.snapshot_json), parents)
+            _apply_snapshot(item, item_snapshot(then.snapshot_json), parents)
             _changed_item(item, ChangeReason.RESTORED, by, session)
         elif item.deleted_at is None:
             item.deleted_at = utcnow()
@@ -163,7 +169,7 @@ def restore_item(
         raise not_found(messages.VERSION_NOT_FOUND)
     parents = {entry.id for entry in _live_items(session, row.artifact_id)}
     row.deleted_at = None
-    _apply_snapshot(row, read_object(revision.snapshot_json), parents)
+    _apply_snapshot(row, item_snapshot(revision.snapshot_json), parents)
     _changed_item(row, ChangeReason.RESTORED, by, session)
     bump_artifact(session, artifact, ChangeReason.RESTORED, by)
     return row

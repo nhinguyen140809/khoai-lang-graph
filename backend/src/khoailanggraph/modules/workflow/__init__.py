@@ -42,6 +42,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition import 
     latest_definition,
     latest_link_types,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+    QuestionAnswer,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
     checkpoint_purpose,
 )
@@ -49,6 +52,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.entry_reader impor
 from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
 from khoailanggraph.modules.workflow.requirements_engineering.orchestrator import next_persona
 from khoailanggraph.modules.workflow.requirements_engineering.review import answered_outcome
+from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
 from khoailanggraph.modules.workflow.requirements_engineering.routing import (
     OTHER_OPTION,
     next_after_checkpoint,
@@ -81,6 +85,7 @@ __all__ = [
     "OTHER_OPTION",
     "ArtifactDirectiveRecord",
     "ArtifactRef",
+    "AskedQuestion",
     "CheckpointPurpose",
     "DirectiveItem",
     "DirectiveItemRole",
@@ -93,6 +98,7 @@ __all__ = [
     "ItemRecord",
     "ItemRef",
     "NodeId",
+    "QuestionAnswer",
     "QuestionSource",
     "QuestionType",
     "REState",

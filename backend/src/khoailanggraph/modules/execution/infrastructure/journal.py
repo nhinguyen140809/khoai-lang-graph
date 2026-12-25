@@ -17,7 +17,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunSt
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, fit_note, latest_definition
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
 from khoailanggraph.shared.database.numbering import next_number
 from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
@@ -103,7 +103,7 @@ class RunJournal(ChangeJournal):
         step = self.session.get(RunStepRow, self.step_id)
         if step is None:
             return
-        kept = read_list(step.notes_json)
+        kept = read_objects(step.notes_json)
         # A note that was sent while the model wrote it comes again with the finished answer.
         known = {(entry["kind"], entry["text"]) for entry in kept}
         for note in notes:

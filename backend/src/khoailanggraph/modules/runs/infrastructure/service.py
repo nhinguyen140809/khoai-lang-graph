@@ -26,7 +26,7 @@ from khoailanggraph.modules.workflow import (
     checkpoint_purpose,
     definition_of_run,
 )
-from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
@@ -99,7 +99,7 @@ def interrupt_output(
 ) -> schemas.Interrupt:
     """An interrupt with its options, questions and decision, its purpose read from the definition
     version of its run; a question written without a source is one of the definition."""
-    questions = read_list(row.questions_json)
+    questions = read_objects(row.questions_json)
     return schemas.Interrupt(
         id=str(row.id),
         run_id=str(row.run_id),
@@ -189,7 +189,7 @@ def run_step_output(row: RunStepRow) -> schemas.RunStep:
 
 async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.Directive:
     """A directive with the items it refers to, each as the reference of the item now."""
-    entries = read_list(row.items_json)
+    entries = read_objects(row.items_json)
     items: list[schemas.DirectiveItem] = []
     for entry in entries:
         item = await session.get(ArtifactItemRow, UUID(str(entry["item_id"])))
@@ -199,7 +199,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
                     item=schemas.ItemRef(
                         item_id=str(item.id), kind=item.kind, key=item.key, version=item.version
                     ),
-                    role=DirectiveItemRole(entry["role"]),
+                    role=DirectiveItemRole(str(entry["role"])),
                 )
             )
     return schemas.Directive(

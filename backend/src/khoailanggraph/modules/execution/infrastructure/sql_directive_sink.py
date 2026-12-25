@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
 from khoailanggraph.modules.workflow import DirectiveSink, NodeId
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
 from khoailanggraph.shared.random_ids import UUID, new_id
 from khoailanggraph.shared.types.aggregate_ids import RunId
 
@@ -73,6 +73,6 @@ class SqlDirectiveSink(DirectiveSink):
             "target_node": NodeId(row.target_node),
             "iteration": row.iteration,
             "instruction": row.instruction,
-            "item_ids": [str(entry["item_id"]) for entry in read_list(row.items_json)],
+            "item_ids": [str(entry["item_id"]) for entry in read_objects(row.items_json)],
             "consumed": row.consumed_by_step_id is not None,
         }

@@ -217,10 +217,8 @@ module = [
     "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.rules",
-    "khoailanggraph.modules.artifacts.infrastructure.user_versions",
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.usage",
-    "khoailanggraph.shared.database.json_bytes",
 ]
 disallow_any_explicit = false
 
