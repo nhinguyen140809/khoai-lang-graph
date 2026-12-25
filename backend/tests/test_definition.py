@@ -231,4 +231,4 @@ def test_command_catalog_keys_are_unique_described_and_checked() -> None:
     for entry in catalog["commands"]:
         assert entry["title"].strip(), entry["key"]
         assert entry["description"].strip(), entry["key"]
-        assert entry["needs"] in {"none", "artifact", "item", "review"}, entry["key"]
+        assert entry["needs"] in set(catalogs.CommandNeed), entry["key"]

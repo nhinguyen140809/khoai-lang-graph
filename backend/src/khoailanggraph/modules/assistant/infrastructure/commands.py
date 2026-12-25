@@ -138,10 +138,11 @@ async def _needs_review(
 # What each `needs` of the catalog checks before a command leaves. A `needs` that is not here keeps
 # its commands from leaving, and a test fails on a catalog that names one.
 _CHECKS: dict[
-    str, Callable[[AsyncSession, ProjectSnapshot, UiCommand, set[str]], Awaitable[bool]]
+    catalogs.CommandNeed,
+    Callable[[AsyncSession, ProjectSnapshot, UiCommand, set[str]], Awaitable[bool]],
 ] = {
-    "none": _needs_nothing,
-    "artifact": _needs_document,
-    "item": _needs_item,
-    "review": _needs_review,
+    catalogs.CommandNeed.NONE: _needs_nothing,
+    catalogs.CommandNeed.ARTIFACT: _needs_document,
+    catalogs.CommandNeed.ITEM: _needs_item,
+    catalogs.CommandNeed.REVIEW: _needs_review,
 }

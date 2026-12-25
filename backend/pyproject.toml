@@ -210,7 +210,6 @@ module = [
     "khoailanggraph.modules.workflow.assistance.definition",
     "khoailanggraph.modules.workflow.requirements_engineering.decisions",
     "khoailanggraph.modules.workflow.requirements_engineering.definition_sections",
-    "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.api.errors",
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.rules",

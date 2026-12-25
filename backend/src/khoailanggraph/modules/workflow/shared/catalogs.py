@@ -8,8 +8,11 @@ the commands of the command catalog are what the app may ask a client to run aft
 from __future__ import annotations
 
 import json
+from enum import StrEnum
 from importlib import resources
-from typing import Any
+from typing import Any, TypedDict
+
+from pydantic import TypeAdapter
 
 # The package of what every workflow shares: the catalogs, the guide and the common prompts.
 SHARED_PACKAGE = __package__
@@ -26,18 +29,52 @@ def definition_schema() -> dict[str, Any]:
     return _read("definition.schema.json")
 
 
-def act_catalog() -> dict[str, dict[str, Any]]:
+class ActEntry(TypedDict):
+    """An act that a client may show around the face of an agent while it works."""
+
+    key: str
+    title: str
+    description: str
+
+
+class CommandNeed(StrEnum):
+    """What is checked before a command leaves: nothing, a document or an item of the project, or a
+    review that waits for the user."""
+
+    NONE = "none"
+    ARTIFACT = "artifact"
+    ITEM = "item"
+    REVIEW = "review"
+
+
+class CommandEntry(TypedDict):
+    """A command that the app may ask a client to run, and what is checked before it leaves."""
+
+    key: str
+    title: str
+    description: str
+    needs: CommandNeed
+
+
+_ACTS = TypeAdapter(list[ActEntry])
+_COMMANDS = TypeAdapter(list[CommandEntry])
+
+
+def act_catalog() -> dict[str, ActEntry]:
     """The acts a client may show, keyed by act: the keys that `acts` of a stage or tool name."""
-    return {str(entry["key"]): entry for entry in _read("acts.catalog.json")["acts"]}
+    return {
+        entry["key"]: entry for entry in _ACTS.validate_python(_read("acts.catalog.json")["acts"])
+    }
 
 
-def command_catalog() -> dict[str, dict[str, Any]]:
+def command_catalog() -> dict[str, CommandEntry]:
     """The commands the app may ask a client to run, keyed by command.
 
     `needs` says what is checked before a command leaves: `none`, a document (`artifact`) or an item
     (`item`) of the project, or a `review` that waits for the user.
     """
-    return {str(entry["key"]): entry for entry in _read("commands.catalog.json")["commands"]}
+    commands = _COMMANDS.validate_python(_read("commands.catalog.json")["commands"])
+    return {entry["key"]: entry for entry in commands}
 
 
 def guide_page(name: str) -> str:
