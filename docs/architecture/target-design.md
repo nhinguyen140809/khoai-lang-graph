@@ -244,8 +244,8 @@ Vị trí chính xác của từng class trong ba package của module được 
 | `definition/loader.py` | đọc definition.v*.json, validate bằng pydantic schema, trả object typed |
 | `prompts/PromptRegistry` | trả prompt text của (role, version), từ file .md |
 | `outputs/*` | pydantic model output theo role (từ outputs.py, tách file theo role); chọn version theo definition |
-| `nodes/planner.py` ... `nodes/validation.py` | mỗi file nhóm node của 1-2 role: planner, corpus (corpus_builder), miner (stakeholder_miner), generator (persona_generator), interviewing (interviewer + persona_agent), analysis (analyst), engineering (requirement_engineer + backlog_manager), validation (validator), routing (intent_router), checkpoints (checkpoint_plan/personas/analysis/spec, ask_*, rework_elicitation) |
-| `nodes/common.py` | `safe_node`, `_invoke` (qua Model client), lắp instruction; phần link/quote chuyển sang dùng domain của Artifacts |
+| `nodes/<role>.py` | mỗi file chứa node của một role: planner, corpus_builder, stakeholder_miner, persona_generator, interviewer, persona_agent, analyst, rework_elicitation, requirement_engineer, backlog_manager, validator, intent_router. Node của review point (checkpoint_plan/personas/analysis/spec, ask_*) ở `checkpoints.py`. Đã tách; các node vẫn là hàm |
+| `nodes/model_calls.py`, `nodes/asking.py`, `nodes/links.py`, `nodes/interviews.py`, `nodes/interview_coverage.py` | phần dùng chung của các node: gọi model theo prompt và context recipe của role (`invoke`, `ask`); hỏi người dùng trước khi viết; link và quote; transcript và trạng thái của interview; phần của plan mà interview còn phải hỏi. `safe_node` ở `step.py`. Phần link/quote chuyển sang dùng domain của Artifacts, phần interview chuyển sang `context/` |
 | `context/` | công thức context của từng role và các hàm thuần dựng chữ cho section: chủ đề và dữ liệu cần thu thập của plan, phần đã thu thập được, kiến thức của persona, transcript. Interviewer và persona agent dùng chung các hàm này. Hàm nhận dữ liệu đã đọc, không tự đọc, nên test được mà không cần DB |
 | `next_node` | hàm thuần chọn node kế tiếp từ definition và state, thay các hàm của `routing.py`; không import LangGraph |
 
@@ -486,7 +486,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `api/errors.py`, `platform/http/` (dependency của request, Page, Cursor, idempotency, rate limit) | Phần error đã ở `shared/types`. `platform/http/` chuyển thành một package của `shared/`, không vào `shared/types` vì nó dùng FastAPI và SQLAlchemy |
 | `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain` |
 | `domain/run_config` | `modules/runs/domain` |
-| `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py`. Đã chuyển thư mục sang `modules/workflow/requirements_engineering/`; việc đổi tên và tách `nodes.py` chưa làm |
+| `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py`. Đã chuyển thư mục sang `modules/workflow/requirements_engineering/` và tách `nodes.py`; việc đổi tên chưa làm |
 | `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`). Đã chuyển thư mục sang `modules/workflow/shared/`; việc chia vào `definition/` và `prompts/` chưa làm |
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
@@ -547,7 +547,7 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
    application và repository (bảng các module còn lại ở mục 4); executor chưa tách.
 5. Thay `SqlArtifactSink` bằng các interface đọc ở mục 3 cùng adapter trong Execution; việc
    ghi kết quả bước chuyển sang step execution.
-6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`.
+6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`. Đã dời code: mỗi role một file và các file dùng chung; các hàm chưa đi tới đích của mục 7.1.
 7. `ProviderRegistry` thay if/elif.
 8. Nhiều worker trên Postgres với `RunJobHandler`, theo `scale-worker-plan.md`. Bước này đã làm.
 9. Tách module Usage theo mục 4, sau bước 4, khi executor đã dùng session async. Migration

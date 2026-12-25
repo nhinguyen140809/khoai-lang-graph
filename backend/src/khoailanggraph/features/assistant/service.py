@@ -50,7 +50,6 @@ from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.agents.context import ContextBuilder
-from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
     from uuid import UUID
@@ -67,10 +66,6 @@ logger = structlog.get_logger(__name__)
 
 PROMPTS_PACKAGE = "khoailanggraph.modules.workflow.assistance"
 ASSISTANT_PROMPT_VERSION = assistance.prompt_version(assistance.ASSISTANT_ROLE)
-
-
-def _language(project: ProjectSnapshot) -> str:
-    return "English" if project.output_language == Language.EN else "Vietnamese"
 
 
 async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str:
@@ -195,7 +190,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     model = asked.clients.of_role(assistance.ASSISTANT_ROLE, models, call_hooks)
     sections = ASSISTANT_RECIPE.sections_of(
         {
-            "output_language": _language(project),
+            "output_language": project.output_language.english_name,
             "project": await _project_lines(session, project),
             "history": await _history(session, thread, asked.settings),
             "tools": catalog_of(READ_TOOLS, asked.limits),

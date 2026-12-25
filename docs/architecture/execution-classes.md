@@ -61,9 +61,9 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 9 | DatabaseStateStore | `RunWalk.commit`, the step row of `StepExecution.begin` and `finish`, `RunJournal.emit` for `append_event` |
 | 10 | WorkflowDefinition, registry | `modules/workflow/requirements_engineering/definition.py`, `modules/workflow/workflows.py` (`workflow_named`), `modules/workflow/shared/definition.schema.json` |
 | 11 | Conditions, `next_step` | `routing.py` (the route functions, `next_after_checkpoint`), `orchestrator.interviews_complete` |
-| 12 | Agent roles | `nodes.py`: each `*_node` function becomes the three methods of its `ModelRole` subclass, `make_checkpoint` becomes `ReviewRole`; `outputs.py`, `review.py`, `corpus_search.run_search_loop` |
+| 12 | Agent roles | `nodes/<role>.py`: each `*_node` function becomes the three methods of its `ModelRole` subclass, `make_checkpoint` becomes `ReviewRole`; `outputs.py`, `review.py`, `corpus_search.run_search_loop` |
 | 13 | PromptLoader | `modules/workflow/prompts.py` (`load_cached`, `assemble_prompt`), unchanged |
-| 14 | MeteredModelClient | `call_hooks.RunCallHooks` with the call guards of row 8, `_load_budget`, the retry of `nodes._invoke`, `nodes._chat_turn`, `features/runs/usage.py` |
+| 14 | MeteredModelClient | `call_hooks.RunCallHooks` with the call guards of row 8, `_load_budget`, the retry of `nodes/model_calls.invoke`, `features/runs/usage.py` |
 | 15 | ModelFactory, providers, UsageHandler | `modules/model_access/factory.py` (`ModelFactory`, `ServedModel`), `modules/model_access/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `modules/model_access/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `modules/model_access/registry.py` |
 | 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`; DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |
 | 17 | StepResult and its save | `domain/rules.py` (`validate_content`, `check_link`, `check_quote`), `EntryRules`, `ChangeSet`, and `save_changes`, called once at the end of the step |
@@ -74,6 +74,6 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 - `RunState` holds only the step and the returns used. `main` also keeps the active persona and the
   interview turn in its state; either the interviewer derives them from the saved transcripts, or the
   state gains two fields.
-- The `ModelRole` structure comes from reading the model calls in `nodes.py`; it has not been tried.
-- Pull requests #122 and #123 change the workflow definition and `nodes.py`; check rows 10 to 12 again
-  after they merge.
+- The `ModelRole` structure comes from reading the model calls of the nodes; it has not been tried.
+  The split of `nodes.py` kept the functions: each role is a file of functions, and the classes of
+  row 12 come with the `ModelRole` step.

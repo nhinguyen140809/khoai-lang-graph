@@ -24,10 +24,11 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.settings import AgentSettings, DecisionSettings
     from khoailanggraph.shared.agents.model_client import ModelClient
+    from khoailanggraph.shared.search.contract import SearchHit
     from khoailanggraph.shared.types.agent_role import AgentRole
 
-# The uploaded documents of a project, by the id of the project, as pages of the corpus.
-type ProjectDocuments = Callable[[str], Sequence[Mapping[str, str]]]
+# The uploaded documents of a project, by the id of the project, as search hits of the corpus.
+type UploadedDocuments = Callable[[str], Sequence[SearchHit]]
 
 
 @dataclass(frozen=True)
@@ -53,7 +54,7 @@ class RunContext:
     directive_sink: DirectiveSink | None = None
     # Where the notes of a step go while it runs; without it, they are only kept with the result.
     note_stream: NoteStream | None = None
-    project_documents: ProjectDocuments | None = None
+    uploaded_documents: UploadedDocuments | None = None
     # The messages of the thread that the run answers, and the ones before them.
     pending_messages: Sequence[Mapping[str, str]] = ()
     message_history: Sequence[str] = ()

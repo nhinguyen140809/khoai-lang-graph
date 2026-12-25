@@ -1,0 +1,136 @@
+"""The backlog manager: writes the epics and stories of the product backlog from the
+specification."""
+
+from typing import Any
+
+from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    kinds,
+    node_ids,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
+    live_items,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import (
+    Known,
+    link_each,
+    set_summary,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
+    invoke,
+    tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
+    BacklogOutput,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ItemRef,
+    REState,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.step import (
+    StepContext,
+    safe_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.views import (
+    prompt_views,
+)
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+
+
+@safe_node(node_ids.BACKLOG_MANAGER)
+def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
+    _state: REState,
+    context: RunContext,
+    step: StepContext,
+) -> dict[str, Any]:
+    run_config = step.run_config
+    entries = step.entries
+    spec_record = entries.read_artifact(step.project_id, kinds.REQUIREMENT_SPECIFICATION)
+    spec_items = live_items(entries, spec_record)
+    spec_lines = prompt_views(spec_items) if spec_items else "(none)"
+
+    backlog_record = entries.read_artifact(step.project_id, kinds.PRODUCT_BACKLOG)
+    current_items = live_items(entries, backlog_record)
+    current_lines = prompt_views(current_items) if current_items else "(empty)"
+
+    draft: BacklogOutput = invoke(
+        roles.BACKLOG_MANAGER,
+        context,
+        BacklogOutput,
+        {
+            "output_language": run_config.output_language.english_name,
+            "specification": spec_lines,
+            "current_backlog": current_lines,
+            "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_SPEC)),
+        },
+        SCHEMA_SAYS_ALL,
+    )
+
+    known: Known = {
+        entry["key"]: {
+            "item_id": entry["item_id"],
+            "kind": entry["kind"],
+            "key": entry["key"],
+            "version": entry["version"],
+        }
+        for entry in spec_items
+    }
+
+    if backlog_record is not None:
+        ref = step.changes.update_artifact_content(
+            backlog_record["artifact_id"],
+            dict(backlog_record["content"])
+            | {
+                "product_goal": draft.product_goal,
+                "prioritization_notes": draft.prioritization_notes,
+                "definition_of_done": list(draft.definition_of_done),
+            },
+        )
+        artifact_id: str = str(ref["artifact_id"])
+        set_summary(step, artifact_id, draft.summary)
+    else:
+        created = step.changes.create_artifact(
+            step.project_id,
+            kinds.PRODUCT_BACKLOG,
+            title="User stories",
+            content={
+                "product_goal": draft.product_goal,
+                "prioritization_notes": draft.prioritization_notes,
+                "definition_of_done": list(draft.definition_of_done),
+            },
+            summary=draft.summary,
+        )
+        artifact_id = str(created["artifact_id"])
+
+    written: list[ItemRef] = []
+    drafts = DraftWriter(step.changes, artifact_id, current_items, known)
+    for draft_item in draft.items:
+        content = draft_item.model_dump(
+            mode="json",
+            exclude={"ref", "supersedes", "derived_from", "depends_on"},
+        )
+        existing = drafts.written_again(
+            kinds.BACKLOG_ITEM, str(draft_item.ref), draft_item.title, draft_item.supersedes
+        )
+        # A story already in flight keeps the state it reached: a rework changes its words, not
+        # how far the team has got with it.
+        content["delivery_status"] = (
+            str(existing["content"].get("delivery_status") or "todo")
+            if existing is not None
+            else "todo"
+        )
+        item = drafts.write(
+            kinds.BACKLOG_ITEM,
+            content,
+            ref=str(draft_item.ref),
+            supersedes=draft_item.supersedes,
+        )
+        written.append(item)
+        link_each(step, str(item["item_id"]), kinds.DERIVED_FROM, known, draft_item.derived_from)
+    for draft_item, item in zip(draft.items, written, strict=True):
+        link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, draft_item.depends_on)
+
+    tell_user(context, step, draft)
+    return {"current_stage": "backlog"}

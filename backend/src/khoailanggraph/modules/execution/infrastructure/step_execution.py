@@ -25,6 +25,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import run_code_named
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -141,7 +142,7 @@ class StepExecution:
         state = walk.state
         if step is None or state is None:
             return False
-        failed = str(self.returned.get("status", "")) == "failed"  # noqa: PLR2004 - older than the rule
+        failed = self.returned.get("status") == RunStatus.FAILED
         step.status = StepStatus.FAILED if failed else StepStatus.SUCCEEDED
         step.finished_at = utcnow()
         self.store_usage()

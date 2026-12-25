@@ -11,7 +11,9 @@ from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering import review, review_outputs
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import PROMPTS_PACKAGE
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
+    PROMPTS_PACKAGE,
+)
 from khoailanggraph.shared.types.agent_role import AgentRole
 from support.workflow_document import DOCUMENT
 

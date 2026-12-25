@@ -1,0 +1,365 @@
+"""The requirement engineer: writes the requirement specification from the analysis, after the
+questions it may ask, and closes the issues that the new version resolves."""
+
+from collections.abc import Sequence
+from typing import Any
+
+import structlog
+
+from khoailanggraph.domain.errors import StaleItemError
+from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.modules.workflow.application.ports import (
+    ItemRecord,
+)
+from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    kinds,
+    node_ids,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
+    specification_fields,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+    AppliedDecision,
+    apply_confidence_policy,
+    confidence_policy,
+    run_decision,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
+    live_items,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.asking import (
+    AskFirst,
+    ask_before_writing,
+    review_for,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import (
+    Known,
+    key_of,
+    kind_of,
+    known_of,
+    link_each,
+    set_summary,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
+    PROMPTS_PACKAGE,
+    invoke,
+    log_decision,
+    tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
+    EngineerOutput,
+    ResolutionDraft,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (
+    SpecificationQuestionsOutput,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ItemRef,
+    REState,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.step import (
+    StepContext,
+    safe_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.views import (
+    prompt_views,
+)
+from khoailanggraph.shared.prompt_files import load_text
+
+logger = structlog.get_logger(__name__)
+
+
+def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> None:
+    """Keep derived_from lawful: only analyzed_requirement refs.
+
+    The trace law allows derived_from only between spec_requirement and
+    analyzed_requirement. The engineer sometimes cites a latent need it
+    promoted into a requirement — a ref of another kind is dropped (logged)
+    as long as at least one AR ref remains; a requirement with no AR ref
+    at all still fails honestly.
+    """
+    for spec_draft in draft.requirements:
+        lawful = [
+            ref
+            for ref in spec_draft.derived_from
+            if kind_of(known, ref) == kinds.ANALYZED_REQUIREMENT
+        ]
+        dropped = [key_of(ref) for ref in spec_draft.derived_from if ref not in lawful]
+        if dropped:
+            logger.warning(
+                "engineer derived_from normalized",
+                requirement=str(spec_draft.ref),
+                dropped=dropped,
+                kept=lawful,
+            )
+            spec_draft.derived_from = lawful
+
+
+def _close_resolved(
+    step: StepContext,
+    analysis_items: Sequence[ItemRecord],
+    resolutions: Sequence[ResolutionDraft],
+) -> None:
+    """The questions this specification answers are closed on the analysis itself.
+
+    An ambiguity left open is a hole the validator reports again in every iteration and a tester
+    can never fill, so the requirement that settles it records the decision where the question was
+    raised. A question that is not open (already resolved, dismissed, or written by another run) is
+    left as it is.
+    """
+    open_questions: dict[str, ItemRecord] = {
+        str(entry["key"]): entry
+        for entry in analysis_items
+        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
+        and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
+    }
+    for resolution in resolutions:
+        entry = open_questions.get(str(resolution.ambiguity))
+        if entry is None:
+            logger.warning(
+                "resolution of a question that is not open",
+                ambiguity=resolution.ambiguity,
+            )
+            continue
+        try:
+            step.changes.update_item_content(
+                str(entry["item_id"]),
+                {"status": "resolved", "resolution": str(resolution.resolution)},
+                reason=ChangeReason.GENERATED,
+                expected_version=int(entry["version"]),
+            )
+        except StaleItemError:
+            logger.warning(
+                "question changed while the step closed it",
+                ambiguity=resolution.ambiguity,
+            )
+
+
+SPEC_ASK_TASK = load_text(PROMPTS_PACKAGE, "_specification_questions", 1)
+
+SPEC_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_specification_write", 1)
+
+SPEC_ASKS = AskFirst(
+    roles.REQUIREMENT_ENGINEER, node_ids.ASK_SPEC, SpecificationQuestionsOutput, SPEC_ASK_TASK
+)
+
+
+@safe_node(node_ids.REQUIREMENT_ENGINEER)
+def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than the rule
+    state: REState,
+    context: RunContext,
+    step: StepContext,
+) -> dict[str, Any]:
+    run_config = step.run_config
+    entries = step.entries
+    known = known_of(step)
+
+    analysis_items: list[ItemRecord] = []
+    analysis_record = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
+    if analysis_record is not None:
+        analysis_items = live_items(entries, analysis_record)
+    for entry in analysis_items:
+        known[entry["key"]] = {
+            "item_id": entry["item_id"],
+            "kind": entry["kind"],
+            "key": entry["key"],
+            "version": entry["version"],
+        }
+
+    spec_record = entries.read_artifact(step.project_id, kinds.REQUIREMENT_SPECIFICATION)
+    current_items = live_items(entries, spec_record)
+    current_lines = prompt_views(current_items) if current_items else "(empty)"
+
+    # Only verified analysis flows back into the law the way analyst.v1 demands.
+    verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
+
+    inputs = {
+        "output_language": run_config.output_language.english_name,
+        "analyzed_requirements": verified_lines,
+        "latent_needs": prompt_views(
+            [
+                entry
+                for entry in analysis_items
+                if entry["kind"] == kinds.LATENT_NEED
+                and entry["content"].get("disposition") == "open"  # noqa: PLR2004 - older than the rule
+            ]
+        )
+        or "(none)",
+        "assumptions": prompt_views(
+            [entry for entry in analysis_items if entry["kind"] == kinds.ASSUMPTION]
+        )
+        or "(none)",
+        "conflicts": prompt_views(
+            [
+                entry
+                for entry in analysis_items
+                if entry["kind"] == kinds.CONFLICT and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
+            ]
+        )
+        or "(none)",
+        "open_questions": prompt_views(
+            [
+                entry
+                for entry in analysis_items
+                if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
+                and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
+            ]
+        )
+        or "(none)",
+        "current_specification": current_lines,
+        "directive": step.brief.instruction(
+            step.brief.decisions(node_ids.CHECKPOINT_ANALYSIS),
+            step.brief.decisions(node_ids.CHECKPOINT_SPEC),
+        ),
+    }
+    asked = ask_before_writing(state, context, step, SPEC_ASKS, inputs)
+    if asked.waits:
+        return {**asked.update, "current_stage": "specification"}
+    draft: EngineerOutput = invoke(
+        roles.REQUIREMENT_ENGINEER,
+        context,
+        EngineerOutput,
+        {**inputs, "task": SPEC_WRITE_TASK},
+        specification_fields(),
+    )
+
+    # Gate point 2/3 (spec_type_priority_review): the decision layer of the run, when on,
+    # reviews every requirement's type and priority; high-confidence answers replace the
+    # engineer's, low-confidence ones keep them, very low ones flag review.
+    decision_specs: list[DecisionSpec] = []
+    for index, spec_draft in enumerate(draft.requirements):
+        decision_specs.append(
+            DecisionSpec(
+                name=f"req_{index + 1:03d}_type",
+                kind="choice",
+                options=[
+                    {"value": "functional", "what": "a behaviour the system does"},
+                    {"value": "non_functional", "what": "a quality the system must hold"},
+                    {"value": "constraint", "what": "a limit the design must respect"},
+                ],
+                default=spec_draft.type,
+            )
+        )
+        decision_specs.append(
+            DecisionSpec(
+                name=f"req_{index + 1:03d}_priority",
+                kind="choice",
+                options=[
+                    {"value": "must", "what": "non-negotiable for launch"},
+                    {"value": "should", "what": "important but deferrable"},
+                    {"value": "could", "what": "nice to have"},
+                    {"value": "wont", "what": "explicitly out of scope this release"},
+                ],
+                default=spec_draft.priority,
+            )
+        )
+    decision_applied: dict[str, AppliedDecision] = {}
+    decision_result = (
+        run_decision(
+            context.decisions,
+            context.model_clients,
+            "spec_type_priority_review",
+            {
+                "requirements": [
+                    {
+                        "ref": spec_draft.ref,
+                        "title": spec_draft.title,
+                        "statement": spec_draft.statement,
+                        "llm_type": spec_draft.type,
+                        "llm_priority": spec_draft.priority,
+                        "acceptance_criteria": spec_draft.acceptance_criteria,
+                    }
+                    for spec_draft in draft.requirements
+                ],
+                "scope": draft.scope,
+                "out_of_scope": draft.out_of_scope,
+            },
+            decision_specs,
+        )
+        if decision_specs
+        else None
+    )
+    if decision_result is not None:
+        policy = confidence_policy(context.decisions)
+        for spec in decision_specs:
+            decision_applied[spec.name] = apply_confidence_policy(
+                decision_result, spec, spec.default, policy
+            )
+        for index, spec_draft in enumerate(draft.requirements):
+            type_choice = decision_applied.get(f"req_{index + 1:03d}_type")
+            if type_choice is not None and type_choice.action in {"auto", "applied_unrated"}:
+                spec_draft.type = type_choice.chosen
+            priority_choice = decision_applied.get(f"req_{index + 1:03d}_priority")
+            if priority_choice is not None and priority_choice.action in {
+                "auto",
+                "applied_unrated",
+            }:
+                spec_draft.priority = priority_choice.chosen
+        log_decision(
+            node_ids.REQUIREMENT_ENGINEER,
+            "spec_type_priority_review",
+            decision_result,
+            list(decision_applied.values()),
+            f"{decision_result.provider} reviewed type/priority of "
+            f"{len(draft.requirements)} requirement(s)",
+        )
+
+    _normalize_engineer_derived_from(draft, known)
+
+    if spec_record is not None:
+        ref = step.changes.update_artifact_content(
+            spec_record["artifact_id"],
+            {
+                "purpose": draft.purpose,
+                "scope": draft.scope,
+                "out_of_scope": draft.out_of_scope,
+                "definitions": [item.model_dump(mode="json") for item in draft.definitions],
+            },
+        )
+        artifact_id: str = str(ref["artifact_id"])
+        set_summary(step, artifact_id, draft.summary)
+    else:
+        created = step.changes.create_artifact(
+            step.project_id,
+            kinds.REQUIREMENT_SPECIFICATION,
+            title="Requirement specification",
+            content={
+                "purpose": draft.purpose,
+                "scope": draft.scope,
+                "out_of_scope": draft.out_of_scope,
+                "definitions": [item.model_dump(mode="json") for item in draft.definitions],
+            },
+            summary=draft.summary,
+        )
+        artifact_id = str(created["artifact_id"])
+
+    written: list[ItemRef] = []
+    drafts = DraftWriter(step.changes, artifact_id, current_items, known)
+    for spec_draft in draft.requirements:
+        content = spec_draft.model_dump(
+            mode="json",
+            exclude={"ref", "supersedes", "derived_from", "depends_on"},
+        )
+        item = drafts.write(
+            kinds.SPEC_REQUIREMENT,
+            content,
+            ref=str(spec_draft.ref),
+            supersedes=spec_draft.supersedes,
+        )
+        written.append(item)
+        link_each(step, str(item["item_id"]), kinds.DERIVED_FROM, known, spec_draft.derived_from)
+    # depends_on links need every ref → key mapping: attach them after all writes.
+    for spec_draft, item in zip(draft.requirements, written, strict=True):
+        link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, spec_draft.depends_on)
+
+    _close_resolved(step, analysis_items, draft.resolutions)
+    tell_user(context, step, draft)
+    return {
+        "current_stage": "specification",
+        **asked.update,
+        **review_for(state, node_ids.CHECKPOINT_SPEC, draft),
+    }

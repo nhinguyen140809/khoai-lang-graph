@@ -37,6 +37,7 @@ from khoailanggraph.features.assistant.service import Asked, decide
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import MessageAuthor
@@ -240,7 +241,8 @@ async def ask(sample: SampleProject, message: Message) -> Answer:
     """The answer of the assistant to one message."""
     settings = get_settings()
     async with sample.sessions() as session:
-        project = await session.get_one(ProjectRow, sample.project_id)
+        owner_id = (await session.get_one(ProjectRow, sample.project_id)).owner_id
+        project = await projects_facade(session).open_project(sample.project_id, owner_id)
         outcome = await decide(
             session,
             Asked(

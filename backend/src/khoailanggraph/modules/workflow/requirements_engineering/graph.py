@@ -37,20 +37,36 @@ from khoailanggraph.modules.workflow.requirements_engineering.checkpoints import
     checkpoint_plan,
     checkpoint_spec,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
-    analyst_node,
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.analyst import analyst_node
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.backlog_manager import (
     backlog_manager_node,
-    corpus_builder_node,
-    intent_router_node,
-    interviewer_node,
-    persona_agent_node,
-    persona_generator_node,
-    planner_node,
-    requirement_engineer_node,
-    rework_elicitation_node,
-    stakeholder_miner_node,
-    validator_node,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.corpus_builder import (
+    corpus_builder_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_router import (
+    intent_router_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviewer import (
+    interviewer_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.persona_agent import (
+    persona_agent_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.persona_generator import (
+    persona_generator_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import planner_node
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.requirement_engineer import (
+    requirement_engineer_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.rework_elicitation import (
+    rework_elicitation_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.stakeholder_miner import (
+    stakeholder_miner_node,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.validator import validator_node
 from khoailanggraph.modules.workflow.requirements_engineering.state import REState
 
 if TYPE_CHECKING:

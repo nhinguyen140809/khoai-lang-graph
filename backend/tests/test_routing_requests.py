@@ -9,7 +9,7 @@ from typing import Any, get_args
 
 import pytest
 
-from khoailanggraph.modules.workflow.requirements_engineering import nodes
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import intent_router
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import ROUTER_TARGETS
 from support.scripts import load_script
 
@@ -44,7 +44,7 @@ def test_the_router_reads_the_whole_request(request_: Any, monkeypatch: pytest.M
         prompts.append("\n".join(args[3].values()))
         return SimpleNamespace(target_node="planner", about=["PER-001"], questions=[])
 
-    monkeypatch.setattr(nodes, "_ask", answer)
+    monkeypatch.setattr(intent_router, "ask_model", answer)
 
     choice = script.choose(NO_MODEL, request_, PROJECTS[request_.project])
 
@@ -65,7 +65,7 @@ def test_the_router_is_told_which_keys_are_missing(
         given.update(args[3])
         return SimpleNamespace(target_node="planner", about=[], questions=[])
 
-    monkeypatch.setattr(nodes, "_ask", answer)
+    monkeypatch.setattr(intent_router, "ask_model", answer)
     script.choose(
         NO_MODEL, script.Request("k", "study_rooms", [message], []), PROJECTS["study_rooms"]
     )

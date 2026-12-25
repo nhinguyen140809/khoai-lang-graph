@@ -4,7 +4,7 @@ bare `str`, as `module.owner.name`."""
 BARE_STR_FIELDS: set[str] = {
     "modules.workflow.requirements_engineering.checkpoints.make_checkpoint.artifact_kind",
     "modules.workflow.requirements_engineering.corpus_search.task_messages.intent",
-    "modules.workflow.requirements_engineering.nodes._set_interview_status.status",
+    "modules.workflow.requirements_engineering.nodes.interviews.set_interview_status.status",
     "modules.workflow.requirements_engineering.outputs.NewPersona.stakeholder_type",
     "modules.workflow.requirements_engineering.outputs.NewSource.source_type",
     "modules.workflow.requirements_engineering.persona_outputs.NewPersonaV2.stakeholder_type",
@@ -22,7 +22,6 @@ BARE_STR_FIELDS: set[str] = {
     "modules.workflow.requirements_engineering.state.REState.initial_intent",
     "modules.workflow.requirements_engineering.state.REState.response_analyst_status",
     "modules.workflow.requirements_engineering.state.REState.response_validator_status",
-    "modules.workflow.requirements_engineering.state.REState.status",
     "modules.workflow.requirements_engineering.state.RunError.code",
     "modules.workflow.requirements_engineering.state.RunError.stage",
     "modules.workflow.requirements_engineering.state.make_initial_state.initial_intent",

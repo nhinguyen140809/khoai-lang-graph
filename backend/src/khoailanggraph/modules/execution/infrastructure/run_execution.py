@@ -247,7 +247,7 @@ class RunExecution:
                     **({"options": dict(options)} if options else {}),
                 },
             ),
-            project_documents=self.tool(
+            uploaded_documents=self.tool(
                 "project_documents",
                 lambda project_id: uploaded_documents_as_hits(self.engine, UUID(str(project_id))),
                 lambda project_id: {"project_id": str(project_id)},
@@ -313,8 +313,8 @@ class RunExecution:
             self.walk.commit()
             return None
         current = cast("dict[str, Any]", self.walk.state or {})
-        final = current.get("status", "succeeded")
-        failed = self.walk.failure is not None or final == "failed"  # noqa: PLR2004 - older than the rule
+        final = current.get("status", RunStatus.SUCCEEDED)
+        failed = self.walk.failure is not None or final == RunStatus.FAILED
         if failed and self.walk.failure is None:
             error = dict(current.get("error") or {})
             self.walk.failure = (

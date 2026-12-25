@@ -48,7 +48,7 @@ def fake_run_context(
             ModelClients(load_registry(get_settings().llm), get_settings().llm), models, None
         ),
         research_search=demo_research_search,
-        project_documents=lambda _project_id: [],
+        uploaded_documents=lambda _project_id: [],
         pending_messages=[{"id": "m0", "content": DEMO_INTENT}],
         max_interview_messages=INTERVIEW_MESSAGES_READ,
         decisions=decisions,

@@ -18,6 +18,7 @@ import operator
 from typing import Annotated, Any, NotRequired, TypedDict
 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.shared.types.run_status import RunStatus
 
 
 class ItemRef(TypedDict):  # noqa: D101 - older than the rule
@@ -97,7 +98,7 @@ class REState(TypedDict):
     interviewer_stop: bool
     iteration_count: int
     current_stage: str
-    status: str
+    status: RunStatus
     error: RunError | None
 
 
@@ -132,6 +133,6 @@ def make_initial_state(
         interviewer_stop=False,
         iteration_count=0,
         current_stage="intent_routing",
-        status="running",
+        status=RunStatus.RUNNING,
         error=None,
     )
