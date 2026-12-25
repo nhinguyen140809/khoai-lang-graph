@@ -233,7 +233,6 @@ module = [
     "khoailanggraph.modules.workflow.requirements_engineering.views",
     "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.api.errors",
-    "khoailanggraph.domain.faces.catalog",
     "khoailanggraph.domain.registry",
     "khoailanggraph.domain.rules",
     "khoailanggraph.modules.artifacts.infrastructure.user_versions",

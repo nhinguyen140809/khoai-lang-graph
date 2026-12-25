@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 from importlib import resources
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.domain.artifacts import (
     ElicitationPlanContent,
@@ -129,12 +129,14 @@ def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
         ).read_bytes()
     except FileNotFoundError:
         return None
-    return cast("dict[str, Any]", json.loads(raw))
+    schema: dict[str, Any] = json.loads(raw)
+    return schema
 
 
 def schema_dict(kind: EntryKind) -> dict[str, Any]:
     """A kind's canonical content schema, parsed."""
-    return cast("dict[str, Any]", json.loads(schema_bytes(kind)))
+    schema: dict[str, Any] = json.loads(schema_bytes(kind))
+    return schema
 
 
 def kind_named(name: str) -> EntryKind | None:

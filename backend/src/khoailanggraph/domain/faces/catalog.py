@@ -12,7 +12,7 @@ import json
 import re
 from functools import lru_cache
 from importlib import resources
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, NewType, NotRequired, TypedDict
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -28,43 +28,150 @@ _AGE_BOUNDS = (
 )
 _AGE_RANGE_NUMBER = re.compile(r"\d+")
 
+# The tags of a choice: for each tag category, the values that the choice fits.
+type FaceTags = dict[str, list[str]]
+
+
+class FaceStyle(TypedDict):
+    """A way of drawing a human face, and where its art lives."""
+
+    key: str
+    title: str
+    package: str
+    license: str
+
+
+class TagCategory(TypedDict):
+    """A kind of tag, and the exact list of the values it may take."""
+
+    key: str
+    values: list[str]
+
+
+class PartVariant(TypedDict):
+    """One drawing of a part: its semantic key, the id of its art, and whom it fits."""
+
+    key: str
+    art: str
+    title: str
+    tags: FaceTags
+
+
+class FacePart(TypedDict):
+    """A part of a face of a style, and whether a face may go without it."""
+
+    key: str
+    style: str
+    optional: bool
+    variants: list[PartVariant]
+
+
+class ColorToken(TypedDict):
+    """A color of a role, by key; one without tags fits every person."""
+
+    key: str
+    title: str
+    tags: NotRequired[FaceTags]
+
+
+# The name of a color role of the art, such as `skin` or `hair`; the catalog lists them.
+ColorRoleName = NewType("ColorRoleName", str)
+# The expression that a variant of the eyes, the mouth or the eyebrows shows, such as `open`,
+# `smile` or `raised`; the catalog lists them for each part under `eyeKinds`, `mouthKinds` and
+# `eyebrowKinds`.
+FacialExpression = NewType("FacialExpression", str)
+
+
+class ColorRole(TypedDict):
+    """A color role of the art, its tokens, and whether a face takes it by its seed."""
+
+    role: ColorRoleName
+    tokens: list[ColorToken]
+    fromSeed: NotRequired[bool]
+
+
+class FamilyMember(TypedDict):
+    """A variant of a family, the expression it shows, and whether it is drawn upside down."""
+
+    variant: str
+    kind: FacialExpression
+    isFlipped: NotRequired[bool]
+
+
+class PartFamily(TypedDict):
+    """Variants of a part so near that one fades into another."""
+
+    key: str
+    title: str
+    members: list[FamilyMember]
+
+
+class Palette(TypedDict):
+    """Colors that go together: a token for every role that is not taken by the seed."""
+
+    key: str
+    title: str
+    tags: FaceTags
+    tokens: dict[ColorRoleName, str]
+    lips: NotRequired[list[str]]
+    fromSeed: NotRequired[bool]
+
+
+class FaceCatalog(TypedDict):
+    """The catalog of the faces: styles, tag categories, parts, colors, palettes and the families
+    of the eyes, the mouths and the eyebrows."""
+
+    description: str
+    styles: list[FaceStyle]
+    tagCategories: list[TagCategory]
+    parts: list[FacePart]
+    colors: list[ColorRole]
+    palettes: list[Palette]
+    eyeKinds: list[FacialExpression]
+    eyeFamilies: list[PartFamily]
+    mouthKinds: list[FacialExpression]
+    mouthFamilies: list[PartFamily]
+    eyebrowKinds: list[FacialExpression]
+    eyebrowFamilies: list[PartFamily]
+
 
 @lru_cache(maxsize=1)
-def face_catalog() -> dict[str, Any]:
+def face_catalog() -> FaceCatalog:
     """The catalog of the faces, parsed: styles, tag categories, parts, colors, palettes."""
     raw = (resources.files(_PACKAGE) / "faces" / "faces.catalog.json").read_text(encoding="utf-8")
-    return dict(json.loads(raw))
+    catalog: FaceCatalog = json.loads(raw)
+    return catalog
 
 
 def styles() -> list[str]:
     """The keys of the styles of drawing a face."""
-    return [str(entry["key"]) for entry in face_catalog()["styles"]]
+    return [entry["key"] for entry in face_catalog()["styles"]]
 
 
-def parts() -> list[dict[str, Any]]:
+def parts() -> list[FacePart]:
     """The parts of a face of the first style, each with its variants and whether it is optional."""
-    return [dict(entry) for entry in face_catalog()["parts"]]
+    return [entry.copy() for entry in face_catalog()["parts"]]
 
 
-def part_of(key: str) -> dict[str, Any] | None:
+def part_of(key: str) -> FacePart | None:
     """The part with this key, if the catalog has one."""
     return next((entry for entry in face_catalog()["parts"] if entry["key"] == key), None)
 
 
-def variant_of(part: str, key: str) -> dict[str, Any] | None:
+def variant_of(part: str, key: str) -> PartVariant | None:
     """The variant of a part with this key, if the part has one."""
-    return next(
-        (entry for entry in (part_of(part) or {}).get("variants", []) if entry["key"] == key),
-        None,
-    )
+    found = part_of(part)
+    if found is None:
+        return None
+    return next((entry for entry in found["variants"] if entry["key"] == key), None)
 
 
-def color_roles() -> list[str]:
+def color_roles() -> list[ColorRoleName]:
     """The roles of the colors of the art, by key."""
-    return [str(entry["role"]) for entry in face_catalog()["colors"]]
+    return [entry["role"] for entry in face_catalog()["colors"]]
 
 
-def palette_of(key: str) -> dict[str, Any] | None:
+def palette_of(key: str) -> Palette | None:
     """The palette with this key, if the catalog has one."""
     return next(
         (entry for entry in face_catalog()["palettes"] if entry["key"] == key),
@@ -72,7 +179,7 @@ def palette_of(key: str) -> dict[str, Any] | None:
     )
 
 
-def token_of(role: str, key: str) -> dict[str, Any] | None:
+def token_of(role: str, key: str) -> ColorToken | None:
     """The token of a color role with this key, if the role has one."""
     return next(
         (
@@ -102,7 +209,7 @@ def age_tag_of(age_range: str) -> str | None:
     return "elder"
 
 
-def _tag_line(tags: Mapping[str, Any]) -> str:
+def _tag_line(tags: Mapping[str, list[str]]) -> str:
     return " ".join(
         f"{category}={','.join(str(value) for value in values)}"
         for category, values in sorted(tags.items())

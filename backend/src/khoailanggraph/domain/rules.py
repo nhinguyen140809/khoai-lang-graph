@@ -89,7 +89,7 @@ def schema_with_value_lists(
 
 def validate_content(
     kind: EntryKind,
-    content: Mapping[str, Any],
+    content: Mapping[str, object],
     *,
     value_lists: Mapping[str, Sequence[ListedValue]],
     plan_values: Mapping[str, Sequence[str]] | None = None,
@@ -127,7 +127,7 @@ def validate_content(
 ASSUMPTION_PLAN_MIN_IMPACT = 4
 
 
-def _check_assumption_plan(kind: EntryKind, content: Mapping[str, Any]) -> list[Violation]:
+def _check_assumption_plan(kind: EntryKind, content: Mapping[str, object]) -> list[Violation]:
     """An assumption at impact 4 or 5 names how it is confirmed.
 
     The JSON Schema cannot express it, and an assumption that high without a plan is one the
@@ -162,7 +162,7 @@ def lifecycle_fields(kind: ItemKind) -> frozenset[str]:
 
 def check_plan_values(
     kind: EntryKind,
-    content: Mapping[str, Any],
+    content: Mapping[str, object],
     plan_values: Mapping[str, Sequence[str]],
 ) -> list[Violation]:
     """Check every field marked `x-value-from` against the values the
@@ -295,7 +295,7 @@ MAX_QUOTE_LENGTH = 300
 _QUOTABLE_WIDGETS = frozenset({"text", "textarea"})
 
 
-def quotable_texts(kind: ItemKind, content: Mapping[str, Any]) -> list[str]:
+def quotable_texts(kind: ItemKind, content: Mapping[str, object]) -> list[str]:
     """The text of the `text` and `textarea` fields of an item: where a quote may be found."""
     fields = schema_dict(kind)["properties"]
     return [
@@ -313,7 +313,7 @@ def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and ite
     link_type: LinkType,
     link_type_rules: LinkTypeRules | None,
     kind: ItemKind,
-    content: Mapping[str, Any],
+    content: Mapping[str, object],
 ) -> list[Violation]:
     """The quote rules of one side of a link: the link type allows a quote on that side (a type
     that the definition does not have allows none), the quote

@@ -8,9 +8,14 @@ is the gate that keeps a spec to what the catalog holds before it is stored.
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.domain.faces import catalog
+
+if TYPE_CHECKING:
+    from khoailanggraph.domain.faces.catalog import FaceTags
 
 
 class FaceSpec(BaseModel):
@@ -41,11 +46,11 @@ class FaceSpec(BaseModel):
     )
 
 
-def _fits(tags: object, age_tag: str | None) -> bool:
+def _fits(tags: FaceTags | None, age_tag: str | None) -> bool:
     """Whether the tags of a choice carry the age of the person; every age when there is none."""
-    if age_tag is None or not isinstance(tags, dict):
+    if age_tag is None or tags is None:
         return True
-    values = [str(value) for value in tags.get("age", [])]
+    values = tags.get("age", [])
     return not values or age_tag in values
 
 
@@ -64,7 +69,7 @@ def _kept_parts(spec: FaceSpec, age_tag: str | None) -> tuple[dict[str, str | No
             notes.append(f"part '{part_key}' is not a part of the catalog")
             continue
         if variant_key is None:
-            if part.get("optional"):
+            if part["optional"]:
                 parts[part_key] = None
             else:
                 notes.append(f"part '{part_key}' is one a face may not go without")
@@ -73,7 +78,7 @@ def _kept_parts(spec: FaceSpec, age_tag: str | None) -> tuple[dict[str, str | No
         if variant is None:
             notes.append(f"'{variant_key}' is not a variant of '{part_key}'")
             continue
-        if not _fits(variant.get("tags"), age_tag):
+        if not _fits(variant["tags"], age_tag):
             notes.append(f"variant '{variant_key}' does not fit the age '{age_tag}'")
             continue
         parts[part_key] = variant_key
@@ -87,7 +92,7 @@ def _kept_palette(spec: FaceSpec, age_tag: str | None) -> tuple[str | None, list
     palette = catalog.palette_of(spec.palette)
     if palette is None:
         return None, [f"palette '{spec.palette}' is not a palette of the catalog"]
-    if not _fits(palette.get("tags"), age_tag):
+    if not _fits(palette["tags"], age_tag):
         return None, [f"palette '{spec.palette}' does not fit the age '{age_tag}'"]
     return spec.palette, []
 
@@ -100,7 +105,8 @@ def _kept_colors(
     A lip color comes from the lips of the palette the spec names: a mouth token that is not one
     of them is dropped, and the face keeps the dark tone the palette draws the mouth in.
     """
-    lips = ((catalog.palette_of(palette) or {}) if palette is not None else {}).get("lips") or []
+    chosen_palette = None if palette is None else catalog.palette_of(palette)
+    lips = [] if chosen_palette is None else chosen_palette.get("lips", [])
     colors: dict[str, str] = {}
     notes: list[str] = []
     for role, token_key in spec.colors.items():
