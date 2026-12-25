@@ -96,8 +96,6 @@ NODE_NAMES = (
     "__end__",
 )
 
-EDGE_COUNT = 41
-
 
 # The compiled graph of the workflow, as the walk of a run drives it.
 type REGraph = CompiledStateGraph[REState, RunContext]
