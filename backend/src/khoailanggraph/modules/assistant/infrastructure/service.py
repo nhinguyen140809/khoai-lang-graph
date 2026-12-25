@@ -5,9 +5,8 @@ last messages — and either answers at once or asks to read one thing it is mis
 document, the last run, the open findings, a trace, a step of the workflow, the month's budget. That
 read comes back to it, at most twice, and then it answers.
 
-The answer is stored as a message of the thread, so it survives a reload and reads like every other
-line of the conversation. The commands are transient: the client runs them once, from the response.
-What each message costs is kept in `assistant_turns`, because no run step holds it.
+The commands of an answer are transient: the client runs them once, from the response. The recorder
+keeps the answer and what deciding cost.
 """
 
 from __future__ import annotations
@@ -32,7 +31,6 @@ from khoailanggraph.modules.assistant.infrastructure.schemas import (
     AssistantStep,
     ToolCall,
 )
-from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.assistant.infrastructure.tools import (
     READ_TOOLS,
     ReadLog,
@@ -45,15 +43,11 @@ from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import ASSISTANT_RECIPE
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.shared.agents.context import ContextBuilder
-from khoailanggraph.shared.database.json_bytes import json_bytes
-from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,9 +55,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
     from khoailanggraph.modules.workflow import RunConfig
     from khoailanggraph.shared.settings import AssistantSettings, RunSettings
-    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 logger = structlog.get_logger(__name__)
 
@@ -276,57 +271,3 @@ def _outcome(decision: AssistantDecision, work: _Work) -> AssistantOutcome:
         reads=work.reads,
         arrived=tuple(work.arrivals),
     )
-
-
-async def record_reply_cost(
-    session: AsyncSession,
-    user_id: UserId,
-    project: ProjectSnapshot,
-    thread: ThreadRow,
-    outcome: AssistantOutcome,
-) -> None:
-    """Keep what the message cost, so the usage view and the budget count it."""
-    row = ReplyCostRow(
-        user_id=user_id,
-        project_id=project.id,
-        thread_id=thread.id,
-        kind=outcome.decision.kind,
-        model_id=outcome.model_id,
-        usage_json=json_bytes(dict(outcome.usage)),
-    )
-    session.add(row)
-    await session.flush()
-
-
-async def record_reply(
-    session: AsyncSession,
-    thread: ThreadRow,
-    decision: AssistantDecision,
-    reads: ReadLog,
-    run_id: RunId | None = None,
-) -> MessageRow:
-    """The answer as a message of the thread, so it reads with the other lines after a reload.
-
-    It names the documents and items that were read to answer, as the messages of the agents name
-    what they were written from.
-    """
-    row = await add_message(
-        session,
-        thread.id,
-        lambda sequence: MessageRow(
-            thread_id=thread.id,
-            sequence=sequence,
-            run_id=run_id,
-            author="agent",
-            agent_role=assistance.ASSISTANT_ROLE,
-            content=decision.text,
-            artifact_refs_json=json_bytes(list(reads.artifacts.values())),
-            item_refs_json=json_bytes(list(reads.items.values())),
-            commands_json=json_bytes(
-                [command.model_dump(mode="json") for command in decision.commands]
-            ),
-        ),
-    )
-    thread.last_message_at = utcnow()
-    await session.flush()
-    return row
