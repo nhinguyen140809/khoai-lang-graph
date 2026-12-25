@@ -35,6 +35,7 @@ from khoailanggraph.modules.workflow import (
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
@@ -140,7 +141,7 @@ class StartingState:
                 text = str(answer.get("number"))
             if text:
                 clarifications.append(f"- {prompts.get(str(key), str(key))}: {text}")
-        state["status"] = "running"
+        state["status"] = RunStatus.RUNNING
         state["interrupt_payload"] = None
         chosen: dict[str, Any] = next(
             (entry for entry in read_list(interrupt.options_json) if entry["key"] == option), {}
@@ -177,7 +178,7 @@ class StartingState:
     def _state_to_walk_on(self, saved: bytes, node: NodeId) -> REState:
         """A stored state, ready to begin at a node."""
         state = cast("REState", read_object(saved))
-        state["status"] = "running"
+        state["status"] = RunStatus.RUNNING
         state["error"] = None
         state["interrupt_payload"] = None
         state["run_config"] = self.walk.config

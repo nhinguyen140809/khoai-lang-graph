@@ -23,6 +23,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.entry_reader impor
 from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief, brief_of
 from khoailanggraph.shared.types.errors import run_code_of
+from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
@@ -162,7 +163,7 @@ def _guarded[S: ReadingStep](
                     "message": f"{fn.__name__}: {exc}",
                     "stage": str(state.get("current_stage", "")),
                 },
-                "status": "failed",
+                "status": RunStatus.FAILED,
             }
         given: tuple[str, ...] = ()
         # A step that only reads is no step that a directive is for.

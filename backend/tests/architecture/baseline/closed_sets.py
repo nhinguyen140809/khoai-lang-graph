@@ -22,7 +22,6 @@ BARE_STR_FIELDS: set[str] = {
     "modules.workflow.requirements_engineering.state.REState.initial_intent",
     "modules.workflow.requirements_engineering.state.REState.response_analyst_status",
     "modules.workflow.requirements_engineering.state.REState.response_validator_status",
-    "modules.workflow.requirements_engineering.state.REState.status",
     "modules.workflow.requirements_engineering.state.RunError.code",
     "modules.workflow.requirements_engineering.state.RunError.stage",
     "modules.workflow.requirements_engineering.state.make_initial_state.initial_intent",

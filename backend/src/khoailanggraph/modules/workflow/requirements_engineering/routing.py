@@ -16,6 +16,7 @@ from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, orchestrator
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.state import REState
+from khoailanggraph.shared.types.run_status import RunStatus
 
 
 def _latest_outcome(state: REState, node_id: NodeId) -> str:
@@ -112,7 +113,7 @@ def route_after_validator(state: REState) -> str:
     """`validator → {__end__ (pass or guard), requirement_engineer (fail)}`."""
     if route_error(state):
         return route_error(state)
-    if state.get("status") == "succeeded":  # noqa: PLR2004 - older than the rule
+    if state.get("status") == RunStatus.SUCCEEDED:
         return END
     verdict = str(state.get("response_validator_status", ""))
     if verdict == "fail":  # noqa: PLR2004 - older than the rule

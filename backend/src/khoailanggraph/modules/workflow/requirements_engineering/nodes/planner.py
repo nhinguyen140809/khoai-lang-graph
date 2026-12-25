@@ -40,6 +40,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.prompt_files import load_text
+from khoailanggraph.shared.types.run_status import RunStatus
 
 
 @safe_node(node_ids.PLANNER)
@@ -129,4 +130,4 @@ def stop_prior_failure(state: REState) -> bool:
     this guard, a failed node's plain successors still execute and their
     own surface error would overwrite the root cause's.
     """
-    return bool(state.get("status") == "failed")  # noqa: PLR2004 - older than the rule
+    return state.get("status") == RunStatus.FAILED
