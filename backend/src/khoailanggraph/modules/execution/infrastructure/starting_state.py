@@ -5,7 +5,7 @@ retry, or from the last saved state when a stopped walker lost a step."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
@@ -100,9 +100,8 @@ class StartingState:
         # first message is the idea itself, and later ones say what to do next.
         self.walk.give_to_router(sent)
         if not first_run:
-            cast("dict[str, Any]", state).update(
-                project_refs(self.walk.session, self.walk.changes.entries, self.walk.project.id)
-            )
+            refs = project_refs(self.walk.session, self.walk.changes.entries, self.walk.project.id)
+            state = workflow.checked_state({**state, **refs})
             state["current_stage"] = self.walk.run.current_stage
             state["start_at"] = INTENT_ROUTER
         return state
@@ -120,7 +119,7 @@ class StartingState:
         if step is None or step.state_json is None:
             msg = "the step of the interrupt saved no state"
             raise ValueError(msg)
-        state = cast("REState", read_object(step.state_json))
+        state = workflow.checked_state(read_object(step.state_json))
         option = str(decision.option or "")
         asked, given = read_list(interrupt.questions_json), read_object(decision.answers_json)
         outcome = workflow.answered_outcome(
@@ -180,7 +179,7 @@ class StartingState:
 
     def _state_to_walk_on(self, saved: bytes, node: NodeId) -> REState:
         """A stored state, ready to begin at a node."""
-        state = cast("REState", read_object(saved))
+        state = workflow.checked_state(read_object(saved))
         state["status"] = RunStatus.RUNNING
         state["error"] = None
         state["interrupt_payload"] = None

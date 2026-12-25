@@ -18,6 +18,8 @@ import operator
 from enum import StrEnum
 from typing import Annotated, NotRequired, TypedDict
 
+from pydantic import TypeAdapter
+
 from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ValidationVerdict,
 )
@@ -177,6 +179,17 @@ class REStateUpdate(TypedDict, total=False):
     error: RunError | None
 
 
+def checked_state(fields: object) -> REState:
+    """A state read back from JSON or put together from parts, with the enums and the shapes of
+    its fields again; fields that do not make a state raise the validation error."""
+    return _STATE.validate_python(fields)
+
+
+def read_state_update(fields: object) -> REStateUpdate:
+    """Fields of the state built outside a node, checked against the state as an update is."""
+    return _STATE_UPDATE.validate_python(fields)
+
+
 def make_initial_state(
     project_id: str,
     initial_intent: str,
@@ -211,3 +224,7 @@ def make_initial_state(
         status=RunStatus.RUNNING,
         error=None,
     )
+
+
+_STATE = TypeAdapter(REState)
+_STATE_UPDATE = TypeAdapter(REStateUpdate)

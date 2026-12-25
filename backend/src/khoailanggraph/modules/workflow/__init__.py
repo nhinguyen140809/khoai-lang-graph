@@ -59,7 +59,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
     REStateUpdate,
     ReviewBrief,
+    checked_state,
     make_initial_state,
+    read_state_update,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import upload_hit
 from khoailanggraph.modules.workflow.workflows import (
@@ -111,6 +113,7 @@ __all__ = [
     "WorkflowDefinition",
     "answered_outcome",
     "build_re_graph",
+    "checked_state",
     "checkpoint_purpose",
     "definition_at",
     "definition_of_run",
@@ -123,6 +126,7 @@ __all__ = [
     "next_after_checkpoint",
     "next_persona",
     "node_ids",
+    "read_state_update",
     "stage_names",
     "upload_hit",
     "workflow_named",

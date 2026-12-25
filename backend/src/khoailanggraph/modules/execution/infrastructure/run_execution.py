@@ -82,7 +82,7 @@ from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
-from khoailanggraph.shared.types.errors import run_code_named, run_code_of
+from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -182,7 +182,7 @@ class RunExecution:
             )
             if verdict is not Verdict.REDIRECT:
                 return
-            state = cast("REState", dict(self.walk.state))
+            state = self.walk.state.copy()
             state["start_at"] = INTENT_ROUTER
 
     def _guards(self) -> list[StepGuard]:
@@ -314,14 +314,14 @@ class RunExecution:
             run.status = RunStatus.INTERRUPTED
             self.walk.commit()
             return None
-        current = cast("dict[str, Any]", self.walk.state or {})
-        final = current.get("status", RunStatus.SUCCEEDED)
+        current = self.walk.state
+        final = RunStatus.SUCCEEDED if current is None else current["status"]
         failed = self.walk.failure is not None or final == RunStatus.FAILED
         if failed and self.walk.failure is None:
-            error = dict(current.get("error") or {})
+            error = None if current is None else current["error"]
             self.walk.failure = (
-                run_code_named(error.get("code")),
-                str(error.get("message") or "the workflow failed"),
+                ErrorCode.NODE_FAILED if error is None else error["code"],
+                (error and error["message"]) or "the workflow failed",
             )
         run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
         run.finished_at = utcnow()
