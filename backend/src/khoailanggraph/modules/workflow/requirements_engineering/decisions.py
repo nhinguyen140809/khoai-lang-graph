@@ -17,16 +17,27 @@ ported to khoai-lang-graph).
 from __future__ import annotations
 
 import time
-from typing import TYPE_CHECKING, Any, Literal, Protocol, assert_never, runtime_checkable
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Literal,
+    Protocol,
+    SupportsFloat,
+    assert_never,
+    runtime_checkable,
+)
 
 from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.requirements_engineering.decision_prompt import messages_of
+from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
 from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
     from khoailanggraph.modules.workflow.application.ports import RunModelClients
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 
@@ -35,7 +46,7 @@ class DecisionAnswer(BaseModel):
     """The decision model's answer for one spec."""
 
     name: str
-    value: Any = None
+    value: DecisionValue | None = None
     probability: float | None = None
     confidence: float | None = None
 
@@ -54,7 +65,7 @@ class DecisionResult(BaseModel):
     def answer(self, name: str) -> DecisionAnswer:  # noqa: D102 - older than the rule
         return self.answers[name]
 
-    def value(self, name: str) -> Any:  # noqa: ANN401, D102 - older than the rule
+    def value(self, name: str) -> DecisionValue | None:  # noqa: D102 - older than the rule
         return self.answers[name].value if name in self.answers else None
 
 
@@ -71,7 +82,7 @@ class AppliedDecision(BaseModel):
     """What happened to one spec after the confidence policy ran."""
 
     name: str
-    chosen: Any
+    chosen: DecisionValue | None
     action: Literal["auto", "kept_low_confidence", "needs_review", "applied_unrated"]
     needs_human: bool = False
 
@@ -82,7 +93,7 @@ class DecisionModel(Protocol):  # noqa: D101 - older than the rule
     calibrated: bool
 
     def decide(  # noqa: D102 - older than the rule
-        self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+        self, decision_id: str, context: Mapping[str, object], specs: list[DecisionSpec]
     ) -> DecisionResult: ...
 
 
@@ -90,12 +101,12 @@ def _now_ms() -> float:
     return time.perf_counter() * 1000.0
 
 
-def _as_float(value: Any) -> float | None:  # noqa: ANN401 - older than the rule
-    if value is None:
+def _as_float(value: object) -> float | None:
+    if not isinstance(value, (SupportsFloat, str)):
         return None
     try:
         return float(value)
-    except (TypeError, ValueError):
+    except ValueError:
         return None
 
 
@@ -111,7 +122,7 @@ class MockDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
     def decide(  # noqa: D102 - older than the rule
         self,
         decision_id: str,
-        context: dict[str, Any],  # noqa: ARG002 - older than the rule
+        context: Mapping[str, object],  # noqa: ARG002 - older than the rule
         specs: list[DecisionSpec],
     ) -> DecisionResult:
         start = _now_ms()
@@ -164,7 +175,7 @@ class LLMDecisionModel(DecisionModel):
         self._clients = clients
 
     def decide(  # noqa: D102 - older than the rule
-        self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+        self, decision_id: str, context: Mapping[str, object], specs: list[DecisionSpec]
     ) -> DecisionResult:
         start = _now_ms()
         from pydantic import create_model  # noqa: PLC0415 - a schema per batch
@@ -174,7 +185,7 @@ class LLMDecisionModel(DecisionModel):
             if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 fields[spec.name] = (bool, spec.default if spec.default is not None else False)
             else:
-                option_values = [str(option.get("value")) for option in spec.options or []]
+                option_values = [option["value"] for option in spec.options or []]
                 if not option_values:
                     option_values = [str(spec.default)]
                 fields[spec.name] = (
@@ -208,7 +219,7 @@ class LLMDecisionModel(DecisionModel):
 # ---------------------------------------------------------------------------
 
 
-def _jev_answer(spec: DecisionSpec, raw: Any) -> DecisionAnswer:  # noqa: ANN401 - older than the rule
+def _jev_answer(spec: DecisionSpec, raw: object) -> DecisionAnswer:
     """One parsed jev answer: a noul probability or a choice + confidence."""
     if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
         probability = _as_float(
@@ -228,7 +239,9 @@ def _jev_answer(spec: DecisionSpec, raw: Any) -> DecisionAnswer:  # noqa: ANN401
     )
     if choice is None:
         raise DecisionProviderError(f"jev choice answer missing for '{spec.name}'")  # noqa: EM102, TRY003 - older than the rule
-    return DecisionAnswer(name=spec.name, value=choice, probability=None, confidence=confidence)
+    return DecisionAnswer(
+        name=spec.name, value=str(choice), probability=None, confidence=confidence
+    )
 
 
 class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
@@ -239,7 +252,7 @@ class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
         self._settings = settings
 
     def decide(  # noqa: D102 - older than the rule
-        self, decision_id: str, context: dict[str, Any], specs: list[DecisionSpec]
+        self, decision_id: str, context: Mapping[str, object], specs: list[DecisionSpec]
     ) -> DecisionResult:
         start = _now_ms()
         try:
@@ -251,7 +264,7 @@ class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
         # outcomes as a criteria OBJECT; a choice maps every label to its
         # description (no options list — the proto was written for an older
         # SDK and the request died on normalize_questions validation).
-        questions: dict[str, Any] = {}
+        questions: dict[str, dict[str, object]] = {}
         for spec in specs:
             if spec.kind == "noul":  # noqa: PLR2004 - older than the rule
                 questions[spec.name] = {
@@ -262,15 +275,14 @@ class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
                 questions[spec.name] = {
                     "type": "choice",
                     "criteria": {
-                        str(option.get("value")): str(option.get("what", ""))
-                        for option in spec.options or []
+                        option["value"]: option.get("what", "") for option in spec.options or []
                     },
                 }
 
         settings = self._settings
         api_key = settings.typesafe_api_key
         base_url = settings.typesafe_base_url
-        credentials: dict[str, Any] = {}
+        credentials: dict[str, str] = {}
         if api_key:
             credentials["api_key"] = api_key
         if base_url:
@@ -331,7 +343,7 @@ def run_decision(
     settings: DecisionSettings,
     clients: RunModelClients,
     decision_id: str,
-    context: dict[str, Any],
+    context: Mapping[str, object],
     specs: list[DecisionSpec],
 ) -> DecisionResult | None:
     """Call the provider that the settings name; on error, fall back (mock by default)."""
@@ -352,7 +364,7 @@ def run_decision(
 def apply_confidence_policy(
     result: DecisionResult,
     spec: DecisionSpec,
-    current_value: Any,  # noqa: ANN401 - older than the rule
+    current_value: DecisionValue | None,
     policy: ConfidencePolicy,
 ) -> AppliedDecision:
     """The graded application of one answer: auto, keep, or human review."""

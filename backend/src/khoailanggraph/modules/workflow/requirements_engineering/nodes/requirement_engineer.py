@@ -2,11 +2,13 @@
 questions it may ask, and closes the issues that the new version resolves."""
 
 from collections.abc import Sequence
-from typing import Any
+from typing import Any, get_args
 
 import structlog
 
 from khoailanggraph.domain.errors import StaleItemError
+from khoailanggraph.domain.items.analyzed_requirement import RequirementType
+from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
@@ -20,13 +22,17 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     specification_fields,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import (
+    DecisionOption,
+    DecisionSpec,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     AppliedDecision,
     apply_confidence_policy,
     confidence_policy,
     run_decision,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -65,12 +71,39 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
     safe_node,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.value_lists import PRIORITY_VALUE_LIST
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
 from khoailanggraph.shared.prompt_files import load_text
 
 logger = structlog.get_logger(__name__)
+
+
+# The field of the content schema of a requirement whose values say what each type means.
+_TYPE_FIELD = "type"
+
+
+def _type_options() -> list[DecisionOption]:
+    """The types of a requirement, as options of the decision that reviews them, with what each
+    means as the content schema of an analyzed requirement says it."""
+    meanings = schema_dict(kinds.ANALYZED_REQUIREMENT)["properties"][_TYPE_FIELD]["x-ui-values"]
+    return [
+        {"value": kind, "what": str(meanings[kind]["description"])}
+        for kind in get_args(RequirementType)
+    ]
+
+
+def _priority_options() -> list[DecisionOption]:
+    """The priorities of the definition, as options of the decision that reviews them."""
+    return [
+        {"value": entry["key"], "what": entry["description"]}
+        for entry in latest_definition().documents.value_lists()[PRIORITY_VALUE_LIST]
+    ]
+
+
+def _priority_values() -> set[str]:
+    return {option["value"] for option in _priority_options()}
 
 
 def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> None:
@@ -236,11 +269,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             DecisionSpec(
                 name=f"req_{index + 1:03d}_type",
                 kind="choice",
-                options=[
-                    {"value": "functional", "what": "a behaviour the system does"},
-                    {"value": "non_functional", "what": "a quality the system must hold"},
-                    {"value": "constraint", "what": "a limit the design must respect"},
-                ],
+                options=_type_options(),
                 default=spec_draft.type,
             )
         )
@@ -248,12 +277,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             DecisionSpec(
                 name=f"req_{index + 1:03d}_priority",
                 kind="choice",
-                options=[
-                    {"value": "must", "what": "non-negotiable for launch"},
-                    {"value": "should", "what": "important but deferrable"},
-                    {"value": "could", "what": "nice to have"},
-                    {"value": "wont", "what": "explicitly out of scope this release"},
-                ],
+                options=_priority_options(),
                 default=spec_draft.priority,
             )
         )
@@ -292,12 +316,20 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         for index, spec_draft in enumerate(draft.requirements):
             type_choice = decision_applied.get(f"req_{index + 1:03d}_type")
             if type_choice is not None and type_choice.action in {"auto", "applied_unrated"}:
-                spec_draft.type = type_choice.chosen
+                spec_draft.type = next(
+                    (kind for kind in get_args(RequirementType) if kind == type_choice.chosen),
+                    spec_draft.type,
+                )
             priority_choice = decision_applied.get(f"req_{index + 1:03d}_priority")
-            if priority_choice is not None and priority_choice.action in {
-                "auto",
-                "applied_unrated",
-            }:
+            if (
+                priority_choice is not None
+                and priority_choice.action
+                in {
+                    "auto",
+                    "applied_unrated",
+                }
+                and priority_choice.chosen in _priority_values()
+            ):
                 spec_draft.priority = priority_choice.chosen
         log_decision(
             node_ids.REQUIREMENT_ENGINEER,

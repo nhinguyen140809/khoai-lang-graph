@@ -203,7 +203,6 @@ module = [
     "khoailanggraph.modules.workflow.assistance.definition",
     "khoailanggraph.modules.workflow.requirements_engineering.checkpoints",
     "khoailanggraph.modules.workflow.requirements_engineering.corpus_search",
-    "khoailanggraph.modules.workflow.requirements_engineering.decision_spec",
     "khoailanggraph.modules.workflow.requirements_engineering.decisions",
     "khoailanggraph.modules.workflow.requirements_engineering.definition_sections",
     "khoailanggraph.modules.workflow.requirements_engineering.graph",

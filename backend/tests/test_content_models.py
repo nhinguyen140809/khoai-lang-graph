@@ -12,7 +12,11 @@ import pytest
 from pydantic import BaseModel
 
 from khoailanggraph.domain import registry
-from khoailanggraph.shared.types.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
+from khoailanggraph.domain.items.analyzed_requirement import RequirementType
+from khoailanggraph.shared.types.workflow_kinds import (
+    EntryKind,
+    ItemKind,
+)
 from support.workflow_document import DOCUMENT
 
 _JSON_TYPE_TO_PY = {"string": "str", "integer": "int", "array": "list", "object": "dict"}
@@ -89,3 +93,11 @@ def test_schema_versions_mirror_the_definition() -> None:
     known = {str(entry["kind"]) for entry in kinds}
     unheard = set(registry.SCHEMA_VERSIONS) - known
     assert not unheard, f"SCHEMA_VERSIONS names unknown kinds: {unheard}"
+
+
+@pytest.mark.parametrize("kind", ["analyzed_requirement", "spec_requirement"])
+def test_the_requirement_types_are_the_ones_of_the_schema(kind: str) -> None:
+    field = registry.schema_dict(ItemKind(kind))["properties"]["type"]
+
+    assert list(get_args(RequirementType)) == field["enum"]
+    assert set(field["x-ui-values"]) == set(field["enum"])

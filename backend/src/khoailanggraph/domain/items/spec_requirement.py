@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.domain.items.analyzed_requirement import RequirementType
+
 
 class SpecRequirementContent(BaseModel):
     """A requirement as written in the requirement specification.
@@ -21,7 +23,7 @@ class SpecRequirementContent(BaseModel):
 
     title: str
     statement: str
-    type: Literal["functional", "non_functional", "constraint"]
+    type: RequirementType
     quality_category: str | None
     priority: str
     rationale: str

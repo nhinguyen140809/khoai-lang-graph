@@ -6,6 +6,10 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+# What a requirement is: a behaviour of the system, a quality it must hold, or a limit on the
+# design.
+RequirementType = Literal["functional", "non_functional", "constraint"]
+
 
 class AnalyzedRequirementContent(BaseModel):
     """A requirement after analysis: merged, classified and prioritized.
@@ -20,7 +24,7 @@ class AnalyzedRequirementContent(BaseModel):
 
     title: str
     statement: str
-    type: Literal["functional", "non_functional", "constraint"]
+    type: RequirementType
     quality_category: str | None
     priority: str
     rationale: str
