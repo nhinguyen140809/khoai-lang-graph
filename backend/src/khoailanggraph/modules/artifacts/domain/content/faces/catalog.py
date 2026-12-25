@@ -178,7 +178,7 @@ def palette_of(key: str) -> Palette | None:
     )
 
 
-def token_of(role: str, key: str) -> ColorToken | None:
+def token_of(role: ColorRoleName, key: str) -> ColorToken | None:
     """The token of a color role with this key, if the role has one."""
     return next(
         (
