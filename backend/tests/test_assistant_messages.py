@@ -5,13 +5,13 @@ from __future__ import annotations
 
 import re
 from collections import Counter
-from typing import TYPE_CHECKING, Any, get_args
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
-from khoailanggraph.modules.assistant.infrastructure.schemas import DecisionKind, ToolName
+from khoailanggraph.modules.assistant import DecisionKind, ToolName
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.workflow import RunConfig
@@ -44,7 +44,7 @@ def test_the_messages_cover_every_kind_and_have_their_own_keys() -> None:
 
 @pytest.mark.parametrize("message", MESSAGES, ids=_named)
 def test_an_entry_names_tools_and_commands_that_exist(message: Any) -> None:
-    assert {tool for tool, _key in message.reads} <= set(get_args(ToolName))
+    assert {tool for tool, _key in message.reads} <= set(ToolName)
     assert set(message.commands or ()) <= set(command_catalog())
     for pattern in [*message.says, *message.never_says]:
         re.compile(pattern)

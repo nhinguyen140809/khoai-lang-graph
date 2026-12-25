@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import select
 
+from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.commands import command_lines, kept_commands
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.assistant.infrastructure.model_calls import (
@@ -29,7 +30,6 @@ from khoailanggraph.modules.assistant.infrastructure.model_calls import (
 from khoailanggraph.modules.assistant.infrastructure.schemas import (
     AssistantDecision,
     AssistantStep,
-    DecisionKind,
     ToolCall,
 )
 from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow

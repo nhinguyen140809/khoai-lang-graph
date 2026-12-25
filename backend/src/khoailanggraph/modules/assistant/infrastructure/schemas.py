@@ -15,10 +15,9 @@ once: what it needs it looks at with its tools.
 
 from __future__ import annotations
 
-from enum import StrEnum
-from typing import Literal
-
 from pydantic import BaseModel, ConfigDict, Field
+
+from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
 
 
 class UiCommand(BaseModel):
@@ -36,17 +35,6 @@ class UiCommand(BaseModel):
     artifact_id: str | None = None
     item_id: str | None = None
     label: str | None = None
-
-
-class DecisionKind(StrEnum):
-    """Where a message goes."""
-
-    # It changes the requirements work, so the workflow takes it.
-    WORKFLOW = "workflow"
-    # It is about the app or the project, and is answered.
-    GENERAL = "general"
-    # It asks for something that the app does not do, and is refused with the reason.
-    OUT_OF_SCOPE = "out_of_scope"
 
 
 class AssistantDecision(BaseModel):
@@ -70,26 +58,6 @@ class AssistantDecision(BaseModel):
             "`text` only offers to open something."
         ),
     )
-
-
-# The reads the model may ask for before it answers. Closed, so a name it invents fails here rather
-# than reaching a lookup at run time.
-ToolName = Literal[
-    "project_overview",
-    "list_documents",
-    "search_items",
-    "run_settings",
-    "read_item",
-    "read_document",
-    "latest_run",
-    "open_issues",
-    "trace_item",
-    "coverage_gaps",
-    "look_up_term",
-    "read_guide",
-    "step_info",
-    "budget_left",
-]
 
 
 class ToolCall(BaseModel):

@@ -13,7 +13,7 @@ from architecture.sources import SourceFile, source_files
 # The code of the agents: those of the workflow, and the assistant.
 AGENT_PACKAGES = (
     "khoailanggraph.modules.workflow",
-    "khoailanggraph.modules.assistant.infrastructure",
+    "khoailanggraph.modules.assistant",
 )
 POLICY_NAME = re.compile(r"^_?(MAX_\w+|HISTORY_\w+|\w+_(LIMIT|TAIL))$")
 

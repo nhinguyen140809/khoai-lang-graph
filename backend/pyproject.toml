@@ -334,14 +334,16 @@ containers = [
 ]
 layers = ["infrastructure", "application", "domain"]
 
-# The same for the runs and the execution, which have no operations of their own yet: their code
-# still works on the rows of a run, in the infrastructure, until the run becomes an entity.
+# The same for the runs, the execution and the assistant, which have no operations of their own
+# yet: their code still works on the rows of a run or of a reply, in the infrastructure, until
+# those become entities.
 [[tool.importlinter.contracts]]
-name = "Inside the runs and the execution, a layer imports only the layers below it"
+name = "Inside the runs, the execution and the assistant, a layer imports only the layers below it"
 type = "layers"
 containers = [
     "khoailanggraph.modules.runs",
     "khoailanggraph.modules.execution",
+    "khoailanggraph.modules.assistant",
 ]
 layers = ["infrastructure", "(application)", "(domain)"]
 
@@ -366,6 +368,7 @@ source_modules = [
     "khoailanggraph.modules.exports.application",
     "khoailanggraph.modules.runs.domain",
     "khoailanggraph.modules.runs.application",
+    "khoailanggraph.modules.assistant.domain",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -450,6 +453,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph.modules.workflow"]
 forbidden_modules = [
     "khoailanggraph.modules.accounts",
+    "khoailanggraph.modules.assistant",
     "khoailanggraph.modules.artifacts.application",
     "khoailanggraph.modules.artifacts.infrastructure",
     "khoailanggraph.modules.documents",
@@ -713,7 +717,10 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "Only the assistant module and the composition roots import the inside of the assistant"
 type = "protected"
-protected_modules = ["khoailanggraph.modules.assistant.infrastructure"]
+protected_modules = [
+    "khoailanggraph.modules.assistant.domain",
+    "khoailanggraph.modules.assistant.infrastructure",
+]
 allowed_importers = [
     "khoailanggraph.modules.assistant",
     "khoailanggraph.api",
@@ -721,15 +728,9 @@ allowed_importers = [
     "khoailanggraph.main",
 ]
 ignore_imports = [
-    # Not split yet: the execution replies to a message through the recorder and the service of the
-    # assistant and shows its commands, and the runs read what a reply cost from its table; each
-    # entry goes when they import what the package exports.
-    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.assistant.infrastructure.recorder",
-    "khoailanggraph.modules.execution.infrastructure.message_schemas -> khoailanggraph.modules.assistant.infrastructure.schemas",
-    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.assistant.infrastructure",
-    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.assistant.infrastructure.recorder",
-    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.assistant.infrastructure.service",
-    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.assistant.infrastructure.schemas",
+    # Not split yet: the runs read what a reply cost from the table of the assistant, which the
+    # package cannot export, since the assistant imports the runs. It goes when the cost of a reply
+    # moves to the usage.
     "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.modules.assistant.infrastructure.tables",
 ]
 
@@ -991,7 +992,11 @@ ignore_imports = ["khoailanggraph.shared.observability.tracing -> opentelemetry"
 # The libraries above already have their own contract.
 name = "The domain and the shared types import no other infrastructure library"
 type = "forbidden"
-source_modules = ["khoailanggraph.modules.artifacts.domain", "khoailanggraph.shared.types"]
+source_modules = [
+    "khoailanggraph.modules.artifacts.domain",
+    "khoailanggraph.modules.assistant.domain",
+    "khoailanggraph.shared.types",
+]
 forbidden_modules = ["structlog", "yaml", "anyio"]
 allow_indirect_imports = true
 

@@ -15,7 +15,7 @@ from dependency_injector import providers
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.assistant.infrastructure import DecisionKind
+from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.assistant.infrastructure.service import (
     PROMPTS_PACKAGE,

@@ -7,8 +7,9 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import ASK_FOR_WORDS
-from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision, DecisionKind
+from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
 from khoailanggraph.modules.model_access import ModelCallHooks, add_usage, zero_usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.prompt_files import fill
