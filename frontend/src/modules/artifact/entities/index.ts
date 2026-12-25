@@ -1,21 +1,16 @@
 // The entities of the module by topic: artifacts, items, revisions, exports, issues, status and
 // outline. A topic reads only the topics under it (see `topicEntityModules` in the lint code).
 export { allowedValues } from './artifacts/allowed-values.utils'
-export {
-  getArtifact,
-  listProjectArtifacts,
-  restoreArtifact,
-  updateArtifact,
-} from './artifacts/artifacts.api'
+export { getArtifact, listProjectArtifacts, restoreArtifact } from './artifacts/artifacts.api'
 export { reviewStatusLabels } from './artifacts/artifacts.constants'
 export { artifactKeys } from './artifacts/artifacts.keys'
+export { artifactDetailQuery } from './artifacts/artifacts.queries'
 export type {
   Artifact,
   ArtifactFilters,
   ArtifactRef,
   Origin,
   ReviewStatus,
-  UpdateArtifactBody,
 } from './artifacts/artifacts.types'
 export { reviewStatus, reviewStatuses } from './artifacts/artifacts.types'
 export {
@@ -48,29 +43,23 @@ export { useReloadArtifacts } from './items/hooks/useReloadArtifacts'
 export { useStageSubjects } from './items/hooks/useStageSubjects'
 export { itemHierarchy } from './items/item-hierarchy.utils'
 export {
-  createItem,
   deleteItem,
   getItem,
   listArtifactItems,
   listNestedArtifactItems,
   listProjectItems,
-  moveItem,
-  reorderItems,
   restoreItem,
-  updateItem,
 } from './items/items.api'
 export { itemKeys } from './items/items.keys'
+export { itemDetailQuery } from './items/items.queries'
 export type {
   ArtifactItem,
   ArtifactItemFilters,
-  CreateItemBody,
   ItemRef,
-  MoveItemBody,
   NestedOutlineItem,
   OutlineItem,
   ProjectItemFilters,
   StageSubject,
-  UpdateItemBody,
 } from './items/items.types'
 export { subjectTitlesOf } from './items/items.utils'
 export { documentBlocks, hasTranscript } from './outline/document-blocks.utils'
@@ -136,11 +125,9 @@ export {
   revisionAuthor,
   revisionKeyOf,
 } from './revisions/revisions.utils'
-export { useEditedItems } from './status/hooks/useEditedItems'
 export { useItemStatusLook } from './status/hooks/useItemStatusLook'
 export { attentionLevels, itemStatusLooks } from './status/item-status.constants'
 export type { AttentionLevel, ItemStatus, StatusCount } from './status/item-status.types'
-export { editedItems } from './status/item-status.utils'
 export {
   attentionCounts,
   attentionLevel,

@@ -14,10 +14,7 @@ export const itemPath = apiEndpoints.item.path({ itemId: mentorRequirement.id })
 export { itemPath as itemPathOfRequirement }
 export const specificationItems = apiEndpoints.artifactItems.path({ artifactId: specification.id })
 export const analysis = artifactFixtureByKind(projectId, 'requirements_analysis')
-/**
- * An analyzed requirement of the requirements analysis, the only artifact the review that waits by
- * default lists, so the change tests of the handlers run on it.
- */
+/** An analyzed requirement of the requirements analysis, on which the version tests run. */
 export const analyzedRequirement = itemFixtureByKey(projectId, 'AR-001')
 export const analysisItems = apiEndpoints.artifactItems.path({ artifactId: analysis.id })
 

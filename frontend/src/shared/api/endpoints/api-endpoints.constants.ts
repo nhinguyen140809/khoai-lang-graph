@@ -50,13 +50,11 @@ export const apiEndpoints = {
 
   artifact: apiEndpoint('/artifacts/:artifactId'),
   artifactItems: apiEndpoint('/artifacts/:artifactId/items'),
-  artifactItemsReorder: apiEndpoint('/artifacts/:artifactId/items/reorder'),
   artifactRevisions: apiEndpoint('/artifacts/:artifactId/revisions'),
   artifactRestore: apiEndpoint('/artifacts/:artifactId/restore'),
   artifactTrace: apiEndpoint('/artifacts/:artifactId/trace'),
 
   item: apiEndpoint('/items/:itemId'),
-  itemMove: apiEndpoint('/items/:itemId/move'),
   itemRevisions: apiEndpoint('/items/:itemId/revisions'),
   itemRestore: apiEndpoint('/items/:itemId/restore'),
   itemTrace: apiEndpoint('/items/:itemId/trace'),

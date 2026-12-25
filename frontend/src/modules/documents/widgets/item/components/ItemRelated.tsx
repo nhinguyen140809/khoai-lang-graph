@@ -13,10 +13,10 @@ import { ItemLinkLineBlock, LinkLineError } from './ItemLinks'
  * its versions.
  */
 export function ItemRelated() {
-  const { projectId, record, page, links, isEditing } = useItemPageContext()
+  const { projectId, record, page, links } = useItemPageContext()
 
   const isProfile = page.view?.hasAvatar === true
-  if (!isProfile || isEditing || page.isHistoryOpen) return null
+  if (!isProfile || page.isHistoryOpen) return null
   if (links.state !== 'success' || links.count === 0) return null
 
   return (

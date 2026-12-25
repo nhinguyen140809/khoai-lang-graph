@@ -17,7 +17,6 @@ const base: Interrupt = {
   prompt: 'A few questions.',
   options: [],
   questions: agentQuestionFixtures,
-  allow_edits: false,
   review_artifacts: [],
   status: 'resolved',
   created_at: '2026-10-06T08:30:00Z',

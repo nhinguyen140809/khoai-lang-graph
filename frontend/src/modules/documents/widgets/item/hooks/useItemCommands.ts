@@ -14,7 +14,6 @@ export function useItemCommands(
   neighbors: OutlineNeighbors,
   move: (target: { id: string }, move: ItemMove) => void,
   onMoved: () => void,
-  { isEnabled = true }: { isEnabled?: boolean } = {},
 ) {
   const command = ({
     id,
@@ -41,24 +40,20 @@ export function useItemCommands(
     }),
   })
 
-  useCommands(
-    isEnabled
-      ? [
-          command({
-            id: 'documents.nextItem',
-            label: itemPageMessages.next,
-            key: 'j',
-            target: neighbors.next,
-            direction: 'next',
-          }),
-          command({
-            id: 'documents.previousItem',
-            label: itemPageMessages.previous,
-            key: 'k',
-            target: neighbors.previous,
-            direction: 'previous',
-          }),
-        ]
-      : [],
-  )
+  useCommands([
+    command({
+      id: 'documents.nextItem',
+      label: itemPageMessages.next,
+      key: 'j',
+      target: neighbors.next,
+      direction: 'next',
+    }),
+    command({
+      id: 'documents.previousItem',
+      label: itemPageMessages.previous,
+      key: 'k',
+      target: neighbors.previous,
+      direction: 'previous',
+    }),
+  ])
 }

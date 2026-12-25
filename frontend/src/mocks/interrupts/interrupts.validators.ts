@@ -1,15 +1,9 @@
-import type {
-  Interrupt,
-  InterruptQuestion,
-  ModifiedItem,
-  ResumeRunBody,
-} from '@/modules/review/entities'
+import type { Interrupt, InterruptQuestion, ResumeRunBody } from '@/modules/review/entities'
 import type { QuestionAnswer } from '@/modules/workflow/entities'
 import type { FieldProblem } from '@/shared/api/error'
 import { hasText, isRecord, isString } from '@/shared/lib/guards'
 import { pluralForm } from '@/shared/lib/text'
 
-import { findItem } from '../artifacts/artifacts.lookup'
 import {
   choice,
   choiceProblem,
@@ -17,14 +11,12 @@ import {
   jsonObjectProblem,
   optionalText,
   optionalTextProblem,
-  positiveInteger,
-  positiveIntegerProblem,
   requiredText,
   requiredTextProblem,
 } from '../shared/http/validation'
 
 // What the body of the request that answers a pending interrupt may hold: the option, the feedback,
-// the answers to the questions and the items the user edited. The checks are written from the rules
+// and the answers to the questions. The checks are written from the rules
 // of the API, apart from the rules of the app, so that the mock does not repeat a mistake of the app.
 
 // The keys that an answer picks, or undefined when the field is not a list of keys.
@@ -170,47 +162,6 @@ function chosenOption(interrupt: Interrupt, given: unknown): string | null | und
   return choice(keys, given)
 }
 
-// The items the user edited before answering, with the problems of the entries that name none.
-function modifiedItemsOf(
-  interrupt: Interrupt,
-  given: unknown,
-): { items: ModifiedItem[]; problems: FieldProblem[] } {
-  if (given === undefined) return { items: [], problems: [] }
-  if (!Array.isArray(given)) {
-    return { items: [], problems: [{ field: 'modified_items', message: 'Send a list.' }] }
-  }
-  if (given.length > 0 && !interrupt.allow_edits) {
-    return {
-      items: [],
-      problems: [{ field: 'modified_items', message: 'This review does not accept edits.' }],
-    }
-  }
-  const items: ModifiedItem[] = []
-  const problems: FieldProblem[] = []
-  given.forEach((entry, index) => {
-    const field = `modified_items.${String(index)}`
-    if (!isRecord(entry)) {
-      problems.push(jsonObjectProblem(field))
-      return
-    }
-    if (!isString(entry.item_id)) {
-      problems.push({ field, message: 'Send the id of an item.' })
-      return
-    }
-    if (findItem(entry.item_id) === undefined) {
-      problems.push({ field, message: 'This item does not exist.' })
-      return
-    }
-    const version = positiveInteger(entry.version)
-    if (version === undefined) {
-      problems.push(positiveIntegerProblem(field))
-      return
-    }
-    items.push({ item_id: entry.item_id, version })
-  })
-  return { items, problems }
-}
-
 /**
  * The body of the request that answers the pending interrupt: the decision that it describes, or
  * the problems of its fields. The interrupt is the one the run waits for.
@@ -236,8 +187,6 @@ export function validateResumeBody(
   const checkedAnswers = answersOf(interrupt, given.answers)
   problems.push(...checkedAnswers.problems)
 
-  const checkedItems = modifiedItemsOf(interrupt, given.modified_items)
-  problems.push(...checkedItems.problems)
   if (problems.length > 0) return { problems }
   return {
     decision: {
@@ -246,7 +195,6 @@ export function validateResumeBody(
       option: option ?? null,
       feedback: feedback ?? null,
       answers: checkedAnswers.answers,
-      modified_items: checkedItems.items,
     },
   }
 }

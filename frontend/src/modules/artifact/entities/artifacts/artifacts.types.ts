@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { type ContentValues, contentValuesSchema } from '@/modules/workflow/entities/@x/artifact'
+import { contentValuesSchema } from '@/modules/workflow/entities/@x/artifact'
 
 // Temporary hand-written schemas for the artifacts API.
 // TODO: replace with the types generated into src/shared/api/generated/ once they exist.
@@ -62,13 +62,4 @@ export type ArtifactRef = z.infer<typeof artifactRefSchema>
 export interface ArtifactFilters {
   kind?: string | undefined
   reviewStatus?: ReviewStatus | undefined
-}
-
-/** The body of a change of an artifact: the fields it sets, the others stay as they are. */
-export interface UpdateArtifactBody {
-  title?: string | undefined
-  summary?: string | null | undefined
-  /** The fields of the content to set, which join the content the artifact has. */
-  content?: ContentValues | undefined
-  review_status?: ReviewStatus | undefined
 }

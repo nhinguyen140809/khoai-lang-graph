@@ -61,11 +61,11 @@ export const revisionMessages = {
   loadError: 'The versions could not load.',
 } as const
 
-// The words of a change of a record that the state of the project refuses. One concept, one place:
-// the edit and restore features take their `locked` value from it, since `artifact` may not read
-// `documents`, where the rule itself lives.
+// The words of a restore that the state of the project refuses. One concept, one place: the
+// restore feature and the rule in `documents` take their `locked` value from it, since `artifact`
+// may not read `documents`.
 export const recordChangeMessages = {
-  locked: 'This document cannot change now. It can change while it waits for your review.',
+  locked: 'A version can be restored only while the agents are not working or about to start.',
 } as const
 
 /** The motion of the stepper when it moves to another version: a slide of half the content. */

@@ -24,13 +24,10 @@ function DocumentBody({
   document,
   projectId,
   isUnderReview,
-  keepTab,
 }: {
   document: ArtifactDocumentResult
   projectId: string
   isUnderReview: boolean
-  /** Keeps the tab of the page; the first change of the form calls it. */
-  keepTab: () => void
 }) {
   switch (document.state) {
     case 'pending':
@@ -50,12 +47,7 @@ function DocumentBody({
       return <ErrorState message={documentPageMessages.loadError} onRetry={document.retry} />
     case 'success':
       return (
-        <LoadedDocument
-          document={document}
-          projectId={projectId}
-          isUnderReview={isUnderReview}
-          keepTab={keepTab}
-        />
+        <LoadedDocument document={document} projectId={projectId} isUnderReview={isUnderReview} />
       )
   }
 }
@@ -79,7 +71,7 @@ export function DocumentPage({ projectId, artifactId }: { projectId: string; art
   // name it, so that a tab is never opened with a stand-in title that the list was about to replace.
   const ownTitle = artifact.data?.title
   const isNamePending = ownTitle === undefined && listed.isPending
-  const keepTab = useEditorTab(
+  useEditorTab(
     isNamePending
       ? null
       : {
@@ -94,12 +86,5 @@ export function DocumentPage({ projectId, artifactId }: { projectId: string; art
     { isTitleProvisional: ownTitle === undefined },
   )
 
-  return (
-    <DocumentBody
-      document={document}
-      projectId={projectId}
-      isUnderReview={isUnderReview}
-      keepTab={keepTab}
-    />
-  )
+  return <DocumentBody document={document} projectId={projectId} isUnderReview={isUnderReview} />
 }

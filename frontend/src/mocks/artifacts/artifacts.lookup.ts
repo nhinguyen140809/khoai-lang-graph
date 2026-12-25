@@ -10,7 +10,7 @@ import { collectBy } from '@/shared/lib/collections'
 
 import { isoTime } from '../shared/db'
 import { placeInOutline } from './artifact-outline.utils'
-import { artifactOverrides, createdItems, itemOverrides } from './artifacts.store'
+import { artifactOverrides, itemOverrides } from './artifacts.store'
 import type { PlacedItem } from './artifacts.types'
 import {
   artifactFixtures,
@@ -38,9 +38,9 @@ function withEdit(item: ArtifactItem): ArtifactItem {
   }
 }
 
-// The items of the fixtures and the items made since, deleted ones too.
+// The items of the fixtures, deleted ones too.
 export function itemsWithDeleted(): ArtifactItem[] {
-  return [...itemFixtures, ...createdItems.get()].map(withEdit)
+  return itemFixtures.map(withEdit)
 }
 
 function isDeleted(itemId: string): boolean {
@@ -51,16 +51,14 @@ function isDeleted(itemId: string): boolean {
 // request that reads the items several times places them once.
 // The one cell outside the store: it holds nothing the app can change, only the result of placing
 // the records it was made from.
-let placedCache: { created: unknown; overrides: unknown; placed: PlacedItem[] } | null = null
+let placedCache: { overrides: unknown; placed: PlacedItem[] } | null = null
 
 // The items of every artifact in outline order, each with the number and the depth of its place.
 function placedItems(): PlacedItem[] {
-  const created = createdItems.get()
   const overrides = itemOverrides.get()
-  if (placedCache?.created === created && placedCache.overrides === overrides)
-    return placedCache.placed
+  if (placedCache?.overrides === overrides) return placedCache.placed
   const placed = placeAllItems()
-  placedCache = { created, overrides, placed }
+  placedCache = { overrides, placed }
   return placed
 }
 

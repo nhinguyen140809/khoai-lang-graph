@@ -1,15 +1,10 @@
 import { apiEndpoints } from '@/shared/api/endpoints'
-import { HttpHeader, HttpMethod } from '@/shared/api/http'
+import { HttpMethod } from '@/shared/api/http'
 import { apiRequest, fetchAllPages } from '@/shared/api/request'
 import { pathWithQuery } from '@/shared/lib/url'
 
 import { artifactsPageSize } from './artifacts.constants'
-import {
-  type Artifact,
-  type ArtifactFilters,
-  artifactSchema,
-  type UpdateArtifactBody,
-} from './artifacts.types'
+import { type Artifact, type ArtifactFilters, artifactSchema } from './artifacts.types'
 import { filterParams } from './filter-params.utils'
 
 // TODO: switch to the generated client in src/shared/api/generated/ once it is generated.
@@ -39,27 +34,19 @@ export function getArtifact(artifactId: string, version?: number): Promise<Artif
 }
 
 /**
- * Changes fields of an artifact; `version` is the version that the change is based on, and an
- * artifact that moved on since answers a version conflict.
+ * Makes an old version of an artifact and of its items current again, as new versions.
+ * `readVersion` is the version the user read: an artifact that moved on since answers a version
+ * conflict.
  */
-export function updateArtifact(
+export function restoreArtifact(
   artifactId: string,
   version: number,
-  change: UpdateArtifactBody,
+  readVersion: number,
 ): Promise<Artifact> {
-  return apiRequest(apiEndpoints.artifact.path({ artifactId }), artifactSchema, {
-    action: 'save the artifact',
-    method: HttpMethod.Patch,
-    body: change,
-    headers: { [HttpHeader.IfMatch]: String(version) },
-  })
-}
-
-/** Makes an old version of an artifact and of its items current again, as new versions. */
-export function restoreArtifact(artifactId: string, version: number): Promise<Artifact> {
   return apiRequest(apiEndpoints.artifactRestore.path({ artifactId }), artifactSchema, {
     action: 'restore the artifact',
     method: HttpMethod.Post,
     body: { version },
+    readVersion,
   })
 }

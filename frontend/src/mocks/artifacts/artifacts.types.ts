@@ -18,16 +18,6 @@ export type ItemChangeSet = Partial<
   Pick<ItemOverride, 'content' | 'review_status' | 'parent_item_id' | 'position' | 'deleted'>
 >
 
-/** What it takes to add an item. */
-export interface NewItemRecord {
-  kind: string
-  schemaVersion: number
-  /** The prefix of the key of the kind, such as `REQ`. */
-  keyPrefix: string
-  content: ContentValues
-  parentItemId: string | null
-}
-
 /** An item as the user left it, whole: the fields that a change can set. */
 export interface ItemOverride {
   version: number

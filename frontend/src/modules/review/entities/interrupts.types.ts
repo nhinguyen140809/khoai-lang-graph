@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-import { artifactRefSchema, type ItemRef } from '@/modules/artifact/entities/@x/review'
+import { artifactRefSchema } from '@/modules/artifact/entities/@x/review'
 import {
   checkpointOptionSchema,
   checkpointQuestionSchema,
@@ -72,7 +72,6 @@ export const interruptSchema = z.object({
   /** Empty when the interrupt only asks questions. */
   options: z.array(interruptOptionSchema),
   questions: z.array(interruptQuestionSchema),
-  allow_edits: z.boolean(),
   review_artifacts: z.array(artifactRefSchema),
   status: z.enum(interruptStatuses),
   created_at: z.iso.datetime(),
@@ -83,9 +82,6 @@ export const interruptSchema = z.object({
 
 export type Interrupt = z.infer<typeof interruptSchema>
 
-/** An item that the user edited before answering, at its new version. */
-export type ModifiedItem = Pick<ItemRef, 'item_id' | 'version'>
-
 /** The body of the request that answers the pending interrupt of a run. */
 export interface ResumeRunBody {
   interrupt_id: string
@@ -94,7 +90,6 @@ export interface ResumeRunBody {
   feedback: string | null
   /** One entry for each answered question, by question key. */
   answers: Record<string, QuestionAnswer>
-  modified_items: ModifiedItem[]
 }
 
 /** What a list of interrupts is narrowed to; a field left out narrows nothing. */

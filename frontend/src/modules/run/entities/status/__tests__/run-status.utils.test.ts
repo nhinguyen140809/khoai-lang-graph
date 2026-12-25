@@ -4,8 +4,8 @@ import { runStatusesByAttention } from '../run-status.constants'
 import { runStatuses } from '../run-status.types'
 import {
   hasStageName,
+  isQueuedOrRunning,
   isUnfinishedRunStatus,
-  isWritingRunStatus,
   runStatusLabel,
 } from '../run-status.utils'
 import { hasStageNameCases, labelCases, unfinishedCases } from './run-status.utils.data'
@@ -37,8 +37,8 @@ describe('hasStageName', () => {
   )
 })
 
-describe('isWritingRunStatus', () => {
-  it.each(runStatuses)('tells whether a %s run writes the documents', (status) => {
-    expect(isWritingRunStatus(status)).toBe(status === 'running')
+describe('isQueuedOrRunning', () => {
+  it.each(runStatuses)('tells whether a %s run works or waits to start', (status) => {
+    expect(isQueuedOrRunning(status)).toBe(status === 'queued' || status === 'running')
   })
 })

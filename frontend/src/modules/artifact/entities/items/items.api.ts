@@ -1,5 +1,5 @@
 import { apiEndpoints } from '@/shared/api/endpoints'
-import { HttpHeader, HttpMethod } from '@/shared/api/http'
+import { HttpMethod } from '@/shared/api/http'
 import { apiCommand, apiRequest, fetchPage, type ListPage } from '@/shared/api/request'
 import { pathWithQuery } from '@/shared/lib/url'
 
@@ -7,15 +7,12 @@ import { filterParams } from '../artifacts/filter-params.utils'
 import {
   type ArtifactItem,
   type ArtifactItemFilters,
-  type CreateItemBody,
   itemSchema,
-  type MoveItemBody,
   type NestedOutlineItem,
   nestedOutlineItemSchema,
   type OutlineItem,
   outlineItemSchema,
   type ProjectItemFilters,
-  type UpdateItemBody,
 } from './items.types'
 
 // TODO: switch to the generated client in src/shared/api/generated/ once it is generated.
@@ -89,66 +86,31 @@ export function getItem(itemId: string, version?: number): Promise<ArtifactItem>
   })
 }
 
-/** Makes an item by hand, last under its parent. */
-export function createItem(artifactId: string, item: CreateItemBody): Promise<ArtifactItem> {
-  return apiRequest(apiEndpoints.artifactItems.path({ artifactId }), itemSchema, {
-    action: 'add the item',
-    method: HttpMethod.Post,
-    body: item,
+/**
+ * Deletes an item; its versions stay readable. A section that still holds items cannot be deleted.
+ * `readVersion` is the version the user read: an item that moved on since answers a version conflict.
+ */
+export function deleteItem(itemId: string, readVersion: number): Promise<void> {
+  return apiCommand(apiEndpoints.item.path({ itemId }), {
+    action: 'delete the item',
+    method: HttpMethod.Delete,
+    readVersion,
   })
 }
 
 /**
- * Changes fields of an item; `version` is the version that the change is based on, and an item that
- * moved on since answers a version conflict.
+ * Makes an old version of an item current again, as a new version. `readVersion` is the version
+ * the user read: an item that moved on since answers a version conflict.
  */
-export function updateItem(
+export function restoreItem(
   itemId: string,
   version: number,
-  change: UpdateItemBody,
+  readVersion: number,
 ): Promise<ArtifactItem> {
-  return apiRequest(apiEndpoints.item.path({ itemId }), itemSchema, {
-    action: 'save the item',
-    method: HttpMethod.Patch,
-    body: change,
-    headers: { [HttpHeader.IfMatch]: String(version) },
-  })
-}
-
-/** Deletes an item; its versions stay readable. A section that still holds items cannot be deleted. */
-export function deleteItem(itemId: string): Promise<void> {
-  return apiCommand(apiEndpoints.item.path({ itemId }), {
-    action: 'delete the item',
-    method: HttpMethod.Delete,
-  })
-}
-
-/** Puts the children of one parent, or the top level when `parentItemId` is null, in a new order. */
-export function reorderItems(
-  artifactId: string,
-  parentItemId: string | null,
-  itemIds: string[],
-): Promise<void> {
-  return apiCommand(apiEndpoints.artifactItemsReorder.path({ artifactId }), {
-    action: 'reorder the items',
-    body: { parent_item_id: parentItemId, ids: itemIds },
-  })
-}
-
-/** Moves an item, with everything inside it, under another parent of the same artifact. */
-export function moveItem(itemId: string, move: MoveItemBody): Promise<ArtifactItem> {
-  return apiRequest(apiEndpoints.itemMove.path({ itemId }), itemSchema, {
-    action: 'move the item',
-    method: HttpMethod.Post,
-    body: move,
-  })
-}
-
-/** Makes an old version of an item current again, as a new version. */
-export function restoreItem(itemId: string, version: number): Promise<ArtifactItem> {
   return apiRequest(apiEndpoints.itemRestore.path({ itemId }), itemSchema, {
     action: 'restore the item',
     method: HttpMethod.Post,
     body: { version },
+    readVersion,
   })
 }

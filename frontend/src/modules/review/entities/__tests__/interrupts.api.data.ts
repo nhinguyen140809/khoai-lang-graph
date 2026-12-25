@@ -11,7 +11,6 @@ const answerBody = {
   option: 'accept',
   feedback: null,
   answers: {},
-  modified_items: [],
 }
 
 /** A call of the interrupts API, and the request it sends. */

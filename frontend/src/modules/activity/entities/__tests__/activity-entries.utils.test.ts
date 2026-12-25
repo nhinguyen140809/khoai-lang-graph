@@ -383,7 +383,6 @@ describe('runEntries with phases', () => {
       prompt: 'Three questions.',
       options: [],
       questions: [],
-      allow_edits: false,
       review_artifacts: [],
       status: 'resolved',
       created_at: at('01:20'),

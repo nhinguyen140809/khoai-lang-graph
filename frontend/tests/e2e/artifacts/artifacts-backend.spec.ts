@@ -2,7 +2,6 @@ import { expect } from '@playwright/test'
 
 import { type ApiPage, expectOk, expectPage, expectProblem } from '../../shared/api'
 import { test } from '../../shared/fixtures.utils'
-import { reviewNodes } from '../../shared/reviews.constants'
 import { finishedArtifactKinds, idea, traceReads } from './artifacts-backend.data'
 
 test('leaves the artifacts of every stage in the project when the run ends', async ({ api }) => {
@@ -29,34 +28,6 @@ test('lists the items of a kind of the project, ordered by key', async ({ api, c
   expect(page.items.every((item) => item.kind === 'persona')).toBe(true)
   const keys = page.items.map((item) => item.key)
   expect(keys).toEqual([...keys].sort())
-})
-
-test('keeps each version of an item that the user edited', async ({ api, client }) => {
-  const { run } = await api.startRun(idea, { reviews: [reviewNodes.analysis] })
-  const review = await api.waitForReview(run.id)
-  const [artifact] = review.review_artifacts
-  const items = await api.listItems(artifact?.artifact_id ?? '')
-  const target = items.find((item) => item.kind === 'analyzed_requirement')
-  if (target === undefined) throw new Error('The analysis has no requirement to edit.')
-
-  const edited = expectOk(await api.editItem(target, { statement: 'Rewritten by the user.' }))
-
-  const revisions = expectPage(
-    await client.get<ApiPage<{ version: number }>>(`/items/${target.id}/revisions`),
-  )
-  expect(revisions.items.map((revision) => revision.version)).toEqual(
-    expect.arrayContaining([target.version, edited.version]),
-  )
-  const old = expectOk(
-    await client.get<{ content: Record<string, unknown> }>(`/items/${target.id}`, {
-      version: target.version,
-    }),
-  )
-  expect(old.content.statement).toBe(target.content.statement)
-  const latest = expectOk(
-    await client.get<{ content: Record<string, unknown> }>(`/items/${target.id}`),
-  )
-  expect(latest.content.statement).toBe('Rewritten by the user.')
 })
 
 for (const { name, path, field } of traceReads) {

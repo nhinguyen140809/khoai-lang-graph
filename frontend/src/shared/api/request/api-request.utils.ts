@@ -10,7 +10,11 @@ interface ApiRequestOptions {
   method?: HttpMethod
   /** A JSON body, or a `FormData` for a file upload. */
   body?: unknown
-  headers?: Record<string, string>
+  /**
+   * For a change of a record: the version the user read, sent in `If-Match`. A record that moved on
+   * since answers a version conflict.
+   */
+  readVersion?: number
   /** For a request that starts work: a repeat with the same key does not do the work again. */
   idempotencyKey?: string
 }
@@ -29,14 +33,13 @@ async function readError(response: Response, action: string): Promise<ApiError> 
 // Sends one request; an error status becomes an ApiError.
 async function send(
   path: string,
-  { action, method = HttpMethod.Get, body, headers = {}, idempotencyKey }: ApiRequestOptions,
+  { action, method = HttpMethod.Get, body, readVersion, idempotencyKey }: ApiRequestOptions,
 ): Promise<Response> {
   // A form is sent as it is, and the browser sets its content type with the boundary of its parts.
   const isForm = body instanceof FormData
   const requestHeaders: Record<string, string> =
-    body === undefined || isForm
-      ? { ...headers }
-      : { [HttpHeader.ContentType]: MediaType.Json, ...headers }
+    body === undefined || isForm ? {} : { [HttpHeader.ContentType]: MediaType.Json }
+  if (readVersion !== undefined) requestHeaders[HttpHeader.IfMatch] = String(readVersion)
   if (idempotencyKey !== undefined) requestHeaders[HttpHeader.IdempotencyKey] = idempotencyKey
   const init: RequestInit = { method, headers: requestHeaders }
   if (body !== undefined) init.body = isForm ? body : JSON.stringify(body)

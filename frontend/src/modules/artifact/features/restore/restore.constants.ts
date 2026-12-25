@@ -11,4 +11,6 @@ export const restoreMessages = {
   confirm: 'Restore',
   restored: (version: number) => `Restored version ${String(version)}`,
   locked: recordChangeMessages.locked,
+  changedSince:
+    'The content changed after you opened it. The newest version is shown now; restore again if you still want this version.',
 } as const

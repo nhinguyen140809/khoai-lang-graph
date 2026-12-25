@@ -8,9 +8,9 @@ import {
 import { projectIds } from '@/mocks/shared/db'
 import { renderHookWithProviders } from '@/test/render'
 
-import { updateArtifact } from '../../../artifacts/artifacts.api'
+import { getArtifact, restoreArtifact } from '../../../artifacts/artifacts.api'
 import { useArtifact, useProjectArtifacts } from '../../../artifacts/hooks/useArtifactQueries'
-import { updateItem } from '../../items.api'
+import { restoreItem } from '../../items.api'
 import { useApplyRecordChange } from '../useApplyRecordChange'
 import { useItem } from '../useItemQueries'
 
@@ -35,25 +35,22 @@ describe('useApplyRecordChange', () => {
     })
     const listLoadedAt = result.current.list.dataUpdatedAt
 
-    const savedItem = await updateItem(item.id, item.version, {
-      content: { title: 'List mentors fast' },
-    })
-    await result.current.apply({ type: 'item', record: savedItem })
+    const restoredItem = await restoreItem(item.id, item.version, item.version)
+    await result.current.apply({ type: 'item', record: restoredItem })
     await waitFor(() => {
-      expect(result.current.item.data?.content.title).toBe('List mentors fast')
+      expect(result.current.item.data?.version).toBe(item.version + 1)
     })
 
-    // The change of the item gave the artifact a new version; the artifact is saved from the
-    // version it is at now.
-    const analysisNow = result.current.artifact.data
-    if (analysisNow === undefined) throw new Error('The analysis did not load again')
-
-    const savedArtifact = await updateArtifact(analysis.id, analysisNow.version, {
-      title: 'Analysis of the interviews',
-    })
-    await result.current.apply({ type: 'artifact', record: savedArtifact })
+    // The restore of the item gave the analysis a new version: the restore reads the one it has now.
+    const analysisNow = await getArtifact(analysis.id)
+    const restoredArtifact = await restoreArtifact(
+      analysis.id,
+      analysis.version,
+      analysisNow.version,
+    )
+    await result.current.apply({ type: 'artifact', record: restoredArtifact })
     await waitFor(() => {
-      expect(result.current.artifact.data?.title).toBe('Analysis of the interviews')
+      expect(result.current.artifact.data?.version).toBe(restoredArtifact.version)
     })
 
     await waitFor(() => {

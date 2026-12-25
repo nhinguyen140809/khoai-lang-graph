@@ -1,10 +1,8 @@
 'use client'
 
 import { MoreHorizontalIcon } from 'lucide-react'
-import { useRef } from 'react'
 
 import { type ArtifactItem } from '@/modules/artifact/entities'
-import { useEditRecordAction, useFocusOnEditEnd } from '@/modules/artifact/features/edit'
 import { useProjectId } from '@/modules/project/entities'
 import { useViewTraceAction } from '@/modules/trace/features/view-trace'
 import { Button } from '@/shared/components/ui/button'
@@ -19,29 +17,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/shared/components/ui/
 import { itemActionsMessages } from '../item-page.constants'
 
 /**
- * The menu of the actions of an item, on one icon button beside its title: Edit and View its trace,
- * each with its icon and the reason it cannot run now. When the edit mode of the item ends, the
- * button takes the focus back.
+ * The menu of the actions of an item, on one icon button beside its title: View its trace, with
+ * its icon and the reason it cannot run now.
  */
-export function ItemActionsMenu({
-  record,
-  lockedReason,
-}: {
-  record: ArtifactItem
-  lockedReason: string | null
-}) {
-  const target = { type: 'item' as const, id: record.id }
-  const edit = useEditRecordAction(target, lockedReason)
+export function ItemActionsMenu({ record }: { record: ArtifactItem }) {
   const viewTrace = useViewTraceAction(useProjectId())({ id: record.id })
-  const button = useRef<HTMLButtonElement>(null)
-  useFocusOnEditEnd(`${target.type}:${target.id}`, button)
 
   return (
     <DropdownMenu>
       <Tooltip>
         <TooltipTrigger asChild>
           <DropdownMenuTrigger asChild>
-            <Button ref={button} variant="ghost" size="icon-sm" className="text-muted-foreground">
+            <Button variant="ghost" size="icon-sm" className="text-muted-foreground">
               <MoreHorizontalIcon aria-hidden />
               <span className="sr-only">{itemActionsMessages.more}</span>
             </Button>
@@ -50,12 +37,6 @@ export function ItemActionsMenu({
         <TooltipContent>{itemActionsMessages.more}</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownActionItem
-          icon={edit.icon}
-          label={edit.label}
-          disabledReason={edit.disabledReason}
-          onSelect={edit.run}
-        />
         <DropdownActionItem
           icon={viewTrace.icon}
           label={viewTrace.label}

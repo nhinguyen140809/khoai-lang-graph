@@ -29,7 +29,7 @@ function pendingReview(): Interrupt {
 
 // The decision that answers the review with an option, and nothing else.
 function answerOf(pending: Interrupt, option: string | null): ResumeRunBody {
-  return { interrupt_id: pending.id, option, feedback: null, answers: {}, modified_items: [] }
+  return { interrupt_id: pending.id, option, feedback: null, answers: {} }
 }
 
 describe('resolveInterrupt', () => {

@@ -17,7 +17,6 @@ export type {
   InterruptPurpose,
   InterruptQuestion,
   InterruptStatus,
-  ModifiedItem,
   QuestionSource,
   ResumeRunBody,
 } from './interrupts.types'

@@ -23,7 +23,8 @@ interface RestoreVersionDialogProps {
 /**
  * The dialog that restores a version of a record: not red, since the current content stays in the
  * history and restoring again undoes the action. On success the history stays open with the new
- * version on top; on a failure the dialog stays and a toast says why.
+ * version on top; on a failure the dialog stays and a toast says why: a step may run, or the record
+ * changed since it was read, in which case the newest version loads.
  */
 export function RestoreVersionDialog({
   revisionKey,
@@ -62,7 +63,10 @@ export function RestoreVersionDialog({
           onError: (error) => {
             toast.error(
               errorMessageOf(error, {
-                code: { [ApiErrorCode.InvalidState]: restoreMessages.locked },
+                code: {
+                  [ApiErrorCode.InvalidState]: restoreMessages.locked,
+                  [ApiErrorCode.VersionConflict]: restoreMessages.changedSince,
+                },
               }),
             )
           },

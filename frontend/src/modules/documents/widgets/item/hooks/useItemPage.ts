@@ -14,10 +14,9 @@ import {
 import {
   itemPageViewOf,
   useDocumentOutline,
-  useEditLockReason,
   useItemStatus,
+  useRestoreLockReason,
 } from '@/modules/documents/entities'
-import { useReloadTraces } from '@/modules/trace/entities'
 import { contentFields, itemTitle, useIssueKinds } from '@/modules/workflow/entities'
 import { useOpenPage } from '@/shared/components/frame'
 import { routes } from '@/shared/routes'
@@ -30,24 +29,22 @@ const noSteps: BreadcrumbStep[] = []
 /**
  * What the page of an item reads: its title, its status, the path above it, its place among the
  * items of its document, the move to another item in the tab on screen, the fields of its schema,
- * the state of the history surface, why its document cannot change, and what follows a change.
- * The history surface closes while the form is open, so the page says whether it edits.
+ * the state of the history surface, and why a version cannot be restored.
  */
-export function useItemPage(projectId: string, record: ArtifactItem, { isEditing = false } = {}) {
+export function useItemPage(projectId: string, record: ArtifactItem) {
   const project = routes.project(projectId)
   const { schema } = useItemSchema(record)
   const issueKinds = useIssueKinds()
   const outline = useDocumentOutline(record.artifact_id)
   const status = useItemStatus(projectId, record)
-  const lockedReason = useEditLockReason(projectId, record.artifact_id)
-  const reloadTraces = useReloadTraces()
+  const lockedReason = useRestoreLockReason(projectId)
   // The page loads again as the agents write, whether or not the side panel is shown.
   const openPage = useOpenPage()
 
   const fields = useMemo(() => (schema === undefined ? [] : contentFields(schema)), [schema])
   // The page layout of the kind, worked out once for the heading, the key line and the body.
   const view = useMemo(() => (schema === undefined ? undefined : itemPageViewOf(schema)), [schema])
-  const history = useHistoryView(record.version, { isHidden: isEditing })
+  const history = useHistoryView(record.version)
 
   const title = itemTitle(schema, record)
 
@@ -81,7 +78,6 @@ export function useItemPage(projectId: string, record: ArtifactItem, { isEditing
     history,
     isHistoryOpen: history.level !== 'closed',
     lockedReason,
-    reloadTraces,
     /** Opens a neighbor in the place of the tab on screen; does nothing for no item. */
     moveTo: (target: { id: string } | null, move: ItemMove) => {
       if (target !== null) {

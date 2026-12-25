@@ -11,9 +11,9 @@ import {
   readBodyFields,
   requestedVersion,
 } from '../../shared/http/request'
-import { emptyPage, paginate, validationFailed } from '../../shared/http/response'
+import { emptyPage, paginate } from '../../shared/http/response'
 import { answerScenario } from '../../shared/scenario'
-import { artifactKindFixtures, findKind } from '../../workflow/artifact-kinds.fixtures'
+import { artifactKindFixtures } from '../../workflow/artifact-kinds.fixtures'
 import { changeArtifact, changeItem } from '../artifacts.changes'
 import {
   allArtifacts,
@@ -26,11 +26,10 @@ import {
 import {
   artifactNotFound,
   invalidRestoreVersion,
-  refuseChange,
-  refuseOutsideReview,
+  refuseStaleVersion,
+  refuseWhileStepMayRun,
   versionNotFound,
 } from '../artifacts.problems'
-import { contentProblems, validateArtifactChange } from '../artifacts.validators'
 
 // The artifact kinds are listed in the order of the stages that make them.
 const kindOrder = artifactKindFixtures.artifact_kinds.map(({ kind }) => kind)
@@ -62,24 +61,6 @@ export const artifactHandlers = [
     return found === undefined ? versionNotFound() : HttpResponse.json(found)
   }),
 
-  http.patch(apiEndpoints.artifact.pattern, async ({ params, request }) => {
-    await answerScenario('update-artifact')
-    const artifact = findArtifact(pathParam(params, 'artifactId'))
-    if (artifact === undefined) return artifactNotFound()
-    const refused = refuseChange(request, artifact, artifact.id)
-    if (refused !== null) return refused
-    const read = validateArtifactChange(await readBodyFields(request))
-    if ('problems' in read) return validationFailed(read.problems)
-    const { change } = read
-    const content = { ...artifact.content, ...change.content }
-    const schema = findKind(artifact.kind)?.schema
-    const problems =
-      schema === undefined ? [] : contentProblems(schema, content, artifact.project_id)
-    if (problems.length > 0) return validationFailed(problems)
-    changeArtifact(artifact, { ...change, content }, 'user_edit')
-    return HttpResponse.json(findArtifact(artifact.id))
-  }),
-
   http.get(apiEndpoints.artifactRevisions.pattern, async ({ params, request }) => {
     await answerScenario('artifact')
     await answerScenario('revisions')
@@ -95,7 +76,8 @@ export const artifactHandlers = [
     await answerScenario('restore-artifact')
     const artifact = findArtifact(pathParam(params, 'artifactId'))
     if (artifact === undefined) return artifactNotFound()
-    const refused = refuseOutsideReview(artifact.project_id, artifact.id)
+    const refused =
+      refuseWhileStepMayRun(artifact.project_id) ?? refuseStaleVersion(request, artifact)
     if (refused !== null) return refused
     const { version } = await readBodyFields(request)
     const target = artifactRevisions(artifact).find((entry) => entry.version === version)

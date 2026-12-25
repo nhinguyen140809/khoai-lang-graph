@@ -41,8 +41,7 @@ describe('the interrupt of the review', () => {
     await waitFor(() => {
       expect(result.current.run).not.toBeNull()
     })
-    // The default state of the mock: run 3 waits at the analysis review, which allows edits.
-    expect(result.current.interrupt?.allow_edits).toBe(true)
+    // The default state of the mock: run 3 waits at the analysis review.
     expect(
       result.current.interrupt?.review_artifacts.map(({ artifact_id }) => artifact_id),
     ).toEqual([analysis.id])

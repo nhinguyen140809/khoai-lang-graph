@@ -3,12 +3,7 @@
 import { useMemo } from 'react'
 
 import { type ArtifactItem, outlineNeighbors, useItemSchema } from '@/modules/artifact/entities'
-import {
-  itemPageViewOf,
-  useDocumentOutline,
-  useEditLockReason,
-  useItemStatus,
-} from '@/modules/documents/entities'
+import { itemPageViewOf, useDocumentOutline, useItemStatus } from '@/modules/documents/entities'
 import { useItemLinks } from '@/modules/trace/entities'
 import { itemTitle, useKindTitles } from '@/modules/workflow/entities'
 
@@ -26,7 +21,6 @@ export function useReaderItem(projectId: string, record: ArtifactItem) {
   const nodes = outline.state === 'success' ? outline.nodes : undefined
   const place = useMemo(() => outlineNeighbors(nodes ?? [], record.id).index, [nodes, record.id])
   const links = useItemLinks(record.id)
-  const lockedReason = useEditLockReason(projectId, record.artifact_id)
 
   return {
     kindTitle: kindTitles.get(record.kind) ?? record.kind,
@@ -37,6 +31,5 @@ export function useReaderItem(projectId: string, record: ArtifactItem) {
     /** The place of the item among the items of its document, from 1, which gives the tone of its avatar. */
     place,
     links,
-    lockedReason,
   }
 }

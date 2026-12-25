@@ -57,7 +57,6 @@ function interruptOf(run: Run, step: RunStep, node: CheckpointNode): Interrupt {
     run_id: run.id,
     step_id: step.id,
     node: node.id,
-    allow_edits: node.allow_edits,
     review_artifacts:
       agentQuestionMode() === 'only'
         ? []

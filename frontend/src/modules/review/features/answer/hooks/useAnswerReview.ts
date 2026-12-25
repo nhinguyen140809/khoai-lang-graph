@@ -1,9 +1,9 @@
 'use client'
 
-import { useIsFetching, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 
-import { artifactKeys, itemKeys, useEditedItems } from '@/modules/artifact/entities'
+import { artifactKeys, itemKeys } from '@/modules/artifact/entities'
 import {
   type Interrupt,
   interruptKeys,
@@ -22,10 +22,8 @@ import { resumeRunBody } from '../answer-review.utils'
  * Answers the pending review of a run: sends the answer, shows a toast, and loads the run, its
  * interrupts and the documents again, since an approving option approves what is still draft.
  */
-export function useAnswerReview(run: Run, interrupt: Pick<Interrupt, 'review_artifacts'>) {
+export function useAnswerReview(run: Run, interrupt: Pick<Interrupt, 'id'>) {
   const queryClient = useQueryClient()
-  const edited = useEditedItems(interrupt.review_artifacts.map(({ artifact_id }) => artifact_id))
-  const isItemsLoading = useIsFetching({ queryKey: itemKeys.lists() }) > 0
 
   const mutation = useMutation({
     mutationFn: ({
@@ -35,7 +33,7 @@ export function useAnswerReview(run: Run, interrupt: Pick<Interrupt, 'review_art
       values: AnswerReviewFormValues
       idempotencyKey: string
     }) => {
-      const body: ResumeRunBody = resumeRunBody(interrupt as Interrupt, values, edited)
+      const body: ResumeRunBody = resumeRunBody(interrupt, values)
       return resumeRun(run.id, body, idempotencyKey)
     },
     onSuccess: async () => {
@@ -61,6 +59,5 @@ export function useAnswerReview(run: Run, interrupt: Pick<Interrupt, 'review_art
       mutation.mutate({ values, idempotencyKey: newIdempotencyKey() })
     },
     isPending: mutation.isPending,
-    isItemsLoading,
   }
 }

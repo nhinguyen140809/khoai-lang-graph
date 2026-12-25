@@ -2,7 +2,7 @@ import { authHandlers } from './account/auth.handlers'
 import { meHandlers } from './account/me.handlers'
 import { sessionHandlers } from './account/sessions.handlers'
 import { artifactHandlers } from './artifacts/handlers/artifacts.handlers'
-import { itemEditHandlers } from './artifacts/handlers/item-edits.handlers'
+import { itemVersionHandlers } from './artifacts/handlers/item-versions.handlers'
 import { itemHandlers } from './artifacts/handlers/items.handlers'
 import { exportHandlers } from './exports/exports.handlers'
 import { interruptHandlers } from './interrupts/interrupts.handlers'
@@ -40,7 +40,7 @@ export const apiHandlers = [
   ...artifactKindHandlers,
   ...artifactHandlers,
   ...itemHandlers,
-  ...itemEditHandlers,
+  ...itemVersionHandlers,
   ...exportHandlers,
   ...sourceHandlers,
   ...traceLinkHandlers,

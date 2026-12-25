@@ -18,3 +18,6 @@ export const unfinishedRunStatuses = [
 ] as const satisfies readonly RunStatus[]
 
 export type UnfinishedRunStatus = (typeof unfinishedRunStatuses)[number]
+
+/** The statuses of a run that works or waits to start. */
+export const queuedOrRunningStatuses = ['queued', 'running'] as const satisfies readonly RunStatus[]

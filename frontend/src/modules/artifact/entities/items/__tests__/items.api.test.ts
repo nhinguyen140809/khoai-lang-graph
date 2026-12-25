@@ -1,23 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { HttpHeader, HttpStatus } from '@/shared/api/http'
-import { recordRequests } from '@/test/msw'
+import { HttpStatus } from '@/shared/api/http'
 import { itSendsRequests, itThrowsApiErrors } from '@/test/suites'
 
 import {
-  createItem,
   deleteItem,
   getItem,
   listArtifactItems,
   listNestedArtifactItems,
   listProjectItems,
-  updateItem,
 } from '../items.api'
 import {
-  analysis,
   analyzedRequirement,
   apiErrorCases,
-  newAnalyzedRequirement,
   requirement,
   sentRequestCases,
   specification,
@@ -59,50 +54,28 @@ describe('items api', () => {
   })
 
   it('reads an item as it was at an older version', async () => {
-    const edited = await updateItem(analyzedRequirement.id, analyzedRequirement.version, {
-      content: { title: 'List mentors fast' },
-    })
+    await deleteItem(analyzedRequirement.id, analyzedRequirement.version)
 
     const older = await getItem(analyzedRequirement.id, analyzedRequirement.version)
 
     expect(older.content.title).toBe(analyzedRequirement.content.title)
-    expect(edited.content.title).toBe('List mentors fast')
-  })
-
-  it('makes an item that gets the next key of its kind', async () => {
-    const created = await createItem(analysis.id, newAnalyzedRequirement)
-
-    expect(created).toMatchObject({
-      kind: 'analyzed_requirement',
-      version: 1,
-      review_status: 'draft',
-    })
-    expect(created.key).toMatch(/^AR-0\d\d$/)
   })
 
   it('does not find a deleted item again', async () => {
-    await deleteItem(analyzedRequirement.id)
+    await deleteItem(analyzedRequirement.id, analyzedRequirement.version)
 
     await expect(getItem(analyzedRequirement.id)).rejects.toMatchObject({
       status: HttpStatus.NotFound,
     })
   })
 
-  itSendsRequests(sentRequestCases)
-
-  it('sends the version that a change is based on in If-Match', async () => {
-    const requests = recordRequests([HttpHeader.IfMatch])
-
-    await updateItem(analyzedRequirement.id, analyzedRequirement.version, {
-      content: { title: 'x' },
-    })
-
-    await vi.waitFor(() => {
-      expect(requests[0]?.headers).toEqual({
-        [HttpHeader.IfMatch]: String(analyzedRequirement.version),
-      })
-    })
+  it('answers a version conflict for a deletion from a version the item no longer has', async () => {
+    await expect(
+      deleteItem(analyzedRequirement.id, analyzedRequirement.version - 1),
+    ).rejects.toMatchObject({ status: HttpStatus.Conflict, code: 'version_conflict' })
   })
+
+  itSendsRequests(sentRequestCases)
 
   itThrowsApiErrors(apiErrorCases)
 })
