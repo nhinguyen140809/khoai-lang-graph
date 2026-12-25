@@ -15,7 +15,7 @@ from dependency_injector import providers
 from khoailanggraph.agents import prompts as prompt_loader
 from khoailanggraph.agents.assistance import definition as assistance_definition
 from khoailanggraph.agents.shared import catalogs
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.assistant import DecisionKind
 from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.service import (

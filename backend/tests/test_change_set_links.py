@@ -7,10 +7,11 @@ from typing import TYPE_CHECKING
 import pytest
 
 from khoailanggraph.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
-from khoailanggraph.domain.entries import ItemKind, LinkEntry, LinkType
+from khoailanggraph.domain.entries import LinkEntry
 from khoailanggraph.domain.errors import IntegrityError, RuleName
 from khoailanggraph.domain.links import SUPERSEDES
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.change_sets import (
     ANALYSIS,
     ASSUMPTION,

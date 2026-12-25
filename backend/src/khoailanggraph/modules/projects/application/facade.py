@@ -27,7 +27,7 @@ class ProjectsFacade:
         self._initial_messages = initial_messages
 
     async def open_project(self, project_id: UUID, user_id: UUID) -> ProjectSnapshot:
-        """The project, when the user owns it and it is not deleted; `404` otherwise."""
+        """The project, when the user owns it and it is not deleted; `not_found` otherwise."""
         return ProjectSnapshot.of(await self._access.open_project(project_id, user_id))
 
     async def is_open_to(self, project_id: UUID, user_id: UUID) -> bool:

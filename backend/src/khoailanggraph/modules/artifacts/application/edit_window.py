@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 async def check_edits_open(open_reviews: OpenReviews, project_id: UUID, artifact_id: UUID) -> None:
-    """Refuse with `409 invalid_state` a change of an artifact that no waiting review opens to
+    """Refuse with `invalid_state` a change of an artifact that no waiting review opens to
     edits."""
     if not await open_reviews.allow_edits_of(project_id, artifact_id):
         raise invalid_state(messages.EDITS_NOT_OPEN)

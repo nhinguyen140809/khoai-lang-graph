@@ -136,7 +136,6 @@ from khoailanggraph.agents.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
@@ -148,6 +147,7 @@ from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 PROMPTS_PACKAGE = "khoailanggraph.agents.requirements_engineering"
 

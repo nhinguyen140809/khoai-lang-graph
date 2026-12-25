@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 from fastapi import APIRouter
 from fastapi.routing import APIRoute
 
+from khoailanggraph.api.error_statuses import HTTP_STATUSES
 from khoailanggraph.shared.types.errors import ERRORS, ErrorCode
 
 if TYPE_CHECKING:
@@ -52,7 +53,7 @@ def check_documented(error: AppError, request: Request) -> None:
         return
     operation = _operation_of(request.app, route, request.method)
     spec = ERRORS[error.code]
-    response = operation["responses"].get(str(spec.http_status), {})
+    response = operation["responses"].get(str(HTTP_STATUSES.get(error.code)), {})
     titles = str(response.get("description", "")).split(", ")
     if spec.title not in titles:
         msg = (

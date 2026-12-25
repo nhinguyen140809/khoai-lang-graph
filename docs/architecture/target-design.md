@@ -144,8 +144,10 @@ backend/src/khoailanggraph/
 │   ├── llm/                   # gọi provider (model access)
 │   ├── workflow/              # definition, prompt, node, graph (từ agents/)
 │   └── assistant/
-├── api/                       # API application: app, middleware, deps, format lỗi,
-│                              # gắn endpoint của các module
+├── api/                       # rìa HTTP: router gắn endpoint của các module, format lỗi,
+│                              # schema của API, version, guard của mọi request
+├── composition/               # composition root: container, đăng ký bảng của mọi module,
+│   └── adapters/              # adapter điền port của một module bằng thứ module khác cung cấp
 └── worker/                    # entry point của worker (nấc 2/3)
 ```
 
@@ -415,7 +417,10 @@ là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả
 
 Composition root là nơi DUY NHẤT biết mọi implementation: mỗi entry point (API application,
 worker, evaluation harness) tạo implementation mà chương trình của nó cần rồi đưa cho các
-module. Chọn `RunStarter` theo config (inline hay queue).
+module. Chọn `RunStarter` theo config (inline hay queue). Composition root nằm ở package
+`composition/`, tách khỏi `api/`, vì worker và evaluation harness cũng dựng từ đó. Adapter điền
+port của một module bằng thứ module khác cung cấp nằm ở `composition/adapters/` và chỉ ủy quyền:
+kiến thức mà nó trả về thuộc module cung cấp.
 
 ### Đặt tên cho project chưa có tên
 

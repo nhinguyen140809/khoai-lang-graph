@@ -15,8 +15,8 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
 from khoailanggraph.agents.shared.catalogs import guide_page
-from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.registry import all_kinds, schema_dict
 from khoailanggraph.domain.run_config import RunConfig, RunParameters
 from khoailanggraph.domain.statuses import ReviewStatus

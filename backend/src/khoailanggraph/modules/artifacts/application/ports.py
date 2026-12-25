@@ -8,8 +8,9 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
     from uuid import UUID
 
-    from khoailanggraph.domain.entries import LinkEntry, LinkType
+    from khoailanggraph.domain.entries import LinkEntry
     from khoailanggraph.domain.entry_rules import DefinitionRules
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 class WorkflowDocuments(Protocol):

@@ -34,6 +34,6 @@ class ThreadsFacade:
         self._access = access
 
     async def open_thread(self, thread_id: UUID, user_id: UUID) -> ThreadSnapshot:
-        """The thread, when it is not deleted and the user may open its project; `404`
+        """The thread, when it is not deleted and the user may open its project; `not_found`
         otherwise."""
         return ThreadSnapshot.of(await self._access.open_thread(thread_id, user_id))

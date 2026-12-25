@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
 from khoailanggraph.agents.requirements_engineering import definition as wf
-from khoailanggraph.domain.entries import ItemEntry, ItemKind
+from khoailanggraph.domain.entries import ItemEntry
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.rules import (
     MAX_SECTION_DEPTH,
@@ -19,6 +19,9 @@ from khoailanggraph.domain.rules import (
     validate_content,
 )
 from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 VALID_PERSONA: dict[str, Any] = {
     "name": "Minh — 3rd-year CS student",

@@ -15,8 +15,9 @@ from khoailanggraph.agents.requirements_engineering.ports import (
 
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.entry_access import EntryAccess
-    from khoailanggraph.domain.entries import ArtifactKind, ItemEntry
+    from khoailanggraph.domain.entries import ItemEntry
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
 class StagedEntryReader(EntryReader):

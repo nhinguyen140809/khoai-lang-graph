@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from khoailanggraph.agents.requirements_engineering.definition import latest_definition
-from khoailanggraph.domain.entries import ArtifactKind
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
     from collections.abc import Collection

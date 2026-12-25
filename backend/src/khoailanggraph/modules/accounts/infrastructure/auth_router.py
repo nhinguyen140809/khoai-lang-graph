@@ -3,6 +3,8 @@ without a session."""
 
 from __future__ import annotations
 
+from http import HTTPStatus
+
 from fastapi import APIRouter, Request, Response
 
 from khoailanggraph.modules.accounts.application.password_sign_in import PasswordCredentials
@@ -38,7 +40,7 @@ def _session_client_of(request: Request) -> SessionClient:
 
 @router.post(
     "/auth/register",
-    status_code=201,
+    status_code=HTTPStatus.CREATED,
     dependencies=[rate_limit.AuthAttempt],
 )
 async def register(body: RegisterBody, registration: UserRegistration) -> ProfileResponse:
@@ -47,7 +49,9 @@ async def register(body: RegisterBody, registration: UserRegistration) -> Profil
     return profile_response(user)
 
 
-@router.post("/auth/login", status_code=204, dependencies=[rate_limit.AuthAttempt])
+@router.post(
+    "/auth/login", status_code=HTTPStatus.NO_CONTENT, dependencies=[rate_limit.AuthAttempt]
+)
 @raises(ErrorCode.UNAUTHENTICATED)
 async def login(
     request: Request,
@@ -67,7 +71,7 @@ async def login(
     cookie.set_on(response, token)
 
 
-@router.post("/auth/logout", status_code=204)
+@router.post("/auth/logout", status_code=HTTPStatus.NO_CONTENT)
 async def logout(
     request: Request, response: Response, sign_in: UserSignIn, cookie: SessionCookie
 ) -> None:

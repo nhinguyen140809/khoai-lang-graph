@@ -76,7 +76,7 @@ class Profiles:
         self._clock = clock
 
     async def profile(self, user_id: UUID) -> User:
-        """The account of a signed-in user; 401 when it no longer may sign in."""
+        """The account of a signed-in user; `unauthenticated` when it no longer may sign in."""
         user = await self._users.by_id(user_id)
         if user is None or not user.may_sign_in():
             raise unauthenticated()

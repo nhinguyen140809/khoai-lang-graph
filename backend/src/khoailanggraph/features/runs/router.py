@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json as jsonlib
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Query, Request
@@ -241,7 +242,7 @@ class RetryBody(BaseModel):
 
 @router.post(
     "/runs/{run_id}/retry",
-    status_code=202,
+    status_code=HTTPStatus.ACCEPTED,
     response_model=schemas.Run,
     dependencies=[RunRequestLimit],
 )
@@ -302,10 +303,10 @@ async def retry_run(
     await run_dispatcher(request.app).commit_and_start(db, retry.id)
     await db.refresh(retry)
     result = service.runs_output(retry).model_dump(mode="json")
-    return await idempotent.remember(202, result)
+    return await idempotent.remember(HTTPStatus.ACCEPTED, result)
 
 
-@router.post("/runs/{run_id}/cancel", status_code=202, dependencies=[OwnsRun])
+@router.post("/runs/{run_id}/cancel", status_code=HTTPStatus.ACCEPTED, dependencies=[OwnsRun])
 @raises(ErrorCode.INVALID_STATE)
 async def cancel_run(
     run_id: UUID,

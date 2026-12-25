@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
     from uuid import UUID
 
-    from khoailanggraph.domain.entries import LinkType
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 @dataclass(frozen=True, slots=True)

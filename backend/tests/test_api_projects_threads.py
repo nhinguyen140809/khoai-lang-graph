@@ -11,8 +11,8 @@ from uuid import UUID, uuid4
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.features.runs.project_activity import ROLLUP_ORDER
 from khoailanggraph.modules.threads.infrastructure import repositories as thread_repositories

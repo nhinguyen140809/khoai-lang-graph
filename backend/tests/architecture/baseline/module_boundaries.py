@@ -3,9 +3,6 @@
 INTERNAL_IMPORTS: set[str] = {
     "agents.workflows -> agents.assistance.definition",
     "agents.workflows -> agents.requirements_engineering.definition",
-    "api.models_registry -> features.assistant.models",
-    "api.models_registry -> features.exports.models",
-    "api.models_registry -> features.runs.models",
     "api.router -> features.exports.router",
     "api.router -> features.runs.router",
     "features.assistant.commands -> agents.shared.catalogs",

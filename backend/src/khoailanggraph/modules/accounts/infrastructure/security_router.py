@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Response
@@ -24,7 +25,7 @@ from khoailanggraph.shared.types.errors import ErrorCode
 router = APIRouter(tags=["account"])
 
 
-@router.post("/me/password", status_code=204)
+@router.post("/me/password", status_code=HTTPStatus.NO_CONTENT)
 async def change_password(
     body: ChangePasswordBody, user: CurrentUser, password_change: UserPasswordChange
 ) -> Response:
@@ -32,7 +33,7 @@ async def change_password(
     await password_change.change_password(
         user.id, user.session_id, body.current_password, body.new_password
     )
-    return Response(status_code=204)
+    return Response(status_code=HTTPStatus.NO_CONTENT)
 
 
 @router.get("/me/sessions")
@@ -42,14 +43,14 @@ async def list_sessions(user: CurrentUser, sessions: SignedInSessions) -> Page[S
     return Page(items=[session_response(one, user.session_id) for one in live], next_cursor=None)
 
 
-@router.delete("/me/sessions/{session_id}", status_code=204)
+@router.delete("/me/sessions/{session_id}", status_code=HTTPStatus.NO_CONTENT)
 @raises(ErrorCode.NOT_FOUND)
 async def revoke_session(
     session_id: UUID, user: CurrentUser, sessions: SignedInSessions, cookie: SessionCookie
 ) -> Response:
     """Revoke one session; revoking the current one signs the user out."""
     await sessions.revoke_session(user.id, session_id)
-    response = Response(status_code=204)
+    response = Response(status_code=HTTPStatus.NO_CONTENT)
     if session_id == user.session_id:
         cookie.drop_from(response)
     return response

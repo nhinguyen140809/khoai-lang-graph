@@ -43,10 +43,10 @@ Bảng này ghi hiện trạng ngày 2026-12-15, trước khi có registry. Ph�
 
 - Mỗi mã có một định nghĩa duy nhất trong code; tài liệu sinh từ đó hoặc được test so với nó.
 - Mã là `snake_case`, ổn định; client xử lý theo mã, không theo message.
-- Mỗi mã khai báo: tầng xuất hiện, có thử lại được không, HTTP status (nếu ở tầng HTTP), key của message cho người dùng.
+- Mỗi mã khai báo: tầng xuất hiện, có thử lại được không, key của message cho người dùng. HTTP status của mã ở tầng HTTP do tầng `api` khai báo.
 - Message cho người dùng nằm trong bảng message, không trong code.
 - Exception mang mã; ánh xạ sang HTTP hay sang `run.error` ở một chỗ (exception handler, `StepGuard`).
-- Chỗ tạo lỗi chỉ ghi mã và phần riêng của lần lỗi đó (`detail`, field problem); status, title và URI lấy từ registry.
+- Chỗ tạo lỗi chỉ ghi mã và phần riêng của lần lỗi đó (`detail`, field problem); title lấy từ registry, status và URI do tầng `api` gán khi trả response.
 - Service raise lỗi theo mã, không raise lỗi của tầng HTTP.
 
 ## 3. Registry
@@ -59,8 +59,7 @@ class ErrorCode(StrEnum):
 
 @dataclass(frozen=True)
 class ErrorSpec:
-    layers: frozenset[Layer]          # http, run, step, tool, llm
-    http_status: int | None
+    layers: frozenset[Layer]          # run, step; rỗng với mã chỉ request gặp
     title: str
 
 ERRORS: Mapping[ErrorCode, ErrorSpec]
@@ -76,6 +75,8 @@ class AppError(Exception):
 ```
 
 Đặt ở `shared/types/errors.py`: `shared/types` không import gì ngoài chính nó, và mọi package được import nó ([target design](../target-design.md) mục 1), nên `domain` dùng được. `DomainError` thành lớp con của `AppError`: `IntegrityError` mang `validation_failed` và một field problem cho mỗi vi phạm, `NotNumberedError` mang `invalid_state`. `ApiError` bị bỏ; chỗ đang raise `ApiError` raise `AppError`. `runs.error_code` đọc và ghi qua `ErrorCode`; giá trị lạ khi đọc dữ liệu cũ được giữ nguyên dạng chuỗi và báo trong log.
+
+HTTP status của mỗi mã nằm ở `api/error_statuses.py` (`HTTP_STATUSES: Mapping[ErrorCode, HTTPStatus]`), không nằm trong `ErrorSpec`: `domain` và `application` import registry nhưng không biết đến HTTP. Chỉ tầng `api` đọc bảng này, khi trả Problem Details và khi liệt kê response lỗi trong OpenAPI.
 
 `FieldProblem` là `TypedDict` vì body của response là đúng dict đó; các hàm kiểm tra field hiện trả `list[FieldProblem]` mà không phải đổi kiểu.
 
@@ -217,7 +218,7 @@ Việc đổi lỗi gồm hai phần, để thêm provider mà không sửa ph�
 - Test so `ERRORS` với bảng trong `API.md` và `runtime.md`: mọi mã trong code có trong tài liệu và ngược lại.
 - Test mọi mã có `message_key` tồn tại trong bảng message.
 - Test layout: không có chuỗi mã lỗi viết tay ngoài registry (tìm `error_code = "` và `code="`), và không module nào ngoài `shared/types/errors.py` tạo `AppError` với status hay title viết tay.
-- Mỗi mã HTTP có `http_status` và `title`; mỗi helper trả đúng mã của tên nó.
+- Mỗi mã có `title`; các mã của layer HTTP là đúng các key của `HTTP_STATUSES`; mỗi helper trả đúng mã của tên nó.
 - `type` là `<base><code>` khi có `PROBLEM_TYPE_BASE_URL`, `about:blank` khi không có.
 - Exception không bắt được trả `500 internal_error` dạng Problem Details.
 - Case table cho phân loại lỗi của model với fake client.

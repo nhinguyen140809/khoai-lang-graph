@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from khoailanggraph.api.error_statuses import HTTP_STATUSES
 from khoailanggraph.api.errors import BLANK_PROBLEM_TYPE, problem_body
 from khoailanggraph.main import create_app
 from khoailanggraph.shared.types import errors
@@ -47,11 +48,7 @@ def test_the_http_table_of_the_api_lists_every_http_code_with_its_status() -> No
 
     documented = {code: int(status) for status, code in HTTP_ROW.findall(table)}
 
-    assert documented == {
-        str(code): spec.http_status
-        for code, spec in ERRORS.items()
-        if Layer.HTTP in spec.layers and spec.http_status is not None
-    }
+    assert documented == {str(code): status for code, status in HTTP_STATUSES.items()}
 
 
 def test_the_run_tables_list_every_code_a_run_fails_with() -> None:
@@ -62,9 +59,9 @@ def test_the_run_tables_list_every_code_a_run_fails_with() -> None:
     assert set(CODE_ROW.findall(runtime)) == _codes_of(Layer.RUN)
 
 
-def test_an_http_code_has_a_status_and_every_code_a_title() -> None:
+def test_every_code_has_a_title_and_a_code_outside_runs_has_an_http_status() -> None:
     assert all(spec.title for spec in ERRORS.values())
-    assert all(ERRORS[ErrorCode(code)].http_status for code in _codes_of(Layer.HTTP))
+    assert {code for code, spec in ERRORS.items() if not spec.layers} <= set(HTTP_STATUSES)
     assert set(ERRORS) == set(ErrorCode)
 
 

@@ -12,8 +12,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.threads.application.ports import (
-        OpenProject,
-        ProjectIdsOpenTo,
+        AccessibleProjectIds,
+        ProjectAccessGuard,
         ThreadRunOverview,
     )
     from khoailanggraph.modules.threads.domain.repositories import ThreadReadRepository
@@ -45,21 +45,21 @@ class ThreadSummaries:
         self,
         threads: ThreadReadRepository,
         *,
-        open_project: OpenProject,
-        project_ids_open_to: ProjectIdsOpenTo,
+        ensure_project_open: ProjectAccessGuard,
+        accessible_project_ids: AccessibleProjectIds,
         runs: ThreadRunOverview,
     ) -> None:
         self._threads = threads
-        self._open_project = open_project
-        self._project_ids_open_to = project_ids_open_to
+        self._ensure_project_open = ensure_project_open
+        self._accessible_project_ids = accessible_project_ids
         self._runs = runs
 
     async def of_project(
         self, project_id: UUID, user_id: UUID, *, cursor: int, limit: int
     ) -> ThreadSummaryPage:
-        """The threads of a project that the user may open, the latest message first; `404` for
-        any other project."""
-        await self._open_project(project_id, user_id)
+        """The threads of a project that the user may open, the latest message first; `not_found`
+        for any other project."""
+        await self._ensure_project_open(project_id, user_id)
         page = await self._threads.page_of_projects([project_id], cursor=cursor, limit=limit)
         return await self._summaries_of(page)
 
@@ -68,7 +68,7 @@ class ThreadSummaries:
     ) -> ThreadSummaryPage:
         """The threads of every project that the user may open, or of one of them, the latest
         message first. A project that the user may not open has no thread here."""
-        project_ids = await self._project_ids_open_to(user_id)
+        project_ids = await self._accessible_project_ids(user_id)
         if project_id is not None:
             project_ids = [given for given in project_ids if given == project_id]
         page = await self._threads.page_of_projects(project_ids, cursor=cursor, limit=limit)

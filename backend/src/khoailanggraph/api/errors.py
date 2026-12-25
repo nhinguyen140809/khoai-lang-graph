@@ -2,8 +2,8 @@
 
 One shape for every error: `type`, `title`, `status`, `code`, `detail` and `errors` for field
 problems. Code anywhere raises an `AppError` that names its code; this module is the one place that
-turns an error into a response, with the status, the title and the type the registry gives the
-code.
+turns an error into a response, with the status that `HTTP_STATUSES` gives the code and the title
+and the type that the registry gives it.
 """
 
 from __future__ import annotations
@@ -15,6 +15,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
+from khoailanggraph.api.error_statuses import HTTP_STATUSES
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.platform.app_state import settings_of
 from khoailanggraph.platform.http.request_state import request_id_of
@@ -62,7 +63,7 @@ def problem_body(error: AppError, base_url: str | None = None) -> dict[str, Any]
     body: dict[str, Any] = {
         "type": problem_type(error.code, base_url),
         "title": spec.title,
-        "status": spec.http_status,
+        "status": HTTP_STATUSES.get(error.code),
         "code": str(error.code),
     }
     if error.detail is not None:
@@ -81,7 +82,7 @@ def problem_response(error: AppError, request: Request) -> JSONResponse:
     """Render an error as a Problem Details response."""
     http = settings_of(request.app).http
     base_url = http.problem_type_base_url
-    status = ERRORS[error.code].http_status
+    status = HTTP_STATUSES.get(error.code)
     if status is None:
         msg = f"{error.code} is not an error of the HTTP layer"
         raise ValueError(msg)
@@ -97,7 +98,7 @@ async def app_error_handler(request: Request, exc: Exception) -> JSONResponse:
     """Any error that carries a code, the errors of the domain among them."""
     if not isinstance(exc, AppError):
         raise exc
-    if exc.spec.http_status is None:
+    if exc.code not in HTTP_STATUSES:
         # The code belongs to a run, so it means nothing to the sender of a request.
         return await unhandled_error_handler(request, exc)
     return problem_response(exc, request)

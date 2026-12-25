@@ -6,7 +6,7 @@ import asyncio
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.runs import REPLY_JOB
 from khoailanggraph.platform.jobs import SqlJobQueue
 from support.app import job_handlers_of

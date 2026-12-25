@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Request
@@ -142,7 +143,7 @@ async def _send(
 
 @router.post(
     "/threads/{thread_id}/messages",
-    status_code=201,
+    status_code=HTTPStatus.CREATED,
     response_model=schemas.SendMessageResponse,
     dependencies=[RunRequestLimit],
 )
@@ -163,4 +164,4 @@ async def send_message(
         return replayed
     thread_row = await db.get_one(ThreadRow, thread.id)
     result = await _send(run_dispatcher(request.app), db, policy, thread_row, body)
-    return await idempotent.remember(201, result)
+    return await idempotent.remember(HTTPStatus.CREATED, result)

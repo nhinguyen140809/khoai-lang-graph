@@ -3,6 +3,7 @@ allows edits waits for the user, and responds 409 invalid_state otherwise."""
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import Annotated, Any
 from uuid import UUID
 
@@ -165,7 +166,7 @@ async def restore_artifact(
     return await service.get_artifact(db, artifact_id)
 
 
-@router.post("/artifacts/{artifact_id}/items", status_code=201)
+@router.post("/artifacts/{artifact_id}/items", status_code=HTTPStatus.CREATED)
 @raises(ErrorCode.INVALID_STATE)
 async def create_item(
     artifact_id: UUID,
@@ -196,7 +197,7 @@ async def create_item(
     return await service.get_item(db, row.id)
 
 
-@router.post("/artifacts/{artifact_id}/items/reorder", status_code=204)
+@router.post("/artifacts/{artifact_id}/items/reorder", status_code=HTTPStatus.NO_CONTENT)
 @raises(ErrorCode.INVALID_STATE)
 async def reorder_items(
     artifact_id: UUID,
@@ -214,10 +215,10 @@ async def reorder_items(
             session, artifact_id, parent_item_id=body.parent_item_id, ids=body.ids, by=by
         )
     )
-    return Response(status_code=204)
+    return Response(status_code=HTTPStatus.NO_CONTENT)
 
 
-@router.delete("/items/{item_id}", status_code=204)
+@router.delete("/items/{item_id}", status_code=HTTPStatus.NO_CONTENT)
 @raises(ErrorCode.INVALID_STATE)
 async def delete_item(
     item_id: UUID,
@@ -230,7 +231,7 @@ async def delete_item(
     await _check_edits_open(reviews, await access.artifact_of(db, item, user.id))
     by = _by(user)
     await db.run_sync(lambda session: editing.delete_item(session, item_id, by))
-    return Response(status_code=204)
+    return Response(status_code=HTTPStatus.NO_CONTENT)
 
 
 @router.post("/items/{item_id}/move")

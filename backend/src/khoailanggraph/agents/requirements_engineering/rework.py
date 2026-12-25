@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.agents.requirements_engineering.ports import ItemRecord
     from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
-    from khoailanggraph.domain.entries import ItemKind
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 logger = structlog.get_logger(__name__)
 

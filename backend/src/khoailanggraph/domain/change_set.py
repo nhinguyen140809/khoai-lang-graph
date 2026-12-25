@@ -35,9 +35,10 @@ if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
 
     from khoailanggraph.domain.changes import Change
-    from khoailanggraph.domain.entries import ArtifactKind, EntryLookup, ItemKind
+    from khoailanggraph.domain.entries import EntryLookup
     from khoailanggraph.domain.entry_rules import DefinitionRules
     from khoailanggraph.domain.keys import ItemKeys
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 
 # The reason of the new version of an item that goes to what takes the place of its parent.

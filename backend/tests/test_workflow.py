@@ -61,10 +61,10 @@ from khoailanggraph.agents.requirements_engineering.state import ItemRef
 from khoailanggraph.agents.requirements_engineering.step import StepContext
 from khoailanggraph.agents.requirements_engineering.views import transcript_lines
 from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.entries import LinkType
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.shared.types.workflow_kinds import LinkType
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,

@@ -5,7 +5,7 @@ from __future__ import annotations
 from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.runs import job_handlers
 from khoailanggraph.main import app_resources, create_app
 

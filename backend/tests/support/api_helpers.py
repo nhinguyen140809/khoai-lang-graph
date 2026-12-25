@@ -8,7 +8,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.shared.types.run_status import RunStatus

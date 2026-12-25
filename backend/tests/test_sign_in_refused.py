@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 import sqlalchemy as sa
 
-from khoailanggraph.api.container import container_of
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.accounts.domain.user import UserStatus
 from khoailanggraph.modules.accounts.infrastructure.tables import SessionRow, UserRow
 from support.api_helpers import REGISTER

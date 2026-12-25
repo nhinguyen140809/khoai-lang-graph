@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from khoailanggraph.agents.requirements_engineering.state import ArtifactRef
     from khoailanggraph.agents.requirements_engineering.step import StepContext
-    from khoailanggraph.domain.entries import ArtifactKind
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
 def write_single_artifact(  # noqa: PLR0913 - the step, the place and the words of the document

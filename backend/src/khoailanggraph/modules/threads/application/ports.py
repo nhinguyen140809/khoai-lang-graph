@@ -10,12 +10,13 @@ from uuid import UUID
 if TYPE_CHECKING:
     from khoailanggraph.shared.types.run_status import RunStatus
 
-# Whether the user, the second argument, may open the project, the first one.
-type IsProjectOpen = Callable[[UUID, UUID], Awaitable[bool]]
-# Check that the user, the second argument, may open the project, the first one; `404` otherwise.
-type OpenProject = Callable[[UUID, UUID], Awaitable[object]]
-# The ids of the projects that the user may open.
-type ProjectIdsOpenTo = Callable[[UUID], Awaitable[Sequence[UUID]]]
+# The check of whether a user, the second argument, may open a project, the first one.
+type ProjectAccessCheck = Callable[[UUID, UUID], Awaitable[bool]]
+# The guard that raises `not_found` unless a user, the second argument, may open a project, the
+# first one.
+type ProjectAccessGuard = Callable[[UUID, UUID], Awaitable[object]]
+# The query for the ids of the projects that a user may open.
+type AccessibleProjectIds = Callable[[UUID], Awaitable[Sequence[UUID]]]
 
 
 class ThreadRunOverview(Protocol):

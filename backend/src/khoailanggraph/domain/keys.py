@@ -12,9 +12,9 @@ from functools import cache
 from itertools import chain
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.domain.entries import ItemKind
 from khoailanggraph.domain.registry import ITEM_CONTENT_MODELS, schema_dict
 from khoailanggraph.shared.numbered_keys import nested_key, numbered_key, numbered_keys_in
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -25,7 +25,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
-import khoailanggraph.api.models_registry  # noqa: F401 - registers every table
+import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.features.runs import config as runs_config
 from khoailanggraph.features.runs import models as run_models

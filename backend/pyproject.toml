@@ -283,6 +283,7 @@ name = "A package imports only the packages below it"
 type = "layers"
 layers = [
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
     "khoailanggraph.agents",
@@ -346,6 +347,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.agents",
     "khoailanggraph.llm",
@@ -377,6 +379,7 @@ source_modules = [
 ]
 forbidden_modules = [
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.agents",
     "khoailanggraph.llm",
@@ -424,6 +427,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.accounts",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 
@@ -438,6 +442,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.projects",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 
@@ -452,6 +457,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.documents",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 
@@ -465,6 +471,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.trace_links",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 
@@ -479,6 +486,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 ignore_imports = [
@@ -511,6 +519,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.model_catalog",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 
@@ -525,6 +534,7 @@ protected_modules = [
 allowed_importers = [
     "khoailanggraph.modules.threads",
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.main",
 ]
 ignore_imports = [
@@ -566,6 +576,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph.platform.jobs"]
 forbidden_modules = [
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
     "khoailanggraph.agents",
@@ -582,7 +593,7 @@ source_modules = ["khoailanggraph"]
 forbidden_modules = ["dependency_injector"]
 allow_indirect_imports = true
 ignore_imports = [
-    "khoailanggraph.api.container -> dependency_injector",
+    "khoailanggraph.composition.container -> dependency_injector",
     "khoailanggraph.worker -> dependency_injector",
     "khoailanggraph.process_container -> dependency_injector",
 ]
@@ -625,6 +636,7 @@ name = "Only the model client gets a chat model"
 type = "forbidden"
 source_modules = [
     "khoailanggraph.api",
+    "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
     "khoailanggraph.agents",
@@ -656,6 +668,8 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.main -> fastapi",
     "khoailanggraph.api.** -> fastapi",
+    # The container of the API application puts what it builds on the state of the app.
+    "khoailanggraph.composition.container -> fastapi",
     "khoailanggraph.features.*.router -> fastapi",
     "khoailanggraph.features.*.dependencies -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.editing_router -> fastapi",

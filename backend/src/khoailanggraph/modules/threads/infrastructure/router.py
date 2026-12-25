@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
@@ -39,7 +40,9 @@ async def list_threads(
     )
 
 
-@router.post("/projects/{project_id}/threads", status_code=201, dependencies=[OwnsProject])
+@router.post(
+    "/projects/{project_id}/threads", status_code=HTTPStatus.CREATED, dependencies=[OwnsProject]
+)
 async def create_thread(
     project_id: UUID,
     request: Request,
@@ -83,12 +86,12 @@ async def update_thread(
     return schemas.summary_response(await summaries.of_thread(changed))
 
 
-@router.delete("/threads/{thread_id}", status_code=204)
+@router.delete("/threads/{thread_id}", status_code=HTTPStatus.NO_CONTENT)
 @raises(ErrorCode.INVALID_STATE)
 async def delete_thread(thread: OwnedThread, threads: UserThreads) -> Response:
     """Delete a thread; one with a run that is not finished answers 409."""
     await threads.delete(thread)
-    return Response(status_code=204)
+    return Response(status_code=HTTPStatus.NO_CONTENT)
 
 
 @router.get("/threads/{thread_id}")

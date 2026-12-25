@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.domain.entries import ArtifactKind, ItemKind, LinkType
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 ELICITATION_PLAN = ArtifactKind("elicitation_plan")
 RESEARCH_CORPUS = ArtifactKind("research_corpus")

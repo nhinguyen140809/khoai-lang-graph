@@ -32,8 +32,8 @@ class SignIn:
         credentials: Credentials,
         client: SessionClient,
     ) -> str:
-        """The raw token of a new session for the user of the credentials; `401` when the
-        method identifies no one, or a user whose account is disabled or deleted. The answer is
+        """The raw token of a new session for the user of the credentials; `unauthenticated` when
+        the method identifies no one, or a user whose account is disabled or deleted. The answer is
         the same in every case, so it never tells that an account exists."""
         user = await method.identify_user(credentials)
         if not user.may_sign_in():

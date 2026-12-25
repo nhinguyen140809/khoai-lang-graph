@@ -19,8 +19,8 @@ import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 
-from khoailanggraph.api.container import container_of
 from khoailanggraph.api.versions import V1_PREFIX
+from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from support.api_helpers import TASK, open_review, seeded_run
 from support.app import open_app

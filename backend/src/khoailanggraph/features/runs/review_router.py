@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
@@ -133,7 +134,7 @@ async def _modified_item_problems(
 
 @router.post(
     "/runs/{run_id}/resume",
-    status_code=202,
+    status_code=HTTPStatus.ACCEPTED,
     response_model=schemas.Run,
     dependencies=[RunRequestLimit, OwnsRun],
 )
@@ -194,4 +195,4 @@ async def resume_run(
     await run_dispatcher(request.app).commit_and_start(db, run_id, interrupt.id)
     await db.refresh(run)
     result = service.runs_output(run).model_dump(mode="json")
-    return await idempotent.remember(202, result)
+    return await idempotent.remember(HTTPStatus.ACCEPTED, result)
