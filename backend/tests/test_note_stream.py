@@ -7,11 +7,10 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from khoailanggraph.modules.execution.infrastructure.executor import UsageGate
-from khoailanggraph.modules.model_access import NoteStream, fit_note
+from khoailanggraph.modules.execution.infrastructure.executor import RunCallHooks
+from khoailanggraph.modules.workflow import IncrementalNoteParser, fit_note
 from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
-from khoailanggraph.shared.types.agent_role import AgentRole
 from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
@@ -29,7 +28,7 @@ NOTES = ANSWER["notes"]
 
 
 def _read(pieces: list[str]) -> list[list[dict[str, str]]]:
-    stream = NoteStream(max_notes=AGENT_LIMITS.max_notes_per_answer)
+    stream = IncrementalNoteParser(max_notes=AGENT_LIMITS.max_notes_per_answer)
     return [stream.feed(piece) for piece in pieces]
 
 
@@ -54,7 +53,7 @@ def test_the_notes_are_the_same_whatever_the_size_of_the_pieces(size: int) -> No
 
 
 def test_no_note_comes_twice() -> None:
-    stream = NoteStream(max_notes=AGENT_LIMITS.max_notes_per_answer)
+    stream = IncrementalNoteParser(max_notes=AGENT_LIMITS.max_notes_per_answer)
     text = json.dumps(ANSWER)
 
     first = stream.feed(text)
@@ -79,7 +78,7 @@ def test_a_key_called_notes_inside_a_later_value_is_not_read() -> None:
 def test_only_the_first_notes_are_kept() -> None:
     many = {"notes": [{"kind": "doing", "text": str(number)} for number in range(6)]}
 
-    notes = NoteStream(max_notes=3).feed(json.dumps(many))
+    notes = IncrementalNoteParser(max_notes=3).feed(json.dumps(many))
 
     assert [note["text"] for note in notes] == ["0", "1", "2"]
 
@@ -107,12 +106,12 @@ class _Walker:
 
 def test_the_gate_sends_each_note_while_the_output_is_still_coming() -> None:
     walker = _Walker()
-    gate = UsageGate(cast("RunWalker", walker))
+    gate = RunCallHooks(cast("RunWalker", walker))
     text = json.dumps(ANSWER)
     cut = text.index("report")
 
     for start in range(0, cut, 9):
-        gate.record_text(AgentRole("analyst"), text[start : min(start + 9, cut)])
+        gate.on_text(text[start : min(start + 9, cut)])
 
     # Both notes are out before the rest of the answer has been written.
     assert walker.notes == NOTES

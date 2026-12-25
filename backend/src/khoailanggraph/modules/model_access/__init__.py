@@ -1,15 +1,11 @@
 """The model access: the only place where chat models are built and called, the registry of the
-models that may serve, and the usage of each call. This package is the public API of the module:
+models that may be chosen, and the usage of each call. This package is the public API of the module:
 another package imports only the names below, never a module inside it."""
 
 from khoailanggraph.modules.model_access.client import (
-    CallMeter,
-    ModelClient,
+    ChatClient,
+    ModelCallHooks,
     ModelClients,
-)
-from khoailanggraph.modules.model_access.note_stream import (
-    NoteStream,
-    fit_note,
 )
 from khoailanggraph.modules.model_access.registry import (
     ModelProfile,
@@ -26,16 +22,14 @@ from khoailanggraph.modules.model_access.usage import (
 )
 
 __all__ = [
-    "CallMeter",
-    "ModelClient",
+    "ChatClient",
+    "ModelCallHooks",
     "ModelClients",
     "ModelProfile",
     "ModelRegistry",
-    "NoteStream",
     "Usage",
     "add_usage",
     "cost_of",
-    "fit_note",
     "load_registry",
     "turn_off_langsmith",
     "usage_of",

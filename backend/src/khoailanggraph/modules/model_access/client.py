@@ -8,7 +8,7 @@ The client never guesses what the model meant. It tells the model what is wrong:
 - An answer with a value outside a list is kept, and the model chooses that value again. Writing a
   long answer again for one word would cost minutes, and could change the rest of it.
 
-A call that fails for good raises an error with a code (`llm/failures.py`).
+A call that fails for good raises an error with a code (`failures.py`).
 """
 
 from __future__ import annotations
@@ -29,6 +29,7 @@ from khoailanggraph.modules.model_access.failures import (
 )
 from khoailanggraph.modules.model_access.usage import UsageHandler
 from khoailanggraph.shared.agents.closed_fields import open_values
+from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.agents.validation_issues import (
     InvalidOutputError,
     describe_issues,
@@ -40,19 +41,16 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from langchain_core.messages import BaseMessage
-
     from khoailanggraph.modules.model_access.factory import ServedModel
     from khoailanggraph.modules.model_access.failures import CallFailure
     from khoailanggraph.modules.model_access.registry import ModelRegistry
     from khoailanggraph.modules.model_access.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
+    from khoailanggraph.shared.agents.model_client import Message
     from khoailanggraph.shared.agents.tokens import TokenEstimator
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
-
-type Message = BaseMessage | tuple[str, str]
 
 logger = structlog.get_logger(__name__)
 
@@ -62,16 +60,16 @@ CHOOSE_AGAIN = load_text(__package__, "_choose_again", 1)
 NOT_THE_SCHEMA = ValidationIssue("The answer does not follow the schema")
 
 
-class CallMeter(Protocol):
+class ModelCallHooks(Protocol):
     """Told about every call to a model, the failed ones included, since they cost as well."""
 
     def before_call(self) -> None:
         """Raise to keep the call from being made."""
 
-    def record_text(self, text: str) -> None:
+    def on_text(self, text: str) -> None:
         """A piece of the text the model is generating."""
 
-    def record_call(self, model_id: ModelId, usage: Usage) -> None:
+    def after_call(self, model_id: ModelId, usage: Usage) -> None:
         """What the call used."""
 
 
@@ -92,12 +90,15 @@ class Choices(BaseModel):
     choices: list[Choice]
 
 
-class ModelClient:
-    """A model as its callers use it."""
+class ChatClient(ModelClient):
+    """A chat model of LangChain as its callers use it: each answer checked, each call reported
+    to the hooks of its caller."""
 
-    def __init__(self, model: ServedModel, meter: CallMeter | None, max_attempts: int) -> None:
+    def __init__(
+        self, model: ServedModel, call_hooks: ModelCallHooks | None, max_attempts: int
+    ) -> None:
         self._model = model
-        self._meter = meter
+        self._call_hooks = call_hooks
         self._max_attempts = max_attempts
 
     @property
@@ -147,8 +148,8 @@ class ModelClient:
         """The next message of a conversation in which the model may call `tools`. The caller
         answers a wrong call in the conversation, where the model reads the error."""
         bound = self._model.chat.bind_tools(tools, **(options or {}))
-        if self._meter is not None:
-            self._meter.before_call()
+        if self._call_hooks is not None:
+            self._call_hooks.before_call()
         handler, started = self._handler(), time.monotonic()
         try:
             return bound.invoke(list(messages), config={"callbacks": [handler]})
@@ -201,10 +202,10 @@ class ModelClient:
     def _attempt[T: BaseModel](
         self, messages: Sequence[Message], schema: type[T]
     ) -> T | CallFailure:
-        """One call: the answer, or why there is none. What the meter raises goes through, since it
+        """One call: the answer, or why there is none. What the hooks raise goes through, since it
         stops the work and is no failure of the call."""
-        if self._meter is not None:
-            self._meter.before_call()
+        if self._call_hooks is not None:
+            self._call_hooks.before_call()
         handler, started = self._handler(), time.monotonic()
         finish = EarlyFinishHandler(self._model.provider)
         result: T | CallFailure
@@ -223,12 +224,12 @@ class ModelClient:
         return result
 
     def _handler(self) -> UsageHandler:
-        return UsageHandler(on_text=None if self._meter is None else self._meter.record_text)
+        return UsageHandler(on_text=None if self._call_hooks is None else self._call_hooks.on_text)
 
     def _record(self, handler: UsageHandler, started: float) -> None:
-        if self._meter is not None:
+        if self._call_hooks is not None:
             elapsed = int((time.monotonic() - started) * 1000)
-            self._meter.record_call(self.model_id, handler.usage(self._model.profile, elapsed))
+            self._call_hooks.after_call(self.model_id, handler.usage(self._model.profile, elapsed))
 
 
 class ModelClients:
@@ -244,19 +245,19 @@ class ModelClients:
         """The model of a caller that names none."""
         return self._factory.default_model_id
 
-    def of_model(self, model_id: ModelId, meter: CallMeter | None = None) -> ModelClient:
+    def of_model(self, model_id: ModelId, call_hooks: ModelCallHooks | None = None) -> ChatClient:
         """The client of a model by its `provider:model` id, with the temperature of the
         provider."""
-        return ModelClient(self._factory.of_model(model_id), meter, self._max_attempts)
+        return ChatClient(self._factory.of_model(model_id), call_hooks, self._max_attempts)
 
     def of_role(
         self,
         agent: AgentRole,
         models: Mapping[AgentRole, ModelId] | None = None,
-        meter: CallMeter | None = None,
-    ) -> ModelClient:
+        call_hooks: ModelCallHooks | None = None,
+    ) -> ChatClient:
         """The client of the model that an agent uses for a run that chose `models`."""
-        return ModelClient(self._factory.of_role(agent, models), meter, self._max_attempts)
+        return ChatClient(self._factory.of_role(agent, models), call_hooks, self._max_attempts)
 
 
 def _is_worth_another(failure: CallFailure) -> bool:

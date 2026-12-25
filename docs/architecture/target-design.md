@@ -307,7 +307,7 @@ operation id và response.
 Các quyết định:
 
 - Một dòng ledger cho mỗi call, không phải mỗi step: báo cáo nhóm được theo model và role, và
-  chi phí của call trong một step bị ngắt vẫn được ghi, như `record_call` của executor hiện tại.
+  chi phí của call trong một step bị ngắt vẫn được ghi, như `after_call` của executor hiện tại.
 - Ledger là nguồn duy nhất của usage. Runs bỏ `usage_json` của run và step; view của run đọc
   usage qua `usage_of_runs`, một query cho cả trang. Đổi lại, Runs import Usage.
 - Budget là giới hạn mềm: `BudgetCheck` đọc tổng đã tiêu trước mỗi call, nên các call chạy
@@ -386,7 +386,7 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 |---|---|
 | `ModelProfiles` | đọc models.yaml, profile của model id; là `Singleton` của container của process |
 | `ProviderRegistry` | map provider -> hàm dựng client; `register("openai", ...)`; thêm provider = đăng ký, không sửa if/elif (sửa OCP) |
-| `ChatClient` | implement Model client; cache model theo role, lazy import provider, kiểm tra giới hạn chi phí và budget trước mỗi call, trả usage của call (từ UsageGate + _chat_turn) |
+| `ChatClient` | implement Model client; cache model theo role, lazy import provider, kiểm tra giới hạn chi phí và budget trước mỗi call, trả usage của call (từ RunCallHooks + _chat_turn) |
 
 Interface Answer confidence (từ `decisions.py`) chia theo cùng cách: mỗi provider (`MockDecisionModel`,
 `LLMDecisionModel`, `JevDecisionModel`) một file trong `infrastructure` của Model access, chọn theo
@@ -491,13 +491,13 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
 | `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`, `llm` -> `model_access`; `threads`, `artifacts` giữ tên hiện tại) |
-| `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
+| `features/runs/executor.py` (RunWalker, RunExecutor, RunCallHooks, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
 | `features/runs/` (service, config, router, review, locking, event log) | `modules/runs`: entity `Run`, `Interrupt`, `ReviewDecision`, các thao tác ở mục 4 (bảng các module còn lại), repository và adapter của port. Message của thread và route gửi message nằm ở `modules/execution`, vì gửi message là bắt đầu hoặc tiếp tục một lần chạy. Đã làm phần runs; executor chờ tách |
 | `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router) |
 | `ReplyCostRow` (`usage_json` của bảng `assistant_turns`), `record_reply_cost` | `cost_entries` với nguồn `assistant_reply`; `assistant_turns` giữ kind và model của reply |
 | `usage_json` của `runs` và `run_steps` | `cost_entries` với nguồn `run_step` |
 | `users.monthly_budget_usd`, setting `runs.defaults.monthly_budget_usd` | bảng `budgets` (kỳ `month`); setting thành mặc định của Usage |
-| phần budget của `UsageGate` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
+| phần budget của `RunCallHooks` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
 | `features/artifacts/service.py` (SqlArtifactSink + views) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository`; adapter của interface workflow nằm ở `modules/execution` |
 | `features/artifacts/trace_links.py`, `traceability.py`, `trace_link_router.py`, các route traceability và trace | `modules/trace_links`: bảng `trace_links`, domain `traceability`, route danh sách link, matrix, coverage, trace của item và của artifact dưới tag `traceability`; Artifacts ghi link qua port `TraceLinkStore`, Trace links đọc item qua port `ItemDirectory`. Đã làm |
 | `features/exports/` (route tạo, đọc, tải export) | `modules/exports`: bảng `exports`, entity `Export`, renderer trên `ExportContent`; đọc document qua `CurrentDocuments` của Artifacts, matrix qua `Traceability` của Trace links, template qua port `ExportTemplates` do composition root nối. Đã làm |

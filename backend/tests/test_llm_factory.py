@@ -9,7 +9,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from khoailanggraph.modules.model_access import (
-    ModelClient,
+    ChatClient,
     ModelClients,
     ModelProfile,
     ModelRegistry,
@@ -209,7 +209,7 @@ def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
         ModelId("openai:m"), FakeChatModel(demo=None), OpenAIModelProvider(), profile
     )
 
-    assert ModelClient(served, None, max_attempts=1).options_without_reasoning == options
+    assert ChatClient(served, None, max_attempts=1).options_without_reasoning == options
 
 
 def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:

@@ -36,7 +36,6 @@ from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import ChangeReason
-from khoailanggraph.modules.model_access import ModelClient
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
@@ -160,6 +159,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.loop import Chat
+from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.prompt_files import load_text
 from khoailanggraph.shared.text import collapse_whitespace, find_words, shorten_to_sentence
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -1326,7 +1326,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         )
         decision_result = run_decision(
             context.decisions,
-            context.clients,
+            context.model_clients,
             "interview_turn_policy",
             {
                 "persona": {
@@ -2052,7 +2052,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     decision_result = (
         run_decision(
             context.decisions,
-            context.clients,
+            context.model_clients,
             "spec_type_priority_review",
             {
                 "requirements": [
@@ -2372,7 +2372,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     )
     decision_result = run_decision(
         context.decisions,
-        context.clients,
+        context.model_clients,
         "validation_status_review",
         {
             "llm_verdict": draft.status,

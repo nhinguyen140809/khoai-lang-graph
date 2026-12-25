@@ -5,15 +5,16 @@ This package is the public API of the module: another module imports only the na
 package inside it.
 """
 
+from khoailanggraph.modules.workflow.application.notes import IncrementalNoteParser, fit_note
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactDirectiveRecord,
     DirectiveItem,
     DirectiveSink,
     EntryReader,
     ItemRecord,
-    LlmGate,
     RoleModelProblems,
     RunLimitError,
+    RunModelClients,
     Search,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
@@ -69,14 +70,15 @@ __all__ = [
     "DirectiveSink",
     "DirectiveSource",
     "EntryReader",
+    "IncrementalNoteParser",
     "ItemRecord",
     "ItemRef",
-    "LlmGate",
     "NodeId",
     "REState",
     "RoleModelProblems",
     "RunContext",
     "RunLimitError",
+    "RunModelClients",
     "Search",
     "StageName",
     "StagedEntryReader",
@@ -89,6 +91,7 @@ __all__ = [
     "checkpoint_purpose",
     "definition_at",
     "definition_of_run",
+    "fit_note",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",

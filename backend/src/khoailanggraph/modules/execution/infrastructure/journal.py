@@ -13,11 +13,10 @@ from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.model_access import fit_note
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, latest_definition
+from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, fit_note, latest_definition
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number

@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from sqlalchemy import delete, select
 
 from khoailanggraph.features.assistant import service
-from khoailanggraph.modules.model_access import add_usage, fit_note, usage_of, zero_usage
+from khoailanggraph.modules.model_access import add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
@@ -22,7 +22,7 @@ from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus
+from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id

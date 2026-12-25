@@ -9,8 +9,8 @@ from openai import LengthFinishReasonError
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
-from khoailanggraph.modules.model_access import CallMeter
-from khoailanggraph.modules.model_access.client import Choices, ModelClient
+from khoailanggraph.modules.model_access import ModelCallHooks
+from khoailanggraph.modules.model_access.client import ChatClient, Choices
 from khoailanggraph.modules.model_access.factory import ServedModel
 from khoailanggraph.modules.model_access.failures import ProviderCallError
 from khoailanggraph.modules.model_access.providers import OpenAIModelProvider
@@ -57,7 +57,7 @@ class ScriptedModel:
         return self.schema.model_validate(reply) if isinstance(reply, dict) else reply
 
 
-class FakeMeter(CallMeter):
+class FakeCallHooks(ModelCallHooks):
     def __init__(self, allowed: int = 100) -> None:
         self.allowed = allowed
         self.recorded = 0
@@ -68,19 +68,19 @@ class FakeMeter(CallMeter):
             raise RuntimeError(msg)
         self.allowed -= 1
 
-    def record_text(self, text: str) -> None:
+    def on_text(self, text: str) -> None:
         del text
 
-    def record_call(self, model_id: str, usage: Usage) -> None:
+    def after_call(self, model_id: str, usage: Usage) -> None:
         del model_id, usage
         self.recorded += 1
 
 
-def _client(model: ScriptedModel, meter: FakeMeter | None = None) -> ModelClient:
+def _client(model: ScriptedModel, call_hooks: FakeCallHooks | None = None) -> ChatClient:
     served = ServedModel(
         ModelId("fake:one"), cast("BaseChatModel", model), OpenAIModelProvider(), None
     )
-    return ModelClient(served, meter, max_attempts=3)
+    return ChatClient(served, call_hooks, max_attempts=3)
 
 
 def test_an_output_that_breaks_the_schema_goes_back_with_the_reason() -> None:
@@ -149,10 +149,10 @@ def test_the_last_error_is_raised_when_no_attempt_is_left() -> None:
 
 
 def test_every_call_is_counted_and_the_budget_stops_the_next_one() -> None:
-    meter = FakeMeter(allowed=2)
+    call_hooks = FakeCallHooks(allowed=2)
     model = ScriptedModel({}, {"text": "a", "bin": "carton"}, {"choices": []})
 
     with pytest.raises(RuntimeError, match="no budget left"):
-        _client(model, meter).structured(ASKED, Sorted, BINS)
+        _client(model, call_hooks).structured(ASKED, Sorted, BINS)
 
-    assert meter.recorded == len(model.calls) == 2
+    assert call_hooks.recorded == len(model.calls) == 2

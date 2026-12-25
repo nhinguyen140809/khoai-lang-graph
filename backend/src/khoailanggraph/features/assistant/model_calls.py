@@ -9,7 +9,7 @@ import structlog
 
 from khoailanggraph.features.assistant.fallback_replies import ASK_FOR_WORDS
 from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
-from khoailanggraph.modules.model_access import CallMeter, add_usage, zero_usage
+from khoailanggraph.modules.model_access import ModelCallHooks, add_usage, zero_usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.prompt_files import fill
 
@@ -18,12 +18,13 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from khoailanggraph.modules.model_access import ModelClient, Usage
+    from khoailanggraph.modules.model_access import Usage
+    from khoailanggraph.shared.agents.model_client import ModelClient
 
 logger = structlog.get_logger(__name__)
 
 
-class MessageMeter(CallMeter):
+class MessageCallHooks(ModelCallHooks):
     """Adds up what the calls for one message used. No call is refused: the budget is checked
     before the message is taken."""
 
@@ -33,10 +34,10 @@ class MessageMeter(CallMeter):
     def before_call(self) -> None:
         """Every call is allowed."""
 
-    def record_text(self, text: str) -> None:
+    def on_text(self, text: str) -> None:
         """Nobody watches the answer while it is written."""
 
-    def record_call(self, model_id: str, usage: Usage) -> None:  # noqa: ARG002 - the shape of a meter
+    def after_call(self, model_id: str, usage: Usage) -> None:  # noqa: ARG002 - the shape of the hooks
         """Add the call to the sum."""
         self.usage = add_usage(self.usage, usage)
 

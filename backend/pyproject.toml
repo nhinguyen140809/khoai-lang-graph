@@ -445,6 +445,7 @@ forbidden_modules = [
     "khoailanggraph.modules.documents",
     "khoailanggraph.modules.execution",
     "khoailanggraph.modules.exports",
+    "khoailanggraph.modules.model_access",
     "khoailanggraph.modules.model_catalog",
     "khoailanggraph.modules.projects",
     "khoailanggraph.modules.runs",
@@ -813,8 +814,10 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.modules.workflow.** -> langchain_core",
     "khoailanggraph.modules.model_access.** -> langchain_core",
-    # The loop speaks in the messages of LangChain, whichever provider answers.
+    # The loop and the interface of a model client speak in the messages of LangChain, whichever
+    # provider answers.
     "khoailanggraph.shared.agents.loop -> langchain_core",
+    "khoailanggraph.shared.agents.model_client -> langchain_core",
 ]
 
 [[tool.importlinter.contracts]]
@@ -938,7 +941,7 @@ protected_modules = [
     "khoailanggraph.modules.model_access.client",
     "khoailanggraph.modules.model_access.factory",
     "khoailanggraph.modules.model_access.failures",
-    "khoailanggraph.modules.model_access.note_stream",
+    "khoailanggraph.modules.model_access.messages",
     "khoailanggraph.modules.model_access.providers",
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.tracing",
