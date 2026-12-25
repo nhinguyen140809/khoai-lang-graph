@@ -67,7 +67,7 @@ Python không dùng tên `__tests__`. Thư mục dấu gạch dưới kép là q
 
 | Loại file | Tên | Ví dụ |
 |---|---|---|
-| Unit test của một module | `test_<module được test>.py` | `test_links.py` cho `domain/links.py` |
+| Unit test của một module | `test_<module được test>.py` | `test_links.py` cho `modules/artifacts/domain/links.py` |
 | Test ở mức store, API, workflow | `test_<mức>_<chủ đề>.py`, mức là `store`, `api`, `workflow`, `contract` | `test_store_links.py`, `test_api_documents.py` |
 | Bảng case của một test | `<tên của test bỏ tiền tố test_>_cases.py`, đặt cạnh test | `links_cases.py` cạnh `test_links.py` |
 | Bảng case dùng chung cho nhiều test | `<chủ đề>_cases.py` trong `support/` | `support/quote_cases.py` |

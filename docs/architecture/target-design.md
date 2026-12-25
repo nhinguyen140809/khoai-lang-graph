@@ -484,8 +484,8 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | Hiện tại | Đích |
 |---|---|
 | `api/errors.py`, `platform/http/` (dependency của request, Page, Cursor, idempotency, rate limit) | Phần error đã ở `shared/types`. `platform/http/` chuyển thành một package của `shared/`, không vào `shared/types` vì nó dùng FastAPI và SQLAlchemy |
-| `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain` |
-| `domain/run_config` | `modules/runs/domain` |
+| `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain`; content model, content schema và faces của từng kind nằm trong `content/`. Đã chuyển |
+| `domain/run_config` | `RunParameters`, `RunConfig` và `DEFAULT_MAX_STEPS` vào `modules/workflow/domain`, vì Workflow đọc tham số của run và chỉ được import `domain` của Artifacts; `ExecutionConfig` (giới hạn mà Execution đọc) vào `modules/runs/domain`. Đã chuyển |
 | `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py`. Đã chuyển thư mục sang `modules/workflow/requirements_engineering/` và tách `nodes.py`; việc đổi tên chưa làm |
 | `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`). Đã chuyển thư mục sang `modules/workflow/shared/`; việc chia vào `definition/` và `prompts/` chưa làm |
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |

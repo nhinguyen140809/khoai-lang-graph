@@ -114,7 +114,7 @@ Mã chỉ được tạo ở một chỗ dùng thẳng `AppError(ErrorCode.X, de
 
 ### 3.3 Tên luật của `Violation`
 
-`RuleName(StrEnum)` trong `domain/errors.py` liệt kê tên luật (`no cycle`, `tree`, `quote`, `link type`, ...). `Violation` nhận `RuleName`; giá trị chuỗi giữ nguyên nên `errors[].field` (khi vi phạm không có path) và test hiện có không đổi.
+`RuleName(StrEnum)` trong `modules/artifacts/domain/errors.py` liệt kê tên luật (`no cycle`, `tree`, `quote`, `link type`, ...). `Violation` nhận `RuleName`; giá trị chuỗi giữ nguyên nên `errors[].field` (khi vi phạm không có path) và test hiện có không đổi.
 
 ### 3.4 Một chỗ render
 
