@@ -10,10 +10,11 @@ interview. A definition with other kinds needs no change here.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
+from khoailanggraph.modules.trace_links.domain.traceability_views import ItemWithChangedTargets
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
@@ -21,6 +22,14 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules
+    from khoailanggraph.modules.trace_links.domain.traceability_views import (
+        Cells,
+        ChangedTarget,
+        Coverage,
+        ItemSummary,
+        Matrix,
+        MatrixColumn,
+    )
     from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 DERIVATION = LinkType("derived_from")
@@ -30,9 +39,6 @@ CHAIN_LINK_TYPES = (DERIVATION, EVIDENCE)
 Direction = Literal["backward", "forward", "both"]
 
 # The link types of a workflow definition, keyed by link type: the pairs of kinds each one joins.
-
-# The matrix or the coverage of a project, in the shape that its view validates.
-type TraceabilityView = dict[str, Any]
 
 
 @dataclass(frozen=True)
@@ -131,7 +137,7 @@ class Chain:
         return [kind for level in self.levels[1:-1] for kind in level]
 
 
-def _column(kinds: list[ItemKind]) -> dict[str, Any]:
+def _column(kinds: list[ItemKind]) -> MatrixColumn:
     return {
         "key": kinds[0],
         "title": " / ".join(kind_title(kind) for kind in kinds),
@@ -139,7 +145,7 @@ def _column(kinds: list[ItemKind]) -> dict[str, Any]:
     }
 
 
-def summary(node: Node) -> dict[str, str]:  # noqa: D103 - older than the rule
+def summary(node: Node) -> ItemSummary:  # noqa: D103 - older than the rule
     return {"item_id": str(node.id), "key": node.key, "kind": node.kind, "title": node.title}
 
 
@@ -186,10 +192,8 @@ def _distinct(nodes: list[Node]) -> list[Node]:
 
 # - the matrix -
 
-Cells = dict[str, list[dict[str, str]]]
 
-
-def matrix(graph: Graph, chain: Chain) -> TraceabilityView:
+def matrix(graph: Graph, chain: Chain) -> Matrix:
     """One row for each chain from the top of the derivation down to the interview."""
     columns = [*(_column(level) for level in chain.levels), _column(chain.evidence_kinds)]
     evidence_key = columns[-1]["key"]
@@ -242,7 +246,7 @@ def _isout_of_date(edge: Edge, target: Node) -> bool:
     return edge.target_version < target.version or target.review_status == ReviewStatus.SUPERSEDED
 
 
-def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
+def coverage(graph: Graph, chain: Chain) -> Coverage:
     """The items that need attention, by the reason: each gap is a list of items and the
     words that say why, as the user reads them."""
     top = chain.top_kinds[0]
@@ -256,7 +260,7 @@ def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
         for node in graph.of_kinds(chain.derived_kinds)
         if not graph.targets_of(node, DERIVATION)
     ]
-    stale: dict[ItemId, list[dict[str, Any]]] = {}
+    stale: dict[ItemId, list[ChangedTarget]] = {}
     for edge in graph.edges:
         target = graph.nodes[edge.target]
         if edge.link_type in CHAIN_LINK_TYPES and _isout_of_date(edge, target):
@@ -294,7 +298,8 @@ def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
                     "made, or was replaced."
                 ),
                 "items": [
-                    {**summary(node), "changed_targets": stale[node.id]} for node in needs_review
+                    ItemWithChangedTargets(**summary(node), changed_targets=stale[node.id])
+                    for node in needs_review
                 ],
             },
         ]

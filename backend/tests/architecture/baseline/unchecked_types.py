@@ -16,7 +16,6 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.artifacts.infrastructure.tables": 1,
     "modules.artifacts.infrastructure.schemas": 3,
     "modules.artifacts.infrastructure.kind_schemas": 2,
-    "modules.trace_links.domain.traceability": 3,
     "modules.trace_links.infrastructure.schemas": 1,
     "modules.execution.infrastructure.graph_walker": 4,
     "modules.model_access.registry": 1,
