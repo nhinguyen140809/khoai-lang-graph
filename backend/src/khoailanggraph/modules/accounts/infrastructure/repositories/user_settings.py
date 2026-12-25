@@ -26,6 +26,7 @@ from khoailanggraph.modules.accounts.infrastructure.tables import (
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.utc import assume_utc
 
@@ -108,7 +109,7 @@ class SqlModelSettingRepository(ModelSettingRepository):
         return [
             ModelSetting(
                 agent_role=AgentRole(row.agent_role),
-                model_id=row.model_id,
+                model_id=ModelId(row.model_id),
                 temperature=row.temperature,
             )
             for row in rows

@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 
 

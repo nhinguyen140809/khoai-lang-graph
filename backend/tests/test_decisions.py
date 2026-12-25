@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.llm import ModelClients, load_registry
+from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     ConfidencePolicy,

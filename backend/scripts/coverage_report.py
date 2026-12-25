@@ -61,7 +61,7 @@ def percent(part: int, whole: int) -> str:
 
 
 def area_of(path: str) -> str:
-    """The part of the package that a file belongs to, such as `features/runs` or `llm`."""
+    """The part of the package that a file belongs to, such as `features/runs` or `platform`."""
     parts = PurePosixPath(path).relative_to(PACKAGE).parts
     depth = 2 if parts[0] in SPLIT_PACKAGES else 1
     return "/".join(parts[:depth])

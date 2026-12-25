@@ -141,7 +141,7 @@ backend/src/khoailanggraph/
 │   ├── runs/                  # run và bảng của nó, event log, queue, cấu hình
 │   ├── usage/                 # ledger chi phí, budget theo kỳ, kiểm tra budget, báo cáo
 │   ├── execution/             # thực thi run; không có bảng
-│   ├── llm/                   # gọi provider (model access)
+│   ├── modules/model_access/                   # gọi provider (model access)
 │   ├── workflow/              # definition, prompt, node, graph (từ agents/)
 │   └── assistant/
 ├── api/                       # rìa HTTP: router gắn endpoint của các module, format lỗi,
@@ -173,7 +173,7 @@ modules/runs/
 └── infrastructure/   # bảng runs và event log, DatabaseStateStore, router
 ```
 
-Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`, `llm`); tên trong cột
+Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`) hoặc tên của module (`model_access`); tên trong cột
 đầu là tên của module trong report. Các module ở bảng sau, kèm package hiện tại mà code đi ra:
 
 | Module (tên trong report) | Package đích | Từ hiện tại | Nội dung chính |
@@ -189,7 +189,7 @@ Tên package dùng tên kỹ thuật đã có trong code (`threads`, `artifacts`
 | Runs | `runs` | `features/runs` (service, config, router) | run, event log, queue, cấu hình run |
 | Usage | `usage` | `features/runs/usage.py`, `features/runs/monthly_usage.py`, bảng `assistant_turns`, cột `users.monthly_budget_usd` | chi phí của từng call tới model, budget theo kỳ, kiểm tra budget, báo cáo usage |
 | Execution | `execution` | `features/runs/executor.py` | thực thi run, guard, giữ state |
-| Model access | `llm` | `llm/` | provider, model profile, key mã hóa, giới hạn chi phí; không lưu usage |
+| Model access | `llm`, đã chuyển sang `modules/model_access/` | `modules/model_access/` | provider, model profile, key mã hóa, giới hạn chi phí; không lưu usage |
 | Model catalog | `model_catalog` | `features/model_catalog` | danh sách model mà user được chọn, kèm các agent role mà từng model phục vụ |
 | Workflow | `workflow` | `agents/` | definition, prompt, node, chọn node kế tiếp (`next_node`), interface cần từ ngoài |
 | Assistant | `assistant` | `features/assistant` | chat trợ giúp; khai báo interface Project reader |
@@ -379,7 +379,7 @@ không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-
 | comments | `CommentService`, `CommentRepository` | comment của user trên entry; chưa có code |
 | model_catalog | `ModelCatalog`, `OfferedModel`, `CatalogEntry` | danh sách model sắp theo id; model không nêu role nào thì phục vụ mọi role của workflow. Model đọc từ registry qua port `OfferedModels`, tên role đọc qua port `WorkflowRoleNames`; khả năng của model là enum `ModelCapability` trong shared types |
 
-### llm (Model access)
+### model_access (Model access)
 
 | Class | Trách nhiệm |
 |---|---|
@@ -489,7 +489,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`). Đã chuyển thư mục sang `modules/workflow/shared/`; việc chia vào `definition/` và `prompts/` chưa làm |
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
-| `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`; `threads`, `artifacts`, `llm` giữ tên hiện tại) |
+| `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`, `llm` -> `model_access`; `threads`, `artifacts` giữ tên hiện tại) |
 | `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
 | `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router) |
 | `ReplyCostRow` (`usage_json` của bảng `assistant_turns`), `record_reply_cost` | `cost_entries` với nguồn `assistant_reply`; `assistant_turns` giữ kind và model của reply |
@@ -498,7 +498,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | phần budget của `UsageGate` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
 | `features/artifacts/service.py` (SqlArtifactSink + views) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository`; adapter của interface workflow nằm ở `modules/execution` |
 | `features/artifacts/trace_links.py`, `traceability.py`, `trace_link_router.py`, các route traceability và trace | `modules/trace_links`: bảng `trace_links`, domain `traceability`, route danh sách link, matrix, coverage, trace của item và của artifact dưới tag `traceability`; Artifacts ghi link qua port `TraceLinkStore`, Trace links đọc item qua port `ItemDirectory`. Đã làm |
-| `llm/factory.py` (if/elif provider) | `modules/llm` (`ProviderRegistry` + `ChatClient`) |
+| `modules/model_access/factory.py` (if/elif provider) | `modules/model_access` (`ProviderRegistry` + `ChatClient`) |
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu |

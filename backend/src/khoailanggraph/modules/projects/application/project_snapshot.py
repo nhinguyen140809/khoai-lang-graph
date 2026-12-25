@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 
@@ -30,7 +31,7 @@ class ProjectSnapshot:
     status: ProjectStatus
     output_language: Language
     run_defaults: RunDefaults
-    model_overrides: Mapping[AgentRole, str]
+    model_overrides: Mapping[AgentRole, ModelId]
     initial_message_id: UUID | None
     last_activity_at: datetime
     created_at: datetime

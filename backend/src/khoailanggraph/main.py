@@ -27,7 +27,7 @@ from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.composition.container import AppContainer, container_of, keep_container
 from khoailanggraph.features.runs import recover_runs
 from khoailanggraph.features.runs.jobs import run_job
-from khoailanggraph.llm import turn_off_langsmith
+from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.platform.app_state import (
     has_started,
     mark_started,

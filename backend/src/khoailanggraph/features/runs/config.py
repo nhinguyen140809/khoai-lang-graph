@@ -24,12 +24,14 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.llm import ModelRegistry
+    from khoailanggraph.modules.model_access import ModelRegistry
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import RunSettings
+    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.model_id import ModelId
 
 
-def server_models() -> dict[str, str]:
+def server_models() -> dict[AgentRole, ModelId]:
     """The model of each agent role the server picks when nothing else does: none, so that each
     role resolves through `config/models.yaml` when it calls a model."""
     return {}
@@ -47,7 +49,9 @@ def server_review_checkpoints(runs: RunSettings) -> list[str]:
 
 
 def request_problems(
-    run_config: RunDefaultsSchema | None, models: Mapping[str, str] | None, registry: ModelRegistry
+    run_config: RunDefaultsSchema | None,
+    models: Mapping[AgentRole, ModelId] | None,
+    registry: ModelRegistry,
 ) -> None:
     """Answer `422 validation_failed` for the settings in a message request that are not valid;
     the models are checked against the registry."""
@@ -70,7 +74,7 @@ class RunChoices:
     """What the sender of a message chose for a run that the message may start."""
 
     run_config: RunDefaultsSchema | None = None
-    models: dict[str, str] | None = None
+    models: dict[AgentRole, ModelId] | None = None
 
 
 def choices_input(choices: RunChoices) -> dict[str, Any]:
@@ -120,12 +124,12 @@ async def resolve_run_config(
     for level in reversed(levels):
         parameters.update(level.get("parameters") or {})
     chosen = await accounts.chosen_models(user_id)
-    resolved_models: dict[str, str] = {
+    resolved_models: dict[AgentRole, ModelId] = {
         **service.role_models(),
         **server_models(),
-        **{str(agent_role): model_id for agent_role, model_id in chosen.items()},
-        **{str(agent_role): model_id for agent_role, model_id in project.model_overrides.items()},
-        **dict(choices.models or {}),
+        **chosen,
+        **project.model_overrides,
+        **(choices.models or {}),
     }
     return {
         "models": resolved_models,

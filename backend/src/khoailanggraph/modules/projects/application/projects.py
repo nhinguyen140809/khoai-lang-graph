@@ -31,6 +31,7 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
     from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 
@@ -63,7 +64,7 @@ class ProjectChanges(FieldChanges[ProjectField]):
     description: str | None = None
     status: ProjectStatus | None = None
     run_defaults: RunDefaults | None = None
-    model_overrides: dict[AgentRole, str] | None = None
+    model_overrides: dict[AgentRole, ModelId] | None = None
 
 
 class Projects:
@@ -173,7 +174,7 @@ class ProjectChangeRules:
             )
         return problems
 
-    def _model_problems(self, model_overrides: Mapping[AgentRole, str]) -> list[FieldProblem]:
+    def _model_problems(self, model_overrides: Mapping[AgentRole, ModelId]) -> list[FieldProblem]:
         return [
             {"field": f"{ProjectField.MODEL_OVERRIDES}.{agent_role}", "message": message}
             for agent_role, model_id in model_overrides.items()

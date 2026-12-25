@@ -42,6 +42,7 @@ from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_N
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -209,7 +210,7 @@ async def test_a_model_override_that_may_not_serve_its_role_is_a_problem_at_its_
     project = _project(uuid4())
     changes = ProjectChanges(
         given=frozenset({ProjectField.MODEL_OVERRIDES}),
-        model_overrides={AgentRole("planner"): "x"},
+        model_overrides={AgentRole("planner"): ModelId("x")},
     )
     with pytest.raises(AppError) as raised:
         await _projects(InMemoryProjectRepository(project)).update(project, changes)

@@ -95,12 +95,12 @@ Bốn luật đi kèm:
 |---|---|---|
 | Đọc `app.state` | `app.state` chỉ giữ các phần của app; `platform/app_state.py` lấy từng phần theo `AppKey` có kiểu, và `keep_container` gán provider của container cho từng key | Giữ nguyên |
 | Tạo service cho route | File `dependencies.py` của từng feature tạo service từ phần của container mà nó cần; route chỉ khai báo service | Giữ nguyên |
-| Setting của model | Registry của model là `Singleton` của `ProcessContainer`, được đọc một lần cho mỗi process, và không biết workflow có những role nào; route nhận registry qua `model_catalog.ServedModels`. Luật model nào phục vụ role nào của workflow nằm ở `features/model_catalog` và phần kiểm tra model của project, account, run. `ModelClients` nhận registry và setting qua constructor; `llm/` không đọc `get_settings()` | Model client của run do `RunContainer` tạo |
+| Setting của model | Registry của model là `Singleton` của `ProcessContainer`, được đọc một lần cho mỗi process, và không biết workflow có những role nào; route nhận registry qua `model_catalog.ServedModels`. Luật model nào phục vụ role nào của workflow nằm ở `features/model_catalog` và phần kiểm tra model của project, account, run. `ModelClients` nhận registry và setting qua constructor; `modules/model_access/` không đọc `get_settings()` | Model client của run do `RunContainer` tạo |
 | Dependency của node | Executor tạo `RunContext` có kiểu (sink, gate, model của run, setting của decision layer) và truyền qua runtime context của LangGraph | `RunContainer` tạo `RunContext` |
 | State của request | Chỉ `platform/http/request_state.py` ghi và đọc `request.state` | Giữ nguyên |
 | Kiểm tra luật | Test `settings_access` trong `tests/architecture/` đếm lần gọi `get_settings()`, lần tạo class setting tại chỗ, lần đọc `request.state` và chuỗi `configurable` ngoài chỗ được phép; danh sách vi phạm cũ không còn module nào | Giữ nguyên |
 
-Run job nhận `RunJobDependencies` và reply job của assistant nhận `ReplyJobDependencies`, gồm đúng các nhóm setting chúng đọc và registry của model, không nhận cả `Settings`. Node vẫn lấy model client qua hàm của `llm/`, chưa qua constructor của role.
+Run job nhận `RunJobDependencies` và reply job của assistant nhận `ReplyJobDependencies`, gồm đúng các nhóm setting chúng đọc và registry của model, không nhận cả `Settings`. Node vẫn lấy model client qua hàm của `modules/model_access/`, chưa qua constructor của role.
 
 Một chỗ còn đọc giá trị toàn cục của process:
 

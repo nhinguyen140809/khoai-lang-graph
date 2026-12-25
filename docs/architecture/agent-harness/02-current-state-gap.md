@@ -65,7 +65,7 @@ Trong một agent loop, model gọi tool, đọc kết quả, rồi quyết đ�
 | Số lần gọi mỗi bước | 1 (trừ corpus builder, interviewer và persona agent lặp theo lượt hỏi đáp do graph điều khiển) | `nodes.py:260-320` | Không có loop cho model tự quyết định |
 | Kết thúc | Model trả JSON theo schema | `model.with_structured_output(schema)`, `nodes.py:295` | Không có tool kết thúc có kiểm tra |
 | Lỗi parse | Gọi lại cùng messages, tối đa 3 lần | `_LLM_PARSE_ATTEMPTS = 3`, `nodes.py:107`, `287-311` | Lỗi không được đưa lại cho model |
-| Lỗi tạm thời của provider | `max_retries` của client LangChain | `llm/factory.py:89` | Chồng lên vòng 3 lần ở trên; một lỗi có thể thành 3 x N lần gọi |
+| Lỗi tạm thời của provider | `max_retries` của client LangChain | `modules/model_access/factory.py:89` | Chồng lên vòng 3 lần ở trên; một lỗi có thể thành 3 x N lần gọi |
 | Lỗi nội dung (link sai, enum lạ, trích dẫn không khớp) | Code sửa hoặc bỏ sau khi nhận | 11 hàm `_normalize_*`, `_keep_valid`, `_salvage_observations`, `_fail_on_untestable` (`nodes.py:988`, `2003-2138`, `2433-2451`, `2922-2932`) | Model không biết mình sai; không có số liệu về tần suất sửa |
 | Fallback khi model không chọn gì | Giữ các hit đầu tiên của tìm kiếm | `nodes.py:922-948` | Thay quyết định của model bằng quy tắc cố định (#129) |
 | Lỗi của node | `safe_node` đổi mọi exception thành `status: failed` | `nodes.py:357` | Đúng cho run; nhưng exception chỉ còn là một chuỗi `message`, không có trace của lần gọi gây lỗi |
@@ -117,7 +117,7 @@ Context là toàn bộ nội dung được gửi cho model trong một lần g�
 | Ai dựng context | Mỗi node tự đọc qua `ArtifactSink` và ghép thành dict `prompt_values`. **Đã sửa một phần**: node đọc qua `EntryReader` của bước (PR 6.2); giá trị đi qua `ContextBuilder` theo công thức của role, công thức khai báo section nào role được nhận (PR 4.4); node vẫn tự viết text của từng section; cột bằng chứng mô tả code trước khi sửa | ví dụ `analyst_node`, `nodes.py:2160-2200`; `requirement_engineer_node`, `nodes.py:2600-2640` | Không có thành phần context riêng; logic lặp ở 11 node |
 | Cấu trúc prompt | System cố định theo version, User có các tag dữ liệu | `modules/workflow/prompts.py`, prompt `.md` có frontmatter khai báo input | Không có khoảng cách; nên dùng tiếp |
 | Thứ tự ổn định cho cache | Item sắp theo key, field theo thứ tự schema | `views.py` | Không có khoảng cách; nên dùng tiếp |
-| Cache với Anthropic | Không gửi `cache_control` | `llm/factory.py:98`, issue #126 | Không có cache với model Anthropic |
+| Cache với Anthropic | Không gửi `cache_control` | `modules/model_access/factory.py:98`, issue #126 | Không có cache với model Anthropic |
 | Chọn dữ liệu | Đưa hết trước: analyst nhận mọi message của mọi transcript và toàn bộ analysis; engineer nhận toàn bộ analysis và specification | `nodes.py:2164-2190`, `2610-2640` | Số token tăng tuyến tính theo kích thước project; không có ngân sách token |
 | Cắt có giới hạn | Interviewer và persona agent nhận 8 message cuối (`runs.message_history.max_interview_messages = 8`); router nhận 8 message gần nhất, mỗi dòng 300 ký tự | `nodes.py:3295`, `1529`, `1970`; `executor.py:96-97` | Cắt cứng, không tóm tắt phần bị bỏ |
 | Chỉ thị của bước | `_directive_for` lấy feedback review mới nhất, chỉ xem rework directive khi không có feedback. **Đã sửa** (PR 4.1): task brief đưa chỉ thị cho đúng node, mới trước, chỉ thị đã nhận ở phần riêng; cột bằng chứng mô tả code trước khi sửa | `nodes.py:675`, issue #136 | Thứ tự ưu tiên chỉ thị sai và nằm rải trong node |
@@ -225,7 +225,7 @@ Trong lúc đọc code, nhóm cũng ghi lại những tài liệu không còn đ
 
 | Tài liệu | Điểm lệch | Xử lý |
 |---|---|---|
-| `../README.md` mục 4 (Backend modules) | Liệt kê feature `auth`, `model_settings`, thiếu `me`, `documents`, `exports`, `assistant`; `platform/` được mô tả là chứa "background run executor" trong khi executor ở `features/runs/`; `llm/` được mô tả là "một định dạng chung cho tool call" nhưng chỉ có tạo model và usage | Sửa trong đợt này: mục 4 mô tả code hiện tại và trỏ sang target design |
+| `../README.md` mục 4 (Backend modules) | Liệt kê feature `auth`, `model_settings`, thiếu `me`, `documents`, `exports`, `assistant`; `platform/` được mô tả là chứa "background run executor" trong khi executor ở `features/runs/`; `modules/model_access/` được mô tả là "một định dạng chung cho tool call" nhưng chỉ có tạo model và usage | Sửa trong đợt này: mục 4 mô tả code hiện tại và trỏ sang target design |
 | `../definition-driven-graph.md` | Đo trên branch `feat/epic-kind`, nhắc `definition.v3.json`; branch hiện tại chỉ có v1 và v2 | Giữ nguyên; khi thực hiện, đo lại trên main |
 | `../README.md` và `../prompts.md` | Nói prompt cố định "để dùng prompt cache của provider"; với Anthropic điều này chưa đúng (#126) | Sửa khi đóng #126 |
 | `../experiments.md` | Đúng (ghi rõ chưa có code); cần thêm phần trace và grader theo `06-evaluation-loop.md` | Cập nhật khi làm evaluation harness |

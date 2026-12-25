@@ -4,9 +4,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm import ModelClients, load_registry
+from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow import RunContext, latest_definition
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
+from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.model_id import ModelId
 from support.fake_data import DEMO_INTENT
 from support.fake_search import demo_research_search
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
@@ -17,7 +19,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import DirectiveSink
 
 # Every role answers with the scripted model of the tests.
-SCRIPTED_MODELS = dict.fromkeys(latest_definition().roles.agent_roles(), "fake:demo")
+SCRIPTED_MODELS = dict.fromkeys(
+    (AgentRole(role) for role in latest_definition().roles.agent_roles()), ModelId("fake:demo")
+)
 # As many messages of an interview as a model reads in the config of the app.
 INTERVIEW_MESSAGES_READ = get_settings().runs.history_max_interview_messages
 # The limits of the agents in the config of the app.
@@ -29,7 +33,7 @@ NO_DECISIONS = DecisionSettings(decision_provider=DecisionProvider.OFF)
 def fake_run_context(
     steps: InMemoryStepResults | None = None,
     directives: DirectiveSink | None = None,
-    models: Mapping[str, str] = SCRIPTED_MODELS,
+    models: Mapping[AgentRole, ModelId] = SCRIPTED_MODELS,
     decisions: DecisionSettings = NO_DECISIONS,
 ) -> RunContext:
     """A run that answers the demo idea with scripted models, writing to memory."""

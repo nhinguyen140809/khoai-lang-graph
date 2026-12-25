@@ -19,7 +19,7 @@ import sys
 import httpx
 from yaml import safe_load
 
-from khoailanggraph.llm.registry import ModelFacts, PublishedPrices
+from khoailanggraph.modules.model_access.registry import ModelFacts, PublishedPrices
 from khoailanggraph.settings import BACKEND_DIR
 
 PRICES_URL = (

@@ -9,19 +9,20 @@ from openai import LengthFinishReasonError
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel
 
-from khoailanggraph.llm import CallMeter
-from khoailanggraph.llm.client import Choices, ModelClient
-from khoailanggraph.llm.factory import ServedModel
-from khoailanggraph.llm.failures import ProviderCallError
-from khoailanggraph.llm.providers import OpenAIModelProvider
+from khoailanggraph.modules.model_access import CallMeter
+from khoailanggraph.modules.model_access.client import Choices, ModelClient
+from khoailanggraph.modules.model_access.factory import ServedModel
+from khoailanggraph.modules.model_access.failures import ProviderCallError
+from khoailanggraph.modules.model_access.providers import OpenAIModelProvider
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL, ClosedField
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 
 if TYPE_CHECKING:
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import Usage
 
 ASKED = [("system", "You sort."), ("human", "Sort this.")]
 
@@ -76,7 +77,9 @@ class FakeMeter(CallMeter):
 
 
 def _client(model: ScriptedModel, meter: FakeMeter | None = None) -> ModelClient:
-    served = ServedModel("fake:one", cast("BaseChatModel", model), OpenAIModelProvider(), None)
+    served = ServedModel(
+        ModelId("fake:one"), cast("BaseChatModel", model), OpenAIModelProvider(), None
+    )
     return ModelClient(served, meter, max_attempts=3)
 
 

@@ -9,6 +9,7 @@ from pydantic import PositiveInt
 
 from khoailanggraph.settings.config_file import InFile
 from khoailanggraph.settings.env import EnvSettings
+from khoailanggraph.shared.types.model_id import ModelId
 
 # Values that also mean the layer is off.
 _OFF_WORDS = frozenset({"", "none"})
@@ -48,7 +49,7 @@ class DecisionSettings(EnvSettings):
     decision_provider: Annotated[DecisionProvider, InFile("decisions.provider")]
     decision_fallback: Annotated[DecisionFallback, InFile("decisions.fallback_provider")]
     # The model the llm provider asks; None keeps the default of the model profiles.
-    decision_model: Annotated[str | None, InFile("decisions.llm_model")]
+    decision_model: Annotated[ModelId | None, InFile("decisions.llm_model")]
     # How much of what the questions are about the llm provider reads.
     decision_max_input_chars: Annotated[PositiveInt, InFile("decisions.max_input_chars")]
     decision_apply_confidence: Annotated[float, InFile("decisions.min_confidence.apply_answer")]

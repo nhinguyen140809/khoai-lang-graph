@@ -13,8 +13,8 @@ from sqlalchemy import func, select
 
 from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
-from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.modules.artifacts import ChangeJournal
+from khoailanggraph.modules.model_access import fit_note
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import (

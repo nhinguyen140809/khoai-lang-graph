@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 from structlog.testing import capture_logs
 
-import khoailanggraph.llm.factory as llm_factory
+import khoailanggraph.modules.model_access.factory as llm_factory
 from khoailanggraph.modules.workflow import build_re_graph
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import NO_STAGE
 from support.fake_data import DemoData

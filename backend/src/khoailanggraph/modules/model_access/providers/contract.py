@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.registry import ModelProfile
+    from khoailanggraph.modules.model_access.registry import ModelProfile
     from khoailanggraph.settings import LlmSettings
 
 

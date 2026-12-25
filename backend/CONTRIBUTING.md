@@ -40,13 +40,13 @@ Every suppression names its rule (`# noqa: S603`, `# type: ignore[arg-type]`) an
 Current layout and rules, enforced by import-linter in `just lint` and CI:
 
 ```text
-features/*        -> modules/*, llm, tools, integrations, platform, domain, settings
-modules/*         -> llm, tools, integrations, platform, domain, settings  (inside: see below)
-api/              -> features/* (through their package and routers), platform, domain, settings
-modules/workflow  -> llm, domain, settings  (no other module; never features/, api/, fastapi, platform.db)
-tools             -> integrations, platform, domain, settings
-llm               -> settings
-domain            -> nothing               (standard library and Pydantic only; no I/O, no settings)
+features/*            -> modules/*, tools, integrations, platform, domain, settings
+modules/*             -> tools, integrations, platform, domain, settings  (inside: see below)
+api/                  -> features/* (through their package and routers), platform, domain, settings
+modules/workflow      -> modules/model_access, domain, settings  (no other module; never features/, api/, fastapi, platform.db)
+modules/model_access  -> settings
+tools                 -> integrations, platform, domain, settings
+domain                -> nothing               (standard library and Pydantic only; no I/O, no settings)
 ```
 
 The evaluation harness is not part of `backend/`, and the backend never imports it. It is [`research/evals/`](../research/evals/README.md) at the root of the repository and runs the workflow through the API of the app, in the same process. From the package it uses only `create_app`, the definition of the workflow, the settings, the clock and the tracing. Renaming a step, a checkpoint, an agent role or a kind of item can break a case; `just eval check` tells.
@@ -62,8 +62,8 @@ A third-party library is imported only by the code that adapts it (contracts in 
 | Library | Imported only by |
 |---|---|
 | `langgraph` | The graph walker; today `modules/workflow/requirements_engineering/graph.py` and `routing.py` |
-| `langchain_openai`, `openai`, `langchain_anthropic`, `anthropic`, `typesafe_sdk` | The adapter of the provider in `llm/providers/`; `typesafe_sdk` by the decision layer |
-| `langchain_core` | `modules/workflow/`, `llm/` and the loop of the agents in `shared/agents/loop.py` |
+| `langchain_openai`, `openai`, `langchain_anthropic`, `anthropic`, `typesafe_sdk` | The adapter of the provider in `modules/model_access/providers/`; `typesafe_sdk` by the decision layer |
+| `langchain_core` | `modules/workflow/`, `modules/model_access/` and the loop of the agents in `shared/agents/loop.py` |
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/`, the `infrastructure` of each module |
 | `pydantic_settings`, `dotenv` | `settings/` |
@@ -91,7 +91,7 @@ The contracts still to come:
 |---|---|
 | Shared | `shared` imports no module |
 | LangGraph | Only the execution infrastructure imports `langgraph` |
-| Providers | Only the llm infrastructure imports `langchain_openai`, `langchain_anthropic` |
+| Providers | Only the model access module imports `langchain_openai`, `langchain_anthropic` |
 | DI | Only `infrastructure/di.py` files, the composition roots and the run and step executions import `dependency_injector` |
 | Research | `khoailanggraph` never imports `khoailanggraph_research` |
 
@@ -218,13 +218,13 @@ The run executor hands a graph one typed `RunContext` (`run_context.py` of the g
 - **State** is explicitly typed with annotated reducers, and kept minimal: no lists of item references that can be read from the store.
 - **Nodes** take state and return a partial update. Side effects go through injected interfaces, so nodes are unit-testable.
 - **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A text that is not the whole prompt of a role, such as the task of one call, has a name that starts with an underscore (`prompts/_<name>.v<n>.md`); any package reads it with `load_text` of `shared/prompt_files.py` and puts the values in with `fill`. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited. `tests/architecture/model_text.py` finds the messages whose words are in the code; those of today are in its baseline.
-- **Models:** call a model only through the `ModelClient` that the `ModelClients` of the llm package gives for a role (`of_role`); a run has it in its context, and an entry point builds it from the settings; never instantiate a provider client in a node. Name every field of the answer that takes a value of a list as a `ClosedField`, so that a wrong value goes back to the model; never map it to a near one in code. Roles and their models are in `backend/config/models.yaml`.
+- **Models:** call a model only through the `ModelClient` that the `ModelClients` of the model access module gives for a role (`of_role`); a run has it in its context, and an entry point builds it from the settings; never instantiate a provider client in a node. Name every field of the answer that takes a value of a list as a `ClosedField`, so that a wrong value goes back to the model; never map it to a near one in code. Roles and their models are in `backend/config/models.yaml`.
 - **A new search source** is a class in `shared/search/engines/` with one method, `find`, which turns one query into `SearchHit`s and raises what goes wrong. Pauses, deadlines, failures, shorter queries, the domain and title filters, page texts, fallbacks and ranking exist already in `shared/search`. Add the engine to its group in `tools/document_search.py`, its limits to `config/app.yaml`, and a case to `tests/test_search_engines.py`.
 - **A new kind of document** is a key of the value list `source_type` and an entry of `KINDS` in `tools/document_kinds.py`: the groups of sources it is searched in and, for each language, the words it usually carries and the sites where people write it. The sites are a hint: the whole web is always searched next to them. A test fails when one of the two is missing.
 - **A change of the routing is measured**: `scripts/measure_routing.py` sends the requests of `evals/routing_requests.json` to the intent router and counts how many go to the right step and name the right items. It calls the model once for each request and runs no workflow. A request that was routed wrong is added to that file, with the step and the items it should have had; `tests/test_routing_requests.py` checks each entry without a model.
 - **A change of the assistant is measured**: `scripts/measure_assistant.py` sends the messages of `evals/assistant_messages.json` to the assistant, which reads a sample project with its real tools, and counts the right kinds, reads, words and commands. It calls the model two or three times for each message. A message that was answered wrong is added to that file; `tests/test_assistant_messages.py` checks each entry without a model.
 - **A change of the search is measured**, not guessed: `scripts/measure_search.py` asks the topics of `evals/search_topics.json` before and after it. It calls the real sources and uses the Tavily quota (one or two searches for each topic). With `--grade` the model also says in how many of the pages people speak.
-- **Provider-neutral:** use the common LangChain interfaces. A provider-specific feature is isolated in the llm package behind a capability flag.
+- **Provider-neutral:** use the common LangChain interfaces. A provider-specific feature is isolated in the model access module behind a capability flag.
 - **Tools:** typed inputs (Pydantic), descriptions in versioned files (the model reads them), errors returned to the model with a code and a hint (see [Errors](#errors)), timeouts on external calls.
 - **Guard rails:** limits come from the definition; handle tool errors; never let an exception end a stream silently.
 - **Every graph has** a unit test with a fake LLM and a Mermaid diagram in `docs/architecture/agents/`.

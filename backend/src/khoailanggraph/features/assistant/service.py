@@ -39,7 +39,7 @@ from khoailanggraph.features.assistant.tools import (
 )
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.llm.usage import Usage, zero_usage
+from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
@@ -59,7 +59,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.features.assistant.watcher import Watcher
-    from khoailanggraph.llm import ModelClients
+    from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
 

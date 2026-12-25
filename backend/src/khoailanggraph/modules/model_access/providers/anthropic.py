@@ -4,14 +4,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm.providers.contract import EarlyFinish, ModelProvider
+from khoailanggraph.modules.model_access.providers.contract import EarlyFinish, ModelProvider
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.providers.contract import ModelSpec
+    from khoailanggraph.modules.model_access.providers.contract import ModelSpec
 
 
 # The values of `stop_reason` for an answer that is not complete.

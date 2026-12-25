@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.language import Language
+    from khoailanggraph.shared.types.model_id import ModelId
 
 
 # The longest name that a project takes from the idea of its first run.
@@ -46,7 +47,7 @@ class Project(SoftDeletable):
     status: ProjectStatus
     output_language: Language
     run_defaults: RunDefaults = field(default_factory=RunDefaults)
-    model_overrides: dict[AgentRole, str] = field(default_factory=dict)
+    model_overrides: dict[AgentRole, ModelId] = field(default_factory=dict)
     initial_message_id: UUID | None
     last_activity_at: datetime
     created_at: datetime
@@ -87,7 +88,9 @@ class Project(SoftDeletable):
         self.run_defaults = run_defaults
         self.updated_at = now
 
-    def change_model_overrides(self, model_overrides: dict[AgentRole, str], now: datetime) -> None:
+    def change_model_overrides(
+        self, model_overrides: dict[AgentRole, ModelId], now: datetime
+    ) -> None:
         """The model that each agent role uses in the runs of the project, in place of its
         default; the models it has change nothing."""
         self.check_not_deleted(messages.PROJECT_NOT_FOUND)

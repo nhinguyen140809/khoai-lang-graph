@@ -4,9 +4,13 @@ A provider is an adapter: what is special about its library stays in its module.
 its class and name it here.
 """
 
-from khoailanggraph.llm.providers.anthropic import AnthropicModelProvider
-from khoailanggraph.llm.providers.contract import EarlyFinish, ModelProvider, ModelSpec
-from khoailanggraph.llm.providers.openai import OpenAIModelProvider
+from khoailanggraph.modules.model_access.providers.anthropic import AnthropicModelProvider
+from khoailanggraph.modules.model_access.providers.contract import (
+    EarlyFinish,
+    ModelProvider,
+    ModelSpec,
+)
+from khoailanggraph.modules.model_access.providers.openai import OpenAIModelProvider
 
 # Also speaks to every other provider that serves the same protocol at its own address.
 OPENAI_COMPATIBLE: ModelProvider = OpenAIModelProvider()

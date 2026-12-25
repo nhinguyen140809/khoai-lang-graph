@@ -13,7 +13,7 @@ import pytest
 import structlog
 from opentelemetry.sdk.trace import SpanProcessor
 
-from khoailanggraph.llm import turn_off_langsmith
+from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.shared.observability import tracing
 from khoailanggraph.shared.observability.logging import link_to_trace
 from khoailanggraph.shared.observability.tracing import (

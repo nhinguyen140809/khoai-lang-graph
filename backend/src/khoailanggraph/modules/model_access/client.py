@@ -20,14 +20,14 @@ import structlog
 from langchain_core.messages import AIMessage, HumanMessage
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.llm.factory import ModelFactory
-from khoailanggraph.llm.failures import (
+from khoailanggraph.modules.model_access.factory import ModelFactory
+from khoailanggraph.modules.model_access.failures import (
     EarlyFinishHandler,
     ProviderCallError,
     early_finish_failure,
     failure_of,
 )
-from khoailanggraph.llm.usage import UsageHandler
+from khoailanggraph.modules.model_access.usage import UsageHandler
 from khoailanggraph.shared.agents.closed_fields import open_values
 from khoailanggraph.shared.agents.validation_issues import (
     InvalidOutputError,
@@ -42,13 +42,15 @@ if TYPE_CHECKING:
 
     from langchain_core.messages import BaseMessage
 
-    from khoailanggraph.llm.factory import ServedModel
-    from khoailanggraph.llm.failures import CallFailure
-    from khoailanggraph.llm.registry import ModelRegistry
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access.factory import ServedModel
+    from khoailanggraph.modules.model_access.failures import CallFailure
+    from khoailanggraph.modules.model_access.registry import ModelRegistry
+    from khoailanggraph.modules.model_access.usage import Usage
     from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.tokens import TokenEstimator
+    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.model_id import ModelId
 
 type Message = BaseMessage | tuple[str, str]
 
@@ -69,7 +71,7 @@ class CallMeter(Protocol):
     def record_text(self, text: str) -> None:
         """A piece of the text the model is generating."""
 
-    def record_call(self, model_id: str, usage: Usage) -> None:
+    def record_call(self, model_id: ModelId, usage: Usage) -> None:
         """What the call used."""
 
 
@@ -99,7 +101,7 @@ class ModelClient:
         self._max_attempts = max_attempts
 
     @property
-    def model_id(self) -> str:
+    def model_id(self) -> ModelId:
         """The `provider:model` id of the model."""
         return self._model.model_id
 
@@ -238,11 +240,11 @@ class ModelClients:
         self._max_attempts = settings.llm_answer_max_attempts
 
     @property
-    def default_model_id(self) -> str:
+    def default_model_id(self) -> ModelId:
         """The model of a caller that names none."""
         return self._factory.default_model_id
 
-    def of_model(self, model_id: str, meter: CallMeter | None = None) -> ModelClient:
+    def of_model(self, model_id: ModelId, meter: CallMeter | None = None) -> ModelClient:
         """The client of a model by its `provider:model` id, with the temperature of the
         provider."""
         return ModelClient(self._factory.of_model(model_id), meter, self._max_attempts)
@@ -250,7 +252,7 @@ class ModelClients:
     def of_role(
         self,
         agent: str,
-        models: Mapping[str, str] | None = None,
+        models: Mapping[AgentRole, ModelId] | None = None,
         meter: CallMeter | None = None,
     ) -> ModelClient:
         """The client of the model that an agent uses for a run that chose `models`."""

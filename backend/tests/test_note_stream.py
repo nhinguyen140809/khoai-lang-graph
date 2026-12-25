@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, cast
 import pytest
 
 from khoailanggraph.features.runs.executor import UsageGate
-from khoailanggraph.llm.note_stream import NoteStream, fit_note
+from khoailanggraph.modules.model_access import NoteStream, fit_note
 from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
 from support.run_context import AGENT_LIMITS

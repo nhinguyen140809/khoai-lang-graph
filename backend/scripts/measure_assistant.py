@@ -35,9 +35,9 @@ import khoailanggraph.composition.table_registry  # noqa: F401 - registers every
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.features.assistant.service import Asked, decide
 from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.llm import ModelClients, load_registry
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.threads import MessageAuthor
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow

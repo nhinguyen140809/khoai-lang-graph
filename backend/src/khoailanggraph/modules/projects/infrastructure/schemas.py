@@ -14,6 +14,7 @@ from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -46,7 +47,7 @@ class ProjectSummaryResponse(BaseModel):
     output_language: Language
     run_config: RunDefaultsSchema
     initial_message_id: str | None
-    model_overrides: dict[AgentRole, str]
+    model_overrides: dict[AgentRole, ModelId]
     item_counts: dict[str, int]
     unfinished_run_counts: UnfinishedRunCountsSchema
     rollup_run_status: RunStatus | None
@@ -74,7 +75,7 @@ class ProjectPatch(BaseModel):
     description: str | None = None
     status: ProjectStatus | None = None
     run_config: RunDefaultsSchema | None = None
-    model_overrides: dict[AgentRole, str] | None = None
+    model_overrides: dict[AgentRole, ModelId] | None = None
 
 
 def summary_response(summary: ProjectSummary) -> ProjectSummaryResponse:

@@ -31,7 +31,7 @@ COVERAGE = {
     "files": {
         RUNS: _file(run=[1, 2, 3], missing=[10, 11, 12, 20]),
         "src/khoailanggraph/features/runs/router.py": _file(run=[1], missing=[]),
-        "src/khoailanggraph/llm/client.py": _file(run=[1, 2], missing=[]),
+        "src/khoailanggraph/modules/model_access/client.py": _file(run=[1, 2], missing=[]),
         "src/khoailanggraph/features/__init__.py": _file(run=[], missing=[]),
     }
 }
@@ -50,7 +50,7 @@ def test_the_files_of_a_feature_count_together_and_an_empty_file_is_left_out() -
     assert lines[0] == coverage_report.MARKER
     assert "| **All of src** | 60.0% | - |" in lines
     assert "| `features/runs` | 50.0% | - |" in lines
-    assert "| `llm` | 100.0% | - |" in lines
+    assert "| `modules/model_access` | 100.0% | - |" in lines
     assert not any("__init__" in line for line in lines)
 
 

@@ -16,8 +16,7 @@ from sqlalchemy import delete, select
 from khoailanggraph.features.assistant import service
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.llm.note_stream import fit_note
-from khoailanggraph.llm.usage import add_usage, usage_of, zero_usage
+from khoailanggraph.modules.model_access import add_usage, fit_note, usage_of, zero_usage
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
@@ -38,7 +37,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.assistant.service import AssistantOutcome
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 
 # The only node and stage of the workflow: the definition names them, and the step is theirs.

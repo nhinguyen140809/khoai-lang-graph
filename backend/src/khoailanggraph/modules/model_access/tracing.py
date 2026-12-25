@@ -9,7 +9,7 @@ import langsmith
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.outputs import ChatGeneration
 
-from khoailanggraph.llm.usage import UsageHandler
+from khoailanggraph.modules.model_access.usage import UsageHandler
 from khoailanggraph.shared.observability.genai import (
     TokenCounts,
     open_model_call,
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from langchain_core.messages import BaseMessage
     from langchain_core.outputs import LLMResult
 
-    from khoailanggraph.llm.registry import ModelFacts
+    from khoailanggraph.modules.model_access.registry import ModelFacts
     from khoailanggraph.shared.observability.genai import Message, ModelCallSpan
 
 # The names of the roles of a message in the semantic conventions; the others are the same.

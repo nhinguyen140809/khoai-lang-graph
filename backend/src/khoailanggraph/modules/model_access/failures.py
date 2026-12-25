@@ -14,7 +14,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.exceptions import ContextOverflowError, ModelError, OutputParserException
 from pydantic import ValidationError
 
-from khoailanggraph.llm.providers import EarlyFinish
+from khoailanggraph.modules.model_access.providers import EarlyFinish
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError, issues_of
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
@@ -22,7 +22,7 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from langchain_core.outputs import LLMResult
 
-    from khoailanggraph.llm.providers import ModelProvider
+    from khoailanggraph.modules.model_access.providers import ModelProvider
 
 CUT = ValidationIssue(
     "The answer was cut because it was too long. Write it shorter and do not repeat yourself"

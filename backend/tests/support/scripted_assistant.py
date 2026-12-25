@@ -7,7 +7,7 @@ import threading
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
-import khoailanggraph.llm.factory as llm_factory
+import khoailanggraph.modules.model_access.factory as llm_factory
 from support.fake_data import DemoData
 
 if TYPE_CHECKING:

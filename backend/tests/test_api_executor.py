@@ -12,7 +12,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import select
 
-import khoailanggraph.llm.factory as llm_factory
+import khoailanggraph.modules.model_access.factory as llm_factory
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.executor import RunWalker

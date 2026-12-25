@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.llm.registry import ModelFacts
-from khoailanggraph.llm.usage import cost_of, zero_usage
+from khoailanggraph.modules.model_access import cost_of, zero_usage
+from khoailanggraph.modules.model_access.registry import ModelFacts
 
 MILLION = 1_000_000
 USED = zero_usage() | {

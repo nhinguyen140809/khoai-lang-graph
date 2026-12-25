@@ -52,10 +52,9 @@ from khoailanggraph.features.runs.step_results import forget_results, save_resul
 from khoailanggraph.features.runs.tool_calls import call_tool
 from khoailanggraph.features.runs.tracing import WalkTrace, walk_trace
 from khoailanggraph.features.runs.uploaded_hits import uploaded_documents_as_hits
-from khoailanggraph.llm.note_stream import NoteStream
-from khoailanggraph.llm.usage import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
+from khoailanggraph.modules.model_access import NoteStream, Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     SyncProjectsFacade,
@@ -92,6 +91,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.change_set import ChangeSet
     from khoailanggraph.features.runs.job_dependencies import RunJobDependencies
+    from khoailanggraph.shared.types.model_id import ModelId
 
 # The graph counts its own supersteps, which may be more than the steps that the run counts; the
 # limit of the graph leaves room for them, so that the run reaches its own limit first.
@@ -161,7 +161,7 @@ class UsageGate(workflow.LlmGate):
         for note in self.notes.feed(text):
             self.walker.stream_note(note)
 
-    def record_call(self, role: str, model_id: str, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
+    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
         walker = self.walker
         walker.flush_text()
         walker.step_usage = add_usage(walker.step_usage, usage)

@@ -130,7 +130,6 @@ BARE_STR_FIELDS: set[str] = {
     "features.runs.schemas.RunStep.agent_role",
     "features.runs.schemas.RunStep.stage",
     "features.runs.sql_directive_sink.SqlDirectiveSink.create_directive.kind",
-    "llm.registry.ModelRegistry.model_for_role.role",
     "modules.accounts.infrastructure.tables.ModelSettingsRow.agent_role",
     "modules.threads.domain.thread.Thread.current_stage",
     "modules.threads.infrastructure.schemas.ThreadSummaryResponse.current_stage",

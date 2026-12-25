@@ -9,8 +9,7 @@ import structlog
 
 from khoailanggraph.features.assistant.fallback_replies import ASK_FOR_WORDS
 from khoailanggraph.features.assistant.schemas import AssistantDecision, DecisionKind
-from khoailanggraph.llm import CallMeter
-from khoailanggraph.llm.usage import add_usage, zero_usage
+from khoailanggraph.modules.model_access import CallMeter, add_usage, zero_usage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.prompt_files import fill
 
@@ -19,8 +18,7 @@ if TYPE_CHECKING:
 
     from pydantic import BaseModel
 
-    from khoailanggraph.llm import ModelClient
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import ModelClient, Usage
 
 logger = structlog.get_logger(__name__)
 

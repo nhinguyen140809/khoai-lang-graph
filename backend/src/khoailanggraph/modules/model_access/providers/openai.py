@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm.providers.contract import EarlyFinish, ModelProvider
+from khoailanggraph.modules.model_access.providers.contract import EarlyFinish, ModelProvider
 from khoailanggraph.settings import env_value
 
 if TYPE_CHECKING:
@@ -12,8 +12,8 @@ if TYPE_CHECKING:
 
     from langchain_core.language_models.chat_models import BaseChatModel
 
-    from khoailanggraph.llm.providers.contract import ModelSpec
-    from khoailanggraph.llm.registry import ModelProfile
+    from khoailanggraph.modules.model_access.providers.contract import ModelSpec
+    from khoailanggraph.modules.model_access.registry import ModelProfile
     from khoailanggraph.settings import LlmSettings
 
 

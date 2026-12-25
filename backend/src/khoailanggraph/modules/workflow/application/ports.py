@@ -16,10 +16,11 @@ from khoailanggraph.shared.types.errors import AppError
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.llm.usage import Usage
+    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
+    from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
@@ -154,6 +155,6 @@ class LlmGate(Protocol):
         """A piece of the text the model is generating."""
         ...
 
-    def record_call(self, role: str, model_id: str, usage: Usage) -> None:
+    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:
         """Add the usage of one call to the step in progress and to the run."""
         ...

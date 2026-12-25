@@ -36,7 +36,7 @@ from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import ChangeReason
-from khoailanggraph.llm import ModelClient
+from khoailanggraph.modules.model_access import ModelClient
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,

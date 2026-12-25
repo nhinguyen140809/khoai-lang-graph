@@ -22,7 +22,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from khoailanggraph.llm import ModelClients, load_registry
+from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import ask_router
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
@@ -32,7 +32,7 @@ from khoailanggraph.settings import get_settings
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.llm import ModelClient
+    from khoailanggraph.modules.model_access import ModelClient
 
 REQUESTS = Path(__file__).parent.parent / "evals" / "routing_requests.json"
 MODEL_WORKERS = 4

@@ -481,7 +481,7 @@ backend/src/khoailanggraph/
 │   └── observability/         # logging, tracing (nơi duy nhất import OTel)
 ├── modules/
 │   ├── artifacts/domain/      # + change_set.py
-│   ├── llm/                   # + decorators: budget, cache, retry, tracing
+│   ├── modules/model_access/                   # + decorators: budget, cache, retry, tracing
 │   ├── workflow/
 │   │   ├── roles/             # AgentRole, ModelRole, LoopRole, ReviewRole, RoleSpec
 │   │   ├── context/           # ContextRecipe từng role, TaskBriefBuilder

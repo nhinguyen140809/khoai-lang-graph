@@ -30,7 +30,7 @@ from pathlib import Path
 from statistics import mean
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.llm import (
+from khoailanggraph.modules.model_access import (
     ModelClients,
     load_registry,
 )

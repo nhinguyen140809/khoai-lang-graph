@@ -32,6 +32,8 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.settings import RunSettings
+    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.model_id import ModelId
 
 
 from khoailanggraph.features.assistant.schemas import UiCommand
@@ -58,7 +60,7 @@ ZERO_USAGE: dict[str, Any] = {
 }
 
 
-def role_models() -> dict[str, str]:
+def role_models() -> dict[AgentRole, ModelId]:
     """The per-role model map of a run: empty — each role resolves through
     `config/models.yaml` (defaults/roles) against the gateway env keys."""
     return {}
