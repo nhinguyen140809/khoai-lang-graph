@@ -20,7 +20,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.threads import MessageDelivery
-from khoailanggraph.modules.workflow import NodeId, StageName, StepStatus
+from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -62,7 +62,8 @@ class StepExecution:
         """The node is about to run: its step begins."""
         walk = self.walk
         run = walk.run
-        spec = workflow.latest_definition().graph.nodes().get(node, {})
+        spec = workflow.latest_definition().graph.nodes().get(node)
+        node_stage = None if spec is None else spec.get("stage")
         state = walk.state
         subject = None
         if state is not None and node in PERSONA_NODES:
@@ -72,8 +73,8 @@ class StepExecution:
             run_id=run.id,
             sequence=run.step_count + 1,
             node=node,
-            agent_role=spec.get("agent_role"),
-            stage=StageName(str(spec["stage"])) if spec.get("stage") else run.current_stage,
+            agent_role=None if spec is None else spec.get("agent_role"),
+            stage=node_stage or run.current_stage,
             status=StepStatus.RUNNING,
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=parse_item_id(str(subject["item_id"])) if subject else None,
@@ -179,7 +180,7 @@ class StepExecution:
         walk = self.walk
         session = walk.session
         payload = self.returned.get("interrupt_payload")
-        spec = workflow.latest_definition().graph.nodes().get(step.node, {})
+        spec = workflow.latest_definition().graph.nodes().get(step.node)
         if payload:
             row = self._interrupt_row(step, payload)
             session.add(row)
@@ -209,9 +210,9 @@ class StepExecution:
             row = self._interrupt_row(
                 step,
                 {
-                    "prompt": spec.get("prompt", ""),
-                    "options": spec.get("options", []),
-                    "questions": spec.get("questions", []),
+                    "prompt": "" if spec is None else spec.get("prompt", ""),
+                    "options": [] if spec is None else spec.get("options", []),
+                    "questions": [] if spec is None else spec.get("questions", []),
                     "review_artifacts": [],
                 },
             )

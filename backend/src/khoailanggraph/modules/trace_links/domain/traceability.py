@@ -18,6 +18,9 @@ from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from khoailanggraph.domain.links import LinkTypeRules
     from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 DERIVATION = LinkType("derived_from")
@@ -27,7 +30,6 @@ CHAIN_LINK_TYPES = (DERIVATION, EVIDENCE)
 Direction = Literal["backward", "forward", "both"]
 
 # The link types of a workflow definition, keyed by link type: the pairs of kinds each one joins.
-type LinkTypeEntries = dict[LinkType, dict[str, Any]]
 
 # The matrix or the coverage of a project, in the shape that its view validates.
 type TraceabilityView = dict[str, Any]
@@ -59,7 +61,7 @@ class Edge:
 # - the kinds of the chain -
 
 
-def _listed_pairs(link_type: dict[str, Any]) -> list[tuple[list[ItemKind], list[ItemKind]]]:
+def _listed_pairs(link_type: LinkTypeRules) -> list[tuple[list[ItemKind], list[ItemKind]]]:
     """The pairs that list their kinds: `any` and `same` name no kind."""
     return [
         ([ItemKind(kind) for kind in pair["source"]], [ItemKind(kind) for kind in pair["target"]])
@@ -68,12 +70,12 @@ def _listed_pairs(link_type: dict[str, Any]) -> list[tuple[list[ItemKind], list[
     ]
 
 
-def target_kinds(link_type: dict[str, Any]) -> list[ItemKind]:
+def target_kinds(link_type: LinkTypeRules) -> list[ItemKind]:
     """The kinds that the pairs of a link type lead to, without a repeat, in listed order."""
     return list(dict.fromkeys(kind for _s, targets in _listed_pairs(link_type) for kind in targets))
 
 
-def kind_levels(link_type: dict[str, Any]) -> list[list[ItemKind]]:
+def kind_levels(link_type: LinkTypeRules) -> list[list[ItemKind]]:
     """The kinds of a chain of links, level by level: the top is a kind that only starts links,
     and each level holds the kinds that the level above links to."""
     pairs = _listed_pairs(link_type)
@@ -109,7 +111,7 @@ class Chain:
     evidence_kinds: list[ItemKind]
 
     @classmethod
-    def of(cls, link_types: LinkTypeEntries) -> Chain:  # noqa: D102 - older than the rule
+    def of(cls, link_types: Mapping[LinkType, LinkTypeRules]) -> Chain:  # noqa: D102 - older than the rule
         return cls(
             levels=kind_levels(link_types[DERIVATION]),
             evidence_kinds=target_kinds(link_types[EVIDENCE]),

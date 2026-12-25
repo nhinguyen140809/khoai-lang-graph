@@ -19,7 +19,7 @@ def test_a_quote_holds_or_breaks_a_rule(case: QuoteCase) -> None:
         case.side,
         case.quote,
         link_type=link_type,
-        link_type_definition=wf.latest_definition().documents.link_types()[link_type],
+        link_type_rules=wf.latest_definition().documents.link_types()[link_type],
         kind=ItemKind(case.kind),
         content=case.content,
     )

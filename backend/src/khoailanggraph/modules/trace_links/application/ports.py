@@ -5,11 +5,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.modules.trace_links.domain.traceability import LinkTypeEntries
-
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from khoailanggraph.domain.links import LinkTypeRules
     from khoailanggraph.modules.trace_links.domain.trace_link import LinkFilter, TraceLink
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
 class TraceLinkReadRepository(Protocol):
@@ -21,4 +23,4 @@ class TraceLinkReadRepository(Protocol):
 
 
 # The link types of the workflow definition in use.
-type WorkflowLinkTypes = Callable[[], LinkTypeEntries]
+type WorkflowLinkTypes = Callable[[], Mapping[LinkType, LinkTypeRules]]

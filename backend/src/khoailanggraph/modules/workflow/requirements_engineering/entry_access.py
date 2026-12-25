@@ -51,7 +51,7 @@ def access_of(node_id: NodeId) -> EntryAccess:
     node = latest_definition().graph.nodes()[node_id]
     role = node.get("agent_role")
     if role is not None:
-        spec = latest_definition().roles.agent_roles()[str(role)]
+        spec = latest_definition().roles.agent_roles()[role]
         return EntryAccess(node_id, _kinds(spec.get("reads")), _kinds(spec.get("writes")))
     if node_id in latest_definition().graph.checkpoint_nodes():
         shown = _kinds(node.get("review_artifact_kinds", []))

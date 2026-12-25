@@ -112,17 +112,17 @@ def make_checkpoint(
                 "interrupt_payload": payload,
             }
 
-        chosen: dict[str, Any] = next((opt for opt in options if opt.get("is_default")), {})
+        chosen = next((option for option in options if option["is_default"]), None)
         outcome = {
             "node": node_id,
-            "option": str(chosen.get("key", "")),
+            "option": "" if chosen is None else chosen["key"],
             "feedback": "",
             "automatic": True,
             # A checkpoint with no document under review has nothing to answer yet, so the
             # record does not show a default that nobody could have given.
             "silent": not records,
         }
-        if bool(chosen.get("approves")):
+        if chosen is not None and chosen["approves"]:
             for record in records:
                 step.changes.approve_artifact(record["artifact_id"])
         return {"checkpoint_outcomes": [outcome], "current_stage": stage}

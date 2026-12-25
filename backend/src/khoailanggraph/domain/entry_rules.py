@@ -23,6 +23,8 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.domain.entries import ArtifactEntry, LinkEntry
+    from khoailanggraph.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.domain.rules import ArtifactKindRules, ListedValue
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
@@ -44,9 +46,9 @@ class PerProject(StrEnum):
 class DefinitionRules:
     """The parts of the workflow definition that the rules need, by name."""
 
-    artifact_kinds: Mapping[ArtifactKind, Mapping[str, object]]
-    link_types: Mapping[LinkType, Mapping[str, object]]
-    value_lists: Mapping[str, Sequence[Mapping[str, object]]]
+    artifact_kinds: Mapping[ArtifactKind, ArtifactKindRules]
+    link_types: Mapping[LinkType, LinkTypeRules]
+    value_lists: Mapping[str, Sequence[ListedValue]]
 
 
 class EntryRules:
@@ -219,19 +221,20 @@ class EntryRules:
         ]
 
     def _of_quotes(self, link: LinkEntry, source: ItemEntry, target: ItemEntry) -> list[Violation]:
-        definition = self._definition.link_types.get(link.link_type, {})
+        link_type_rules = self._definition.link_types.get(link.link_type)
+        ends: tuple[tuple[QuoteSide, str | None, ItemEntry], ...] = (
+            ("source", link.source_quote, source),
+            ("target", link.target_quote, target),
+        )
         return [
             problem
-            for side, quote, item in (
-                ("source", link.source_quote, source),
-                ("target", link.target_quote, target),
-            )
+            for side, quote, item in ends
             if quote is not None
             for problem in rules.check_quote(
                 side,
                 quote,
                 link_type=link.link_type,
-                link_type_definition=definition,
+                link_type_rules=link_type_rules,
                 kind=item.kind,
                 content=item.content,
             )

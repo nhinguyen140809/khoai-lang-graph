@@ -3,6 +3,8 @@ acyclic link types may not close."""
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 import pytest
 
 from khoailanggraph.domain.links import has_cycle, link_pair_allowed
@@ -12,15 +14,20 @@ from links_cases import CYCLE_CASES, PAIR_CASES, CycleCase, PairCase
 from support.named_ids import item_id_of
 from support.params import as_params
 
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        LinkTypeDefinition,
+    )
+
 
 @pytest.fixture(scope="module")
-def link_types() -> dict[LinkType, dict[str, object]]:
+def link_types() -> dict[LinkType, LinkTypeDefinition]:
     return wf.latest_definition().documents.link_types()
 
 
 @pytest.mark.parametrize("case", as_params(PAIR_CASES))
 def test_a_link_type_joins_only_the_pairs_of_the_definition(
-    case: PairCase, link_types: dict[LinkType, dict[str, object]]
+    case: PairCase, link_types: dict[LinkType, LinkTypeDefinition]
 ) -> None:
     kinds = sorted(wf.latest_definition().documents.item_kinds())
 

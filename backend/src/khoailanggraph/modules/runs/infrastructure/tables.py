@@ -17,7 +17,13 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
-from khoailanggraph.modules.workflow import DirectiveKind, DirectiveSource, StageName, StepStatus
+from khoailanggraph.modules.workflow import (
+    DirectiveKind,
+    DirectiveSource,
+    NodeId,
+    StageName,
+    StepStatus,
+)
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -85,7 +91,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     sequence: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
-    node: Mapped[str] = mapped_column(String, nullable=False)
+    node: Mapped[NodeId] = mapped_column(String, nullable=False)
     agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     stage: Mapped[StageName] = mapped_column(String, nullable=False)
     status: Mapped[StepStatus] = mapped_column(StrEnumType(StepStatus), nullable=False)
@@ -124,7 +130,7 @@ class InterruptRow(Base):  # noqa: D101 - older than the rule
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    node: Mapped[str] = mapped_column(String, nullable=False)
+    node: Mapped[NodeId] = mapped_column(String, nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     options_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     questions_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
@@ -159,7 +165,7 @@ class DirectiveRow(Base):  # noqa: D101 - older than the rule
     kind: Mapped[DirectiveKind] = mapped_column(StrEnumType(DirectiveKind), nullable=False)
     issued_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     human_decision_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    target_node: Mapped[str] = mapped_column(String, nullable=False)
+    target_node: Mapped[NodeId] = mapped_column(String, nullable=False)
     source: Mapped[DirectiveSource] = mapped_column(StrEnumType(DirectiveSource), nullable=False)
     # The step that received the directive; none before a step that read it was saved.
     consumed_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)

@@ -44,11 +44,13 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
     DefinitionGraph,
     Document,
     DocumentCatalog,
-    Entry,
     RunDefaultsRules,
 )
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        LinkTypeDefinition,
+    )
     from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 _PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
@@ -97,7 +99,7 @@ def definition_of_run(workflow_version: int) -> WorkflowDefinition:
     return definition_at(workflow_version) or latest_definition()
 
 
-def latest_link_types() -> dict[LinkType, Entry]:
+def latest_link_types() -> dict[LinkType, LinkTypeDefinition]:
     """The link types of the version of the definition that a new run uses, keyed by link
     type."""
     return latest_definition().documents.link_types()

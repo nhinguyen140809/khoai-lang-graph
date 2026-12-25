@@ -19,7 +19,7 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import checkpoint_purpose, definition_of_run
+from khoailanggraph.modules.workflow import NodeId, checkpoint_purpose, definition_of_run
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -109,7 +109,7 @@ def interrupt_output(
         step_id=str(row.step_id) if row.step_id else None,
         node=row.node,
         purpose=checkpoint_purpose(
-            definition_of_run(workflow_version).graph.nodes().get(row.node, {})
+            definition_of_run(workflow_version).graph.nodes().get(NodeId(row.node))
         ),
         prompt=row.prompt,
         options=read_list(row.options_json),

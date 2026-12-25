@@ -15,6 +15,7 @@ from khoailanggraph.modules.model_access.providers import PROVIDERS
 from khoailanggraph.modules.model_access.providers.contract import ModelProvider
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.workflow import latest_definition
+from khoailanggraph.shared.types.agent_role import AgentRole
 from support.fake_data import make_demo_data
 from support.fake_llm import FakeChatModel
 from support.fake_search import FakeDocumentSearch
@@ -66,6 +67,6 @@ def install_fake_provider() -> None:
         **dict.fromkeys(latest_definition().roles.agent_roles(), FAKE_MODEL_ID),
         # The assistant is not a role of the workflow, but it is answered by the same scripted
         # model in a test, so that no test reaches a provider.
-        "assistant": FAKE_MODEL_ID,
+        AgentRole("assistant"): FAKE_MODEL_ID,
     }
     service_seam.make_document_search = lambda *_: FakeDocumentSearch()

@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import copy
 import dataclasses
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, TypedDict
 
 from jsonschema import Draft202012Validator
 
@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.domain.entries import ItemEntry
+    from khoailanggraph.domain.links import LinkTypeRules, QuoteSide
     from khoailanggraph.shared.types.aggregate_ids import ItemId
     from khoailanggraph.shared.types.workflow_kinds import (
         ArtifactKind,
@@ -40,9 +41,26 @@ if TYPE_CHECKING:
 MAX_SECTION_DEPTH = 4
 
 
+class ListedValue(TypedDict):
+    """One value of a named value list of the workflow definition."""
+
+    key: str
+    title: str
+    description: str
+
+
+class ArtifactKindRules(TypedDict):
+    """What the rules read of an artifact kind of the workflow definition. `per_project` is a
+    `PerProject` value."""
+
+    per_project: str
+    subject_item_kind: ItemKind | None
+    item_kinds: list[ItemKind]
+
+
 def schema_with_value_lists(
     kind: EntryKind,
-    value_lists: Mapping[str, Sequence[Mapping[str, Any]]],
+    value_lists: Mapping[str, Sequence[ListedValue]],
     version: int | None = None,
 ) -> dict[str, Any]:
     """A kind's content schema (at `version`, else the canonical one; empty when that version does
@@ -58,14 +76,12 @@ def schema_with_value_lists(
         if not isinstance(spec, dict) or "x-value-list" not in spec:  # noqa: PLR2004 - older than the rule
             continue
         entries = list(value_lists.get(str(spec["x-value-list"]), []))
-        keys = [str(entry.get("key")) for entry in entries]
+        keys = [entry["key"] for entry in entries]
         types = spec.get("type")
         nullable = isinstance(types, list) and "null" in types  # noqa: PLR2004 - older than the rule
         if keys:
             spec["enum"] = [*keys, None] if nullable else keys
-        meanings = "; ".join(
-            f"{entry.get('key')}: {entry.get('description', '')}" for entry in entries
-        )
+        meanings = "; ".join(f"{entry['key']}: {entry['description']}" for entry in entries)
         if meanings:
             spec["description"] = f"{str(spec.get('description', '')).strip()} Values: {meanings}"
     return schema
@@ -75,7 +91,7 @@ def validate_content(
     kind: EntryKind,
     content: Mapping[str, Any],
     *,
-    value_lists: Mapping[str, Sequence[Mapping[str, Any]]],
+    value_lists: Mapping[str, Sequence[ListedValue]],
     plan_values: Mapping[str, Sequence[str]] | None = None,
 ) -> list[Violation]:
     """Check one artifact's or item's content against its canonical schema.
@@ -177,11 +193,11 @@ def check_plan_values(
 def check_item_in_artifact(
     item_kind: ItemKind,
     artifact_kind: ArtifactKind,
-    artifact_kinds: Mapping[ArtifactKind, Mapping[str, Any]],
+    artifact_kinds: Mapping[ArtifactKind, ArtifactKindRules],
 ) -> list[Violation]:
     """Whether an item kind lives inside an artifact kind of the definition."""
     spec = artifact_kinds.get(artifact_kind)
-    if spec is not None and item_kind in spec.get("item_kinds", []):
+    if spec is not None and item_kind in spec["item_kinds"]:
         return []
     return [
         Violation(RuleName.ITEM_IN_ARTIFACT, f"{item_kind} is not an item kind of {artifact_kind}")
@@ -254,7 +270,7 @@ def _section_link_problem(link: LinkCandidate) -> str:
 def check_link(
     link: LinkCandidate,
     *,
-    link_types: Mapping[LinkType, Mapping[str, Any]],
+    link_types: Mapping[LinkType, LinkTypeRules],
 ) -> list[Violation]:
     """The per-link rules: no section endpoints, no self link, allowed pair."""
     violations: list[Violation] = []
@@ -291,18 +307,19 @@ def quotable_texts(kind: ItemKind, content: Mapping[str, Any]) -> list[str]:
 
 
 def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and item they belong to
-    side: str,
+    side: QuoteSide,
     quote: str,
     *,
     link_type: LinkType,
-    link_type_definition: Mapping[str, Any],
+    link_type_rules: LinkTypeRules | None,
     kind: ItemKind,
     content: Mapping[str, Any],
 ) -> list[Violation]:
-    """The quote rules of one side of a link: the link type allows a quote on that side, the quote
+    """The quote rules of one side of a link: the link type allows a quote on that side (a type
+    that the definition does not have allows none), the quote
     is not empty and has at most 300 characters, and it is found word for word in one `text` or
     `textarea` field of the item it quotes, where a space and a line break count the same."""
-    allowed = link_type_definition.get("quotes", {}).get(side, False)
+    allowed = link_type_rules is not None and link_type_rules["quotes"][side]
     if not allowed:
         return [Violation(RuleName.QUOTE, f"{link_type} does not allow a quote of the {side}")]
     if not quote.strip():

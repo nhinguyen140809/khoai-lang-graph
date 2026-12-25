@@ -76,7 +76,7 @@ class InMemoryStepResults:
             name: spec.get("agent_role") for name, spec in latest_definition().graph.nodes().items()
         }
         return [
-            {"agent_role": roles.get(node), "content": report}
+            {"agent_role": roles.get(NodeId(node)), "content": report}
             for node, result in zip(self.nodes, self.results, strict=True)
             if result.status == StepStatus.SUCCEEDED
             for report in result.reports

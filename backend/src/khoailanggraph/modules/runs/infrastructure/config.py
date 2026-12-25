@@ -17,7 +17,7 @@ from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.workflow import latest_definition
+from khoailanggraph.modules.workflow import NodeId, latest_definition
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -41,15 +41,17 @@ def server_models() -> dict[AgentRole, ModelId]:
     return {}
 
 
-def parameter_defaults() -> dict[str, Any]:
+def parameter_defaults() -> dict[str, object]:
     """The default of each run parameter in the parameter schema of the workflow definition."""
     return latest_definition().run_defaults_rules.run_parameter_defaults()
 
 
-def server_review_checkpoints(runs: RunSettings) -> list[str]:
+def server_review_checkpoints(runs: RunSettings) -> list[NodeId]:
     """The checkpoints a run pauses at when no level names any."""
     configured = runs.default_review_checkpoints
-    return latest_definition().graph.checkpoint_names() if configured is None else list(configured)
+    if configured is None:
+        return latest_definition().graph.checkpoint_names()
+    return [NodeId(checkpoint) for checkpoint in configured]
 
 
 def request_problems(

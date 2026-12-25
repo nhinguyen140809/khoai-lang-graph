@@ -5,34 +5,51 @@ run defaults. `WorkflowDefinition` holds one of each.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final
 
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
+from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.requirements_engineering import messages
 from khoailanggraph.modules.workflow.shared import definition_schema
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from khoailanggraph.domain.rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
-    from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        AgentRoleDefinition,
+        ArtifactKindDefinition,
+        CheckpointOption,
+        EdgeDefinition,
+        ExportTemplateDefinition,
+        ItemKindDefinition,
+        LinkTypeDefinition,
+        NodeDefinition,
+        PersonaAspectDefinition,
+        QuestionRules,
+        StageDefinition,
+        ToolDefinition,
+    )
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
-# A definition file, and its entries, as plain JSON.
+# A definition file as plain JSON, checked against the definition schema.
 type Document = Mapping[str, Any]
-type Entry = dict[str, Any]
-type Entries = dict[str, Entry]
+# A JSON Schema object, as the definition holds it for the state and the run parameters.
+type JsonSchema = dict[str, Any]
 
 _CHECKPOINT = "checkpoint"
 _AGENT = "agent"
 _DEFAULT = "default"
-_PURPOSE = "purpose"
+_PURPOSE: Final = "purpose"
 # The purpose of a checkpoint that does not state one, as the schema of every definition sets it.
 _DEFAULT_PURPOSE = CheckpointPurpose(
     definition_schema()["$defs"]["checkpointNode"]["properties"][_PURPOSE][_DEFAULT]
@@ -42,14 +59,12 @@ _DEFAULT_PURPOSE = CheckpointPurpose(
 _MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
 
 
-def checkpoint_purpose(node: Mapping[str, object]) -> CheckpointPurpose:
-    """What the user does at a checkpoint node; a node that states no purpose is a review."""
-    return CheckpointPurpose(str(node.get(_PURPOSE, _DEFAULT_PURPOSE)))
-
-
-def _keyed(document: Document, name: str) -> Entries:
-    """A list of `{key: ...}` entries of the definition, keyed by that key."""
-    return {str(entry["key"]): entry for entry in document.get(name, [])}
+def checkpoint_purpose(node: NodeDefinition | None) -> CheckpointPurpose:
+    """What the user does at a checkpoint node; a node that states no purpose, or that the
+    definition does not have, is a review."""
+    if node is None:
+        return _DEFAULT_PURPOSE
+    return CheckpointPurpose(node.get(_PURPOSE, _DEFAULT_PURPOSE))
 
 
 class DefinitionGraph:
@@ -59,52 +74,54 @@ class DefinitionGraph:
     def __init__(self, document: Document) -> None:
         self._document = document
 
-    def stages(self) -> Entries:
+    def stages(self) -> dict[StageName, StageDefinition]:
         """The stages, keyed by stage, in the order of the file."""
-        return _keyed(self._document, "stages")
+        return {StageName(entry["key"]): entry for entry in self._document.get("stages", [])}
 
-    def acts_by_stage(self) -> dict[str, list[str]]:
+    def acts_by_stage(self) -> dict[StageName, list[str]]:
         """The keys of the acts that each stage names, for the stages that name any."""
         return {
             key: list(stage["acts"]) for key, stage in self.stages().items() if stage.get("acts")
         }
 
-    def nodes(self) -> Entries:
+    def nodes(self) -> dict[NodeId, NodeDefinition]:
         """The nodes, keyed by node id."""
-        return {str(entry["id"]): entry for entry in self._document["nodes"]}
+        return {NodeId(entry["id"]): entry for entry in self._document["nodes"]}
 
-    def edges(self) -> list[Entry]:
+    def edges(self) -> list[EdgeDefinition]:
         """The edges, in the order of the file."""
         return list(self._document["edges"])
 
-    def checkpoint_nodes(self) -> Entries:
+    def checkpoint_nodes(self) -> dict[NodeId, NodeDefinition]:
         """Only the checkpoint nodes, keyed by node id."""
-        return {key: node for key, node in self.nodes().items() if node.get("kind") == _CHECKPOINT}
+        return {key: node for key, node in self.nodes().items() if node["kind"] == _CHECKPOINT}
 
-    def checkpoint_names(self) -> list[str]:
+    def checkpoint_names(self) -> list[NodeId]:
         """The ids of the checkpoint nodes, in the order of the file; a run pauses at these by
         default."""
         return list(self.checkpoint_nodes())
 
-    def agent_nodes(self) -> Entries:
+    def agent_nodes(self) -> dict[NodeId, NodeDefinition]:
         """Only the agent nodes, keyed by node id."""
-        return {key: node for key, node in self.nodes().items() if node.get("kind") == _AGENT}
+        return {key: node for key, node in self.nodes().items() if node["kind"] == _AGENT}
 
-    def checkpoint_options(self, node_id: str) -> list[Entry]:
+    def checkpoint_options(self, node_id: str) -> list[CheckpointOption]:
         """The options of a checkpoint node (empty for other nodes)."""
-        return list(self.nodes().get(node_id, {}).get("options", []))
+        node = self.nodes().get(NodeId(node_id))
+        return [] if node is None else list(node.get("options", []))
 
-    def question_rules(self) -> dict[str, int]:
+    def question_rules(self) -> QuestionRules:
         """The limits of the questions that an agent puts to the user: `max_questions` at one
         checkpoint, and `min_choices` to `max_choices` choices for a selection."""
-        return {key: int(value) for key, value in self._document["question_rules"].items()}
+        rules: QuestionRules = self._document["question_rules"]
+        return rules
 
     def question_brief_key(self, ask_node: str) -> str:
         """The review brief where the questions of an `ask` checkpoint wait: the brief of the
         review that it comes before (`asks_before`), or its own when no review follows it."""
-        return str(self.nodes()[ask_node].get("asks_before") or ask_node)
+        return self.nodes()[NodeId(ask_node)].get("asks_before") or ask_node
 
-    def state_schema(self) -> Entry:
+    def state_schema(self) -> JsonSchema:
         """The JSON Schema of the state that a run of the graph carries from step to step."""
         return dict(self._document["state_schema"])
 
@@ -117,34 +134,30 @@ class DocumentCatalog:
     def __init__(self, document: Document) -> None:
         self._document = document
 
-    def value_lists(self) -> dict[str, list[Entry]]:
-        """Every named value list: name -> its value entries."""
-        return {
-            str(entry["key"]): list(entry.get("values", []))
-            for entry in self._document["value_lists"]
-        }
+    def value_lists(self) -> dict[str, list[ListedValue]]:
+        """Every named value list: name -> its values."""
+        return {entry["key"]: list(entry["values"]) for entry in self._document["value_lists"]}
 
-    def artifact_kinds(self) -> dict[ArtifactKind, Entry]:
+    def artifact_kinds(self) -> dict[ArtifactKind, ArtifactKindDefinition]:
         """The artifact kinds, keyed by kind, in the order of the file."""
-        return {
-            ArtifactKind(str(entry["kind"])): entry for entry in self._document["artifact_kinds"]
-        }
+        return {ArtifactKind(entry["kind"]): entry for entry in self._document["artifact_kinds"]}
 
-    def item_kinds(self) -> dict[ItemKind, Entry]:
+    def item_kinds(self) -> dict[ItemKind, ItemKindDefinition]:
         """The item kinds, keyed by kind."""
-        return {ItemKind(str(entry["kind"])): entry for entry in self._document["item_kinds"]}
+        return {ItemKind(entry["kind"]): entry for entry in self._document["item_kinds"]}
 
-    def link_types(self) -> dict[LinkType, Entry]:
+    def link_types(self) -> dict[LinkType, LinkTypeDefinition]:
         """The link types, keyed by link type."""
-        return {LinkType(key): entry for key, entry in _keyed(self._document, "link_types").items()}
+        return {LinkType(entry["key"]): entry for entry in self._document.get("link_types", [])}
 
-    def persona_aspects(self) -> list[Entry]:
+    def persona_aspects(self) -> list[PersonaAspectDefinition]:
         """The aspects that every persona is scored on, defined by the system (the first tier)."""
-        return [dict(entry) for entry in self._document.get("persona_aspects", [])]
+        aspects: list[PersonaAspectDefinition] = self._document.get("persona_aspects", [])
+        return [aspect.copy() for aspect in aspects]
 
-    def export_templates(self) -> Entries:
+    def export_templates(self) -> dict[str, ExportTemplateDefinition]:
         """The export templates, keyed by template."""
-        return _keyed(self._document, "export_templates")
+        return {entry["key"]: entry for entry in self._document.get("export_templates", [])}
 
     def shows_traceability_matrix(self, template_key: str) -> bool:  # noqa: PLR6301 - a question of the catalog
         """Whether the file of the export template is the traceability matrix."""
@@ -165,11 +178,11 @@ class AgentRoles:
     def __init__(self, document: Document) -> None:
         self._document = document
 
-    def agent_roles(self) -> Entries:
+    def agent_roles(self) -> dict[AgentRole, AgentRoleDefinition]:
         """The agent roles, keyed by role."""
-        return _keyed(self._document, "agent_roles")
+        return {AgentRole(entry["key"]): entry for entry in self._document.get("agent_roles", [])}
 
-    def role_names(self) -> list[str]:
+    def role_names(self) -> list[AgentRole]:
         """The names of the agent roles, in the order of the file."""
         return list(self.agent_roles())
 
@@ -203,9 +216,9 @@ class AgentTools:
     def __init__(self, document: Document) -> None:
         self._document = document
 
-    def tools(self) -> Entries:
+    def tools(self) -> dict[str, ToolDefinition]:
         """The tools, keyed by tool. A definition may have none."""
-        return {str(entry["key"]): entry for entry in self._document.get("tools", [])}
+        return {entry["key"]: entry for entry in self._document.get("tools", [])}
 
     def acts_by_tool(self) -> dict[str, list[str]]:
         """The keys of the acts that each tool names."""
@@ -219,11 +232,11 @@ class RunDefaultsRules:
         self._document = document
         self._graph = graph
 
-    def run_parameters_schema(self) -> Entry:
+    def run_parameters_schema(self) -> JsonSchema:
         """The JSON Schema of the run config `parameters`."""
         return dict(self._document["run_parameters_schema"])
 
-    def run_parameter_defaults(self) -> Entry:
+    def run_parameter_defaults(self) -> dict[str, object]:
         """The default of each run parameter that has one."""
         properties = self.run_parameters_schema()["properties"]
         return {name: spec["default"] for name, spec in properties.items() if _DEFAULT in spec}

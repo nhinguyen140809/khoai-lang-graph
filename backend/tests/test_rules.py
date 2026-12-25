@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 
@@ -21,6 +21,11 @@ from khoailanggraph.modules.workflow.requirements_engineering import definition 
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
 from support.named_ids import artifact_id_of, item_id_of
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        LinkTypeDefinition,
+    )
 
 VALID_PERSONA: dict[str, Any] = {
     "name": "Minh — 3rd-year CS student",
@@ -115,7 +120,7 @@ def value_lists() -> dict[str, Any]:
 
 
 @pytest.fixture
-def link_types() -> dict[LinkType, dict[str, Any]]:
+def link_types() -> dict[LinkType, LinkTypeDefinition]:
     return wf.latest_definition().documents.link_types()
 
 
@@ -264,7 +269,7 @@ class TestTreeRule:
 
 class TestLinks:
     def test_self_link_and_sections_are_rejected(
-        self, link_types: dict[LinkType, dict[str, Any]]
+        self, link_types: dict[LinkType, LinkTypeDefinition]
     ) -> None:
         violations = check_link(make_link("REQ-001", "REQ-001"), link_types=link_types)
         assert any(violation.rule == "no self link" for violation in violations)

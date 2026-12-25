@@ -19,6 +19,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
+    NodeId,
     checkpoint_purpose,
     latest_definition,
     latest_link_types,
@@ -158,7 +159,7 @@ async def step_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 -
     if key is None or not key.strip():
         return "The steps are: " + ", ".join(sorted(nodes)) + "."
     name = key.strip()
-    node = nodes.get(name)
+    node = nodes.get(NodeId(name))
     if node is None:
         return f"There is no step called {name}. The steps are: " + ", ".join(sorted(nodes)) + "."
     ctx.reads.subject = str(node.get("label") or name)

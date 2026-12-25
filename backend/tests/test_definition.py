@@ -5,19 +5,24 @@ from __future__ import annotations
 
 import json
 from importlib import resources
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import pytest
 from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain import registry
 from khoailanggraph.domain.entry_rules import PerProject
-from khoailanggraph.modules.workflow import CheckpointPurpose, checkpoint_purpose
+from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoint_purpose
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 from support.workflow_document import DOCUMENT
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        NodeDefinition,
+    )
 
 
 @pytest.fixture
@@ -40,10 +45,14 @@ def test_the_schema_and_the_workflow_know_the_same_purposes_of_a_checkpoint(
 
 
 def test_a_checkpoint_that_states_no_purpose_is_a_review() -> None:
-    assert checkpoint_purpose({"id": "checkpoint_spec", "kind": "checkpoint"}) is (
-        CheckpointPurpose.REVIEW
-    )
-    assert checkpoint_purpose({"purpose": "ask"}) is CheckpointPurpose.ASK
+    review: NodeDefinition = {
+        "id": NodeId("checkpoint_spec"),
+        "kind": "checkpoint",
+        "label": "Spec",
+    }
+    ask: NodeDefinition = {**review, "purpose": "ask"}
+    assert checkpoint_purpose(review) is CheckpointPurpose.REVIEW
+    assert checkpoint_purpose(ask) is CheckpointPurpose.ASK
 
 
 def test_definition_validates_against_its_schema(definition_schema: dict[str, Any]) -> None:
@@ -69,7 +78,7 @@ def test_every_named_id_exists() -> None:
         assert str(edge["target"]) in node_ids | {"__end__"}
         if edge.get("option") is not None:
             checkpoint_options = {
-                str(option["key"]) for option in nodes[str(edge["source"])].get("options", [])
+                str(option["key"]) for option in nodes[edge["source"]].get("options", [])
             }
             assert str(edge["option"]) in checkpoint_options
     for node in DOCUMENT["nodes"]:

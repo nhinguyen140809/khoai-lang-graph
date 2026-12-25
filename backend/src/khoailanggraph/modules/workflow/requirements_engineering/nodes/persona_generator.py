@@ -202,7 +202,8 @@ def persona_aspect_list(plan: Mapping[str, Any] | None) -> list[dict[str, str]]:
     """The aspects every persona is scored on: the ones the system defines (the first tier), then
     the ones that the plan proposes for the project (the second tier), without a repeated key."""
     aspects = [
-        {**entry, "tier": "system"} for entry in latest_definition().documents.persona_aspects()
+        {**{name: str(value) for name, value in aspect.items()}, "tier": "system"}
+        for aspect in latest_definition().documents.persona_aspects()
     ]
     taken = {entry["key"] for entry in aspects}
     for entry in [] if plan is None else plan.get("persona_aspects", []):

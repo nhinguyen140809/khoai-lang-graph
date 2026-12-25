@@ -34,6 +34,7 @@ from khoailanggraph.shared.prompt_files import fill, load_text
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.domain.rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import Search
     from khoailanggraph.settings import AgentSettings
     from khoailanggraph.shared.agents.loop import Chat
@@ -55,7 +56,7 @@ LOOP_WORDS = LoopWords(
 )
 
 
-def _source_types() -> list[dict[str, Any]]:
+def _source_types() -> list[ListedValue]:
     return list(
         workflow_definition.latest_definition().documents.value_lists().get("source_type", [])
     )

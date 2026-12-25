@@ -280,8 +280,10 @@ def settle_asked_idea(
     research and the interviews read. Questions asked about a message go back to the router with
     the message, so that it reads the message together with the answers, even when the user left
     them blank."""
-    spec = workflow.latest_definition().graph.nodes().get(node, {})
-    if workflow.checkpoint_purpose(spec) is not CheckpointPurpose.ASK or "asks_before" in spec:  # noqa: PLR2004 - older than the rule
+    spec = workflow.latest_definition().graph.nodes().get(node)
+    if workflow.checkpoint_purpose(spec) is not CheckpointPurpose.ASK or (
+        spec is not None and spec.get("asks_before") is not None
+    ):
         return
     text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
     if target == INTENT_ROUTER:

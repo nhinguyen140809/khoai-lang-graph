@@ -12,7 +12,7 @@ kind itself.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Literal, TypedDict
 
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
@@ -31,23 +31,50 @@ SECTION_KIND = ItemKind("section")
 _ANY_KIND = ItemKind("any")
 _SAME_KIND = ItemKind("same")
 
+# An end of a link: the item it starts from, or the item it points at.
+type QuoteSide = Literal["source", "target"]
 
-def _kinds(value: object) -> list[ItemKind]:
+
+class LinkPair(TypedDict):
+    """Source and target kinds that a link of a type may connect: a list of kinds, or `any`; the
+    target may also be `same`, the kind of the source."""
+
+    source: list[ItemKind] | Literal["any"]
+    target: list[ItemKind] | Literal["any", "same"]
+
+
+class LinkQuotes(TypedDict):
+    """Whether a link of a type may quote the words of its source and of its target."""
+
+    source: bool
+    target: bool
+
+
+class LinkTypeRules(TypedDict):
+    """What the rules read of a link type of the workflow definition."""
+
+    acyclic: bool
+    quotes: LinkQuotes
+    pairs: list[LinkPair]
+
+
+def _kinds(value: list[ItemKind] | str) -> list[ItemKind]:
     """A pair's source or target, always as a list of kind names (`any` and `same` among them)."""
     if isinstance(value, list):
-        return [ItemKind(str(kind)) for kind in value]
-    return [ItemKind(str(value))]
+        return value
+    return [ItemKind(value)]
 
 
-def is_acyclic(link_type: LinkType, link_types: Mapping[LinkType, Mapping[str, object]]) -> bool:
+def is_acyclic(link_type: LinkType, link_types: Mapping[LinkType, LinkTypeRules]) -> bool:
     """Whether the links of a type must never lead back to the item they start from."""
-    return bool(link_types.get(link_type, {}).get("acyclic", False))
+    rules = link_types.get(link_type)
+    return rules is not None and rules["acyclic"]
 
 
 def allowed_target_kinds(
     link_type: LinkType,
     source_kind: ItemKind,
-    link_types: Mapping[LinkType, Mapping[str, Any]],
+    link_types: Mapping[LinkType, LinkTypeRules],
     all_item_kinds: Sequence[ItemKind],
 ) -> set[ItemKind]:
     """The item kinds a `link_type` may point at from a `source_kind`.
@@ -58,13 +85,13 @@ def allowed_target_kinds(
     if definition is None:
         return set()
     allowed: set[ItemKind] = set()
-    for pair in definition.get("pairs", []):
-        sources = _kinds(pair.get("source"))
+    for pair in definition["pairs"]:
+        sources = _kinds(pair["source"])
         source_matches = source_kind in sources or (
             _ANY_KIND in sources and source_kind != SECTION_KIND
         )
         if source_matches:
-            for target in _kinds(pair.get("target")):
+            for target in _kinds(pair["target"]):
                 if target == _SAME_KIND:
                     allowed.add(source_kind)
                 elif target == _ANY_KIND:
@@ -78,7 +105,7 @@ def link_pair_allowed(
     link_type: LinkType,
     source_kind: ItemKind,
     target_kind: ItemKind,
-    link_types: Mapping[LinkType, Mapping[str, Any]],
+    link_types: Mapping[LinkType, LinkTypeRules],
     all_item_kinds: Sequence[ItemKind],
 ) -> bool:
     """Whether one link of `link_type` from source_kind to target_kind follows
