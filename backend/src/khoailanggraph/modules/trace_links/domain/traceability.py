@@ -10,11 +10,15 @@ interview. A definition with other kinds needs no change here.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 DERIVATION = LinkType("derived_from")
 EVIDENCE = LinkType("evidenced_by")
@@ -33,7 +37,7 @@ type TraceabilityView = dict[str, Any]
 class Node:
     """An item as the views read it."""
 
-    id: str
+    id: ItemId
     key: str
     kind: ItemKind
     version: int
@@ -46,8 +50,8 @@ class Edge:
     """A current link between two live items."""
 
     id: str
-    source: str
-    target: str
+    source: ItemId
+    target: ItemId
     link_type: LinkType
     target_version: int
 
@@ -134,7 +138,7 @@ def _column(kinds: list[ItemKind]) -> dict[str, Any]:
 
 
 def summary(node: Node) -> dict[str, str]:  # noqa: D103 - older than the rule
-    return {"item_id": node.id, "key": node.key, "kind": node.kind, "title": node.title}
+    return {"item_id": str(node.id), "key": node.key, "kind": node.kind, "title": node.title}
 
 
 # - the project graph -
@@ -144,10 +148,10 @@ def summary(node: Node) -> dict[str, str]:  # noqa: D103 - older than the rule
 class Graph:
     """The items of a project and the links between them, for the views to walk."""
 
-    nodes: dict[str, Node]
+    nodes: dict[ItemId, Node]
     edges: list[Edge]
-    out: dict[str, list[Edge]] = field(init=False, default_factory=dict)
-    inc: dict[str, list[Edge]] = field(init=False, default_factory=dict)
+    out: dict[ItemId, list[Edge]] = field(init=False, default_factory=dict)
+    inc: dict[ItemId, list[Edge]] = field(init=False, default_factory=dict)
 
     def __post_init__(self) -> None:
         for edge in self.edges:
@@ -215,7 +219,11 @@ def matrix(graph: Graph, chain: Chain) -> TraceabilityView:
 
     rows = [cells for node in graph.of_kinds(chain.levels[0]) for cells in rows_from(node, 0)]
     for level in range(1, last):
-        placed = {cell["item_id"] for row in rows for cell in row.get(columns[level]["key"], [])}
+        placed = {
+            parse_item_id(cell["item_id"])
+            for row in rows
+            for cell in row.get(columns[level]["key"], [])
+        }
         rows += [
             cells
             for node in graph.of_kinds(chain.levels[level])
@@ -246,7 +254,7 @@ def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
         for node in graph.of_kinds(chain.derived_kinds)
         if not graph.targets_of(node, DERIVATION)
     ]
-    stale: dict[str, list[dict[str, Any]]] = {}
+    stale: dict[ItemId, list[dict[str, Any]]] = {}
     for edge in graph.edges:
         target = graph.nodes[edge.target]
         if edge.link_type in CHAIN_LINK_TYPES and _isout_of_date(edge, target):
@@ -295,7 +303,7 @@ def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
 
 
 def trace(
-    graph: Graph, starts: list[str], direction: Direction, depth: int | None
+    graph: Graph, starts: list[ItemId], direction: Direction, depth: int | None
 ) -> tuple[list[Node], list[Edge]]:
     """The items and the links that a walk from `starts` reaches.
 
@@ -305,12 +313,12 @@ def trace(
     items built from the same source. A link whose other end is beyond `depth` is left out;
     without a depth the walk goes to the end.
     """
-    walks: list[dict[str, list[Edge]]] = []
+    walks: list[dict[ItemId, list[Edge]]] = []
     if direction in {"backward", "both"}:
         walks.append(graph.out)
     if direction in {"forward", "both"}:
         walks.append(graph.inc)
-    reached: set[str] = set(starts)
+    reached: set[ItemId] = set(starts)
     found: dict[str, Edge] = {}
     for adjacent in walks:
         distance = dict.fromkeys(starts, 0)

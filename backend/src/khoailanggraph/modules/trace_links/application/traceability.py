@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from khoailanggraph.modules.trace_links.domain import messages, traceability
 from khoailanggraph.modules.trace_links.domain.trace_link import (
@@ -13,7 +12,6 @@ from khoailanggraph.modules.trace_links.domain.trace_link import (
     TraceLink,
     live_links_in_order,
 )
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 from khoailanggraph.shared.types.errors import not_found, validation_failed
 
 if TYPE_CHECKING:
@@ -26,6 +24,7 @@ if TYPE_CHECKING:
         WorkflowLinkTypes,
     )
     from khoailanggraph.modules.trace_links.domain.traceability import TraceabilityView
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +41,7 @@ class _ProjectGraph:
     by their ids."""
 
     graph: traceability.Graph
-    items: dict[str, ItemEntry]
+    items: dict[ItemId, ItemEntry]
     links: dict[str, TraceLink]
 
 
@@ -115,13 +114,13 @@ class Traceability:
 
     async def _trace_of(
         self,
-        project_id: str,
+        project_id: ProjectId,
         is_start: Callable[[ItemEntry], bool],
         direction: traceability.Direction,
         depth: int | None,
     ) -> ChainTrace:
         """The chains from the live items of the project for which `is_start` holds."""
-        project = await self._graph_of(ProjectId(UUID(project_id)))
+        project = await self._graph_of(project_id)
         nodes, edges = traceability.trace(
             project.graph,
             [item.id for item in project.items.values() if is_start(item)],

@@ -19,12 +19,14 @@ from khoailanggraph.shared.types.workflow_kinds import ItemKind
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
 
 @dataclass(frozen=True, slots=True)
 class ItemPlace:
     """Where a new item goes, as far as its key depends on it."""
 
-    project_id: str
+    project_id: ProjectId
     # How many items its artifact ever had.
     items_before: int
     # The key of the item that its artifact is about, if any.
@@ -41,7 +43,7 @@ class ItemKeys(Protocol):
 class KeyNumbers(Protocol):
     """Gives the running numbers of the item keys."""
 
-    def next_number(self, project_id: str, counter: str) -> int:
+    def next_number(self, project_id: ProjectId, counter: str) -> int:
         """The next number of a counter of a project; a number is given once."""
 
 

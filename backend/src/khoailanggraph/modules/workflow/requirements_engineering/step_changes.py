@@ -8,6 +8,11 @@ from typing import TYPE_CHECKING
 from khoailanggraph.domain.entries import LinkEntry
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
 from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, ItemRef
+from khoailanggraph.shared.types.aggregate_ids import (
+    parse_artifact_id,
+    parse_item_id,
+    parse_project_id,
+)
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
@@ -44,29 +49,31 @@ class StepChanges:
         self._access.check_write(kind)
         return _artifact_ref(
             self._changes.create_artifact(
-                project_id,
+                parse_project_id(project_id),
                 kind,
                 title=title,
                 content=content,
                 summary=summary,
-                subject_id=subject_id,
+                subject_id=None if subject_id is None else parse_item_id(subject_id),
             )
         )
 
     def update_artifact_content(self, artifact_id: str, content: dict[str, object]) -> ArtifactRef:
         """Give some content fields of an artifact new values."""
         self._may_write_artifact(artifact_id)
-        return _artifact_ref(self._changes.change_artifact(artifact_id, content))
+        return _artifact_ref(self._changes.change_artifact(parse_artifact_id(artifact_id), content))
 
     def set_artifact_summary(self, artifact_id: str, summary: str) -> ArtifactRef:
         """The short overview shown at the top of an artifact."""
         self._may_write_artifact(artifact_id)
-        return _artifact_ref(self._changes.summarize_artifact(artifact_id, summary))
+        return _artifact_ref(
+            self._changes.summarize_artifact(parse_artifact_id(artifact_id), summary)
+        )
 
     def approve_artifact(self, artifact_id: str) -> ArtifactRef:
         """Approve an artifact and its draft items."""
         self._may_write_artifact(artifact_id)
-        return _artifact_ref(self._changes.approve_artifact(artifact_id))
+        return _artifact_ref(self._changes.approve_artifact(parse_artifact_id(artifact_id)))
 
     # - items -
     def add_item(
@@ -81,11 +88,13 @@ class StepChanges:
         """A new item inside an artifact: last under its parent, or where the item `in_place_of`
         stands, which it is about to take the place of."""
         self._may_write_artifact(artifact_id)
-        position = None
+        parent, position = None if parent_id is None else parse_item_id(parent_id), None
         if in_place_of is not None:
-            replaced = self._changes.entries.item(in_place_of)
-            parent_id, position = replaced.parent_id, replaced.position
-        return _item_ref(self._changes.add_item(artifact_id, kind, content, parent_id, position))
+            replaced = self._changes.entries.item(parse_item_id(in_place_of))
+            parent, position = replaced.parent_id, replaced.position
+        return _item_ref(
+            self._changes.add_item(parse_artifact_id(artifact_id), kind, content, parent, position)
+        )
 
     def update_item_content(
         self,
@@ -103,7 +112,7 @@ class StepChanges:
         self._may_write_item(item_id)
         return _item_ref(
             self._changes.change_item(
-                item_id, content, reason=reason, expected_version=expected_version
+                parse_item_id(item_id), content, reason=reason, expected_version=expected_version
             )
         )
 
@@ -120,14 +129,14 @@ class StepChanges:
         self._may_write_item(item_id)
         return _item_ref(
             self._changes.rewrite_item(
-                item_id, content, reason=reason, expected_version=expected_version
+                parse_item_id(item_id), content, reason=reason, expected_version=expected_version
             )
         )
 
     def mark_item_superseded(self, item_id: str) -> ItemRef:
         """Drop an item that nothing takes the place of. A `supersedes` link does it by itself."""
         self._may_write_item(item_id)
-        return _item_ref(self._changes.supersede_item(item_id))
+        return _item_ref(self._changes.supersede_item(parse_item_id(item_id)))
 
     def add_link(  # noqa: PLR0913 - the fields of a link
         self,
@@ -142,24 +151,37 @@ class StepChanges:
         """One trace link from an item of the step, in place of the one that it repeats, if any."""
         self._may_write_item(source_id)
         self._changes.add_link(
-            LinkEntry(link_type, source_id, target_id, source_quote, target_quote, note)
+            LinkEntry(
+                link_type,
+                parse_item_id(source_id),
+                parse_item_id(target_id),
+                source_quote,
+                target_quote,
+                note,
+            )
         )
 
     def _may_write_artifact(self, artifact_id: str) -> None:
-        self._access.check_write(self._changes.entries.artifact(artifact_id).kind)
+        self._access.check_write(
+            self._changes.entries.artifact(parse_artifact_id(artifact_id)).kind
+        )
 
     def _may_write_item(self, item_id: str) -> None:
-        self._may_write_artifact(self._changes.entries.item(item_id).artifact_id)
+        item = self._changes.entries.item(parse_item_id(item_id))
+        self._access.check_write(self._changes.entries.artifact(item.artifact_id).kind)
 
 
 def _artifact_ref(artifact: ArtifactEntry) -> ArtifactRef:
     return ArtifactRef(
-        artifact_id=artifact.id, kind=artifact.kind, title=artifact.title, version=artifact.version
+        artifact_id=str(artifact.id),
+        kind=artifact.kind,
+        title=artifact.title,
+        version=artifact.version,
     )
 
 
 def _item_ref(item: ItemEntry) -> ItemRef:
-    return ItemRef(item_id=item.id, kind=item.kind, key=item.key, version=item.version)
+    return ItemRef(item_id=str(item.id), kind=item.kind, key=item.key, version=item.version)
 
 
 __all__ = ["StepChanges"]

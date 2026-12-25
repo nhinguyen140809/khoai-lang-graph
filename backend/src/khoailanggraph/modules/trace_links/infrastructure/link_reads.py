@@ -41,8 +41,8 @@ class SqlTraceLinkReadRepository(TraceLinkReadRepository):
 def _trace_link(row: TraceLinkRow) -> TraceLink:
     return TraceLink(
         id=str(row.id),
-        source_item_id=str(row.source_item_id),
-        target_item_id=str(row.target_item_id),
+        source_item_id=row.source_item_id,
+        target_item_id=row.target_item_id,
         link_type=LinkType(row.link_type),
         target_version=row.target_version,
         source_quote=row.source_quote,

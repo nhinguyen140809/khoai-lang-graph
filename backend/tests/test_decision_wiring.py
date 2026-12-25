@@ -26,6 +26,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryStepResults
+from support.named_ids import RUN_PROJECT_ID
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
@@ -38,7 +39,7 @@ ROLES = sorted(latest_definition().roles.agent_roles())
 
 def _state() -> REState:
     return make_initial_state(
-        "project-1",
+        RUN_PROJECT_ID,
         DEMO_INTENT,
         {
             "models": dict.fromkeys(ROLES, "fake:demo"),

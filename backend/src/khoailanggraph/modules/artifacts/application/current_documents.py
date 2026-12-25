@@ -24,7 +24,7 @@ class CurrentDocuments(Protocol):
 
     async def live_items_in_outline_order(
         self, artifact_ids: Collection[ArtifactId]
-    ) -> dict[str, list[ItemEntry]]:
+    ) -> dict[ArtifactId, list[ItemEntry]]:
         """The live items of each artifact, by the id of the artifact, in outline order: a
         section, then what it contains. An artifact without items has an empty list."""
         ...

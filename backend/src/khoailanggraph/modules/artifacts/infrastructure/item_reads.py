@@ -50,14 +50,14 @@ class SqlItemDirectory(ItemDirectory, ItemAccess):
         )
         return [item_entry(row) for row in rows]
 
-    async def live_item_keys(self, project_id: ProjectId) -> dict[str, str]:
+    async def live_item_keys(self, project_id: ProjectId) -> dict[ItemId, str]:
         """The key of each live item of a project, by the id of the item."""
         rows = await self._session.execute(
             select(ArtifactItemRow.id, ArtifactItemRow.key).where(
                 ArtifactItemRow.project_id == project_id, ArtifactItemRow.deleted_at.is_(None)
             )
         )
-        return {str(item_id): str(key) for item_id, key in rows}
+        return {item_id: str(key) for item_id, key in rows}
 
     def title_of(self, item: ItemEntry) -> str:  # noqa: PLR6301 - the method of a port
         """What the item is called: its title field, else its key."""

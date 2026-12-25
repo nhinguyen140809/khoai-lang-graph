@@ -12,6 +12,12 @@ from khoailanggraph.modules.workflow.application.ports import (
     LinkRecord,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import ANY_KIND
+from khoailanggraph.shared.types.aggregate_ids import (
+    ArtifactId,
+    parse_artifact_id,
+    parse_item_id,
+    parse_project_id,
+)
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.entries import ItemEntry
@@ -32,27 +38,34 @@ class StagedEntryReader(EntryReader):
     ) -> ArtifactRecord | None:
         """The newest artifact of `kind`, about the given subject if any."""
         self._access.check_read(kind)
-        artifact = self._entries.newest_artifact(project_id, kind, subject_id)
+        artifact = self._entries.newest_artifact(
+            parse_project_id(project_id),
+            kind,
+            None if subject_id is None else parse_item_id(subject_id),
+        )
         if artifact is None:
             return None
         return ArtifactRecord(
-            artifact_id=artifact.id,
+            artifact_id=str(artifact.id),
             kind=artifact.kind,
             title=artifact.title,
             version=artifact.version,
             review_status=artifact.review_status,
             content=dict(artifact.content),
-            items=self.read_items(artifact.id),
+            items=self._items_of(artifact.id),
         )
 
     def read_item(self, item_id: str) -> ItemRecord:
         """One item at its current version."""
-        item = self._entries.item(item_id)
+        item = self._entries.item(parse_item_id(item_id))
         self._access.check_read(self._entries.artifact(item.artifact_id).kind)
         return self._record_of(item)
 
     def read_items(self, artifact_id: str) -> list[ItemRecord]:
         """The items of one artifact."""
+        return self._items_of(parse_artifact_id(artifact_id))
+
+    def _items_of(self, artifact_id: ArtifactId) -> list[ItemRecord]:
         self._access.check_read(self._entries.artifact(artifact_id).kind)
         return [self._record_of(item) for item in self._entries.items_of(artifact_id)]
 
@@ -70,7 +83,7 @@ class StagedEntryReader(EntryReader):
             if link.target_quote:
                 record["quotes"][target.key] = link.target_quote
         return ItemRecord(
-            item_id=item.id,
+            item_id=str(item.id),
             kind=item.kind,
             key=item.key,
             version=item.version,

@@ -7,6 +7,7 @@ from typing import Any, cast
 from khoailanggraph.modules.workflow.requirements_engineering.persona_knowledge import (
     persona_knowledge,
 )
+from support.named_ids import RUN_PROJECT_ID
 from support.run_context import AGENT_LIMITS
 
 
@@ -52,7 +53,7 @@ PERSONA: Any = {"key": "PER-001", "content": {"grounded_in": ["OBS-001"]}}
 
 def _knowledge(observations: list[str], persona: Any = PERSONA) -> str:
     corpus = _Corpus([RECORDS[item] for item in observations])
-    return persona_knowledge(cast("Any", corpus), "project-1", persona, AGENT_LIMITS)
+    return persona_knowledge(cast("Any", corpus), RUN_PROJECT_ID, persona, AGENT_LIMITS)
 
 
 def test_a_persona_knows_what_its_group_said_and_nothing_of_the_other_groups() -> None:

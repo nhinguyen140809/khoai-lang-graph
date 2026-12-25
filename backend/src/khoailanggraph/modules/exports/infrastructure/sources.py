@@ -4,7 +4,6 @@ traceability matrix of the trace links, in the values of the exports."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.modules.exports.application.ports import (
@@ -21,7 +20,6 @@ from khoailanggraph.modules.exports.domain.export_content import (
     TraceabilityMatrix,
 )
 from khoailanggraph.modules.trace_links import matrix_view
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -68,7 +66,7 @@ class ArtifactProjectDocuments(ProjectDocuments):
         outline order."""
         artifacts = await self._current_documents.live_artifacts_of_kinds(project_id, kinds)
         items = await self._current_documents.live_items_in_outline_order(
-            [ArtifactId(UUID(artifact.id)) for artifact in artifacts]
+            [artifact.id for artifact in artifacts]
         )
         return [
             SourceDocument(

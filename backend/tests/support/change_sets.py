@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from itertools import count
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
@@ -12,12 +13,15 @@ from khoailanggraph.domain.links import SECTION_KIND
 from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
+from support.named_ids import artifact_id_of, item_id_of, project_id_of
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-PROJECT = "project-1"
-OTHER_PROJECT = "project-2"
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+
+PROJECT = project_id_of("project-1")
+OTHER_PROJECT = project_id_of("project-2")
 
 PLAN = ArtifactKind("elicitation_plan")
 ANALYSIS = ArtifactKind("requirements_analysis")
@@ -113,12 +117,12 @@ class SavedProject(InMemoryEntryLookup):
         kind: ArtifactKind,
         content: Mapping[str, object] | None = None,
         *,
-        artifact_id: str | None = None,
-        project_id: str = PROJECT,
-        subject_id: str | None = None,
+        artifact_id: ArtifactId | None = None,
+        project_id: ProjectId = PROJECT,
+        subject_id: ItemId | None = None,
     ) -> ArtifactEntry:
         artifact = ArtifactEntry(
-            artifact_id or kind,
+            artifact_id or artifact_id_of(kind),
             project_id,
             kind,
             kind.title(),
@@ -134,14 +138,24 @@ class SavedProject(InMemoryEntryLookup):
         kind: ItemKind,
         content: Mapping[str, object],
         *,
-        artifact_id: str = ANALYSIS,
+        artifact_id: ArtifactId | None = None,
         parent: str | None = None,
-        project_id: str = PROJECT,
+        project_id: ProjectId = PROJECT,
     ) -> ItemEntry:
-        """An item whose id is its key, last under its parent."""
-        siblings = [item for item in self.items_of(artifact_id) if item.parent_id == parent]
+        """An item whose id is named by its key, last under the item with the key `parent`, in
+        the artifact of the analysis unless `artifact_id` is given."""
+        in_artifact = artifact_id or artifact_id_of(ANALYSIS)
+        parent_id = None if parent is None else item_id_of(parent)
+        siblings = [item for item in self.items_of(in_artifact) if item.parent_id == parent_id]
         item = ItemEntry(
-            key, project_id, artifact_id, kind, key, content, parent, position=len(siblings) + 1
+            item_id_of(key),
+            project_id,
+            in_artifact,
+            kind,
+            key,
+            content,
+            parent_id,
+            position=len(siblings) + 1,
         )
         self.items[item.id] = item
         return item
@@ -156,7 +170,9 @@ class SavedProject(InMemoryEntryLookup):
         self, key: str, item_type: str = "user_story", parent: str | None = None
     ) -> ItemEntry:
         content = backlog_content(key, item_type)
-        return self.add_item(key, STORY, content, artifact_id=BACKLOG, parent=parent)
+        return self.add_item(
+            key, STORY, content, artifact_id=artifact_id_of(BACKLOG), parent=parent
+        )
 
 
 # The last number of each counter in a project that a test filled: far above its own keys.
@@ -171,10 +187,10 @@ def change_set_over(saved: SavedProject) -> ChangeSet:
         saved,
         latest_definition().documents.rules(),
         SchemaItemKeys(numbers),
-        lambda: f"new-{next(ids)}",
+        lambda: UUID(int=next(ids)),
     )
 
 
-def places(changes: ChangeSet, artifact_id: str, parent: str | None = None) -> list[str]:
-    """The keys of the items under a parent, in their order."""
-    return [item.key for item in changes.entries.items_under(artifact_id, parent)]
+def places(changes: ChangeSet, artifact: ArtifactKind, parent: ItemId | None = None) -> list[str]:
+    """The keys of the items under a parent in the artifact of a kind, in their order."""
+    return [item.key for item in changes.entries.items_under(artifact_id_of(artifact), parent)]

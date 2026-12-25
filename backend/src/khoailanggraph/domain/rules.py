@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.domain.entries import ItemEntry
+    from khoailanggraph.shared.types.aggregate_ids import ItemId
     from khoailanggraph.shared.types.workflow_kinds import (
         ArtifactKind,
         EntryKind,
@@ -212,10 +213,14 @@ def check_item_tree(items: Sequence[ItemEntry]) -> list[Violation]:
     """Whether no item is inside itself, and no item has more than `MAX_SECTION_DEPTH` sections on
     its path from the top, itself included."""
     by_id = {item.id: item for item in items}
+
+    def parent_of(child: ItemEntry) -> ItemEntry | None:
+        return None if child.parent_id is None else by_id.get(child.parent_id)
+
     violations: list[Violation] = []
     for item in items:
         path = [item]
-        while (parent := by_id.get(path[-1].parent_id or "")) is not None and parent not in path:
+        while (parent := parent_of(path[-1])) is not None and parent not in path:
             path.append(parent)
         if parent is item:
             problem = f"{item.key} would be inside itself"
@@ -232,9 +237,9 @@ class LinkCandidate:
     """One link a save path wants to write, before the rules accept it."""
 
     link_type: LinkType
-    source_id: str
+    source_id: ItemId
     source_kind: ItemKind
-    target_id: str
+    target_id: ItemId
     target_kind: ItemKind
 
 
@@ -256,7 +261,7 @@ def check_link(
     if SECTION_KIND in {link.source_kind, link.target_kind}:
         violations.append(Violation(RuleName.LINK_ENDPOINTS, _section_link_problem(link)))
     if link.source_id == link.target_id:
-        violations.append(Violation(RuleName.NO_SELF_LINK, link.source_id))
+        violations.append(Violation(RuleName.NO_SELF_LINK, str(link.source_id)))
     if link.target_kind not in allowed_target_kinds(
         link.link_type, link.source_kind, link_types, all_item_kinds()
     ):

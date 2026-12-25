@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, LinkType
 
 
@@ -19,15 +20,15 @@ class InMemoryEntryLookup(EntryLookup):
     """An `EntryLookup` over dicts, which a test fills."""
 
     def __init__(self) -> None:
-        self.artifacts: dict[str, ArtifactEntry] = {}
-        self.items: dict[str, ItemEntry] = {}
+        self.artifacts: dict[ArtifactId, ArtifactEntry] = {}
+        self.items: dict[ItemId, ItemEntry] = {}
         self.links: list[LinkEntry] = []
 
-    def artifact(self, artifact_id: str) -> ArtifactEntry | None:
+    def artifact(self, artifact_id: ArtifactId) -> ArtifactEntry | None:
         return self.artifacts.get(artifact_id)
 
     def newest_artifact(
-        self, project_id: str, kind: ArtifactKind, subject_id: str | None = None
+        self, project_id: ProjectId, kind: ArtifactKind, subject_id: ItemId | None = None
     ) -> ArtifactEntry | None:
         found = [
             entry
@@ -37,20 +38,20 @@ class InMemoryEntryLookup(EntryLookup):
         ]
         return found[-1] if found else None
 
-    def item(self, item_id: str) -> ItemEntry | None:
+    def item(self, item_id: ItemId) -> ItemEntry | None:
         return self.items.get(item_id)
 
-    def items_of(self, artifact_id: str) -> list[ItemEntry]:
+    def items_of(self, artifact_id: ArtifactId) -> list[ItemEntry]:
         items = [item for item in self.items.values() if item.artifact_id == artifact_id]
         return sorted(items, key=lambda item: (item.position, item.key))
 
-    def item_count(self, artifact_id: str) -> int:
+    def item_count(self, artifact_id: ArtifactId) -> int:
         return len(self.items_of(artifact_id))
 
-    def links_from(self, item_id: str) -> list[LinkEntry]:
+    def links_from(self, item_id: ItemId) -> list[LinkEntry]:
         return [link for link in self.links if link.source_id == item_id]
 
-    def links_of_type(self, project_id: str, link_type: LinkType) -> list[LinkEntry]:
+    def links_of_type(self, project_id: ProjectId, link_type: LinkType) -> list[LinkEntry]:
         return [
             link
             for link in self.links
@@ -61,9 +62,9 @@ class InMemoryEntryLookup(EntryLookup):
 class InMemoryKeyNumbers(KeyNumbers):
     """The counters of the item keys, by project and counter, from the last numbers given."""
 
-    def __init__(self, last: Mapping[tuple[str, str], int] | None = None) -> None:
+    def __init__(self, last: Mapping[tuple[ProjectId, str], int] | None = None) -> None:
         self._last = Counter(last or {})
 
-    def next_number(self, project_id: str, counter: str) -> int:
+    def next_number(self, project_id: ProjectId, counter: str) -> int:
         self._last[project_id, counter] += 1
         return self._last[project_id, counter]

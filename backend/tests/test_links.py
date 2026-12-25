@@ -9,6 +9,7 @@ from khoailanggraph.domain.links import has_cycle, link_pair_allowed
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from links_cases import CYCLE_CASES, PAIR_CASES, CycleCase, PairCase
+from support.named_ids import item_id_of
 from support.params import as_params
 
 
@@ -36,6 +37,9 @@ def test_a_link_type_joins_only_the_pairs_of_the_definition(
 
 @pytest.mark.parametrize("case", as_params(CYCLE_CASES))
 def test_links_of_one_type_that_come_back_to_an_item_close_a_loop(case: CycleCase) -> None:
-    links = [(source, target, LinkType(link_type)) for source, target, link_type in case.links]
+    links = [
+        (item_id_of(source), item_id_of(target), LinkType(link_type))
+        for source, target, link_type in case.links
+    ]
 
     assert has_cycle(links, LinkType(case.link_type)) is case.loops

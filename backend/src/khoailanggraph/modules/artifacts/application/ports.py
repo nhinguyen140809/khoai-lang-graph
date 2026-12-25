@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.entries import LinkEntry
     from khoailanggraph.domain.entry_rules import DefinitionRules
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
     from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
@@ -45,11 +45,11 @@ class TraceLinkStore(Protocol):
     """The trace links between the items of a project, read and written in the transaction of the
     change that the artifacts save."""
 
-    def links_from(self, item_id: str) -> list[LinkEntry]:
+    def links_from(self, item_id: ItemId) -> list[LinkEntry]:
         """The current links whose source is the item."""
         ...
 
-    def links_of_type(self, project_id: str, link_type: LinkType) -> list[LinkEntry]:
+    def links_of_type(self, project_id: ProjectId, link_type: LinkType) -> list[LinkEntry]:
         """The current links of one type in a project."""
         ...
 
@@ -57,7 +57,7 @@ class TraceLinkStore(Protocol):
         self,
         link: LinkEntry,
         *,
-        project_id: str,
+        project_id: ProjectId,
         target_version: int,
         run_id: RunId | None,
         step_id: UUID | None,
@@ -66,7 +66,7 @@ class TraceLinkStore(Protocol):
         `target_version`; a current link of the same type between them is removed."""
         ...
 
-    def follow_version(self, item_id: str, version: int) -> None:
+    def follow_version(self, item_id: ItemId, version: int) -> None:
         """The item got `version` without a change of its words: a link that was up to date with
         the version before is up to date with this one."""
         ...

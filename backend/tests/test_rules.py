@@ -20,6 +20,7 @@ from khoailanggraph.domain.rules import (
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
+from support.named_ids import artifact_id_of, item_id_of
 
 VALID_PERSONA: dict[str, Any] = {
     "name": "Minh — 3rd-year CS student",
@@ -66,7 +67,15 @@ VALID_PERSONA: dict[str, Any] = {
 def placed(
     key: str, kind: ItemKind, parent: str | None = None, content: dict[str, object] | None = None
 ) -> ItemEntry:
-    return ItemEntry(key, PROJECT, ANALYSIS, kind, key, content or {}, parent)
+    return ItemEntry(
+        item_id_of(key),
+        PROJECT,
+        artifact_id_of(ANALYSIS),
+        kind,
+        key,
+        content or {},
+        None if parent is None else item_id_of(parent),
+    )
 
 
 ANALYSIS_KIND = ArtifactKind("requirements_analysis")
@@ -82,9 +91,9 @@ def make_link(
 ) -> LinkCandidate:
     return LinkCandidate(
         link_type=LinkType(link_type),
-        source_id=source_id,
+        source_id=item_id_of(source_id),
         source_kind=ItemKind(source_kind),
-        target_id=target_id,
+        target_id=item_id_of(target_id),
         target_kind=ItemKind(target_kind),
     )
 

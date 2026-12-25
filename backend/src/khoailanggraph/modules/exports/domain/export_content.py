@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
 
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 # What joins the number of an item to the numbers of the items that contain it, as in `1.2`.
@@ -20,7 +21,7 @@ OUTLINE_SEPARATOR = "."
 class SourceArtifact:
     """An artifact at its current version. `content` holds the fields of its kind."""
 
-    id: str
+    id: ArtifactId
     kind: ArtifactKind
     title: str
     summary: str | None
@@ -33,8 +34,8 @@ class SourceItem:
     """An item at its current version. A superseded item was replaced by a newer one and is kept
     only as history."""
 
-    id: str
-    parent_id: str | None
+    id: ItemId
+    parent_id: ItemId | None
     key: str
     kind: ItemKind
     content: Mapping[str, object]
@@ -86,13 +87,13 @@ def numbered_in_outline(items: Iterable[SourceItem]) -> tuple[NumberedItem, ...]
     """
     ordered = list(items)
     present = {item.id for item in ordered}
-    children: dict[str | None, list[SourceItem]] = {}
+    children: dict[ItemId | None, list[SourceItem]] = {}
     for item in ordered:
         parent = item.parent_id if item.parent_id in present else None
         children.setdefault(parent, []).append(item)
-    numbering: dict[str, tuple[str, int]] = {}
+    numbering: dict[ItemId, tuple[str, int]] = {}
 
-    def walk(parent: str | None, prefix: str, depth: int) -> None:
+    def walk(parent: ItemId | None, prefix: str, depth: int) -> None:
         for index, item in enumerate(children.get(parent, []), start=1):
             number = f"{prefix}{index}"
             numbering[item.id] = (number, depth)

@@ -91,6 +91,7 @@ from support.fake_data import (
 )
 from support.fake_llm import FakeChatModel
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
+from support.named_ids import RUN_PROJECT_ID, project_id_of
 from support.run_context import fake_run_context
 from support.scripted_run import finished_run, run_state
 
@@ -108,11 +109,11 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert final["iteration_count"] == 2
 
     # Every stage wrote its artifact exactly as v1 defines the kinds.
-    plan = sink.entries.read_artifact("project-1", ELICITATION_PLAN)
-    catalog = sink.entries.read_artifact("project-1", PERSONA_CATALOG)
-    analysis = sink.entries.read_artifact("project-1", REQUIREMENTS_ANALYSIS)
-    spec = sink.entries.read_artifact("project-1", REQUIREMENT_SPECIFICATION)
-    backlog = sink.entries.read_artifact("project-1", PRODUCT_BACKLOG)
+    plan = sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN)
+    catalog = sink.entries.read_artifact(RUN_PROJECT_ID, PERSONA_CATALOG)
+    analysis = sink.entries.read_artifact(RUN_PROJECT_ID, REQUIREMENTS_ANALYSIS)
+    spec = sink.entries.read_artifact(RUN_PROJECT_ID, REQUIREMENT_SPECIFICATION)
+    backlog = sink.entries.read_artifact(RUN_PROJECT_ID, PRODUCT_BACKLOG)
     assert plan
     assert catalog
     assert analysis
@@ -120,7 +121,7 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     assert backlog
 
     # — the research stage: corpus, observations, evidence chains —
-    corpus = sink.entries.read_artifact("project-1", RESEARCH_CORPUS)
+    corpus = sink.entries.read_artifact(RUN_PROJECT_ID, RESEARCH_CORPUS)
     assert corpus
     sources = [entry for entry in sink.items if entry["kind"] == "source_document"]
     assert len(sources) == 3
@@ -209,7 +210,8 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
     # Every stored content is valid against its canonical schema + rules.
     value_lists = wf.latest_definition().documents.value_lists()
     plan_values = sink.changes.entries.offered_values(
-        "project-1", ["elicitation_plan.topics", "elicitation_plan.stakeholder_types"]
+        project_id_of("project-1"),
+        ["elicitation_plan.topics", "elicitation_plan.stakeholder_types"],
     )
     for artifact in sink.artifacts:
         violations = domain_rules.validate_content(
@@ -452,9 +454,9 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
     # specification, backlog and a passing validation all in the store.
     assert final["status"] == "succeeded", (final.get("error"), final.get("current_stage"))
     for kind in (REQUIREMENTS_ANALYSIS, REQUIREMENT_SPECIFICATION, PRODUCT_BACKLOG):
-        assert sink.entries.read_artifact("project-1", kind) is not None, kind
+        assert sink.entries.read_artifact(RUN_PROJECT_ID, kind) is not None, kind
     assert [entry for entry in sink.items if entry["kind"] == "spec_requirement"]
-    assert sink.entries.read_artifact("project-1", RESEARCH_CORPUS) is not None
+    assert sink.entries.read_artifact(RUN_PROJECT_ID, RESEARCH_CORPUS) is not None
     reports = [a for a in sink.artifacts if a["kind"] == "validation_report"]
     assert len(reports) == 1
     assert reports[0]["content"]["status"] == "pass"
@@ -700,7 +702,7 @@ def test_the_planner_asks_first_and_the_questions_never_become_a_part_of_the_pla
     (question,) = update["review_briefs"]["checkpoint_plan"]["questions"]
     assert question["key"] == "login"
     assert "elicitation_plan" not in update, "no plan before the answers"
-    assert sink.entries.read_artifact("project-1", ELICITATION_PLAN) is None
+    assert sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN) is None
     assert routing.route_after_planner({**run_state(), **update}) == "checkpoint_plan"  # type: ignore[typeddict-item]
 
 
@@ -724,7 +726,7 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
     assert "elicitation_plan" in update
     assert update["review_briefs"]["checkpoint_plan"] == {"questions": []}
     assert "How do students sign in?: own" in _AskingPlannerData.seen_by_the_plan[0]
-    plan = sink.entries.read_artifact("project-1", ELICITATION_PLAN)
+    plan = sink.entries.read_artifact(RUN_PROJECT_ID, ELICITATION_PLAN)
     assert plan is not None
     assert "questions" not in plan["content"], "the questions are asked, not documented"
     assert routing.route_after_planner({**state, **update}) == "corpus_builder"  # type: ignore[typeddict-item]
@@ -780,7 +782,7 @@ def test_an_interview_that_reaches_the_turn_limit_is_closed_and_summed_up_too() 
 
 def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_again() -> None:
     sink = finished_run()
-    analysis = sink.entries.read_artifact("project-1", REQUIREMENTS_ANALYSIS)
+    analysis = sink.entries.read_artifact(RUN_PROJECT_ID, REQUIREMENTS_ANALYSIS)
     assert analysis is not None
     conflicts = [
         dict(entry)
@@ -1055,7 +1057,7 @@ def _step_over(fake: object) -> StepContext:
         _reader_of(fake),
         None,
         cast("StepChanges", fake),
-        project_id="project-1",
+        project_id=RUN_PROJECT_ID,
         run_config=RunConfig(models={}, review_checkpoints=[]),
     )
 

@@ -168,7 +168,7 @@ def _matrix_markdown(matrix: TraceabilityMatrix) -> list[str]:
 def _json_artifact(document: ExportDocument) -> dict[str, object]:
     artifact = document.artifact
     return {
-        "id": artifact.id,
+        "id": str(artifact.id),
         "kind": artifact.kind,
         "title": artifact.title,
         "summary": artifact.summary,
@@ -181,7 +181,7 @@ def _json_artifact(document: ExportDocument) -> dict[str, object]:
 def _json_item(numbered: NumberedItem) -> dict[str, object]:
     item = numbered.item
     return {
-        "id": item.id,
+        "id": str(item.id),
         "key": item.key,
         "kind": item.kind,
         "outline_number": numbered.outline_number,

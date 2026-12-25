@@ -43,6 +43,7 @@ from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -68,8 +69,8 @@ RENDERABLE = frozenset({ExportFormat.MARKDOWN, ExportFormat.CSV})
 
 def _item(item_id: str, parent_id: str | None = None, *, superseded: bool = False) -> SourceItem:
     return SourceItem(
-        id=item_id,
-        parent_id=parent_id,
+        id=item_id_of(item_id),
+        parent_id=None if parent_id is None else item_id_of(parent_id),
         key=item_id.upper(),
         kind=REQUIREMENT,
         content={},
@@ -78,7 +79,12 @@ def _item(item_id: str, parent_id: str | None = None, *, superseded: bool = Fals
 
 
 ARTIFACT = SourceArtifact(
-    id="a1", kind=SPECIFICATION, title="Specification", summary=None, version=3, content={}
+    id=artifact_id_of("a1"),
+    kind=SPECIFICATION,
+    title="Specification",
+    summary=None,
+    version=3,
+    content={},
 )
 
 
@@ -244,9 +250,9 @@ def test_a_superseded_item_leaves_no_gap_in_the_numbers() -> None:
 
     document = ExportDocument.of(source)
 
-    assert [(entry.item.id, entry.outline_number) for entry in document.items] == [
-        ("r1", "1"),
-        ("r2", "2"),
+    assert [(entry.item.key, entry.outline_number) for entry in document.items] == [
+        ("R1", "1"),
+        ("R2", "2"),
     ]
 
 
@@ -262,7 +268,7 @@ async def test_an_export_is_ready_with_its_file_and_the_versions_it_holds() -> N
     assert export.size_bytes == len(TEMPLATE.title.encode())
     assert export.storage_key in files.files
     assert [(entry.artifact_id, entry.version) for entry in export.included_artifacts] == [
-        ("a1", 3)
+        (artifact_id_of("a1"), 3)
     ]
     assert export.created_at == NOW
     assert exports.exports == {export.id: export}

@@ -29,6 +29,7 @@ from support.change_sets import (
     places,
     raw_content,
 )
+from support.named_ids import artifact_id_of, item_id_of
 from support.quote_cases import CASES
 
 if TYPE_CHECKING:
@@ -67,18 +68,18 @@ def _refused_rules(changes: ChangeSet, link: LinkEntry) -> set[RuleName]:
 
 
 def _status(changes: ChangeSet, item_id: str) -> ReviewStatus:
-    return changes.entries.item(item_id).review_status
+    return changes.entries.item(item_id_of(item_id)).review_status
 
 
 # - links -
 
 
 def test_a_link_is_read_before_it_is_saved(changes: ChangeSet) -> None:
-    link = LinkEntry(CONCERNS, "ASM-001", "RAW-001")
+    link = LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-001"))
 
     changes.add_link(link)
 
-    assert changes.entries.links_from("ASM-001") == [link]
+    assert changes.entries.links_from(item_id_of("ASM-001")) == [link]
     assert changes.changes == (LinkAdded(link),)
 
 
@@ -106,7 +107,9 @@ def test_a_link_that_breaks_a_rule_is_refused(  # noqa: PLR0913, PLR0917 - one c
     saved.add_section("SEC-001")
     saved.add_item("of-another-project", RAW, raw_content("x"), project_id=OTHER_PROJECT)
 
-    assert rule in _refused_rules(changes, LinkEntry(link_type, source, target))
+    assert rule in _refused_rules(
+        changes, LinkEntry(link_type, item_id_of(source), item_id_of(target))
+    )
 
 
 # The kind at the other end of the link of a quote case.
@@ -125,9 +128,16 @@ def test_a_link_quotes_only_words_that_are_there(
 ) -> None:
     saved.add_item("quoted", ItemKind(case.kind), case.content)
     saved.add_item("other", OTHER_END[case.link_type, case.side], {})
-    ends = ("quoted", "other") if case.side == "source" else ("other", "quoted")
-    quotes = {f"{case.side}_quote": case.quote}
-    link = LinkEntry(LinkType(case.link_type), *ends, **quotes)
+    quoted, other = item_id_of("quoted"), item_id_of("other")
+    source, target = (quoted, other) if case.side == "source" else (other, quoted)
+    quote = {"source_quote": None, "target_quote": None} | {f"{case.side}_quote": case.quote}
+    link = LinkEntry(
+        LinkType(case.link_type),
+        source,
+        target,
+        source_quote=quote["source_quote"],
+        target_quote=quote["target_quote"],
+    )
 
     if case.problem is None:
         changes.add_link(link)
@@ -140,92 +150,99 @@ def test_a_link_quotes_only_words_that_are_there(
 def test_links_that_close_a_loop_are_refused(
     saved: SavedProject, changes: ChangeSet, *, is_first_saved: bool
 ) -> None:
-    first = LinkEntry(DEPENDS_ON, "US-003", "US-004")
-    changes.add_link(LinkEntry(DEPENDS_ON, "US-004", "US-005"))
+    first = LinkEntry(DEPENDS_ON, item_id_of("US-003"), item_id_of("US-004"))
+    changes.add_link(LinkEntry(DEPENDS_ON, item_id_of("US-004"), item_id_of("US-005")))
     if is_first_saved:
         saved.links.append(first)
     else:
         changes.add_link(first)
 
-    assert _refused_rules(changes, LinkEntry(DEPENDS_ON, "US-005", "US-003")) == {RuleName.NO_CYCLE}
+    assert _refused_rules(
+        changes, LinkEntry(DEPENDS_ON, item_id_of("US-005"), item_id_of("US-003"))
+    ) == {RuleName.NO_CYCLE}
 
 
 def test_a_repeated_link_takes_the_place_of_the_saved_one(
     saved: SavedProject, changes: ChangeSet
 ) -> None:
-    saved.links.append(LinkEntry(CONCERNS, "ASM-001", "RAW-001", note="old"))
-    again = LinkEntry(CONCERNS, "ASM-001", "RAW-001", note="new")
+    saved.links.append(
+        LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-001"), note="old")
+    )
+    again = LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-001"), note="new")
 
     changes.add_link(again)
 
-    assert changes.entries.links_from("ASM-001") == [again]
+    assert changes.entries.links_from(item_id_of("ASM-001")) == [again]
 
 
 def test_a_superseded_item_takes_no_new_link(changes: ChangeSet) -> None:
-    changes.supersede_item("RAW-001")
-    changes.supersede_item("US-003")
+    changes.supersede_item(item_id_of("RAW-001"))
+    changes.supersede_item(item_id_of("US-003"))
 
-    assert _refused_rules(changes, LinkEntry(CONCERNS, "ASM-001", "RAW-001")) == {
-        RuleName.CURRENT_ITEM
-    }
-    assert _refused_rules(changes, LinkEntry(DEPENDS_ON, "US-003", "US-004")) == {
-        RuleName.CURRENT_ITEM
-    }
+    assert _refused_rules(
+        changes, LinkEntry(CONCERNS, item_id_of("ASM-001"), item_id_of("RAW-001"))
+    ) == {RuleName.CURRENT_ITEM}
+    assert _refused_rules(
+        changes, LinkEntry(DEPENDS_ON, item_id_of("US-003"), item_id_of("US-004"))
+    ) == {RuleName.CURRENT_ITEM}
 
 
 # - superseding -
 
 
 def test_a_supersedes_link_marks_its_target(changes: ChangeSet) -> None:
-    link = LinkEntry(SUPERSEDES, "RAW-002", "RAW-001")
+    link = LinkEntry(SUPERSEDES, item_id_of("RAW-002"), item_id_of("RAW-001"))
 
     changes.add_link(link)
 
     assert _status(changes, "RAW-001") == ReviewStatus.SUPERSEDED
-    assert changes.changes == (LinkAdded(link), ItemSuperseded("RAW-001"))
+    assert changes.changes == (LinkAdded(link), ItemSuperseded(item_id_of("RAW-001")))
 
 
 def test_a_split_and_a_merge(changes: ChangeSet) -> None:
     """Two items take the place of one, and one of them takes the place of another as well."""
-    changes.add_link(LinkEntry(SUPERSEDES, "RAW-002", "RAW-001"))
-    changes.add_link(LinkEntry(SUPERSEDES, "RAW-003", "RAW-001"))
-    changes.add_link(LinkEntry(SUPERSEDES, "RAW-003", "RAW-002"))
+    changes.add_link(LinkEntry(SUPERSEDES, item_id_of("RAW-002"), item_id_of("RAW-001")))
+    changes.add_link(LinkEntry(SUPERSEDES, item_id_of("RAW-003"), item_id_of("RAW-001")))
+    changes.add_link(LinkEntry(SUPERSEDES, item_id_of("RAW-003"), item_id_of("RAW-002")))
 
     superseded = [change for change in changes.changes if isinstance(change, ItemSuperseded)]
-    assert [change.item_id for change in superseded] == ["RAW-001", "RAW-002"]
+    assert [change.item_id for change in superseded] == [
+        item_id_of("RAW-001"),
+        item_id_of("RAW-002"),
+    ]
 
 
 def test_a_superseded_item_supersedes_nothing(changes: ChangeSet) -> None:
-    changes.supersede_item("RAW-002")
+    changes.supersede_item(item_id_of("RAW-002"))
 
-    assert _refused_rules(changes, LinkEntry(SUPERSEDES, "RAW-002", "RAW-001")) == {
-        RuleName.CURRENT_ITEM
-    }
+    assert _refused_rules(
+        changes, LinkEntry(SUPERSEDES, item_id_of("RAW-002"), item_id_of("RAW-001"))
+    ) == {RuleName.CURRENT_ITEM}
 
 
 def test_an_item_is_dropped_without_a_replacement(changes: ChangeSet) -> None:
-    dropped = changes.supersede_item("RAW-001")
-    again = changes.supersede_item("RAW-001")
+    dropped = changes.supersede_item(item_id_of("RAW-001"))
+    again = changes.supersede_item(item_id_of("RAW-001"))
 
     assert dropped.review_status == ReviewStatus.SUPERSEDED
     assert again == dropped
-    assert changes.changes == (ItemSuperseded("RAW-001"),)
+    assert changes.changes == (ItemSuperseded(item_id_of("RAW-001")),)
 
 
 def test_an_epic_that_holds_stories_is_not_dropped(changes: ChangeSet) -> None:
     with pytest.raises(IntegrityError) as refused:
-        changes.supersede_item("EP-001")
+        changes.supersede_item(item_id_of("EP-001"))
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.HOLDS_ITEMS}
 
 
 def test_the_stories_of_an_epic_go_to_the_epic_that_takes_its_place(changes: ChangeSet) -> None:
-    epic = changes.add_item(BACKLOG, STORY, backlog_content("Booking", "epic"))
+    epic = changes.add_item(artifact_id_of(BACKLOG), STORY, backlog_content("Booking", "epic"))
 
-    changes.add_link(LinkEntry(SUPERSEDES, epic.id, "EP-001"))
+    changes.add_link(LinkEntry(SUPERSEDES, epic.id, item_id_of("EP-001")))
 
     assert places(changes, BACKLOG, epic.id) == ["US-002"]
-    assert places(changes, BACKLOG, "EP-001") == []
+    assert places(changes, BACKLOG, item_id_of("EP-001")) == []
 
 
 @pytest.mark.parametrize("source", ["US-002", "US-003"])
@@ -233,9 +250,9 @@ def test_a_story_does_not_take_the_place_of_an_epic_with_stories(
     changes: ChangeSet, source: str
 ) -> None:
     """A story holds no stories, whether it was in the epic itself or not."""
-    assert _refused_rules(changes, LinkEntry(SUPERSEDES, source, "EP-001"))
+    assert _refused_rules(changes, LinkEntry(SUPERSEDES, item_id_of(source), item_id_of("EP-001")))
     assert _status(changes, "EP-001") == ReviewStatus.DRAFT
-    assert changes.entries.links_from(source) == []
+    assert changes.entries.links_from(item_id_of(source)) == []
 
 
 # - an item that is written again -
@@ -243,46 +260,48 @@ def test_a_story_does_not_take_the_place_of_an_epic_with_stories(
 
 def test_other_words_make_a_new_item_at_the_same_place(changes: ChangeSet) -> None:
     rewritten = changes.rewrite_item(
-        "RAW-001", raw_content("Better"), reason=REWORK, expected_version=1
+        item_id_of("RAW-001"), raw_content("Better"), reason=REWORK, expected_version=1
     )
 
-    link = LinkEntry(SUPERSEDES, rewritten.id, "RAW-001")
+    link = LinkEntry(SUPERSEDES, rewritten.id, item_id_of("RAW-001"))
     assert (rewritten.key, rewritten.position, rewritten.version) == ("RAW-101", 1, 1)
     assert rewritten.content == raw_content("Better")
-    assert changes.entries.item("RAW-001").content == raw_content("RAW-001")
+    assert changes.entries.item(item_id_of("RAW-001")).content == raw_content("RAW-001")
     assert places(changes, ANALYSIS) == ["RAW-001", "RAW-101", "RAW-002", "RAW-003", "ASM-001"]
     assert changes.changes == (
         ItemAdded(rewritten),
         LinkAdded(link),
-        ItemSuperseded("RAW-001", expected_version=1),
+        ItemSuperseded(item_id_of("RAW-001"), expected_version=1),
     )
 
 
 def test_a_status_alone_stays_on_the_item(changes: ChangeSet) -> None:
     same = changes.rewrite_item(
-        "ASM-001", assumption_content("Payment", "confirmed"), reason=REWORK
+        item_id_of("ASM-001"), assumption_content("Payment", "confirmed"), reason=REWORK
     )
 
-    assert (same.id, same.version) == ("ASM-001", 2)
+    assert (same.id, same.version) == (item_id_of("ASM-001"), 2)
 
 
 def test_the_same_words_again_are_no_change(changes: ChangeSet) -> None:
-    changes.rewrite_item("RAW-001", raw_content("RAW-001"), reason=REWORK)
+    changes.rewrite_item(item_id_of("RAW-001"), raw_content("RAW-001"), reason=REWORK)
 
     assert changes.changes == ()
 
 
 def test_a_superseded_item_is_not_written_again(changes: ChangeSet) -> None:
-    changes.supersede_item("RAW-001")
+    changes.supersede_item(item_id_of("RAW-001"))
 
     with pytest.raises(IntegrityError) as refused:
-        changes.rewrite_item("RAW-001", raw_content("Better"), reason=REWORK)
+        changes.rewrite_item(item_id_of("RAW-001"), raw_content("Better"), reason=REWORK)
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.CURRENT_ITEM}
 
 
 def test_an_epic_that_is_written_again_keeps_its_stories(changes: ChangeSet) -> None:
-    epic = changes.rewrite_item("EP-001", backlog_content("Booking", "epic"), reason=REWORK)
+    epic = changes.rewrite_item(
+        item_id_of("EP-001"), backlog_content("Booking", "epic"), reason=REWORK
+    )
 
     assert places(changes, BACKLOG, epic.id) == ["US-002"]
 
@@ -292,11 +311,11 @@ def test_a_story_is_written_again_after_its_epic_at_the_version_that_was_read(
 ) -> None:
     """The story moved into the new epic, which gave it a version that nobody else made."""
     epic = changes.rewrite_item(
-        "EP-001", backlog_content("Booking", "epic"), reason=REWORK, expected_version=1
+        item_id_of("EP-001"), backlog_content("Booking", "epic"), reason=REWORK, expected_version=1
     )
 
     story = changes.rewrite_item(
-        "US-002", backlog_content("Book a mentor"), reason=REWORK, expected_version=1
+        item_id_of("US-002"), backlog_content("Book a mentor"), reason=REWORK, expected_version=1
     )
 
     assert places(changes, BACKLOG, epic.id) == ["US-002", story.key]
@@ -306,7 +325,7 @@ def test_a_refused_rewrite_leaves_nothing_behind(changes: ChangeSet) -> None:
     """An epic that becomes a story cannot keep its stories: neither the new item nor the link
     stays."""
     with pytest.raises(IntegrityError):
-        changes.rewrite_item("EP-001", backlog_content("Booking"), reason=REWORK)
+        changes.rewrite_item(item_id_of("EP-001"), backlog_content("Booking"), reason=REWORK)
 
     assert changes.changes == ()
     assert _status(changes, "EP-001") == ReviewStatus.DRAFT

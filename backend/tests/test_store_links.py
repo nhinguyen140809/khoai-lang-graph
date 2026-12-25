@@ -68,8 +68,8 @@ async def test_an_agent_cannot_close_a_loop_of_an_acyclic_link_type(
             if frozenset((a, b)) not in linked
         )
         changes = run_unit_of_work(session).change_set()
-        changes.add_link(LinkEntry(LinkType(case.link_type), str(first), str(second)))
+        changes.add_link(LinkEntry(LinkType(case.link_type), first, second))
         run_unit_of_work(session).save(changes, RunJournal(session))
 
         with pytest.raises(IntegrityError):
-            changes.add_link(LinkEntry(LinkType(case.link_type), str(second), str(first)))
+            changes.add_link(LinkEntry(LinkType(case.link_type), second, first))

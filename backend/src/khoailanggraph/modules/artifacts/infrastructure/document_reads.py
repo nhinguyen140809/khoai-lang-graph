@@ -48,7 +48,7 @@ class SqlCurrentDocuments(CurrentDocuments):
 
     async def live_items_in_outline_order(
         self, artifact_ids: Collection[ArtifactId]
-    ) -> dict[str, list[ItemEntry]]:
+    ) -> dict[ArtifactId, list[ItemEntry]]:
         """The live items of each artifact, by the id of the artifact, in outline order."""
         rows = await self._session.scalars(
             select(ArtifactItemRow).where(
@@ -62,7 +62,7 @@ class SqlCurrentDocuments(CurrentDocuments):
         for row in rows:
             rows_by_artifact[row.artifact_id].append(row)
         return {
-            str(artifact_id): [item_entry(row) for row in outline_in_order(artifact_rows)]
+            artifact_id: [item_entry(row) for row in outline_in_order(artifact_rows)]
             for artifact_id, artifact_rows in rows_by_artifact.items()
         }
 

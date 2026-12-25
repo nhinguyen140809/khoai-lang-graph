@@ -4,7 +4,6 @@ the traceability, and the chains of an item or an artifact."""
 from __future__ import annotations
 
 from typing import Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query
 
@@ -31,8 +30,8 @@ async def list_project_trace_links(
     reads: TraceabilityReads,
     *,
     link_type: Annotated[LinkType | None, Query()] = None,
-    source_item_id: Annotated[UUID | None, Query()] = None,
-    target_item_id: Annotated[UUID | None, Query()] = None,
+    source_item_id: Annotated[ItemId | None, Query()] = None,
+    target_item_id: Annotated[ItemId | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.TraceLink]:

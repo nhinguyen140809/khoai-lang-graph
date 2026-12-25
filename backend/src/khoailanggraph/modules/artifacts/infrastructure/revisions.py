@@ -18,8 +18,8 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 from khoailanggraph.modules.artifacts.infrastructure.views import origin_view, outline_in_order
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
@@ -188,7 +188,7 @@ def item_at_revision(row: ArtifactItemRow, revision: ItemRevisionRow) -> Artifac
         row,
         content_json=json_bytes(snapshot.get("content", {})),
         position=snapshot.get("position", row.position),
-        parent_item_id=UUID(parent) if parent else None,
+        parent_item_id=parse_item_id(parent) if parent else None,
         review_status=snapshot.get("review_status", row.review_status),
         version=revision.version,
         updated_at=revision.created_at,

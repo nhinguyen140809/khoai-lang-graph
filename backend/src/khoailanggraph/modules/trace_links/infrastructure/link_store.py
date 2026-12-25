@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
+    from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
 
 
 class SqlTraceLinkStore(TraceLinkStore):
@@ -29,21 +29,21 @@ class SqlTraceLinkStore(TraceLinkStore):
     def __init__(self, session: Session) -> None:
         self._session = session
 
-    def links_from(self, item_id: str) -> list[LinkEntry]:
+    def links_from(self, item_id: ItemId) -> list[LinkEntry]:
         """The current links whose source is the item."""
-        return self._links(TraceLinkRow.source_item_id == UUID(item_id))
+        return self._links(TraceLinkRow.source_item_id == item_id)
 
-    def links_of_type(self, project_id: str, link_type: LinkType) -> list[LinkEntry]:
+    def links_of_type(self, project_id: ProjectId, link_type: LinkType) -> list[LinkEntry]:
         """The current links of one type in a project."""
         return self._links(
-            TraceLinkRow.project_id == UUID(project_id), TraceLinkRow.link_type == link_type
+            TraceLinkRow.project_id == project_id, TraceLinkRow.link_type == link_type
         )
 
     def add_link(
         self,
         link: LinkEntry,
         *,
-        project_id: str,
+        project_id: ProjectId,
         target_version: int,
         run_id: RunId | None,
         step_id: UUID | None,
@@ -51,8 +51,8 @@ class SqlTraceLinkStore(TraceLinkStore):
         """Keep the link as the current one between its two items, made while the target had
         `target_version`; a current link of the same type between them is removed."""
         same = (
-            TraceLinkRow.source_item_id == UUID(link.source_id),
-            TraceLinkRow.target_item_id == UUID(link.target_id),
+            TraceLinkRow.source_item_id == link.source_id,
+            TraceLinkRow.target_item_id == link.target_id,
             TraceLinkRow.link_type == link.link_type,
             TraceLinkRow.deleted_at.is_(None),
         )
@@ -65,10 +65,10 @@ class SqlTraceLinkStore(TraceLinkStore):
         self._session.add(
             TraceLinkRow(
                 id=new_id(),
-                project_id=UUID(project_id),
+                project_id=project_id,
                 link_type=link.link_type,
-                source_item_id=UUID(link.source_id),
-                target_item_id=UUID(link.target_id),
+                source_item_id=link.source_id,
+                target_item_id=link.target_id,
                 target_version=target_version,
                 source_quote=link.source_quote,
                 target_quote=link.target_quote,
@@ -79,13 +79,13 @@ class SqlTraceLinkStore(TraceLinkStore):
         )
         self._session.flush()
 
-    def follow_version(self, item_id: str, version: int) -> None:
+    def follow_version(self, item_id: ItemId, version: int) -> None:
         """The item got `version` without a change of its words: a link that was up to date with
         the version before is up to date with this one."""
         self._session.execute(
             update(TraceLinkRow)
             .where(
-                TraceLinkRow.target_item_id == UUID(item_id),
+                TraceLinkRow.target_item_id == item_id,
                 TraceLinkRow.target_version == version - 1,
                 TraceLinkRow.deleted_at.is_(None),
             )
@@ -115,8 +115,8 @@ class SqlTraceLinkStore(TraceLinkStore):
         return [
             LinkEntry(
                 link_type=LinkType(row.link_type),
-                source_id=str(row.source_item_id),
-                target_id=str(row.target_item_id),
+                source_id=row.source_item_id,
+                target_id=row.target_item_id,
                 source_quote=row.source_quote,
                 target_quote=row.target_quote,
                 note=row.note,

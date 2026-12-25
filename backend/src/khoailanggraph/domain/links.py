@@ -19,6 +19,8 @@ from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.shared.types.aggregate_ids import ItemId
+
 # The link type that says that its source takes the place of its target.
 SUPERSEDES = LinkType("supersedes")
 
@@ -84,19 +86,19 @@ def link_pair_allowed(
     return target_kind in allowed_target_kinds(link_type, source_kind, link_types, all_item_kinds)
 
 
-def has_cycle(links: Sequence[tuple[str, str, LinkType]], link_type: LinkType) -> bool:
+def has_cycle(links: Sequence[tuple[ItemId, ItemId, LinkType]], link_type: LinkType) -> bool:
     """Whether following `link_type` links (source to target) from any item
     reaches that item again.
 
     `links` holds `(source_id, target_id, link_type)` rows; only the rows of
     the given link type take part, and only the acyclic ones are ever checked.
     """
-    graph: dict[str, set[str]] = {}
+    graph: dict[ItemId, set[ItemId]] = {}
     for source_id, target_id, row_type in links:
         if row_type == link_type:
             graph.setdefault(source_id, set()).add(target_id)
     for start in graph:
-        seen: set[str] = set()
+        seen: set[ItemId] = set()
         stack = list(graph.get(start, ()))
         while stack:
             node = stack.pop()

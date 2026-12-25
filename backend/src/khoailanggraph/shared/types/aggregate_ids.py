@@ -16,3 +16,20 @@ ThreadId = NewType("ThreadId", UUID)
 RunId = NewType("RunId", UUID)
 ArtifactId = NewType("ArtifactId", UUID)
 ItemId = NewType("ItemId", UUID)
+
+
+# The ids as text, as JSON and the state of a run keep them. A text that is not a UUID raises
+# `ValueError`.
+def parse_project_id(text: str) -> ProjectId:
+    """The project id that the text writes."""
+    return ProjectId(UUID(text))
+
+
+def parse_artifact_id(text: str) -> ArtifactId:
+    """The artifact id that the text writes."""
+    return ArtifactId(UUID(text))
+
+
+def parse_item_id(text: str) -> ItemId:
+    """The item id that the text writes."""
+    return ItemId(UUID(text))

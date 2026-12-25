@@ -120,7 +120,7 @@ async def test_an_item_that_changed_before_the_save_is_not_overwritten(
         words = item.content_json
         changes = run_unit_of_work(session).change_set()
         changes.change_item(
-            str(item.id),
+            item.id,
             {"validation_status": "confirmed"},
             reason=REWORK,
             expected_version=item.version,
@@ -145,13 +145,13 @@ async def test_a_change_set_saves_several_changes_of_one_item_read_at_one_versio
         read = item.version
         changes = run_unit_of_work(session).change_set()
         changes.change_item(
-            str(item.id),
+            item.id,
             {"validation_status": "confirmed"},
             reason=REWORK,
             expected_version=read,
         )
         content = {**json.loads(item.content_json or b"{}"), "title": "Other words"}
-        changes.rewrite_item(str(item.id), content, reason=REWORK, expected_version=read)
+        changes.rewrite_item(item.id, content, reason=REWORK, expected_version=read)
 
         run_unit_of_work(session).save(changes, RunJournal(session))
 
@@ -169,21 +169,21 @@ async def test_a_saved_change_reads_as_it_did_before_the_save(
     with make_sync_session_factory(container_of(app).sync_engine())() as session:
         first, second, third = _raw_requirements(session)[:3]
         assumption = _items(session, "assumption")[0]
-        analysis_id = str(first.artifact_id)
+        analysis_id = first.artifact_id
         changes = run_unit_of_work(session).change_set()
         content = {**read_object(first.content_json), "title": "One more"}
         section = changes.add_item(
-            analysis_id, ItemKind("section"), {"title": "Part", "introduction": None}
+            analysis_id,
+            ItemKind("section"),
+            {"title": "Part", "introduction": None},
         )
         added = changes.add_item(analysis_id, ItemKind("raw_requirement"), content, section.id)
-        rewritten = changes.rewrite_item(
-            str(first.id), {**content, "title": "Shorter"}, reason=REWORK
-        )
-        changes.add_link(LinkEntry(LinkType("supersedes"), added.id, str(first.id)))
-        changes.add_link(LinkEntry(LinkType("supersedes"), added.id, str(second.id)))
-        changes.supersede_item(str(third.id))
-        changes.change_item(str(assumption.id), {"validation_status": "confirmed"}, reason=REWORK)
-        changes.move_item(str(assumption.id), section.id, 1, reason=REWORK)
+        rewritten = changes.rewrite_item(first.id, {**content, "title": "Shorter"}, reason=REWORK)
+        changes.add_link(LinkEntry(LinkType("supersedes"), added.id, first.id))
+        changes.add_link(LinkEntry(LinkType("supersedes"), added.id, second.id))
+        changes.supersede_item(third.id)
+        changes.change_item(assumption.id, {"validation_status": "confirmed"}, reason=REWORK)
+        changes.move_item(assumption.id, section.id, 1, reason=REWORK)
         changes.move_item(section.id, None, 1, reason=REWORK)
         changes.summarize_artifact(analysis_id, "Another summary.")
         changes.approve_artifact(analysis_id)
@@ -224,8 +224,8 @@ async def test_a_link_stays_up_to_date_while_the_words_of_its_target_do(
         session.add(link)
         before = target.version
         changes = run_unit_of_work(session).change_set()
-        changes.change_item(str(target.id), {"validation_status": "confirmed"}, reason=REWORK)
-        changes.move_item(str(target.id), None, 1, reason=REWORK)
+        changes.change_item(target.id, {"validation_status": "confirmed"}, reason=REWORK)
+        changes.move_item(target.id, None, 1, reason=REWORK)
 
         run_unit_of_work(session).save(changes, RunJournal(session))
 
@@ -269,7 +269,7 @@ async def test_the_same_words_written_again_are_no_new_version(
         changes = run_unit_of_work(session).change_set()
 
         unchanged = changes.change_item(
-            str(item.id),
+            item.id,
             json.loads(item.content_json or b"{}"),
             reason=REWORK,
             expected_version=item.version,

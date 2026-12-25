@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from itertools import count
 from typing import TYPE_CHECKING, Any
+from uuid import UUID
 
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
@@ -23,6 +24,7 @@ from khoailanggraph.modules.workflow import (
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
 from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
+from support.named_ids import RUN_PROJECT_ID
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.entries import LinkEntry
@@ -43,7 +45,7 @@ class InMemoryStepResults:
             InMemoryEntryLookup(),
             latest_definition().documents.rules(),
             SchemaItemKeys(InMemoryKeyNumbers()),
-            lambda: f"entry-{next(numbers):04d}",
+            lambda: UUID(int=next(numbers)),
         )
         self.results: list[StepResult] = []
         # The node of each result, when the walk of the graph names it.
@@ -63,7 +65,7 @@ class InMemoryStepResults:
             self.entries,
             None,
             StepChanges(self.changes),
-            project_id="project-1",
+            project_id=RUN_PROJECT_ID,
             run_config=RunConfig(models={}, review_checkpoints=[]),
         )
 
@@ -90,13 +92,13 @@ class InMemoryStepResults:
         ]
         return [
             {
-                "artifact_id": artifact.id,
-                "project_id": artifact.project_id,
+                "artifact_id": str(artifact.id),
+                "project_id": str(artifact.project_id),
                 "kind": artifact.kind,
                 "title": artifact.title,
                 "summary": artifact.summary,
                 "content": artifact.content,
-                "subject_id": artifact.subject_id,
+                "subject_id": _id_as_text(artifact.subject_id),
                 "version": artifact.version,
                 "review_status": artifact.review_status,
             }
@@ -113,15 +115,15 @@ class InMemoryStepResults:
         ]
         return [
             {
-                "item_id": item.id,
-                "artifact_id": item.artifact_id,
-                "project_id": item.project_id,
+                "item_id": str(item.id),
+                "artifact_id": str(item.artifact_id),
+                "project_id": str(item.project_id),
                 "kind": item.kind,
                 "key": item.key,
                 "content": item.content,
                 "version": item.version,
                 "review_status": item.review_status,
-                "parent_id": item.parent_id,
+                "parent_id": _id_as_text(item.parent_id),
             }
             for item in added
         ]
@@ -136,9 +138,9 @@ class InMemoryStepResults:
                 links.append(change.link)
         return [
             {
-                "source_id": link.source_id,
+                "source_id": str(link.source_id),
                 "source_key": self.changes.entries.item(link.source_id).key,
-                "target_id": link.target_id,
+                "target_id": str(link.target_id),
                 "target_key": self.changes.entries.item(link.target_id).key,
                 "link_type": link.link_type,
                 "source_quote": link.source_quote,
@@ -197,3 +199,8 @@ class InMemoryDirectiveSink(DirectiveSink):
             item_ids=[str(entry) for entry in row["item_ids"]],
             consumed=row["consumed_by_step_id"] is not None,
         )
+
+
+def _id_as_text(entry_id: UUID | None) -> str | None:
+    """An id as the state of a run writes it."""
+    return None if entry_id is None else str(entry_id)

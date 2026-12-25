@@ -7,7 +7,6 @@ append (never rewritten) with the origin and reason of every change.
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -51,7 +50,7 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 -
         Integer, default=_current_schema_version, nullable=False
     )
     content_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
-    subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    subject_item_id: Mapped[ItemId | None] = mapped_column(Uuid(), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     review_status: Mapped[ReviewStatus] = mapped_column(
         StrEnumType(ReviewStatus), default=ReviewStatus.DRAFT, nullable=False

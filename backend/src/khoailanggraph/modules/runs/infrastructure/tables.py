@@ -21,7 +21,7 @@ from khoailanggraph.modules.workflow import DirectiveKind, DirectiveSource, Stag
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
+from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId, ThreadId
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -90,7 +90,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     stage: Mapped[StageName] = mapped_column(String, nullable=False)
     status: Mapped[StepStatus] = mapped_column(StrEnumType(StepStatus), nullable=False)
     iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
-    subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    subject_item_id: Mapped[ItemId | None] = mapped_column(Uuid(), nullable=True)
     model_id: Mapped[str | None] = mapped_column(String, nullable=True)
     llm_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)

@@ -36,6 +36,7 @@ from khoailanggraph.modules.workflow import (
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -150,7 +151,7 @@ class StartingState:
         self.walk.journal.user_id = decision.decided_by
         if chosen.get("approves"):
             for ref in read_list(interrupt.artifacts_json):
-                self.walk.changes.approve_artifact(str(ref["artifact_id"]))
+                self.walk.changes.approve_artifact(parse_artifact_id(str(ref["artifact_id"])))
             run_unit_of_work(self.walk.session).save(self.walk.changes, self.walk.journal)
         target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
         settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)
