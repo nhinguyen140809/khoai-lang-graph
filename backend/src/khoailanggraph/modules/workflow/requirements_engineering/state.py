@@ -15,8 +15,12 @@ the run's routed target, so the edges stay pure functions of the state.
 from __future__ import annotations
 
 import operator
+from enum import StrEnum
 from typing import Annotated, NotRequired, TypedDict
 
+from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+    ValidationVerdict,
+)
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_engineering import stage_names
@@ -45,6 +49,13 @@ class RunError(TypedDict):  # noqa: D101 - older than the rule
     code: str
     message: str
     stage: StageName
+
+
+class AnalystVerdict(StrEnum):
+    """Whether the analysis can go to its review, or needs more interviews first."""
+
+    OK = "ok"
+    NEEDS_INTERVIEWS = "needs_interviews"
 
 
 class ReviewBrief(TypedDict, total=False):
@@ -95,11 +106,11 @@ class REState(TypedDict):
     checkpoint_outcomes: Annotated[list[CheckpointOutcome], operator.add]
 
     # — routing channels the conditional edges read (single-run scope) —
-    # The verdict of the latest analyst pass; a still-failed rework needs more
-    # interviews ("needs_interviews") and reworks them through the control node.
-    response_analyst_status: str
-    # The verdict of the latest validator pass: pass | fail.
-    response_validator_status: str
+    # The verdict of the latest analyst pass, None before the first; a conflict that no one
+    # resolved needs more interviews, which the control node reworks.
+    response_analyst_status: AnalystVerdict | None
+    # The verdict of the latest validator pass, None before the first.
+    response_validator_status: ValidationVerdict | None
     # Where the intent router routed this round (one of the steps a message may go to).
     routed_target: NodeId
 
@@ -142,8 +153,8 @@ def make_initial_state(
         human_feedback=[],
         rework_directives=[],
         checkpoint_outcomes=[],
-        response_analyst_status="",
-        response_validator_status="",
+        response_analyst_status=None,
+        response_validator_status=None,
         routed_target=NodeId(""),
         start_at=NodeId(""),
         interrupt_payload=None,

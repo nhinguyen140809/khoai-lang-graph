@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts.domain.content.items.source_document import SourceOrigin
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import NewSource
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import (
     UPLOAD_PUBLISHER,
@@ -61,9 +62,9 @@ def best_pages(pages: Sequence[Mapping[str, object]], wanted: int) -> list[NewSo
     ]
 
 
-def origin_of(url: str) -> Literal["web", "upload"]:
+def origin_of(url: str) -> SourceOrigin:
     """Where a document comes from, told by its address."""
-    return "upload" if url.startswith(UPLOAD_SCHEME) else "web"
+    return SourceOrigin.UPLOAD if url.startswith(UPLOAD_SCHEME) else SourceOrigin.WEB
 
 
 def _source_of(

@@ -3,6 +3,7 @@ the interviews."""
 
 from typing import Any
 
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
 )
@@ -70,7 +71,7 @@ def rework_elicitation_node(
         open_issues = [
             dict(entry)
             for entry in live_items(entries, analysis)
-            if str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
+            if entry["content"].get("status") == IssueStatus.OPEN
         ]
 
     if open_issues:

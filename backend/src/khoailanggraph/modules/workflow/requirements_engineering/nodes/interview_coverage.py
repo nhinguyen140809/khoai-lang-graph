@@ -6,6 +6,9 @@ from typing import TypedDict
 
 from pydantic import TypeAdapter
 
+from khoailanggraph.modules.artifacts.domain.content.items.assumption import (
+    AssumptionValidationStatus,
+)
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )
@@ -38,7 +41,7 @@ def open_assumptions_lines(step: ReadingStep) -> str:
         f"To confirm: {entry['content'].get('validation_plan', '')}"
         for entry in live_items(step.entries, analysis)
         if entry["kind"] == kinds.ASSUMPTION
-        and str(entry["content"].get("validation_status")) == "unverified"  # noqa: PLR2004 - older than the rule
+        and entry["content"].get("validation_status") == AssumptionValidationStatus.UNVERIFIED
         and str(entry["content"].get("validation_plan", "")).strip()
     ]
     return "\n".join(lines)

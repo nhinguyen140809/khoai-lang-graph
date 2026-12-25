@@ -15,6 +15,11 @@ from sqlalchemy import func, select
 from yaml import safe_load
 
 from khoailanggraph.modules import trace_links
+from khoailanggraph.modules.artifacts import (
+    AssumptionValidationStatus,
+    IssueStatus,
+    ValidationIssueStatus,
+)
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.modules.workflow import (
@@ -39,7 +44,7 @@ if TYPE_CHECKING:
 
 # The kinds of item that say something is still open, and the field that says whether it is.
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
-_OPEN_STATUS = {"open", "unverified"}
+_OPEN_STATUS = {IssueStatus.OPEN, ValidationIssueStatus.OPEN, AssumptionValidationStatus.UNVERIFIED}
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
 # filled in from the settings, so the words never disagree with what a tool returns.

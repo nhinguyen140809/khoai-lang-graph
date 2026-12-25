@@ -2,9 +2,25 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
+
+
+class LatentNeedConfidence(StrEnum):
+    """How sure the analysis is that the need is real."""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+
+class LatentNeedDisposition(StrEnum):
+    """What became of a latent need: still open, promoted to a requirement, or dismissed."""
+
+    OPEN = "open"
+    PROMOTED = "promoted"
+    DISMISSED = "dismissed"
 
 
 class LatentNeedContent(BaseModel):
@@ -20,5 +36,5 @@ class LatentNeedContent(BaseModel):
     title: str
     description: str
     reasoning: str
-    confidence: Literal["low", "medium", "high"]
-    disposition: Literal["open", "promoted", "dismissed"]
+    confidence: LatentNeedConfidence
+    disposition: LatentNeedDisposition

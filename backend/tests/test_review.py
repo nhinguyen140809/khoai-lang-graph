@@ -8,11 +8,9 @@ from khoailanggraph.modules.workflow import NodeId
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs import AnalystOutput
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import asking
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    AnalystOutput,
-    EngineerOutput,
-)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import EngineerOutput
 from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
     GeneratorOutputV2,
 )

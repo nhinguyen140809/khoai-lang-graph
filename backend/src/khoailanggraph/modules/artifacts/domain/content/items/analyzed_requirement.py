@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
 # What a requirement is: a behaviour of the system, a quality it must hold, or a limit on the
 # design.
-RequirementType = Literal["functional", "non_functional", "constraint"]
+
+
+class RequirementType(StrEnum):
+    """What a requirement asks for: a function, a quality of the system, or a constraint on it."""
+
+    FUNCTIONAL = "functional"
+    NON_FUNCTIONAL = "non_functional"
+    CONSTRAINT = "constraint"
 
 
 class AnalyzedRequirementContent(BaseModel):

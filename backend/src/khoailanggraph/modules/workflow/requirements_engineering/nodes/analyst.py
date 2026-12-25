@@ -5,6 +5,7 @@ from typing import Any
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
@@ -15,6 +16,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     node_ids,
     orchestrator,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs import AnalystOutput
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     analysis_fields,
 )
@@ -41,12 +43,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
     read_stored_plan,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    AnalystOutput,
-    ItemLink,
-)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink
 from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    AnalystVerdict,
     ItemRef,
     REState,
 )
@@ -295,11 +295,13 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     unresolved = [
         issue
         for issue in analysis.conflicts
-        if issue.status == "open" and not issue.proposed_resolutions  # noqa: PLR2004 - older than the rule
+        if issue.status is IssueStatus.OPEN and not issue.proposed_resolutions
     ]
     tell_user(context, step, analysis)
     return {
-        "response_analyst_status": "needs_interviews" if unresolved else "ok",
+        "response_analyst_status": (
+            AnalystVerdict.NEEDS_INTERVIEWS if unresolved else AnalystVerdict.OK
+        ),
         "current_stage": "analysis",
         **review_for(state, node_ids.CHECKPOINT_ANALYSIS, analysis),
     }

@@ -2,9 +2,24 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class BacklogItemType(StrEnum):
+    """Whether a backlog item is an epic or a user story."""
+
+    EPIC = "epic"
+    USER_STORY = "user_story"
+
+
+class DeliveryStatus(StrEnum):
+    """How far the delivery of a backlog item is."""
+
+    TODO = "todo"
+    IN_PROGRESS = "in_progress"
+    DONE = "done"
 
 
 class AcceptanceCriterion(BaseModel):
@@ -28,7 +43,7 @@ class BacklogItemContent(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    item_type: Literal["epic", "user_story"]
+    item_type: BacklogItemType
     title: str
     as_a: str | None
     i_want: str | None
@@ -36,4 +51,4 @@ class BacklogItemContent(BaseModel):
     acceptance_criteria: list[AcceptanceCriterion]
     priority: str
     story_points: int | None = Field(ge=0)
-    delivery_status: Literal["todo", "in_progress", "done"]
+    delivery_status: DeliveryStatus

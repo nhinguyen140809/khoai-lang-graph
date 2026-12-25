@@ -263,6 +263,7 @@ disallow_any_explicit = false
 # model as `Any`.
 module = [
     "khoailanggraph.modules.workflow.requirements_engineering.intent_router_output",
+    "khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
 ]

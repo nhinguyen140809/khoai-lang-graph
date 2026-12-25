@@ -10,6 +10,7 @@ import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcript import (
     InterviewStopReason,
+    ParticipantRole,
     TranscriptStatus,
 )
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
@@ -181,7 +182,7 @@ def _close_interview(
         },
     )
     for participant in participants_of(transcript):
-        if participant["role"] == "persona" and participant["item_id"] is not None:  # noqa: PLR2004 - older than the rule
+        if participant["role"] == ParticipantRole.PERSONA and participant["item_id"] is not None:
             set_interview_status(step, participant["item_id"], InterviewStatus.COMPLETED)
     if turn.summary:
         step.changes.set_artifact_summary(transcript["artifact_id"], turn.summary)

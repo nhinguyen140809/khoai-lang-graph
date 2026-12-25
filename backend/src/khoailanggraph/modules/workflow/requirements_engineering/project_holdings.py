@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NewType
 
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.keys import key_prefixes, keys_in
 from khoailanggraph.modules.artifacts.domain.links import SECTION_KIND
@@ -48,7 +49,6 @@ StageKey = NewType("StageKey", str)
 
 # The longest name or title in the overview.
 TITLE_LENGTH = 120
-OPEN = "open"
 # The items of these kinds are in documents that the router does not read.
 UNREAD_KINDS = (SECTION_KIND, VALIDATION_ISSUE)
 UNREAD_PREFIXES = tuple(f"{prefix}-" for kind in UNREAD_KINDS for prefix in key_prefixes(kind))
@@ -151,7 +151,7 @@ def read_project(
     open_points = [
         item
         for item in [*of_kind(analysis, AMBIGUITY_ISSUE), *of_kind(analysis, CONFLICT)]
-        if item["content"]["status"] == OPEN
+        if item["content"]["status"] == IssueStatus.OPEN
     ]
     specification = of_kind(live[REQUIREMENT_SPECIFICATION], SPEC_REQUIREMENT)
     backlog = of_kind(live[PRODUCT_BACKLOG], BACKLOG_ITEM)

@@ -2,13 +2,15 @@
 questions it may ask, and closes the issues that the new version resolves."""
 
 from collections.abc import Sequence
-from typing import Any, get_args
+from typing import Any
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
+from khoailanggraph.modules.artifacts.domain.content.items.latent_need import LatentNeedDisposition
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.kind_layouts import value_meanings
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
@@ -89,7 +91,7 @@ def _type_options() -> list[DecisionOption]:
     """The types of a requirement, as options of the decision that reviews them, with what each
     means as the content schema of an analyzed requirement says it."""
     meanings = value_meanings(kinds.ANALYZED_REQUIREMENT, _TYPE_FIELD)
-    return [{"value": kind, "what": meanings[kind]} for kind in get_args(RequirementType)]
+    return [{"value": kind.value, "what": meanings[kind]} for kind in RequirementType]
 
 
 def _priority_options() -> list[DecisionOption]:
@@ -146,7 +148,7 @@ def _close_resolved(
         str(entry["key"]): entry
         for entry in analysis_items
         if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-        and str(entry["content"].get("status")) == "open"  # noqa: PLR2004 - older than the rule
+        and entry["content"].get("status") == IssueStatus.OPEN
     }
     for resolution in resolutions:
         entry = open_questions.get(str(resolution.ambiguity))
@@ -216,7 +218,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
                 entry
                 for entry in analysis_items
                 if entry["kind"] == kinds.LATENT_NEED
-                and entry["content"].get("disposition") == "open"  # noqa: PLR2004 - older than the rule
+                and entry["content"].get("disposition") == LatentNeedDisposition.OPEN
             ]
         )
         or "(none)",
@@ -228,7 +230,8 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == kinds.CONFLICT and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
+                if entry["kind"] == kinds.CONFLICT
+                and entry["content"].get("status") == IssueStatus.OPEN
             ]
         )
         or "(none)",
@@ -237,7 +240,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
                 entry
                 for entry in analysis_items
                 if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-                and entry["content"].get("status") == "open"  # noqa: PLR2004 - older than the rule
+                and entry["content"].get("status") == IssueStatus.OPEN
             ]
         )
         or "(none)",
@@ -315,7 +318,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             type_choice = decision_applied.get(f"req_{index + 1:03d}_type")
             if type_choice is not None and type_choice.action in {"auto", "applied_unrated"}:
                 spec_draft.type = next(
-                    (kind for kind in get_args(RequirementType) if kind == type_choice.chosen),
+                    (kind for kind in RequirementType if kind == type_choice.chosen),
                     spec_draft.type,
                 )
             priority_choice = decision_applied.get(f"req_{index + 1:03d}_priority")

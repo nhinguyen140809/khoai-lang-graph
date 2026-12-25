@@ -2,9 +2,17 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
+
+
+class AssumptionValidationStatus(StrEnum):
+    """Whether an assumption is checked yet, and what the check found."""
+
+    UNVERIFIED = "unverified"
+    CONFIRMED = "confirmed"
+    INVALIDATED = "invalidated"
 
 
 class AssumptionContent(BaseModel):
@@ -21,5 +29,5 @@ class AssumptionContent(BaseModel):
     reasoning: str
     impact_if_wrong: str
     impact: int = Field(default=3, ge=1, le=5)
-    validation_status: Literal["unverified", "confirmed", "invalidated"]
+    validation_status: AssumptionValidationStatus
     validation_plan: str = ""

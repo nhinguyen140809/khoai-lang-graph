@@ -73,13 +73,13 @@ def transcript_of(
                 {
                     "key": INTERVIEWER_KEY,
                     "name": "Interviewer",
-                    "role": "interviewer",
+                    "role": ParticipantRole.INTERVIEWER,
                     "item_id": None,
                 },
                 {
                     "key": str(persona["key"]),
                     "name": str(persona["content"].get("name", persona["key"])),
-                    "role": "persona",
+                    "role": ParticipantRole.PERSONA,
                     "item_id": str(persona["item_id"]),
                 },
             ],
