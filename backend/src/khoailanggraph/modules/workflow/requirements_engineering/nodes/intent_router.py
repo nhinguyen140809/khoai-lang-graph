@@ -9,12 +9,14 @@ from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
+    stage_names,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
     new_pages,
@@ -125,7 +127,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: ReadingStep,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     run_config = step.run_config
     entries = step.entries
     pending = [dict(entry) for entry in context.pending_messages]
@@ -177,12 +179,12 @@ def intent_router_node(  # noqa: D103 - older than the rule
         }
         return {
             "review_briefs": briefs,
-            "current_stage": "intent_routing",
+            "current_stage": stage_names.INTENT_ROUTING,
             "routed_target": node_ids.ASK_MESSAGE,
         }
     directive_id = directive_sink(context).create_directive(
         context.run_id,
-        "intent",
+        DirectiveKind.INTENT,
         target_node=target,
         source=DirectiveSource.MESSAGE,
         iteration=int(state["iteration_count"]),
@@ -197,7 +199,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},
-        "current_stage": "intent_routing",
+        "current_stage": stage_names.INTENT_ROUTING,
         "routed_target": target,
     }
     # The first message is the idea itself. Its directive is kept with the run, but it is not an

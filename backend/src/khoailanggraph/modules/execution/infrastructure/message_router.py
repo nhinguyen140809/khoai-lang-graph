@@ -6,6 +6,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -37,6 +38,7 @@ from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.ids import UUID  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.aggregate_ids import ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 
@@ -56,7 +58,7 @@ def run_dispatcher(app: FastAPI) -> RunDispatcher:
 
 @router.get("/threads/{thread_id}/messages", dependencies=[OwnsThread])
 async def list_messages(
-    thread_id: UUID,
+    thread_id: ThreadId,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
@@ -67,8 +69,8 @@ async def list_messages(
         select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(
-        items=[thread_messages.message_output(row) for row in rows], next_cursor=next_cursor
+    return Page.by_position(
+        items=[thread_messages.message_output(row) for row in rows], next_position=next_cursor
     )
 
 
@@ -171,7 +173,7 @@ async def send_message(
     idempotent: Idempotent,
     request: Request,
     body: MessageBody,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """201 {message, run}: the run of the assistant that replies to the message while it works,
     which the stream follows. A message about the work then starts a run, or waits as `pending`
     in the run that is unfinished, as the job of the assistant decides."""

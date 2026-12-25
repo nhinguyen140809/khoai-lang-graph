@@ -10,6 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.platform.db import Base
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
 
 
 class TraceLinkRow(Base):
@@ -19,18 +20,18 @@ class TraceLinkRow(Base):
     __tablename__ = "trace_links"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
     link_type: Mapped[str] = mapped_column(String, nullable=False, index=True)
-    source_item_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False, index=True)
-    target_item_id: Mapped[uuid.UUID] = mapped_column(Uuid(), nullable=False, index=True)
+    source_item_id: Mapped[ItemId] = mapped_column(Uuid(), nullable=False, index=True)
+    target_item_id: Mapped[ItemId] = mapped_column(Uuid(), nullable=False, index=True)
     target_version: Mapped[int] = mapped_column(Integer, nullable=False)
     source_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     target_quote: Mapped[str | None] = mapped_column(Text, nullable=True)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    created_by_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
-    created_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    created_by_run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True)
+    created_by_step_id: Mapped[uuid.UUID | None] = mapped_column(Uuid(), nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 

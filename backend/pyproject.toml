@@ -130,6 +130,7 @@ runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "khoailanggraph.settings.env.EnvSettings",
     "khoailanggraph.platform.db.Base",
+    "khoailanggraph_evals.model.DataModel",
 ]
 
 [tool.ruff.lint.pydocstyle]
@@ -191,11 +192,18 @@ warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]
 
+[tool.pydantic-mypy]
+# A model is built with arguments of the types of its fields, as a function is called.
+init_typed = true
+
 [[tool.mypy.overrides]]
 # No `Any` written in a type of the application: a value whose shape is known gets
 # a named type. Tests keep it, since fakes and fixtures mirror loose shapes.
 module = ["khoailanggraph.*"]
 disallow_any_explicit = true
+# No function whose type a decorator turns into `Any`, and no type of a package without types.
+disallow_any_decorated = true
+disallow_any_unimported = true
 
 [[tool.mypy.overrides]]
 # The modules that wrote `Any` when the rule was added; a test keeps the list shrinking.
@@ -203,7 +211,6 @@ module = [
     "khoailanggraph.modules.workflow.assistance.definition",
     "khoailanggraph.modules.workflow.requirements_engineering.checkpoints",
     "khoailanggraph.modules.workflow.requirements_engineering.corpus_search",
-    "khoailanggraph.modules.workflow.requirements_engineering.decision_spec",
     "khoailanggraph.modules.workflow.requirements_engineering.decisions",
     "khoailanggraph.modules.workflow.requirements_engineering.definition_sections",
     "khoailanggraph.modules.workflow.requirements_engineering.graph",
@@ -212,9 +219,7 @@ module = [
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.backlog_manager",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.corpus_builder",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_router",
-    "khoailanggraph.modules.workflow.requirements_engineering.nodes.interview_coverage",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.interviewer",
-    "khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.links",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.persona_agent",
@@ -227,44 +232,41 @@ module = [
     "khoailanggraph.modules.workflow.requirements_engineering.outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.personas",
-    "khoailanggraph.modules.workflow.requirements_engineering.review",
     "khoailanggraph.modules.workflow.requirements_engineering.review_outputs",
-    "khoailanggraph.modules.workflow.requirements_engineering.state",
     "khoailanggraph.modules.workflow.requirements_engineering.views",
     "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.api.errors",
-    "khoailanggraph.domain.faces.catalog",
-    "khoailanggraph.domain.links",
     "khoailanggraph.domain.registry",
     "khoailanggraph.domain.rules",
     "khoailanggraph.modules.artifacts.infrastructure.user_versions",
     "khoailanggraph.modules.artifacts.infrastructure.kind_schemas",
-    "khoailanggraph.modules.artifacts.infrastructure.reading_router",
     "khoailanggraph.modules.artifacts.infrastructure.schemas",
     "khoailanggraph.modules.trace_links.domain.traceability",
     "khoailanggraph.modules.trace_links.infrastructure.schemas",
-    "khoailanggraph.features.assistant.recorder",
-    "khoailanggraph.features.assistant.service",
-    "khoailanggraph.features.assistant.tools.registry",
     "khoailanggraph.modules.runs.infrastructure.config",
     "khoailanggraph.modules.execution.infrastructure.run_execution",
     "khoailanggraph.modules.execution.infrastructure.starting_state",
     "khoailanggraph.modules.execution.infrastructure.step_execution",
-    "khoailanggraph.modules.runs.domain.review_answers",
     "khoailanggraph.modules.execution.infrastructure.message_router",
-    "khoailanggraph.modules.runs.infrastructure.review_router",
-    "khoailanggraph.modules.runs.infrastructure.router",
     "khoailanggraph.modules.runs.infrastructure.schemas",
     "khoailanggraph.modules.runs.infrastructure.service",
     "khoailanggraph.modules.runs.infrastructure.usage",
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.usage",
-    "khoailanggraph.modules.projects.infrastructure.router",
     "khoailanggraph.platform.http.idempotency",
     "khoailanggraph.platform.json_bytes",
     "khoailanggraph.platform.origin",
 ]
 disallow_any_explicit = false
+
+[[tool.mypy.overrides]]
+# The fields whose type is a review model made at run time from the definition: mypy reads such a
+# model as `Any`.
+module = [
+    "khoailanggraph.modules.workflow.requirements_engineering.outputs",
+    "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
+]
+disallow_any_unimported = false
 
 [[tool.mypy.overrides]]
 # The optional jev provider (README.md: Decision layer): absent without

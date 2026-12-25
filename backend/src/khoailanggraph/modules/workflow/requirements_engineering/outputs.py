@@ -10,18 +10,17 @@ them into trace-link rows.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Annotated, Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import (
-    BeforeValidator,
     Field,
     create_model,
     model_validator,
 )
 
 from khoailanggraph.domain.artifacts import ElicitationPlanContent
-from khoailanggraph.modules.workflow.requirements_engineering import (
-    definition as workflow_definition,
+from khoailanggraph.domain.items.analyzed_requirement import (
+    RequirementType,  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 )
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     ItemTitle,
@@ -39,7 +38,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.review_outputs imp
     ReviewQuestionOutput,
     SpecificationReview,
 )
-from khoailanggraph.shared.types.vocabulary import Vocabulary
+from khoailanggraph.modules.workflow.requirements_engineering.value_lists import (  # noqa: TC001
+    AmbiguityType,
+    ConflictType,
+    Priority,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -308,35 +311,11 @@ class RawRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
     supersedes: list[str] = Field(default_factory=list)
 
 
-def _enum(name: str, fallback: tuple[str, ...]) -> object:
-    """A Literal of the value list of the current definition version.
-
-    The provider enforces the enum at generation time, so a value outside the
-    list cannot reach the store. A value that differs in its form only, such as
-    `Must`, is read as the one of the list.
-    """
-    entries = workflow_definition.latest_definition().documents.value_lists().get(name, [])
-    values = tuple(str(entry["key"]) for entry in entries) or fallback
-    vocabulary = Vocabulary(values)
-
-    def spelled_as_listed(value: object) -> object:
-        return (vocabulary.same_as(value) or value) if isinstance(value, str) else value
-
-    return Annotated[Literal[values], BeforeValidator(spelled_as_listed)]
-
-
-Priority = _enum("priority", ("must", "should", "could", "wont"))
-AmbiguityType = _enum("ambiguity_type", ("lexical", "syntactic", "semantic", "vague", "incomplete"))
-ConflictType = _enum(
-    "conflict_type", ("between_requirements", "between_stakeholders", "with_constraint")
-)
-
-
 class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     statement: str
-    type: Literal["functional", "non_functional", "constraint"]
+    type: RequirementType
     quality_category: str | None = DEFAULT_QUALITY
     priority: Priority  # type: ignore[valid-type]
     rationale: str
@@ -470,7 +449,7 @@ class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: str
     statement: str
-    type: Literal["functional", "non_functional", "constraint"]
+    type: RequirementType
     quality_category: str | None = DEFAULT_QUALITY
     priority: Priority  # type: ignore[valid-type]
     rationale: str

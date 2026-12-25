@@ -28,6 +28,7 @@ if TYPE_CHECKING:
         ReplyJobDependencies,
         RunJobDependencies,
     )
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 
 @dataclass(frozen=True)
@@ -43,7 +44,7 @@ class RunDispatcher:
     reply_tasks: set[asyncio.Task[None]]
 
     async def commit_and_start(
-        self, session: AsyncSession, run_id: UUID, resume_interrupt: UUID | None = None
+        self, session: AsyncSession, run_id: RunId, resume_interrupt: UUID | None = None
     ) -> None:
         """Commit what the request wrote and start the walk of its run, which reads those rows: by
         a worker, in the background of this process, or waited for in inline mode."""

@@ -2,17 +2,18 @@
 
 from __future__ import annotations
 
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
 
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.artifacts.infrastructure.views import outline_in_order, outline_of
+from khoailanggraph.shared.types.aggregate_ids import ItemId
 from support.outline_cases import CASES, OutlineCase
 
 
-def _rows(case: OutlineCase) -> tuple[list[ArtifactItemRow], dict[str, UUID]]:
-    ids = {name: uuid4() for name, _parent, _position in case.items}
+def _rows(case: OutlineCase) -> tuple[list[ArtifactItemRow], dict[str, ItemId]]:
+    ids = {name: ItemId(uuid4()) for name, _parent, _position in case.items}
     rows = [
         ArtifactItemRow(
             id=ids[name],

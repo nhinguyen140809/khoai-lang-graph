@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import ConfigDict, Field, create_model
 
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
 )
@@ -84,11 +85,13 @@ class ReviewChoiceOutput(OutputModel):  # noqa: D101 - older than the rule
 
 class ReviewQuestionOutput(OutputModel):  # noqa: D101 - older than the rule
     key: str = Field(description="A short key in lower case with underscores, unique here.")
-    kind: Literal["single_select", "multi_select", "free_text"] = Field(
-        description=(
-            "Prefer `single_select` (one answer) or `multi_select` (several) with choices that "
-            "you propose, so that the user only picks. Use `free_text` only when no set of "
-            "choices could fit. The user can always answer something else."
+    kind: Literal[QuestionType.SINGLE_SELECT, QuestionType.MULTI_SELECT, QuestionType.FREE_TEXT] = (
+        Field(
+            description=(
+                "Prefer `single_select` (one answer) or `multi_select` (several) with choices that "
+                "you propose, so that the user only picks. Use `free_text` only when no set of "
+                "choices could fit. The user can always answer something else."
+            )
         )
     )
     prompt: str = Field(

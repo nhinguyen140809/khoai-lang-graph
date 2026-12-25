@@ -14,6 +14,7 @@ from khoailanggraph.modules.exports.domain.repositories import (
 from khoailanggraph.modules.exports.infrastructure.tables import ExportRow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 from khoailanggraph.shared.utc import assume_utc
 
@@ -21,6 +22,8 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 def _export_of(row: ExportRow) -> Export:
@@ -36,7 +39,7 @@ def _export_of(row: ExportRow) -> Export:
         storage_key=row.storage_key,
         included_artifacts=tuple(
             IncludedArtifact(
-                artifact_id=str(entry["artifact_id"]),
+                artifact_id=parse_artifact_id(str(entry["artifact_id"])),
                 kind=ArtifactKind(str(entry["kind"])),
                 title=str(entry["title"]),
                 version=int(entry["version"]),
@@ -59,7 +62,7 @@ def _row_of(export: Export) -> ExportRow:
         included_artifacts_json=json_bytes(
             [
                 {
-                    "artifact_id": included.artifact_id,
+                    "artifact_id": str(included.artifact_id),
                     "kind": included.kind,
                     "title": included.title,
                     "version": included.version,
@@ -86,7 +89,9 @@ class SqlExportRepository(ExportReadRepository, ExportWriteRepository):
         row = await self._session.get(ExportRow, export_id)
         return None if row is None else _export_of(row)
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> ExportPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> ExportPage:
         """The exports of a project, newest first."""
         statement = (
             select(ExportRow)

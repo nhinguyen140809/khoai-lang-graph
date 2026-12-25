@@ -23,9 +23,11 @@ from support.change_sets import (
     raw_content,
     section_content,
 )
+from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:
     from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 # The change reason that these changes are written with.
 REWORK = ChangeReason.REWORK
@@ -48,10 +50,10 @@ def changes(saved: SavedProject) -> ChangeSet:
     return change_set_over(saved)
 
 
-def _refused_rules(changes: ChangeSet, item_id: str, parent_id: str | None) -> set[RuleName]:
+def _refused_rules(changes: ChangeSet, item_key: str, parent_id: ItemId | None) -> set[RuleName]:
     before = changes.changes
     with pytest.raises(IntegrityError) as refused:
-        changes.move_item(item_id, parent_id, reason=REWORK)
+        changes.move_item(item_id_of(item_key), parent_id, reason=REWORK)
     assert changes.changes == before
     return {violation.rule for violation in refused.value.violations}
 
@@ -60,9 +62,11 @@ def _refused_rules(changes: ChangeSet, item_id: str, parent_id: str | None) -> s
 
 
 def test_a_new_item_comes_last_under_its_parent(changes: ChangeSet) -> None:
-    added = changes.add_item(ANALYSIS, RAW, raw_content("new"), "SEC-001")
+    added = changes.add_item(
+        artifact_id_of(ANALYSIS), RAW, raw_content("new"), item_id_of("SEC-001")
+    )
 
-    assert places(changes, ANALYSIS, "SEC-001") == ["RAW-004", added.key]
+    assert places(changes, ANALYSIS, item_id_of("SEC-001")) == ["RAW-004", added.key]
 
 
 @pytest.mark.parametrize("parent_id", ["nowhere", "EP-001", "RAW-001"])
@@ -73,7 +77,7 @@ def test_an_item_under_a_wrong_parent_is_refused(
     saved.add_backlog_item("EP-001", "epic")
 
     with pytest.raises(IntegrityError) as refused:
-        changes.add_item(ANALYSIS, RAW, raw_content("new"), parent_id)
+        changes.add_item(artifact_id_of(ANALYSIS), RAW, raw_content("new"), item_id_of(parent_id))
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.PARENT_ITEM}
     assert changes.changes == ()
@@ -95,20 +99,24 @@ def test_only_a_story_goes_into_an_epic(
     content = backlog_content("new", item_type)
 
     if is_allowed:
-        assert changes.add_item(BACKLOG, STORY, content, "parent").parent_id == "parent"
+        assert changes.add_item(
+            artifact_id_of(BACKLOG), STORY, content, item_id_of("parent")
+        ).parent_id == item_id_of("parent")
         return
     with pytest.raises(IntegrityError):
-        changes.add_item(BACKLOG, STORY, content, "parent")
+        changes.add_item(artifact_id_of(BACKLOG), STORY, content, item_id_of("parent"))
 
 
 def test_nothing_new_goes_under_a_superseded_parent(
     saved: SavedProject, changes: ChangeSet
 ) -> None:
     saved.add_backlog_item("EP-001", "epic")
-    changes.supersede_item("EP-001")
+    changes.supersede_item(item_id_of("EP-001"))
 
     with pytest.raises(IntegrityError) as refused:
-        changes.add_item(BACKLOG, STORY, backlog_content("new"), "EP-001")
+        changes.add_item(
+            artifact_id_of(BACKLOG), STORY, backlog_content("new"), item_id_of("EP-001")
+        )
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.CURRENT_ITEM}
 
@@ -128,10 +136,12 @@ def test_nothing_new_goes_under_a_superseded_parent(
 def test_an_item_moves_among_its_siblings(
     changes: ChangeSet, position: int | None, expected: list[str]
 ) -> None:
-    changes.move_item("RAW-002", None, position, reason=REWORK)
+    changes.move_item(item_id_of("RAW-002"), None, position, reason=REWORK)
 
     assert places(changes, ANALYSIS) == expected
-    assert [item.position for item in changes.entries.items_under(ANALYSIS, None)] == [
+    assert [
+        item.position for item in changes.entries.items_under(artifact_id_of(ANALYSIS), None)
+    ] == [
         1,
         2,
         3,
@@ -141,68 +151,75 @@ def test_an_item_moves_among_its_siblings(
 
 
 def test_an_item_keeps_its_key_when_it_moves_under_another_parent(changes: ChangeSet) -> None:
-    moved = changes.move_item("RAW-003", "SEC-001", 1, reason=REWORK, expected_version=1)
+    moved = changes.move_item(
+        item_id_of("RAW-003"), item_id_of("SEC-001"), 1, reason=REWORK, expected_version=1
+    )
 
-    assert (moved.key, moved.version, moved.parent_id) == ("RAW-003", 2, "SEC-001")
-    assert places(changes, ANALYSIS, "SEC-001") == ["RAW-003", "RAW-004"]
+    assert (moved.key, moved.version, moved.parent_id) == ("RAW-003", 2, item_id_of("SEC-001"))
+    assert places(changes, ANALYSIS, item_id_of("SEC-001")) == ["RAW-003", "RAW-004"]
     assert places(changes, ANALYSIS) == ["RAW-001", "RAW-002", "SEC-001", "SEC-002"]
 
 
 def test_a_move_tells_every_item_that_stands_somewhere_else(changes: ChangeSet) -> None:
-    changes.move_item("RAW-002", None, 1, reason=REWORK)
+    changes.move_item(item_id_of("RAW-002"), None, 1, reason=REWORK)
 
     assert changes.changes == (
         ItemMoved(
-            "RAW-002",
-            (Placement("RAW-002", None, 1), Placement("RAW-001", None, 2)),
+            item_id_of("RAW-002"),
+            (Placement(item_id_of("RAW-002"), None, 1), Placement(item_id_of("RAW-001"), None, 2)),
             REWORK,
         ),
     )
-    assert changes.entries.item("RAW-003").version == 1
-    assert changes.entries.artifact(ANALYSIS).version == 2
+    assert changes.entries.item(item_id_of("RAW-003")).version == 1
+    assert changes.entries.artifact(artifact_id_of(ANALYSIS)).version == 2
 
 
 def test_an_item_that_is_there_already_does_not_move(changes: ChangeSet) -> None:
-    changes.move_item("RAW-002", None, 2, reason=REWORK)
+    changes.move_item(item_id_of("RAW-002"), None, 2, reason=REWORK)
 
     assert changes.changes == ()
 
 
 def test_a_section_takes_what_it_holds_with_it(changes: ChangeSet) -> None:
-    changes.move_item("SEC-001", "SEC-002", reason=REWORK)
+    changes.move_item(item_id_of("SEC-001"), item_id_of("SEC-002"), reason=REWORK)
 
-    assert places(changes, ANALYSIS, "SEC-002") == ["SEC-001"]
-    assert places(changes, ANALYSIS, "SEC-001") == ["RAW-004"]
+    assert places(changes, ANALYSIS, item_id_of("SEC-002")) == ["SEC-001"]
+    assert places(changes, ANALYSIS, item_id_of("SEC-001")) == ["RAW-004"]
 
 
 def test_a_section_does_not_go_into_itself(changes: ChangeSet) -> None:
-    changes.move_item("SEC-002", "SEC-001", reason=REWORK)
+    changes.move_item(item_id_of("SEC-002"), item_id_of("SEC-001"), reason=REWORK)
 
-    assert _refused_rules(changes, "SEC-001", "SEC-001") == {RuleName.TREE}
-    assert _refused_rules(changes, "SEC-001", "SEC-002") == {RuleName.TREE}
+    assert _refused_rules(changes, "SEC-001", item_id_of("SEC-001")) == {RuleName.TREE}
+    assert _refused_rules(changes, "SEC-001", item_id_of("SEC-002")) == {RuleName.TREE}
 
 
 def test_an_item_does_not_move_to_a_wrong_parent(saved: SavedProject, changes: ChangeSet) -> None:
     saved.add_backlog_item("EP-001", "epic")
 
-    for parent_id in ("nowhere", "EP-001", "RAW-002"):
-        assert _refused_rules(changes, "RAW-001", parent_id) == {RuleName.PARENT_ITEM}
+    for parent_key in ("nowhere", "EP-001", "RAW-002"):
+        assert _refused_rules(changes, "RAW-001", item_id_of(parent_key)) == {RuleName.PARENT_ITEM}
 
 
 def test_a_superseded_item_does_not_move(changes: ChangeSet) -> None:
-    changes.supersede_item("RAW-001")
+    changes.supersede_item(item_id_of("RAW-001"))
 
-    assert _refused_rules(changes, "RAW-001", "SEC-001") == {RuleName.CURRENT_ITEM}
+    assert _refused_rules(changes, "RAW-001", item_id_of("SEC-001")) == {RuleName.CURRENT_ITEM}
 
 
 def test_sections_go_only_so_deep(changes: ChangeSet) -> None:
     deepest = None
     for level in range(MAX_SECTION_DEPTH):
-        deepest = changes.add_item(ANALYSIS, SECTION, section_content(f"{level}"), deepest).id
-    assert changes.add_item(ANALYSIS, RAW, raw_content("new"), deepest).parent_id == deepest
+        deepest = changes.add_item(
+            artifact_id_of(ANALYSIS), SECTION, section_content(f"{level}"), deepest
+        ).id
+    assert (
+        changes.add_item(artifact_id_of(ANALYSIS), RAW, raw_content("new"), deepest).parent_id
+        == deepest
+    )
 
     with pytest.raises(IntegrityError) as refused:
-        changes.add_item(ANALYSIS, SECTION, section_content("too deep"), deepest)
+        changes.add_item(artifact_id_of(ANALYSIS), SECTION, section_content("too deep"), deepest)
 
     assert {entry.rule for entry in refused.value.violations} == {RuleName.TREE}
     assert _refused_rules(changes, "SEC-001", deepest) == {RuleName.TREE}
@@ -210,15 +227,15 @@ def test_sections_go_only_so_deep(changes: ChangeSet) -> None:
 
 def test_a_move_counts_and_numbers_only_the_current_items(changes: ChangeSet) -> None:
     """A rewritten item and the one it superseded share a place; the move leaves the old one be."""
-    new = changes.rewrite_item("RAW-002", raw_content("Better"), reason=REWORK)
-    old = changes.entries.item("RAW-002")
+    new = changes.rewrite_item(item_id_of("RAW-002"), raw_content("Better"), reason=REWORK)
+    old = changes.entries.item(item_id_of("RAW-002"))
     made = len(changes.changes)
 
-    changes.move_item("RAW-001", None, 2, reason=REWORK)
+    changes.move_item(item_id_of("RAW-001"), None, 2, reason=REWORK)
 
     current = [
         (item.key, item.position)
-        for item in changes.entries.items_under(ANALYSIS, None)
+        for item in changes.entries.items_under(artifact_id_of(ANALYSIS), None)
         if item.review_status != ReviewStatus.SUPERSEDED
     ]
     assert current == [
@@ -228,7 +245,7 @@ def test_a_move_counts_and_numbers_only_the_current_items(changes: ChangeSet) ->
         ("SEC-001", 4),
         ("SEC-002", 5),
     ]
-    assert changes.entries.item("RAW-002") == old
+    assert changes.entries.item(item_id_of("RAW-002")) == old
     (moved,) = changes.changes[made:]
     assert isinstance(moved, ItemMoved)
     assert "RAW-002" not in {place.item_id for place in moved.placements}

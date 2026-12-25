@@ -4,9 +4,10 @@ from __future__ import annotations
 
 from datetime import datetime  # noqa: TC003 - FastAPI reads the annotation at run time
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Query, Request, Response
+from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 
 from khoailanggraph.modules.projects.application.project_summaries import ProjectFilters
 from khoailanggraph.modules.projects.application.projects import ProjectDraft
@@ -78,7 +79,7 @@ async def list_projects(
     views, next_cursor = page_of(
         [schemas.summary_response(summary) for summary in summaries], cursor=cursor, limit=limit
     )
-    return Page(items=views, next_cursor=next_cursor)
+    return Page.by_position(items=views, next_position=next_cursor)
 
 
 @router.post(
@@ -91,7 +92,7 @@ async def create_project(
     projects: UserProjects,
     summaries: UserProjectSummaries,
     idempotent: Idempotent,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """Create a project. The name is optional: without it, the first run names the project from
     its initial intent. A language left out is the default language of the user. A repeated
     request with the same `Idempotency-Key` gives the first answer and creates nothing."""

@@ -5,8 +5,7 @@ each change was made; only what somebody else may have changed since then is che
 
 from __future__ import annotations
 
-from functools import singledispatchmethod
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, assert_never
 
 from sqlalchemy import select
 
@@ -39,7 +38,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 )
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
 
 if TYPE_CHECKING:
@@ -53,6 +52,7 @@ if TYPE_CHECKING:
         WorkflowDocuments,
     )
     from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 # The reasons that the revisions of these changes carry.
 
@@ -68,10 +68,10 @@ class ChangeJournal(Protocol):
     def tell(self, event: ChangeEvent, data: dict[str, object]) -> None:
         """Tell the client of one change."""
 
-    def wrote_artifact(self, artifact_id: str) -> None:
+    def wrote_artifact(self, artifact_id: ArtifactId) -> None:
         """An artifact was created or changed."""
 
-    def wrote_item(self, item_id: str) -> None:
+    def wrote_item(self, item_id: ItemId) -> None:
         """An item was added."""
 
 
@@ -101,7 +101,7 @@ class ArtifactUnitOfWork:
             self.entries,
             self.workflow_documents.rules(),
             SchemaItemKeys(SqlKeyNumbers(self.session)),
-            lambda: str(new_id()),
+            new_id,
         )
 
     def save(self, changes: ChangeSet, journal: ChangeJournal) -> None:
@@ -136,34 +136,50 @@ class _Saver:
         }
         for item_id, version in expected.items():
             row = self._session.get(
-                ArtifactItemRow, UUID(item_id), populate_existing=True, with_for_update=True
+                ArtifactItemRow, item_id, populate_existing=True, with_for_update=True
             )
             if row is not None and row.version != version:
                 raise StaleItemError(row.key, row.version, version)
 
-    @singledispatchmethod
-    def save(self, change: Change) -> None:  # noqa: PLR6301 - the kinds of change need `self`
-        msg = f"no way to save {change!r}"
-        raise TypeError(msg)
+    def save(self, change: Change) -> None:
+        """Write one change of the set; every kind of change has its own way."""
+        match change:
+            case ArtifactCreated():
+                self._save_artifact_created(change)
+            case ArtifactChanged():
+                self._save_artifact_changed(change)
+            case ArtifactApproved():
+                self._save_artifact_approved(change)
+            case ItemAdded():
+                self._save_item_added(change)
+            case ItemChanged():
+                self._save_item_changed(change)
+            case ItemMoved():
+                self._save_item_moved(change)
+            case ItemSuperseded():
+                self._save_item_superseded(change)
+            case LinkAdded():
+                self._save_link_added(change)
+            case unknown:
+                assert_never(unknown)
 
-    @save.register
-    def _(self, change: ArtifactCreated) -> None:
+    def _save_artifact_created(self, change: ArtifactCreated) -> None:
         new, by = change.artifact, self._journal.origin()
         row = ArtifactRow(
-            id=UUID(new.id),
-            project_id=UUID(new.project_id),
+            id=new.id,
+            project_id=new.project_id,
             kind=new.kind,
             title=new.title,
             summary=new.summary,
             content_json=json_bytes(new.content),
-            subject_item_id=None if new.subject_id is None else UUID(new.subject_id),
+            subject_item_id=new.subject_id,
         )
         origins.write(row, "created", by)
         origins.write(row, "updated", by)
         self._session.add(row)
         self._session.flush()
         write_artifact_revision(self._session, row, ChangeReason.GENERATED, by)
-        self._journal.wrote_artifact(str(row.id))
+        self._journal.wrote_artifact(row.id)
         self._journal.tell(
             "artifact_created",
             {
@@ -174,8 +190,7 @@ class _Saver:
             },
         )
 
-    @save.register
-    def _(self, change: ArtifactChanged) -> None:
+    def _save_artifact_changed(self, change: ArtifactChanged) -> None:
         row = self._artifact(change.artifact_id)
         changed: dict[str, object] = {}
         if change.content is not None:
@@ -185,11 +200,10 @@ class _Saver:
             row.summary = change.summary
             changed["summary"] = change.summary
         bump_artifact(self._session, row, ChangeReason.GENERATED, self._journal.origin())
-        self._journal.wrote_artifact(str(row.id))
+        self._journal.wrote_artifact(row.id)
         self._tell(row, "artifact_updated", delta=changed)
 
-    @save.register
-    def _(self, change: ArtifactApproved) -> None:
+    def _save_artifact_approved(self, change: ArtifactApproved) -> None:
         row, by = self._artifact(change.artifact_id), self._journal.origin(by_user=True)
         drafts = select(ArtifactItemRow).where(
             ArtifactItemRow.artifact_id == row.id,
@@ -203,19 +217,18 @@ class _Saver:
         if row.review_status == ReviewStatus.DRAFT:
             row.review_status = ReviewStatus.APPROVED
         bump_artifact(self._session, row, ChangeReason.REVIEWED, by)
-        self._journal.wrote_artifact(str(row.id))
+        self._journal.wrote_artifact(row.id)
 
-    @save.register
-    def _(self, change: ItemAdded) -> None:
+    def _save_item_added(self, change: ItemAdded) -> None:
         new, by = change.item, self._journal.origin()
         artifact = self._artifact(new.artifact_id)
         row = ArtifactItemRow(
-            id=UUID(new.id),
+            id=new.id,
             artifact_id=artifact.id,
             project_id=artifact.project_id,
             kind=new.kind,
             key=new.key,
-            parent_item_id=None if new.parent_id is None else UUID(new.parent_id),
+            parent_item_id=new.parent_id,
             position=new.position,
             content_json=json_bytes(new.content),
         )
@@ -225,65 +238,61 @@ class _Saver:
         self._session.flush()
         self._session.add(item_revision_row(row, ChangeReason.GENERATED, by))
         bump_artifact(self._session, artifact, ChangeReason.GENERATED, by)
-        self._journal.wrote_artifact(str(artifact.id))
-        self._journal.wrote_item(str(row.id))
+        self._journal.wrote_artifact(artifact.id)
+        self._journal.wrote_item(row.id)
         self._tell(artifact, "item_created", item=row)
 
-    @save.register
-    def _(self, change: ItemChanged) -> None:
+    def _save_item_changed(self, change: ItemChanged) -> None:
         row = self._item(change.item_id)
         row.content_json = json_bytes({**read_object(row.content_json), **change.content})
         self._rewrite(row, change.reason, self._journal.origin())
         self._links_follow(row)
 
-    @save.register
-    def _(self, change: ItemMoved) -> None:
+    def _save_item_moved(self, change: ItemMoved) -> None:
         by = self._journal.origin()
         moved = self._item(change.item_id)
-        artifact = self._artifact(str(moved.artifact_id))
+        artifact = self._artifact(moved.artifact_id)
         rows = [self._item(place.item_id) for place in change.placements]
         for row, place in zip(rows, change.placements, strict=True):
-            row.parent_item_id = None if place.parent_id is None else UUID(place.parent_id)
+            row.parent_item_id = place.parent_id
             row.position = place.position
             self._write_item(row, change.reason, by)
             self._links_follow(row)
         bump_artifact(self._session, artifact, change.reason, by)
-        self._journal.wrote_artifact(str(artifact.id))
+        self._journal.wrote_artifact(artifact.id)
         for row in rows:
             self._tell(artifact, "item_updated", item=row)
 
-    @save.register
-    def _(self, change: ItemSuperseded) -> None:
+    def _save_item_superseded(self, change: ItemSuperseded) -> None:
         row = self._item(change.item_id)
         row.review_status = ReviewStatus.SUPERSEDED
         self._rewrite(row, ChangeReason.GENERATED, self._journal.origin())
 
-    @save.register
-    def _(self, change: LinkAdded) -> None:
+    def _save_link_added(self, change: LinkAdded) -> None:
         target, by = self._item(change.link.target_id), self._journal.origin()
         self._link_store.add_link(
             change.link,
-            project_id=str(target.project_id),
+            project_id=target.project_id,
             target_version=target.version,
             run_id=by.run_id,
             step_id=by.step_id,
         )
 
     # - helpers -
-    def _artifact(self, artifact_id: str) -> ArtifactRow:
-        return self._session.get_one(ArtifactRow, UUID(artifact_id))
+    def _artifact(self, artifact_id: ArtifactId) -> ArtifactRow:
+        return self._session.get_one(ArtifactRow, artifact_id)
 
-    def _item(self, item_id: str) -> ArtifactItemRow:
+    def _item(self, item_id: ItemId) -> ArtifactItemRow:
         """The item as it is saved now, kept from others until the transaction ends."""
         self._session.flush()
         return self._session.get_one(
-            ArtifactItemRow, UUID(item_id), populate_existing=True, with_for_update=True
+            ArtifactItemRow, item_id, populate_existing=True, with_for_update=True
         )
 
     def _links_follow(self, item: ArtifactItemRow) -> None:
         """The words of the item did not change with its last version: a link that was up to date
         with the version before is up to date with this one."""
-        self._link_store.follow_version(str(item.id), item.version)
+        self._link_store.follow_version(item.id, item.version)
 
     def _write_item(self, row: ArtifactItemRow, reason: ChangeReason, by: Origin) -> None:
         """The next version of a changed item, with its revision."""
@@ -296,7 +305,7 @@ class _Saver:
     def _rewrite(self, row: ArtifactItemRow, reason: ChangeReason, by: Origin) -> None:
         """The next version of a changed item and of its artifact."""
         self._write_item(row, reason, by)
-        artifact = self._artifact(str(row.artifact_id))
+        artifact = self._artifact(row.artifact_id)
         bump_artifact(self._session, artifact, reason, by)
         self._tell(artifact, "item_updated", item=row)
 

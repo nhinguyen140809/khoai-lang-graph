@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
 from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -25,14 +26,14 @@ if TYPE_CHECKING:
 type ExportTemplates = Callable[[], Mapping[str, ExportTemplate]]
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[UUID, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]
 
 
 class ProjectDocuments(Protocol):
     """The documents of a project at their current versions."""
 
     async def of_kinds(
-        self, project_id: UUID, kinds: Collection[ArtifactKind]
+        self, project_id: ProjectId, kinds: Collection[ArtifactKind]
     ) -> list[SourceDocument]:
         """The live artifacts of the project whose kind is one of `kinds`, in creation order, each
         with its live items in outline order."""
@@ -42,7 +43,7 @@ class ProjectDocuments(Protocol):
 class TraceabilityMatrices(Protocol):
     """The traceability matrix of a project, from its current trace links."""
 
-    async def of_project(self, project_id: UUID) -> TraceabilityMatrix:
+    async def of_project(self, project_id: ProjectId) -> TraceabilityMatrix:
         """The matrix of the project."""
         ...
 

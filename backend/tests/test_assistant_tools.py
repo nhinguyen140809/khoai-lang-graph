@@ -30,6 +30,7 @@ from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.settings import AssistantSettings
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.api_helpers import REGISTER
 from support.app import open_app
@@ -75,7 +76,7 @@ async def seeded(
 
     factory: async_sessionmaker[AsyncSession] = container_of(app).session_factory()
     async with factory() as session:
-        project = await projects_facade(session).project_of_any_owner(UUID(project_id))
+        project = await projects_facade(session).project_of_any_owner(ProjectId(UUID(project_id)))
         assert project is not None
         assert project is not None
         user = await session.get(UserRow, project.owner_id)

@@ -7,7 +7,7 @@ step.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import structlog
 
@@ -72,7 +72,7 @@ def check_persona_grounding(
         if record is None:
             msg = f"persona '{persona.name}' cites unknown observation key '{entry.observation}'"
             raise ValueError(msg)
-        content = cast("dict[str, Any]", record["content"])
+        content = record["content"]
         if entry.quote != str(content["evidence"]):
             msg = f"persona '{persona.name}' altered the evidence quote of {entry.observation}"
             raise ValueError(msg)

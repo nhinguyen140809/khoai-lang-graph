@@ -11,6 +11,7 @@ from khoailanggraph.domain.statuses import ReviewStatus
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 
@@ -18,14 +19,14 @@ if TYPE_CHECKING:
 class ArtifactEntry:
     """An artifact at one version, without its items."""
 
-    id: str
-    project_id: str
+    id: ArtifactId
+    project_id: ProjectId
     kind: ArtifactKind
     title: str
     content: Mapping[str, object]
     summary: str | None = None
     # The item that the artifact is about, such as the persona of an interview.
-    subject_id: str | None = None
+    subject_id: ItemId | None = None
     version: int = 1
     review_status: ReviewStatus = ReviewStatus.DRAFT
 
@@ -34,13 +35,13 @@ class ArtifactEntry:
 class ItemEntry:
     """An item of an artifact at one version."""
 
-    id: str
-    project_id: str
-    artifact_id: str
+    id: ItemId
+    project_id: ProjectId
+    artifact_id: ArtifactId
     kind: ItemKind
     key: str
     content: Mapping[str, object]
-    parent_id: str | None = None
+    parent_id: ItemId | None = None
     # Its place among the items with the same parent, from 1.
     position: int = 1
     version: int = 1
@@ -52,8 +53,8 @@ class LinkEntry:
     """A trace link, from the later item to the earlier one."""
 
     link_type: LinkType
-    source_id: str
-    target_id: str
+    source_id: ItemId
+    target_id: ItemId
     source_quote: str | None = None
     target_quote: str | None = None
     note: str | None = None
@@ -71,25 +72,25 @@ class LinkEntry:
 class EntryLookup(Protocol):
     """Reads the saved entries. A deleted entry is not found."""
 
-    def artifact(self, artifact_id: str) -> ArtifactEntry | None:
+    def artifact(self, artifact_id: ArtifactId) -> ArtifactEntry | None:
         """An artifact by its id."""
 
     def newest_artifact(
-        self, project_id: str, kind: ArtifactKind, subject_id: str | None = None
+        self, project_id: ProjectId, kind: ArtifactKind, subject_id: ItemId | None = None
     ) -> ArtifactEntry | None:
         """The artifact of a kind that was created last, about `subject_id` when it is given."""
 
-    def item(self, item_id: str) -> ItemEntry | None:
+    def item(self, item_id: ItemId) -> ItemEntry | None:
         """An item by its id."""
 
-    def items_of(self, artifact_id: str) -> Sequence[ItemEntry]:
+    def items_of(self, artifact_id: ArtifactId) -> Sequence[ItemEntry]:
         """The items of an artifact, in the order of their positions."""
 
-    def item_count(self, artifact_id: str) -> int:
+    def item_count(self, artifact_id: ArtifactId) -> int:
         """How many items the artifact ever had, the deleted ones included."""
 
-    def links_from(self, item_id: str) -> Sequence[LinkEntry]:
+    def links_from(self, item_id: ItemId) -> Sequence[LinkEntry]:
         """The links whose source is the item."""
 
-    def links_of_type(self, project_id: str, link_type: LinkType) -> Sequence[LinkEntry]:
+    def links_of_type(self, project_id: ProjectId, link_type: LinkType) -> Sequence[LinkEntry]:
         """All links of a type in a project."""

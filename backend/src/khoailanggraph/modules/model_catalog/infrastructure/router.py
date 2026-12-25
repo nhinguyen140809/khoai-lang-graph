@@ -24,4 +24,4 @@ async def list_models(
     """The models a user may pick, ordered by `model_id`."""
     entries = [catalog_entry_response(entry) for entry in catalog.entries()]
     window, next_cursor = page_of(entries, cursor=cursor, limit=limit)
-    return Page(items=window, next_cursor=next_cursor)
+    return Page.by_position(items=window, next_position=next_cursor)

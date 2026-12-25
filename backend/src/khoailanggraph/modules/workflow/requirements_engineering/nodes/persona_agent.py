@@ -98,6 +98,6 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         dict(transcript["content"]) | {"turn_count": turn_no},
     )
     return {
-        "interview_transcripts": merge_transcripts(state, dict(closed)),
+        "interview_transcripts": merge_transcripts(state, closed),
         "interview_turn": turn_no,
     }

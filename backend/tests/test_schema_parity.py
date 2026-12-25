@@ -15,6 +15,7 @@ import pytest
 
 from khoailanggraph.domain import registry
 from khoailanggraph.modules.workflow.requirements_engineering import definition as workflow
+from khoailanggraph.shared.types.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_SCHEMAS = REPO_ROOT / "docs" / "schemas"
@@ -24,7 +25,7 @@ LATEST_VERSION = workflow.latest_definition().version
 DOCS_DEFINITION = DOCS_WORKFLOW / f"requirements_engineering.v{LATEST_VERSION}.json"
 
 
-def _docs_schema(kind: str) -> Path:
+def _docs_schema(kind: EntryKind) -> Path:
     group = "artifacts" if registry.is_artifact(kind) else "items"
     return DOCS_SCHEMAS / group / registry.schema_filename(kind)
 
@@ -38,7 +39,7 @@ def test_every_kind_has_a_docs_copy() -> None:
 
 
 @pytest.mark.parametrize("kind", sorted(registry.CONTENT_MODELS))
-def test_schema_bytes_match_docs(kind: str) -> None:
+def test_schema_bytes_match_docs(kind: EntryKind) -> None:
     assert registry.schema_bytes(kind) == _docs_schema(kind).read_bytes()
 
 

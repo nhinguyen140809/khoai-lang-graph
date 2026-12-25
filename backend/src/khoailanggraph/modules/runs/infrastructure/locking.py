@@ -9,12 +9,12 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
-def lock_run(session: Session, run_id: UUID) -> RunRow | None:
+
+def lock_run(session: Session, run_id: RunId) -> RunRow | None:
     """A run as it is now; nothing else starts, ends or resumes it until the transaction ends."""
     run = session.get(RunRow, run_id)
     if run is None:

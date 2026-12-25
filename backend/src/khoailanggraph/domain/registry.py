@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 from importlib import resources
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.domain.artifacts import (
     ElicitationPlanContent,
@@ -41,78 +41,85 @@ from khoailanggraph.domain.items import (
     StakeholderObservationContent,
     ValidationIssueContent,
 )
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from pydantic import BaseModel
+
+    from khoailanggraph.shared.types.workflow_kinds import EntryKind
 
 _DEFAULT_SCHEMA_VERSION = 1
 
 # The canonical schema version of every kind, mirroring the `schema_version`
 # of `definition.v2.json` (persona + persona_catalog moved to v2, persona to
 # v3 for its face, there).
-SCHEMA_VERSIONS: dict[str, int] = {
-    "persona": 3,
-    "persona_catalog": 2,
+SCHEMA_VERSIONS: dict[EntryKind, int] = {
+    ItemKind("persona"): 3,
+    ArtifactKind("persona_catalog"): 2,
 }
 
-ARTIFACT_CONTENT_MODELS: dict[str, type[BaseModel]] = {
-    "elicitation_plan": ElicitationPlanContent,
-    "research_corpus": ResearchCorpusContent,
-    "persona_catalog": PersonaCatalogContent,
-    "interview_transcript": InterviewTranscriptContent,
-    "requirements_analysis": RequirementsAnalysisContent,
-    "requirement_specification": RequirementSpecificationContent,
-    "product_backlog": ProductBacklogContent,
-    "validation_report": ValidationReportContent,
+ARTIFACT_CONTENT_MODELS: dict[ArtifactKind, type[BaseModel]] = {
+    ArtifactKind("elicitation_plan"): ElicitationPlanContent,
+    ArtifactKind("research_corpus"): ResearchCorpusContent,
+    ArtifactKind("persona_catalog"): PersonaCatalogContent,
+    ArtifactKind("interview_transcript"): InterviewTranscriptContent,
+    ArtifactKind("requirements_analysis"): RequirementsAnalysisContent,
+    ArtifactKind("requirement_specification"): RequirementSpecificationContent,
+    ArtifactKind("product_backlog"): ProductBacklogContent,
+    ArtifactKind("validation_report"): ValidationReportContent,
 }
 
-ITEM_CONTENT_MODELS: dict[str, type[BaseModel]] = {
-    "section": SectionContent,
-    "source_document": SourceDocumentContent,
-    "stakeholder_observation": StakeholderObservationContent,
-    "persona": PersonaContent,
-    "interview_message": InterviewMessageContent,
-    "raw_requirement": RawRequirementContent,
-    "analyzed_requirement": AnalyzedRequirementContent,
-    "latent_need": LatentNeedContent,
-    "assumption": AssumptionContent,
-    "ambiguity_issue": AmbiguityIssueContent,
-    "conflict": ConflictContent,
-    "spec_requirement": SpecRequirementContent,
-    "backlog_item": BacklogItemContent,
-    "validation_issue": ValidationIssueContent,
+ITEM_CONTENT_MODELS: dict[ItemKind, type[BaseModel]] = {
+    ItemKind("section"): SectionContent,
+    ItemKind("source_document"): SourceDocumentContent,
+    ItemKind("stakeholder_observation"): StakeholderObservationContent,
+    ItemKind("persona"): PersonaContent,
+    ItemKind("interview_message"): InterviewMessageContent,
+    ItemKind("raw_requirement"): RawRequirementContent,
+    ItemKind("analyzed_requirement"): AnalyzedRequirementContent,
+    ItemKind("latent_need"): LatentNeedContent,
+    ItemKind("assumption"): AssumptionContent,
+    ItemKind("ambiguity_issue"): AmbiguityIssueContent,
+    ItemKind("conflict"): ConflictContent,
+    ItemKind("spec_requirement"): SpecRequirementContent,
+    ItemKind("backlog_item"): BacklogItemContent,
+    ItemKind("validation_issue"): ValidationIssueContent,
 }
 
-CONTENT_MODELS: dict[str, type[BaseModel]] = {**ARTIFACT_CONTENT_MODELS, **ITEM_CONTENT_MODELS}
+_KIND_MODELS: tuple[tuple[EntryKind, type[BaseModel]], ...] = (
+    *ARTIFACT_CONTENT_MODELS.items(),
+    *ITEM_CONTENT_MODELS.items(),
+)
+CONTENT_MODELS: dict[EntryKind, type[BaseModel]] = dict(_KIND_MODELS)
 
 
-def content_model(kind: str) -> type[BaseModel]:
+def content_model(kind: EntryKind) -> type[BaseModel]:
     """The typed content model of a kind; KeyError means the kind is unknown."""
     return CONTENT_MODELS[kind]
 
 
-def is_artifact(kind: str) -> bool:  # noqa: D103 - older than the rule
+def is_artifact(kind: EntryKind) -> bool:  # noqa: D103 - older than the rule
     return kind in ARTIFACT_CONTENT_MODELS
 
 
-def schema_version(kind: str) -> int:
+def schema_version(kind: EntryKind) -> int:
     """The canonical schema version of a kind (default 1)."""
     return SCHEMA_VERSIONS.get(kind, _DEFAULT_SCHEMA_VERSION)
 
 
-def schema_filename(kind: str) -> str:
+def schema_filename(kind: EntryKind) -> str:
     """The canonical schema file name of a kind, e.g. `spec_requirement.v1.json`."""
     return f"{kind}.v{schema_version(kind)}.json"
 
 
-def schema_bytes(kind: str) -> bytes:
+def schema_bytes(kind: EntryKind) -> bytes:
     """The exact bytes of a kind's canonical content schema file."""
     return (
         resources.files("khoailanggraph.domain") / "content_schemas" / schema_filename(kind)
     ).read_bytes()
 
 
-def schema_dict_at(kind: str, version: int) -> dict[str, Any] | None:
+def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
     """A kind's content schema at one version, parsed; none when that version does not exist."""
     if kind not in CONTENT_MODELS:
         return None
@@ -122,14 +129,27 @@ def schema_dict_at(kind: str, version: int) -> dict[str, Any] | None:
         ).read_bytes()
     except FileNotFoundError:
         return None
-    return cast("dict[str, Any]", json.loads(raw))
+    schema: dict[str, Any] = json.loads(raw)
+    return schema
 
 
-def schema_dict(kind: str) -> dict[str, Any]:
+def schema_dict(kind: EntryKind) -> dict[str, Any]:
     """A kind's canonical content schema, parsed."""
-    return cast("dict[str, Any]", json.loads(schema_bytes(kind)))
+    schema: dict[str, Any] = json.loads(schema_bytes(kind))
+    return schema
 
 
-def all_kinds() -> list[str]:
+def kind_named(name: str) -> EntryKind | None:
+    """The artifact kind or item kind of this name, or None when no kind has a canonical schema of
+    that name."""
+    return next((kind for kind in CONTENT_MODELS if kind == name), None)
+
+
+def all_kinds() -> list[EntryKind]:
     """Every kind that has a canonical schema, artifact and item kinds alike."""
     return sorted(CONTENT_MODELS)
+
+
+def all_item_kinds() -> list[ItemKind]:
+    """Every item kind that has a canonical schema."""
+    return sorted(ITEM_CONTENT_MODELS)

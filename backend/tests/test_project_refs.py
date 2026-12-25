@@ -63,7 +63,7 @@ async def test_the_newest_report_is_read_and_not_the_one_with_the_most_versions(
         session.add(older)
         session.flush()
 
-        found = run_unit_of_work(session).entries.newest_artifact(str(newest.project_id), kind)
+        found = run_unit_of_work(session).entries.newest_artifact(newest.project_id, kind)
 
         assert found is not None
-        assert found.id == str(newest.id)
+        assert found.id == newest.id

@@ -14,6 +14,7 @@ from structlog.contextvars import merge_contextvars
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
 from khoailanggraph.main import create_app
 from khoailanggraph.modules.execution.infrastructure import jobs
+from khoailanggraph.shared.types.aggregate_ids import RunId
 from support.params import as_params
 from support.settings import make_settings
 
@@ -87,11 +88,11 @@ async def test_a_response_to_an_error_nobody_caught_carries_the_id_too() -> None
 def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    first, second = uuid4(), uuid4()
+    first, second = RunId(uuid4()), RunId(uuid4())
     following = {first: second, second: None}
 
     class LoggingWalker:
-        def __init__(self, _engine: object, run_id: UUID, _dependencies: object) -> None:
+        def __init__(self, _engine: object, run_id: RunId, _dependencies: object) -> None:
             self.run_id = run_id
 
         def execute(self, _resume: UUID | None = None) -> UUID | None:

@@ -9,10 +9,12 @@ from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.domain.thread import ThreadStatus
+from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
 class ThreadRow(Base):
@@ -20,8 +22,8 @@ class ThreadRow(Base):
 
     __tablename__ = "threads"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[ThreadId] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
@@ -29,7 +31,7 @@ class ThreadRow(Base):
     status: Mapped[ThreadStatus] = mapped_column(
         StrEnumType(ThreadStatus), default=ThreadStatus.ACTIVE, nullable=False
     )
-    current_stage: Mapped[str | None] = mapped_column(String, nullable=True)
+    current_stage: Mapped[ThreadStage | None] = mapped_column(String, nullable=True)
     last_message_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False, index=True
     )
@@ -48,13 +50,13 @@ class MessageRow(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    thread_id: Mapped[uuid.UUID] = mapped_column(
+    thread_id: Mapped[ThreadId] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
-    run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
+    run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True, index=True)
     author: Mapped[MessageAuthor] = mapped_column(StrEnumType(MessageAuthor), nullable=False)
-    agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     delivery: Mapped[MessageDelivery | None] = mapped_column(
         StrEnumType(MessageDelivery), nullable=True, index=True

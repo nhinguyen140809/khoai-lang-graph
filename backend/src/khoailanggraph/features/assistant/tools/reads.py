@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from importlib import resources
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from sqlalchemy import func, select
 from yaml import safe_load
@@ -20,6 +19,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
+    NodeId,
     checkpoint_purpose,
     latest_definition,
     latest_link_types,
@@ -135,7 +135,7 @@ async def trace_item(ctx: ToolContext, key: str | None) -> str:
     ctx.reads.note_item(row)
     ctx.reads.subject = item_title(row)
     trace = await _traceability(ctx).item_trace(
-        UUID(str(row.id)), direction="both", depth=ctx.limits.assistant_read_trace_depth
+        row.id, direction="both", depth=ctx.limits.assistant_read_trace_depth
     )
     if not trace.links:
         return f"{row.key} has no trace link."
@@ -159,7 +159,7 @@ async def step_info(ctx: ToolContext, key: str | None) -> str:  # noqa: RUF029 -
     if key is None or not key.strip():
         return "The steps are: " + ", ".join(sorted(nodes)) + "."
     name = key.strip()
-    node = nodes.get(name)
+    node = nodes.get(NodeId(name))
     if node is None:
         return f"There is no step called {name}. The steps are: " + ", ".join(sorted(nodes)) + "."
     ctx.reads.subject = str(node.get("label") or name)
@@ -220,7 +220,7 @@ async def project_overview(ctx: ToolContext, key: str | None) -> str:  # noqa: A
 async def coverage_gaps(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - no key to give
     """The items that lack a link they should have, or whose link is out of date, by reason."""
     reads = _traceability(ctx)
-    coverage = trace_links.coverage_view(await reads.coverage(UUID(str(ctx.project.id))))
+    coverage = trace_links.coverage_view(await reads.coverage(ctx.project.id))
     shown = ctx.limits.assistant_read_max_gap_items
     lines: list[str] = []
     for gap in coverage.gaps:

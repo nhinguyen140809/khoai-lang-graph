@@ -10,12 +10,11 @@ from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.shared.types.errors import invalid_state, version_conflict
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.artifacts.application.ports import ProjectRuns
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
-async def check_no_step_runs(project_runs: ProjectRuns, project_id: UUID) -> None:
+async def check_no_step_runs(project_runs: ProjectRuns, project_id: ProjectId) -> None:
     """Refuse with `invalid_state` a change while a run of the project is queued or running."""
     if await project_runs.has_queued_or_running_run(project_id):
         raise invalid_state(messages.STEP_MAY_RUN)

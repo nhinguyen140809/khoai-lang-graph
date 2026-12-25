@@ -9,6 +9,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.documents.domain.document import DocumentFormat, TextStatus
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.documents.domain.document import (
@@ -39,7 +40,7 @@ class DocumentResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: UUID
-    project_id: UUID
+    project_id: ProjectId
     title: str
     filename: str
     format: DocumentFormat

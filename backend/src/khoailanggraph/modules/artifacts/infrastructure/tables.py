@@ -7,7 +7,6 @@ append (never rewritten) with the origin and reason of every change.
 
 from __future__ import annotations
 
-import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING
 
@@ -24,6 +23,8 @@ from khoailanggraph.platform.origin import (
     CreatedOriginMixin,
     UpdatedOriginMixin,
 )
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from sqlalchemy.engine.default import DefaultExecutionContext
@@ -32,24 +33,24 @@ if TYPE_CHECKING:
 def _current_schema_version(context: DefaultExecutionContext) -> int:
     """The version of the content schema of the row's kind that a new row is written with."""
     parameters = context.get_current_parameters()  # type: ignore[no-untyped-call]
-    return schema_version(str(parameters["kind"]))
+    return schema_version(ArtifactKind(str(parameters["kind"])))
 
 
 class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifacts"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[ArtifactId] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    kind: Mapped[ArtifactKind] = mapped_column(String, nullable=False, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     schema_version: Mapped[int] = mapped_column(
         Integer, default=_current_schema_version, nullable=False
     )
     content_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
-    subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    subject_item_id: Mapped[ItemId | None] = mapped_column(Uuid(), nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     review_status: Mapped[ReviewStatus] = mapped_column(
         StrEnumType(ReviewStatus), default=ReviewStatus.DRAFT, nullable=False
@@ -62,16 +63,16 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 -
 class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_items"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    artifact_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[ItemId] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    artifact_id: Mapped[ArtifactId] = mapped_column(
         Uuid(), ForeignKey("artifacts.id"), nullable=False, index=True
     )
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    kind: Mapped[ItemKind] = mapped_column(String, nullable=False, index=True)
     key: Mapped[str] = mapped_column(String, nullable=False, index=True)
-    parent_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    parent_item_id: Mapped[ItemId | None] = mapped_column(Uuid(), nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     schema_version: Mapped[int] = mapped_column(
         Integer, default=_current_schema_version, nullable=False
@@ -89,7 +90,7 @@ class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D1
 class ArtifactRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "artifact_revisions"
 
-    artifact_id: Mapped[uuid.UUID] = mapped_column(
+    artifact_id: Mapped[ArtifactId] = mapped_column(
         Uuid(), ForeignKey("artifacts.id"), primary_key=True
     )
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -106,7 +107,7 @@ class ArtifactRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than 
 class ItemRevisionRow(ChangedOriginMixin, Base):  # noqa: D101 - older than the rule
     __tablename__ = "item_revisions"
 
-    item_id: Mapped[uuid.UUID] = mapped_column(
+    item_id: Mapped[ItemId] = mapped_column(
         Uuid(), ForeignKey("artifact_items.id"), primary_key=True
     )
     version: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -125,7 +126,7 @@ class ProjectKeyCounterRow(Base):
 
     __tablename__ = "project_key_counters"
 
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), primary_key=True
     )
     prefix: Mapped[str] = mapped_column(String, primary_key=True)

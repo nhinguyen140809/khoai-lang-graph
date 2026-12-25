@@ -27,6 +27,7 @@ from khoailanggraph.modules.threads.infrastructure.sequence import add_message_s
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
+    DirectiveKind,
     DirectiveSource,
     NodeId,
     REState,
@@ -35,6 +36,7 @@ from khoailanggraph.modules.workflow import (
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -149,7 +151,7 @@ class StartingState:
         self.walk.journal.user_id = decision.decided_by
         if chosen.get("approves"):
             for ref in read_list(interrupt.artifacts_json):
-                self.walk.changes.approve_artifact(str(ref["artifact_id"]))
+                self.walk.changes.approve_artifact(parse_artifact_id(str(ref["artifact_id"])))
             run_unit_of_work(self.walk.session).save(self.walk.changes, self.walk.journal)
         target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
         settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)
@@ -160,7 +162,7 @@ class StartingState:
         elif option and not chosen.get("approves"):
             directive = SqlDirectiveSink(self.walk.session, lambda: None).create_directive(
                 str(self.walk.run.id),
-                "rework",
+                DirectiveKind.REWORK,
                 target_node=target,
                 source=DirectiveSource.REVIEW_FEEDBACK,
                 iteration=int(state["iteration_count"]),
@@ -170,7 +172,7 @@ class StartingState:
             )
             state["rework_directives"] = [*state["rework_directives"], directive]
         state["start_at"] = target
-        self.walk.run.current_stage = str(state["current_stage"])
+        self.walk.run.current_stage = state["current_stage"]
         # A walk that begins again after this step, or a retry from the next one, finds the answer.
         step.state_json = run_json_bytes(state)
         return state
@@ -278,8 +280,10 @@ def settle_asked_idea(
     research and the interviews read. Questions asked about a message go back to the router with
     the message, so that it reads the message together with the answers, even when the user left
     them blank."""
-    spec = workflow.latest_definition().graph.nodes().get(node, {})
-    if workflow.checkpoint_purpose(spec) is not CheckpointPurpose.ASK or "asks_before" in spec:  # noqa: PLR2004 - older than the rule
+    spec = workflow.latest_definition().graph.nodes().get(node)
+    if workflow.checkpoint_purpose(spec) is not CheckpointPurpose.ASK or (
+        spec is not None and spec.get("asks_before") is not None
+    ):
         return
     text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
     if target == INTENT_ROUTER:

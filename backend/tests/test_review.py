@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.modules.workflow import NodeId
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import asking
@@ -24,10 +26,16 @@ from khoailanggraph.modules.workflow.requirements_engineering.task_brief import 
 if TYPE_CHECKING:
     from pydantic import BaseModel
 
-    from khoailanggraph.modules.workflow import NodeId
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        NodeDefinition,
+    )
+    from khoailanggraph.modules.workflow.requirements_engineering.review import AskedQuestion
 
 # The questions of the agent come with an `ask` checkpoint; its spec is the review one with them on.
-SPEC = {**wf.latest_definition().graph.nodes()["checkpoint_analysis"], "agent_questions": True}
+SPEC: NodeDefinition = {
+    **wf.latest_definition().graph.nodes()[NodeId("checkpoint_analysis")],
+    "agent_questions": True,
+}
 
 
 def _question(**fields: Any) -> dict[str, Any]:
@@ -103,7 +111,9 @@ def test_a_multiple_choice_defaults_to_the_first_choice_when_the_default_is_not_
 
     assert question["type"] == "multi_select"
     assert question["min_selected"] == 1
-    assert question["default_answer"]["choice_keys"] == ["students"]
+    default = question["default_answer"]
+    assert default is not None
+    assert default["choice_keys"] == ["students"]
 
 
 def test_a_free_text_question_is_optional() -> None:
@@ -135,7 +145,7 @@ def test_a_question_that_breaks_a_rule_is_dropped_and_at_most_three_are_kept() -
 
 
 def test_a_checkpoint_that_does_not_allow_questions_asks_none() -> None:
-    spec = {**SPEC, "agent_questions": False}
+    spec: NodeDefinition = {**SPEC, "agent_questions": False}
 
     assert checkpoint_review(spec, {"questions": [_question()]})["questions"] == []
 
@@ -143,9 +153,12 @@ def test_a_checkpoint_that_does_not_allow_questions_asks_none() -> None:
 def test_the_answers_become_lines_for_the_agents_that_go_on() -> None:
     (question,) = checkpoint_review(SPEC, {"questions": [_question()]})["questions"]
 
-    chosen = describe_answers([question], {"winner": {"choice_keys": ["librarian"]}})
+    chosen = describe_answers(
+        [question], {"winner": {"choice_keys": ["librarian"], "text": None, "number": None}}
+    )
     explained = describe_answers(
-        [question], {"winner": {"choice_keys": ["other"], "text": "Both, by turns"}}
+        [question],
+        {"winner": {"choice_keys": ["other"], "text": "Both, by turns", "number": None}},
     )
     accepted = describe_answers([question], {})
 
@@ -156,9 +169,21 @@ def test_the_answers_become_lines_for_the_agents_that_go_on() -> None:
 
 
 def test_questions_of_the_definition_are_not_repeated_in_the_decisions() -> None:
-    question = {"key": "q", "source": "definition", "prompt": "P", "choices": []}
+    question: AskedQuestion = {
+        "key": "q",
+        "type": QuestionType.FREE_TEXT,
+        "prompt": "P",
+        "required": False,
+        "choices": [],
+        "min_selected": None,
+        "max_selected": None,
+        "default_answer": None,
+        "source": "definition",
+    }
 
-    assert describe_answers([question], {"q": {"text": "x"}}) == ""
+    assert (
+        describe_answers([question], {"q": {"choice_keys": [], "text": "x", "number": None}}) == ""
+    )
 
 
 def test_the_suggestions_of_a_review_can_only_name_the_options_of_its_checkpoint() -> None:
@@ -171,7 +196,8 @@ def test_the_suggestions_of_a_review_can_only_name_the_options_of_its_checkpoint
         option = model.model_json_schema()["$defs"][f"ReviewOptionOf_{checkpoint}"]
 
         assert option["properties"]["key"]["enum"] == [
-            entry["key"] for entry in wf.latest_definition().graph.nodes()[checkpoint]["options"]
+            entry["key"]
+            for entry in wf.latest_definition().graph.nodes()[NodeId(checkpoint)]["options"]
         ]
 
 
@@ -197,7 +223,7 @@ def test_something_else_has_words_of_its_own_and_never_a_suggested_text() -> Non
 
 
 def test_the_questions_before_the_research_are_choices_with_the_assumption_of_the_planner() -> None:
-    ask = wf.latest_definition().graph.nodes()["checkpoint_plan"]
+    ask = wf.latest_definition().graph.nodes()[NodeId("checkpoint_plan")]
     # The brief as the planner leaves it: what it asks the user before the research begins.
     brief = {
         "questions": [
@@ -224,7 +250,9 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
 
     login = questions[0]
     assert login["type"] == "single_select"
-    assert login["default_answer"]["choice_keys"] == ["campus"]
+    default = login["default_answer"]
+    assert default is not None
+    assert default["choice_keys"] == ["campus"]
     assert [choice["key"] for choice in login["choices"]] == ["campus", "own", "other"]
     assert login["choices"][-1]["requires_text"] is True
     assert login["choices"][0]["description"].startswith("No new password")
@@ -233,7 +261,7 @@ def test_the_questions_before_the_research_are_choices_with_the_assumption_of_th
 
 
 def test_an_ask_without_a_brief_has_no_question() -> None:
-    ask = wf.latest_definition().graph.nodes()["ask_personas"]
+    ask = wf.latest_definition().graph.nodes()[NodeId("ask_personas")]
     assert checkpoints._questions_to_ask(ask, {}) == []  # type: ignore[typeddict-item]  # noqa: SLF001 - older than the rule
 
 

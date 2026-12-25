@@ -34,7 +34,12 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, latest_definition
+from khoailanggraph.modules.workflow import (
+    ASSISTANCE,
+    MAIN_WORKFLOW,
+    latest_definition,
+    stage_names,
+)
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -49,6 +54,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 
 logger = structlog.get_logger(__name__)
 
@@ -61,7 +67,7 @@ class ReplyJob:
 
     user_id: UUID
     message_id: UUID
-    run_id: UUID
+    run_id: RunId
     choices: RunChoices = field(default_factory=RunChoices)
 
 
@@ -74,7 +80,7 @@ class ReplyContext:
     assistant: AssistantSettings
     clients: ModelClients
     open_session: Callable[[], AsyncSession]
-    start_run: Callable[[AsyncSession, UUID], Awaitable[None]]
+    start_run: Callable[[AsyncSession, RunId], Awaitable[None]]
     start_reply: Callable[[AsyncSession, ReplyJob], Awaitable[None]]
 
 
@@ -118,7 +124,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
                 workflow_name=latest_definition().name,
                 workflow_version=latest_definition().version,
                 status=RunStatus.QUEUED,
-                current_stage="intent_routing",
+                current_stage=stage_names.INTENT_ROUTING,
                 run_config_json=json_bytes(resolved),
                 input_json=json_bytes(run_config_rules.choices_input(rows.choices)),
                 usage_json=json_bytes(service.ZERO_USAGE),
@@ -213,7 +219,7 @@ async def _reply_one(
         )
 
 
-async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | None:
+async def _next_waiting(session: AsyncSession, thread_id: ThreadId) -> MessageRow | None:
     """The oldest message of the thread that waits for a run of the assistant that has ended, or
     that is gone because its message was about the work."""
     ended = and_(

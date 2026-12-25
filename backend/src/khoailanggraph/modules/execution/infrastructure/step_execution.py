@@ -22,8 +22,9 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import run_code_named
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -61,7 +62,8 @@ class StepExecution:
         """The node is about to run: its step begins."""
         walk = self.walk
         run = walk.run
-        spec = workflow.latest_definition().graph.nodes().get(node, {})
+        spec = workflow.latest_definition().graph.nodes().get(node)
+        node_stage = None if spec is None else spec.get("stage")
         state = walk.state
         subject = None
         if state is not None and node in PERSONA_NODES:
@@ -71,11 +73,11 @@ class StepExecution:
             run_id=run.id,
             sequence=run.step_count + 1,
             node=node,
-            agent_role=spec.get("agent_role"),
-            stage=str(spec.get("stage") or run.current_stage),
+            agent_role=None if spec is None else spec.get("agent_role"),
+            stage=node_stage or run.current_stage,
             status=StepStatus.RUNNING,
             iteration=int(state["iteration_count"]) if state is not None else 0,
-            subject_item_id=UUID(str(subject["item_id"])) if subject else None,
+            subject_item_id=parse_item_id(str(subject["item_id"])) if subject else None,
             started_at=utcnow(),
         )
         walk.session.add(step)
@@ -155,7 +157,7 @@ class StepExecution:
             error = dict(self.returned.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
             walk.failure = (run_code_named(error.get("code")), step.error)
-        walk.run.current_stage = str(state.get("current_stage", walk.run.current_stage))
+        walk.run.current_stage = state.get("current_stage", walk.run.current_stage)
         walk.run.iteration_count = int(state.get("iteration_count", 0))
         walk.journal.tell(
             "node_end",
@@ -178,7 +180,7 @@ class StepExecution:
         walk = self.walk
         session = walk.session
         payload = self.returned.get("interrupt_payload")
-        spec = workflow.latest_definition().graph.nodes().get(step.node, {})
+        spec = workflow.latest_definition().graph.nodes().get(step.node)
         if payload:
             row = self._interrupt_row(step, payload)
             session.add(row)
@@ -208,9 +210,9 @@ class StepExecution:
             row = self._interrupt_row(
                 step,
                 {
-                    "prompt": spec.get("prompt", ""),
-                    "options": spec.get("options", []),
-                    "questions": spec.get("questions", []),
+                    "prompt": "" if spec is None else spec.get("prompt", ""),
+                    "options": [] if spec is None else spec.get("options", []),
+                    "questions": [] if spec is None else spec.get("questions", []),
                     "review_artifacts": [],
                 },
             )

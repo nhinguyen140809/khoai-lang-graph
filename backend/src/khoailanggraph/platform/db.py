@@ -137,13 +137,14 @@ def _prepare_sqlite(engine: Engine) -> None:
     """Open each SQLite connection in WAL, for readers beside the one writer, with its foreign
     keys checked and a wait for the write lock."""
 
-    @event.listens_for(engine, "connect")
     def _set_pragmas(dbapi_connection: DBAPIConnection, _record: object) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.execute("PRAGMA foreign_keys=ON")
         cursor.execute("PRAGMA busy_timeout=15000")
         cursor.close()
+
+    event.listen(engine, "connect", _set_pragmas)
 
 
 def make_async_engine(settings: DatabaseSettings) -> AsyncEngine:

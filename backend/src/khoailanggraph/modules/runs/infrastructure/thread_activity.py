@@ -14,10 +14,10 @@ from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
     from khoailanggraph.shared.types.run_status import RunStatus
 
 
@@ -28,7 +28,7 @@ class SqlThreadRunOverview(ThreadRunOverview):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def active_run_ids(self, thread_ids: Collection[UUID]) -> dict[UUID, UUID]:
+    async def active_run_ids(self, thread_ids: Collection[ThreadId]) -> dict[ThreadId, RunId]:
         """The run of each thread that is queued, running or waiting for a review; a thread holds
         at most one such run of each workflow. A thread without one is missing."""
         rows = await self._db.execute(
@@ -40,7 +40,9 @@ class SqlThreadRunOverview(ThreadRunOverview):
         )
         return {row.thread_id: row.id for row in rows}
 
-    async def latest_run_statuses(self, thread_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
+    async def latest_run_statuses(
+        self, thread_ids: Collection[ThreadId]
+    ) -> dict[ThreadId, RunStatus]:
         """The status of the latest run of each thread, finished or not; a thread before its first
         run is missing."""
         rows = await self._db.execute(
@@ -49,7 +51,7 @@ class SqlThreadRunOverview(ThreadRunOverview):
                 RunRow.workflow_name == MAIN_WORKFLOW.name,
             )
         )
-        latest: dict[UUID, tuple[int, RunStatus]] = {}
+        latest: dict[ThreadId, tuple[int, RunStatus]] = {}
         for thread_id, number, status in rows.all():
             if thread_id not in latest or number > latest[thread_id][0]:
                 latest[thread_id] = (number, status)
@@ -63,7 +65,7 @@ class SqlUnfinishedThreadRuns(UnfinishedThreadRuns):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def has_unfinished_run(self, thread_id: UUID) -> bool:
+    async def has_unfinished_run(self, thread_id: ThreadId) -> bool:
         """Whether a run of the thread, of any workflow, is queued, running or waiting for a
         review."""
         count = await self._db.scalar(

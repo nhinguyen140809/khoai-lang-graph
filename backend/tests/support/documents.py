@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.documents.domain.document import DocumentVersion, UploadedDocument
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class InMemoryDocumentRepository(DocumentReadRepository, DocumentWriteRepository):
@@ -27,7 +28,9 @@ class InMemoryDocumentRepository(DocumentReadRepository, DocumentWriteRepository
     async def by_id(self, document_id: UUID) -> UploadedDocument | None:
         return self.documents.get(document_id)
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> DocumentPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> DocumentPage:
         live = [document for document in self.documents.values() if document.is_live_in(project_id)]
         page = live[cursor : cursor + limit]
         more = cursor + limit < len(live)

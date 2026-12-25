@@ -12,13 +12,14 @@ from khoailanggraph.modules.projects.domain.project import ProjectStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.language import Language
 
 
 class ProjectRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "projects"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    id: Mapped[ProjectId] = mapped_column(Uuid(), primary_key=True, default=new_id)
     owner_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("users.id"), nullable=False, index=True
     )

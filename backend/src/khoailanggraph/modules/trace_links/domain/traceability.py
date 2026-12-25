@@ -10,19 +10,26 @@ interview. A definition with other kinds needs no change here.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.shared.types.aggregate_ids import parse_item_id
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
-DERIVATION = "derived_from"
-EVIDENCE = "evidenced_by"
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from khoailanggraph.domain.links import LinkTypeRules
+    from khoailanggraph.shared.types.aggregate_ids import ItemId
+
+DERIVATION = LinkType("derived_from")
+EVIDENCE = LinkType("evidenced_by")
 CHAIN_LINK_TYPES = (DERIVATION, EVIDENCE)
 
 Direction = Literal["backward", "forward", "both"]
 
 # The link types of a workflow definition, keyed by link type: the pairs of kinds each one joins.
-type LinkTypeEntries = dict[str, dict[str, Any]]
 
 # The matrix or the coverage of a project, in the shape that its view validates.
 type TraceabilityView = dict[str, Any]
@@ -32,11 +39,11 @@ type TraceabilityView = dict[str, Any]
 class Node:
     """An item as the views read it."""
 
-    id: str
+    id: ItemId
     key: str
-    kind: str
+    kind: ItemKind
     version: int
-    review_status: str
+    review_status: ReviewStatus
     title: str
 
 
@@ -45,30 +52,30 @@ class Edge:
     """A current link between two live items."""
 
     id: str
-    source: str
-    target: str
-    link_type: str
+    source: ItemId
+    target: ItemId
+    link_type: LinkType
     target_version: int
 
 
 # - the kinds of the chain -
 
 
-def _listed_pairs(link_type: dict[str, Any]) -> list[tuple[list[str], list[str]]]:
+def _listed_pairs(link_type: LinkTypeRules) -> list[tuple[list[ItemKind], list[ItemKind]]]:
     """The pairs that list their kinds: `any` and `same` name no kind."""
     return [
-        (list(pair["source"]), list(pair["target"]))
+        ([ItemKind(kind) for kind in pair["source"]], [ItemKind(kind) for kind in pair["target"]])
         for pair in link_type["pairs"]
         if isinstance(pair["source"], list) and isinstance(pair["target"], list)
     ]
 
 
-def target_kinds(link_type: dict[str, Any]) -> list[str]:
+def target_kinds(link_type: LinkTypeRules) -> list[ItemKind]:
     """The kinds that the pairs of a link type lead to, without a repeat, in listed order."""
     return list(dict.fromkeys(kind for _s, targets in _listed_pairs(link_type) for kind in targets))
 
 
-def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
+def kind_levels(link_type: LinkTypeRules) -> list[list[ItemKind]]:
     """The kinds of a chain of links, level by level: the top is a kind that only starts links,
     and each level holds the kinds that the level above links to."""
     pairs = _listed_pairs(link_type)
@@ -79,7 +86,7 @@ def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
         if kind not in receivers
     ]
     placed = set(level)
-    levels: list[list[str]] = []
+    levels: list[list[ItemKind]] = []
     while level:
         levels.append(level)
         current = set(level)
@@ -91,7 +98,7 @@ def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
     return levels
 
 
-def kind_title(kind: str) -> str:
+def kind_title(kind: ItemKind) -> str:
     """The name of a kind, as its content schema gives it."""
     return str(schema_dict(kind)["title"])
 
@@ -100,31 +107,31 @@ def kind_title(kind: str) -> str:
 class Chain:
     """What the views follow in a definition."""
 
-    levels: list[list[str]]
-    evidence_kinds: list[str]
+    levels: list[list[ItemKind]]
+    evidence_kinds: list[ItemKind]
 
     @classmethod
-    def of(cls, link_types: LinkTypeEntries) -> Chain:  # noqa: D102 - older than the rule
+    def of(cls, link_types: Mapping[LinkType, LinkTypeRules]) -> Chain:  # noqa: D102 - older than the rule
         return cls(
             levels=kind_levels(link_types[DERIVATION]),
             evidence_kinds=target_kinds(link_types[EVIDENCE]),
         )
 
     @property
-    def top_kinds(self) -> list[str]:  # noqa: D102 - older than the rule
+    def top_kinds(self) -> list[ItemKind]:  # noqa: D102 - older than the rule
         return self.levels[0]
 
     @property
-    def built_from_top_kinds(self) -> list[str]:  # noqa: D102 - older than the rule
+    def built_from_top_kinds(self) -> list[ItemKind]:  # noqa: D102 - older than the rule
         return self.levels[1]
 
     @property
-    def derived_kinds(self) -> list[str]:
+    def derived_kinds(self) -> list[ItemKind]:
         """The kinds between the top and the last level."""
         return [kind for level in self.levels[1:-1] for kind in level]
 
 
-def _column(kinds: list[str]) -> dict[str, Any]:
+def _column(kinds: list[ItemKind]) -> dict[str, Any]:
     return {
         "key": kinds[0],
         "title": " / ".join(kind_title(kind) for kind in kinds),
@@ -133,7 +140,7 @@ def _column(kinds: list[str]) -> dict[str, Any]:
 
 
 def summary(node: Node) -> dict[str, str]:  # noqa: D103 - older than the rule
-    return {"item_id": node.id, "key": node.key, "kind": node.kind, "title": node.title}
+    return {"item_id": str(node.id), "key": node.key, "kind": node.kind, "title": node.title}
 
 
 # - the project graph -
@@ -143,17 +150,17 @@ def summary(node: Node) -> dict[str, str]:  # noqa: D103 - older than the rule
 class Graph:
     """The items of a project and the links between them, for the views to walk."""
 
-    nodes: dict[str, Node]
+    nodes: dict[ItemId, Node]
     edges: list[Edge]
-    out: dict[str, list[Edge]] = field(init=False, default_factory=dict)
-    inc: dict[str, list[Edge]] = field(init=False, default_factory=dict)
+    out: dict[ItemId, list[Edge]] = field(init=False, default_factory=dict)
+    inc: dict[ItemId, list[Edge]] = field(init=False, default_factory=dict)
 
     def __post_init__(self) -> None:
         for edge in self.edges:
             self.out.setdefault(edge.source, []).append(edge)
             self.inc.setdefault(edge.target, []).append(edge)
 
-    def targets_of(self, node: Node, link_type: str) -> list[Node]:
+    def targets_of(self, node: Node, link_type: LinkType) -> list[Node]:
         """The items that `node` links to with a link type, in link order."""
         return [
             self.nodes[edge.target]
@@ -161,7 +168,7 @@ class Graph:
             if edge.link_type == link_type
         ]
 
-    def sources_of(self, node: Node, link_type: str) -> list[Node]:
+    def sources_of(self, node: Node, link_type: LinkType) -> list[Node]:
         """The items that link to `node` with a link type, in link order."""
         return [
             self.nodes[edge.source]
@@ -169,7 +176,7 @@ class Graph:
             if edge.link_type == link_type
         ]
 
-    def of_kinds(self, kinds: list[str]) -> list[Node]:  # noqa: D102 - older than the rule
+    def of_kinds(self, kinds: list[ItemKind]) -> list[Node]:  # noqa: D102 - older than the rule
         return [node for node in self.nodes.values() if node.kind in kinds]
 
 
@@ -214,7 +221,11 @@ def matrix(graph: Graph, chain: Chain) -> TraceabilityView:
 
     rows = [cells for node in graph.of_kinds(chain.levels[0]) for cells in rows_from(node, 0)]
     for level in range(1, last):
-        placed = {cell["item_id"] for row in rows for cell in row.get(columns[level]["key"], [])}
+        placed = {
+            parse_item_id(cell["item_id"])
+            for row in rows
+            for cell in row.get(columns[level]["key"], [])
+        }
         rows += [
             cells
             for node in graph.of_kinds(chain.levels[level])
@@ -245,7 +256,7 @@ def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
         for node in graph.of_kinds(chain.derived_kinds)
         if not graph.targets_of(node, DERIVATION)
     ]
-    stale: dict[str, list[dict[str, Any]]] = {}
+    stale: dict[ItemId, list[dict[str, Any]]] = {}
     for edge in graph.edges:
         target = graph.nodes[edge.target]
         if edge.link_type in CHAIN_LINK_TYPES and _isout_of_date(edge, target):
@@ -294,7 +305,7 @@ def coverage(graph: Graph, chain: Chain) -> TraceabilityView:
 
 
 def trace(
-    graph: Graph, starts: list[str], direction: Direction, depth: int | None
+    graph: Graph, starts: list[ItemId], direction: Direction, depth: int | None
 ) -> tuple[list[Node], list[Edge]]:
     """The items and the links that a walk from `starts` reaches.
 
@@ -304,12 +315,12 @@ def trace(
     items built from the same source. A link whose other end is beyond `depth` is left out;
     without a depth the walk goes to the end.
     """
-    walks: list[dict[str, list[Edge]]] = []
+    walks: list[dict[ItemId, list[Edge]]] = []
     if direction in {"backward", "both"}:
         walks.append(graph.out)
     if direction in {"forward", "both"}:
         walks.append(graph.inc)
-    reached: set[str] = set(starts)
+    reached: set[ItemId] = set(starts)
     found: dict[str, Edge] = {}
     for adjacent in walks:
         distance = dict.fromkeys(starts, 0)

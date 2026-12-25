@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import cached_property
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
@@ -20,6 +20,7 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.run_config import RunConfig
     from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.workflow import ArtifactRef, ItemRef
     from khoailanggraph.settings import AssistantSettings
 
 
@@ -33,8 +34,8 @@ class ReadLog:
     """
 
     max_references: int
-    artifacts: dict[str, dict[str, Any]] = field(default_factory=dict)
-    items: dict[str, dict[str, Any]] = field(default_factory=dict)
+    artifacts: dict[str, ArtifactRef] = field(default_factory=dict)
+    items: dict[str, ItemRef] = field(default_factory=dict)
     # Each read that was made, as (tool, key), in order: the notes of the step that made them.
     calls: list[tuple[str, str | None]] = field(default_factory=list)
     # What the tool that ran last read, when it read one record: its title, for the note of it.

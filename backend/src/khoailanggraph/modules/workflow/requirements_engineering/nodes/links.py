@@ -111,7 +111,7 @@ def held_quote(
         side,
         quote,
         link_type=link_type,
-        link_type_definition=latest_definition().documents.link_types()[link_type],
+        link_type_rules=latest_definition().documents.link_types()[link_type],
         kind=item["kind"],
         content=item["content"],
     )

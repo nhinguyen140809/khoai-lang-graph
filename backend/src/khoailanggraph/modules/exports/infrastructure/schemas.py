@@ -58,7 +58,7 @@ class ExportResponse(BaseModel):
             requested_by=str(export.requested_by),
             included_artifacts=[
                 IncludedArtifactResponse(
-                    artifact_id=included.artifact_id,
+                    artifact_id=str(included.artifact_id),
                     kind=included.kind,
                     title=included.title,
                     version=included.version,

@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends, Request
 
@@ -22,6 +21,7 @@ from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -71,7 +71,7 @@ def thread_summaries(request: Request, db: deps.DbSession) -> ThreadSummaries:
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def owned_thread(thread_id: UUID, user: CurrentUser, db: deps.DbSession) -> Thread:
+async def owned_thread(thread_id: ThreadId, user: CurrentUser, db: deps.DbSession) -> Thread:
     """The thread of the path when the signed-in user may open its project; any other id answers
     404."""
     access = ThreadAccess(SqlThreadRepository(db), projects_facade(db).is_open_to)

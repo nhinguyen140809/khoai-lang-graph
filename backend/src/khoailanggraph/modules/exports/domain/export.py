@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
@@ -40,7 +41,7 @@ class ExportStatus(StrEnum):
 class IncludedArtifact:
     """An artifact at the version that an export holds."""
 
-    artifact_id: str
+    artifact_id: ArtifactId
     kind: ArtifactKind
     title: str
     version: int
@@ -64,7 +65,7 @@ class Export:
     """
 
     id: UUID
-    project_id: UUID
+    project_id: ProjectId
     requested_by: UUID
     template: str
     format: ExportFormat
@@ -81,7 +82,7 @@ class Export:
         cls,
         *,
         export_id: UUID,
-        project_id: UUID,
+        project_id: ProjectId,
         requested_by: UUID,
         template: str,
         export_format: ExportFormat,

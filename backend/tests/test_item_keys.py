@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import definition 
 from khoailanggraph.shared.types.workflow_kinds import ItemKind
 from support.change_sets import (
     MESSAGE,
+    OTHER_PROJECT,
     PROJECT,
     RAW,
     STORY,
@@ -32,7 +33,7 @@ def keys() -> SchemaItemKeys:
 def test_a_kind_is_counted_in_each_project(keys: SchemaItemKeys) -> None:
     given = [
         keys.next_key(RAW, raw_content("Search"), ItemPlace(project, items_before=9))
-        for project in (PROJECT, PROJECT, "project-2")
+        for project in (PROJECT, PROJECT, OTHER_PROJECT)
     ]
 
     assert given == ["RAW-001", "RAW-002", "RAW-001"]

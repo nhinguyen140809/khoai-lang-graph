@@ -15,6 +15,7 @@ if TYPE_CHECKING:
         DocumentVersion,
         UploadedDocument,
     )
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class DocumentReadRepository(Protocol):
@@ -24,7 +25,9 @@ class DocumentReadRepository(Protocol):
         """The document with this id, deleted or not; None when there is none."""
         ...
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> DocumentPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> DocumentPage:
         """The live documents of a project, newest first, from the position `cursor`."""
         ...
 
@@ -77,7 +80,7 @@ class QueuedTextRepository(Protocol):
 class DocumentTextRepository(Protocol):
     """The texts of the documents, for a caller that does not await."""
 
-    def latest_texts_of_project(self, project_id: UUID) -> Sequence[DocumentText]:
+    def latest_texts_of_project(self, project_id: ProjectId) -> Sequence[DocumentText]:
         """The latest text of each live document of a project whose text has been read, newest
         document first."""
         ...

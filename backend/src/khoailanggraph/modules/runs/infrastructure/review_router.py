@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -33,6 +34,7 @@ from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 -
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
 )
@@ -42,7 +44,7 @@ router = APIRouter()
 
 @router.get("/runs/{run_id}/interrupts")
 async def list_interrupts(
-    run_id: UUID,
+    run_id: RunId,
     run: OwnedRun,
     db: deps.DbSession,
     status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
@@ -65,7 +67,7 @@ async def list_interrupts(
     views = [
         service.interrupt_output(row, decisions.get(row.id), run.workflow_version) for row in rows
     ]
-    return Page(items=views, next_cursor=next_cursor)
+    return Page.by_position(items=views, next_position=next_cursor)
 
 
 class ResumeBody(BaseModel):
@@ -97,14 +99,14 @@ def _answer_of(body: ResumeBody) -> InterruptAnswer:
 )
 @raises(ErrorCode.INVALID_STATE, ErrorCode.BUDGET_EXCEEDED)
 async def resume_run(
-    run_id: UUID,
+    run_id: RunId,
     user: CurrentUser,
     resumption: Annotated[RunResumption, Depends(run_resumption)],
     db: deps.DbSession,
     idempotent: Idempotent,
     request: Request,
     body: ResumeBody,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """Answer the pending interrupt; the run continues along the edge of the option.
 
     A run that is not waiting at this interrupt answers 409 invalid_state.

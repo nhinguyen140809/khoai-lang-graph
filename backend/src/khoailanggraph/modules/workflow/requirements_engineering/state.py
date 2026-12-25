@@ -15,22 +15,28 @@ the run's routed target, so the edges stay pure functions of the state.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, NotRequired, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+from khoailanggraph.modules.workflow.requirements_engineering import stage_names
 from khoailanggraph.shared.types.run_status import RunStatus
+from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+    ArtifactKind,
+    ItemKind,
+)
 
 
 class ItemRef(TypedDict):  # noqa: D101 - older than the rule
     item_id: str
-    kind: str
+    kind: ItemKind
     key: str
     version: int
 
 
 class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
     artifact_id: str
-    kind: str
+    kind: ArtifactKind
     title: str
     version: int
 
@@ -38,7 +44,7 @@ class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
 class RunError(TypedDict):  # noqa: D101 - older than the rule
     code: str
     message: str
-    stage: str
+    stage: StageName
 
 
 class CheckpointOutcome(TypedDict):
@@ -89,7 +95,7 @@ class REState(TypedDict):
     # The review a checkpoint hands to the executor when it pauses the run.
     interrupt_payload: dict[str, object] | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
-    review_briefs: dict[str, dict[str, Any]]
+    review_briefs: dict[str, dict[str, object]]
 
     # — run bookkeeping —
     # The keys of the personas heard in this round of interviews.
@@ -97,7 +103,7 @@ class REState(TypedDict):
     interview_turn: int
     interviewer_stop: bool
     iteration_count: int
-    current_stage: str
+    current_stage: StageName
     status: RunStatus
     error: RunError | None
 
@@ -132,7 +138,7 @@ def make_initial_state(
         interview_turn=0,
         interviewer_stop=False,
         iteration_count=0,
-        current_stage="intent_routing",
+        current_stage=stage_names.INTENT_ROUTING,
         status=RunStatus.RUNNING,
         error=None,
     )

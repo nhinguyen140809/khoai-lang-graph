@@ -19,6 +19,7 @@ if TYPE_CHECKING:
         UploadedDocument,
     )
     from khoailanggraph.modules.documents.domain.repositories import DocumentTextRepository
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -58,7 +59,7 @@ class DocumentsFacade:
         self._queries = queries
 
     async def page_of_project(
-        self, project_id: UUID, *, cursor: int, limit: int
+        self, project_id: ProjectId, *, cursor: int, limit: int
     ) -> DocumentSummaryPage:
         """The summaries of the live documents of a project, newest first, from the position
         `cursor`."""
@@ -76,6 +77,6 @@ class SyncDocumentsFacade:
     def __init__(self, repository: DocumentTextRepository) -> None:
         self._repository = repository
 
-    def latest_texts_of_project(self, project_id: UUID) -> Sequence[DocumentText]:
+    def latest_texts_of_project(self, project_id: ProjectId) -> Sequence[DocumentText]:
         """The latest text of each live document of a project, newest document first."""
         return self._repository.latest_texts_of_project(project_id)

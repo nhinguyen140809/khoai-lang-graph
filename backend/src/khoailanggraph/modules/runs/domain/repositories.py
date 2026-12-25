@@ -12,25 +12,26 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt, ReviewDecision
     from khoailanggraph.modules.runs.domain.run import NewRun, Run
     from khoailanggraph.modules.workflow import StageName
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
 
 
 class RunRepository(Protocol):
     """The runs, in the transaction of the caller."""
 
-    async def by_id(self, run_id: UUID) -> Run | None:
+    async def by_id(self, run_id: RunId) -> Run | None:
         """The run with this id; None when there is none."""
         ...
 
-    async def locked(self, run_id: UUID) -> Run | None:
+    async def locked(self, run_id: RunId) -> Run | None:
         """The run as it is now, under the lock of its thread: nothing else starts, ends or
         resumes it until the transaction of the caller ends. None when there is none."""
         ...
 
-    async def has_unfinished_run_in_project(self, project_id: UUID) -> bool:
+    async def has_unfinished_run_in_project(self, project_id: ProjectId) -> bool:
         """Whether a run of the project is queued, running or waiting for a review."""
         ...
 
-    async def stage_of_step(self, run_id: UUID, step_id: UUID) -> StageName | None:
+    async def stage_of_step(self, run_id: RunId, step_id: UUID) -> StageName | None:
         """The stage of a step of the run; None for a step that is not one of the run."""
         ...
 
@@ -51,7 +52,7 @@ class InterruptRepository(Protocol):
         """The interrupt with this id; None when there is none."""
         ...
 
-    async def pending_of_run(self, run_id: UUID) -> Sequence[Interrupt]:
+    async def pending_of_run(self, run_id: RunId) -> Sequence[Interrupt]:
         """The interrupts of the run that wait for an answer."""
         ...
 

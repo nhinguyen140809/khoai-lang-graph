@@ -26,7 +26,7 @@ class LatestAgentRoles(account_ports.AgentRoles, project_ports.AgentRoles):
     def __init__(self, registry: ModelRegistry) -> None:
         self._registry = registry
 
-    def role_names(self) -> list[str]:  # noqa: PLR6301 - implements a port
+    def role_names(self) -> list[AgentRole]:  # noqa: PLR6301 - implements a port
         """The names of the agent roles."""
         return latest_definition().roles.role_names()
 

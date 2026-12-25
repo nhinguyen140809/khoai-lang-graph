@@ -35,6 +35,7 @@ from khoailanggraph.platform.http import (
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -69,7 +70,7 @@ class RunStarts(Protocol):
     """What starts the walk of a run once a request has written it."""
 
     async def commit_and_start(
-        self, session: AsyncSession, run_id: UUID, resume_interrupt: UUID | None = None
+        self, session: AsyncSession, run_id: RunId, resume_interrupt: UUID | None = None
     ) -> None:
         """Commit what the request wrote and start the walk of the run, from the answer to the
         interrupt `resume_interrupt` when there is one."""
@@ -97,7 +98,7 @@ def run_access(db: deps.DbSession) -> RunAccess:
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def owned_run(run_id: UUID, user: CurrentUser, db: deps.DbSession) -> Run:
+async def owned_run(run_id: RunId, user: CurrentUser, db: deps.DbSession) -> Run:
     """The run of the path in a project of the signed-in user; any other id answers 404."""
     return await run_access(db).open_run(run_id, UUID(str(user.id)))
 

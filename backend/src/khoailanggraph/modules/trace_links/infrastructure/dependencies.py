@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends, Request
 
@@ -17,6 +16,7 @@ from khoailanggraph.platform.app_state import AppKey, state_of
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -47,13 +47,13 @@ def traceability(request: Request, db: deps.DbSession) -> Traceability:
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def open_artifact(artifact_id: UUID, user: CurrentUser, db: deps.DbSession) -> None:
+async def open_artifact(artifact_id: ArtifactId, user: CurrentUser, db: deps.DbSession) -> None:
     """The live artifact of the path is in a project of the signed-in user."""
     await item_access(db).check_artifact_open(artifact_id, user.id)
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def open_item_or_deleted(item_id: UUID, user: CurrentUser, db: deps.DbSession) -> None:
+async def open_item_or_deleted(item_id: ItemId, user: CurrentUser, db: deps.DbSession) -> None:
     """The item of the path, also when it was deleted, is in a project of the signed-in user."""
     await item_access(db).check_item_open(item_id, user.id)
 

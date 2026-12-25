@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 class SqlItemDirectory(ItemDirectory, ItemAccess):
@@ -30,17 +31,17 @@ class SqlItemDirectory(ItemDirectory, ItemAccess):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def live_artifact(self, artifact_id: UUID) -> ArtifactEntry | None:
+    async def live_artifact(self, artifact_id: ArtifactId) -> ArtifactEntry | None:
         """The artifact; None when it does not exist or was deleted."""
         row = await self._session.get(ArtifactRow, artifact_id)
         return None if row is None or row.deleted_at is not None else artifact_entry(row)
 
-    async def live_item(self, item_id: UUID) -> ItemEntry | None:
+    async def live_item(self, item_id: ItemId) -> ItemEntry | None:
         """The item; None when it does not exist or was deleted."""
         row = await self._session.get(ArtifactItemRow, item_id)
         return None if row is None or row.deleted_at is not None else item_entry(row)
 
-    async def live_items_of_project(self, project_id: UUID) -> list[ItemEntry]:
+    async def live_items_of_project(self, project_id: ProjectId) -> list[ItemEntry]:
         """The live items of a project, by key."""
         rows = await self._session.scalars(
             select(ArtifactItemRow)
@@ -49,24 +50,24 @@ class SqlItemDirectory(ItemDirectory, ItemAccess):
         )
         return [item_entry(row) for row in rows]
 
-    async def live_item_keys(self, project_id: UUID) -> dict[str, str]:
+    async def live_item_keys(self, project_id: ProjectId) -> dict[ItemId, str]:
         """The key of each live item of a project, by the id of the item."""
         rows = await self._session.execute(
             select(ArtifactItemRow.id, ArtifactItemRow.key).where(
                 ArtifactItemRow.project_id == project_id, ArtifactItemRow.deleted_at.is_(None)
             )
         )
-        return {str(item_id): str(key) for item_id, key in rows}
+        return {item_id: str(key) for item_id, key in rows}
 
     def title_of(self, item: ItemEntry) -> str:  # noqa: PLR6301 - the method of a port
         """What the item is called: its title field, else its key."""
         return entry_title(item)
 
-    async def check_item_open(self, item_id: UUID, user_id: UUID) -> None:
+    async def check_item_open(self, item_id: ItemId, user_id: UUID) -> None:
         """Raise not found unless the item, live or deleted, is in a project the user opens."""
         await access.owned_item(self._session, item_id, user_id, deleted=True)
 
-    async def check_artifact_open(self, artifact_id: UUID, user_id: UUID) -> None:
+    async def check_artifact_open(self, artifact_id: ArtifactId, user_id: UUID) -> None:
         """Raise not found unless the live artifact is in a project the user opens."""
         await access.owned_artifact(self._session, artifact_id, user_id)
 

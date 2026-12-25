@@ -8,6 +8,7 @@ from khoailanggraph.modules.threads.application.ports import (
     UnfinishedThreadRuns,
 )
 from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.threads.domain.thread import ThreadStage
 from khoailanggraph.modules.threads.infrastructure.dependencies import (
     OwnedThreadSnapshot,
     OwnsThread,
@@ -21,6 +22,7 @@ __all__ = [
     "OwnsThread",
     "ThreadRunOverview",
     "ThreadSnapshot",
+    "ThreadStage",
     "ThreadsFacade",
     "UnfinishedThreadRuns",
     "threads_facade",

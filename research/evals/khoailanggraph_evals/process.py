@@ -14,7 +14,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from httpx import ASGITransport, AsyncClient
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
@@ -27,6 +27,9 @@ from khoailanggraph_evals.client import SUCCEEDED, AppClient, CaseWalk
 from khoailanggraph_evals.paths import BACKEND
 from khoailanggraph_evals.records import Job, Record, RunError, RunFolder
 from khoailanggraph_evals.spans import cost_of
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.agent_role import AgentRole
 
 SERVICE_NAME = "khoailanggraph-evals"
 BASE_URL = "http://evals"
@@ -44,9 +47,8 @@ def install_fake_models() -> None:
 
 def _with_models(job: Job) -> Job:
     """The job with the model of each agent role. The scripted model serves every role itself."""
-    if job.uses_fake_models:
-        models = {}
-    else:
+    models: dict[AgentRole, str] = {}
+    if not job.uses_fake_models:
         agent_roles = latest_definition().roles.agent_roles()
         every = dict.fromkeys(agent_roles, job.variant.model) if job.variant.model else {}
         models = {**every, **job.variant.models}

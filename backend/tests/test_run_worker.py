@@ -41,6 +41,7 @@ from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
 from support.api_runs import open_thread, pending_interrupt, resume_run
@@ -439,7 +440,7 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
 def _cancelled_before_the_turn(app: FastAPI, run_id: str) -> Iterator[None]:
     """A cancel ends just before the next transaction gets the lock of the thread."""
 
-    def cancelling(thread_id: UUID) -> Select[UUID]:
+    def cancelling(thread_id: ThreadId) -> Select[UUID]:
         with make_sync_session_factory(container_of(app).sync_engine()).begin() as session:
             session.get_one(RunRow, UUID(run_id)).status = RunStatus.CANCELLED
         return lock_thread(thread_id)
@@ -456,7 +457,7 @@ async def test_a_walk_that_starts_does_not_bring_back_a_cancelled_run(
     with _cancelled_before_the_turn(app, run["id"]):
         RunExecution(
             container_of(app).sync_engine(),
-            UUID(run["id"]),
+            RunId(UUID(run["id"])),
             container_of(app).run_job_dependencies(),
         ).execute()
 

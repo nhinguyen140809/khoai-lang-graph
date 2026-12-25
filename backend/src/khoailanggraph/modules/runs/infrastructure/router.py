@@ -5,10 +5,13 @@ from __future__ import annotations
 import asyncio
 import json as jsonlib
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import (
+    JSONResponse,
+    StreamingResponse,
+)
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -43,6 +46,7 @@ from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, Page
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
     not_found,
@@ -60,7 +64,7 @@ router.include_router(review_router.router)
 
 @router.get("/threads/{thread_id}/runs", dependencies=[OwnsThread])
 async def list_runs(
-    thread_id: UUID,
+    thread_id: ThreadId,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
@@ -76,7 +80,9 @@ async def list_runs(
     if workflow is not None:
         statement = statement.where(RunRow.workflow_name == workflow)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(items=[service.runs_output(row) for row in rows], next_cursor=next_cursor)
+    return Page.by_position(
+        items=[service.runs_output(row) for row in rows], next_position=next_cursor
+    )
 
 
 @router.get("/runs/{run_id}")
@@ -88,7 +94,7 @@ async def get_run(  # noqa: D103 - older than the rule
 
 @router.get("/runs/{run_id}/steps", dependencies=[OwnsRun])
 async def get_run_steps(
-    run_id: UUID,
+    run_id: RunId,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
@@ -96,12 +102,14 @@ async def get_run_steps(
     """Run steps in order, with usage and produced ItemRefs."""
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(items=[service.run_step_output(row) for row in rows], next_cursor=next_cursor)
+    return Page.by_position(
+        items=[service.run_step_output(row) for row in rows], next_position=next_cursor
+    )
 
 
 @router.get("/runs/{run_id}/stream", dependencies=[OwnsRun])
 async def stream_run_events(
-    run_id: UUID,
+    run_id: RunId,
     request: Request,
     db: deps.DbSession,
     after: Annotated[int | None, Query(ge=0)] = None,
@@ -173,7 +181,7 @@ async def stream_run_events(
 
 @router.get("/runs/{run_id}/directives", dependencies=[OwnsRun])
 async def list_directives(
-    run_id: UUID,
+    run_id: RunId,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
@@ -186,12 +194,12 @@ async def list_directives(
     )
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     views = [await service.directive_output(db, row) for row in rows]
-    return Page(items=views, next_cursor=next_cursor)
+    return Page.by_position(items=views, next_position=next_cursor)
 
 
 @router.get("/runs/{run_id}/state")
 async def get_run_state(
-    run_id: UUID,
+    run_id: RunId,
     run: OwnedRunRow,
     db: deps.DbSession,
 ) -> schemas.RunState:
@@ -207,7 +215,7 @@ async def get_run_state(
 
 @router.get("/runs/{run_id}/steps/{step_id}/state")
 async def get_step_state(
-    run_id: UUID,
+    run_id: RunId,
     run: OwnedRunRow,
     step_id: UUID,
     db: deps.DbSession,
@@ -242,7 +250,7 @@ async def retry_run(
     idempotent: Idempotent,
     request: Request,
     body: RetryBody,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """Create a new run that starts from a step of this run. The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""
@@ -260,7 +268,7 @@ async def retry_run(
 @router.post("/runs/{run_id}/cancel", status_code=HTTPStatus.ACCEPTED, dependencies=[OwnsRun])
 @raises(ErrorCode.INVALID_STATE)
 async def cancel_run(
-    run_id: UUID,
+    run_id: RunId,
     cancellation: Annotated[RunCancellation, Depends(run_cancellation)],
     db: deps.DbSession,
 ) -> schemas.Run:

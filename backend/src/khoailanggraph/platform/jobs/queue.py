@@ -48,7 +48,6 @@ class Claim:
         """Let this session commit only while the claim holds; after that a commit raises
         `LeaseLostError` and writes nothing."""
 
-        @event.listens_for(session, "before_commit")
         def _check(committing: Session) -> None:
             # The row stays locked until the commit ends, so no other worker claims the job between
             # the check and the commit.
@@ -58,6 +57,8 @@ class Claim:
             if held is None:
                 msg = f"the claim of job {self.job_id} ended (attempt {self.attempt})"
                 raise LeaseLostError(msg)
+
+        event.listen(session, "before_commit", _check)
 
 
 class JobQueue(Protocol):

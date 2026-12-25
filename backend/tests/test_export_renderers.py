@@ -23,12 +23,13 @@ from khoailanggraph.modules.exports.domain.export_content import (
 )
 from khoailanggraph.modules.exports.infrastructure import renderers
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+from support.named_ids import artifact_id_of, item_id_of
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.exports.domain.export import ExportFormat
 
 ARTIFACT = SourceArtifact(
-    id="a1",
+    id=artifact_id_of("a1"),
     kind=ArtifactKind("requirement_specification"),
     title="Requirement specification",
     summary="What the platform must do.",
@@ -41,7 +42,7 @@ def _numbered(
     key: str, number: str, depth: int, kind: str, content: dict[str, object]
 ) -> NumberedItem:
     item = SourceItem(
-        id=f"id-{key}",
+        id=item_id_of(key),
         parent_id=None,
         key=key,
         kind=ItemKind(kind),
@@ -178,7 +179,7 @@ def test_the_matrix_in_markdown_does_not_break_its_cells() -> None:
 def test_a_transcript_names_each_speaker_by_the_participants() -> None:
     transcript = ExportDocument(
         SourceArtifact(
-            id="t",
+            id=artifact_id_of("t"),
             kind=ArtifactKind("interview_transcript"),
             title="Interview with Lan",
             summary=None,

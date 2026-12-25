@@ -22,6 +22,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.exports.domain.export_content import ExportContent
     from khoailanggraph.modules.exports.domain.repositories import ExportWriteRepository
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 
@@ -31,7 +32,7 @@ class ExportRequest:
     """What a user asks for: a template and a format, for a project that they may open. A project
     without a name yet has `project_name` None."""
 
-    project_id: UUID
+    project_id: ProjectId
     project_name: str | None
     requested_by: UUID
     template: str

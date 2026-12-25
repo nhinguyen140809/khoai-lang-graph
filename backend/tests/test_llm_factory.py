@@ -31,12 +31,20 @@ if TYPE_CHECKING:
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/openai/"
 
 
-def _profile(model_id: str, **fields: str) -> ModelProfile:
-    return ModelProfile(id=model_id, label=model_id, context_window=1000, **fields)
+def _profile(
+    model_id: str, *, base_url: str | None = None, api_key_env: str | None = None
+) -> ModelProfile:
+    return ModelProfile(
+        id=ModelId(model_id),
+        label=model_id,
+        context_window=1000,
+        base_url=base_url,
+        api_key_env=api_key_env,
+    )
 
 
 LISTED = ModelRegistry(
-    default_model="openai:gpt-4.1",
+    default_model=ModelId("openai:gpt-4.1"),
     allowlist=[
         _profile("gemini:gemini-2.5-flash", base_url=GEMINI_URL, api_key_env="TEST_GEMINI_KEY"),
         _profile("openai:gpt-4.1"),
@@ -190,7 +198,7 @@ def test_a_model_priced_as_one_that_is_not_published_is_an_error(tmp_path: Path)
     [
         (
             ModelProfile(
-                id="openai:m",
+                id=ModelId("openai:m"),
                 label="m",
                 context_window=1000,
                 without_reasoning={"reasoning_effort": "none"},
@@ -213,8 +221,8 @@ def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
 
 
 def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:
-    profile = ModelProfile(id="a:own", label="own", context_window=1000, chars_per_token=2)
-    built = ModelRegistry(default_model="a:own", chars_per_token=4, allowlist=[profile])
+    profile = ModelProfile(id=ModelId("a:own"), label="own", context_window=1000, chars_per_token=2)
+    built = ModelRegistry(default_model=ModelId("a:own"), chars_per_token=4, allowlist=[profile])
 
     assert built.token_estimator(ModelId("a:own")).chars_per_token == 2
     assert built.token_estimator(ModelId("a:not-listed")).chars_per_token == 4

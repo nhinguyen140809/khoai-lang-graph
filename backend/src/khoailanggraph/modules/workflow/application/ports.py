@@ -16,13 +16,15 @@ from khoailanggraph.shared.types.errors import AppError
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
 
+    from khoailanggraph.domain.statuses import ReviewStatus
+    from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 
 class Search(Protocol):
@@ -45,7 +47,7 @@ class RunLimitError(AppError):
 class LinkRecord(TypedDict):
     """One outgoing trace link of an item, in prompt-view form."""
 
-    link_type: str
+    link_type: LinkType
     """The keys of the linked items (or {message, quote} objects for evidence)."""
     targets: list[str]
     """Exact words on the target side for evidence links (else empty)."""
@@ -56,10 +58,10 @@ class ItemRecord(TypedDict):
     """An item as the graph reads it: identity, content and outgoing links."""
 
     item_id: str
-    kind: str
+    kind: ItemKind
     key: str
     version: int
-    review_status: str
+    review_status: ReviewStatus
     content: dict[str, object]
     links: list[LinkRecord]
 
@@ -68,10 +70,10 @@ class ArtifactRecord(TypedDict):
     """An artifact as the graph reads it, with its items in outline order."""
 
     artifact_id: str
-    kind: str
+    kind: ArtifactKind
     title: str
     version: int
-    review_status: str
+    review_status: ReviewStatus
     content: dict[str, object]
     items: list[ItemRecord]
 
@@ -80,7 +82,7 @@ class ArtifactDirectiveRecord(TypedDict):
     """One recorded directive as a re-entering node reads it (§2.1)."""
 
     id: str
-    kind: str
+    kind: DirectiveKind
     source: DirectiveSource
     target_node: NodeId
     instruction: str
@@ -126,7 +128,7 @@ class DirectiveSink(Protocol):
     def create_directive(  # noqa: PLR0913 - older than the rule
         self,
         run_id: str,
-        kind: str,
+        kind: DirectiveKind,
         *,
         target_node: NodeId,
         source: DirectiveSource,

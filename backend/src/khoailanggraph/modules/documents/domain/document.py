@@ -17,6 +17,8 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
 # What separates the name of a file from its extension.
 _EXTENSION_SEPARATOR = "."
 # The name that a file uploaded without one is kept under; its extension makes it read as plain
@@ -59,7 +61,7 @@ class UploadedDocument(SoftDeletable):
     cannot be changed: a change makes a new value, which the repository keeps."""
 
     id: UUID
-    project_id: UUID
+    project_id: ProjectId
     title: str
     filename: str
     format: DocumentFormat
@@ -72,7 +74,7 @@ class UploadedDocument(SoftDeletable):
         """Whether the document is not deleted."""
         return not self.is_deleted()
 
-    def is_live_in(self, project_id: UUID) -> bool:
+    def is_live_in(self, project_id: ProjectId) -> bool:
         """Whether the document is not deleted and is a document of the project."""
         return self.is_live() and self.project_id == project_id
 

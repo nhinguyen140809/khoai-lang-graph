@@ -4,7 +4,6 @@ the traceability, and the chains of an item or an artifact."""
 from __future__ import annotations
 
 from typing import Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query
 
@@ -19,6 +18,7 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
 )
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.paging import page_of
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.workflow_kinds import LinkType  # noqa: TC001 - FastAPI reads the annotation at run time
 
 router = APIRouter(tags=["traceability"])
@@ -26,12 +26,12 @@ router = APIRouter(tags=["traceability"])
 
 @router.get("/projects/{project_id}/trace-links", dependencies=[OwnsProject])
 async def list_project_trace_links(
-    project_id: UUID,
+    project_id: ProjectId,
     reads: TraceabilityReads,
     *,
     link_type: Annotated[LinkType | None, Query()] = None,
-    source_item_id: Annotated[UUID | None, Query()] = None,
-    target_item_id: Annotated[UUID | None, Query()] = None,
+    source_item_id: Annotated[ItemId | None, Query()] = None,
+    target_item_id: Annotated[ItemId | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.TraceLink]:
@@ -40,12 +40,14 @@ async def list_project_trace_links(
     chosen = LinkFilter(link_type, source_item_id, target_item_id)
     links = await reads.live_links(project_id, chosen)
     page, next_cursor = page_of(links, cursor=cursor, limit=limit)
-    return Page(items=[views.link_view(link) for link in page], next_cursor=next_cursor)
+    return Page.by_position(
+        items=[views.link_view(link) for link in page], next_position=next_cursor
+    )
 
 
 @router.get("/projects/{project_id}/traceability/matrix", dependencies=[OwnsProject])
 async def traceability_matrix(
-    project_id: UUID,
+    project_id: ProjectId,
     reads: TraceabilityReads,
 ) -> schemas.Matrix:
     """Rows of `derived_from` chains from the top of the derivation down to the interview;
@@ -59,7 +61,7 @@ async def traceability_matrix(
     dependencies=[OwnsProject],
 )
 async def traceability_coverage(
-    project_id: UUID,
+    project_id: ProjectId,
     reads: TraceabilityReads,
 ) -> schemas.Coverage:
     """The items that need attention: requirements with no user story, requirements
@@ -69,7 +71,7 @@ async def traceability_coverage(
 
 @router.get("/items/{item_id}/trace", dependencies=[OpensItemOrDeleted])
 async def item_trace(
-    item_id: UUID,
+    item_id: ItemId,
     reads: TraceabilityReads,
     *,
     direction: Annotated[str, Query()] = "both",
@@ -84,7 +86,7 @@ async def item_trace(
 
 @router.get("/artifacts/{artifact_id}/trace", dependencies=[OpensArtifact])
 async def artifact_trace(
-    artifact_id: UUID,
+    artifact_id: ArtifactId,
     reads: TraceabilityReads,
     *,
     direction: Annotated[str, Query()] = "both",

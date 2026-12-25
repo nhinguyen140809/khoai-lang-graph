@@ -12,7 +12,6 @@ from khoailanggraph.platform.app_state import AppKey
 if TYPE_CHECKING:
     import asyncio
     from collections.abc import Callable, Mapping
-    from uuid import UUID
 
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,6 +25,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.platform.jobs import JobHandler, JobKind
     from khoailanggraph.settings import DatabaseSettings, RunExecutionMode
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 # What starts the runs and the replies of an API process, with what the process opened.
 RUN_DISPATCHER: AppKey[RunDispatcher] = AppKey("run_dispatcher")
@@ -50,7 +50,7 @@ def job_handlers(
     }
 
 
-def recover_runs(engine: Engine) -> list[UUID]:
+def recover_runs(engine: Engine) -> list[RunId]:
     """See `recovery.recover_runs`."""
     from khoailanggraph.modules.execution.infrastructure import recovery  # noqa: PLC0415
 

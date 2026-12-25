@@ -5,7 +5,10 @@ Items are `(key, kind)` and links `(source key, target key, link type)`.
 
 from __future__ import annotations
 
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.modules.trace_links.domain.traceability import Edge, Graph, Node
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from support.named_ids import item_id_of
 
 
 def graph(
@@ -16,16 +19,16 @@ def graph(
     link_versions: dict[tuple[str, str, str], int] | None = None,
     superseded: frozenset[str] = frozenset(),
 ) -> Graph:
-    """Items named by key (the key is the id too) and the links between them."""
+    """Items named by key (their ids are named by the key too) and the links between them."""
     versions = versions or {}
     link_versions = link_versions or {}
     nodes = {
-        key: Node(
-            id=key,
+        item_id_of(key): Node(
+            id=item_id_of(key),
             key=key,
-            kind=kind,
+            kind=ItemKind(kind),
             version=versions.get(key, 1),
-            review_status="superseded" if key in superseded else "draft",
+            review_status=ReviewStatus.SUPERSEDED if key in superseded else ReviewStatus.DRAFT,
             title=f"title of {key}",
         )
         for key, kind in items
@@ -33,9 +36,9 @@ def graph(
     edges = [
         Edge(
             id=f"{source}>{target}:{link_type}",
-            source=source,
-            target=target,
-            link_type=link_type,
+            source=item_id_of(source),
+            target=item_id_of(target),
+            link_type=LinkType(link_type),
             target_version=link_versions.get((source, target, link_type), 1),
         )
         for source, target, link_type in links

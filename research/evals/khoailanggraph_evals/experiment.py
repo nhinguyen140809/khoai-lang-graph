@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from pydantic import Field
 
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph_evals.model import DataModel, digest_of, load_yaml
 
 if TYPE_CHECKING:
@@ -19,7 +20,7 @@ class Variant(DataModel):
 
     # The model of every agent role, then the roles that use another one.
     model: str | None = None
-    models: dict[str, str] = Field(default_factory=dict)
+    models: dict[AgentRole, str] = Field(default_factory=dict)
     # The parameters of a run, such as the number of interviewees.
     parameters: dict[str, Any] = Field(default_factory=dict)
     # Settings of the backend by the name of their environment variable (config/app.yaml).

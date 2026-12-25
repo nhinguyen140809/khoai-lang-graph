@@ -16,6 +16,7 @@ if TYPE_CHECKING:
         InitialMessages,
     )
     from khoailanggraph.modules.projects.application.project_access import ProjectAccess
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class ProjectsFacade:
@@ -26,25 +27,25 @@ class ProjectsFacade:
         self._access = access
         self._initial_messages = initial_messages
 
-    async def open_project(self, project_id: UUID, user_id: UUID) -> ProjectSnapshot:
+    async def open_project(self, project_id: ProjectId, user_id: UUID) -> ProjectSnapshot:
         """The project, when the user owns it and it is not deleted; `not_found` otherwise."""
         return ProjectSnapshot.of(await self._access.open_project(project_id, user_id))
 
-    async def is_open_to(self, project_id: UUID, user_id: UUID) -> bool:
+    async def is_open_to(self, project_id: ProjectId, user_id: UUID) -> bool:
         """Whether the user owns the project and it is not deleted."""
         return await self._access.is_open_to(project_id, user_id)
 
-    async def ids_open_to(self, user_id: UUID) -> Sequence[UUID]:
+    async def ids_open_to(self, user_id: UUID) -> Sequence[ProjectId]:
         """The ids of the projects that the user may open."""
         return await self._access.ids_open_to(user_id)
 
-    async def project_of_any_owner(self, project_id: UUID) -> ProjectSnapshot | None:
+    async def project_of_any_owner(self, project_id: ProjectId) -> ProjectSnapshot | None:
         """The project, whoever owns it, for a caller that checked the user through something of
         the project; None when it is missing or deleted."""
         project = await self._access.project_of_any_owner(project_id)
         return None if project is None else ProjectSnapshot.of(project)
 
-    async def record_initial_message(self, project_id: UUID, message_id: UUID) -> None:
+    async def record_initial_message(self, project_id: ProjectId, message_id: UUID) -> None:
         """Keep the message that started the first run of the project, unless it has one."""
         await self._initial_messages.record_initial_message(project_id, message_id)
 
@@ -56,11 +57,11 @@ class SyncProjectsFacade:
     def __init__(self, naming: FirstRunNaming) -> None:
         self._naming = naming
 
-    def project_of_any_owner(self, project_id: UUID) -> ProjectSnapshot | None:
+    def project_of_any_owner(self, project_id: ProjectId) -> ProjectSnapshot | None:
         """The project of a run, whoever owns it; None when it is missing or deleted."""
         project = self._naming.project_of_any_owner(project_id)
         return None if project is None else ProjectSnapshot.of(project)
 
-    def name_from_idea(self, project_id: UUID, idea: str) -> str | None:
+    def name_from_idea(self, project_id: ProjectId, idea: str) -> str | None:
         """Name the project after the idea, when it has no name. The name given, or None."""
         return self._naming.name_from_idea(project_id, idea)

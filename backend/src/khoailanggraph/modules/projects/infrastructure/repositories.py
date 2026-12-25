@@ -30,6 +30,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
 # Reads the run defaults and the model overrides kept as JSON, checking each field.
 _RUN_DEFAULTS = TypeAdapter(RunDefaults)
 _MODEL_OVERRIDES = TypeAdapter(dict[AgentRole, ModelId])
@@ -74,7 +76,7 @@ class SqlProjectRepository(ProjectRepository):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def by_id(self, project_id: UUID) -> Project | None:
+    async def by_id(self, project_id: ProjectId) -> Project | None:
         """The project with this id, deleted or not; None when there is none."""
         row = await self._db.get(ProjectRow, project_id)
         return None if row is None else _project_of(row)
@@ -98,7 +100,7 @@ class SqlProjectRepository(ProjectRepository):
         )
         return [_project_of(row) for row in rows]
 
-    async def ids_of_owner(self, owner_id: UUID) -> list[UUID]:
+    async def ids_of_owner(self, owner_id: UUID) -> list[ProjectId]:
         """The ids of the projects of an owner that are not deleted, archived ones included."""
         rows = await self._db.scalars(
             select(ProjectRow.id).where(
@@ -127,7 +129,7 @@ class SyncSqlProjectRepository(SyncProjectRepository):
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def by_id(self, project_id: UUID) -> Project | None:
+    def by_id(self, project_id: ProjectId) -> Project | None:
         """The project with this id, deleted or not; None when there is none."""
         row = self._db.get(ProjectRow, project_id)
         return None if row is None else _project_of(row)

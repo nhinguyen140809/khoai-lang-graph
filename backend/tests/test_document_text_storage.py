@@ -24,6 +24,7 @@ from khoailanggraph.modules.documents.infrastructure.tables import (
     UploadedDocumentRow,
 )
 from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -36,7 +37,7 @@ def test_a_pending_text_joins_the_texts_of_the_project_once_the_worker_keeps_it(
 ) -> None:
     engine = create_engine(f"sqlite:///{tmp_path / 'documents.db'}")
     Base.metadata.create_all(engine)
-    project_id, document_id, version_id = uuid4(), uuid4(), uuid4()
+    project_id, document_id, version_id = ProjectId(uuid4()), uuid4(), uuid4()
     with Session(engine) as session:
         session.add(
             UploadedDocumentRow(

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
 
@@ -40,7 +41,7 @@ class Project(SoftDeletable):
     deleted one takes nothing and reads like a missing one. A change to the status that the
     project has already changes nothing."""
 
-    id: UUID
+    id: ProjectId
     owner_id: UUID
     name: str | None
     description: str | None

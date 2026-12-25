@@ -8,17 +8,19 @@ from khoailanggraph.domain import rules
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import links
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink, MessageLink
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.quote_cases import CASES, QuoteCase
 
 
 @pytest.mark.parametrize("case", CASES, ids=[case.name for case in CASES])
 def test_a_quote_holds_or_breaks_a_rule(case: QuoteCase) -> None:
+    link_type = LinkType(case.link_type)
     violations = rules.check_quote(
         case.side,
         case.quote,
-        link_type=case.link_type,
-        link_type_definition=wf.latest_definition().documents.link_types()[case.link_type],
-        kind=case.kind,
+        link_type=link_type,
+        link_type_rules=wf.latest_definition().documents.link_types()[link_type],
+        kind=ItemKind(case.kind),
         content=case.content,
     )
 

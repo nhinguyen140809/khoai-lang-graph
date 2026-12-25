@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.interrupt import Interrupt
     from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
+    from khoailanggraph.shared.types.aggregate_ids import RunId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 
@@ -52,7 +53,7 @@ class RunResumption:
         self._clock = clock
         self._new_id = new_id
 
-    async def resume(self, run_id: UUID, user_id: UUID, answer: InterruptAnswer) -> Interrupt:
+    async def resume(self, run_id: RunId, user_id: UUID, answer: InterruptAnswer) -> Interrupt:
         """Keep the answer, resolve the interrupt and set the run running, under the lock of its
         thread; the interrupt it resolved is returned.
 
@@ -67,13 +68,8 @@ class RunResumption:
             raise invalid_state(messages.RUN_NOT_IN_REVIEW)
         interrupt = await self._interrupt_of(run, answer.interrupt_id)
         problems = [
-            *review_answers.option_problems(
-                [dict(entry) for entry in interrupt.options], answer.option, answer.feedback
-            ),
-            *review_answers.answer_problems(
-                [dict(entry) for entry in interrupt.questions],
-                {key: dict(value) for key, value in answer.answers.items()},
-            ),
+            *review_answers.option_problems(interrupt.options, answer.option, answer.feedback),
+            *review_answers.answer_problems(interrupt.questions, answer.answers),
         ]
         if problems:
             raise fields_invalid(problems)

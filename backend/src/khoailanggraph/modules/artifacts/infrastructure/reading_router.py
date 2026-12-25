@@ -3,7 +3,7 @@ the kinds of content."""
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query
@@ -27,6 +27,7 @@ from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http import deps
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, MAX_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
     not_found,
@@ -37,13 +38,13 @@ router = APIRouter()
 
 @router.get("/projects/{project_id}/items", dependencies=[OwnsProject])
 async def search_items(
-    project_id: UUID,
+    project_id: ProjectId,
     db: deps.DbSession,
     *,
     q: Annotated[str, Query()] = "",
     kind: Annotated[str | None, Query()] = None,
     review_status: Annotated[str | None, Query()] = None,
-    run_id: Annotated[UUID | None, Query()] = None,
+    run_id: Annotated[RunId | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Item]:
@@ -59,12 +60,12 @@ async def search_items(
         limit=limit,
         cursor=cursor,
     )
-    return Page(items=items, next_cursor=next_cursor)
+    return Page.by_position(items=items, next_position=next_cursor)
 
 
 @router.get("/projects/{project_id}/artifacts", dependencies=[OwnsProject])
 async def list_project_artifacts(
-    project_id: UUID,
+    project_id: ProjectId,
     db: deps.DbSession,
     *,
     kind: Annotated[str | None, Query()] = None,
@@ -76,12 +77,12 @@ async def list_project_artifacts(
     artifacts, next_cursor = await service.list_project_artifacts(
         db, project_id, kind=kind, review_status=review_status, limit=limit, cursor=cursor
     )
-    return Page(items=artifacts, next_cursor=next_cursor)
+    return Page.by_position(items=artifacts, next_position=next_cursor)
 
 
 @router.get("/items/{item_id}/revisions", dependencies=[OwnsItemOrDeleted])
 async def item_revisions(
-    item_id: UUID,
+    item_id: ItemId,
     db: deps.DbSession,
 ) -> Page[schemas.ItemRevision]:
     """Version history of the item, newest first (the TIMELINE view)."""
@@ -91,7 +92,7 @@ async def item_revisions(
 
 @router.get("/artifacts/{artifact_id}/items", dependencies=[OwnsArtifact])
 async def list_artifact_items(
-    artifact_id: UUID,
+    artifact_id: ArtifactId,
     db: deps.DbSession,
     *,
     kind: Annotated[str | None, Query()] = None,
@@ -115,13 +116,13 @@ async def list_artifact_items(
         cursor=cursor,
     )
     if shape == "tree":  # noqa: PLR2004 - older than the rule
-        return Page(items=views.nested_outline(items), next_cursor=next_cursor)
-    return Page(items=items, next_cursor=next_cursor)
+        return Page.by_position(items=views.nested_outline(items), next_position=next_cursor)
+    return Page.by_position(items=items, next_position=next_cursor)
 
 
 @router.get("/artifacts/{artifact_id}", dependencies=[OwnsArtifact])
 async def get_artifact(
-    artifact_id: UUID,
+    artifact_id: ArtifactId,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
 ) -> schemas.Artifact:
@@ -131,7 +132,7 @@ async def get_artifact(
 
 @router.get("/items/{item_id}")
 async def get_item(
-    item_id: UUID,
+    item_id: ItemId,
     item: OwnedItemOrDeleted,
     db: deps.DbSession,
     version: Annotated[int | None, Query(ge=1)] = None,
@@ -143,7 +144,7 @@ async def get_item(
 
 
 @router.get("/artifact-kinds")
-async def list_artifact_kinds(workflow_documents: WorkflowDocumentsOf) -> Any:  # noqa: ANN401 - older than the rule
+async def list_artifact_kinds(workflow_documents: WorkflowDocumentsOf) -> dict[str, object]:
     """The kinds of artifacts and items of the workflow definition, with their content schemas."""
     return kind_schemas.artifact_kinds_response(workflow_documents)
 

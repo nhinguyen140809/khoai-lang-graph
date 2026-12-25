@@ -35,6 +35,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.errors import invalid_state, not_found
 
 if TYPE_CHECKING:
@@ -43,21 +44,21 @@ if TYPE_CHECKING:
     from khoailanggraph.platform.origin import Origin
 
 
-def _live_artifact(session: Session, artifact_id: UUID) -> ArtifactRow:
+def _live_artifact(session: Session, artifact_id: ArtifactId) -> ArtifactRow:
     row = session.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
         raise not_found(messages.ARTIFACT_NOT_FOUND)
     return row
 
 
-def _item(session: Session, item_id: UUID, *, deleted: bool = False) -> ArtifactItemRow:
+def _item(session: Session, item_id: ItemId, *, deleted: bool = False) -> ArtifactItemRow:
     row = session.get(ArtifactItemRow, item_id)
     if row is None or (row.deleted_at is not None and not deleted):
         raise not_found(messages.ITEM_NOT_FOUND)
     return row
 
 
-def _live_items(session: Session, artifact_id: UUID) -> list[ArtifactItemRow]:
+def _live_items(session: Session, artifact_id: ArtifactId) -> list[ArtifactItemRow]:
     return list(
         session.scalars(
             select(ArtifactItemRow).where(
@@ -79,18 +80,19 @@ def _changed_item(row: ArtifactItemRow, reason: ChangeReason, by: Origin, sessio
 
 
 def _apply_snapshot(
-    row: ArtifactItemRow, snapshot: dict[str, Any], live_parents: set[UUID]
+    row: ArtifactItemRow, snapshot: dict[str, Any], live_parents: set[ItemId]
 ) -> None:
     """Put an item back to what a revision says: its content, place and review status."""
     row.content_json = json_bytes(snapshot.get("content", {}))
     row.position = int(snapshot.get("position", row.position))
     parent = snapshot.get("parent_item_id")
-    row.parent_item_id = UUID(parent) if parent and UUID(parent) in live_parents else None
+    parent_id = ItemId(UUID(parent)) if parent else None
+    row.parent_item_id = parent_id if parent_id in live_parents else None
     row.review_status = ReviewStatus(snapshot.get("review_status", row.review_status))
 
 
 def restore_artifact(
-    session: Session, artifact_id: UUID, version: int, *, if_match: str, by: Origin
+    session: Session, artifact_id: ArtifactId, version: int, *, if_match: str, by: Origin
 ) -> ArtifactRow:
     """Make an old version of an artifact and of its items current again, as new versions, from
     the version that the user read."""
@@ -98,7 +100,9 @@ def restore_artifact(
     return put_artifact_back(session, artifact_id, version, by)
 
 
-def put_artifact_back(session: Session, artifact_id: UUID, version: int, by: Origin) -> ArtifactRow:
+def put_artifact_back(
+    session: Session, artifact_id: ArtifactId, version: int, by: Origin
+) -> ArtifactRow:
     """Make an old version of an artifact and of its items current again, as new versions; also
     a retry puts the documents back to where it starts from."""
     row = _live_artifact(session, artifact_id)
@@ -111,7 +115,7 @@ def put_artifact_back(session: Session, artifact_id: UUID, version: int, by: Ori
     row.content_json = json_bytes(snapshot.get("content", {}))
     row.review_status = snapshot.get("review_status", row.review_status)
     wanted = {
-        UUID(entry["item_id"]): int(entry["version"])
+        ItemId(UUID(entry["item_id"])): int(entry["version"])
         for entry in read_list(revision.item_versions_json)
     }
     every = list(
@@ -133,7 +137,7 @@ def put_artifact_back(session: Session, artifact_id: UUID, version: int, by: Ori
     return row
 
 
-def delete_item(session: Session, item_id: UUID, *, if_match: str, by: Origin) -> None:
+def delete_item(session: Session, item_id: ItemId, *, if_match: str, by: Origin) -> None:
     """Soft delete: the item gets a new version with the reason `deleted` and leaves the lists.
     A section that still holds items is refused."""
     row = _item(session, item_id)
@@ -147,7 +151,7 @@ def delete_item(session: Session, item_id: UUID, *, if_match: str, by: Origin) -
 
 
 def restore_item(
-    session: Session, item_id: UUID, version: int, *, if_match: str, by: Origin
+    session: Session, item_id: ItemId, version: int, *, if_match: str, by: Origin
 ) -> ArtifactItemRow:
     """Make an old version of an item current again, as a new version; it also brings back an
     item that was deleted."""

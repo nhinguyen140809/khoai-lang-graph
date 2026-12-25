@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from typing import Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query, Request, Response
 
@@ -19,6 +18,7 @@ from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["threads"])
@@ -26,7 +26,7 @@ router = APIRouter(tags=["threads"])
 
 @router.get("/projects/{project_id}/threads", dependencies=[OwnsProject])
 async def list_threads(
-    project_id: UUID,
+    project_id: ProjectId,
     user: CurrentUser,
     summaries: UserThreadSummaries,
     cursor: Cursor = 0,
@@ -34,9 +34,9 @@ async def list_threads(
 ) -> Page[schemas.ThreadSummaryResponse]:
     """The threads of the project, the latest message first."""
     page = await summaries.of_project(project_id, user.id, cursor=cursor, limit=limit)
-    return Page(
+    return Page.by_position(
         items=[schemas.summary_response(summary) for summary in page.summaries],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 
@@ -44,7 +44,7 @@ async def list_threads(
     "/projects/{project_id}/threads", status_code=HTTPStatus.CREATED, dependencies=[OwnsProject]
 )
 async def create_thread(
-    project_id: UUID,
+    project_id: ProjectId,
     request: Request,
     user: CurrentUser,
     threads: UserThreads,
@@ -61,16 +61,16 @@ async def create_thread(
 async def list_user_threads(
     user: CurrentUser,
     summaries: UserThreadSummaries,
-    project_id: Annotated[UUID | None, Query()] = None,
+    project_id: Annotated[ProjectId | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.ThreadSummaryResponse]:
     """The threads of the user across their projects, `?project_id=` keeps those of one project;
     the latest message first."""
     page = await summaries.of_user(user.id, project_id, cursor=cursor, limit=limit)
-    return Page(
+    return Page.by_position(
         items=[schemas.summary_response(summary) for summary in page.summaries],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 

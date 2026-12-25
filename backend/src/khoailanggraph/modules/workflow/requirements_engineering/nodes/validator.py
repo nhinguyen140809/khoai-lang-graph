@@ -10,6 +10,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -291,7 +292,7 @@ def _validation_directives(
     return [
         directive_sink(context).create_directive(
             context.run_id,
-            "rework",
+            DirectiveKind.REWORK,
             target_node=node,
             source=DirectiveSource.VALIDATION,
             iteration=iteration,

@@ -10,14 +10,13 @@ from khoailanggraph.modules.documents import sync_documents_facade
 from khoailanggraph.modules.workflow import upload_hit
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy import Engine
 
     from khoailanggraph.shared.search.contract import SearchHit
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
-def uploaded_documents_as_hits(engine: Engine, project_id: UUID) -> list[SearchHit]:
+def uploaded_documents_as_hits(engine: Engine, project_id: ProjectId) -> list[SearchHit]:
     """The latest text of each live uploaded document of the project, as the search hits that
     the workflow takes for uploads. It opens a session of its own, since the tools of a run are
     called from its graph."""

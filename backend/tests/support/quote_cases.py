@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from khoailanggraph.domain.links import QuoteSide
 
 MESSAGE = {
     "turn": 1,
@@ -24,7 +27,7 @@ PERSONA = {"name": "Lan", "goals": ["Book rooms fast"]}
 class QuoteCase:
     name: str
     link_type: str
-    side: str
+    side: QuoteSide
     quote: str
     kind: str
     content: dict[str, Any]

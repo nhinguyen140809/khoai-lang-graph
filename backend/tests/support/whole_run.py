@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow import make_initial_state
 from support.fake_data import DEMO_INTENT, DemoData
+from support.named_ids import RUN_PROJECT_ID
 from support.run_context import SCRIPTED_MODELS
 
 if TYPE_CHECKING:
@@ -38,4 +39,4 @@ def whole_run_state() -> REState:
             "max_iterations": 2,
         },
     }
-    return make_initial_state("project-1", DEMO_INTENT, config, first_run=True)
+    return make_initial_state(RUN_PROJECT_ID, DEMO_INTENT, config, first_run=True)

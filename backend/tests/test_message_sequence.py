@@ -16,14 +16,14 @@ from khoailanggraph.modules.threads.infrastructure.sequence import add_message, 
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.platform import numbering
 from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.types.aggregate_ids import ThreadId
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
     from pathlib import Path
-    from uuid import UUID
 
 
-def _message(thread_id: UUID, sequence: int) -> MessageRow:
+def _message(thread_id: ThreadId, sequence: int) -> MessageRow:
     return MessageRow(thread_id=thread_id, sequence=sequence, author="user", content="A message.")
 
 
@@ -40,7 +40,7 @@ async def session(tmp_path: Path) -> AsyncIterator[AsyncSession]:
 def test_two_messages_of_a_thread_never_share_a_sequence() -> None:
     engine = sa.create_engine("sqlite://")
     Base.metadata.create_all(engine)
-    thread_id = uuid4()
+    thread_id = ThreadId(uuid4())
     with Session(engine) as session:
         session.add(_message(thread_id, 1))
         session.flush()
@@ -51,7 +51,7 @@ def test_two_messages_of_a_thread_never_share_a_sequence() -> None:
 
 
 async def test_a_message_is_numbered_after_the_last_one(session: AsyncSession) -> None:
-    thread_id = uuid4()
+    thread_id = ThreadId(uuid4())
 
     first = await add_message(session, thread_id, lambda n: _message(thread_id, n))
     second = await add_message(session, thread_id, lambda n: _message(thread_id, n))
@@ -63,7 +63,7 @@ async def test_a_message_that_finds_its_number_taken_is_written_with_the_next_on
     session: AsyncSession,
 ) -> None:
     """Another request wrote number 1 after this one read that the thread had no message."""
-    thread_id = uuid4()
+    thread_id = ThreadId(uuid4())
     await add_message(session, thread_id, lambda n: _message(thread_id, n))
     asked: list[int] = []
 
@@ -81,7 +81,7 @@ async def test_a_message_that_finds_its_number_taken_is_written_with_the_next_on
 def test_the_same_holds_for_the_messages_that_a_run_writes() -> None:
     engine = sa.create_engine("sqlite://")
     Base.metadata.create_all(engine)
-    thread_id = uuid4()
+    thread_id = ThreadId(uuid4())
     with Session(engine) as session:
         add_message_sync(session, thread_id, lambda n: _message(thread_id, n))
         asked: list[int] = []

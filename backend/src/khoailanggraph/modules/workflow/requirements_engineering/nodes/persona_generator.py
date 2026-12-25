@@ -3,7 +3,7 @@ may ask, and revises them after a review."""
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from typing import Any
 
 from khoailanggraph.domain.faces import catalog_view_lines
 from khoailanggraph.modules.workflow.application.run_context import RunContext
@@ -34,6 +34,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
     plan_terms,
     stop_prior_failure,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
+    StoredPlan,
+    stored_plan_of,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
     GeneratorOutputV2,
@@ -97,7 +101,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     )
 
     aspects = persona_aspect_list(
-        cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
+        None if plan_record is None else stored_plan_of(plan_record["content"])
     )
     catalog_record = entries.read_artifact(step.project_id, kinds.PERSONA_CATALOG)
     current = of_kind(live_items(entries, catalog_record), kinds.PERSONA)
@@ -198,17 +202,27 @@ PERSONAS_ASK = AskFirst(
 )
 
 
-def persona_aspect_list(plan: Mapping[str, Any] | None) -> list[dict[str, str]]:
+def persona_aspect_list(plan: StoredPlan | None) -> list[dict[str, str]]:
     """The aspects every persona is scored on: the ones the system defines (the first tier), then
     the ones that the plan proposes for the project (the second tier), without a repeated key."""
     aspects = [
-        {**entry, "tier": "system"} for entry in latest_definition().documents.persona_aspects()
+        {**{name: str(value) for name, value in aspect.items()}, "tier": "system"}
+        for aspect in latest_definition().documents.persona_aspects()
     ]
     taken = {entry["key"] for entry in aspects}
     for entry in [] if plan is None else plan.get("persona_aspects", []):
-        if str(entry["key"]) not in taken:
-            taken.add(str(entry["key"]))
-            aspects.append({**{k: str(v) for k, v in entry.items()}, "tier": "plan"})
+        if entry["key"] not in taken:
+            taken.add(entry["key"])
+            aspects.append(
+                {
+                    "key": entry["key"],
+                    "title": entry["title"],
+                    "description": entry["description"],
+                    "low": entry["low"],
+                    "high": entry["high"],
+                    "tier": "plan",
+                }
+            )
     return aspects
 
 

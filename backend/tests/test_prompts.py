@@ -25,7 +25,7 @@ APP_ROLES = [role for role in ROLES if role not in IN_CHARACTER_ROLES]
 
 
 def _system_of(role: str) -> str:
-    entry = wf.latest_definition().roles.agent_roles()[role]
+    entry = wf.latest_definition().roles.agent_roles()[AgentRole(role)]
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
     values = {item.name: "X" for item in prompt.inputs}
     values["output_language"] = "Vietnamese"
@@ -158,7 +158,7 @@ def test_the_skills_come_after_the_goal_and_before_the_inputs_or_the_prompt_is_r
 
 @pytest.mark.parametrize("role", sorted(ASKING_ROLES))
 def test_the_limits_of_the_questions_come_from_the_definition(role: str) -> None:
-    entry = wf.latest_definition().roles.agent_roles()[role]
+    entry = wf.latest_definition().roles.agent_roles()[AgentRole(role)]
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
     rules = wf.latest_definition().graph.question_rules()
     values = {item.name: "X" for item in prompt.inputs}

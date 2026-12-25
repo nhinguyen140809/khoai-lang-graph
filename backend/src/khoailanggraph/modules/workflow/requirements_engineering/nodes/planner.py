@@ -2,8 +2,9 @@
 The research and the personas read the plan through `plan_terms`."""
 
 import json
-from typing import Any, cast
+from typing import Any
 
+from khoailanggraph.modules.workflow.application.ports import ArtifactRecord
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -19,6 +20,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     PROMPTS_PACKAGE,
     invoke,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
+    stored_plan_of,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     PlannerOutput,
@@ -107,17 +111,13 @@ def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
     }
 
 
-def plan_terms(step: ReadingStep) -> tuple[dict[str, Any] | None, list[str], list[str]]:
+def plan_terms(step: ReadingStep) -> tuple[ArtifactRecord | None, list[str], list[str]]:
     """The plan record with its topics and stakeholder types, if the plan exists."""
     plan_record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
     if plan_record is None:
         return None, [], []
-    plan_content = cast("dict[str, list[str]]", plan_record["content"])
-    return (
-        dict(plan_record),
-        [str(topic) for topic in plan_content.get("topics", [])],
-        [str(name) for name in plan_content.get("stakeholder_types", [])],
-    )
+    plan = stored_plan_of(plan_record["content"])
+    return plan_record, plan.get("topics", []), plan.get("stakeholder_types", [])
 
 
 def stop_prior_failure(state: REState) -> bool:

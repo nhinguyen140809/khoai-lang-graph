@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any, cast
 from khoailanggraph.modules.workflow import build_re_graph, make_initial_state
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryDirectiveSink, InMemoryStepResults
+from support.named_ids import RUN_PROJECT_ID
 from support.run_context import SCRIPTED_MODELS, fake_run_context
 
 if TYPE_CHECKING:
@@ -16,7 +17,7 @@ if TYPE_CHECKING:
 def run_state(max_turns: int = 6) -> REState:
     """The first state of a run of the demo idea, with no review and small targets."""
     return make_initial_state(
-        "project-1",
+        RUN_PROJECT_ID,
         DEMO_INTENT,
         {
             "models": SCRIPTED_MODELS,

@@ -15,6 +15,7 @@ from khoailanggraph.modules.documents.application.text_reading import TextReadin
 from khoailanggraph.modules.documents.domain import messages
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from support.documents import (
     FailingVersionRepository,
@@ -32,7 +33,7 @@ class Projects:
     def __init__(self, owner_id: UUID) -> None:
         self.owner_id = owner_id
 
-    async def is_open_to(self, project_id: UUID, user_id: UUID) -> bool:
+    async def is_open_to(self, project_id: ProjectId, user_id: UUID) -> bool:
         return user_id == self.owner_id
 
 
@@ -62,7 +63,7 @@ async def _code_of(call: object) -> ErrorCode:
 
 async def test_a_first_upload_is_version_1_of_a_new_document_titled_after_its_file() -> None:
     repository = InMemoryDocumentRepository()
-    project_id = uuid4()
+    project_id = ProjectId(uuid4())
 
     version = await _documents(repository).upload(project_id, _upload())
 
@@ -75,7 +76,9 @@ async def test_a_first_upload_is_version_1_of_a_new_document_titled_after_its_fi
 async def test_the_text_of_an_upload_is_cut_at_the_most_characters_a_document_keeps() -> None:
     repository = InMemoryDocumentRepository()
 
-    version = await _documents(repository).upload(uuid4(), _upload("x" * (MAX_CHARS * 2)))
+    version = await _documents(repository).upload(
+        ProjectId(uuid4()), _upload("x" * (MAX_CHARS * 2))
+    )
 
     assert version.content.text == "x" * MAX_CHARS
     assert version.content.size_bytes == MAX_CHARS * 2
@@ -83,7 +86,7 @@ async def test_the_text_of_an_upload_is_cut_at_the_most_characters_a_document_ke
 
 async def test_an_upload_that_names_a_document_adds_its_next_version() -> None:
     repository = InMemoryDocumentRepository()
-    documents, project_id = _documents(repository), uuid4()
+    documents, project_id = _documents(repository), ProjectId(uuid4())
     first = await documents.upload(project_id, _upload())
 
     second = await documents.upload(project_id, _upload(document_id=first.document_id))
@@ -95,16 +98,16 @@ async def test_an_upload_that_names_a_document_adds_its_next_version() -> None:
 async def test_an_upload_that_names_a_document_of_another_project_is_not_found() -> None:
     repository = InMemoryDocumentRepository()
     documents = _documents(repository)
-    first = await documents.upload(uuid4(), _upload())
+    first = await documents.upload(ProjectId(uuid4()), _upload())
 
-    upload = documents.upload(uuid4(), _upload(document_id=first.document_id))
+    upload = documents.upload(ProjectId(uuid4()), _upload(document_id=first.document_id))
 
     assert await _code_of(upload) == ErrorCode.NOT_FOUND
 
 
 async def test_a_deleted_document_leaves_the_list_and_is_not_found() -> None:
     repository = InMemoryDocumentRepository()
-    project_id = uuid4()
+    project_id = ProjectId(uuid4())
     version = await _documents(repository).upload(project_id, _upload())
     queries = DocumentQueries(repository)
 
@@ -117,7 +120,7 @@ async def test_a_deleted_document_leaves_the_list_and_is_not_found() -> None:
 
 async def test_a_deleted_document_takes_no_new_version_and_no_second_deletion() -> None:
     repository = InMemoryDocumentRepository()
-    version = await _documents(repository).upload(uuid4(), _upload())
+    version = await _documents(repository).upload(ProjectId(uuid4()), _upload())
     deleted = repository.documents[version.document_id].deleted(NOW)
 
     with pytest.raises(AppError) as new_version:
@@ -130,7 +133,7 @@ async def test_a_deleted_document_takes_no_new_version_and_no_second_deletion() 
 
 async def test_the_text_of_a_version_is_read_once() -> None:
     repository = InMemoryDocumentRepository()
-    version = await _documents(repository).upload(uuid4(), _upload())
+    version = await _documents(repository).upload(ProjectId(uuid4()), _upload())
 
     with pytest.raises(AppError) as raised:
         version.with_text("again")
@@ -141,7 +144,7 @@ async def test_the_text_of_a_version_is_read_once() -> None:
 
 async def test_a_document_is_read_at_the_version_asked_for_or_at_its_latest() -> None:
     repository = InMemoryDocumentRepository()
-    documents, project_id = _documents(repository), uuid4()
+    documents, project_id = _documents(repository), ProjectId(uuid4())
     first = await documents.upload(project_id, _upload("one"))
     await documents.upload(project_id, _upload("two", document_id=first.document_id))
     queries = DocumentQueries(repository)
@@ -155,7 +158,7 @@ async def test_a_document_is_read_at_the_version_asked_for_or_at_its_latest() ->
 
 async def test_a_version_that_was_never_stored_is_not_found() -> None:
     repository = InMemoryDocumentRepository()
-    version = await _documents(repository).upload(uuid4(), _upload())
+    version = await _documents(repository).upload(ProjectId(uuid4()), _upload())
 
     with pytest.raises(AppError) as raised:
         await DocumentQueries(repository).with_versions(version.document_id, 9)
@@ -166,7 +169,7 @@ async def test_a_version_that_was_never_stored_is_not_found() -> None:
 
 async def test_the_owner_of_the_project_opens_its_document() -> None:
     repository = InMemoryDocumentRepository()
-    owner_id, project_id = uuid4(), uuid4()
+    owner_id, project_id = uuid4(), ProjectId(uuid4())
     version = await _documents(repository).upload(project_id, _upload())
     access = DocumentAccess(repository, Projects(owner_id).is_open_to)
 
@@ -179,7 +182,7 @@ async def test_a_deleted_document_is_not_found_even_for_the_owner() -> None:
     repository = InMemoryDocumentRepository()
     owner_id = uuid4()
     documents = _documents(repository)
-    version = await documents.upload(uuid4(), _upload())
+    version = await documents.upload(ProjectId(uuid4()), _upload())
     await documents.delete(repository.documents[version.document_id])
     access = DocumentAccess(repository, Projects(owner_id).is_open_to)
 
@@ -190,7 +193,7 @@ async def test_a_deleted_document_is_not_found_even_for_the_owner() -> None:
 
 async def test_a_document_of_a_project_the_user_may_not_open_is_an_unknown_document() -> None:
     repository = InMemoryDocumentRepository()
-    version = await _documents(repository).upload(uuid4(), _upload())
+    version = await _documents(repository).upload(ProjectId(uuid4()), _upload())
     access = DocumentAccess(repository, Projects(uuid4()).is_open_to)
 
     with pytest.raises(AppError) as raised:
@@ -203,6 +206,6 @@ async def test_the_file_of_a_version_that_could_not_be_kept_is_deleted() -> None
     files = InMemoryFileStore()
 
     with pytest.raises(RuntimeError):
-        await _documents(FailingVersionRepository(), files).upload(uuid4(), _upload())
+        await _documents(FailingVersionRepository(), files).upload(ProjectId(uuid4()), _upload())
 
     assert files.files == {}

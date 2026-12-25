@@ -12,14 +12,15 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.threads.application.thread_access import ThreadAccess
     from khoailanggraph.modules.threads.domain.thread import Thread
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ThreadSnapshot:
     """What another module may know of a thread that a user may open."""
 
-    id: UUID
-    project_id: UUID
+    id: ThreadId
+    project_id: ProjectId
 
     @classmethod
     def of(cls, thread: Thread) -> ThreadSnapshot:
@@ -33,7 +34,7 @@ class ThreadsFacade:
     def __init__(self, access: ThreadAccess) -> None:
         self._access = access
 
-    async def open_thread(self, thread_id: UUID, user_id: UUID) -> ThreadSnapshot:
+    async def open_thread(self, thread_id: ThreadId, user_id: UUID) -> ThreadSnapshot:
         """The thread, when it is not deleted and the user may open its project; `not_found`
         otherwise."""
         return ThreadSnapshot.of(await self._access.open_thread(thread_id, user_id))

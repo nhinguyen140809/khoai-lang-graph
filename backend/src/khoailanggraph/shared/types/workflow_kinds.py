@@ -8,3 +8,6 @@ from typing import NewType
 ArtifactKind = NewType("ArtifactKind", str)
 ItemKind = NewType("ItemKind", str)
 LinkType = NewType("LinkType", str)
+
+# The kind of an entry of a project: an artifact or an item.
+type EntryKind = ArtifactKind | ItemKind

@@ -1,10 +1,14 @@
 """What the interviewer, the persona agent and the analyst share about an interview: its transcript,
 its status and its last messages."""
 
-from typing import Any
+from typing import TypedDict
 
+from pydantic import TypeAdapter
+
+from khoailanggraph.domain.artifacts.interview_transcript import ParticipantRole
 from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
+    ArtifactRecord,
     ItemRecord,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
@@ -12,6 +16,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ArtifactRef,
     REState,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
@@ -30,15 +35,31 @@ def set_interview_status(step: StepContext, persona_id: str, status: str) -> Non
     )
 
 
+class StoredParticipant(TypedDict):
+    """A person of an interview, as the transcript keeps it: the persona has the id of its item."""
+
+    key: str
+    role: ParticipantRole
+    item_id: str | None
+
+
+_PARTICIPANTS = TypeAdapter(list[StoredParticipant])
+
+
+def participants_of(transcript: ArtifactRecord) -> list[StoredParticipant]:
+    """The people of an interview: the interviewer first, then the persona."""
+    return _PARTICIPANTS.validate_python(transcript["content"].get("participants", []))
+
+
 def transcript_of(
     step: StepContext, persona: ItemRecord
-) -> tuple[dict[str, Any], list[ItemRecord]]:
+) -> tuple[ArtifactRecord, list[ItemRecord]]:
     """The interview transcript of one persona, created on the first question."""
     record = step.entries.read_artifact(
         step.project_id, kinds.INTERVIEW_TRANSCRIPT, subject_id=persona["item_id"]
     )
     if record is not None:
-        return dict(record), step.entries.read_items(record["artifact_id"])
+        return record, step.entries.read_items(record["artifact_id"])
     created = step.changes.create_artifact(
         step.project_id,
         kinds.INTERVIEW_TRANSCRIPT,
@@ -72,7 +93,10 @@ def transcript_of(
     record = step.entries.read_artifact(
         step.project_id, kinds.INTERVIEW_TRANSCRIPT, subject_id=persona["item_id"]
     )
-    return dict(record or created), []
+    if record is None:
+        msg = f"the transcript {created['artifact_id']} was created and cannot be read back"
+        raise LookupError(msg)
+    return record, []
 
 
 def recent_messages(context: RunContext, messages: list[ItemRecord]) -> list[ItemRecord]:
@@ -80,10 +104,10 @@ def recent_messages(context: RunContext, messages: list[ItemRecord]) -> list[Ite
     return messages[-context.max_interview_messages :]
 
 
-def merge_transcripts(state: REState, transcript: dict[str, Any]) -> list[dict[str, Any]]:
+def merge_transcripts(state: REState, transcript: ArtifactRef) -> list[ArtifactRef]:
     """The transcript refs of the state, with `transcript` added or refreshed."""
     kept = [
-        dict(existing)
+        existing
         for existing in state.get("interview_transcripts", [])
         if existing["artifact_id"] != transcript["artifact_id"]
     ]

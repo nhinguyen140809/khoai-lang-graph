@@ -30,9 +30,11 @@ from khoailanggraph.domain.links import SUPERSEDES
 from khoailanggraph.domain.rules import lifecycle_fields
 from khoailanggraph.domain.staged_entries import StagedEntryLookup
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Mapping
+    from uuid import UUID
 
     from khoailanggraph.domain.changes import Change
     from khoailanggraph.domain.entries import EntryLookup
@@ -61,7 +63,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         saved: EntryLookup,
         definition: DefinitionRules,
         keys: ItemKeys,
-        new_id: Callable[[], str],
+        new_id: Callable[[], UUID],
     ) -> None:
         self.entries = StagedEntryLookup(saved)
         self._definition = definition
@@ -83,13 +85,13 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
     # - artifacts -
     def create_artifact(  # noqa: PLR0913 - the fields of an artifact
         self,
-        project_id: str,
+        project_id: ProjectId,
         kind: ArtifactKind,
         *,
         title: str,
         content: Mapping[str, object],
         summary: str | None = None,
-        subject_id: str | None = None,
+        subject_id: ItemId | None = None,
     ) -> ArtifactEntry:
         """Add an artifact, about the item `subject_id` when its kind is about one."""
         if kind not in self._definition.artifact_kinds:
@@ -97,7 +99,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
             raise ValueError(msg)
         _refuse(self._rules.of_new_artifact(project_id, kind, content, subject_id))
         artifact = ArtifactEntry(
-            id=self._new_id(),
+            id=ArtifactId(self._new_id()),
             project_id=project_id,
             kind=kind,
             title=title,
@@ -108,7 +110,9 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._changes.append(ArtifactCreated(artifact))
         return self.entries.put_artifact(artifact)
 
-    def change_artifact(self, artifact_id: str, content: Mapping[str, object]) -> ArtifactEntry:
+    def change_artifact(
+        self, artifact_id: ArtifactId, content: Mapping[str, object]
+    ) -> ArtifactEntry:
         """Give some content fields of an artifact new values."""
         artifact = self.entries.artifact(artifact_id)
         new_values = _new_values(artifact.content, content)
@@ -118,7 +122,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._changes.append(ArtifactChanged(artifact_id, content=new_values))
         return self._bump(replace(artifact, content={**artifact.content, **new_values}))
 
-    def summarize_artifact(self, artifact_id: str, summary: str) -> ArtifactEntry:
+    def summarize_artifact(self, artifact_id: ArtifactId, summary: str) -> ArtifactEntry:
         """Give an artifact a new summary."""
         artifact = self.entries.artifact(artifact_id)
         if artifact.summary == summary:
@@ -126,7 +130,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._changes.append(ArtifactChanged(artifact_id, summary=summary))
         return self._bump(replace(artifact, summary=summary))
 
-    def approve_artifact(self, artifact_id: str) -> ArtifactEntry:
+    def approve_artifact(self, artifact_id: ArtifactId) -> ArtifactEntry:
         """Approve an artifact and its draft items."""
         artifact = self.entries.artifact(artifact_id)
         for item in self.entries.items_of(artifact_id):
@@ -142,10 +146,10 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
     # - items -
     def add_item(
         self,
-        artifact_id: str,
+        artifact_id: ArtifactId,
         kind: ItemKind,
         content: Mapping[str, object],
-        parent_id: str | None = None,
+        parent_id: ItemId | None = None,
         position: int | None = None,
     ) -> ItemEntry:
         """Add an item with the next key of its kind, last under its parent. With a `position`, it
@@ -160,7 +164,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
             subject_key=None if subject is None else subject.key,
         )
         item = ItemEntry(
-            id=self._new_id(),
+            id=ItemId(self._new_id()),
             project_id=artifact.project_id,
             artifact_id=artifact_id,
             kind=kind,
@@ -176,7 +180,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
 
     def change_item(
         self,
-        item_id: str,
+        item_id: ItemId,
         content: Mapping[str, object],
         *,
         reason: ChangeReason,
@@ -193,7 +197,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
 
     def rewrite_item(
         self,
-        item_id: str,
+        item_id: ItemId,
         content: Mapping[str, object],
         *,
         reason: ChangeReason,
@@ -224,8 +228,8 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
 
     def move_item(
         self,
-        item_id: str,
-        parent_id: str | None,
+        item_id: ItemId,
+        parent_id: ItemId | None,
         position: int | None = None,
         *,
         reason: ChangeReason,
@@ -252,7 +256,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._bump(self.entries.artifact(item.artifact_id))
         return self.entries.item(item_id)
 
-    def supersede_item(self, item_id: str, *, expected_version: int | None = None) -> ItemEntry:
+    def supersede_item(self, item_id: ItemId, *, expected_version: int | None = None) -> ItemEntry:
         """Drop an item that nothing takes the place of. It must hold no other items."""
         item = self._item_at(item_id, expected_version)
         if self._current_children(item):
@@ -296,7 +300,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         self._changes.append(ItemSuperseded(item.id, expected_version))
         return self._bump_item(replace(item, review_status=ReviewStatus.SUPERSEDED))
 
-    def _item_at(self, item_id: str, expected_version: int | None) -> ItemEntry:
+    def _item_at(self, item_id: ItemId, expected_version: int | None) -> ItemEntry:
         """An item, which must have been saved at the expected version if there is one."""
         item = self.entries.item(item_id)
         read = self.entries.saved_item(item_id) or item
@@ -307,7 +311,7 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
     def _current_children(self, item: ItemEntry) -> list[ItemEntry]:
         return self._current_under(item.artifact_id, item.id)
 
-    def _current_under(self, artifact_id: str, parent_id: str | None) -> list[ItemEntry]:
+    def _current_under(self, artifact_id: ArtifactId, parent_id: ItemId | None) -> list[ItemEntry]:
         return [
             item
             for item in self.entries.items_under(artifact_id, parent_id)
@@ -315,13 +319,13 @@ class ChangeSet:  # noqa: PLR0904 - one method for each kind of change
         ]
 
     def _placements(
-        self, item: ItemEntry, parent_id: str | None, position: int | None
+        self, item: ItemEntry, parent_id: ItemId | None, position: int | None
     ) -> tuple[Placement, ...]:
         """The items that stand somewhere else once the item is at its new place: itself, and the
         ones that come after its old and its new place. Only the current items count and are
         numbered: a superseded item is history and keeps the place it had."""
 
-        def others_under(parent: str | None) -> list[ItemEntry]:
+        def others_under(parent: ItemId | None) -> list[ItemEntry]:
             siblings = self._current_under(item.artifact_id, parent)
             return [entry for entry in siblings if entry.id != item.id]
 

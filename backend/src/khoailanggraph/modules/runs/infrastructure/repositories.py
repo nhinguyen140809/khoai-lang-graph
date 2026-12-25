@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.runs.domain.interrupt import ReviewDecision
     from khoailanggraph.modules.runs.domain.run import NewRun
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
 
 
 def run_of_row(row: RunRow) -> Run:
@@ -46,7 +47,7 @@ def run_of_row(row: RunRow) -> Run:
         workflow_name=row.workflow_name,
         workflow_version=row.workflow_version,
         status=row.status,
-        current_stage=StageName(row.current_stage),
+        current_stage=row.current_stage,
         iteration_count=row.iteration_count,
         config=MappingProxyType(read_object(row.run_config_json)),
         retry_of_run_id=row.retry_of_run_id,
@@ -55,7 +56,7 @@ def run_of_row(row: RunRow) -> Run:
         else RunFailure(
             code=row.error_code,
             message=row.error_message,
-            stage=None if row.error_stage is None else StageName(row.error_stage),
+            stage=row.error_stage,
         ),
         usage=MappingProxyType(read_object(row.usage_json)),
         step_count=row.step_count,
@@ -93,17 +94,17 @@ class SqlRunRepository(RunRepository):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def by_id(self, run_id: UUID) -> Run | None:
+    async def by_id(self, run_id: RunId) -> Run | None:
         """The run with this id; None when there is none."""
         row = await self._db.get(RunRow, run_id)
         return None if row is None else run_of_row(row)
 
-    async def locked(self, run_id: UUID) -> Run | None:
+    async def locked(self, run_id: RunId) -> Run | None:
         """The run as it is now, under the lock of its thread."""
         row = await self._db.run_sync(lock_run, run_id)
         return None if row is None else run_of_row(row)
 
-    async def has_unfinished_run_in_project(self, project_id: UUID) -> bool:
+    async def has_unfinished_run_in_project(self, project_id: ProjectId) -> bool:
         """Whether a run of the project is queued, running or waiting for a review."""
         unfinished = (
             select(func.count())
@@ -112,7 +113,7 @@ class SqlRunRepository(RunRepository):
         )
         return bool(await self._db.scalar(unfinished))
 
-    async def stage_of_step(self, run_id: UUID, step_id: UUID) -> StageName | None:
+    async def stage_of_step(self, run_id: RunId, step_id: UUID) -> StageName | None:
         """The stage of a step of the run; None for a step that is not one of the run."""
         step = await self._db.get(RunStepRow, step_id)
         return None if step is None or step.run_id != run_id else StageName(step.stage)
@@ -164,7 +165,7 @@ class SqlInterruptRepository(InterruptRepository):
         row = await self._db.get(InterruptRow, interrupt_id)
         return None if row is None else _interrupt_of_row(row)
 
-    async def pending_of_run(self, run_id: UUID) -> Sequence[Interrupt]:
+    async def pending_of_run(self, run_id: RunId) -> Sequence[Interrupt]:
         """The interrupts of the run that wait for an answer."""
         rows = await self._db.scalars(
             select(InterruptRow).where(

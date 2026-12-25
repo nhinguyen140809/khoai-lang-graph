@@ -8,7 +8,7 @@ import json
 from typing import Annotated, TypeVar
 
 from fastapi import Query
-from pydantic import BaseModel, BeforeValidator, field_validator
+from pydantic import BaseModel, BeforeValidator
 
 from khoailanggraph.platform.http import messages
 
@@ -60,7 +60,11 @@ class Page[ItemT](BaseModel):
     items: list[ItemT]
     next_cursor: str | None
 
-    @field_validator("next_cursor", mode="before")
     @classmethod
-    def _opaque(cls, value: object) -> object:
-        return encode_cursor(value) if isinstance(value, int) else value
+    def by_position(cls, *, items: list[ItemT], next_position: int | None) -> Page[ItemT]:
+        """A page of a list that pages by position, whose next page starts at `next_position`; the
+        last page has none."""
+        return cls(
+            items=items,
+            next_cursor=None if next_position is None else encode_cursor(next_position),
+        )

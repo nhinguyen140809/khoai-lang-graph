@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.domain.run import NewRun
+from khoailanggraph.shared.types.aggregate_ids import RunId
 from khoailanggraph.shared.types.errors import field_invalid, run_already_active
 
 if TYPE_CHECKING:
@@ -61,7 +62,7 @@ class RunRetry:
         settings = await self._settings.resolve(run, user_id)
         retry = await self._runs.start(
             NewRun(
-                id=self._new_id(),
+                id=RunId(self._new_id()),
                 thread_id=run.thread_id,
                 project_id=run.project_id,
                 started_by=user_id,

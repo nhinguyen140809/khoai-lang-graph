@@ -19,7 +19,7 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import checkpoint_purpose, definition_of_run
+from khoailanggraph.modules.workflow import NodeId, checkpoint_purpose, definition_of_run
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.settings import RunSettings
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -108,7 +109,7 @@ def interrupt_output(
         step_id=str(row.step_id) if row.step_id else None,
         node=row.node,
         purpose=checkpoint_purpose(
-            definition_of_run(workflow_version).graph.nodes().get(row.node, {})
+            definition_of_run(workflow_version).graph.nodes().get(NodeId(row.node))
         ),
         prompt=row.prompt,
         options=read_list(row.options_json),
@@ -229,14 +230,14 @@ def run_state_output(run: RunRow, step: RunStepRow | None) -> schemas.RunState:
 
 
 async def unfinished_run_of_thread(
-    session: AsyncSession, thread_id: UUID, workflow_name: str
+    session: AsyncSession, thread_id: ThreadId, workflow_name: str
 ) -> RunRow | None:
     """The run of a workflow in the thread that is queued, running or waiting for a review, if
     there is one: a thread has at most one for each workflow."""
     return await session.scalar(_unfinished_run(thread_id, workflow_name))
 
 
-def _unfinished_run(thread_id: UUID, workflow_name: str) -> Select[RunRow]:
+def _unfinished_run(thread_id: ThreadId, workflow_name: str) -> Select[RunRow]:
     return (
         select(RunRow)
         .where(
@@ -259,7 +260,7 @@ class RunConflictError(Exception):
 
 
 async def create_run(
-    session: AsyncSession, thread_id: UUID, build: Callable[[int], RunRow]
+    session: AsyncSession, thread_id: ThreadId, build: Callable[[int], RunRow]
 ) -> RunRow:
     """Write a new run of a thread, with the next number, whatever other requests do meanwhile.
 
@@ -271,7 +272,9 @@ async def create_run(
     return await session.run_sync(create_run_sync, thread_id, build)
 
 
-def create_run_sync(session: Session, thread_id: UUID, build: Callable[[int], RunRow]) -> RunRow:
+def create_run_sync(
+    session: Session, thread_id: ThreadId, build: Callable[[int], RunRow]
+) -> RunRow:
     """`create_run` for the code that writes through a synchronous session, such as a run."""
 
     def refuse_second_unfinished(run: RunRow) -> None:
@@ -287,7 +290,7 @@ def create_run_sync(session: Session, thread_id: UUID, build: Callable[[int], Ru
     )
 
 
-async def undeliver_pending(session: AsyncSession, thread_id: UUID) -> None:
+async def undeliver_pending(session: AsyncSession, thread_id: ThreadId) -> None:
     """The messages of a thread that waited for a run that ended without taking them in."""
     for message in (
         await session.scalars(

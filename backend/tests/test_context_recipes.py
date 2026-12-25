@@ -17,12 +17,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.context_recipes im
     COMMENTS,
     RECIPES,
     USER_MESSAGES,
-    RoleName,
     recipe_of,
 )
 from khoailanggraph.shared.agents.context import ContextBuilder, Recipe, SectionRule, Stability
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.observability.tracing import OpenSpan, span
+from khoailanggraph.shared.types.agent_role import AgentRole
 from support.fake_data import DEMO_INTENT
 from support.fake_llm import FakeChatModel
 from support.run_context import fake_run_context
@@ -42,7 +42,9 @@ ESTIMATOR = TokenEstimator(4)
 
 def _prompt_of(role: str) -> LoadedPrompt:
     return prompt_loader.load_cached(
-        RE_PACKAGE, role, int(latest_definition().roles.agent_roles()[role]["prompt_version"])
+        RE_PACKAGE,
+        role,
+        int(latest_definition().roles.agent_roles()[AgentRole(role)]["prompt_version"]),
     )
 
 
@@ -55,7 +57,7 @@ def _assistant_prompt() -> LoadedPrompt:
 
 def _cases() -> list[tuple[Recipe, LoadedPrompt]]:
     roles = [
-        (recipe_of(RoleName(role)), _prompt_of(role))
+        (recipe_of(AgentRole(role)), _prompt_of(role))
         for role in latest_definition().roles.agent_roles()
     ]
     return [*roles, (ASSISTANT, _assistant_prompt())]
@@ -92,7 +94,7 @@ def test_every_role_of_the_definition_has_a_recipe() -> None:
 
 def test_a_role_has_no_recipe_it_is_not_given() -> None:
     with pytest.raises(ValueError, match="no context recipe"):
-        recipe_of(RoleName("nobody"))
+        recipe_of(AgentRole("nobody"))
 
 
 @pytest.mark.parametrize(
@@ -106,7 +108,7 @@ def test_a_role_has_no_recipe_it_is_not_given() -> None:
 def test_a_role_is_never_given_what_the_report_keeps_from_it(
     role: str, withheld: frozenset[str]
 ) -> None:
-    assert withheld <= recipe_of(RoleName(role)).withheld
+    assert withheld <= recipe_of(AgentRole(role)).withheld
 
 
 def test_a_recipe_cannot_take_what_its_reader_must_never_be_given() -> None:
@@ -115,7 +117,7 @@ def test_a_recipe_cannot_take_what_its_reader_must_never_be_given() -> None:
 
 
 def test_a_reader_is_given_neither_more_nor_less_than_its_recipe_names() -> None:
-    recipe = recipe_of(RoleName("persona_agent"))
+    recipe = recipe_of(AgentRole("persona_agent"))
     texts = {name: name for name in recipe.sections}
 
     with pytest.raises(ValueError, match=r"takes no \['messages'\]"):

@@ -9,24 +9,25 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 class ItemDirectory(Protocol):
     """The live artifacts and items of the projects, as entries."""
 
-    async def live_item(self, item_id: UUID) -> ItemEntry | None:
+    async def live_item(self, item_id: ItemId) -> ItemEntry | None:
         """The item; None when it does not exist or was deleted."""
         ...
 
-    async def live_artifact(self, artifact_id: UUID) -> ArtifactEntry | None:
+    async def live_artifact(self, artifact_id: ArtifactId) -> ArtifactEntry | None:
         """The artifact; None when it does not exist or was deleted."""
         ...
 
-    async def live_items_of_project(self, project_id: UUID) -> list[ItemEntry]:
+    async def live_items_of_project(self, project_id: ProjectId) -> list[ItemEntry]:
         """The live items of a project, by key."""
         ...
 
-    async def live_item_keys(self, project_id: UUID) -> dict[str, str]:
+    async def live_item_keys(self, project_id: ProjectId) -> dict[ItemId, str]:
         """The key of each live item of a project, by the id of the item."""
         ...
 
@@ -38,10 +39,10 @@ class ItemDirectory(Protocol):
 class ItemAccess(Protocol):
     """Whether a user may reach an item or an artifact: it is in a project the user opens."""
 
-    async def check_item_open(self, item_id: UUID, user_id: UUID) -> None:
+    async def check_item_open(self, item_id: ItemId, user_id: UUID) -> None:
         """Raise not found unless the item, live or deleted, is in a project the user opens."""
         ...
 
-    async def check_artifact_open(self, artifact_id: UUID, user_id: UUID) -> None:
+    async def check_artifact_open(self, artifact_id: ArtifactId, user_id: UUID) -> None:
         """Raise not found unless the live artifact is in a project the user opens."""
         ...

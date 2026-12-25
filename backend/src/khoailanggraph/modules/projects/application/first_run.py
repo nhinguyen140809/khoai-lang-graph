@@ -13,6 +13,7 @@ if TYPE_CHECKING:
         ProjectRepository,
         SyncProjectRepository,
     )
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class InitialMessages:
@@ -21,7 +22,7 @@ class InitialMessages:
     def __init__(self, projects: ProjectRepository) -> None:
         self._projects = projects
 
-    async def record_initial_message(self, project_id: UUID, message_id: UUID) -> None:
+    async def record_initial_message(self, project_id: ProjectId, message_id: UUID) -> None:
         """Keep the message on its project, unless the project has one or is missing."""
         project = await self._projects.by_id(project_id)
         if project is not None and project.record_initial_message(message_id):
@@ -35,12 +36,12 @@ class FirstRunNaming:
     def __init__(self, projects: SyncProjectRepository) -> None:
         self._projects = projects
 
-    def project_of_any_owner(self, project_id: UUID) -> Project | None:
+    def project_of_any_owner(self, project_id: ProjectId) -> Project | None:
         """The project with this id, whoever owns it; None when it is missing or deleted."""
         project = self._projects.by_id(project_id)
         return None if project is None else project.unless_deleted()
 
-    def name_from_idea(self, project_id: UUID, idea: str) -> str | None:
+    def name_from_idea(self, project_id: ProjectId, idea: str) -> str | None:
         """Name the project after the idea, when it has no name. The name given, or None."""
         project = self._projects.by_id(project_id)
         name = None if project is None else project.name_from_idea(idea)

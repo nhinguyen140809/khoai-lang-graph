@@ -16,8 +16,8 @@ def link_view(link: TraceLink) -> schemas.TraceLink:
     """A trace link as the client reads it."""
     return schemas.TraceLink(
         id=link.id,
-        source_item_id=link.source_item_id,
-        target_item_id=link.target_item_id,
+        source_item_id=str(link.source_item_id),
+        target_item_id=str(link.target_item_id),
         link_type=link.link_type,
         target_version=link.target_version,
         source_quote=link.source_quote,
@@ -31,8 +31,8 @@ def trace_view(trace: ChainTrace) -> schemas.Trace:
     return schemas.Trace(
         items=[
             schemas.TraceItem(
-                id=item.id,
-                artifact_id=item.artifact_id,
+                id=str(item.id),
+                artifact_id=str(item.artifact_id),
                 key=item.key,
                 kind=item.kind,
                 version=item.version,

@@ -9,6 +9,8 @@ import pytest
 from khoailanggraph.modules.trace_links.domain import traceability
 from khoailanggraph.modules.trace_links.domain.traceability import Chain, Direction
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
+from support.named_ids import item_id_of
 from support.traceability_graph import ITEMS, LINKS, graph
 
 CHAIN = Chain.of(wf.latest_definition().documents.link_types())
@@ -31,7 +33,7 @@ def test_the_interview_column_holds_every_kind_that_evidenced_by_leads_to() -> N
 
 
 def test_a_kind_is_named_by_the_title_of_its_schema() -> None:
-    assert traceability.kind_title("raw_requirement") == "Stated need"
+    assert traceability.kind_title(ItemKind("raw_requirement")) == "Stated need"
 
 
 def test_the_matrix_has_a_column_for_each_level_then_the_interview() -> None:
@@ -108,7 +110,7 @@ def test_a_link_made_from_an_older_version_needs_a_check() -> None:
     assert item["changed_targets"] == [
         {
             "target": {
-                "item_id": "REQ1",
+                "item_id": str(item_id_of("REQ1")),
                 "key": "REQ1",
                 "kind": "spec_requirement",
                 "title": "title of REQ1",
@@ -169,13 +171,13 @@ TRACES: list[tuple[str, str, Direction, int | None, list[str]]] = [
 def test_a_trace_walks_in_one_direction(
     name: str, start: str, direction: Direction, depth: int | None, expected: list[str]
 ) -> None:
-    nodes, _links = traceability.trace(graph(ITEMS, LINKS), [start], direction, depth)
+    nodes, _links = traceability.trace(graph(ITEMS, LINKS), [item_id_of(start)], direction, depth)
 
     assert [node.key for node in nodes] == expected
 
 
 def test_the_links_of_a_trace_join_the_items_found() -> None:
-    nodes, links = traceability.trace(graph(ITEMS, LINKS), ["US1"], "backward", 2)
+    nodes, links = traceability.trace(graph(ITEMS, LINKS), [item_id_of("US1")], "backward", 2)
 
     found = {node.id for node in nodes}
     assert [link.id for link in links] == ["REQ1>AR1:derived_from", "US1>REQ1:derived_from"]

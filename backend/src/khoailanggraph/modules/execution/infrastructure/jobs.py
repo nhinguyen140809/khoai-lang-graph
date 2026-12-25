@@ -17,6 +17,7 @@ from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow, RunRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import JobHandler, enqueue
+from khoailanggraph.shared.types.aggregate_ids import RunId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -33,7 +34,7 @@ logger = structlog.get_logger(__name__)
 
 
 def enqueue_run(
-    session: Session | AsyncSession, run_id: UUID, resume_interrupt: UUID | None = None
+    session: Session | AsyncSession, run_id: RunId, resume_interrupt: UUID | None = None
 ) -> None:
     """Have a worker walk a run, or walk on from the answer to a review."""
     interrupt = str(resume_interrupt) if resume_interrupt is not None else None
@@ -42,13 +43,13 @@ def enqueue_run(
 
 def run_job(
     engine: Engine,
-    run_id: UUID,
+    run_id: RunId,
     dependencies: RunJobDependencies,
     *,
     resume_interrupt: UUID | None = None,
 ) -> None:
     """The job of a run: walk it, then walk the run that its pending messages started, and so on."""
-    current: UUID | None = run_id
+    current: RunId | None = run_id
     resume = resume_interrupt
     while current is not None:
         # Every line logged while the run walks carries its id.
@@ -104,9 +105,11 @@ class RunJobHandler(JobHandler):
             return asked is None
 
 
-def _ids_of(claim: Claim) -> tuple[UUID, UUID | None]:
+def _ids_of(claim: Claim) -> tuple[RunId, UUID | None]:
     interrupt = claim.payload["interrupt_id"]
-    return UUID(str(claim.payload["run_id"])), None if interrupt is None else UUID(str(interrupt))
+    return RunId(UUID(str(claim.payload["run_id"]))), None if interrupt is None else UUID(
+        str(interrupt)
+    )
 
 
 def _run_to_walk(session: Session, claim: Claim) -> RunRow | None:

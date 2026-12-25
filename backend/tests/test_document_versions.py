@@ -19,6 +19,7 @@ from khoailanggraph.modules.documents.domain.document import (
 from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
 from khoailanggraph.modules.documents.infrastructure.tables import DocumentVersionRow
 from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Callable
@@ -48,7 +49,7 @@ def _version_of(document_id: UUID) -> Callable[[int], DocumentVersion]:
 async def _new_document(repository: SqlDocumentRepository) -> UUID:
     document = UploadedDocument(
         id=uuid4(),
-        project_id=uuid4(),
+        project_id=ProjectId(uuid4()),
         title="Notes",
         filename="notes.md",
         format=DocumentFormat.MD,

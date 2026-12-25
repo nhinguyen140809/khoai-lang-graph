@@ -9,6 +9,7 @@ from uuid import UUID
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.documents.domain.document import DocumentFormat
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class DocumentFileStore(Protocol):
@@ -58,4 +59,4 @@ class TextQueue(Protocol):
 type ReadFile = Callable[[str], bytes]
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[UUID, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]

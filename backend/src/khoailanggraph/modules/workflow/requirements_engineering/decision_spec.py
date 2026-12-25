@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel
 
 DecisionKind = Literal["noul", "choice"]
+# The answer to a question: yes or no for a `noul`, the value of an option for a `choice`.
+type DecisionValue = bool | str
+
+
+class DecisionOption(TypedDict):
+    """An option of a `choice` question: its value, and what it means when that is not plain."""
+
+    value: str
+    what: NotRequired[str]
 
 
 class DecisionSpec(BaseModel):
@@ -15,5 +24,5 @@ class DecisionSpec(BaseModel):
     name: str
     kind: DecisionKind
     criteria: str | None = None
-    options: list[dict[str, Any]] | None = None
-    default: Any = None
+    options: list[DecisionOption] | None = None
+    default: DecisionValue | None = None

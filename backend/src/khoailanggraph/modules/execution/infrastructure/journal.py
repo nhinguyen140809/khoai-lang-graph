@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.platform.ids import UUID
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, RunId, ThreadId
 
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
@@ -61,9 +62,9 @@ class RunJournal(ChangeJournal):
         self,
         session: Session,
         *,
-        run_id: UUID | None = None,
+        run_id: RunId | None = None,
         user_id: UUID | None = None,
-        thread_id: UUID | None = None,
+        thread_id: ThreadId | None = None,
     ) -> None:
         self.session = session
         self.run_id = run_id
@@ -75,8 +76,8 @@ class RunJournal(ChangeJournal):
         self.step_id: UUID | None = None
         self.user_id = user_id
         # What the node wrote since it began: the refs of its report.
-        self._touched_artifacts: dict[str, None] = {}
-        self._touched_items: dict[str, None] = {}
+        self._touched_artifacts: dict[ArtifactId, None] = {}
+        self._touched_items: dict[ItemId, None] = {}
 
     def begin_node(self, step_id: UUID, agent_role: AgentRole | None) -> None:
         """A node starts in a step: its writes are credited to the step and to its role, and its
@@ -117,7 +118,7 @@ class RunJournal(ChangeJournal):
         written = [entries.artifact(key) for key in self._touched_artifacts]
         artifacts = [
             ArtifactRef(
-                artifact_id=entry.id, kind=entry.kind, title=entry.title, version=entry.version
+                artifact_id=str(entry.id), kind=entry.kind, title=entry.title, version=entry.version
             )
             for entry in written
             if entry is not None
@@ -170,11 +171,11 @@ class RunJournal(ChangeJournal):
         """One event of the step that writes."""
         self.emit(event, data, step_id=self.step_id)
 
-    def wrote_artifact(self, artifact_id: str) -> None:
+    def wrote_artifact(self, artifact_id: ArtifactId) -> None:
         """The node wrote this artifact: its report refers to it."""
         self._touched_artifacts[artifact_id] = None
 
-    def wrote_item(self, item_id: str) -> None:
+    def wrote_item(self, item_id: ItemId) -> None:
         """The node wrote this item: its report refers to it."""
         self._touched_items[item_id] = None
 
@@ -183,7 +184,7 @@ class RunJournal(ChangeJournal):
         entries = run_unit_of_work(self.session).entries
         written = [entries.item(key) for key in self._touched_items]
         return [
-            ItemRef(item_id=entry.id, kind=entry.kind, key=entry.key, version=entry.version)
+            ItemRef(item_id=str(entry.id), kind=entry.kind, key=entry.key, version=entry.version)
             for entry in sorted((e for e in written if e is not None), key=lambda e: e.key)
         ]
 

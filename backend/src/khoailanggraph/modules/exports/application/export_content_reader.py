@@ -8,13 +8,12 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.exports.domain.export_content import ExportContent, ExportDocument
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.exports.application.ports import (
         ProjectDocuments,
         TraceabilityMatrices,
     )
     from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class ExportContentReader:
@@ -25,7 +24,7 @@ class ExportContentReader:
         self._matrices = matrices
 
     async def content_of(
-        self, project_id: UUID, project_name: str, template: ExportTemplate
+        self, project_id: ProjectId, project_name: str, template: ExportTemplate
     ) -> ExportContent:
         """The documents of the template, without their superseded items, and the matrix when
         the template shows it."""

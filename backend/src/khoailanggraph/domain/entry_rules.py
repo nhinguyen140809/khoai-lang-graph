@@ -10,22 +10,28 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from khoailanggraph.domain import rules
 from khoailanggraph.domain.entries import ItemEntry
 from khoailanggraph.domain.errors import RuleName, Violation
 from khoailanggraph.domain.links import SUPERSEDES, has_cycle, is_acyclic
 from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.domain.entries import ArtifactEntry, LinkEntry
+    from khoailanggraph.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.domain.rules import ArtifactKindRules, ListedValue
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
-# What an item is called in the rules before it has an id and a key.
+# What an item is called in the rules before it has an id and a key. Its id is the nil UUID,
+# which no saved item has.
 NEW_ITEM = "the new item"
+NEW_ITEM_ID = ItemId(UUID(int=0))
 
 
 class PerProject(StrEnum):
@@ -40,9 +46,9 @@ class PerProject(StrEnum):
 class DefinitionRules:
     """The parts of the workflow definition that the rules need, by name."""
 
-    artifact_kinds: Mapping[str, Mapping[str, object]]
-    link_types: Mapping[str, Mapping[str, object]]
-    value_lists: Mapping[str, Sequence[Mapping[str, object]]]
+    artifact_kinds: Mapping[ArtifactKind, ArtifactKindRules]
+    link_types: Mapping[LinkType, LinkTypeRules]
+    value_lists: Mapping[str, Sequence[ListedValue]]
 
 
 class EntryRules:
@@ -55,10 +61,10 @@ class EntryRules:
     # - artifacts -
     def of_new_artifact(
         self,
-        project_id: str,
+        project_id: ProjectId,
         kind: ArtifactKind,
         content: Mapping[str, object],
-        subject_id: str | None,
+        subject_id: ItemId | None,
     ) -> list[Violation]:
         """A new artifact: how many of its kind there may be, what it is about, and its content."""
         spec = self._definition.artifact_kinds[kind]
@@ -86,7 +92,7 @@ class EntryRules:
         artifact: ArtifactEntry,
         kind: ItemKind,
         content: Mapping[str, object],
-        parent_id: str | None,
+        parent_id: ItemId | None,
     ) -> list[Violation]:
         """A new item: where it goes, and its content."""
         return rules.check_item_in_artifact(
@@ -94,7 +100,13 @@ class EntryRules:
         ) or [
             *self._of_place(
                 ItemEntry(
-                    NEW_ITEM, artifact.project_id, artifact.id, kind, NEW_ITEM, content, parent_id
+                    NEW_ITEM_ID,
+                    artifact.project_id,
+                    artifact.id,
+                    kind,
+                    NEW_ITEM,
+                    content,
+                    parent_id,
                 )
             ),
             *self._of_content(artifact.project_id, kind, content, content),
@@ -111,7 +123,7 @@ class EntryRules:
             item.project_id, item.kind, content, new_values
         )
 
-    def of_move(self, item: ItemEntry, parent_id: str | None) -> list[Violation]:
+    def of_move(self, item: ItemEntry, parent_id: ItemId | None) -> list[Violation]:
         """An item with everything inside it goes under another parent, or to the top."""
         return self.of_current(item) or self._of_place(replace(item, parent_id=parent_id))
 
@@ -164,7 +176,7 @@ class EntryRules:
 
     # - helpers -
     def _of_subject(
-        self, project_id: str, needed_kind: object, subject_id: str | None
+        self, project_id: ProjectId, needed_kind: object, subject_id: ItemId | None
     ) -> list[Violation]:
         """What an artifact is about: an item of the kind that the definition names, or nothing."""
         if needed_kind is None and subject_id is None:
@@ -180,10 +192,10 @@ class EntryRules:
 
     def _of_parent(
         self,
-        artifact_id: str,
+        artifact_id: ArtifactId,
         kind: ItemKind,
         content: Mapping[str, object],
-        parent_id: str | None,
+        parent_id: ItemId | None,
     ) -> list[Violation]:
         if parent_id is None:
             return []
@@ -195,7 +207,7 @@ class EntryRules:
 
     def _of_content(
         self,
-        project_id: str,
+        project_id: ProjectId,
         kind: ArtifactKind | ItemKind,
         content: Mapping[str, object],
         new_values: Mapping[str, object],
@@ -209,25 +221,26 @@ class EntryRules:
         ]
 
     def _of_quotes(self, link: LinkEntry, source: ItemEntry, target: ItemEntry) -> list[Violation]:
-        definition = self._definition.link_types.get(link.link_type, {})
+        link_type_rules = self._definition.link_types.get(link.link_type)
+        ends: tuple[tuple[QuoteSide, str | None, ItemEntry], ...] = (
+            ("source", link.source_quote, source),
+            ("target", link.target_quote, target),
+        )
         return [
             problem
-            for side, quote, item in (
-                ("source", link.source_quote, source),
-                ("target", link.target_quote, target),
-            )
+            for side, quote, item in ends
             if quote is not None
             for problem in rules.check_quote(
                 side,
                 quote,
                 link_type=link.link_type,
-                link_type_definition=definition,
+                link_type_rules=link_type_rules,
                 kind=item.kind,
                 content=item.content,
             )
         ]
 
-    def _closes_loop(self, project_id: str, new: LinkEntry) -> bool:
+    def _closes_loop(self, project_id: ProjectId, new: LinkEntry) -> bool:
         if not is_acyclic(new.link_type, self._definition.link_types):
             return False
         links = [*self._entries.links_of_type(project_id, new.link_type), new]

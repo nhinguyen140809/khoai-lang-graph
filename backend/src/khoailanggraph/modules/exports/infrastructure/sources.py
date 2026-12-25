@@ -4,7 +4,6 @@ traceability matrix of the trace links, in the values of the exports."""
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.modules.exports.application.ports import (
@@ -28,6 +27,7 @@ if TYPE_CHECKING:
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.modules.artifacts import CurrentDocuments
     from khoailanggraph.modules.trace_links import Traceability
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
@@ -60,13 +60,13 @@ class ArtifactProjectDocuments(ProjectDocuments):
         self._current_documents = current_documents
 
     async def of_kinds(
-        self, project_id: UUID, kinds: Collection[ArtifactKind]
+        self, project_id: ProjectId, kinds: Collection[ArtifactKind]
     ) -> list[SourceDocument]:
         """The live artifacts of the kinds, in creation order, each with its live items in
         outline order."""
         artifacts = await self._current_documents.live_artifacts_of_kinds(project_id, kinds)
         items = await self._current_documents.live_items_in_outline_order(
-            [UUID(artifact.id) for artifact in artifacts]
+            [artifact.id for artifact in artifacts]
         )
         return [
             SourceDocument(
@@ -83,7 +83,7 @@ class TraceLinkMatrices(TraceabilityMatrices):
     def __init__(self, traceability: Traceability) -> None:
         self._traceability = traceability
 
-    async def of_project(self, project_id: UUID) -> TraceabilityMatrix:
+    async def of_project(self, project_id: ProjectId) -> TraceabilityMatrix:
         """The matrix of the project, with the key and the title of each item of a cell."""
         matrix = matrix_view(await self._traceability.matrix(project_id))
         return TraceabilityMatrix(

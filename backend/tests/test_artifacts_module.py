@@ -11,6 +11,7 @@ from khoailanggraph.modules.artifacts.application.user_changes import (
     check_no_step_runs,
     check_read_version,
 )
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 
@@ -19,14 +20,14 @@ class FakeProjectRuns(ProjectRuns):
         self._moving = moving
         self.asked: list[UUID] = []
 
-    async def has_queued_or_running_run(self, project_id: UUID) -> bool:
+    async def has_queued_or_running_run(self, project_id: ProjectId) -> bool:
         self.asked.append(project_id)
         return self._moving
 
 
 async def test_a_user_changes_a_document_while_no_run_of_the_project_is_queued_or_running() -> None:
     runs = FakeProjectRuns(moving=False)
-    project_id = uuid4()
+    project_id = ProjectId(uuid4())
 
     await check_no_step_runs(runs, project_id)
 
@@ -35,7 +36,7 @@ async def test_a_user_changes_a_document_while_no_run_of_the_project_is_queued_o
 
 async def test_a_change_while_a_run_is_queued_or_running_is_refused_as_invalid_state() -> None:
     with pytest.raises(AppError) as refused:
-        await check_no_step_runs(FakeProjectRuns(moving=True), uuid4())
+        await check_no_step_runs(FakeProjectRuns(moving=True), ProjectId(uuid4()))
 
     assert refused.value.code is ErrorCode.INVALID_STATE
 

@@ -1,8 +1,10 @@
 """What an interview still has to cover: the data items and assumptions of the plan, and which of
 them the messages so far cover."""
 
-from collections.abc import Mapping, Sequence
-from typing import Any, cast
+from collections.abc import Sequence
+from typing import TypedDict
+
+from pydantic import TypeAdapter
 
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
@@ -12,6 +14,10 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 )
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
+    StoredPlan,
+    read_stored_plan,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -40,24 +46,31 @@ def open_assumptions_lines(step: ReadingStep) -> str:
 
 def data_items_of(step: ReadingStep) -> list[str]:
     """The items of data that the plan of the project asks the interviews to bring back."""
-    plan_record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
-    return plan_data_items(
-        cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
-    )
+    return plan_data_items(read_stored_plan(step))
 
 
-def plan_data_items(plan: Mapping[str, Any] | None) -> list[str]:
+def plan_data_items(plan: StoredPlan | None) -> list[str]:
     """Every item of the data that the plan asks the interviews to bring back, once, in the order of
     the plan."""
     items: list[str] = []
     for entry in [] if plan is None else plan.get("data_to_collect", []):
-        items.extend(str(item) for item in entry["needed"] if str(item) not in items)
+        items.extend(item for item in entry["needed"] if item not in items)
     return items
+
+
+class DataCoverage(TypedDict):
+    """An item of data of the plan, and whether an answer of the interview gave it."""
+
+    data: str
+    covered: bool
+
+
+_COVERS = TypeAdapter(list[str])
 
 
 def _covers_of(message: ItemRecord) -> list[str]:
     """The data of the plan that the judged answer gave; empty for a question."""
-    return [str(item) for item in cast("list[object]", message["content"].get("covers", []))]
+    return _COVERS.validate_python(message["content"].get("covers", []))
 
 
 def coverage_lines(data_items: Sequence[str], messages: Sequence[ItemRecord]) -> str:
@@ -71,23 +84,20 @@ def coverage_lines(data_items: Sequence[str], messages: Sequence[ItemRecord]) ->
 
 def coverage_of(
     data_items: Sequence[str], messages: Sequence[ItemRecord], last: Sequence[str]
-) -> list[dict[str, Any]]:
+) -> list[DataCoverage]:
     """For each item of data of the plan, whether any answer of the interview gave it."""
     covered = {item for message in messages for item in _covers_of(message)}
     covered.update(last)
     return [{"data": item, "covered": item in covered} for item in data_items]
 
 
-def plan_lines_of(plan: Mapping[str, Any]) -> str:
+def plan_lines_of(plan: StoredPlan) -> str:
     """The plan as the interviewer reads it, one line each: the questions to open with, the topics
     with the data to bring back for each, and when to stop."""
     lines = [f"opening question: {question}" for question in plan.get("opening_questions", [])]
-    needed = {
-        str(entry["topic"]): [str(item) for item in entry["needed"]]
-        for entry in plan.get("data_to_collect", [])
-    }
+    needed = {entry["topic"]: entry["needed"] for entry in plan.get("data_to_collect", [])}
     for topic in plan.get("topics", []):
         lines.append(f"topic: {topic}")
-        lines.extend(f"  data to collect: {item}" for item in needed.get(str(topic), []))
+        lines.extend(f"  data to collect: {item}" for item in needed.get(topic, []))
     lines.extend(f"stop when: {condition}" for condition in plan.get("stopping_conditions", []))
     return "\n".join(lines)

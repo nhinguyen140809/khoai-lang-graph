@@ -19,9 +19,10 @@ from khoailanggraph.shared.numbered_keys import nested_number
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.application.ports import ItemRecord
+    from khoailanggraph.shared.types.workflow_kinds import EntryKind
 
 
-def _ordered_content(kind: str, content: dict[str, object]) -> dict[str, object]:
+def _ordered_content(kind: EntryKind, content: dict[str, object]) -> dict[str, object]:
     """The content fields in the order of the canonical schema file."""
     ordered: dict[str, object] = {}
     for field in dict(schema_dict(kind)).get("properties", {}):

@@ -37,16 +37,17 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.infrastructure import schemas
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
 
 
 async def search_project_items(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
-    project_id: UUID,
+    project_id: ProjectId,
     *,
     query: str,
     kind: str | None = None,
     review_status: str | None = None,
-    run_id: UUID | None = None,
+    run_id: RunId | None = None,
     limit: int,
     cursor: int,
 ) -> tuple[list[schemas.Item], int | None]:
@@ -82,7 +83,7 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
 
 async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
-    project_id: UUID,
+    project_id: ProjectId,
     *,
     kind: str | None = None,
     review_status: str | None = None,
@@ -119,7 +120,7 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
 
 async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
-    artifact_id: UUID,
+    artifact_id: ArtifactId,
     *,
     kind: str | None,
     review_status: str | None,
@@ -165,7 +166,7 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
 
 
 async def get_item(
-    session: AsyncSession, item_id: UUID, version: int | None = None
+    session: AsyncSession, item_id: ItemId, version: int | None = None
 ) -> schemas.Item:
     """One item; with `version`, the item as it was then. Without it, an item that was deleted
     answers 404."""
@@ -179,7 +180,7 @@ async def get_item(
 
 
 async def get_artifact(
-    session: AsyncSession, artifact_id: UUID, version: int | None = None
+    session: AsyncSession, artifact_id: ArtifactId, version: int | None = None
 ) -> schemas.Artifact:
     """One artifact; with `version`, the artifact as it was then. Without it, an artifact that
     was deleted answers 404."""

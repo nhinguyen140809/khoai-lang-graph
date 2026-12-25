@@ -4,13 +4,14 @@ each answer gave, and closes the interview."""
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, cast
+from typing import Any
 
 import structlog
 
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
+    ArtifactRecord,
     ItemRecord,
     RunLimitError,
 )
@@ -28,6 +29,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     run_decision,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interview_coverage import (
+    DataCoverage,
     coverage_lines,
     coverage_of,
     data_items_of,
@@ -38,6 +40,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.interview_co
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews import (
     INTERVIEWER_KEY,
     merge_transcripts,
+    participants_of,
     recent_messages,
     set_interview_status,
     transcript_of,
@@ -46,10 +49,14 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     invoke,
     log_decision,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
+    read_stored_plan,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     InterviewerTurnOutput,
     interviewer_output_for,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.refs import artifact_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     REState,
@@ -69,31 +76,26 @@ from khoailanggraph.shared.types.errors import ErrorCode
 logger = structlog.get_logger(__name__)
 
 
-def _role_of(transcript: dict[str, Any], message: ItemRecord) -> str:
+def _role_of(transcript: ArtifactRecord, message: ItemRecord) -> str:
     """The role (`interviewer` or `persona`) of the participant who says a message."""
     speaker = message["content"]["speaker"]
-    for participant in transcript["content"]["participants"]:
+    for participant in participants_of(transcript):
         if participant["key"] == speaker:
-            return str(participant["role"])
+            return participant["role"]
     return "persona"
 
 
 def _opening_question(step: ReadingStep) -> str:
     """The first opening question of the elicitation plan; empty when there is none."""
-    record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
-    if record is None:
-        return ""
-    questions = cast("dict[str, list[str]]", record["content"]).get("opening_questions", [])
-    return str(questions[0]) if questions else ""
+    plan = read_stored_plan(step)
+    questions = [] if plan is None else plan.get("opening_questions", [])
+    return questions[0] if questions else ""
 
 
 def _plan_topics(step: ReadingStep) -> list[str]:
     """The topics of the elicitation plan; none when the project has no plan."""
-    record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
-    if record is None:
-        return []
-    topics = cast("dict[str, list[str]]", record["content"]).get("topics", [])
-    return [str(topic) for topic in topics]
+    plan = read_stored_plan(step)
+    return [] if plan is None else plan.get("topics", [])
 
 
 @dataclass(frozen=True)
@@ -117,11 +119,8 @@ def _ask_interviewer(
     the summary and asks nothing."""
     run_config = step.run_config
     persona, messages = interview.persona, interview.messages
-    plan_record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
-    plan_lines = "(no plan)"
-    plan = cast("dict[str, Any]", plan_record["content"]) if plan_record is not None else None
-    if plan is not None:
-        plan_lines = plan_lines_of(plan)
+    plan = read_stored_plan(step)
+    plan_lines = "(no plan)" if plan is None else plan_lines_of(plan)
     data_items = plan_data_items(plan)
     recent = recent_messages(context, messages)
     turn: InterviewerTurnOutput = invoke(
@@ -129,7 +128,7 @@ def _ask_interviewer(
         context,
         interviewer_output_for(
             data_items,
-            [str(topic) for topic in (plan or {}).get("topics", [])],
+            [] if plan is None else plan.get("topics", []),
             [str(message["key"]) for message in recent],
         ),
         {
@@ -157,10 +156,10 @@ def _ask_interviewer(
 
 def _close_interview(
     step: StepContext,
-    transcript: dict[str, Any],
+    transcript: ArtifactRecord,
     stop_reason: str,
     turn: InterviewerTurnOutput,
-    coverage: list[dict[str, Any]],
+    coverage: list[DataCoverage],
 ) -> ArtifactRef:
     """End the interview of a persona: the transcript is completed, and the sentence that the
     interviewer wrote about what the persona said becomes its summary. What the interviewer
@@ -176,9 +175,9 @@ def _close_interview(
             "follow_ups": list(turn.follow_ups),
         },
     )
-    for participant in transcript["content"]["participants"]:
-        if participant["role"] == "persona":  # noqa: PLR2004 - older than the rule
-            set_interview_status(step, str(participant["item_id"]), "completed")
+    for participant in participants_of(transcript):
+        if participant["role"] == "persona" and participant["item_id"] is not None:  # noqa: PLR2004 - older than the rule
+            set_interview_status(step, participant["item_id"], "completed")
     if turn.summary:
         step.changes.set_artifact_summary(transcript["artifact_id"], turn.summary)
     else:
@@ -207,7 +206,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         cursor.update(orchestrator.open_cycle_update())
         state = _merged(state, cursor)
     # The interview closed last in this step, which the update hands on when nobody is left.
-    transcripts: Sequence[Mapping[str, object]] = state.get("interview_transcripts", [])
+    transcripts: list[ArtifactRef] = state.get("interview_transcripts", [])
 
     while (persona := orchestrator.next_persona(state, entries)) is not None:
         if orchestrator.exceeded_max_turns(state, turns_per_persona=max_turns):
@@ -222,7 +221,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 last,
                 coverage_of(data_items_of(step), messages, last.covered_by_last_answer),
             )
-            transcripts = merge_transcripts(state, dict(closed))
+            transcripts = merge_transcripts(state, closed)
             cursor.update(orchestrator.advance_update(state, persona))
             state = _merged(state, cursor)
             continue
@@ -302,7 +301,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 turn,
                 coverage_of(data_items_of(step), messages, turn.covered_by_last_answer),
             )
-            transcripts = merge_transcripts(state, dict(closed))
+            transcripts = merge_transcripts(state, closed)
             cursor.update(orchestrator.advance_update(state, persona))
             state = _merged(state, cursor)
             continue
@@ -323,7 +322,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         )
         return {
             **cursor,
-            "interview_transcripts": merge_transcripts(state, transcript),
+            "interview_transcripts": merge_transcripts(state, artifact_ref(transcript)),
             "current_stage": "interviewing",
         }
     return {

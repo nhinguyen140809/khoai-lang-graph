@@ -24,6 +24,7 @@ from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -75,7 +76,7 @@ async def create_export(
 
 @router.get("/projects/{project_id}/exports", dependencies=[OwnsProject])
 async def list_exports(
-    project_id: UUID,
+    project_id: ProjectId,
     request: Request,
     queries: ProjectExportQueries,
     cursor: Cursor = 0,
@@ -84,9 +85,9 @@ async def list_exports(
     """The exports of a project, newest first."""
     page = await queries.page_of_project(project_id, cursor=cursor, limit=limit)
     file_url = _file_url(request)
-    return Page(
+    return Page.by_position(
         items=[ExportResponse.of(export, file_url) for export in page.exports],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 

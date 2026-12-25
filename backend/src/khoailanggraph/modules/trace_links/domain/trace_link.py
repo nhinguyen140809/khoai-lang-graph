@@ -7,8 +7,8 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping
-    from uuid import UUID
 
+    from khoailanggraph.shared.types.aggregate_ids import ItemId
     from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 
@@ -18,8 +18,8 @@ class TraceLink:
     `target_version`."""
 
     id: str
-    source_item_id: str
-    target_item_id: str
+    source_item_id: ItemId
+    target_item_id: ItemId
     link_type: LinkType
     target_version: int
     source_quote: str | None = None
@@ -32,12 +32,12 @@ class LinkFilter:
     """The links of a project that a list keeps: of one type, from one item, to one item, or all."""
 
     link_type: LinkType | None = None
-    source_item_id: UUID | None = None
-    target_item_id: UUID | None = None
+    source_item_id: ItemId | None = None
+    target_item_id: ItemId | None = None
 
 
 def live_links_in_order(
-    links: Iterable[TraceLink], item_keys: Mapping[str, str]
+    links: Iterable[TraceLink], item_keys: Mapping[ItemId, str]
 ) -> list[TraceLink]:
     """The links whose two ends are among the live items of `item_keys`, by source key, type,
     target key and id."""

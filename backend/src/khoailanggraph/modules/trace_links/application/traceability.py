@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 from khoailanggraph.modules.trace_links.domain import messages, traceability
 from khoailanggraph.modules.trace_links.domain.trace_link import (
@@ -25,6 +24,7 @@ if TYPE_CHECKING:
         WorkflowLinkTypes,
     )
     from khoailanggraph.modules.trace_links.domain.traceability import TraceabilityView
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +41,7 @@ class _ProjectGraph:
     by their ids."""
 
     graph: traceability.Graph
-    items: dict[str, ItemEntry]
+    items: dict[ItemId, ItemEntry]
     links: dict[str, TraceLink]
 
 
@@ -70,25 +70,25 @@ class Traceability:
         self._links = links
         self._link_types = link_types
 
-    async def live_links(self, project_id: UUID, chosen: LinkFilter) -> list[TraceLink]:
+    async def live_links(self, project_id: ProjectId, chosen: LinkFilter) -> list[TraceLink]:
         """The current links of a project that the filter keeps, with both ends live, by source
         key, type, target key and id."""
         item_keys = await self._items.live_item_keys(project_id)
         return live_links_in_order(await self._links.current_links(project_id, chosen), item_keys)
 
-    async def matrix(self, project_id: UUID) -> TraceabilityView:
+    async def matrix(self, project_id: ProjectId) -> TraceabilityView:
         """Rows of `derived_from` chains from the top of the derivation to the interview; the
         columns come from the workflow definition."""
         project = await self._graph_of(project_id)
         return traceability.matrix(project.graph, self._chain())
 
-    async def coverage(self, project_id: UUID) -> TraceabilityView:
+    async def coverage(self, project_id: ProjectId) -> TraceabilityView:
         """The items of a project that need attention, by the reason."""
         project = await self._graph_of(project_id)
         return traceability.coverage(project.graph, self._chain())
 
     async def item_trace(
-        self, item_id: UUID, *, direction: traceability.Direction, depth: int
+        self, item_id: ItemId, *, direction: traceability.Direction, depth: int
     ) -> ChainTrace:
         """The chain of one item, walked `depth` links backward, forward or both."""
         item = await self._items.live_item(item_id)
@@ -99,7 +99,7 @@ class Traceability:
         )
 
     async def artifact_trace(
-        self, artifact_id: UUID, *, direction: traceability.Direction, depth: int | None
+        self, artifact_id: ArtifactId, *, direction: traceability.Direction, depth: int | None
     ) -> ChainTrace:
         """The chains of all the items of one artifact in one answer."""
         artifact = await self._items.live_artifact(artifact_id)
@@ -114,13 +114,13 @@ class Traceability:
 
     async def _trace_of(
         self,
-        project_id: str,
+        project_id: ProjectId,
         is_start: Callable[[ItemEntry], bool],
         direction: traceability.Direction,
         depth: int | None,
     ) -> ChainTrace:
         """The chains from the live items of the project for which `is_start` holds."""
-        project = await self._graph_of(UUID(project_id))
+        project = await self._graph_of(project_id)
         nodes, edges = traceability.trace(
             project.graph,
             [item.id for item in project.items.values() if is_start(item)],
@@ -132,7 +132,7 @@ class Traceability:
             links=[project.links[edge.id] for edge in edges],
         )
 
-    async def _graph_of(self, project_id: UUID) -> _ProjectGraph:
+    async def _graph_of(self, project_id: ProjectId) -> _ProjectGraph:
         """The live items of a project and the current links between them."""
         items = {item.id: item for item in await self._items.live_items_of_project(project_id)}
         links = live_links_in_order(

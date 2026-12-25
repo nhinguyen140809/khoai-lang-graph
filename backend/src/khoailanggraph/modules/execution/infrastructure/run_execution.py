@@ -67,7 +67,7 @@ from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage_totals
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
-from khoailanggraph.modules.threads import MessageDelivery
+from khoailanggraph.modules.threads import MessageDelivery, ThreadStage
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
@@ -81,6 +81,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
 from khoailanggraph.shared.types.errors import run_code_named, run_code_of
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -99,17 +100,17 @@ class RunExecution:
     """One walk of one run over its own database session."""
 
     engine: Engine
-    run_id: UUID
+    run_id: RunId
     dependencies: RunJobDependencies
     # Called with the session of the walk, to refuse its commits once the run has another walker.
     guard: Callable[[Session], None] | None = None
     # Starts the run that the pending messages started, in the transaction that ends this one;
     # without it the caller walks that run next.
-    start_next: Callable[[Session, UUID], None] | None = None
+    start_next: Callable[[Session, RunId], None] | None = None
     walk: RunWalk = field(init=False)
     steps: StepExecution = field(init=False)
 
-    def execute(self, resume_interrupt: UUID | None = None) -> UUID | None:
+    def execute(self, resume_interrupt: UUID | None = None) -> RunId | None:
         """Walk the run to its end or to the next review; returns the run that the pending
         messages of the thread started when this one succeeded, if any."""
         factory = make_sync_session_factory(self.engine)
@@ -249,7 +250,9 @@ class RunExecution:
             ),
             uploaded_documents=self.tool(
                 "project_documents",
-                lambda project_id: uploaded_documents_as_hits(self.engine, UUID(str(project_id))),
+                lambda project_id: uploaded_documents_as_hits(
+                    self.engine, ProjectId(UUID(str(project_id)))
+                ),
                 lambda project_id: {"project_id": str(project_id)},
             ),
         )
@@ -295,7 +298,7 @@ class RunExecution:
                 step.finished_at = utcnow()
         self.walk.failure = (run_code_of(exc), f"run executor: {exc}")
 
-    def _finish(self) -> UUID | None:
+    def _finish(self) -> RunId | None:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
         of the thread start when this one succeeded."""
         session = self.walk.session
@@ -344,13 +347,13 @@ class RunExecution:
         return follow_up
 
     def _end_thread(self) -> None:
-        self.walk.thread.current_stage = self.walk.run.current_stage
+        self.walk.thread.current_stage = ThreadStage(self.walk.run.current_stage)
 
     def _undeliver_pending(self) -> None:
         for message in self.walk.pending_messages():
             message.delivery = MessageDelivery.UNDELIVERED
 
-    def _start_follow_up(self) -> UUID | None:
+    def _start_follow_up(self) -> RunId | None:
         """Messages left pending by a run that succeeded start the next run together.
 
         A request may have started a run of the thread meanwhile, and the database refuses a second
@@ -373,7 +376,7 @@ class RunExecution:
                     workflow_name=self.walk.run.workflow_name,
                     workflow_version=self.walk.run.workflow_version,
                     status=RunStatus.QUEUED,
-                    current_stage="intent_routing",
+                    current_stage=workflow.stage_names.INTENT_ROUTING,
                     run_config_json=self.walk.run.run_config_json,
                     input_json=run_json_bytes(
                         run_config_rules.choices_input(

@@ -14,7 +14,6 @@ from khoailanggraph.modules.workflow.application.ports import (
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering.context_recipes import (
-    RoleName,
     recipe_of,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
@@ -96,7 +95,7 @@ def ask_model[T: BaseModel](
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
         raise ValueError(msg)
     prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
-    recipe = recipe_of(RoleName(role))
+    recipe = recipe_of(role)
     rules = {
         key: str(value)
         for key, value in latest_definition().graph.question_rules().items()
