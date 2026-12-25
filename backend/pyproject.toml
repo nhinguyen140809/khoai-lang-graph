@@ -218,7 +218,6 @@ module = [
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.rules",
     "khoailanggraph.modules.model_access.registry",
-    "khoailanggraph.modules.model_access.usage",
 ]
 disallow_any_explicit = false
 

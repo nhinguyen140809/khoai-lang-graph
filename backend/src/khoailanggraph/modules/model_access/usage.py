@@ -8,7 +8,7 @@ answer of one call; the cost is computed here, from the prices of the model in t
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any, TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from langchain_core.callbacks import BaseCallbackHandler
 
@@ -114,13 +114,13 @@ class UsageHandler(BaseCallbackHandler):
 
     def on_llm_new_token(
         self,
-        token: str | list[str | dict[str, Any]],
+        token: object,
         *,
         chunk: GenerationChunk | ChatGenerationChunk | None = None,
         run_id: UUID,  # noqa: ARG002 - older than the rule
         parent_run_id: UUID | None = None,  # noqa: ARG002 - older than the rule
         tags: list[str] | None = None,  # noqa: ARG002 - older than the rule
-        **kwargs: Any,  # noqa: ANN401, ARG002 - older than the rule
+        **kwargs: object,  # noqa: ARG002 - older than the rule
     ) -> None:
         """A piece of generated text; for an answer given as a tool call, the piece of its
         arguments."""
@@ -133,7 +133,7 @@ class UsageHandler(BaseCallbackHandler):
         if text:
             self.text_sink(text)
 
-    def on_llm_end(self, response: LLMResult, **kwargs: Any) -> None:  # noqa: ANN401, ARG002, D102 - older than the rule
+    def on_llm_end(self, response: LLMResult, **kwargs: object) -> None:  # noqa: ARG002, D102 - older than the rule
         for generations in response.generations:
             for generation in generations:
                 message = getattr(generation, "message", None)
