@@ -218,7 +218,6 @@ module = [
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.rules",
     "khoailanggraph.modules.artifacts.infrastructure.user_versions",
-    "khoailanggraph.modules.artifacts.infrastructure.kind_schemas",
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.usage",
     "khoailanggraph.shared.database.json_bytes",
