@@ -225,13 +225,13 @@ Span `step` được mở bên ngoài graph của LangGraph, tại thời điể
 
 | Span hoặc event | Nơi mở trong target design | Nơi mở ở giai đoạn 1 của [migration plan](08-migration-plan.md) |
 |---|---|---|
-| run | Execution, khi bắt đầu một lần thực thi | `RunWalker.execute`, và `reply_to_message` của assistant |
-| step | Step execution | `_begin_step`, và nơi bước kết thúc |
+| run | Execution, khi bắt đầu một lần thực thi | `RunExecution.execute`, và `reply_to_message` của assistant |
+| step | Step execution | `StepExecution.begin` và `StepExecution.finish` |
 | agent | Agent loop | chưa có agent loop |
 | llm | Model access, một span cho mỗi lần gọi | `ModelFactory`, qua một callback gắn vào model |
 | tool | `AgentLoop` | nơi chạy tool của run, và `run_tool` của assistant |
 | `context` | `ContextBuilder.build` | `ContextBuilder.build`, ghi vào span đang mở (PR 4.4) |
-| `save` | Step execution | `RunWalker`, ngay trước khi lưu change set. Chưa có `violations` |
+| `save` | Step execution | `StepExecution.finish`, ngay trước khi lưu change set. Chưa có `violations` |
 
 Mọi nơi trong backend đều lấy model từ factory của Model access. Vì vậy factory gắn sẵn một callback vào model, và callback này mở span cho mỗi lần gọi. Các node và assistant không phải sửa. Khi `ModelClient` được tách ra, callback này được thay bằng `TracingDecorator`.
 

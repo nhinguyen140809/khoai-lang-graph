@@ -9,9 +9,9 @@ from uuid import UUID
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.modules.execution.infrastructure.executor import RunWalker
 from khoailanggraph.modules.execution.infrastructure.job_kinds import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.recovery import fail_stopped_run
+from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.runs import InterruptStatus
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow, RunRow
@@ -53,7 +53,7 @@ def run_job(
     while current is not None:
         # Every line logged while the run walks carries its id.
         with structlog.contextvars.bound_contextvars(run_id=str(current)):
-            current = RunWalker(engine, current, dependencies).execute(resume)
+            current = RunExecution(engine, current, dependencies).execute(resume)
         resume = None
 
 
@@ -70,7 +70,7 @@ class RunJobHandler(JobHandler):
             if not self._has_work(claim):
                 logger.info("the run of the job has nothing to do")
                 return
-            RunWalker(
+            RunExecution(
                 self._engine,
                 run_id,
                 self._dependencies,

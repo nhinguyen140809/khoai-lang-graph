@@ -22,7 +22,10 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ProjectKeyCounterRow,
 )
 from khoailanggraph.modules.execution import RUN_JOB
-from khoailanggraph.modules.execution.infrastructure.executor import RunCallHooks, RunWalker
+from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
+from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
+from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
 from khoailanggraph.modules.model_access import usage_of
 from khoailanggraph.modules.runs.infrastructure import locking
 from khoailanggraph.modules.runs.infrastructure.tables import (
@@ -33,7 +36,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 )
 from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
-from khoailanggraph.modules.workflow import StepStatus
+from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
@@ -127,29 +130,29 @@ def _work_until_commit(app: FastAPI, number: int, script: DemoCalls) -> bool:
     by the number of the call and with fixed keys, where a model answers what its prompt says."""
     claim = _claim(app, NO_LEASE)
     assert claim is not None
-    commit, commits = RunWalker.commit, 0
-    begin = RunWalker._begin_step  # noqa: SLF001 - the moment the keys are noted at
+    commit, commits = RunWalk.commit, 0
+    begin = StepExecution.begin  # the moment the keys are noted at
     keys: dict[tuple[UUID, str], int] = {}
     calls: dict[str, int] = {}
 
-    def noting_script(walker: RunWalker, name: str) -> None:
+    def noting_script(steps: StepExecution, name: str) -> None:
         keys.clear()
-        keys.update(_key_counters(walker.session))
+        keys.update(_key_counters(steps.walk.session))
         calls.clear()
         calls.update(script.counts)
-        begin(walker, name)
+        begin(steps, NodeId(name))
 
-    def stopping(walker: RunWalker) -> None:
+    def stopping(walk: RunWalk) -> None:
         nonlocal commits
-        commit(walker)
+        commit(walk)
         commits += 1
         if commits == number:
             raise _Stop
 
     # The lease has run out, which the guard does not look at: only a new claim ends this one.
     with (
-        patch.object(RunWalker, "commit", stopping),
-        patch.object(RunWalker, "_begin_step", noting_script),
+        patch.object(RunWalk, "commit", stopping),
+        patch.object(StepExecution, "begin", noting_script),
     ):
         try:
             _handler(app).run(claim)
@@ -184,14 +187,14 @@ def _stop_in(app: FastAPI, node: str | None = None) -> None:
     """Do the next job in a worker that stops after a step of the node, or the first step, began."""
     claim = _claim(app, NO_LEASE)
     assert claim is not None
-    begin = RunWalker._begin_step  # noqa: SLF001 - the moment a worker is stopped at
+    begin = StepExecution.begin  # the moment a worker is stopped at
 
-    def stopping(walker: RunWalker, name: str) -> None:
-        begin(walker, name)
+    def stopping(steps: StepExecution, name: str) -> None:
+        begin(steps, NodeId(name))
         if node in {name, None}:
             raise _Stop
 
-    with patch.object(RunWalker, "_begin_step", stopping), pytest.raises(_Stop):
+    with patch.object(StepExecution, "begin", stopping), pytest.raises(_Stop):
         _handler(app).run(claim)
 
 
@@ -391,12 +394,12 @@ async def test_the_run_that_waiting_messages_start_is_a_job_of_its_own(
 ) -> None:
     thread_id = await open_thread(client)
     first = await _send(client, app, thread_id, [])
-    waiting = RunWalker._pending_messages  # noqa: SLF001 - the walk reads them at each step
+    waiting = RunWalk.pending_messages  # the walk reads them at each step
 
-    def only_at_the_end(walker: RunWalker) -> Any:
-        return waiting(walker) if walker.run.status == RunStatus.SUCCEEDED else []
+    def only_at_the_end(walk: RunWalk) -> Any:
+        return waiting(walk) if walk.run.status == RunStatus.SUCCEEDED else []
 
-    with patch.object(RunWalker, "_pending_messages", only_at_the_end):
+    with patch.object(RunWalk, "pending_messages", only_at_the_end):
         claim = _claim(app)
         assert claim is not None
         await _send(client, app, thread_id)
@@ -451,7 +454,7 @@ async def test_a_walk_that_starts_does_not_bring_back_a_cancelled_run(
     run = await _send(client, app, await open_thread(client), [])
 
     with _cancelled_before_the_turn(app, run["id"]):
-        RunWalker(
+        RunExecution(
             container_of(app).sync_engine(),
             UUID(run["id"]),
             container_of(app).run_job_dependencies(),

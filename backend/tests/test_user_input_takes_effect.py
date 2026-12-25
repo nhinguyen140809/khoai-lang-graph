@@ -13,7 +13,7 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.factory as llm_factory
-from khoailanggraph.modules.execution.infrastructure.executor import RunWalker
+from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from support.api_helpers import TASK
 from support.api_runs import (
     app,
@@ -232,9 +232,9 @@ async def test_messages_left_by_a_run_are_all_read_by_the_run_they_start(
 ) -> None:
     """The run that pending messages start read only the first of them; the others were marked as
     having started it and were never read."""
-    waiting = RunWalker._pending_messages  # noqa: SLF001 - the walk reads them at each step
+    waiting = RunWalk.pending_messages  # the walk reads them at each step
 
-    def only_when_the_run_is_over(walker: RunWalker) -> list[MessageRow]:
+    def only_when_the_run_is_over(walker: RunWalk) -> list[MessageRow]:
         return waiting(walker) if walker.run.status == "succeeded" else []
 
     thread_id = await open_thread(client)
@@ -243,7 +243,7 @@ async def test_messages_left_by_a_run_are_all_read_by_the_run_they_start(
     for content in ("Work offline.", "Add a dark mode."):
         await client.post(f"/threads/{thread_id}/messages", json={"content": content})
 
-    with patch.object(RunWalker, "_pending_messages", only_when_the_run_is_over):
+    with patch.object(RunWalk, "pending_messages", only_when_the_run_is_over):
         # The rework after the validation is reviewed too: answer until the run is over.
         while (await client.get(f"/runs/{run['id']}")).json()["status"] == "interrupted":
             review = await pending_interrupt(client, run["id"])

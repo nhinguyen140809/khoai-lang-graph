@@ -7,14 +7,15 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from khoailanggraph.modules.execution.infrastructure.executor import RunCallHooks
+from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.workflow import IncrementalNoteParser, fit_note
-from khoailanggraph.process_container import ProcessContainer
-from khoailanggraph.settings import get_settings
 from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.execution.infrastructure.executor import RunWalker
+    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+
+# Long enough that no step of the test runs out of time.
 
 ANSWER = {
     "notes": [
@@ -89,11 +90,10 @@ def test_an_object_that_is_not_a_note_is_skipped() -> None:
     assert _read([text]) == [[{"kind": "finding", "text": "ok"}]]
 
 
-class _Walker:
-    """Stands in for the walk of a run: it keeps what the gate hands it."""
+class _Step:
+    """Stands in for the step in progress: it keeps what the gate hands it."""
 
     def __init__(self) -> None:
-        self.dependencies = ProcessContainer(settings=get_settings()).run_job_dependencies()
         self.text: list[str] = []
         self.notes: list[dict[str, str]] = []
 
@@ -105,8 +105,13 @@ class _Walker:
 
 
 def test_the_gate_sends_each_note_while_the_output_is_still_coming() -> None:
-    walker = _Walker()
-    gate = RunCallHooks(cast("RunWalker", walker))
+    step = _Step()
+    gate = RunCallHooks(
+        cast("RunWalk", None),
+        cast("StepExecution", step),
+        AGENT_LIMITS.max_notes_per_answer,
+        [],
+    )
     text = json.dumps(ANSWER)
     cut = text.index("report")
 
@@ -114,8 +119,8 @@ def test_the_gate_sends_each_note_while_the_output_is_still_coming() -> None:
         gate.on_text(text[start : min(start + 9, cut)])
 
     # Both notes are out before the rest of the answer has been written.
-    assert walker.notes == NOTES
-    assert "report" not in "".join(walker.text)
+    assert step.notes == NOTES
+    assert "report" not in "".join(step.text)
 
 
 def test_a_note_that_is_too_long_is_cut_at_a_word_and_ends_with_dots() -> None:

@@ -1,0 +1,53 @@
+"""What a run does around each call of a model: its limits before the call, its notes while the
+model writes, and its usage after the call. A new limit is a guard of its own, added where the
+hooks are built."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from khoailanggraph.modules import model_access, workflow
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+    from khoailanggraph.modules.execution.infrastructure.call_guards import CallGuard
+    from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
+    from khoailanggraph.modules.model_access import Usage
+    from khoailanggraph.shared.types.model_id import ModelId
+
+
+class RunCallHooks(model_access.ModelCallHooks):
+    """Around each call of a model: the limits before it, its notes during it, the usage after."""
+
+    def __init__(
+        self,
+        walk: RunWalk,
+        steps: StepExecution,
+        max_notes_per_answer: int,
+        guards: Sequence[CallGuard],
+    ) -> None:
+        self.walk = walk
+        self.steps = steps
+        self.max_notes_per_answer = max_notes_per_answer
+        self.guards = guards
+        self.notes = workflow.IncrementalNoteParser(max_notes_per_answer)
+
+    def before_call(self) -> None:  # noqa: D102 - older than the rule
+        self.notes = workflow.IncrementalNoteParser(self.max_notes_per_answer)
+        # The notes and the key numbers of the step so far are committed before the wait for the
+        # model, so that no write lock is held while it works.
+        self.walk.commit()
+        for guard in self.guards:
+            guard.check()
+
+    def on_text(self, text: str) -> None:  # noqa: D102 - older than the rule
+        self.steps.buffer_text(text)
+        # A note is sent as soon as the model has written it, not when the whole answer is done.
+        for note in self.notes.feed(text):
+            self.steps.stream_note(note)
+
+    def after_call(self, model_id: ModelId, usage: Usage) -> None:  # noqa: D102 - older than the rule
+        self.steps.add_call(model_id, usage)
+        self.walk.commit()  # paid, also when the process stops before the end of the step

@@ -98,7 +98,7 @@ def test_a_line_logged_while_a_run_walks_carries_the_id_of_the_run(
             structlog.get_logger("test").info("walked")
             return following[self.run_id]
 
-    monkeypatch.setattr(jobs, "RunWalker", LoggingWalker)
+    monkeypatch.setattr(jobs, "RunExecution", LoggingWalker)
 
     with structlog.testing.capture_logs(processors=[merge_contextvars]) as lines:
         jobs.run_job(cast("Engine", None), first, cast("RunJobDependencies", None))
