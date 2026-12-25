@@ -9,7 +9,7 @@ tools and its reply.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import delete, select
 
@@ -32,6 +32,7 @@ from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
     from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -61,7 +62,7 @@ def _note_of(name: str, subject: str | None) -> dict[str, str] | None:
     return {"kind": "tool", "tool": name, "text": text, "created_at": utcnow().isoformat()}
 
 
-def _run_config(language: str) -> dict[str, Any]:
+def _run_config(language: str) -> dict[str, object]:
     return {
         "models": {},
         "review_checkpoints": [],
@@ -136,7 +137,7 @@ def _add_event(
     session: AsyncSession,
     run: RunRow,
     kind: Literal["node_start", "step_note", "node_end", "done"],
-    data: dict[str, Any],
+    data: Mapping[str, object],
     step: RunStepRow | None = None,
 ) -> None:
     """Add the next event of the run, about one of its steps or about the run itself."""

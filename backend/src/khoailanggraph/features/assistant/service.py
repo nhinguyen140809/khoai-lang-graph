@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import structlog
 from sqlalchemy import select
@@ -144,7 +144,7 @@ def _subject_of(call: ToolCall, reads: ReadLog) -> str | None:
 
 
 async def _take_arrivals(
-    watcher: Watcher | None, messages: list[Any], arrivals: list[MessageRow]
+    watcher: Watcher | None, messages: list[tuple[str, str]], arrivals: list[MessageRow]
 ) -> None:
     """Add the messages that came since the last step to what the model reads next."""
     if watcher is None:
@@ -202,7 +202,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     )
     built = ContextBuilder(model.token_estimator).build(sections, ASSISTANT_RECIPE.name)
     built.check_order(prompt.system + prompt.user)
-    messages: list[Any] = list(prompt_loader.assemble_prompt(prompt, built.texts))
+    messages = prompt_loader.assemble_prompt(prompt, built.texts)
     budget = asked.settings.default_monthly_budget_usd
     context = ToolContext(session, project, asked.user_id, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
