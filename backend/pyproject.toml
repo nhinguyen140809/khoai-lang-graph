@@ -721,7 +721,6 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.assistance.definition",
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.prompts",
     "khoailanggraph.features.assistant.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
-    "khoailanggraph.features.workflow_definition.router -> khoailanggraph.modules.workflow.shared",
 ]
 
 [[tool.importlinter.contracts]]
@@ -875,7 +874,6 @@ ignore_imports = [
     "khoailanggraph.api.** -> fastapi",
     # The container of the API application puts what it builds on the state of the app.
     "khoailanggraph.composition.container -> fastapi",
-    "khoailanggraph.features.*.router -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.version_router -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.reading_router -> fastapi",
     "khoailanggraph.modules.*.infrastructure.** -> fastapi",
@@ -975,7 +973,6 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.assistance.definition",
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.prompts",
     "khoailanggraph.features.assistant.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
-    "khoailanggraph.features.workflow_definition.router -> khoailanggraph.modules.workflow.shared",
 ]
 
 [[tool.importlinter.contracts]]
