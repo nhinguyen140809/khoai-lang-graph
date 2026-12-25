@@ -47,6 +47,20 @@ class RunError(TypedDict):  # noqa: D101 - older than the rule
     stage: StageName
 
 
+class ReviewBrief(TypedDict, total=False):
+    """What a checkpoint reads when it pauses the run, left by the node before it. Each key is
+    there only when that node wrote it."""
+
+    # The words of the review that the node suggests, as it wrote them.
+    prompt: str
+    options: list[dict[str, object]]
+    # The questions that the checkpoint puts to the user, as the agent wrote them.
+    questions: list[dict[str, object]]
+    # The message that the intent router asks about, and the same message with the answers.
+    message: str
+    answered_message: str
+
+
 class CheckpointOutcome(TypedDict):
     """Which option (and feedback) a checkpoint resolved with, in this run."""
 
@@ -95,7 +109,7 @@ class REState(TypedDict):
     # The review a checkpoint hands to the executor when it pauses the run.
     interrupt_payload: dict[str, object] | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
-    review_briefs: dict[str, dict[str, object]]
+    review_briefs: dict[NodeId, ReviewBrief]
 
     # — run bookkeeping —
     # The keys of the personas heard in this round of interviews.

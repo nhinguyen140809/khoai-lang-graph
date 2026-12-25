@@ -32,7 +32,10 @@ if TYPE_CHECKING:
         QuestionAnswer,
         QuestionChoice,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.state import CheckpointOutcome
+    from khoailanggraph.modules.workflow.requirements_engineering.state import (
+        CheckpointOutcome,
+        ReviewBrief,
+    )
 
 _RULES = workflow_definition.latest_definition().graph.question_rules()
 MAX_QUESTIONS = _RULES["max_questions"]
@@ -109,7 +112,7 @@ def _text(value: object, limit: int) -> str:
     return str(value or "").strip()[:limit].strip()
 
 
-def checkpoint_review(spec: NodeDefinition, brief: Mapping[str, object] | None) -> CheckpointReview:
+def checkpoint_review(spec: NodeDefinition, brief: ReviewBrief | None) -> CheckpointReview:
     """The prompt, the options and the questions of a checkpoint for this case.
 
     Without a brief, or for what the brief leaves out, the definition's own words stand. Questions

@@ -31,6 +31,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.review import (
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
+    from khoailanggraph.modules.workflow.requirements_engineering.state import ReviewBrief
 
 # The number of choices of a selection, as the descriptions say it.
 _CHOICES = f"{MIN_CHOICES} to {MAX_CHOICES}"
@@ -135,6 +136,13 @@ class ReviewBriefOutput(OutputModel):
         description="Suggestions for the options of the review, only for the ones that exist.",
     )
 
+    def brief(self) -> ReviewBrief:
+        """What the checkpoint after the node reads of this review."""
+        return {
+            "prompt": self.prompt,
+            "options": [option.model_dump(mode="json") for option in self.options],
+        }
+
 
 class ReviewOutput(ReviewBriefOutput):
     """The review of a node whose questions come with it, before the review: the few decisions
@@ -152,6 +160,13 @@ class ReviewOutput(ReviewBriefOutput):
             "Leave the list empty when there is nothing to ask."
         ),
     )
+
+    def brief(self) -> ReviewBrief:
+        """What the checkpoint after the node reads of this review, its questions included."""
+        return {
+            **super().brief(),
+            "questions": [question.model_dump(mode="json") for question in self.questions],
+        }
 
 
 def _review_for(checkpoint: NodeId, base: type[ReviewBriefOutput] = ReviewOutput) -> Any:  # noqa: ANN401 - older than the rule

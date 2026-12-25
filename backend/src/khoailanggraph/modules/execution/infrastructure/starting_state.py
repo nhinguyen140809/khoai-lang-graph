@@ -31,6 +31,7 @@ from khoailanggraph.modules.workflow import (
     DirectiveSource,
     NodeId,
     REState,
+    ReviewBrief,
     make_initial_state,
 )
 from khoailanggraph.shared.database.json_bytes import read_list, read_object
@@ -288,10 +289,9 @@ def settle_asked_idea(
     text = "\n\nClarifications from the user:\n" + "\n".join(clarifications)
     if target == INTENT_ROUTER:
         briefs = dict(state.get("review_briefs", {}))
-        brief = dict(briefs.get(node, {}))
-        brief["answered_message"] = str(brief.get("message", "")) + (
-            text if clarifications else "\n\n(The user left the questions unanswered.)"
-        )
-        state["review_briefs"] = {**briefs, node: brief}
+        asked = briefs.get(node, ReviewBrief())
+        answers = text if clarifications else "\n\n(The user left the questions unanswered.)"
+        briefs[node] = {**asked, "answered_message": asked.get("message", "") + answers}
+        state["review_briefs"] = briefs
     elif clarifications:
         state["initial_intent"] = str(state.get("initial_intent", "")) + text

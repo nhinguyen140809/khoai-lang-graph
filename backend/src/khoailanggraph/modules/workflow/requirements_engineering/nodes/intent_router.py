@@ -43,6 +43,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.project_holdings i
 from khoailanggraph.modules.workflow.requirements_engineering.routing import router_targets
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -135,7 +136,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     pending = [dict(entry) for entry in context.pending_messages]
     # What the user answered when the router asked about a message: the message with the answers,
     # which stands in for the pending ones this once.
-    clarified = str(
+    clarified = (
         state.get("review_briefs", {}).get(node_ids.ASK_MESSAGE, {}).get("answered_message", "")
     )
     if not pending and not clarified:
@@ -172,13 +173,11 @@ def intent_router_node(  # noqa: D103 - older than the rule
     ):
         # The message is too unclear to act on: the checkpoint asks, and the router comes back.
         tell_user(context, step, directive)
-        briefs = {
-            **state.get("review_briefs", {}),
-            node_ids.ASK_MESSAGE: {
-                "questions": [q.model_dump(mode="json") for q in directive.questions],
-                "message": messages,
-            },
+        asked: ReviewBrief = {
+            "questions": [q.model_dump(mode="json") for q in directive.questions],
+            "message": messages,
         }
+        briefs = {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: asked}
         return {
             "review_briefs": briefs,
             "current_stage": stage_names.INTENT_ROUTING,
@@ -200,7 +199,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     tell_user(context, step, directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
-        "review_briefs": {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: {}},
+        "review_briefs": {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: ReviewBrief()},
         "current_stage": stage_names.INTENT_ROUTING,
         "routed_target": target,
     }

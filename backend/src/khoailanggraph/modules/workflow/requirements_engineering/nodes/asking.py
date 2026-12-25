@@ -3,7 +3,7 @@ checkpoint after it."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from pydantic import BaseModel
 
@@ -19,12 +19,18 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.agent_role import AgentRole
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (
+        ReviewBriefOutput,
+    )
 
 
 def review_for(state: REState, checkpoint: NodeId, output: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
@@ -34,9 +40,9 @@ def review_for(state: REState, checkpoint: NodeId, output: Any) -> dict[str, Any
     before the draft included, so that the review reads only what the draft under it says."""
     briefs = dict(state.get("review_briefs", {}).items())
     briefs.pop(checkpoint, None)
-    brief = getattr(output, "review", None)
-    if brief is not None:
-        briefs[checkpoint] = brief.model_dump(mode="json")
+    review_output: ReviewBriefOutput | None = getattr(output, "review", None)
+    if review_output is not None:
+        briefs[checkpoint] = review_output.brief()
     return {"review_briefs": briefs}
 
 
@@ -50,10 +56,10 @@ def _may_ask(state: REState, step: ReadingStep, ask_node: NodeId) -> bool:
 
 def with_questions(
     state: REState, ask_node: NodeId, questions: Sequence[BaseModel]
-) -> dict[str, Any]:
+) -> dict[NodeId, ReviewBrief]:
     """The review briefs with the questions that `ask_node` asks, replacing any left by an earlier
     round."""
-    asked = {"questions": [question.model_dump(mode="json") for question in questions]}
+    asked: ReviewBrief = {"questions": [question.model_dump(mode="json") for question in questions]}
     return {
         **state.get("review_briefs", {}),
         latest_definition().graph.question_brief_key(ask_node): asked,

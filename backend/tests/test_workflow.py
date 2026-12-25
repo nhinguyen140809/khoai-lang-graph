@@ -732,7 +732,9 @@ def test_after_the_answers_the_planner_writes_the_plan_from_them_and_asks_nothin
         {"node": node_ids.CHECKPOINT_PLAN, "option": "", "feedback": "", "automatic": False}
     ]
     state["review_briefs"] = {
-        "checkpoint_plan": {"questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]}
+        node_ids.CHECKPOINT_PLAN: {
+            "questions": [{"key": "login", "kind": "free_text", "prompt": "?"}]
+        }
     }
     sink = InMemoryStepResults()
 
@@ -755,7 +757,7 @@ def test_a_plan_that_has_no_question_clears_the_brief_of_the_round_before() -> N
     waiting in the brief, or a later plan would re-ask what the user already settled."""
     state = run_state()
     state["review_briefs"] = {
-        "checkpoint_plan": {
+        node_ids.CHECKPOINT_PLAN: {
             "questions": [{"key": "stale", "kind": "free_text", "prompt": "An old question?"}]
         }
     }
@@ -956,7 +958,7 @@ def test_the_router_asks_when_the_message_is_too_unclear_and_comes_back_with_the
 def test_the_router_reads_the_message_with_the_answers_and_does_not_ask_twice() -> None:
     state = _router_state(asks_on=True)
     state["review_briefs"] = {
-        "ask_message": {
+        node_ids.ASK_MESSAGE: {
             "questions": [],
             "message": "1. Change the limit",
             "answered_message": (

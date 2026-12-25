@@ -9,7 +9,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.requirements_engineering.definition_sections": 2,
     "modules.workflow.requirements_engineering.graph": 1,
     "modules.workflow.requirements_engineering.nodes.analyst": 4,
-    "modules.workflow.requirements_engineering.nodes.asking": 5,
+    "modules.workflow.requirements_engineering.nodes.asking": 4,
     "modules.workflow.requirements_engineering.nodes.backlog_manager": 1,
     "modules.workflow.requirements_engineering.nodes.corpus_builder": 2,
     "modules.workflow.requirements_engineering.nodes.intent_router": 1,

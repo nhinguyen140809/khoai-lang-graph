@@ -55,6 +55,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     ItemRef,
     REState,
+    ReviewBrief,
     make_initial_state,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import upload_hit
@@ -88,6 +89,7 @@ __all__ = [
     "NodeId",
     "QuestionType",
     "REState",
+    "ReviewBrief",
     "RoleModelProblems",
     "RunConfig",
     "RunContext",
