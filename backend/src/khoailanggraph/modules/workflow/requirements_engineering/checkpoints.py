@@ -15,7 +15,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition import 
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
     checkpoint_purpose,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.nodes import stop_prior_failure
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
+    stop_prior_failure,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext, safe_node
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind

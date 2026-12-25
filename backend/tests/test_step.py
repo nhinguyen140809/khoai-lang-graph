@@ -8,13 +8,17 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.domain.changes import ArtifactCreated
 from khoailanggraph.modules.workflow import StepStatus
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, nodes
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import writers_of
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     RESEARCH_CORPUS,
     VALIDATION_REPORT,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
+    intent_router,
+    rework_elicitation,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.validator import (
     REWRITTEN_AFTER_VALIDATION,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
@@ -52,7 +56,7 @@ def test_a_node_that_only_reads_is_given_no_way_to_write() -> None:
 
 
 def test_the_nodes_that_write_no_document_are_given_a_step_that_only_reads() -> None:
-    for node in (nodes.intent_router_node, nodes.rework_elicitation_node):
+    for node in (intent_router.intent_router_node, rework_elicitation.rework_elicitation_node):
         step = inspect.signature(inspect.unwrap(node)).parameters["step"]
         assert step.annotation is ReadingStep, node.__name__
 

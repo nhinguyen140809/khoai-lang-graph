@@ -4,13 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.modules.workflow.requirements_engineering import (
-    checkpoints,
-    node_ids,
-    nodes,
-    routing,
-)
+from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import asking
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     AnalystOutput,
     EngineerOutput,
@@ -298,4 +294,4 @@ def test_an_agent_that_asks_first_waits_for_the_answers_then_writes() -> None:
 def test_a_draft_replaces_the_questions_that_were_asked_before_it() -> None:
     state: Any = {"review_briefs": {"checkpoint_spec": {"questions": [{"key": "limit"}]}}}
 
-    assert nodes._review_for(state, node_ids.CHECKPOINT_SPEC, object()) == {"review_briefs": {}}  # noqa: SLF001 - older than the rule
+    assert asking.review_for(state, node_ids.CHECKPOINT_SPEC, object()) == {"review_briefs": {}}

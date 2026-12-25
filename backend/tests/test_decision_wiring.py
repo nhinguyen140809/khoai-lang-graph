@@ -4,6 +4,7 @@ allows (decisions.py: Jev or mock, as the decision settings of the run name it, 
 
 from __future__ import annotations
 
+from contextlib import ExitStack
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
@@ -13,10 +14,14 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     make_initial_state,
 )
-from khoailanggraph.modules.workflow.requirements_engineering import nodes
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     DecisionAnswer,
     DecisionResult,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
+    interviewer,
+    requirement_engineer,
+    validator,
 )
 from khoailanggraph.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
@@ -73,6 +78,14 @@ def _result(
     )
 
 
+def _decisions_made_by(run: object) -> ExitStack:
+    """Every node that asks for a decision asks `run` instead."""
+    stack = ExitStack()
+    for node_module in (interviewer, requirement_engineer, validator):
+        stack.enter_context(patch.object(node_module, "run_decision", run))
+    return stack
+
+
 def test_gate_points_call_the_decision_layer() -> None:
     """interview_turn_policy, spec_type_priority_review, validation_status_review
     all reach the layer; an echoing high-confidence answer changes nothing."""
@@ -89,7 +102,7 @@ def test_gate_points_call_the_decision_layer() -> None:
         return _result(decision_id, specs, 0.95)
 
     sink = InMemoryStepResults()
-    with patch.object(nodes, "run_decision", _run):
+    with _decisions_made_by(_run):
         final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
@@ -117,7 +130,7 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
         return _result(decision_id, specs, 0.95, override)
 
     sink = InMemoryStepResults()
-    with patch.object(nodes, "run_decision", _run):
+    with _decisions_made_by(_run):
         final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")
@@ -140,7 +153,7 @@ def test_low_confidence_keeps_the_llm_values() -> None:
         return _result(decision_id, specs, 0.5, override)
 
     sink = InMemoryStepResults()
-    with patch.object(nodes, "run_decision", _run):
+    with _decisions_made_by(_run):
         final = build_re_graph().invoke(_state(), context=fake_run_context(sink))
 
     assert final["status"] == "succeeded", final.get("error")

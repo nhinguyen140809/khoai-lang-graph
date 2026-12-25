@@ -1,0 +1,132 @@
+"""The planner: the elicitation plan of the project, after the questions it may ask about the idea.
+The research and the personas read the plan through `plan_terms`."""
+
+import json
+from typing import Any, cast
+
+from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
+from khoailanggraph.modules.workflow.requirements_engineering import (
+    kinds,
+    node_ids,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.asking import (
+    AskFirst,
+    ask_before_writing,
+    with_questions,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
+    PROMPTS_PACKAGE,
+    invoke,
+    language_name,
+    tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
+    PlannerOutput,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (
+    PlannerQuestionsOutput,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.single_artifacts import (
+    write_single_artifact,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    REState,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.step import (
+    ReadingStep,
+    StepContext,
+    safe_node,
+)
+from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.prompt_files import load_text
+
+
+@safe_node(node_ids.PLANNER)
+def planner_node(
+    state: REState,
+    context: RunContext,
+    step: StepContext,
+) -> dict[str, Any]:
+    """Plan the elicitation, in one or two rounds.
+
+    A round first asks whether what the planner knows (the idea, what the user asked to change
+    and the plan that exists) leaves open something that would change the plan. With questions,
+    the round ends there: the checkpoint asks them and the planner comes back, with the answers
+    as a part of the idea, to write the plan. With none, or when that checkpoint is off, the plan
+    is written at once."""
+    known = _planner_context(state, step)
+    asked = ask_before_writing(state, context, step, PLANNER_ASKS, known)
+    if asked.waits:
+        return {**asked.update, "current_stage": "planning"}
+    plan: PlannerOutput = invoke(
+        roles.PLANNER,
+        context,
+        PlannerOutput,
+        {**known, "task": PLANNER_PLAN_TASK},
+        SCHEMA_SAYS_ALL,
+    )
+    created = write_single_artifact(
+        step,
+        step.project_id,
+        kinds.ELICITATION_PLAN,
+        title="Interview plan",
+        content=plan.model_dump(mode="json", exclude={"report", "notes", "summary"}),
+        summary=plan.summary,
+    )
+    tell_user(context, step, plan)
+    # Nothing waits to be asked any more: a later planning round must not ask what is settled.
+    return {
+        **asked.update,
+        "elicitation_plan": dict(created),
+        "review_briefs": with_questions(state, node_ids.CHECKPOINT_PLAN, []),
+        "current_stage": "planning",
+    }
+
+
+PLANNER_CLARIFY_TASK = load_text(PROMPTS_PACKAGE, "_planner_questions", 1)
+
+PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
+
+PLANNER_ASKS = AskFirst(
+    roles.PLANNER, node_ids.CHECKPOINT_PLAN, PlannerQuestionsOutput, PLANNER_CLARIFY_TASK
+)
+
+
+def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
+    """What the planner reads in every round: the idea, what the user asked to change when the
+    plan is made again, and the plan that exists."""
+    record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
+    return {
+        "output_language": language_name(step.run_config),
+        "intent": state["initial_intent"],
+        "directive": step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN)),
+        "current_plan": "(none yet)"
+        if record is None
+        else json.dumps(record["content"], ensure_ascii=False),
+    }
+
+
+def plan_terms(step: ReadingStep) -> tuple[dict[str, Any] | None, list[str], list[str]]:
+    """The plan record with its topics and stakeholder types, if the plan exists."""
+    plan_record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
+    if plan_record is None:
+        return None, [], []
+    plan_content = cast("dict[str, list[str]]", plan_record["content"])
+    return (
+        dict(plan_record),
+        [str(topic) for topic in plan_content.get("topics", [])],
+        [str(name) for name in plan_content.get("stakeholder_types", [])],
+    )
+
+
+def stop_prior_failure(state: REState) -> bool:
+    """True when a node earlier in the plain-edge chain already failed.
+
+    The research stage sits on plain edges (`checkpoint_plan -> planner`,
+    `corpus_builder -> stakeholder_miner -> persona_generator`), and
+    conditional routing reads `status` only at routing points — so without
+    this guard, a failed node's plain successors still execute and their
+    own surface error would overwrite the root cause's.
+    """
+    return bool(state.get("status") == "failed")  # noqa: PLR2004 - older than the rule
