@@ -819,7 +819,7 @@ def test_a_rework_directive_refers_to_its_issues_and_the_personas_to_interview_a
     analysis = sink.entries.read_artifact(RUN_PROJECT_ID, REQUIREMENTS_ANALYSIS)
     assert analysis is not None
     conflicts = [
-        dict(entry)
+        entry
         for entry in sink.entries.read_items(analysis["artifact_id"])
         if entry["kind"] == "conflict"
     ]

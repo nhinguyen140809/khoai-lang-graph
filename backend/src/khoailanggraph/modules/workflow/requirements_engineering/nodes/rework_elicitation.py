@@ -1,10 +1,9 @@
 """The rework of the elicitation: the directive that sends the open issues of the analysis back to
 the interviews."""
 
-from typing import Any
-
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
+    ItemRecord,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
@@ -31,7 +30,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 )
 
 
-def _rework_items(step: ReadingStep, open_issues: list[dict[str, Any]]) -> list[DirectiveItem]:
+def _rework_items(step: ReadingStep, open_issues: list[ItemRecord]) -> list[DirectiveItem]:
     """The items a rework directive refers to: the open issues that caused it, and the personas that
     those issues involve, to interview again."""
     items: list[DirectiveItem] = [
@@ -70,11 +69,9 @@ def rework_elicitation_node(
     """
     entries = step.entries
     analysis = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
-    open_issues: list[dict[str, Any]] = []
+    open_issues: list[ItemRecord] = []
     if analysis is not None:
-        open_issues = [
-            dict(entry) for entry in live_items(entries, analysis) if is_open_question(entry)
-        ]
+        open_issues = [entry for entry in live_items(entries, analysis) if is_open_question(entry)]
 
     if open_issues:
         listing = "; ".join(

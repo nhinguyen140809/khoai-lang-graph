@@ -3,7 +3,6 @@ out of the source documents."""
 
 import json
 from collections.abc import Sequence
-from typing import Any
 
 import structlog
 
@@ -38,6 +37,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 )
 from khoailanggraph.modules.workflow.requirements_engineering.refs import item_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ItemRef,
     REState,
     REStateUpdate,
 )
@@ -54,8 +54,6 @@ from khoailanggraph.shared.text import collapse_whitespace, find_words
 logger = structlog.get_logger(__name__)
 
 
-ItemRefDict = dict[str, Any]
-
 SALVAGE_SENTENCE_MIN = 60
 
 SALVAGE_SENTENCE_MAX = 400
@@ -65,7 +63,7 @@ def _salvage_observations(
     step: StepContext,
     artifact_id: str,
     source_records: Sequence[ItemRecord],
-    observations: list[dict[str, Any]],
+    observations: list[ItemRef],
 ) -> None:
     """Keep one verbatim sentence per document when the model quoted loosely on every source.
 
@@ -100,7 +98,7 @@ def _salvage_observations(
             target_id=record["item_id"],
             link_type=kinds.EVIDENCED_BY,
         )
-        observations.append(dict(item))
+        observations.append(item)
         logger.warning("miner salvaged a sentence", source=str(record["key"]))
 
 
@@ -170,7 +168,7 @@ def stakeholder_miner_node(
         if record["key"] not in mined_sources
     ]
 
-    observations: list[ItemRefDict] = [dict(item_ref(entry)) for entry in read_before]
+    observations = [item_ref(entry) for entry in read_before]
     readings: list[tuple[str, str]] = []
     for record in source_records:
         source = content_of(record, SourceDocumentContent)
@@ -229,7 +227,7 @@ def stakeholder_miner_node(
                     item_id=record["item_id"],
                 ),
             )
-            observations.append(dict(item))
+            observations.append(item)
         step.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
         readings.append((source.title, draft.report))
     if not observations:

@@ -217,8 +217,6 @@ module = [
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.corpus_builder",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.links",
     "khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls",
-    "khoailanggraph.modules.workflow.requirements_engineering.nodes.rework_elicitation",
-    "khoailanggraph.modules.workflow.requirements_engineering.nodes.stakeholder_miner",
     "khoailanggraph.modules.workflow.requirements_engineering.interview_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.personas",
