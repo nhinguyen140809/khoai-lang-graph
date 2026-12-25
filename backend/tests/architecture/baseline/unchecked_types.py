@@ -31,13 +31,11 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.trace_links.infrastructure.schemas": 1,
     "modules.runs.infrastructure.config": 4,
     "modules.execution.infrastructure.graph_walker": 4,
-    "modules.execution.infrastructure.message_router": 3,
     "modules.runs.infrastructure.schemas": 3,
     "modules.runs.infrastructure.service": 4,
     "modules.runs.infrastructure.usage": 1,
     "modules.model_access.registry": 1,
     "modules.model_access.usage": 3,
-    "shared.http.idempotency": 1,
     "shared.database.json_bytes": 2,
     "shared.database.origin": 2,
 }

@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
@@ -64,7 +64,7 @@ async def keyed(request: Request) -> KeyedRequest:
 
 async def find_response(
     session: AsyncSession, user_id: UserId, request: KeyedRequest
-) -> tuple[int, Any] | None:
+) -> tuple[int, object] | None:
     """The status and body stored for this key, when it was used for this request within the
     lifetime of a key; None when the key is absent, unknown or expired. A key stored before the
     hash was kept is checked on its method and path only."""
