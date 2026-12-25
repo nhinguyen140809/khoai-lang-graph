@@ -14,8 +14,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
+    from khoailanggraph.shared.search.contract import SearchHit
 
-def uploaded_documents_as_hits(engine: Engine, project_id: UUID) -> list[dict[str, str]]:
+
+def uploaded_documents_as_hits(engine: Engine, project_id: UUID) -> list[SearchHit]:
     """The latest text of each live uploaded document of the project, as the search hits that
     the workflow takes for uploads. It opens a session of its own, since the tools of a run are
     called from its graph."""

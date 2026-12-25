@@ -112,7 +112,7 @@ def ask_router(
 def _unread_uploads(step: ReadingStep, context: RunContext) -> list[str]:
     """The titles of the uploaded documents that are not in the corpus. Without a corpus there is
     nothing to tell: the first research reads every upload."""
-    documents_tool = context.project_documents
+    documents_tool = context.uploaded_documents
     corpus = step.entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
     if documents_tool is None or corpus is None:
         return []

@@ -116,7 +116,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     wanted = int(run_config.parameters.target_sources_num)
 
     search = context.research_search
-    documents_tool = context.project_documents
+    documents_tool = context.uploaded_documents
     uploaded = documents_tool(str(step.project_id)) if documents_tool is not None else []
     uploaded = new_pages(uploaded, held)
     plan_json = (

@@ -247,7 +247,7 @@ class RunExecution:
                     **({"options": dict(options)} if options else {}),
                 },
             ),
-            project_documents=self.tool(
+            uploaded_documents=self.tool(
                 "project_documents",
                 lambda project_id: uploaded_documents_as_hits(self.engine, UUID(str(project_id))),
                 lambda project_id: {"project_id": str(project_id)},

@@ -41,6 +41,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import EntryReader, ItemRecord, REState, RunContext
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
+    from khoailanggraph.shared.search.contract import SearchHit
 
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
@@ -401,7 +402,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
         "Staff answer the same ten questions every term."
     )
 
-    def project_documents(project_id: str) -> list[dict[str, str]]:
+    def uploaded_documents(project_id: str) -> list[SearchHit]:
         return [
             {
                 "title": "Mentoring inbox notes",
@@ -412,7 +413,7 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
             }
         ]
 
-    context = replace(fake_run_context(sink, directives), project_documents=project_documents)
+    context = replace(fake_run_context(sink, directives), uploaded_documents=uploaded_documents)
     graph = build_re_graph()
     final = graph.invoke(run_state(), context=context)
 
