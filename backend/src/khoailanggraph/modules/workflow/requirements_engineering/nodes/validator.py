@@ -216,11 +216,11 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
         human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)  # noqa: FBT003 - older than the rule
         verdict = decision_result.value("validation_passes")
-        if status_applied.action in {"auto", "applied_unrated"} and verdict is not None:
+        if status_applied.is_applied and verdict is not None:
             final_status = ValidationVerdict.PASS if verdict else ValidationVerdict.FAIL
-        applied_items = [item for item in (status_applied, human_applied) if item is not None]  # type: ignore[redundant-expr]
+        applied_items = [status_applied, human_applied]
         bits = [f"llm={draft.status}", f"final={final_status}"]
-        if human_applied is not None and human_applied.needs_human:  # type: ignore[redundant-expr]
+        if human_applied.needs_human:
             bits.append("flagged for human attention")
         log_decision(
             node_ids.VALIDATOR,

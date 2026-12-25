@@ -289,7 +289,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 decision_result, done_spec, turn.stop, confidence_policy(context.decisions)
             )
             verdict = decision_result.value("persona_complete")
-            if verdict is not None and applied.action in {"auto", "applied_unrated"}:
+            if verdict is not None and applied.is_applied:
                 stop = stop or bool(verdict)
             log_decision(
                 node_ids.INTERVIEWER,

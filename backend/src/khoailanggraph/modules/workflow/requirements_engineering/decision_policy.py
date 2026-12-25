@@ -3,7 +3,8 @@ the current value kept when it is not, and a human review asked for below the lo
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
@@ -20,13 +21,28 @@ class ConfidencePolicy(BaseModel):  # noqa: D101 - older than the rule
     review: float
 
 
+class DecisionAction(StrEnum):
+    """What the confidence policy did with the answer to one spec."""
+
+    AUTO = "auto"
+    KEPT_LOW_CONFIDENCE = "kept_low_confidence"
+    NEEDS_REVIEW = "needs_review"
+    APPLIED_UNRATED = "applied_unrated"
+
+
 class AppliedDecision(BaseModel):
     """What happened to one spec after the confidence policy ran."""
 
     name: str
     chosen: DecisionValue | None
-    action: Literal["auto", "kept_low_confidence", "needs_review", "applied_unrated"]
+    action: DecisionAction
     needs_human: bool = False
+
+    @property
+    def is_applied(self) -> bool:
+        """Whether the answer of the decision replaces the current value: taken with enough
+        confidence, or taken as it is when the provider gives no confidence."""
+        return self.action in {DecisionAction.AUTO, DecisionAction.APPLIED_UNRATED}
 
 
 def confidence_policy(settings: DecisionSettings) -> ConfidencePolicy:
@@ -45,16 +61,22 @@ def apply_confidence_policy(
     """The graded application of one answer: auto, keep, or human review."""
     answer = result.answers.get(spec.name)
     if answer is None or answer.value is None:
-        return AppliedDecision(name=spec.name, chosen=current_value, action="kept_low_confidence")
+        return AppliedDecision(
+            name=spec.name, chosen=current_value, action=DecisionAction.KEPT_LOW_CONFIDENCE
+        )
     if not result.calibrated or answer.confidence is None:
-        return AppliedDecision(name=spec.name, chosen=answer.value, action="applied_unrated")
+        return AppliedDecision(
+            name=spec.name, chosen=answer.value, action=DecisionAction.APPLIED_UNRATED
+        )
     if answer.confidence >= policy.auto:
-        return AppliedDecision(name=spec.name, chosen=answer.value, action="auto")
+        return AppliedDecision(name=spec.name, chosen=answer.value, action=DecisionAction.AUTO)
     if answer.confidence >= policy.review:
-        return AppliedDecision(name=spec.name, chosen=current_value, action="kept_low_confidence")
+        return AppliedDecision(
+            name=spec.name, chosen=current_value, action=DecisionAction.KEPT_LOW_CONFIDENCE
+        )
     return AppliedDecision(
         name=spec.name,
         chosen=current_value,
-        action="needs_review",
+        action=DecisionAction.NEEDS_REVIEW,
         needs_human=True,
     )

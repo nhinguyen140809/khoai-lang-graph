@@ -313,7 +313,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             )
         for index, spec_draft in enumerate(draft.requirements):
             type_choice = decision_applied.get(f"req_{index + 1:03d}_type")
-            if type_choice is not None and type_choice.action in {"auto", "applied_unrated"}:
+            if type_choice is not None and type_choice.is_applied:
                 spec_draft.type = next(
                     (kind for kind in RequirementType if kind == type_choice.chosen),
                     spec_draft.type,
@@ -321,11 +321,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             priority_choice = decision_applied.get(f"req_{index + 1:03d}_priority")
             if (
                 priority_choice is not None
-                and priority_choice.action
-                in {
-                    "auto",
-                    "applied_unrated",
-                }
+                and priority_choice.is_applied
                 and isinstance(priority_choice.chosen, str)
                 and ListedKey(priority_choice.chosen) in _priority_values()
             ):
