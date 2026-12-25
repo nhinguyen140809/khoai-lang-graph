@@ -24,8 +24,6 @@ from typing import TYPE_CHECKING, Any, cast
 
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
-from khoailanggraph.domain.errors import NotNumberedError
-from khoailanggraph.domain.run_config import ExecutionConfig
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
 from khoailanggraph.modules.execution.infrastructure.call_guards import (
@@ -62,6 +60,7 @@ from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     sync_projects_facade,
 )
+from khoailanggraph.modules.runs import ExecutionConfig
 from khoailanggraph.modules.runs.infrastructure import config as run_config_rules
 from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage_totals
@@ -81,6 +80,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.platform.numbering import NotNumberedError
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
 from khoailanggraph.shared.types.errors import run_code_named, run_code_of
 from khoailanggraph.shared.types.run_status import RunStatus

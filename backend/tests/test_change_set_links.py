@@ -6,11 +6,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
-from khoailanggraph.domain.entries import LinkEntry
-from khoailanggraph.domain.errors import IntegrityError, RuleName
-from khoailanggraph.domain.links import SUPERSEDES
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.changes import ItemAdded, ItemSuperseded, LinkAdded
+from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
+from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName
+from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.change_sets import (
     ANALYSIS,
@@ -33,7 +33,7 @@ from support.named_ids import artifact_id_of, item_id_of
 from support.quote_cases import CASES
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
     from support.quote_cases import QuoteCase
 
 # The change reason that these changes are written with.

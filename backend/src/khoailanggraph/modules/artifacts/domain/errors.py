@@ -19,15 +19,6 @@ class DomainError(AppError):
     """Base class of every error the domain layer raises."""
 
 
-class NotNumberedError(DomainError):
-    """A record that takes the next number of its thread, such as a message or a run, could not get
-    one: other requests kept taking the number it asked for."""
-
-    def __init__(self, what: str) -> None:
-        self.what = what
-        super().__init__(ErrorCode.INVALID_STATE, f"The {what} could not be numbered; try again.")
-
-
 class RuleName(StrEnum):
     """The integrity rules a write can break; a violation names the rule it broke."""
 

@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.domain.links import LinkTypeRules
+    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules
     from khoailanggraph.modules.trace_links.domain.trace_link import LinkFilter, TraceLink
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.workflow_kinds import LinkType

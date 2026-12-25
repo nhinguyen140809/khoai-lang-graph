@@ -19,9 +19,9 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.application.user_changes import check_read_version
 from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,

@@ -12,7 +12,7 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.api_helpers import review_item, seeded_run, set_run_status
 from support.app import open_app

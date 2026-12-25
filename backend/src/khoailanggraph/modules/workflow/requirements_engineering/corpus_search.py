@@ -34,7 +34,7 @@ from khoailanggraph.shared.prompt_files import fill, load_text
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.domain.rules import ListedValue
+    from khoailanggraph.modules.artifacts.domain.rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import Search
     from khoailanggraph.settings import AgentSettings
     from khoailanggraph.shared.agents.loop import Chat

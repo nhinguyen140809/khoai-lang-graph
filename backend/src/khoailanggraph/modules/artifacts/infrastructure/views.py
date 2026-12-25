@@ -24,8 +24,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.domain.entries import ItemEntry
-    from khoailanggraph.domain.statuses import ReviewStatus
+    from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
+    from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
     from khoailanggraph.platform.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 

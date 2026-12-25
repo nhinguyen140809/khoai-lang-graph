@@ -6,10 +6,12 @@ from typing import Any, get_args
 
 import structlog
 
-from khoailanggraph.domain.errors import StaleItemError
-from khoailanggraph.domain.items.analyzed_requirement import RequirementType
-from khoailanggraph.domain.registry import schema_dict
-from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
+    RequirementType,
+)
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
 )

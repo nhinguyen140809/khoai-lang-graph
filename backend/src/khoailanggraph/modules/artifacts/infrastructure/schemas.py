@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.platform.origin import Actor
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole

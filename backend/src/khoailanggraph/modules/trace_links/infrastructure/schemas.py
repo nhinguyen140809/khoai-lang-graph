@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 

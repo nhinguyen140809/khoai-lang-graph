@@ -6,8 +6,8 @@ from typing import Any, Literal
 
 import structlog
 
-from khoailanggraph.domain import rules as domain_rules
-from khoailanggraph.domain.errors import IntegrityError
+from khoailanggraph.modules.artifacts.domain import rules as domain_rules
+from khoailanggraph.modules.artifacts.domain.errors import IntegrityError
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     orchestrator,

@@ -13,7 +13,7 @@ from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.staged_entries import StagedEntryLookup
+    from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.modules.workflow import ItemRecord, REState
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
 

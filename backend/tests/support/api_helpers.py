@@ -10,7 +10,7 @@ from uuid import UUID
 from sqlalchemy import select
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,

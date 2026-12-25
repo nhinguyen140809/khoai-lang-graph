@@ -8,8 +8,8 @@ from typing import Any
 
 import structlog
 
-from khoailanggraph.domain.errors import StaleItemError
-from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
     ItemRecord,

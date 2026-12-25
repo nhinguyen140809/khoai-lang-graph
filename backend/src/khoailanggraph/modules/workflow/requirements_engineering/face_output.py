@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import Field, JsonValue, field_validator
 
-from khoailanggraph.domain.faces import FaceSpec, color_roles, parts
+from khoailanggraph.modules.artifacts.domain.content.faces import FaceSpec, color_roles, parts
 
 if TYPE_CHECKING:
     from collections.abc import Iterable

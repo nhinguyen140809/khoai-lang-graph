@@ -5,7 +5,7 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from khoailanggraph.domain.faces import catalog_view_lines
+from khoailanggraph.modules.artifacts.domain.content.faces import catalog_view_lines
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (

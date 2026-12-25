@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.domain.faces import FaceSpec
+from khoailanggraph.modules.artifacts.domain.content.faces import FaceSpec
 
 
 class PersonaEvidence(BaseModel):

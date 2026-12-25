@@ -20,8 +20,8 @@ from khoailanggraph.shared.types.aggregate_ids import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.entries import ItemEntry
-    from khoailanggraph.domain.staged_entries import StagedEntryLookup
+    from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
+    from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.modules.workflow.requirements_engineering.entry_access import EntryAccess
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 

@@ -13,7 +13,7 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.domain import registry
+from khoailanggraph.modules.artifacts.domain.content import registry
 from khoailanggraph.modules.workflow.requirements_engineering import definition as workflow
 from khoailanggraph.shared.types.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
 

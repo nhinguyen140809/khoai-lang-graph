@@ -17,12 +17,12 @@ from khoailanggraph.shared.types.run_status import RunStatus
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.domain.change_set import ChangeSet
-    from khoailanggraph.domain.run_config import ExecutionConfig
+    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
     from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
     from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
+    from khoailanggraph.modules.runs import ExecutionConfig
     from khoailanggraph.modules.runs.infrastructure.tables import RunRow
     from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
     from khoailanggraph.modules.workflow import REState, StepResult

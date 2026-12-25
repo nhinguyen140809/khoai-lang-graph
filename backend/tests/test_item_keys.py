@@ -6,7 +6,12 @@ from itertools import combinations
 
 import pytest
 
-from khoailanggraph.domain.keys import ItemPlace, SchemaItemKeys, key_prefixes, keys_in
+from khoailanggraph.modules.artifacts.domain.keys import (
+    ItemPlace,
+    SchemaItemKeys,
+    key_prefixes,
+    keys_in,
+)
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.shared.types.workflow_kinds import ItemKind
 from support.change_sets import (

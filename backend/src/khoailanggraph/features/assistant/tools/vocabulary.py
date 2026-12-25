@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from typing import TYPE_CHECKING, TypedDict
 
-from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.modules.workflow import latest_definition
 
 from .guide import concepts_page
@@ -111,7 +110,7 @@ def _entry_kinds() -> list[EntryKind]:
 def _words() -> Iterator[Word]:
     yield from _concepts()
     for kind in _entry_kinds():
-        schema = schema_dict(kind)
+        schema = latest_definition().documents.content_schema(kind)
         yield Word(schema["title"], kind, schema["description"])
         yield from _fields(schema["properties"], schema["title"])
     for key, role in latest_definition().roles.agent_roles().items():
@@ -124,7 +123,8 @@ def vocabulary() -> Mapping[str, tuple[Word, ...]]:
     thing it belongs to, such as `status of conflict`. A word used in several places has several
     entries."""
     found: dict[str, dict[Word, None]] = defaultdict(dict)
-    owners = {schema_dict(kind)["title"]: kind for kind in _entry_kinds()}
+    documents = latest_definition().documents
+    owners = {documents.content_schema(kind)["title"]: kind for kind in _entry_kinds()}
     for word in _words():
         for name in (word.title, word.key):
             found[normal(name)][word] = None

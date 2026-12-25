@@ -19,7 +19,6 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import and_, or_, select
 
-from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
 from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.modules.accounts import accounts_facade
@@ -37,6 +36,7 @@ from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, Thr
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
     MAIN_WORKFLOW,
+    RunConfig,
     latest_definition,
     stage_names,
 )

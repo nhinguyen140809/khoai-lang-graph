@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.change_set import ChangeSet
+    from khoailanggraph.modules.artifacts.domain.change_set import ChangeSet
     from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 
 # A short note of a step to the user, with a `kind` and a `text`.

@@ -5,7 +5,7 @@ Items are `(key, kind)` and links `(source key, target key, link type)`.
 
 from __future__ import annotations
 
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.trace_links.domain.traceability import Edge, Graph, Node
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.named_ids import item_id_of

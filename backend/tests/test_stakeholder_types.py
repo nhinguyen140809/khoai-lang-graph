@@ -7,7 +7,9 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
-from khoailanggraph.domain.artifacts.elicitation_plan import ElicitationPlanContent
+from khoailanggraph.modules.artifacts.domain.content.artifacts.elicitation_plan import (
+    ElicitationPlanContent,
+)
 
 
 def _plan(stakeholder_types: list[str]) -> dict[str, Any]:

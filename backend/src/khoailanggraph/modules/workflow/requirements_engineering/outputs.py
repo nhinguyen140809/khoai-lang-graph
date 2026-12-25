@@ -18,8 +18,8 @@ from pydantic import (
     model_validator,
 )
 
-from khoailanggraph.domain.artifacts import ElicitationPlanContent
-from khoailanggraph.domain.items.analyzed_requirement import (
+from khoailanggraph.modules.artifacts.domain.content.artifacts import ElicitationPlanContent
+from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 )
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (

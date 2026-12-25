@@ -12,10 +12,10 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.domain.faces import catalog
+from khoailanggraph.modules.artifacts.domain.content.faces import catalog
 
 if TYPE_CHECKING:
-    from khoailanggraph.domain.faces.catalog import FaceTags
+    from khoailanggraph.modules.artifacts.domain.content.faces.catalog import FaceTags
 
 
 class FaceSpec(BaseModel):

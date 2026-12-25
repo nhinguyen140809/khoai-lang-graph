@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 if TYPE_CHECKING:
     from uuid import UUID
 
-    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 

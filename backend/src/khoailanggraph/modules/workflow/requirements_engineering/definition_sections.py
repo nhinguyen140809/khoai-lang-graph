@@ -9,19 +9,20 @@ from typing import TYPE_CHECKING, Any, Final
 
 from jsonschema import Draft202012Validator
 
-from khoailanggraph.domain.entry_rules import DefinitionRules
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.requirements_engineering import messages
 from khoailanggraph.modules.workflow.shared import definition_schema
 from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, EntryKind, ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.domain.rules import ListedValue
+    from khoailanggraph.modules.artifacts.domain.rules import ListedValue
     from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         AgentRoleDefinition,
@@ -145,6 +146,10 @@ class DocumentCatalog:
     def item_kinds(self) -> dict[ItemKind, ItemKindDefinition]:
         """The item kinds, keyed by kind."""
         return {ItemKind(entry["kind"]): entry for entry in self._document["item_kinds"]}
+
+    def content_schema(self, kind: EntryKind) -> JsonSchema:  # noqa: PLR6301 - a question of the catalog
+        """The JSON schema of the content of an artifact kind or an item kind."""
+        return schema_dict(kind)
 
     def link_types(self) -> dict[LinkType, LinkTypeDefinition]:
         """The link types, keyed by link type."""

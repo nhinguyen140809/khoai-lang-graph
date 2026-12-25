@@ -12,20 +12,20 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from khoailanggraph.domain import rules
-from khoailanggraph.domain.entries import ItemEntry
-from khoailanggraph.domain.errors import RuleName, Violation
-from khoailanggraph.domain.links import SUPERSEDES, has_cycle, is_acyclic
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain import rules
+from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
+from khoailanggraph.modules.artifacts.domain.errors import RuleName, Violation
+from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES, has_cycle, is_acyclic
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-    from khoailanggraph.domain.entries import ArtifactEntry, LinkEntry
-    from khoailanggraph.domain.links import LinkTypeRules, QuoteSide
-    from khoailanggraph.domain.rules import ArtifactKindRules, ListedValue
-    from khoailanggraph.domain.staged_entries import StagedEntryLookup
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, LinkEntry
+    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.modules.artifacts.domain.rules import ArtifactKindRules, ListedValue
+    from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 # What an item is called in the rules before it has an id and a key. Its id is the nil UUID,

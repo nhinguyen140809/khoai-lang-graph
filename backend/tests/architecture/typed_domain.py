@@ -8,7 +8,7 @@ from architecture.baseline.typed_domain import LOOSE_DICT_SIGNATURES
 from architecture.ratchet import Rule, each_once
 from architecture.sources import source_files
 
-TYPED_PACKAGE = "khoailanggraph.domain"
+TYPED_PACKAGE = "khoailanggraph.modules.artifacts.domain"
 LOOSE_DICT = "dict[str, Any]"
 
 

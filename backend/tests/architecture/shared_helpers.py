@@ -2,7 +2,7 @@
 cut by `shared.text`, a column that holds JSON is read and written through `platform.json_bytes`,
 the next number of a list comes from `platform.numbering`, a list is paged by
 `platform.paging`, and the limits of a run are read through `ExecutionConfig` of
-`domain.run_config`."""
+the runs."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ NUMBERING_MODULE = "khoailanggraph.platform.numbering"
 PAGING_MODULE = "khoailanggraph.platform.paging"
 # The name of the position where a page starts, as the routes take it.
 CURSOR_NAME = "cursor"
-RUN_CONFIG_MODULE = "khoailanggraph.domain.run_config"
+EXECUTION_CONFIG_MODULE = "khoailanggraph.modules.runs.domain.execution_config"
 # The keys of the config of a run that `ExecutionConfig` reads with their types and defaults.
 RUN_LIMIT_KEYS = frozenset({"max_steps", "max_cost_usd"})
 # The functions of the numbering module that a caller gives the query of the last number.
@@ -232,7 +232,7 @@ def hand_paging() -> dict[str, int]:
 
 
 def run_limit_reads() -> dict[str, int]:
-    return _outside(RUN_CONFIG_MODULE, run_limit_reads_in)
+    return _outside(EXECUTION_CONFIG_MODULE, run_limit_reads_in)
 
 
 TEXT_RULE = Rule(

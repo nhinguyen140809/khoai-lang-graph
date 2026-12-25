@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import RunLimitError, StagedEntryReader
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import live_items
 from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter

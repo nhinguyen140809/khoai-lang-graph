@@ -5,13 +5,13 @@ from __future__ import annotations
 from collections import Counter
 from typing import TYPE_CHECKING
 
-from khoailanggraph.domain.entries import EntryLookup
-from khoailanggraph.domain.keys import KeyNumbers
+from khoailanggraph.modules.artifacts.domain.entries import EntryLookup
+from khoailanggraph.modules.artifacts.domain.keys import KeyNumbers
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
+    from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, LinkType
 

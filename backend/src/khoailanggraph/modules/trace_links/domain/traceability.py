@@ -12,15 +12,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any, Literal
 
-from khoailanggraph.domain.registry import schema_dict
-from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.domain.links import LinkTypeRules
+    from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules
     from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 DERIVATION = LinkType("derived_from")

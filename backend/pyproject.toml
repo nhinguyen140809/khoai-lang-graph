@@ -236,8 +236,8 @@ module = [
     "khoailanggraph.modules.workflow.requirements_engineering.views",
     "khoailanggraph.modules.workflow.shared.catalogs",
     "khoailanggraph.api.errors",
-    "khoailanggraph.domain.registry",
-    "khoailanggraph.domain.rules",
+    "khoailanggraph.modules.artifacts.domain.content.registry",
+    "khoailanggraph.modules.artifacts.domain.rules",
     "khoailanggraph.modules.artifacts.infrastructure.user_versions",
     "khoailanggraph.modules.artifacts.infrastructure.kind_schemas",
     "khoailanggraph.modules.artifacts.infrastructure.schemas",
@@ -291,8 +291,8 @@ root_packages = ["khoailanggraph"]
 include_external_packages = true
 
 # The packages, from the top down: a package imports only the packages below it, and the
-# packages of one line never import each other. This also keeps the domain and the shared
-# types free of every other package of the application.
+# packages of one line never import each other. This also keeps the shared types free of every
+# other package of the application.
 [[tool.importlinter.contracts]]
 name = "A package imports only the packages below it"
 type = "layers"
@@ -303,7 +303,6 @@ layers = [
     "khoailanggraph.modules",
     "khoailanggraph.tools | khoailanggraph.integrations | khoailanggraph.platform",
     "khoailanggraph.settings",
-    "khoailanggraph.domain",
     "khoailanggraph.shared",
 ]
 ignore_imports = [
@@ -397,24 +396,26 @@ forbidden_modules = [
     "khoailanggraph.integrations",
     "khoailanggraph.platform",
     "khoailanggraph.settings",
-    "khoailanggraph.domain",
+    "khoailanggraph.modules.artifacts",
     "fastapi",
     "starlette",
     "sqlalchemy",
     "pydantic",
 ]
 # The runs may import the domain of the workflow, which the workflow package exports: the stages,
-# the statuses of a step and the sources of a directive.
+# the statuses of a step, the sources of a directive and the default step limit. The config of a
+# run is a model read from the JSON of the run: the parameters of the workflow, and the limits that
+# the execution of the run reads.
 ignore_imports = [
     "khoailanggraph.modules.runs.domain.** -> khoailanggraph.modules.workflow",
     "khoailanggraph.modules.runs.application.** -> khoailanggraph.modules.workflow",
+    "khoailanggraph.modules.workflow.domain.run_config -> pydantic",
+    "khoailanggraph.modules.runs.domain.execution_config -> pydantic",
 ]
 
-# The artifacts and the trace links hold the content of the workflow, whose entries and rules are
-# still in the shared domain package that the agents read too: their domain and application may
-# import it until it moves into the artifacts. Every other rule above holds for their own imports;
-# the shared domain package reads the content schemas through pydantic, which they reach only
-# through it.
+# The artifacts and the trace links hold the content of the workflow: the domain of the artifacts
+# holds its entries, its rules and, in `content`, the model and the JSON schema of each kind, which
+# the workflow reads too. Only these models are written with pydantic.
 [[tool.importlinter.contracts]]
 name = "The domain and the application of the artifacts and the trace links import only the shared types and the workflow content"
 type = "forbidden"
@@ -440,6 +441,7 @@ forbidden_modules = [
     "sqlalchemy",
     "pydantic",
 ]
+ignore_imports = ["khoailanggraph.modules.artifacts.domain.content.** -> pydantic"]
 
 # The artifacts, the trace links and the exports read the workflow definition only through the
 # ports that the composition roots fill.
@@ -456,12 +458,13 @@ forbidden_modules = ["khoailanggraph.modules.workflow"]
 # The workflow describes the graphs and their steps: what a step needs from the data of another
 # module, it declares as a port that the composition roots fill, so it imports no other module.
 [[tool.importlinter.contracts]]
-name = "The workflow imports no other module"
+name = "The workflow imports no other module but the domain of the artifacts"
 type = "forbidden"
 source_modules = ["khoailanggraph.modules.workflow"]
 forbidden_modules = [
     "khoailanggraph.modules.accounts",
-    "khoailanggraph.modules.artifacts",
+    "khoailanggraph.modules.artifacts.application",
+    "khoailanggraph.modules.artifacts.infrastructure",
     "khoailanggraph.modules.documents",
     "khoailanggraph.modules.execution",
     "khoailanggraph.modules.exports",
@@ -559,12 +562,29 @@ allowed_importers = [
     "khoailanggraph.main",
 ]
 
+# The entries, the rules and the content models of the artifacts are their domain, which the
+# modules that build on the items import: the workflow writes the same entries under the same rules
+# as a request, the execution saves the changes of a step, and the trace links and the exports read
+# the items.
+[[tool.importlinter.contracts]]
+name = "Only the modules that build on the items import the domain of the artifacts"
+type = "protected"
+protected_modules = ["khoailanggraph.modules.artifacts.domain"]
+allowed_importers = [
+    "khoailanggraph.modules.artifacts",
+    "khoailanggraph.modules.workflow",
+    "khoailanggraph.modules.execution",
+    "khoailanggraph.modules.trace_links",
+    "khoailanggraph.modules.exports",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+
 [[tool.importlinter.contracts]]
 name = "Only the artifacts module and the composition roots import the inside of the artifacts"
 type = "protected"
 protected_modules = [
-    "khoailanggraph.modules.artifacts.domain",
-    "khoailanggraph.modules.artifacts.application",
     "khoailanggraph.modules.artifacts.infrastructure",
 ]
 allowed_importers = [
@@ -767,7 +787,6 @@ forbidden_modules = [
     "khoailanggraph.modules",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
-    "khoailanggraph.domain",
 ]
 
 [[tool.importlinter.contracts]]
@@ -924,7 +943,7 @@ ignore_imports = ["khoailanggraph.shared.observability.tracing -> opentelemetry"
 # The libraries above already have their own contract.
 name = "The domain and the shared types import no other infrastructure library"
 type = "forbidden"
-source_modules = ["khoailanggraph.domain", "khoailanggraph.shared.types"]
+source_modules = ["khoailanggraph.modules.artifacts.domain", "khoailanggraph.shared.types"]
 forbidden_modules = ["structlog", "yaml", "anyio"]
 allow_indirect_imports = true
 

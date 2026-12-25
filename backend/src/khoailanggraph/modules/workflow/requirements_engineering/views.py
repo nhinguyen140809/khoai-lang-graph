@@ -14,7 +14,7 @@ import json
 import operator
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.domain.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.shared.numbered_keys import nested_number
 
 if TYPE_CHECKING:

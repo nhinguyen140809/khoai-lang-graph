@@ -10,9 +10,9 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.domain.errors import StaleItemError
-from khoailanggraph.domain.links import SUPERSEDES
-from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
+from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES
+from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import RunLimitError
 from khoailanggraph.modules.workflow.requirements_engineering.state import ItemRef
 from khoailanggraph.shared.types.errors import ErrorCode
