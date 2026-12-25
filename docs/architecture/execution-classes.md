@@ -65,8 +65,8 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 13 | PromptLoader | `modules/workflow/prompts.py` (`load_cached`, `assemble_prompt`), unchanged |
 | 14 | MeteredModelClient | `call_hooks.RunCallHooks` with the call guards of row 8, `_load_budget`, the retry of `nodes/model_calls.invoke`, `features/runs/usage.py` |
 | 15 | ModelFactory, providers, UsageHandler | `modules/model_access/factory.py` (`ModelFactory`, `ServedModel`), `modules/model_access/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `modules/model_access/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `modules/model_access/registry.py` |
-| 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`; DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |
-| 17 | StepResult and its save | `modules/artifacts/domain/rules.py` (`validate_content`, `check_link`, `check_quote`), `EntryRules`, `ChangeSet`, and `save_changes`, called once at the end of the step |
+| 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`, with one module per provider (`mock_decision_model.py`, `llm_decision_model.py`, `jev_decision_model.py`); DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |
+| 17 | StepResult and its save | `modules/artifacts/domain/content_rules.py` (`validate_content`) and `link_rules.py` (`check_link`, `check_quote`), `EntryRules`, `ChangeSet`, and `save_changes`, called once at the end of the step |
 | 18 | AssistantRole | `features/assistant/service.decide`, `recorder.py`, `tools/reads.py` |
 
 ## 5. Open points
