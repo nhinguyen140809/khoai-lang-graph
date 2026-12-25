@@ -12,10 +12,9 @@ from khoailanggraph.shared.types.errors import FieldProblem, fields_invalid, una
 from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.accounts.domain.repositories import UserRepository
     from khoailanggraph.modules.accounts.domain.user import User
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
 
 # The most characters of a display name, once trimmed.
@@ -75,14 +74,14 @@ class Profiles:
         self._users = users
         self._clock = clock
 
-    async def profile(self, user_id: UUID) -> User:
+    async def profile(self, user_id: UserId) -> User:
         """The account of a signed-in user; `unauthenticated` when it no longer may sign in."""
         user = await self._users.by_id(user_id)
         if user is None or not user.may_sign_in():
             raise unauthenticated()
         return user
 
-    async def update_profile(self, user_id: UUID, changes: ProfileChanges) -> User:
+    async def update_profile(self, user_id: UserId, changes: ProfileChanges) -> User:
         """Change the fields that the changes name, after checking all of them; a change that
         leaves every field as it was saves nothing."""
         problems = profile_problems(changes)

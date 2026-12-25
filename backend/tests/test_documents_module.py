@@ -15,7 +15,7 @@ from khoailanggraph.modules.documents.application.text_reading import TextReadin
 from khoailanggraph.modules.documents.domain import messages
 from khoailanggraph.modules.documents.domain.document import DocumentFormat
 from khoailanggraph.modules.documents.infrastructure.text_extraction import TEXT_EXTRACTORS
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from support.documents import (
     FailingVersionRepository,
@@ -30,10 +30,10 @@ MAX_CHARS = 20
 class Projects:
     """Opens only the projects of one user."""
 
-    def __init__(self, owner_id: UUID) -> None:
+    def __init__(self, owner_id: UserId) -> None:
         self.owner_id = owner_id
 
-    async def is_open_to(self, project_id: ProjectId, user_id: UUID) -> bool:
+    async def is_open_to(self, project_id: ProjectId, user_id: UserId) -> bool:
         return user_id == self.owner_id
 
 
@@ -169,7 +169,7 @@ async def test_a_version_that_was_never_stored_is_not_found() -> None:
 
 async def test_the_owner_of_the_project_opens_its_document() -> None:
     repository = InMemoryDocumentRepository()
-    owner_id, project_id = uuid4(), ProjectId(uuid4())
+    owner_id, project_id = UserId(uuid4()), ProjectId(uuid4())
     version = await _documents(repository).upload(project_id, _upload())
     access = DocumentAccess(repository, Projects(owner_id).is_open_to)
 
@@ -180,7 +180,7 @@ async def test_the_owner_of_the_project_opens_its_document() -> None:
 
 async def test_a_deleted_document_is_not_found_even_for_the_owner() -> None:
     repository = InMemoryDocumentRepository()
-    owner_id = uuid4()
+    owner_id = UserId(uuid4())
     documents = _documents(repository)
     version = await documents.upload(ProjectId(uuid4()), _upload())
     await documents.delete(repository.documents[version.document_id])
@@ -194,10 +194,10 @@ async def test_a_deleted_document_is_not_found_even_for_the_owner() -> None:
 async def test_a_document_of_a_project_the_user_may_not_open_is_an_unknown_document() -> None:
     repository = InMemoryDocumentRepository()
     version = await _documents(repository).upload(ProjectId(uuid4()), _upload())
-    access = DocumentAccess(repository, Projects(uuid4()).is_open_to)
+    access = DocumentAccess(repository, Projects(UserId(uuid4())).is_open_to)
 
     with pytest.raises(AppError) as raised:
-        await access.open_document(version.document_id, uuid4())
+        await access.open_document(version.document_id, UserId(uuid4()))
 
     assert raised.value.detail == messages.DOCUMENT_NOT_FOUND
 

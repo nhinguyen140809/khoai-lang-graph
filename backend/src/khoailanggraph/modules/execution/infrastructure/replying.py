@@ -54,7 +54,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
-    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
 
 logger = structlog.get_logger(__name__)
 
@@ -65,7 +65,7 @@ STEP_LOST = "The process that answered stopped; the answer is written again."
 class ReplyJob:
     """A message to reply to, and the run of the assistant that replies to it."""
 
-    user_id: UUID
+    user_id: UserId
     message_id: UUID
     run_id: RunId
     choices: RunChoices = field(default_factory=RunChoices)
@@ -88,7 +88,7 @@ class ReplyContext:
 class MessageRows:
     """The rows that a message is handled with."""
 
-    user_id: UUID
+    user_id: UserId
     thread: ThreadRow
     project: ProjectSnapshot
     message: MessageRow

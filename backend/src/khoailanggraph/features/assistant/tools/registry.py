@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable, Sequence
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +20,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, RunConfig
     from khoailanggraph.settings import AssistantSettings
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 @dataclass
@@ -73,7 +73,7 @@ class ToolContext:
 
     session: AsyncSession
     project: ProjectSnapshot
-    user_id: UUID
+    user_id: UserId
     default_budget_usd: float | None
     run_config: RunConfig
     limits: AssistantSettings

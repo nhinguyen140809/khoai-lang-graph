@@ -6,22 +6,21 @@ from __future__ import annotations
 from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
-from uuid import UUID
 
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.workflow import StageName
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]
 
 
 class MonthlyBudget(Protocol):
     """The budget of the month of a user, which new work of a model spends."""
 
-    async def ensure_left(self, user_id: UUID) -> None:
+    async def ensure_left(self, user_id: UserId) -> None:
         """Raise `budget_exceeded` when the month of the user has no budget left."""
         ...
 
@@ -38,7 +37,7 @@ class RetrySettings:
 class RetrySettingsResolution(Protocol):
     """The settings of the retry of a run, with what its sender chose for the run it retries."""
 
-    async def resolve(self, run: Run, user_id: UUID) -> RetrySettings:
+    async def resolve(self, run: Run, user_id: UserId) -> RetrySettings:
         """The settings of a retry of the run by the user; a thread or a project that the user may
         not open raises `not_found`."""
         ...

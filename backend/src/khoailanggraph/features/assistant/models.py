@@ -17,7 +17,7 @@ from khoailanggraph.features.assistant.schemas import DecisionKind
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
-from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
 
 
 class ReplyCostRow(Base):
@@ -26,7 +26,7 @@ class ReplyCostRow(Base):
     __tablename__ = "assistant_turns"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    user_id: Mapped[uuid.UUID] = mapped_column(
+    user_id: Mapped[UserId] = mapped_column(
         Uuid(), ForeignKey("users.id"), nullable=False, index=True
     )
     project_id: Mapped[ProjectId] = mapped_column(

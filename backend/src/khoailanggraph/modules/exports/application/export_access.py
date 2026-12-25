@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.exports.domain.export import Export
     from khoailanggraph.modules.exports.domain.repositories import ExportReadRepository
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 class ExportAccess:
@@ -32,7 +33,7 @@ class ExportAccess:
         self._files = files
         self._can_open_project = can_open_project
 
-    async def open_export(self, export_id: UUID, user_id: UUID) -> Export:
+    async def open_export(self, export_id: UUID, user_id: UserId) -> Export:
         """The export, when it is in a project that the user may open; any other id answers
         `not_found`, so that it never tells whether the export exists."""
         export = await self._exports.by_id(export_id)

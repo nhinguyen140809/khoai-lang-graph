@@ -11,8 +11,6 @@ from khoailanggraph.modules.exports.domain.export import Export, IncludedArtifac
 from khoailanggraph.shared.types.errors import invalid_state
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.exports.application.export_content_reader import (
         ExportContentReader,
     )
@@ -22,7 +20,7 @@ if TYPE_CHECKING:
     )
     from khoailanggraph.modules.exports.domain.export_content import ExportContent
     from khoailanggraph.modules.exports.domain.repositories import ExportWriteRepository
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 
@@ -34,7 +32,7 @@ class ExportRequest:
 
     project_id: ProjectId
     project_name: str | None
-    requested_by: UUID
+    requested_by: UserId
     template: str
     format_name: str
 

@@ -33,13 +33,13 @@ from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.features.assistant.service import AssistantOutcome
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 # The only node of the workflow: the definition names it and its stage, and the step is theirs.
 NODE = assistance.ASSISTANT_NODE
@@ -74,7 +74,7 @@ def _run_config(language: str) -> dict[str, object]:
 
 
 async def start_reply(
-    session: AsyncSession, user_id: UUID, thread: ThreadRow, message: MessageRow
+    session: AsyncSession, user_id: UserId, thread: ThreadRow, message: MessageRow
 ) -> RunRow:
     """Write the run of the assistance workflow that replies to a message, while it works.
 

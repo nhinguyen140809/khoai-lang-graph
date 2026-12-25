@@ -14,10 +14,10 @@ from khoailanggraph.modules.accounts.infrastructure.tables import (
 from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
+
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 def _user_of(row: UserRow) -> User:
@@ -59,7 +59,7 @@ class SqlUserRepository(UserRepository):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def by_id(self, user_id: UUID) -> User | None:
+    async def by_id(self, user_id: UserId) -> User | None:
         """The user of an id; None when there is none."""
         row = await self._db.get(UserRow, user_id)
         return None if row is None else _user_of(row)
@@ -89,7 +89,7 @@ class SyncSqlUserRepository(SyncUserRepository):
     def __init__(self, db: Session) -> None:
         self._db = db
 
-    def by_id(self, user_id: UUID) -> User | None:
+    def by_id(self, user_id: UserId) -> User | None:
         """The user with this id, deleted or not; None when there is none."""
         row = self._db.get(UserRow, user_id)
         return None if row is None else _user_of(row)

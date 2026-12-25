@@ -13,12 +13,13 @@ from khoailanggraph.modules.accounts.domain.user_settings import DEFAULT_LANGUAG
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 class UserRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "users"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    id: Mapped[UserId] = mapped_column(Uuid(), primary_key=True, default=new_id)
     email: Mapped[str] = mapped_column(String, unique=True, index=True, nullable=False)
     password_hash: Mapped[str | None] = mapped_column(Text, nullable=True)
     display_name: Mapped[str] = mapped_column(String, nullable=False)
@@ -42,7 +43,7 @@ class SessionRow(Base):  # noqa: D101 - older than the rule
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
     token_hash: Mapped[str] = mapped_column(String, unique=True, nullable=False)
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
+    user_id: Mapped[UserId] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
     last_seen_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
     user_agent: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -54,7 +55,7 @@ class SessionRow(Base):  # noqa: D101 - older than the rule
 class UserSettingsRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "user_settings"
 
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
+    user_id: Mapped[UserId] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
     theme: Mapped[str] = mapped_column(String, default=Theme.SYSTEM, nullable=False)
     ui_language: Mapped[str] = mapped_column(String, default=DEFAULT_LANGUAGE, nullable=False)
     # Null until the user chooses one.
@@ -74,7 +75,7 @@ class ModelSettingsRow(Base):
 
     __tablename__ = "user_model_settings"
 
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
+    user_id: Mapped[UserId] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
     agent_role: Mapped[str] = mapped_column(String, primary_key=True)
     model_id: Mapped[str] = mapped_column(String, nullable=False)
     temperature: Mapped[float | None] = mapped_column(nullable=True)

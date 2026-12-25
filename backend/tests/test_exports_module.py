@@ -40,7 +40,7 @@ from khoailanggraph.modules.exports.domain.export_content import (
     numbered_in_outline,
 )
 from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 from support.named_ids import artifact_id_of, item_id_of
@@ -189,7 +189,7 @@ def _request(template: str = TEMPLATE.key, format_name: str = "markdown") -> Exp
     return ExportRequest(
         project_id=ProjectId(uuid4()),
         project_name=None,
-        requested_by=uuid4(),
+        requested_by=UserId(uuid4()),
         template=template,
         format_name=format_name,
     )
@@ -305,7 +305,7 @@ async def test_a_project_without_a_document_of_the_template_makes_no_export() ->
     assert files.files == {}
 
 
-def _export(owner: UUID, *, storage_key: str | None, status: ExportStatus) -> Export:
+def _export(owner: UserId, *, storage_key: str | None, status: ExportStatus) -> Export:
     return Export(
         id=uuid4(),
         project_id=ProjectId(uuid4()),
@@ -323,30 +323,30 @@ def _export(owner: UUID, *, storage_key: str | None, status: ExportStatus) -> Ex
 
 
 def _access(
-    exports: InMemoryExportRepository, files: InMemoryExportFileStorage, owner: UUID
+    exports: InMemoryExportRepository, files: InMemoryExportFileStorage, owner: UserId
 ) -> ExportAccess:
-    async def can_open_project(project_id: ProjectId, user_id: UUID) -> bool:
+    async def can_open_project(project_id: ProjectId, user_id: UserId) -> bool:
         return user_id == owner
 
     return ExportAccess(exports, files, can_open_project)
 
 
 async def test_an_export_of_a_project_that_the_user_may_not_open_is_not_found() -> None:
-    owner = uuid4()
+    owner = UserId(uuid4())
     exports = InMemoryExportRepository()
     export = _export(owner, storage_key=None, status=ExportStatus.PENDING)
     await exports.add(export)
     access = _access(exports, InMemoryExportFileStorage(), owner)
 
     assert await access.open_export(export.id, owner) == export
-    for export_id, user_id in ((export.id, uuid4()), (uuid4(), owner)):
+    for export_id, user_id in ((export.id, UserId(uuid4())), (uuid4(), owner)):
         with pytest.raises(AppError) as raised:
             await access.open_export(export_id, user_id)
         assert raised.value.detail == messages.EXPORT_NOT_FOUND
 
 
 async def test_the_file_of_an_export_is_found_only_when_ready_and_stored() -> None:
-    owner = uuid4()
+    owner = UserId(uuid4())
     files = InMemoryExportFileStorage()
     key = await files.save(b"file")
     access = _access(InMemoryExportRepository(), files, owner)
@@ -368,7 +368,7 @@ def test_a_ready_export_takes_the_file_that_was_stored() -> None:
     export = Export.ready(
         export_id=uuid4(),
         project_id=ProjectId(uuid4()),
-        requested_by=uuid4(),
+        requested_by=UserId(uuid4()),
         template=TEMPLATE.key,
         export_format=ExportFormat.MARKDOWN,
         stored_file=stored,

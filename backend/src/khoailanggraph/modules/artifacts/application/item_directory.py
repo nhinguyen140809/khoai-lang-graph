@@ -6,10 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, UserId
 
 
 class ItemDirectory(Protocol):
@@ -39,10 +37,10 @@ class ItemDirectory(Protocol):
 class ItemAccess(Protocol):
     """Whether a user may reach an item or an artifact: it is in a project the user opens."""
 
-    async def check_item_open(self, item_id: ItemId, user_id: UUID) -> None:
+    async def check_item_open(self, item_id: ItemId, user_id: UserId) -> None:
         """Raise not found unless the item, live or deleted, is in a project the user opens."""
         ...
 
-    async def check_artifact_open(self, artifact_id: ArtifactId, user_id: UUID) -> None:
+    async def check_artifact_open(self, artifact_id: ArtifactId, user_id: UserId) -> None:
         """Raise not found unless the live artifact is in a project the user opens."""
         ...

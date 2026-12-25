@@ -32,9 +32,10 @@ from khoailanggraph.shared.utc import assume_utc
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 # Reads the run defaults kept as JSON, checking each field.
@@ -74,7 +75,7 @@ class SqlUserSettingsRepository(UserSettingsRepository):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def of_user(self, user_id: UUID) -> UserSettings | None:
+    async def of_user(self, user_id: UserId) -> UserSettings | None:
         """The settings of a user; None for a user who has none yet."""
         row = await self._db.get(UserSettingsRow, user_id)
         return None if row is None else _settings_of(row)
@@ -99,7 +100,7 @@ class SqlModelSettingRepository(ModelSettingRepository):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def of_user(self, user_id: UUID) -> Sequence[ModelSetting]:
+    async def of_user(self, user_id: UserId) -> Sequence[ModelSetting]:
         """The model settings of a user, by agent role."""
         rows = await self._db.scalars(
             select(ModelSettingsRow)
@@ -115,7 +116,7 @@ class SqlModelSettingRepository(ModelSettingRepository):
             for row in rows
         ]
 
-    async def replace(self, user_id: UUID, model_settings: Sequence[ModelSetting]) -> None:
+    async def replace(self, user_id: UserId, model_settings: Sequence[ModelSetting]) -> None:
         """Replace every model setting of a user with these."""
         await self._db.execute(delete(ModelSettingsRow).where(ModelSettingsRow.user_id == user_id))
         self._db.add_all(

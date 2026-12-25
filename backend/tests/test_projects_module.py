@@ -40,7 +40,7 @@ from khoailanggraph.modules.projects.domain.repositories import (
 )
 from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_NAMES, ProjectPatch
 from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
@@ -59,7 +59,7 @@ NOT_A_MODEL = "not a model"
 
 
 def _project(
-    owner_id: UUID,
+    owner_id: UserId,
     *,
     status: ProjectStatus = ProjectStatus.ACTIVE,
     deleted_at: datetime | None = None,
@@ -87,11 +87,11 @@ class InMemoryProjectRepository(ProjectRepository):
         return self.projects.get(project_id)
 
     async def of_owner(
-        self, owner_id: UUID, status: ProjectStatus, last_activity_after: datetime | None
+        self, owner_id: UserId, status: ProjectStatus, last_activity_after: datetime | None
     ) -> Sequence[Project]:
         return [p for p in self.projects.values() if p.owner_id == owner_id and p.status == status]
 
-    async def ids_of_owner(self, owner_id: UUID) -> list[ProjectId]:
+    async def ids_of_owner(self, owner_id: UserId) -> list[ProjectId]:
         return [p.id for p in self.projects.values() if p.owner_id == owner_id]
 
     async def add(self, project: Project) -> None:
@@ -159,7 +159,7 @@ class FakeAgentRoles(AgentRoles):
         return [NOT_A_MODEL]
 
 
-async def _vietnamese(user_id: UUID) -> Language:
+async def _vietnamese(user_id: UserId) -> Language:
     return Language.VI
 
 
@@ -191,28 +191,30 @@ async def _code_of(awaitable: Awaitable[object]) -> ErrorCode:
 
 
 async def test_only_the_owner_opens_a_project_that_is_not_deleted() -> None:
-    owner = uuid4()
+    owner = UserId(uuid4())
     own, deleted = _project(owner), _project(owner, deleted_at=NOW)
     access = ProjectAccess(InMemoryProjectRepository(own, deleted))
     assert await access.open_project(own.id, owner) is own
-    assert await _code_of(access.open_project(own.id, uuid4())) == ErrorCode.NOT_FOUND
+    assert await _code_of(access.open_project(own.id, UserId(uuid4()))) == ErrorCode.NOT_FOUND
     assert await _code_of(access.open_project(deleted.id, owner)) == ErrorCode.NOT_FOUND
 
 
 async def test_a_new_project_without_a_language_takes_the_language_of_its_owner() -> None:
     project = await _projects(InMemoryProjectRepository()).create(
-        uuid4(), ProjectDraft(name="  Shop  ")
+        UserId(uuid4()), ProjectDraft(name="  Shop  ")
     )
     assert (project.name, project.output_language) == ("Shop", Language.VI)
 
 
 async def test_a_name_of_only_whitespace_is_refused() -> None:
-    created = _projects(InMemoryProjectRepository()).create(uuid4(), ProjectDraft(name="   "))
+    created = _projects(InMemoryProjectRepository()).create(
+        UserId(uuid4()), ProjectDraft(name="   ")
+    )
     assert await _code_of(created) == ErrorCode.VALIDATION_FAILED
 
 
 async def test_a_model_override_that_may_not_serve_its_role_is_a_problem_at_its_field() -> None:
-    project = _project(uuid4())
+    project = _project(UserId(uuid4()))
     changes = ProjectChanges(
         given=frozenset({ProjectField.MODEL_OVERRIDES}),
         model_overrides={AgentRole("planner"): ModelId("x")},
@@ -223,7 +225,7 @@ async def test_a_model_override_that_may_not_serve_its_role_is_a_problem_at_its_
 
 
 async def test_an_archived_project_takes_a_new_name_and_stays_archived() -> None:
-    project = _project(uuid4(), status=ProjectStatus.ARCHIVED)
+    project = _project(UserId(uuid4()), status=ProjectStatus.ARCHIVED)
 
     await _projects(InMemoryProjectRepository(project)).update(
         project, ProjectChanges(given=frozenset({ProjectField.NAME}), name="Coaching")
@@ -237,7 +239,7 @@ async def test_an_archived_project_takes_a_new_name_and_stays_archived() -> None
 
 
 async def test_the_values_a_project_has_keep_the_time_of_its_last_change() -> None:
-    project = _project(uuid4())
+    project = _project(UserId(uuid4()))
 
     await _projects(InMemoryProjectRepository(project)).update(
         project,
@@ -255,7 +257,7 @@ async def test_the_values_a_project_has_keep_the_time_of_its_last_change() -> No
 
 
 async def test_a_restore_and_a_new_name_in_one_request_change_both() -> None:
-    project = _project(uuid4(), status=ProjectStatus.ARCHIVED)
+    project = _project(UserId(uuid4()), status=ProjectStatus.ARCHIVED)
 
     await _projects(InMemoryProjectRepository(project)).update(
         project,
@@ -274,7 +276,7 @@ async def test_a_restore_and_a_new_name_in_one_request_change_both() -> None:
 
 
 async def test_a_new_name_and_an_archive_in_one_request_change_both() -> None:
-    project = _project(uuid4())
+    project = _project(UserId(uuid4()))
 
     await _projects(InMemoryProjectRepository(project)).update(
         project,
@@ -289,7 +291,7 @@ async def test_a_new_name_and_an_archive_in_one_request_change_both() -> None:
 
 
 async def test_a_status_that_the_project_has_already_changes_nothing() -> None:
-    project = _project(uuid4())
+    project = _project(UserId(uuid4()))
 
     await _projects(InMemoryProjectRepository(project)).update(
         project,
@@ -301,7 +303,7 @@ async def test_a_status_that_the_project_has_already_changes_nothing() -> None:
 
 @pytest.mark.parametrize("operation", ["update", "delete"])
 async def test_a_deleted_project_takes_no_change(operation: str) -> None:
-    project = _project(uuid4(), deleted_at=EARLIER)
+    project = _project(UserId(uuid4()), deleted_at=EARLIER)
     projects = _projects(InMemoryProjectRepository(project))
 
     changing = (
@@ -317,7 +319,7 @@ async def test_a_deleted_project_takes_no_change(operation: str) -> None:
 
 
 async def test_a_project_with_an_unfinished_run_is_not_deleted() -> None:
-    project = _project(uuid4())
+    project = _project(UserId(uuid4()))
     deleting = _projects(
         InMemoryProjectRepository(project), FakeRunActivity(unfinished=True)
     ).delete(project)
@@ -326,7 +328,7 @@ async def test_a_project_with_an_unfinished_run_is_not_deleted() -> None:
 
 
 async def test_a_list_filter_of_no_run_keeps_only_the_projects_without_a_run() -> None:
-    owner = uuid4()
+    owner = UserId(uuid4())
     summaries = _summaries(InMemoryProjectRepository(_project(owner)))
 
     without_run = await summaries.summaries(owner, ProjectFilters(rollup_run_statuses=(None,)))
@@ -337,7 +339,7 @@ async def test_a_list_filter_of_no_run_keeps_only_the_projects_without_a_run() -
 
 
 async def test_a_list_reads_the_runs_once_for_all_its_projects() -> None:
-    owner = uuid4()
+    owner = UserId(uuid4())
     runs = FakeRunActivity()
     listing = _summaries(
         InMemoryProjectRepository(_project(owner), _project(owner), _project(owner)), runs
@@ -348,7 +350,7 @@ async def test_a_list_reads_the_runs_once_for_all_its_projects() -> None:
 
 
 async def test_only_the_first_message_that_starts_a_run_is_kept() -> None:
-    project = _project(uuid4())
+    project = _project(UserId(uuid4()))
     initial_messages = InitialMessages(InMemoryProjectRepository(project))
     first, second = uuid4(), uuid4()
     await initial_messages.record_initial_message(project.id, first)
@@ -357,7 +359,7 @@ async def test_only_the_first_message_that_starts_a_run_is_kept() -> None:
 
 
 def test_a_project_without_a_name_takes_the_idea_cut_at_the_longest_name() -> None:
-    project = replace(_project(uuid4()), name=None)
+    project = replace(_project(UserId(uuid4())), name=None)
     naming = FirstRunNaming(InMemorySyncProjectRepository(project))
     idea = "  Rate   mentors " + "x" * NAME_FROM_IDEA_LENGTH
     name = naming.name_from_idea(project.id, idea)
@@ -368,7 +370,7 @@ def test_a_project_without_a_name_takes_the_idea_cut_at_the_longest_name() -> No
 
 
 def test_an_idea_of_only_whitespace_leaves_the_project_without_a_name() -> None:
-    project = replace(_project(uuid4()), name=None)
+    project = replace(_project(UserId(uuid4())), name=None)
     assert (
         FirstRunNaming(InMemorySyncProjectRepository(project)).name_from_idea(project.id, "   ")
         is None

@@ -12,7 +12,7 @@ from khoailanggraph.modules.exports.domain.export import ExportFormat, ExportSta
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
-from khoailanggraph.shared.types.aggregate_ids import ProjectId
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
 class ExportRow(Base):
@@ -24,7 +24,7 @@ class ExportRow(Base):
     project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    requested_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
+    requested_by: Mapped[UserId] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
     template: Mapped[str] = mapped_column(String, nullable=False)
     format: Mapped[ExportFormat] = mapped_column(StrEnumType(ExportFormat), nullable=False)
     status: Mapped[ExportStatus] = mapped_column(

@@ -5,20 +5,20 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Collection, Mapping, Sequence
 from typing import TYPE_CHECKING, Protocol
-from uuid import UUID
 
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 if TYPE_CHECKING:
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.run_status import RunStatus
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]
 # The guard that raises `not_found` unless a user, the second argument, may open a project, the
 # first one.
-type ProjectAccessGuard = Callable[[ProjectId, UUID], Awaitable[object]]
+type ProjectAccessGuard = Callable[[ProjectId, UserId], Awaitable[object]]
 # The query for the ids of the projects that a user may open.
-type AccessibleProjectIds = Callable[[UUID], Awaitable[Sequence[ProjectId]]]
+type AccessibleProjectIds = Callable[[UserId], Awaitable[Sequence[ProjectId]]]
 
 
 class ThreadRunOverview(Protocol):

@@ -5,11 +5,12 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
 from typing import TYPE_CHECKING, Protocol
-from uuid import UUID
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from khoailanggraph.modules.documents.domain.document import DocumentFormat
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
 class DocumentFileStore(Protocol):
@@ -59,4 +60,4 @@ class TextQueue(Protocol):
 type ReadFile = Callable[[str], bytes]
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]

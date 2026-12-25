@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated, Protocol
-from uuid import UUID
 
 from fastapi import Depends, Request
 
@@ -39,6 +38,8 @@ from khoailanggraph.shared.types.aggregate_ids import RunId  # noqa: TC001 - Fas
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
+    from uuid import UUID
+
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -100,7 +101,7 @@ def run_access(db: deps.DbSession) -> RunAccess:
 @raises(ErrorCode.NOT_FOUND)
 async def owned_run(run_id: RunId, user: CurrentUser, db: deps.DbSession) -> Run:
     """The run of the path in a project of the signed-in user; any other id answers 404."""
-    return await run_access(db).open_run(run_id, UUID(str(user.id)))
+    return await run_access(db).open_run(run_id, user.id)
 
 
 @raises(ErrorCode.NOT_FOUND)

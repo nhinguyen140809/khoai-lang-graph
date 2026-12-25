@@ -29,7 +29,13 @@ if TYPE_CHECKING:
 
     from khoailanggraph.platform.ids import UUID
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, RunId, ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import (
+        ArtifactId,
+        ItemId,
+        RunId,
+        ThreadId,
+        UserId,
+    )
 
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
@@ -63,7 +69,7 @@ class RunJournal(ChangeJournal):
         session: Session,
         *,
         run_id: RunId | None = None,
-        user_id: UUID | None = None,
+        user_id: UserId | None = None,
         thread_id: ThreadId | None = None,
     ) -> None:
         self.session = session

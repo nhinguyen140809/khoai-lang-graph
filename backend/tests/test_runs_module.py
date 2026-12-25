@@ -40,7 +40,7 @@ from khoailanggraph.modules.runs.domain.run import (
     Run,
 )
 from khoailanggraph.modules.workflow import StageName
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -59,7 +59,7 @@ def _run(*, status: RunStatus = RunStatus.RUNNING, project_id: ProjectId | None 
         thread_id=ThreadId(uuid4()),
         project_id=project_id or ProjectId(uuid4()),
         number=1,
-        started_by=uuid4(),
+        started_by=UserId(uuid4()),
         workflow_name="requirements_engineering",
         workflow_version=2,
         status=status,
@@ -301,7 +301,7 @@ async def test_a_run_of_a_project_the_user_may_not_open_reads_like_a_missing_one
 
     for run_id in (run.id, RunId(uuid4())):
         with pytest.raises(AppError) as raised:
-            await access.open_run(run_id, RunId(uuid4()))
+            await access.open_run(run_id, UserId(UserId(uuid4())))
         assert (raised.value.code, raised.value.detail) == (
             ErrorCode.NOT_FOUND,
             messages.RUN_NOT_FOUND,
@@ -317,7 +317,7 @@ async def test_a_run_of_a_project_the_user_may_open_is_found() -> None:
         ),
     )
 
-    assert await access.open_run(run.id, uuid4()) is run
+    assert await access.open_run(run.id, UserId(uuid4())) is run
 
 
 # Stopping a run.
@@ -382,7 +382,7 @@ def _finished_run_with_step() -> tuple[Run, UUID, InMemoryRunRepository]:
 
 async def test_a_retry_queues_a_run_from_the_stage_of_the_step() -> None:
     run, step_id, runs = _finished_run_with_step()
-    user_id = uuid4()
+    user_id = UserId(uuid4())
 
     retry = await _retry(runs).retry(run, user_id, step_id)
 
@@ -409,7 +409,7 @@ async def test_a_retry_is_refused_while_the_project_has_an_unfinished_run() -> N
     runs.runs[other.id] = other
 
     with pytest.raises(AppError) as raised:
-        await _retry(runs).retry(run, uuid4(), step_id)
+        await _retry(runs).retry(run, UserId(uuid4()), step_id)
 
     assert raised.value.code is ErrorCode.RUN_ALREADY_ACTIVE
 
@@ -418,7 +418,7 @@ async def test_a_retry_from_a_step_of_another_run_is_a_problem_of_the_step() -> 
     run, _, runs = _finished_run_with_step()
 
     with pytest.raises(AppError) as raised:
-        await _retry(runs).retry(run, uuid4(), uuid4())
+        await _retry(runs).retry(run, UserId(uuid4()), uuid4())
 
     assert raised.value.code is ErrorCode.VALIDATION_FAILED
     assert [problem["field"] for problem in raised.value.errors] == [RetryField.FROM_STEP]
@@ -428,7 +428,7 @@ async def test_a_retry_without_budget_left_starts_nothing() -> None:
     run, step_id, runs = _finished_run_with_step()
 
     with pytest.raises(AppError) as raised:
-        await _retry(runs, FakeMonthlyBudget(exceeded=True)).retry(run, uuid4(), step_id)
+        await _retry(runs, FakeMonthlyBudget(exceeded=True)).retry(run, UserId(uuid4()), step_id)
 
     assert raised.value.code is ErrorCode.BUDGET_EXCEEDED
     assert list(runs.runs) == [run.id]
@@ -439,7 +439,7 @@ async def test_a_retry_that_another_request_raced_is_refused() -> None:
     runs.refuse_start = True
 
     with pytest.raises(AppError) as raised:
-        await _retry(runs).retry(run, uuid4(), step_id)
+        await _retry(runs).retry(run, UserId(uuid4()), step_id)
 
     assert raised.value.code is ErrorCode.RUN_ALREADY_ACTIVE
 
@@ -451,7 +451,7 @@ async def test_an_answer_resolves_the_interrupt_keeps_the_decision_and_resumes_t
     run = _run(status=RunStatus.INTERRUPTED)
     interrupt = _interrupt(run.id)
     runs, interrupts = InMemoryRunRepository(run), InMemoryInterruptRepository(interrupt)
-    user_id = uuid4()
+    user_id = UserId(uuid4())
 
     resolved = await _resumption(runs, interrupts).resume(
         run.id, user_id, InterruptAnswer(interrupt_id=str(interrupt.id), option=OPTION_APPROVE)
@@ -476,7 +476,7 @@ async def test_an_answer_to_a_run_that_does_not_wait_is_refused() -> None:
     with pytest.raises(AppError) as raised:
         await _resumption(
             InMemoryRunRepository(run), InMemoryInterruptRepository(interrupt)
-        ).resume(run.id, uuid4(), InterruptAnswer(interrupt_id=str(interrupt.id)))
+        ).resume(run.id, UserId(uuid4()), InterruptAnswer(interrupt_id=str(interrupt.id)))
 
     assert (raised.value.code, raised.value.detail) == (
         ErrorCode.INVALID_STATE,
@@ -500,7 +500,7 @@ async def test_an_answer_to_an_interrupt_that_is_not_one_of_the_run_is_not_found
 
     with pytest.raises(AppError) as raised:
         await _resumption(InMemoryRunRepository(run), InMemoryInterruptRepository(other)).resume(
-            run.id, uuid4(), InterruptAnswer(interrupt_id=interrupt_id)
+            run.id, UserId(uuid4()), InterruptAnswer(interrupt_id=interrupt_id)
         )
 
     assert (raised.value.code, raised.value.detail) == (
@@ -516,7 +516,7 @@ async def test_an_answer_to_an_interrupt_already_resolved_is_refused() -> None:
     with pytest.raises(AppError) as raised:
         await _resumption(
             InMemoryRunRepository(run), InMemoryInterruptRepository(interrupt)
-        ).resume(run.id, uuid4(), InterruptAnswer(interrupt_id=str(interrupt.id)))
+        ).resume(run.id, UserId(uuid4()), InterruptAnswer(interrupt_id=str(interrupt.id)))
 
     assert (raised.value.code, raised.value.detail) == (
         ErrorCode.INVALID_STATE,
@@ -534,7 +534,9 @@ async def test_an_answer_that_breaks_the_rules_names_each_field_and_changes_noth
     )
 
     with pytest.raises(AppError) as raised:
-        await _resumption(InMemoryRunRepository(run), interrupts).resume(run.id, uuid4(), answer)
+        await _resumption(InMemoryRunRepository(run), interrupts).resume(
+            run.id, UserId(uuid4()), answer
+        )
 
     assert raised.value.code is ErrorCode.VALIDATION_FAILED
     assert [problem["field"] for problem in raised.value.errors] == ["feedback"]
@@ -554,7 +556,9 @@ async def test_an_answer_without_budget_left_resumes_nothing() -> None:
         await _resumption(
             InMemoryRunRepository(run), interrupts, budget=FakeMonthlyBudget(exceeded=True)
         ).resume(
-            run.id, uuid4(), InterruptAnswer(interrupt_id=str(interrupt.id), option=OPTION_APPROVE)
+            run.id,
+            UserId(uuid4()),
+            InterruptAnswer(interrupt_id=str(interrupt.id), option=OPTION_APPROVE),
         )
 
     assert raised.value.code is ErrorCode.BUDGET_EXCEEDED

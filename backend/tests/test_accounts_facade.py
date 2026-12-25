@@ -16,13 +16,13 @@ from khoailanggraph.modules.accounts.domain.repositories import (
 from khoailanggraph.modules.accounts.domain.user import User, UserRole, UserStatus
 from khoailanggraph.modules.accounts.domain.user_settings import ModelSetting
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.aggregate_ids import UserId
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from uuid import UUID
 
     from khoailanggraph.modules.accounts.domain.user_settings import UserSettings
 
@@ -30,7 +30,7 @@ PLANNER = AgentRole("planner")
 
 
 class FakeEmptyUserRepository(UserReadRepository):
-    async def by_id(self, user_id: UUID) -> User | None:
+    async def by_id(self, user_id: UserId) -> User | None:
         return None
 
     async def by_email(self, email: str) -> User | None:
@@ -38,12 +38,12 @@ class FakeEmptyUserRepository(UserReadRepository):
 
 
 class FakeEmptyUserSettingsRepository(UserSettingsReadRepository):
-    async def of_user(self, user_id: UUID) -> UserSettings | None:
+    async def of_user(self, user_id: UserId) -> UserSettings | None:
         return None
 
 
 class FakeChosenModelSettingRepository(ModelSettingReadRepository):
-    async def of_user(self, user_id: UUID) -> Sequence[ModelSetting]:
+    async def of_user(self, user_id: UserId) -> Sequence[ModelSetting]:
         return [ModelSetting(agent_role=PLANNER, model_id=ModelId("model-a"))]
 
 
@@ -51,7 +51,7 @@ class FakeDeletedUserRepository(UserReadRepository):
     async def by_email(self, email: str) -> User | None:
         return None
 
-    async def by_id(self, user_id: UUID) -> User | None:
+    async def by_id(self, user_id: UserId) -> User | None:
         now = datetime.now(UTC)
         return User(
             id=user_id,
@@ -79,13 +79,13 @@ def _facade() -> AccountsFacade:
 
 
 async def test_a_user_without_settings_reads_the_defaults() -> None:
-    facade, user_id = _facade(), uuid4()
+    facade, user_id = _facade(), UserId(uuid4())
     assert await facade.default_output_language(user_id) == Language.EN
     assert await facade.run_defaults(user_id) == RunDefaults()
 
 
 async def test_an_unknown_user_has_no_budget_and_does_not_exist() -> None:
-    facade, user_id = _facade(), uuid4()
+    facade, user_id = _facade(), UserId(uuid4())
     assert not await facade.has_user(user_id)
     assert await facade.monthly_budget_usd(user_id) is None
 
@@ -96,27 +96,27 @@ async def test_a_deleted_user_counts_as_no_user() -> None:
         FakeEmptyUserSettingsRepository(),
         FakeChosenModelSettingRepository(),
     )
-    user_id = uuid4()
+    user_id = UserId(uuid4())
     assert not await facade.has_user(user_id)
     assert await facade.monthly_budget_usd(user_id) is None
 
 
 async def test_the_chosen_models_are_keyed_by_agent_role() -> None:
-    assert await _facade().chosen_models(uuid4()) == {PLANNER: "model-a"}
+    assert await _facade().chosen_models(UserId(uuid4())) == {PLANNER: "model-a"}
 
 
 class FakeSyncUsers(SyncUserRepository):
     def __init__(self, user: User | None) -> None:
         self._user = user
 
-    def by_id(self, user_id: UUID) -> User | None:
+    def by_id(self, user_id: UserId) -> User | None:
         return self._user
 
 
 def _user_with_budget(budget: float, *, deleted: bool) -> User:
     now = datetime.now(UTC)
     return User(
-        id=uuid4(),
+        id=UserId(uuid4()),
         email="linh@example.com",
         password_hash=None,
         display_name="Linh",
@@ -134,7 +134,7 @@ def _user_with_budget(budget: float, *, deleted: bool) -> User:
 
 def test_the_sync_facade_reads_the_budget_of_a_live_or_deleted_user() -> None:
     budgets = [
-        SyncAccountsFacade(FakeSyncUsers(user)).monthly_budget_usd(uuid4())
+        SyncAccountsFacade(FakeSyncUsers(user)).monthly_budget_usd(UserId(uuid4()))
         for user in (
             _user_with_budget(5.0, deleted=False),
             _user_with_budget(5.0, deleted=True),

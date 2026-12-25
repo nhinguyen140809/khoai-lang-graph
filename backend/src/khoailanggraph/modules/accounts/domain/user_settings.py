@@ -13,9 +13,9 @@ from khoailanggraph.shared.types.run_defaults import RunDefaults
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import datetime
-    from uuid import UUID
 
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.model_id import ModelId
 
 
@@ -42,7 +42,7 @@ DEFAULT_LANGUAGE = Language.EN
 class UserSettings:
     """The settings of one user; a user who never changed one has the defaults."""
 
-    user_id: UUID
+    user_id: UserId
     theme: Theme
     ui_language: Language
     preferred_view: View | None
@@ -88,7 +88,7 @@ class TemperatureRange:
 MODEL_TEMPERATURES = TemperatureRange(lowest=0.0, highest=1.0)
 
 
-def default_settings(user_id: UUID, now: datetime) -> UserSettings:
+def default_settings(user_id: UserId, now: datetime) -> UserSettings:
     """The settings of a user who never changed one, as of `now`."""
     return UserSettings(
         user_id=user_id,

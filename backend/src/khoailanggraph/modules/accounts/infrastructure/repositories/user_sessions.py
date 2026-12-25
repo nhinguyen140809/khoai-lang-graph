@@ -20,6 +20,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.shared.types.aggregate_ids import UserId
+
 
 def _session_of(row: SessionRow) -> UserSession:
     return UserSession(
@@ -57,7 +59,7 @@ class SqlUserSessionRepository(UserSessionRepository):
         )
         return None if row is None else _session_of(row)
 
-    async def live_of_user(self, user_id: UUID, now: datetime) -> Sequence[UserSession]:
+    async def live_of_user(self, user_id: UserId, now: datetime) -> Sequence[UserSession]:
         """The live sessions of a user at `now`, the most recently seen first."""
         rows = await self._db.scalars(
             select(SessionRow)
@@ -115,7 +117,7 @@ class SqlUserSessionRepository(UserSessionRepository):
         )
         return bool(getattr(result, "rowcount", 0))
 
-    async def revoke_others(self, user_id: UUID, kept_id: UUID | None, now: datetime) -> None:
+    async def revoke_others(self, user_id: UserId, kept_id: UUID | None, now: datetime) -> None:
         """Revoke every unrevoked session of a user but `kept_id`."""
         statement = update(SessionRow).where(
             SessionRow.user_id == user_id, SessionRow.revoked_at.is_(None)

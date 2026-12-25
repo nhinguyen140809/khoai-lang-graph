@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.model_id import ModelId
 
@@ -42,7 +42,7 @@ class Project(SoftDeletable):
     project has already changes nothing."""
 
     id: ProjectId
-    owner_id: UUID
+    owner_id: UserId
     name: str | None
     description: str | None
     status: ProjectStatus
@@ -59,7 +59,7 @@ class Project(SoftDeletable):
         """The project, or None when it was deleted."""
         return None if self.is_deleted() else self
 
-    def is_open_to(self, user_id: UUID) -> bool:
+    def is_open_to(self, user_id: UserId) -> bool:
         """Whether the user may read and change the project: they own it and it is not deleted."""
         return not self.is_deleted() and self.owner_id == user_id
 

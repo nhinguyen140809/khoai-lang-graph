@@ -32,6 +32,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.domain.run import NewRun
     from khoailanggraph.settings import RunSettings
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
 def server_models() -> dict[AgentRole, ModelId]:
@@ -139,7 +140,7 @@ def choices_from_input(run_input: Mapping[str, object]) -> RunChoices:
 async def resolve_run_config(
     session: AsyncSession,
     project: ProjectSnapshot,
-    user_id: UUID,
+    user_id: UserId,
     runs: RunSettings,
     choices: RunChoices,
 ) -> dict[str, Any]:
@@ -185,7 +186,7 @@ class RunPolicy:
     def __init__(
         self,
         session: AsyncSession,
-        user_id: UUID,
+        user_id: UserId,
         settings: RunSettings,
         registry: ModelRegistry,
     ) -> None:

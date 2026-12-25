@@ -257,7 +257,7 @@ async def retry_run(
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    retry = await retries.retry(run, UUID(str(user.id)), body.from_step_id)
+    retry = await retries.retry(run, user.id, body.from_step_id)
     await run_starts(request.app).commit_and_start(db, retry.id)
     row = await db.get_one(RunRow, retry.id)
     await db.refresh(row)

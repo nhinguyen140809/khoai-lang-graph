@@ -8,11 +8,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.threads.application.thread_access import ThreadAccess
     from khoailanggraph.modules.threads.domain.thread import Thread
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId, UserId
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -34,7 +32,7 @@ class ThreadsFacade:
     def __init__(self, access: ThreadAccess) -> None:
         self._access = access
 
-    async def open_thread(self, thread_id: ThreadId, user_id: UUID) -> ThreadSnapshot:
+    async def open_thread(self, thread_id: ThreadId, user_id: UserId) -> ThreadSnapshot:
         """The thread, when it is not deleted and the user may open its project; `not_found`
         otherwise."""
         return ThreadSnapshot.of(await self._access.open_thread(thread_id, user_id))

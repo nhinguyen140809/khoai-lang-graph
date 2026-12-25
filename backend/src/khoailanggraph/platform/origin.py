@@ -20,6 +20,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from khoailanggraph.platform.db import StrEnumType
 from khoailanggraph.shared.types.aggregate_ids import (  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
     RunId,
+    UserId,
 )
 
 if TYPE_CHECKING:
@@ -39,12 +40,12 @@ class Origin:
 
     actor: Actor
     agent_role: AgentRole | None = None
-    user_id: uuid.UUID | None = None
+    user_id: UserId | None = None
     run_id: RunId | None = None
     step_id: uuid.UUID | None = None
 
     @classmethod
-    def of_user(cls, user_id: uuid.UUID) -> Origin:  # noqa: D102 - older than the rule
+    def of_user(cls, user_id: UserId) -> Origin:  # noqa: D102 - older than the rule
         return cls(actor=Actor.USER, user_id=user_id)
 
     @classmethod

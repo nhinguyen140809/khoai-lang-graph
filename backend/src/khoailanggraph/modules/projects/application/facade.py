@@ -16,7 +16,7 @@ if TYPE_CHECKING:
         InitialMessages,
     )
     from khoailanggraph.modules.projects.application.project_access import ProjectAccess
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 
 class ProjectsFacade:
@@ -27,15 +27,15 @@ class ProjectsFacade:
         self._access = access
         self._initial_messages = initial_messages
 
-    async def open_project(self, project_id: ProjectId, user_id: UUID) -> ProjectSnapshot:
+    async def open_project(self, project_id: ProjectId, user_id: UserId) -> ProjectSnapshot:
         """The project, when the user owns it and it is not deleted; `not_found` otherwise."""
         return ProjectSnapshot.of(await self._access.open_project(project_id, user_id))
 
-    async def is_open_to(self, project_id: ProjectId, user_id: UUID) -> bool:
+    async def is_open_to(self, project_id: ProjectId, user_id: UserId) -> bool:
         """Whether the user owns the project and it is not deleted."""
         return await self._access.is_open_to(project_id, user_id)
 
-    async def ids_open_to(self, user_id: UUID) -> Sequence[ProjectId]:
+    async def ids_open_to(self, user_id: UserId) -> Sequence[ProjectId]:
         """The ids of the projects that the user may open."""
         return await self._access.ids_open_to(user_id)
 

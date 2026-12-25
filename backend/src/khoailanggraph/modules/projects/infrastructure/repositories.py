@@ -25,12 +25,11 @@ from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none, to_naive_u
 if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 
 # Reads the run defaults and the model overrides kept as JSON, checking each field.
 _RUN_DEFAULTS = TypeAdapter(RunDefaults)
@@ -82,7 +81,7 @@ class SqlProjectRepository(ProjectRepository):
         return None if row is None else _project_of(row)
 
     async def of_owner(
-        self, owner_id: UUID, status: ProjectStatus, last_activity_after: datetime | None
+        self, owner_id: UserId, status: ProjectStatus, last_activity_after: datetime | None
     ) -> Sequence[Project]:
         """The projects of an owner with a status that are not deleted, the latest activity
         first; only those with activity after a time when one is given."""
@@ -100,7 +99,7 @@ class SqlProjectRepository(ProjectRepository):
         )
         return [_project_of(row) for row in rows]
 
-    async def ids_of_owner(self, owner_id: UUID) -> list[ProjectId]:
+    async def ids_of_owner(self, owner_id: UserId) -> list[ProjectId]:
         """The ids of the projects of an owner that are not deleted, archived ones included."""
         rows = await self._db.scalars(
             select(ProjectRow.id).where(

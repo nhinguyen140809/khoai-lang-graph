@@ -35,10 +35,11 @@ from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
-from khoailanggraph.platform.ids import UUID  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.agent_role import AgentRole
-from khoailanggraph.shared.types.aggregate_ids import ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.types.aggregate_ids import (
+    ThreadId,  # noqa: TC001 - FastAPI reads the annotation at run time
+)
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 
@@ -47,6 +48,9 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher
+    from khoailanggraph.shared.types.aggregate_ids import (
+        UserId,
+    )
 
 router = APIRouter(tags=["runs"])
 
@@ -95,7 +99,7 @@ async def _wait_for_run(db: AsyncSession, message: MessageRow, run: RunRow) -> d
 
 
 async def _start_reply_or_wait(
-    db: AsyncSession, user_id: UUID, thread: ThreadRow, message: MessageRow
+    db: AsyncSession, user_id: UserId, thread: ThreadRow, message: MessageRow
 ) -> RunRow | dict[str, Any]:
     """The run of the assistant that replies to the message, or the response of a message that
     waits.

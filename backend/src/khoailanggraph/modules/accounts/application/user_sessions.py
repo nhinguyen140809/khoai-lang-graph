@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.accounts.application.ports import SessionTokens
     from khoailanggraph.modules.accounts.domain.repositories import UserSessionRepository
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 
@@ -47,7 +48,7 @@ class UserSessions:
         self._clock = clock
         self._new_id = new_id
 
-    async def open_session(self, user_id: UUID, client: SessionClient) -> str:
+    async def open_session(self, user_id: UserId, client: SessionClient) -> str:
         """Open a session for the user and return its raw token, which only the browser keeps."""
         now = self._clock()
         token = self._tokens.new_token()
@@ -72,12 +73,12 @@ class UserSessions:
             self._tokens.token_hash(token), self._clock()
         )
 
-    async def live_sessions(self, user_id: UUID) -> Sequence[UserSession]:
+    async def live_sessions(self, user_id: UserId) -> Sequence[UserSession]:
         """The sessions of the user that are neither revoked nor expired, the most recently seen
         first."""
         return await self._sessions.live_of_user(user_id, self._clock())
 
-    async def revoke_session(self, user_id: UUID, session_id: UUID) -> None:
+    async def revoke_session(self, user_id: UserId, session_id: UUID) -> None:
         """Revoke one live session of the user; any other id raises `not_found`."""
         now = self._clock()
         user_session = await self._sessions.by_id(session_id)
@@ -86,6 +87,6 @@ class UserSessions:
         user_session.revoke(now)
         await self._sessions.save(user_session)
 
-    async def revoke_others(self, user_id: UUID, kept_id: UUID | None) -> None:
+    async def revoke_others(self, user_id: UserId, kept_id: UUID | None) -> None:
         """Revoke every session of the user but `kept_id`."""
         await self._sessions.revoke_others(user_id, kept_id, self._clock())

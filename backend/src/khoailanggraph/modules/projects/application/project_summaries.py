@@ -12,11 +12,11 @@ from khoailanggraph.modules.projects.domain.project import ProjectStatus
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping, Sequence
     from datetime import datetime
-    from uuid import UUID
 
     from khoailanggraph.modules.projects.application.ports import ItemCounts, RunOverview
     from khoailanggraph.modules.projects.domain.project import Project
     from khoailanggraph.modules.projects.domain.repositories import ProjectRepository
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.run_status import RunStatus
 
 # The unfinished runs of a project whose runs are all finished.
@@ -64,7 +64,7 @@ class ProjectSummaries:
         user most."""
         return self._runs.rollup_status_order()
 
-    async def summaries(self, owner_id: UUID, filters: ProjectFilters) -> list[ProjectSummary]:
+    async def summaries(self, owner_id: UserId, filters: ProjectFilters) -> list[ProjectSummary]:
         """The projects of the owner that the filters keep, the latest activity first."""
         projects = await self._projects.of_owner(
             owner_id, filters.status, filters.last_activity_after

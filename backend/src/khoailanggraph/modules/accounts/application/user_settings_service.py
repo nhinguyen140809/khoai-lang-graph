@@ -16,7 +16,6 @@ from khoailanggraph.shared.types.field_changes import FieldChanges
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from uuid import UUID
 
     from khoailanggraph.modules.accounts.application.ports import AgentRoles, RunDefaultsRules
     from khoailanggraph.modules.accounts.domain.repositories import (
@@ -29,6 +28,7 @@ if TYPE_CHECKING:
         UserSettings,
         View,
     )
+    from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.language import Language
     from khoailanggraph.shared.types.run_defaults import RunDefaults
@@ -82,7 +82,7 @@ class UserSettingsService:
         self._agent_roles = agent_roles
         self._clock = clock
 
-    async def settings(self, user_id: UUID) -> UserSettings:
+    async def settings(self, user_id: UserId) -> UserSettings:
         """The settings of a user, kept with the defaults on the first read."""
         found = await self._settings.of_user(user_id)
         if found is not None:
@@ -91,7 +91,7 @@ class UserSettingsService:
         await self._settings.add(created)
         return created
 
-    async def update_settings(self, user_id: UUID, changes: SettingsChanges) -> UserSettings:
+    async def update_settings(self, user_id: UserId, changes: SettingsChanges) -> UserSettings:
         """Change the settings that the changes name, after checking all of them: none is None,
         and the run defaults follow the workflow."""
         values = changes.values()
@@ -111,12 +111,12 @@ class UserSettingsService:
             await self._settings.save(settings)
         return settings
 
-    async def model_settings(self, user_id: UUID) -> Sequence[ModelSetting]:
+    async def model_settings(self, user_id: UserId) -> Sequence[ModelSetting]:
         """The model the user chose for each agent role, by agent role."""
         return await self._model_settings.of_user(user_id)
 
     async def replace_model_settings(
-        self, user_id: UUID, chosen: Sequence[ModelSetting]
+        self, user_id: UserId, chosen: Sequence[ModelSetting]
     ) -> Sequence[ModelSetting]:
         """Replace the model of each agent role the user chose. Each role is a role of the
         workflow, given once, with a model that may serve it and a temperature in range."""
