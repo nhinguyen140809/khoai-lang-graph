@@ -6,8 +6,8 @@ import json
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
-from khoailanggraph_evals.cases import Case  # noqa: TC001 - Pydantic reads it at run time
-from khoailanggraph_evals.experiment import Variant  # noqa: TC001 - as above
+from khoailanggraph_evals.cases import Case
+from khoailanggraph_evals.experiment import Variant
 from khoailanggraph_evals.model import DataModel
 
 if TYPE_CHECKING:

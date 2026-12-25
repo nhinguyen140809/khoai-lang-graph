@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Annotated, Literal
 
 from pydantic import AfterValidator, Field, model_validator
 
+from khoailanggraph.modules.workflow import NodeId
 from khoailanggraph_evals.model import DataModel, digest_of, load_yaml
 
 if TYPE_CHECKING:
@@ -44,7 +45,7 @@ class Decision(DataModel):
     A run stops only at the checkpoints that the case names. At a visit without a decision, and for
     a question without an answer, the proposal of the app is taken."""
 
-    checkpoint: str
+    checkpoint: NodeId
     visit: int = Field(default=1, ge=1)
     option: str | None = None
     feedback: str | None = None

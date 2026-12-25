@@ -130,6 +130,7 @@ runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "khoailanggraph.settings.env.EnvSettings",
     "khoailanggraph.platform.db.Base",
+    "khoailanggraph_evals.model.DataModel",
 ]
 
 [tool.ruff.lint.pydocstyle]
