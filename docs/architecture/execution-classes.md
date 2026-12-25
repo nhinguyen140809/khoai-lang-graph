@@ -1,7 +1,8 @@
 # Execution classes
 
-The target class structure for the execution of runs, to refactor towards. Only the run and its
-operations are built (rows 1 and 2 of section 4). It was drawn against `main` at `8312356f9`; the
+The target class structure for the execution of runs, to refactor towards. The run and its
+operations are built (rows 1 and 2 of section 4), and the execution of a run is split into its
+classes over the database (rows 5 to 8). It was drawn against `main` at `8312356f9`; the
 work on the worker pool is tracked in #143.
 
 The figures show the classes, their members and which layer of which module holds them. The text
@@ -53,16 +54,16 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 | 2 | RunService | Built as one class for each group of operations in `modules/runs/application/`, each marked as a part of `RunService`: `RunAccess`, `RunCancellation`, `RunRetry` and `RunResumption`. Start and `follow_up` are still in `modules/runs/infrastructure/service.py` (`create_run`, `unfinished_run_of_thread`, `ensure_budget`), `config.py` (`resolve_run_config`) and `executor._start_follow_up`; `restore.py` (`bring_back`) is in the execution |
 | 3 | JobQueue | Built: `platform/jobs`, on a table of its own. `background.commit_and_start` writes the job of a run when `RUN_EXECUTION=worker` |
 | 4 | Worker, RunJobHandler | Built: `platform/jobs/worker.py` and `features/runs/jobs.py`. A lease that runs out takes the place of a sweeper; `recovery.undo_lost_step` lets the next worker go on instead of failing the run |
-| 5 | RunExecution | `RunWalker.execute`, `_entry`, `_fail_unexpected`, `_finish` |
-| 6 | GraphWalker | `modules/workflow/requirements_engineering/graph.py` (`build_re_graph`), `routing.route_start` for the start edge, the `recursion_limit` of `_graph_config` |
-| 7 | StepExecution | `executor.py`: `_begin_step`, `_on_step_done`, `_record_checkpoint`, `_hand_messages_to_router`; error codes of `nodes.safe_node` |
-| 8 | Guards | `executor.py`: `_cancelled`, the step limit and the pending messages in `_on_task_start`, `_pending_messages` |
-| 9 | DatabaseStateStore | `RunWalker.commit`, the step row of `_begin_step` and `_on_step_done`, `RunJournal.emit` for `append_event` |
+| 5 | RunExecution | Built in `modules/execution/infrastructure/run_execution.py`: `execute`, `_fail_unexpected`, `_finish`. It still works on the rows: `RunWalk` (`run_walk.py`) holds the rows, the limits and the spending of one walk until `DatabaseStateStore` takes them. `StartingState` (`starting_state.py`) builds the state a walk begins with, the part of `RunService.answer` and `retry` that the execution still does |
+| 6 | GraphWalker | Built in `modules/execution/infrastructure/graph_walker.py`: it streams the graph that `build_re_graph` compiles and sets the recursion limit. The graph is still built by `modules/workflow/requirements_engineering/graph.py`, with `routing.route_start` for the start edge |
+| 7 | StepExecution | Built in `modules/execution/infrastructure/step_execution.py`: `begin`, `finish`, the checkpoint and the messages handed to the router, and the text, notes and usage of the calls of the step. Still to move: the error codes of `nodes.safe_node`; one change set for each step |
+| 8 | Guards | Built in `modules/execution/infrastructure/step_guards.py` before each step: `StepGuard`, `Verdict`, `CancelGuard`, `MessageGuard`, `StepLimitGuard`; and in `call_guards.py` before each call of a model: `CallGuard`, `StepTimeGuard`, `RunCostGuard`, `MonthBudgetGuard` |
+| 9 | DatabaseStateStore | `RunWalk.commit`, the step row of `StepExecution.begin` and `finish`, `RunJournal.emit` for `append_event` |
 | 10 | WorkflowDefinition, registry | `modules/workflow/requirements_engineering/definition.py`, `modules/workflow/workflows.py` (`workflow_named`), `modules/workflow/shared/definition.schema.json` |
 | 11 | Conditions, `next_step` | `routing.py` (the route functions, `next_after_checkpoint`), `orchestrator.interviews_complete` |
 | 12 | Agent roles | `nodes.py`: each `*_node` function becomes the three methods of its `ModelRole` subclass, `make_checkpoint` becomes `ReviewRole`; `outputs.py`, `review.py`, `corpus_search.run_search_loop` |
 | 13 | PromptLoader | `modules/workflow/prompts.py` (`load_cached`, `assemble_prompt`), unchanged |
-| 14 | MeteredModelClient | `executor.RunCallHooks`, `_load_budget`, the retry of `nodes._invoke`, `nodes._chat_turn`, `features/runs/usage.py` |
+| 14 | MeteredModelClient | `call_hooks.RunCallHooks` with the call guards of row 8, `_load_budget`, the retry of `nodes._invoke`, `nodes._chat_turn`, `features/runs/usage.py` |
 | 15 | ModelFactory, providers, UsageHandler | `modules/model_access/factory.py` (`ModelFactory`, `ServedModel`), `modules/model_access/providers/` (`OpenAIModelProvider`, `AnthropicModelProvider`), `modules/model_access/usage.py` (`UsageHandler`, `cost_of`, `add_usage`), `modules/model_access/registry.py` |
 | 16 | Adapters | EntryReader: `SqlEntryLookup`; ProgressSink: `RunJournal.emit`, `add_notes`, `flush_text`; AnswerConfidence: `decisions.py`; DocumentSearch: built in `shared/search`, put together by `tools/document_search.make_document_search`; UploadReader: `documents.sync_latest_texts`; MessageReader: `_pending_messages`, `_message_history`; CommentReader: nothing yet |
 | 17 | StepResult and its save | `domain/rules.py` (`validate_content`, `check_link`, `check_quote`), `EntryRules`, `ChangeSet`, and `save_changes`, called once at the end of the step |
