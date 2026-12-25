@@ -2,9 +2,8 @@
 each answer gave, and closes the interview."""
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any
 
 import structlog
 
@@ -66,6 +65,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.refs import artifa
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -193,9 +193,9 @@ def _close_interview(
     return closed
 
 
-def _merged(state: REState, updates: Mapping[str, Any]) -> REState:
+def _merged(state: REState, updates: REStateUpdate) -> REState:
     """The state with a partial update applied (LangGraph merges these the same way)."""
-    return {**state, **updates}  # type: ignore[typeddict-item]
+    return {**state, **updates}
 
 
 @safe_node(node_ids.INTERVIEWER)
@@ -203,11 +203,11 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     max_turns = step.run_config.parameters.max_turns
     entries = step.entries
     # Cursor changes survive this invocation: they all go into one update dict.
-    cursor: dict[str, Any] = {}
+    cursor: REStateUpdate = {}
     if orchestrator.interviews_complete(state):
         cursor.update(orchestrator.open_cycle_update())
         state = _merged(state, cursor)
@@ -326,17 +326,11 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 "covers": [],
             },
         )
-        return {
-            **cursor,
-            "interview_transcripts": merge_transcripts(state, artifact_ref(transcript)),
-            "current_stage": "interviewing",
-        }
-    return {
-        **cursor,
-        "interviewer_stop": True,
-        "interview_transcripts": transcripts,
-        "current_stage": "interviewing",
-    }
+        cursor["interview_transcripts"] = merge_transcripts(state, artifact_ref(transcript))
+        return cursor
+    cursor["interviewer_stop"] = True
+    cursor["interview_transcripts"] = transcripts
+    return cursor
 
 
 ITEM_WRITE_ATTEMPTS = 3

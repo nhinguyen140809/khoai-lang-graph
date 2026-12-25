@@ -6,14 +6,13 @@ a persona that is new, or that takes the place of another, is interviewed.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, TypedDict
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     INTERVIEW_TRANSCRIPT,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.refs import artifact_ref
-from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef  # noqa: TC001 - the fields of a typed dict
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -22,20 +21,15 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-
-
-class InterviewsToHold(TypedDict):
-    """The fields of the state that say whom to interview, and where the interviews stand."""
-
-    heard_personas: list[str]
-    interview_transcripts: list[ArtifactRef]
-    interview_turn: int
-    interviewer_stop: bool
+    from khoailanggraph.modules.workflow.requirements_engineering.state import (
+        ArtifactRef,
+        REStateUpdate,
+    )
 
 
 def interviews_to_hold(
     entries: EntryReader, project_id: str, kept: Sequence[ItemRecord], *, adds: bool
-) -> InterviewsToHold:
+) -> REStateUpdate:
     """The state from which the interviews go on: the personas whose interview is finished count
     as heard, and the interviews are over when no other persona is kept and none `adds`."""
     heard = [
@@ -43,12 +37,12 @@ def interviews_to_hold(
         for entry in kept
         if entry["content"].get("interview_status") == InterviewStatus.COMPLETED
     ]
-    return InterviewsToHold(
-        heard_personas=heard,
-        interview_transcripts=_transcripts_of(entries, project_id, kept),
-        interview_turn=0,
-        interviewer_stop=len(heard) == len(kept) and not adds,
-    )
+    return {
+        "heard_personas": heard,
+        "interview_transcripts": _transcripts_of(entries, project_id, kept),
+        "interview_turn": 0,
+        "interviewer_stop": len(heard) == len(kept) and not adds,
+    }
 
 
 def _transcripts_of(

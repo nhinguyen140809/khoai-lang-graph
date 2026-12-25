@@ -1,7 +1,6 @@
 """The persona agent: answers the question of the interviewer as the persona of the interview."""
 
 import json
-from typing import Any
 
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
@@ -27,6 +26,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.persona_knowledge 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -45,7 +45,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     persona = orchestrator.active_persona(state, entries)

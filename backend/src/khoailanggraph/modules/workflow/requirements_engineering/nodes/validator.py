@@ -2,7 +2,6 @@
 the node that wrote them, or ends a still-failing run at the iteration limit."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import structlog
 
@@ -26,6 +25,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
+    stage_names,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     validation_fields,
@@ -55,6 +55,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import value_lines
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -67,6 +68,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.validation_outputs
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
+from khoailanggraph.shared.types.run_status import RunStatus
 
 logger = structlog.get_logger(__name__)
 
@@ -125,7 +127,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
 
@@ -272,19 +274,19 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             )
         link_each(step, str(item["item_id"]), kinds.FLAGS, known, valid_flags)
 
-    updates: dict[str, Any] = {"validation_report": dict(report), "iteration_count": iteration}
+    updates: REStateUpdate = {"validation_report": report, "iteration_count": iteration}
     if final_status is ValidationVerdict.PASS:
-        updates["status"] = "succeeded"
-        updates["current_stage"] = "done"
+        updates["status"] = RunStatus.SUCCEEDED
+        updates["current_stage"] = stage_names.DONE
     elif iteration >= run_config.parameters.max_iterations:
         # The guard ends a still-failing run quietly, without failing it.
-        updates["status"] = "succeeded"
-        updates["current_stage"] = "done"
+        updates["status"] = RunStatus.SUCCEEDED
+        updates["current_stage"] = stage_names.DONE
     else:
-        updates["current_stage"] = "validation"
         updates["rework_directives"] = _validation_directives(context, iteration, draft)
     tell_user(context, step, draft)
-    return {**updates, "response_validator_status": final_status}
+    updates["response_validator_status"] = final_status
+    return updates
 
 
 # The documents that a failed validation sends back to be written again.

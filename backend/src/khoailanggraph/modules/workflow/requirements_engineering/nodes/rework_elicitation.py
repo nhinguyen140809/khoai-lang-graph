@@ -23,6 +23,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -60,7 +61,7 @@ def rework_elicitation_node(
     state: REState,
     context: RunContext,
     step: ReadingStep,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """The control node behind `analyst --not OK-->` (mapping §2.1).
 
     Gathers the open issues of the requirements analysis and records a rework
@@ -93,4 +94,4 @@ def rework_elicitation_node(
         instruction=instruction,
         items=_rework_items(step, open_issues),
     )
-    return {"rework_directives": [directive_id], "current_stage": "rework_planning"}
+    return {"rework_directives": [directive_id]}

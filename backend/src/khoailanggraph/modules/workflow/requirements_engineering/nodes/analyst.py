@@ -49,6 +49,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     AnalystVerdict,
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -148,7 +149,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -298,10 +299,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         if issue.status is IssueStatus.OPEN and not issue.proposed_resolutions
     ]
     tell_user(context, step, analysis)
-    return {
-        "response_analyst_status": (
-            AnalystVerdict.NEEDS_INTERVIEWS if unresolved else AnalystVerdict.OK
-        ),
-        "current_stage": "analysis",
-        **review_for(state, node_ids.CHECKPOINT_ANALYSIS, analysis),
-    }
+    update = review_for(state, node_ids.CHECKPOINT_ANALYSIS, analysis)
+    update["response_analyst_status"] = (
+        AnalystVerdict.NEEDS_INTERVIEWS if unresolved else AnalystVerdict.OK
+    )
+    return update

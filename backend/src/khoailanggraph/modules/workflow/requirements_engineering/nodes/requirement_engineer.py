@@ -2,7 +2,6 @@
 questions it may ask, and closes the issues that the new version resolves."""
 
 from collections.abc import Sequence
-from typing import Any
 
 import structlog
 
@@ -69,6 +68,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.rework import Draf
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -186,7 +186,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -252,7 +252,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     }
     asked = ask_before_writing(state, context, step, SPEC_ASKS, inputs)
     if asked.waits:
-        return {**asked.update, "current_stage": "specification"}
+        return asked.update
     draft: EngineerOutput = invoke(
         roles.REQUIREMENT_ENGINEER,
         context,
@@ -391,8 +391,4 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
 
     _close_resolved(step, analysis_items, draft.resolutions)
     tell_user(context, step, draft)
-    return {
-        "current_stage": "specification",
-        **asked.update,
-        **review_for(state, node_ids.CHECKPOINT_SPEC, draft),
-    }
+    return asked.update | review_for(state, node_ids.CHECKPOINT_SPEC, draft)

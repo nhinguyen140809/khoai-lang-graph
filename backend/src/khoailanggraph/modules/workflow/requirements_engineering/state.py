@@ -133,6 +133,34 @@ class REState(TypedDict):
     error: RunError | None
 
 
+class REStateUpdate(TypedDict, total=False):
+    """What a node gives back: some fields of the state, each with the type it has there. The
+    graph adds the lists with a reducer to the state and replaces the other fields. The project,
+    the intent and the settings of the run are not here: no node rewrites them."""
+
+    first_run: bool
+    elicitation_plan: ArtifactRef | None
+    research_corpus: ArtifactRef | None
+    interview_transcripts: list[ArtifactRef]
+    validation_report: ArtifactRef | None
+    human_feedback: list[str]
+    rework_directives: list[str]
+    checkpoint_outcomes: list[CheckpointOutcome]
+    response_analyst_status: AnalystVerdict | None
+    response_validator_status: ValidationVerdict | None
+    routed_target: NodeId
+    start_at: NodeId
+    interrupt_payload: dict[str, object] | None
+    review_briefs: dict[NodeId, ReviewBrief]
+    heard_personas: list[str]
+    interview_turn: int
+    interviewer_stop: bool
+    iteration_count: int
+    current_stage: StageName
+    status: RunStatus
+    error: RunError | None
+
+
 def make_initial_state(
     project_id: str,
     initial_intent: str,

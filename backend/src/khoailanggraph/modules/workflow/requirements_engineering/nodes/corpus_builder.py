@@ -51,6 +51,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.single_artifacts i
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
@@ -99,7 +100,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """The corpus step (MAJ-EVAL): search the world, keep what carries voices.
 
     The agent searches on its own, then one structured call curates the pages it found. A corpus
@@ -135,7 +136,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         found = [dict(hit) for hit in search(queries).hits]
     hits = [*uploaded, *new_pages(found, held)]
     if corpus_record is not None and held and not hits:
-        return {"research_corpus": dict(artifact_ref(corpus_record)), "current_stage": "research"}
+        return {"research_corpus": artifact_ref(corpus_record)}
     known_urls = {str(hit.get("url", "")) for hit in hits}
 
     draft: CorpusBuilderOutput = invoke(
@@ -189,6 +190,5 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         step.changes.add_item(corpus["artifact_id"], kinds.SOURCE_DOCUMENT, content)
     tell_user(context, step, draft)
     return {
-        "research_corpus": dict(corpus),
-        "current_stage": "research",
+        "research_corpus": corpus,
     }

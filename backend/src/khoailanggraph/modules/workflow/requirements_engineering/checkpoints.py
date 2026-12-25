@@ -7,7 +7,7 @@ continues the run from the node that the answer leads to.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, review
@@ -18,7 +18,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
     stop_prior_failure,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, REState
+from khoailanggraph.modules.workflow.requirements_engineering.state import (
+    ArtifactRef,
+    REState,
+    REStateUpdate,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext, safe_node
 from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
@@ -59,7 +63,6 @@ def make_checkpoint(
     a resume needs and no process has to stay alive while the user thinks.
     """
     spec = latest_definition().graph.nodes()[node_id]
-    stage = str(spec.get("stage", ""))
     options = list(spec.get("options", []))
 
     @safe_node(node_id)
@@ -67,7 +70,7 @@ def make_checkpoint(
         state: REState,
         _context: RunContext,
         step: StepContext,
-    ) -> dict[str, Any]:
+    ) -> REStateUpdate:
         # A checkpoint sits on a plain edge in places (checkpoint_plan right after the
         # planner), so a failure earlier in the chain must not become a wait for the user.
         if stop_prior_failure(state):
@@ -94,7 +97,7 @@ def make_checkpoint(
                 if not questions:
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
                     outcome = review.unasked_outcome(node_id)
-                    return {"checkpoint_outcomes": [outcome], "current_stage": stage}
+                    return {"checkpoint_outcomes": [outcome]}
                 asked: review.CheckpointReview = {
                     **review.checkpoint_review(spec, None),
                     "questions": questions,
@@ -110,7 +113,6 @@ def make_checkpoint(
             }
             return {
                 "status": RunStatus.INTERRUPTED,
-                "current_stage": stage,
                 "interrupt_payload": payload,
             }
 
@@ -127,7 +129,7 @@ def make_checkpoint(
         if chosen is not None and chosen["approves"]:
             for record in records:
                 step.changes.approve_artifact(record["artifact_id"])
-        return {"checkpoint_outcomes": [outcome], "current_stage": stage}
+        return {"checkpoint_outcomes": [outcome]}
 
     return node
 

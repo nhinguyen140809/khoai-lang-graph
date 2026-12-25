@@ -1,8 +1,6 @@
 """The backlog manager: writes the epics and stories of the product backlog from the
 specification."""
 
-from typing import Any
-
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -28,6 +26,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.rework import Draf
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ItemRef,
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -44,7 +43,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
     _state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     spec_record = entries.read_artifact(step.project_id, kinds.REQUIREMENT_SPECIFICATION)
@@ -133,4 +132,4 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         link_each(step, str(item["item_id"]), kinds.DEPENDS_ON, known, draft_item.depends_on)
 
     tell_user(context, step, draft)
-    return {"current_stage": "backlog"}
+    return {}

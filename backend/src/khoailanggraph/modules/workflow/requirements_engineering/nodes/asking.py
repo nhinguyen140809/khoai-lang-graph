@@ -19,6 +19,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
     ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
@@ -33,7 +34,7 @@ if TYPE_CHECKING:
     )
 
 
-def review_for(state: REState, checkpoint: NodeId, output: Any) -> dict[str, Any]:  # noqa: ANN401 - older than the rule
+def review_for(state: REState, checkpoint: NodeId, output: Any) -> REStateUpdate:  # noqa: ANN401 - older than the rule
     """The state update that keeps what a node wrote for the review after it.
 
     The brief replaces whatever an earlier round left for that checkpoint, the questions asked
@@ -82,7 +83,7 @@ class AskRound:
     """What came of the round in which an agent may ask: the state update it leaves, and whether
     the agent waits for the answers before it writes."""
 
-    update: dict[str, Any]
+    update: REStateUpdate
     waits: bool
 
 

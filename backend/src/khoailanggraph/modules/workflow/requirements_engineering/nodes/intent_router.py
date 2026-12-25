@@ -1,8 +1,6 @@
 """The intent router: reads the messages of the user and decides which node does the work they ask
 for, with the directive for it."""
 
-from typing import Any
-
 import structlog
 
 from khoailanggraph.modules.workflow.application.ports import (
@@ -17,7 +15,6 @@ from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
-    stage_names,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources import (
     new_pages,
@@ -44,6 +41,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.project_holdings i
 from khoailanggraph.modules.workflow.requirements_engineering.routing import router_targets
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
     ReviewBrief,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
@@ -131,7 +129,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: ReadingStep,
-) -> dict[str, object]:
+) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
     pending = [dict(entry) for entry in context.pending_messages]
@@ -181,7 +179,6 @@ def intent_router_node(  # noqa: D103 - older than the rule
         briefs = {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: asked}
         return {
             "review_briefs": briefs,
-            "current_stage": stage_names.INTENT_ROUTING,
             "routed_target": node_ids.ASK_MESSAGE,
         }
     directive_id = directive_sink(context).create_directive(
@@ -198,10 +195,9 @@ def intent_router_node(  # noqa: D103 - older than the rule
         ],
     )
     tell_user(context, step, directive)
-    update: dict[str, Any] = {
+    update: REStateUpdate = {
         # What was asked about this message is settled: the next message starts clean.
         "review_briefs": {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: ReviewBrief()},
-        "current_stage": stage_names.INTENT_ROUTING,
         "routed_target": target,
     }
     # The first message is the idea itself. Its directive is kept with the run, but it is not an

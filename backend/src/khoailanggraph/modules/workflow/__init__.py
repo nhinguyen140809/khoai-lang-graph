@@ -57,6 +57,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     ItemRef,
     REState,
+    REStateUpdate,
     ReviewBrief,
     make_initial_state,
 )
@@ -93,6 +94,7 @@ __all__ = [
     "QuestionSource",
     "QuestionType",
     "REState",
+    "REStateUpdate",
     "ReviewBrief",
     "RoleModelProblems",
     "RunConfig",

@@ -33,6 +33,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 from khoailanggraph.modules.workflow.requirements_engineering.refs import item_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
+    REStateUpdate,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     StepContext,
@@ -125,7 +126,7 @@ def stakeholder_miner_node(
     state: REState,
     context: RunContext,
     step: StepContext,
-) -> dict[str, Any]:
+) -> REStateUpdate:
     """The mining step (MAJ-EVAL): stakeholder tuples with verbatim evidence.
 
     One structured call per source document; every observation must quote the
@@ -221,4 +222,4 @@ def stakeholder_miner_node(
 
     if readings:
         step.add_report(_reading_report(readings))
-    return {"current_stage": "research"}
+    return {}
