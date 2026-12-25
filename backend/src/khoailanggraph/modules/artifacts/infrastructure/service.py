@@ -36,8 +36,10 @@ from khoailanggraph.shared.types.errors import not_found
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
     from khoailanggraph.modules.artifacts.infrastructure import schemas
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 
 async def search_project_items(  # noqa: PLR0913 - older than the rule
@@ -45,8 +47,8 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     project_id: ProjectId,
     *,
     query: str,
-    kind: str | None = None,
-    review_status: str | None = None,
+    kind: ItemKind | None = None,
+    review_status: ReviewStatus | None = None,
     run_id: RunId | None = None,
     limit: int,
     cursor: int,
@@ -85,8 +87,8 @@ async def list_project_artifacts(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     project_id: ProjectId,
     *,
-    kind: str | None = None,
-    review_status: str | None = None,
+    kind: ArtifactKind | None = None,
+    review_status: ReviewStatus | None = None,
     limit: int,
     cursor: int,
 ) -> tuple[list[schemas.Artifact], int | None]:
@@ -122,8 +124,8 @@ async def list_artifact_items(  # noqa: PLR0913 - older than the rule
     session: AsyncSession,
     artifact_id: ArtifactId,
     *,
-    kind: str | None,
-    review_status: str | None,
+    kind: ItemKind | None,
+    review_status: ReviewStatus | None,
     parent_item_id: UUID | None,
     version: int | None = None,
     limit: int,

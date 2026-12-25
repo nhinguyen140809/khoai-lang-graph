@@ -12,8 +12,9 @@ payload of the interrupt, dropping whatever does not hold the rules of a questio
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, NotRequired, TypedDict
 
+from khoailanggraph.modules.workflow.domain.question_source import QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
@@ -66,7 +67,7 @@ class AskedQuestion(CheckpointQuestion):
     """A question that the user is asked at a checkpoint, and whether the definition or the agent
     asks it."""
 
-    source: NotRequired[Literal["definition", "agent"]]
+    source: NotRequired[QuestionSource]
 
 
 class CheckpointReview(TypedDict):
@@ -173,7 +174,7 @@ def agent_question(raw: object, taken: set[str]) -> AskedQuestion | None:  # noq
             "min_selected": None,
             "max_selected": None,
             "default_answer": None,
-            "source": "agent",
+            "source": QuestionSource.AGENT,
         }
     if kind not in {QuestionType.SINGLE_SELECT, QuestionType.MULTI_SELECT}:
         return None
@@ -198,7 +199,7 @@ def agent_question(raw: object, taken: set[str]) -> AskedQuestion | None:  # noq
         "min_selected": 1 if question_type is QuestionType.MULTI_SELECT else None,
         "max_selected": None,
         "default_answer": {"choice_keys": default, "text": None, "number": None},
-        "source": "agent",
+        "source": QuestionSource.AGENT,
     }
 
 

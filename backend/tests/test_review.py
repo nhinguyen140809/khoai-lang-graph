@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.modules.workflow import NodeId
+from khoailanggraph.modules.workflow import NodeId, QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
@@ -181,7 +181,7 @@ def test_questions_of_the_definition_are_not_repeated_in_the_decisions() -> None
         "min_selected": None,
         "max_selected": None,
         "default_answer": None,
-        "source": "definition",
+        "source": QuestionSource.DEFINITION,
     }
 
     assert (

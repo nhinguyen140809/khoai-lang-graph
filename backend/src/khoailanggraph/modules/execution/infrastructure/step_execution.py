@@ -20,7 +20,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.threads import MessageDelivery
-from khoailanggraph.modules.workflow import NodeId, StepStatus
+from khoailanggraph.modules.workflow import NodeId, QuestionSource, StepStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -197,7 +197,7 @@ class StepExecution:
                         "prompt": row.prompt,
                         "options": payload["options"],
                         "questions": [
-                            {"source": "definition", **question}
+                            {"source": QuestionSource.DEFINITION, **question}
                             for question in payload["questions"]
                         ],
                         "review_artifacts": payload["review_artifacts"],

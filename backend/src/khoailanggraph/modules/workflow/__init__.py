@@ -25,6 +25,7 @@ from khoailanggraph.modules.workflow.domain.directive_item_role import Directive
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.domain.question_source import QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.run_config import (
     DEFAULT_MAX_STEPS,
@@ -89,6 +90,7 @@ __all__ = [
     "ItemRecord",
     "ItemRef",
     "NodeId",
+    "QuestionSource",
     "QuestionType",
     "REState",
     "ReviewBrief",

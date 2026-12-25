@@ -18,7 +18,14 @@ from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
 from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import NodeId, checkpoint_purpose, definition_of_run
+from khoailanggraph.modules.workflow import (
+    DirectiveItemRole,
+    NodeId,
+    QuestionSource,
+    StageName,
+    checkpoint_purpose,
+    definition_of_run,
+)
 from khoailanggraph.shared.database.json_bytes import read_list, read_object
 from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
@@ -82,7 +89,7 @@ def runs_output(row: RunRow) -> schemas.Run:
             schemas.RunError(
                 code=str(row.error_code),
                 message=str(row.error_message),
-                stage=str(row.error_stage),
+                stage=StageName(str(row.error_stage)),
             )
             if row.error_code
             else None
@@ -110,8 +117,15 @@ def interrupt_output(
             definition_of_run(workflow_version).graph.nodes().get(NodeId(row.node))
         ),
         prompt=row.prompt,
-        options=read_list(row.options_json),
-        questions=[{"source": "definition", **question} for question in questions],
+        options=[
+            schemas.InterruptOption.model_validate(option) for option in read_list(row.options_json)
+        ],
+        questions=[
+            schemas.InterruptQuestion.model_validate(
+                {"source": QuestionSource.DEFINITION, **question}
+            )
+            for question in questions
+        ],
         review_artifacts=[
             schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
         ],
@@ -192,7 +206,7 @@ async def directive_output(session: AsyncSession, row: DirectiveRow) -> schemas.
                     item=schemas.ItemRef(
                         item_id=str(item.id), kind=item.kind, key=item.key, version=item.version
                     ),
-                    role=str(entry["role"]),
+                    role=DirectiveItemRole(entry["role"]),
                 )
             )
     return schemas.Directive(

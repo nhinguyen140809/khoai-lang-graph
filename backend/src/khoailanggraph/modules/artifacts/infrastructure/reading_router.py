@@ -3,13 +3,15 @@ the kinds of content."""
 
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from enum import StrEnum
+from typing import Annotated
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from khoailanggraph.modules.artifacts.domain import messages
+from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.artifacts.infrastructure import (
     kind_schemas,
     revisions,
@@ -32,6 +34,20 @@ from khoailanggraph.shared.types.errors import (
     ErrorCode,
     not_found,
 )
+from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - FastAPI reads the annotation at run time
+    ArtifactKind,
+    EntryKind,
+    ItemKind,
+)
+
+
+class OutlineShape(StrEnum):
+    """How the items of an artifact are listed: one list in outline order, or each item nested
+    under its parent."""
+
+    FLAT = "flat"
+    TREE = "tree"
+
 
 router = APIRouter()
 
@@ -42,8 +58,8 @@ async def search_items(
     db: deps.DbSession,
     *,
     q: Annotated[str, Query()] = "",
-    kind: Annotated[str | None, Query()] = None,
-    review_status: Annotated[str | None, Query()] = None,
+    kind: Annotated[ItemKind | None, Query()] = None,
+    review_status: Annotated[ReviewStatus | None, Query()] = None,
     run_id: Annotated[RunId | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
@@ -68,8 +84,8 @@ async def list_project_artifacts(
     project_id: ProjectId,
     db: deps.DbSession,
     *,
-    kind: Annotated[str | None, Query()] = None,
-    review_status: Annotated[str | None, Query()] = None,
+    kind: Annotated[ArtifactKind | None, Query()] = None,
+    review_status: Annotated[ReviewStatus | None, Query()] = None,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,
 ) -> Page[schemas.Artifact]:
@@ -95,10 +111,10 @@ async def list_artifact_items(
     artifact_id: ArtifactId,
     db: deps.DbSession,
     *,
-    kind: Annotated[str | None, Query()] = None,
-    review_status: Annotated[str | None, Query()] = None,
+    kind: Annotated[ItemKind | None, Query()] = None,
+    review_status: Annotated[ReviewStatus | None, Query()] = None,
     parent_item_id: Annotated[UUID | None, Query()] = None,
-    shape: Annotated[Literal["flat", "tree"], Query()] = "flat",
+    shape: Annotated[OutlineShape, Query()] = OutlineShape.FLAT,
     version: Annotated[int | None, Query(ge=1)] = None,
     cursor: Cursor = 0,
     limit: PageLimit = MAX_LIMIT,
@@ -115,7 +131,7 @@ async def list_artifact_items(
         limit=limit,
         cursor=cursor,
     )
-    if shape == "tree":  # noqa: PLR2004 - older than the rule
+    if shape is OutlineShape.TREE:
         return Page.by_position(items=views.nested_outline(items), next_position=next_cursor)
     return Page.by_position(items=items, next_position=next_cursor)
 
@@ -152,7 +168,7 @@ async def list_artifact_kinds(workflow_documents: WorkflowDocumentsOf) -> dict[s
 @router.get("/content-schemas/{kind}/{schema_version}")
 @raises(ErrorCode.NOT_FOUND)
 async def get_content_schema(
-    kind: str,
+    kind: EntryKind,
     schema_version: int,
     workflow_documents: WorkflowDocumentsOf,
 ) -> JSONResponse:
