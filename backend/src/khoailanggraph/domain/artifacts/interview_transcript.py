@@ -6,6 +6,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# Who a person of an interview is: the one who asks, or the persona who answers.
+ParticipantRole = Literal["interviewer", "persona"]
+
 
 class Participant(BaseModel):
     """One person of the interview: the interviewer first, then the persona."""
@@ -14,7 +17,7 @@ class Participant(BaseModel):
 
     key: str
     name: str
-    role: Literal["interviewer", "persona"]
+    role: ParticipantRole
     item_id: str | None
 
 

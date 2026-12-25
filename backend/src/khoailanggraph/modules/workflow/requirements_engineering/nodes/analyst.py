@@ -1,7 +1,7 @@
 """The analyst: turns the interviews into raw requirements and concerns, each linked to the messages
 that say it, and decides whether the stakeholders are interviewed again."""
 
-from typing import Any, cast
+from typing import Any
 
 import structlog
 
@@ -37,6 +37,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
     tell_user,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
+    read_stored_plan,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     AnalystOutput,
@@ -162,13 +165,9 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         )
         or "(no interviews yet)"
     )
-    plan_record = entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
-    topics = ""
-    plan_topic_values: list[str] = []
-    if plan_record is not None:
-        plan_topics = cast("dict[str, list[str]]", plan_record["content"])["topics"]
-        plan_topic_values = list(plan_topics)
-        topics = "\n".join(plan_topics)
+    plan = read_stored_plan(step)
+    plan_topic_values = [] if plan is None else plan.get("topics", [])
+    topics = "\n".join(plan_topic_values)
 
     analysis_record = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
     current_items = live_items(entries, analysis_record)
