@@ -15,7 +15,7 @@ the run's routed target, so the edges stay pure functions of the state.
 from __future__ import annotations
 
 import operator
-from typing import Annotated, Any, NotRequired, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
@@ -95,7 +95,7 @@ class REState(TypedDict):
     # The review a checkpoint hands to the executor when it pauses the run.
     interrupt_payload: dict[str, object] | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
-    review_briefs: dict[str, dict[str, Any]]
+    review_briefs: dict[str, dict[str, object]]
 
     # — run bookkeeping —
     # The keys of the personas heard in this round of interviews.

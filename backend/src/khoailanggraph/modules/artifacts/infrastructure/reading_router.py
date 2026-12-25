@@ -3,7 +3,7 @@ the kinds of content."""
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Query
@@ -144,7 +144,7 @@ async def get_item(
 
 
 @router.get("/artifact-kinds")
-async def list_artifact_kinds(workflow_documents: WorkflowDocumentsOf) -> Any:  # noqa: ANN401 - older than the rule
+async def list_artifact_kinds(workflow_documents: WorkflowDocumentsOf) -> dict[str, object]:
     """The kinds of artifacts and items of the workflow definition, with their content schemas."""
     return kind_schemas.artifact_kinds_response(workflow_documents)
 

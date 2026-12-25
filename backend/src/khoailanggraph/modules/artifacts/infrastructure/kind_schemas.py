@@ -20,7 +20,7 @@ if TYPE_CHECKING:
 type ValueLists = Mapping[str, Sequence[Mapping[str, object]]]
 
 
-def artifact_kinds_response(workflow_documents: WorkflowDocuments) -> dict[str, Any]:
+def artifact_kinds_response(workflow_documents: WorkflowDocuments) -> dict[str, object]:
     """The artifact-kinds of the definition, the shape mocks serve (§5)."""
     rules = workflow_documents.rules()
     value_lists = rules.value_lists

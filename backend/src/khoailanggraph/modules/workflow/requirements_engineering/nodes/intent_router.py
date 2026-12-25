@@ -127,7 +127,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     state: REState,
     context: RunContext,
     step: ReadingStep,
-) -> dict[str, Any]:
+) -> dict[str, object]:
     run_config = step.run_config
     entries = step.entries
     pending = [dict(entry) for entry in context.pending_messages]

@@ -5,10 +5,13 @@ from __future__ import annotations
 import asyncio
 import json as jsonlib
 from http import HTTPStatus
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import (
+    JSONResponse,
+    StreamingResponse,
+)
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -243,7 +246,7 @@ async def retry_run(
     idempotent: Idempotent,
     request: Request,
     body: RetryBody,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """Create a new run that starts from a step of this run. The new run resolves its
     settings now, with what the sender chose for the run it retries; earlier steps are not executed
     again."""

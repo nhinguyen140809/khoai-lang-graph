@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from http import HTTPStatus
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -105,7 +106,7 @@ async def resume_run(
     idempotent: Idempotent,
     request: Request,
     body: ResumeBody,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """Answer the pending interrupt; the run continues along the edge of the option.
 
     A run that is not waiting at this interrupt answers 409 invalid_state.

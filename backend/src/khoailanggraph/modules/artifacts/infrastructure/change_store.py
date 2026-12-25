@@ -5,8 +5,7 @@ each change was made; only what somebody else may have changed since then is che
 
 from __future__ import annotations
 
-from functools import singledispatchmethod
-from typing import TYPE_CHECKING, Literal, Protocol
+from typing import TYPE_CHECKING, Literal, Protocol, assert_never
 
 from sqlalchemy import select
 
@@ -142,13 +141,29 @@ class _Saver:
             if row is not None and row.version != version:
                 raise StaleItemError(row.key, row.version, version)
 
-    @singledispatchmethod
-    def save(self, change: Change) -> None:  # noqa: PLR6301 - the kinds of change need `self`
-        msg = f"no way to save {change!r}"
-        raise TypeError(msg)
+    def save(self, change: Change) -> None:
+        """Write one change of the set; every kind of change has its own way."""
+        match change:
+            case ArtifactCreated():
+                self._save_artifact_created(change)
+            case ArtifactChanged():
+                self._save_artifact_changed(change)
+            case ArtifactApproved():
+                self._save_artifact_approved(change)
+            case ItemAdded():
+                self._save_item_added(change)
+            case ItemChanged():
+                self._save_item_changed(change)
+            case ItemMoved():
+                self._save_item_moved(change)
+            case ItemSuperseded():
+                self._save_item_superseded(change)
+            case LinkAdded():
+                self._save_link_added(change)
+            case unknown:
+                assert_never(unknown)
 
-    @save.register
-    def _(self, change: ArtifactCreated) -> None:
+    def _save_artifact_created(self, change: ArtifactCreated) -> None:
         new, by = change.artifact, self._journal.origin()
         row = ArtifactRow(
             id=new.id,
@@ -175,8 +190,7 @@ class _Saver:
             },
         )
 
-    @save.register
-    def _(self, change: ArtifactChanged) -> None:
+    def _save_artifact_changed(self, change: ArtifactChanged) -> None:
         row = self._artifact(change.artifact_id)
         changed: dict[str, object] = {}
         if change.content is not None:
@@ -189,8 +203,7 @@ class _Saver:
         self._journal.wrote_artifact(row.id)
         self._tell(row, "artifact_updated", delta=changed)
 
-    @save.register
-    def _(self, change: ArtifactApproved) -> None:
+    def _save_artifact_approved(self, change: ArtifactApproved) -> None:
         row, by = self._artifact(change.artifact_id), self._journal.origin(by_user=True)
         drafts = select(ArtifactItemRow).where(
             ArtifactItemRow.artifact_id == row.id,
@@ -206,8 +219,7 @@ class _Saver:
         bump_artifact(self._session, row, ChangeReason.REVIEWED, by)
         self._journal.wrote_artifact(row.id)
 
-    @save.register
-    def _(self, change: ItemAdded) -> None:
+    def _save_item_added(self, change: ItemAdded) -> None:
         new, by = change.item, self._journal.origin()
         artifact = self._artifact(new.artifact_id)
         row = ArtifactItemRow(
@@ -230,15 +242,13 @@ class _Saver:
         self._journal.wrote_item(row.id)
         self._tell(artifact, "item_created", item=row)
 
-    @save.register
-    def _(self, change: ItemChanged) -> None:
+    def _save_item_changed(self, change: ItemChanged) -> None:
         row = self._item(change.item_id)
         row.content_json = json_bytes({**read_object(row.content_json), **change.content})
         self._rewrite(row, change.reason, self._journal.origin())
         self._links_follow(row)
 
-    @save.register
-    def _(self, change: ItemMoved) -> None:
+    def _save_item_moved(self, change: ItemMoved) -> None:
         by = self._journal.origin()
         moved = self._item(change.item_id)
         artifact = self._artifact(moved.artifact_id)
@@ -253,14 +263,12 @@ class _Saver:
         for row in rows:
             self._tell(artifact, "item_updated", item=row)
 
-    @save.register
-    def _(self, change: ItemSuperseded) -> None:
+    def _save_item_superseded(self, change: ItemSuperseded) -> None:
         row = self._item(change.item_id)
         row.review_status = ReviewStatus.SUPERSEDED
         self._rewrite(row, ChangeReason.GENERATED, self._journal.origin())
 
-    @save.register
-    def _(self, change: LinkAdded) -> None:
+    def _save_link_added(self, change: LinkAdded) -> None:
         target, by = self._item(change.link.target_id), self._journal.origin()
         self._link_store.add_link(
             change.link,

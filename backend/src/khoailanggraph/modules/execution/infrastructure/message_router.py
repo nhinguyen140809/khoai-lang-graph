@@ -6,6 +6,7 @@ from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
 from fastapi import APIRouter, Request
+from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
@@ -172,7 +173,7 @@ async def send_message(
     idempotent: Idempotent,
     request: Request,
     body: MessageBody,
-) -> Any:  # noqa: ANN401 - older than the rule
+) -> JSONResponse:
     """201 {message, run}: the run of the assistant that replies to the message while it works,
     which the stream follows. A message about the work then starts a run, or waits as `pending`
     in the run that is unfinished, as the job of the assistant decides."""
