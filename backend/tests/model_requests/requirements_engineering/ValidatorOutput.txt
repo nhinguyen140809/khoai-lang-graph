@@ -164,6 +164,16 @@ Validate the artifacts above and return the verdict with its issues in the outpu
 ===== form of the answer =====
 {
   "$defs": {
+    "IssueSeverity": {
+      "description": "How much an issue matters to the requirements.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "IssueSeverity",
+      "type": "string"
+    },
     "ItemLink": {
       "additionalProperties": false,
       "description": "A link to an item with the words it is about, on one side or both.",
@@ -274,13 +284,7 @@ Validate the artifacts above and return the verdict with its issues in the outpu
           "type": "string"
         },
         "severity": {
-          "enum": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "title": "Severity",
-          "type": "string"
+          "$ref": "#/$defs/IssueSeverity"
         },
         "description": {
           "title": "Description",
@@ -323,6 +327,15 @@ Validate the artifacts above and return the verdict with its issues in the outpu
       ],
       "title": "ValidationIssueDraft",
       "type": "object"
+    },
+    "ValidationVerdict": {
+      "description": "Whether the documents pass the validation.",
+      "enum": [
+        "pass",
+        "fail"
+      ],
+      "title": "ValidationVerdict",
+      "type": "string"
     }
   },
   "additionalProperties": false,
@@ -343,12 +356,7 @@ Validate the artifacts above and return the verdict with its issues in the outpu
       "type": "string"
     },
     "status": {
-      "enum": [
-        "pass",
-        "fail"
-      ],
-      "title": "Status",
-      "type": "string"
+      "$ref": "#/$defs/ValidationVerdict"
     },
     "checks": {
       "description": "Every check that you made, one entry each, so that a pass says what it passed. Cover completeness, consistency, testability and traceability.",

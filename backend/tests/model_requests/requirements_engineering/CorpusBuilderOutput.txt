@@ -182,13 +182,8 @@ Curate the research corpus for the stakeholder study of the plan and return the 
           "type": "string"
         },
         "origin": {
-          "default": "web",
-          "enum": [
-            "web",
-            "upload"
-          ],
-          "title": "Origin",
-          "type": "string"
+          "$ref": "#/$defs/SourceOrigin",
+          "default": "web"
         }
       },
       "required": [
@@ -202,6 +197,15 @@ Curate the research corpus for the stakeholder study of the plan and return the 
       ],
       "title": "NewSource",
       "type": "object"
+    },
+    "SourceOrigin": {
+      "description": "Where a source document comes from: a page of the web, or a file that the user uploaded.",
+      "enum": [
+        "web",
+        "upload"
+      ],
+      "title": "SourceOrigin",
+      "type": "string"
     },
     "StepNoteOutput": {
       "additionalProperties": false,

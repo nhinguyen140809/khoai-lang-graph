@@ -333,13 +333,7 @@ Write the requirement specification pass above and return the requirements in th
           "type": "string"
         },
         "type": {
-          "enum": [
-            "functional",
-            "non_functional",
-            "constraint"
-          ],
-          "title": "Type",
-          "type": "string"
+          "$ref": "#/$defs/RequirementType"
         },
         "quality_category": {
           "anyOf": [
@@ -386,14 +380,7 @@ Write the requirement specification pass above and return the requirements in th
           "title": "Fit Criterion"
         },
         "verification_method": {
-          "enum": [
-            "test",
-            "inspection",
-            "demonstration",
-            "analysis"
-          ],
-          "title": "Verification Method",
-          "type": "string"
+          "$ref": "#/$defs/VerificationMethod"
         },
         "derived_from": {
           "items": {
@@ -440,6 +427,16 @@ Write the requirement specification pass above and return the requirements in th
       ],
       "title": "NewSpecRequirement",
       "type": "object"
+    },
+    "RequirementType": {
+      "description": "What a requirement asks for: a function, a quality of the system, or a constraint on it.",
+      "enum": [
+        "functional",
+        "non_functional",
+        "constraint"
+      ],
+      "title": "RequirementType",
+      "type": "string"
     },
     "ResolutionDraft": {
       "additionalProperties": false,
@@ -567,6 +564,17 @@ Write the requirement specification pass above and return the requirements in th
       ],
       "title": "StepNoteOutput",
       "type": "object"
+    },
+    "VerificationMethod": {
+      "description": "How it is checked that a requirement holds.",
+      "enum": [
+        "test",
+        "inspection",
+        "demonstration",
+        "analysis"
+      ],
+      "title": "VerificationMethod",
+      "type": "string"
     }
   },
   "additionalProperties": false,

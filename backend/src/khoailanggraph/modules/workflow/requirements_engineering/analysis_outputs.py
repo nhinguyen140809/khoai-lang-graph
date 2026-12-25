@@ -3,12 +3,14 @@ assumptions, the ambiguities and the conflicts behind them."""
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import Field
 
-from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
-    RequirementType,  # noqa: TC001 - pydantic resolves the annotations of a model at run time
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity, IssueStatus  # noqa: TC001 - pydantic resolves the annotations of a model at run time
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    AssumptionValidationStatus,
+    LatentNeedConfidence,
+    LatentNeedDisposition,
+    RequirementType,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     ItemTitle,
@@ -64,8 +66,8 @@ class LatentNeedDraft(OutputModel):  # noqa: D101 - older than the rule
     title: ItemTitle
     description: str
     reasoning: str
-    confidence: Literal["low", "medium", "high"]
-    disposition: Literal["open", "promoted", "dismissed"] = "open"
+    confidence: LatentNeedConfidence
+    disposition: LatentNeedDisposition = LatentNeedDisposition.OPEN
     evidenced_by: list[EvidencedBy] = Field(min_length=1)
     involves: list[str]
     supersedes: list[str] = Field(default_factory=list)
@@ -85,7 +87,7 @@ class AssumptionDraft(OutputModel):  # noqa: D101 - older than the rule
             "an assumption that the whole design rests on, and 1 for one that changes a detail."
         ),
     )
-    validation_status: Literal["unverified", "confirmed", "invalidated"]
+    validation_status: AssumptionValidationStatus
     validation_plan: str = Field(
         description=(
             "One sentence, in the output language, that says how the assumption can be checked and "
@@ -110,7 +112,7 @@ class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
         )
     )
     clarifying_question: str
-    status: Literal["open", "resolved", "dismissed"]
+    status: IssueStatus
     resolution: str | None
     concerns: list[LinkRef]
     resolved_by: str | MessageLink | None
@@ -122,9 +124,9 @@ class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
     title: ItemTitle
     description: str
     conflict_type: ConflictType  # type: ignore[valid-type]
-    severity: Literal["low", "medium", "high"]
+    severity: IssueSeverity
     proposed_resolutions: list[str]
-    status: Literal["open", "resolved", "dismissed"]
+    status: IssueStatus
     resolution: str | None
     resolution_strategy: str | None = Field(
         default=None,

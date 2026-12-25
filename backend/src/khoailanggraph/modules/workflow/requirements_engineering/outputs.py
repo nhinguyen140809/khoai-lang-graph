@@ -19,8 +19,11 @@ from pydantic import (
 )
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts import ElicitationPlanContent
-from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
-    RequirementType,  # noqa: TC001 - pydantic resolves the annotations of a model at run time
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    BacklogItemType,
+    RequirementType,
+    SourceOrigin,
+    VerificationMethod,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     NarratedOutput,
@@ -123,7 +126,7 @@ class NewSource(OutputModel):
     excerpt: str
     text: str = ""
     relevance_reason: Rationale
-    origin: Literal["web", "upload"] = "web"
+    origin: SourceOrigin = SourceOrigin.WEB
 
 
 class CorpusBuilderOutput(NarratedOutput):
@@ -326,7 +329,7 @@ class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
     rationale: str
     acceptance_criteria: list[str]
     fit_criterion: str | None
-    verification_method: Literal["test", "inspection", "demonstration", "analysis"]
+    verification_method: VerificationMethod
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]
     supersedes: list[str] = Field(default_factory=list)
@@ -366,7 +369,7 @@ class AcceptanceCriterionDraft(OutputModel):  # noqa: D101 - older than the rule
 
 class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
     ref: str
-    item_type: Literal["epic", "user_story"]
+    item_type: BacklogItemType
     title: str
     as_a: str | None
     i_want: str | None

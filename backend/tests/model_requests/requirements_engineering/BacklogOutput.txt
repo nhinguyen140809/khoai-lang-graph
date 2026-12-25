@@ -159,6 +159,15 @@ Write the product backlog from the specification above and return the items in t
       "title": "AcceptanceCriterionDraft",
       "type": "object"
     },
+    "BacklogItemType": {
+      "description": "Whether a backlog item is an epic or a user story.",
+      "enum": [
+        "epic",
+        "user_story"
+      ],
+      "title": "BacklogItemType",
+      "type": "string"
+    },
     "ItemLink": {
       "additionalProperties": false,
       "description": "A link to an item with the words it is about, on one side or both.",
@@ -208,12 +217,7 @@ Write the product backlog from the specification above and return the items in t
           "type": "string"
         },
         "item_type": {
-          "enum": [
-            "epic",
-            "user_story"
-          ],
-          "title": "Item Type",
-          "type": "string"
+          "$ref": "#/$defs/BacklogItemType"
         },
         "title": {
           "title": "Title",

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Literal
-
 from pydantic import Field
 
+from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (
+    ValidationVerdict,  # noqa: TC001 - pydantic resolves the annotations of a model at run time
+)
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity  # noqa: TC001 - pydantic resolves the annotations of a model at run time
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     ItemTitle,
     NarratedOutput,
@@ -20,7 +22,7 @@ class ValidationIssueDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     category: str
-    severity: Literal["low", "medium", "high"]
+    severity: IssueSeverity
     description: str
     suggestion: str | None
     flags: list[LinkRef]
@@ -41,7 +43,7 @@ class ValidationCheckDraft(OutputModel):  # noqa: D101 - older than the rule
 
 class ValidatorOutput(NarratedOutput):  # noqa: D101 - older than the rule
     report: Report
-    status: Literal["pass", "fail"]
+    status: ValidationVerdict
     checks: list[ValidationCheckDraft] = Field(
         description=(
             "Every check that you made, one entry each, so that a pass says what it passed. "

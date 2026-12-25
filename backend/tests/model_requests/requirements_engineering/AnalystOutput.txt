@@ -341,13 +341,7 @@ Analyze the interviews above and return the requirements analysis in the output 
           "type": "string"
         },
         "status": {
-          "enum": [
-            "open",
-            "resolved",
-            "dismissed"
-          ],
-          "title": "Status",
-          "type": "string"
+          "$ref": "#/$defs/IssueStatus"
         },
         "resolution": {
           "anyOf": [
@@ -429,13 +423,7 @@ Analyze the interviews above and return the requirements analysis in the output 
           "type": "string"
         },
         "type": {
-          "enum": [
-            "functional",
-            "non_functional",
-            "constraint"
-          ],
-          "title": "Type",
-          "type": "string"
+          "$ref": "#/$defs/RequirementType"
         },
         "quality_category": {
           "anyOf": [
@@ -538,13 +526,7 @@ Analyze the interviews above and return the requirements analysis in the output 
           "type": "integer"
         },
         "validation_status": {
-          "enum": [
-            "unverified",
-            "confirmed",
-            "invalidated"
-          ],
-          "title": "Validation Status",
-          "type": "string"
+          "$ref": "#/$defs/AssumptionValidationStatus"
         },
         "validation_plan": {
           "description": "One sentence, in the output language, that says how the assumption can be checked and who can confirm it, such as asking the coordinator at the next interview.",
@@ -587,6 +569,16 @@ Analyze the interviews above and return the requirements analysis in the output 
       "title": "AssumptionDraft",
       "type": "object"
     },
+    "AssumptionValidationStatus": {
+      "description": "Whether an assumption is checked yet, and what the check found.",
+      "enum": [
+        "unverified",
+        "confirmed",
+        "invalidated"
+      ],
+      "title": "AssumptionValidationStatus",
+      "type": "string"
+    },
     "ConflictDraft": {
       "additionalProperties": false,
       "properties": {
@@ -614,13 +606,7 @@ Analyze the interviews above and return the requirements analysis in the output 
           "type": "string"
         },
         "severity": {
-          "enum": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "title": "Severity",
-          "type": "string"
+          "$ref": "#/$defs/IssueSeverity"
         },
         "proposed_resolutions": {
           "items": {
@@ -630,13 +616,7 @@ Analyze the interviews above and return the requirements analysis in the output 
           "type": "array"
         },
         "status": {
-          "enum": [
-            "open",
-            "resolved",
-            "dismissed"
-          ],
-          "title": "Status",
-          "type": "string"
+          "$ref": "#/$defs/IssueStatus"
         },
         "resolution": {
           "anyOf": [
@@ -742,6 +722,26 @@ Analyze the interviews above and return the requirements analysis in the output 
       "title": "EvidencedBy",
       "type": "object"
     },
+    "IssueSeverity": {
+      "description": "How much an issue matters to the requirements.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "IssueSeverity",
+      "type": "string"
+    },
+    "IssueStatus": {
+      "description": "Where an issue stands: still open, resolved, or dismissed as not an issue.",
+      "enum": [
+        "open",
+        "resolved",
+        "dismissed"
+      ],
+      "title": "IssueStatus",
+      "type": "string"
+    },
     "ItemLink": {
       "additionalProperties": false,
       "description": "A link to an item with the words it is about, on one side or both.",
@@ -783,6 +783,26 @@ Analyze the interviews above and return the requirements analysis in the output 
       "title": "ItemLink",
       "type": "object"
     },
+    "LatentNeedConfidence": {
+      "description": "How sure the analysis is that the need is real.",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "title": "LatentNeedConfidence",
+      "type": "string"
+    },
+    "LatentNeedDisposition": {
+      "description": "What became of a latent need: still open, promoted to a requirement, or dismissed.",
+      "enum": [
+        "open",
+        "promoted",
+        "dismissed"
+      ],
+      "title": "LatentNeedDisposition",
+      "type": "string"
+    },
     "LatentNeedDraft": {
       "additionalProperties": false,
       "properties": {
@@ -804,23 +824,11 @@ Analyze the interviews above and return the requirements analysis in the output 
           "type": "string"
         },
         "confidence": {
-          "enum": [
-            "low",
-            "medium",
-            "high"
-          ],
-          "title": "Confidence",
-          "type": "string"
+          "$ref": "#/$defs/LatentNeedConfidence"
         },
         "disposition": {
-          "default": "open",
-          "enum": [
-            "open",
-            "promoted",
-            "dismissed"
-          ],
-          "title": "Disposition",
-          "type": "string"
+          "$ref": "#/$defs/LatentNeedDisposition",
+          "default": "open"
         },
         "evidenced_by": {
           "items": {
@@ -942,6 +950,16 @@ Analyze the interviews above and return the requirements analysis in the output 
       ],
       "title": "RawRequirementDraft",
       "type": "object"
+    },
+    "RequirementType": {
+      "description": "What a requirement asks for: a function, a quality of the system, or a constraint on it.",
+      "enum": [
+        "functional",
+        "non_functional",
+        "constraint"
+      ],
+      "title": "RequirementType",
+      "type": "string"
     },
     "ReviewChoiceOutput": {
       "additionalProperties": false,
