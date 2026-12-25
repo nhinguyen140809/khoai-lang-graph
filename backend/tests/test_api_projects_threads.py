@@ -13,8 +13,8 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.runs.models import RunRow
-from khoailanggraph.features.runs.project_activity import ROLLUP_ORDER
+from khoailanggraph.modules.runs.infrastructure.project_activity import ROLLUP_ORDER
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads.infrastructure import repositories as thread_repositories
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow

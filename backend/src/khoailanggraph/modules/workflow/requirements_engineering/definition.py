@@ -87,6 +87,12 @@ def latest_definition() -> WorkflowDefinition:
     return latest
 
 
+def definition_of_run(workflow_version: int) -> WorkflowDefinition:
+    """The version of the definition that a run froze when it started; the latest one for a
+    version that was never published."""
+    return definition_at(workflow_version) or latest_definition()
+
+
 def latest_link_types() -> Entries:
     """The link types of the version of the definition that a new run uses, keyed by link
     type."""

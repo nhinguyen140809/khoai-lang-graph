@@ -19,19 +19,22 @@ from khoailanggraph.api import messages
 from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.features import workflow_definition
-from khoailanggraph.features.exports.router import router as exports_router
-from khoailanggraph.features.runs.router import router as runs_router
-from khoailanggraph.features.runs.router import usage_router
 from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
 from khoailanggraph.modules.accounts.infrastructure.profile_router import router as profile_router
 from khoailanggraph.modules.accounts.infrastructure.security_router import router as security_router
 from khoailanggraph.modules.accounts.infrastructure.settings_router import router as settings_router
 from khoailanggraph.modules.artifacts.infrastructure.router import router as artifacts_router
 from khoailanggraph.modules.documents.infrastructure.router import router as documents_router
+from khoailanggraph.modules.execution.infrastructure.message_router import (
+    router as message_router,
+)
+from khoailanggraph.modules.exports.infrastructure.router import router as exports_router
 from khoailanggraph.modules.model_catalog.infrastructure.router import (
     router as model_catalog_router,
 )
 from khoailanggraph.modules.projects.infrastructure.router import router as projects_router
+from khoailanggraph.modules.runs.infrastructure.router import router as runs_router
+from khoailanggraph.modules.runs.infrastructure.router import usage_router
 from khoailanggraph.modules.threads.infrastructure.router import router as threads_router
 from khoailanggraph.modules.trace_links.infrastructure.router import router as trace_links_router
 from khoailanggraph.platform.http.current_user import SignedIn
@@ -64,6 +67,7 @@ signed_in_router.include_router(usage_router)
 signed_in_router.include_router(projects_router)
 signed_in_router.include_router(threads_router)
 signed_in_router.include_router(model_catalog_router)
+signed_in_router.include_router(message_router)
 signed_in_router.include_router(runs_router)
 signed_in_router.include_router(artifacts_router)
 signed_in_router.include_router(trace_links_router)

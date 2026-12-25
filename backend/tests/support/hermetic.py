@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.modules.model_access import factory as llm_factory
 from khoailanggraph.modules.model_access.providers import PROVIDERS
 from khoailanggraph.modules.model_access.providers.contract import ModelProvider
+from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.workflow import latest_definition
 from support.fake_data import make_demo_data
 from support.fake_llm import FakeChatModel

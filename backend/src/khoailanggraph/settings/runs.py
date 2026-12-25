@@ -8,11 +8,11 @@ from typing import Annotated
 from pydantic import PositiveInt
 
 from khoailanggraph.settings.config_file import InFile
+from khoailanggraph.settings.duration import Duration
 from khoailanggraph.settings.env import EnvSettings
-from khoailanggraph.shared.types.duration import Duration
 
 
-class RunExecution(StrEnum):
+class RunExecutionMode(StrEnum):
     """Where a run walks its workflow."""
 
     # On a thread of the API process; the request answers at once.
@@ -26,7 +26,7 @@ class RunExecution(StrEnum):
 class RunSettings(EnvSettings):
     """The execution, the default reviews, the budget and the time limits of runs."""
 
-    run_execution: RunExecution = RunExecution.BACKGROUND
+    run_execution: RunExecutionMode = RunExecutionMode.BACKGROUND
     # The reviews a run pauses for when neither the request, the project nor the user settings
     # name any: None pauses at every checkpoint of the workflow, an empty list at none.
     default_review_checkpoints: Annotated[

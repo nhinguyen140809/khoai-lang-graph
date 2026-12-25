@@ -1,62 +1,92 @@
-"""The files of the exports, rendered from plain data."""
+"""The files of the exports, rendered from the content of an export."""
 
 from __future__ import annotations
 
 import csv
 import io
 import json
+from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.features.exports import renderers
-from khoailanggraph.features.exports.renderers import Document, ExportData
+from khoailanggraph.modules.artifacts import layout_of
+from khoailanggraph.modules.exports.domain.export_content import (
+    ExportContent,
+    ExportDocument,
+    MatrixColumn,
+    MatrixEntry,
+    MatrixRow,
+    NumberedItem,
+    SourceArtifact,
+    SourceItem,
+    TraceabilityMatrix,
+)
+from khoailanggraph.modules.exports.infrastructure import renderers
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
-ARTIFACT = {
-    "id": "a1",
-    "kind": "requirement_specification",
-    "title": "Requirement specification",
-    "summary": "What the platform must do.",
-    "version": 3,
-    "content": {"purpose": "Find mentors.", "scope": "", "out_of_scope": ["Payments", "Chat"]},
-}
+if TYPE_CHECKING:
+    from khoailanggraph.modules.exports.domain.export import ExportFormat
+
+ARTIFACT = SourceArtifact(
+    id="a1",
+    kind=ArtifactKind("requirement_specification"),
+    title="Requirement specification",
+    summary="What the platform must do.",
+    version=3,
+    content={"purpose": "Find mentors.", "scope": "", "out_of_scope": ["Payments", "Chat"]},
+)
 
 
-def _item(key: str, number: str, depth: int, **content: object) -> dict[str, object]:
+def _numbered(
+    key: str, number: str, depth: int, kind: str, content: dict[str, object]
+) -> NumberedItem:
+    item = SourceItem(
+        id=f"id-{key}",
+        parent_id=None,
+        key=key,
+        kind=ItemKind(kind),
+        content=content,
+        is_superseded=False,
+    )
+    return NumberedItem(item=item, outline_number=number, depth=depth)
+
+
+def _item(key: str, number: str, depth: int, **content: object) -> NumberedItem:
     base = {"title": key, "statement": f"Statement of {key}"}
-    return {
-        "id": f"id-{key}",
-        "key": key,
-        "kind": "spec_requirement",
-        "outline_number": number,
-        "depth": depth,
-        "content": {**base, **content},
-    }
+    return _numbered(key, number, depth, "spec_requirement", {**base, **content})
 
 
-DATA = ExportData(
+def _content(
+    documents: tuple[ExportDocument, ...],
+    matrix: TraceabilityMatrix | None = None,
+    title: str = "T",
+) -> ExportContent:
+    return ExportContent(project_name="P", template_title=title, documents=documents, matrix=matrix)
+
+
+DATA = ExportContent(
     project_name="Mentors",
     template_title="Requirement specification",
-    documents=[
-        Document(
+    documents=(
+        ExportDocument(
             ARTIFACT,
-            [
-                {
-                    "id": "s1",
-                    "key": "SEC-001",
-                    "kind": "section",
-                    "outline_number": "1",
-                    "depth": 1,
-                    "content": {"title": "Booking", "introduction": "How a session is booked."},
-                },
+            (
+                _numbered(
+                    "SEC-001",
+                    "1",
+                    1,
+                    "section",
+                    {"title": "Booking", "introduction": "How a session is booked."},
+                ),
                 _item("REQ-001", "1.1", 2, rationale="Students lose time", priority="must"),
-            ],
-        )
-    ],
+            ),
+        ),
+    ),
 )
 
 
 def test_markdown_names_the_project_the_document_and_every_item() -> None:
-    text = renderers.markdown(DATA)
+    text = renderers.markdown(DATA, layout_of)
 
     lines = text.splitlines()
     assert lines[0] == "# Requirement specification"
@@ -69,16 +99,16 @@ def test_markdown_names_the_project_the_document_and_every_item() -> None:
 
 
 def test_markdown_leaves_out_a_field_without_a_value_and_lists_a_list() -> None:
-    text = renderers.markdown(DATA)
+    text = renderers.markdown(DATA, layout_of)
 
     assert "**Scope**" not in text
     assert "- **Out of scope**:\n  - Payments\n  - Chat" in text
 
 
 def test_a_heading_never_goes_deeper_than_six_levels() -> None:
-    deep = Document(ARTIFACT, [_item("REQ-009", "1.1.1.1.1.1.1", 9)])
+    deep = ExportDocument(ARTIFACT, (_item("REQ-009", "1.1.1.1.1.1.1", 9),))
 
-    text = renderers.markdown(ExportData("P", "T", [deep]))
+    text = renderers.markdown(_content((deep,)), layout_of)
 
     assert "####### " not in text
     assert "###### 1.1.1.1.1.1.1 REQ-009" in text
@@ -95,7 +125,7 @@ def test_json_holds_the_artifact_and_its_items() -> None:
 
 
 def test_the_items_table_has_a_column_for_every_field_of_the_kinds() -> None:
-    rows = list(csv.reader(io.StringIO(renderers.items_csv(DATA))))
+    rows = list(csv.reader(io.StringIO(renderers.items_csv(DATA, layout_of))))
 
     header = rows[0]
     assert header[:3] == ["key", "kind", "outline_number"]
@@ -106,28 +136,22 @@ def test_the_items_table_has_a_column_for_every_field_of_the_kinds() -> None:
     assert requirement["introduction"] == ""
 
 
-MATRIX = {
-    "columns": [
-        {"key": "a", "title": "Story", "kinds": ["x"]},
-        {"key": "b", "title": "Need", "kinds": ["y"]},
-    ],
-    "rows": [
-        {
-            "cells": {
-                "a": [{"item_id": "1", "key": "US-1", "kind": "x", "title": "Book | pay"}],
-                "b": [
-                    {"item_id": "2", "key": "RAW-1", "kind": "y", "title": "Fast"},
-                    {"item_id": "3", "key": "LN-1", "kind": "y", "title": "Safe"},
-                ],
+MATRIX = TraceabilityMatrix(
+    columns=(MatrixColumn("a", "Story"), MatrixColumn("b", "Need")),
+    rows=(
+        MatrixRow(
+            {
+                "a": (MatrixEntry("US-1", "Book | pay"),),
+                "b": (MatrixEntry("RAW-1", "Fast"), MatrixEntry("LN-1", "Safe")),
             }
-        },
-        {"cells": {"a": [], "b": []}},
-    ],
-}
+        ),
+        MatrixRow({"a": (), "b": ()}),
+    ),
+)
 
 
 def test_the_matrix_is_a_table_with_the_titles_of_its_columns() -> None:
-    data = ExportData("P", "Table", [], MATRIX)
+    data = _content((), MATRIX, "Table")
 
     rows = list(csv.reader(io.StringIO(renderers.matrix_csv(data))))
 
@@ -138,21 +162,28 @@ def test_the_matrix_is_a_table_with_the_titles_of_its_columns() -> None:
     ]
 
 
+def test_the_csv_file_is_the_matrix_when_the_content_shows_it_else_the_items() -> None:
+    with_matrix = _content(DATA.documents, MATRIX)
+
+    assert renderers.table_csv(with_matrix, layout_of) == renderers.matrix_csv(with_matrix)
+    assert renderers.table_csv(DATA, layout_of) == renderers.items_csv(DATA, layout_of)
+
+
 def test_the_matrix_in_markdown_does_not_break_its_cells() -> None:
-    text = renderers.markdown(ExportData("P", "Table", [], MATRIX))
+    text = renderers.markdown(_content((), MATRIX, "Table"), layout_of)
 
     assert "| US-1 Book / pay | RAW-1 Fast; LN-1 Safe |" in text.splitlines()
 
 
 def test_a_transcript_names_each_speaker_by_the_participants() -> None:
-    transcript = Document(
-        {
-            "id": "t",
-            "kind": "interview_transcript",
-            "title": "Interview with Lan",
-            "summary": None,
-            "version": 2,
-            "content": {
+    transcript = ExportDocument(
+        SourceArtifact(
+            id="t",
+            kind=ArtifactKind("interview_transcript"),
+            title="Interview with Lan",
+            summary=None,
+            version=2,
+            content={
                 "participants": [
                     {
                         "key": "interviewer",
@@ -166,52 +197,42 @@ def test_a_transcript_names_each_speaker_by_the_participants() -> None:
                 "turn_count": 1,
                 "stop_reason": "interviewer_stopped",
             },
-        },
-        [
-            {
-                "key": "PER-001#1",
-                "kind": "interview_message",
-                "outline_number": "1",
-                "depth": 1,
-                "content": {"speaker": "interviewer", "content": "How do you book?", "turn": 1},
-            },
-            {
-                "key": "PER-001#2",
-                "kind": "interview_message",
-                "outline_number": "2",
-                "depth": 1,
-                "content": {"speaker": "PER-001", "content": "At the desk.", "turn": 1},
-            },
-            {
-                "key": "PER-001#3",
-                "kind": "interview_message",
-                "outline_number": "3",
-                "depth": 1,
-                "content": {"speaker": "stranger", "content": "Hello", "turn": 2},
-            },
-        ],
+        ),
+        (
+            _numbered(
+                "PER-001#1",
+                "1",
+                1,
+                "interview_message",
+                {"speaker": "interviewer", "content": "How do you book?", "turn": 1},
+            ),
+            _numbered(
+                "PER-001#2",
+                "2",
+                1,
+                "interview_message",
+                {"speaker": "PER-001", "content": "At the desk.", "turn": 1},
+            ),
+            _numbered(
+                "PER-001#3",
+                "3",
+                1,
+                "interview_message",
+                {"speaker": "stranger", "content": "Hello", "turn": 2},
+            ),
+        ),
     )
 
-    text = renderers.markdown(ExportData("P", "Interviews", [transcript]))
+    text = renderers.markdown(_content((transcript,), title="Interviews"), layout_of)
 
     assert "**Interviewer:** How do you book?" in text
     assert "**Lan:** At the desk." in text
     assert "**stranger:** Hello" in text
 
 
-@pytest.mark.parametrize(
-    ("template", "fmt"),
-    [
-        ("requirement_specification", renderers.ExportFormat.MARKDOWN),
-        ("product_backlog", renderers.ExportFormat.CSV),
-        ("traceability_matrix", renderers.ExportFormat.CSV),
-        ("full_project", renderers.ExportFormat.JSON),
-    ],
-)
-def test_a_template_in_a_supported_format_renders_bytes(
-    template: str, fmt: renderers.ExportFormat
-) -> None:
-    content = renderers.render(template, fmt, ExportData("P", "T", DATA.documents, MATRIX))
+@pytest.mark.parametrize("fmt", list(renderers.FILE_TYPES))
+def test_every_supported_format_renders_bytes(fmt: ExportFormat) -> None:
+    content = renderers.render(fmt, _content(DATA.documents, MATRIX), layout_of)
 
     assert isinstance(content, bytes)
     assert content.endswith(b"\n")

@@ -9,8 +9,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, review
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
+    checkpoint_purpose,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import stop_prior_failure
 from khoailanggraph.modules.workflow.requirements_engineering.state import ArtifactRef, REState
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext, safe_node
@@ -83,7 +87,7 @@ def make_checkpoint(
             for record in records
         ]
         if node_id in run_config.review_checkpoints:
-            if spec.get("purpose") == "ask":  # noqa: PLR2004 - older than the rule
+            if checkpoint_purpose(spec) is CheckpointPurpose.ASK:
                 questions = _questions_to_ask(spec, state)
                 if not questions:
                     # Nothing to ask: the run goes on at once, without a pause that has no point.

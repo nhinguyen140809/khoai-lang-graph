@@ -18,7 +18,7 @@ STATE_OWNERS = ("main", "platform.app_state")
 # The only module that knows how the state of a request is kept.
 REQUEST_STATE_OWNER = "platform.http.request_state"
 # The only module that hands a graph what its nodes need.
-GRAPH_WALKER = "features.runs.executor"
+GRAPH_WALKER = "modules.execution.infrastructure.executor"
 GRAPH_CONFIG = "configurable"
 SETTINGS_PACKAGE = "settings"
 # The entry points, the HTTP layer and the dependencies of the routes put the application together.

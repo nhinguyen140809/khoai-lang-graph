@@ -12,8 +12,8 @@ from httpx import ASGITransport, AsyncClient
 from structlog.contextvars import merge_contextvars
 
 from khoailanggraph.api.request_context import REQUEST_ID_HEADER
-from khoailanggraph.features.runs import jobs
 from khoailanggraph.main import create_app
+from khoailanggraph.modules.execution.infrastructure import jobs
 from support.params import as_params
 from support.settings import make_settings
 
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from sqlalchemy import Engine
 
-    from khoailanggraph.features.runs import RunJobDependencies
+    from khoailanggraph.modules.execution import RunJobDependencies
 
 
 @dataclass(frozen=True)

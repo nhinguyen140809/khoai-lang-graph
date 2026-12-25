@@ -12,6 +12,7 @@ from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain import registry
 from khoailanggraph.domain.entry_rules import PerProject
+from khoailanggraph.modules.workflow import CheckpointPurpose, checkpoint_purpose
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs
 from support.workflow_document import DOCUMENT
@@ -27,6 +28,20 @@ def test_the_schema_and_the_rules_know_the_same_numbers_of_artifacts(
 ) -> None:
     per_project = definition_schema["$defs"]["artifactKind"]["properties"]["per_project"]
     assert per_project["enum"] == list(PerProject)
+
+
+def test_the_schema_and_the_workflow_know_the_same_purposes_of_a_checkpoint(
+    definition_schema: dict[str, Any],
+) -> None:
+    purpose = definition_schema["$defs"]["checkpointNode"]["properties"]["purpose"]
+    assert purpose["enum"] == list(CheckpointPurpose)
+
+
+def test_a_checkpoint_that_states_no_purpose_is_a_review() -> None:
+    assert checkpoint_purpose({"id": "checkpoint_spec", "kind": "checkpoint"}) is (
+        CheckpointPurpose.REVIEW
+    )
+    assert checkpoint_purpose({"purpose": "ask"}) is CheckpointPurpose.ASK
 
 
 def test_definition_validates_against_its_schema(definition_schema: dict[str, Any]) -> None:

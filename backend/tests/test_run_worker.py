@@ -17,21 +17,27 @@ from sqlalchemy import func, select
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.assistant.models import ReplyCostRow
-from khoailanggraph.features.runs import RUN_JOB, locking
-from khoailanggraph.features.runs.executor import RunWalker, UsageGate
-from khoailanggraph.features.runs.models import DirectiveRow, RunEventRow, RunRow, RunStepRow
-from khoailanggraph.features.runs.usage import spent_beside
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
+from khoailanggraph.modules.execution import RUN_JOB
+from khoailanggraph.modules.execution.infrastructure.executor import RunWalker, UsageGate
 from khoailanggraph.modules.model_access import usage_of
+from khoailanggraph.modules.runs.infrastructure import locking
+from khoailanggraph.modules.runs.infrastructure.tables import (
+    DirectiveRow,
+    RunEventRow,
+    RunRow,
+    RunStepRow,
+)
+from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
-from khoailanggraph.settings import RunExecution
+from khoailanggraph.settings import RunExecutionMode
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
 from support.api_runs import open_thread, pending_interrupt, resume_run
@@ -65,7 +71,7 @@ class _Stop(BaseException):
 async def app(tmp_path: Path) -> AsyncIterator[FastAPI]:
     settings = make_settings(
         database_url=f"sqlite+aiosqlite:///{tmp_path / 'worker.db'}",
-        run_execution=RunExecution.WORKER,
+        run_execution=RunExecutionMode.WORKER,
     )
     async with open_app(settings) as application:
         yield application

@@ -1,4 +1,5 @@
-"""The closed sets of states the application owns: one enum for each status of a record.
+"""The closed sets of states of the artifacts and the items, which stay here until the artifacts
+own their entities.
 
 A set the workflow definition owns (kinds, roles, link types) is not here: the definition
 lists it.
@@ -7,21 +8,6 @@ lists it.
 from __future__ import annotations
 
 from enum import StrEnum
-
-from khoailanggraph.shared.types.run_status import RunStatus
-
-# A run that has not ended: a thread has at most one such run of each workflow.
-UNFINISHED_RUN_STATUSES = frozenset({RunStatus.QUEUED, RunStatus.RUNNING, RunStatus.INTERRUPTED})
-# A run that has ended and never changes again.
-FINISHED_RUN_STATUSES = frozenset(RunStatus) - UNFINISHED_RUN_STATUSES
-
-
-class InterruptStatus(StrEnum):
-    """Whether a question of a run to the user waits, got its answer or was dropped."""
-
-    PENDING = "pending"
-    RESOLVED = "resolved"
-    CANCELLED = "cancelled"
 
 
 class ChangeReason(StrEnum):
@@ -42,11 +28,3 @@ class ReviewStatus(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
     SUPERSEDED = "superseded"
-
-
-class ExportStatus(StrEnum):
-    """Whether the file of an export is being made, ready or failed."""
-
-    PENDING = "pending"
-    READY = "ready"
-    FAILED = "failed"

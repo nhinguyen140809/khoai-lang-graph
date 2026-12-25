@@ -37,9 +37,9 @@ from khoailanggraph.features.assistant.tools import (
     known_tools,
     run_tool,
 )
-from khoailanggraph.features.runs import service as runs_service
-from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.model_access import Usage, zero_usage
+from khoailanggraph.modules.runs.infrastructure import service as runs_service
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow

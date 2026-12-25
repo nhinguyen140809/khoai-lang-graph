@@ -8,17 +8,17 @@ from khoailanggraph.modules.accounts.domain.password_verification import (
     PasswordHasher,
     PasswordVerifier,
 )
-from khoailanggraph.shared.security.opaque_tokens import OpaqueTokens
-from khoailanggraph.shared.security.password_hashing import Argon2PasswordHasher
+from khoailanggraph.modules.accounts.infrastructure.opaque_tokens import OpaqueTokens
+from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
 
 
 class Argon2AccountPasswordHasher(Argon2PasswordHasher, PasswordHasher):
-    """The Argon2 hashing of the shared security code, as the hasher of the passwords of the
+    """The Argon2 hashing of passwords, as the hasher of the passwords of the
     accounts."""
 
 
 class OpaqueSessionTokens(OpaqueTokens, SessionTokens):
-    """The opaque tokens of the shared security code, as the tokens of the sessions of the
+    """The opaque tokens, as the tokens of the sessions of the
     accounts."""
 
 

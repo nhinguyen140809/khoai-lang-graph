@@ -17,6 +17,7 @@ from khoailanggraph.modules.workflow.application.ports import (
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.application.step_result import StepResult
+from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
@@ -25,8 +26,12 @@ from khoailanggraph.modules.workflow.requirements_engineering import node_ids
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
+    definition_of_run,
     latest_definition,
     latest_link_types,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
+    checkpoint_purpose,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_reader import StagedEntryReader
 from khoailanggraph.modules.workflow.requirements_engineering.graph import build_re_graph
@@ -56,6 +61,7 @@ __all__ = [
     "OTHER_OPTION",
     "ArtifactDirectiveRecord",
     "ArtifactRef",
+    "CheckpointPurpose",
     "DirectiveItem",
     "DirectiveSink",
     "DirectiveSource",
@@ -76,7 +82,9 @@ __all__ = [
     "WorkflowDefinition",
     "answered_outcome",
     "build_re_graph",
+    "checkpoint_purpose",
     "definition_at",
+    "definition_of_run",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",

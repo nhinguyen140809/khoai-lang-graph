@@ -5,12 +5,12 @@ no module needs to know the tables of another. The entry points, the migrations 
 import it."""
 
 from khoailanggraph.features.assistant.models import *  # noqa: F403
-from khoailanggraph.features.exports.models import *  # noqa: F403
-from khoailanggraph.features.runs.models import *  # noqa: F403
 from khoailanggraph.modules.accounts.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.artifacts.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.documents.infrastructure.tables import *  # noqa: F403
+from khoailanggraph.modules.exports.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.projects.infrastructure.tables import *  # noqa: F403
+from khoailanggraph.modules.runs.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.threads.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.trace_links.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.platform.idempotency import *  # noqa: F403

@@ -15,11 +15,11 @@ from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.entries import LinkEntry
 from khoailanggraph.domain.errors import StaleItemError
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.features.runs.change_sets import run_unit_of_work
-from khoailanggraph.features.runs.journal import RunJournal
-from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.features.runs.recovery import recover_runs
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
+from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
+from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.recovery import recover_runs
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.modules.workflow.requirements_engineering import nodes
 from khoailanggraph.platform.db import make_sync_session_factory

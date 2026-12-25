@@ -9,7 +9,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.platform.db import SQLITE, Base
-from khoailanggraph.shared.rate_limit import RateLimit, RateLimitStore
+from khoailanggraph.platform.rate_limiter import RateLimit, RateLimitStore
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

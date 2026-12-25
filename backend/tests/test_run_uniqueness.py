@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from khoailanggraph.features.runs.models import RunRow
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.platform.db import Base
 
 

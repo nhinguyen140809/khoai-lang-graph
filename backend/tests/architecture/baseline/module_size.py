@@ -3,5 +3,5 @@
 MODULE_LINES: dict[str, int] = {
     "modules.workflow.requirements_engineering.nodes": 2656,
     "modules.workflow.requirements_engineering.outputs": 612,
-    "features.runs.executor": 966,
+    "modules.execution.infrastructure.executor": 968,
 }

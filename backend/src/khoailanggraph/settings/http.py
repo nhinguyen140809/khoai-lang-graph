@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Annotated
 
 from khoailanggraph.settings.config_file import InFile
+from khoailanggraph.settings.duration import Duration
 from khoailanggraph.settings.env import EnvSettings
-from khoailanggraph.shared.types.duration import Duration
 
 
 class HttpSettings(EnvSettings):

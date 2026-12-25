@@ -9,8 +9,8 @@ from uuid import UUID
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.types.run_status import RunStatus
 

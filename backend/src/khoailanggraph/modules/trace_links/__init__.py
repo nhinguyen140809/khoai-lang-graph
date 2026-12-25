@@ -2,6 +2,7 @@
 form, and the views of the traceability that read them. The items come from the artifacts, through
 their `ItemDirectory` and `ItemAccess`."""
 
+from khoailanggraph.modules.trace_links.application.ports import WorkflowLinkTypes
 from khoailanggraph.modules.trace_links.application.traceability import ChainTrace, Traceability
 from khoailanggraph.modules.trace_links.infrastructure.dependencies import build_traceability
 from khoailanggraph.modules.trace_links.infrastructure.link_store import (
@@ -14,6 +15,7 @@ from khoailanggraph.modules.trace_links.infrastructure.views import coverage_vie
 __all__ = [
     "ChainTrace",
     "Traceability",
+    "WorkflowLinkTypes",
     "build_traceability",
     "coverage_view",
     "matrix_view",

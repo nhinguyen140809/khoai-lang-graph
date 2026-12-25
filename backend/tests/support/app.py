@@ -6,8 +6,8 @@ from contextlib import asynccontextmanager
 from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.runs import job_handlers
 from khoailanggraph.main import app_resources, create_app
+from khoailanggraph.modules.execution import job_handlers
 
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator, Mapping

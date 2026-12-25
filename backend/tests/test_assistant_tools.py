@@ -22,12 +22,12 @@ from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.features.assistant.tools.guide import task_pages
 from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
-from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
+from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
 from khoailanggraph.settings import AssistantSettings
 from khoailanggraph.shared.types.run_status import RunStatus
