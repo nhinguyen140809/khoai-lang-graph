@@ -230,15 +230,15 @@ module = [
     "khoailanggraph.features.assistant.recorder",
     "khoailanggraph.features.assistant.service",
     "khoailanggraph.features.assistant.tools.registry",
-    "khoailanggraph.features.runs.config",
-    "khoailanggraph.features.runs.executor",
-    "khoailanggraph.features.runs.resume",
-    "khoailanggraph.features.runs.message_router",
-    "khoailanggraph.features.runs.review_router",
-    "khoailanggraph.features.runs.router",
-    "khoailanggraph.features.runs.schemas",
-    "khoailanggraph.features.runs.service",
-    "khoailanggraph.features.runs.usage",
+    "khoailanggraph.modules.runs.infrastructure.config",
+    "khoailanggraph.modules.execution.infrastructure.executor",
+    "khoailanggraph.modules.runs.domain.review_answers",
+    "khoailanggraph.modules.execution.infrastructure.message_router",
+    "khoailanggraph.modules.runs.infrastructure.review_router",
+    "khoailanggraph.modules.runs.infrastructure.router",
+    "khoailanggraph.modules.runs.infrastructure.schemas",
+    "khoailanggraph.modules.runs.infrastructure.service",
+    "khoailanggraph.modules.runs.infrastructure.usage",
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.usage",
     "khoailanggraph.modules.projects.infrastructure.router",
@@ -286,6 +286,17 @@ layers = [
     "khoailanggraph.domain",
     "khoailanggraph.shared",
 ]
+ignore_imports = [
+    # Not moved yet: the execution replies to a message through the assistant, and the runs read
+    # what the replies of the assistant cost. Each entry goes when the assistant moves to a module.
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.features.assistant.recorder",
+    "khoailanggraph.modules.execution.infrastructure.message_schemas -> khoailanggraph.features.assistant.schemas",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.features.assistant",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.features.assistant.recorder",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.features.assistant.service",
+    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.features.assistant.schemas",
+    "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.features.assistant.models",
+]
 
 # Inside every package, at every depth, the subpackages and modules of one parent never import
 # each other in a cycle. This counts the imports that only annotations use as well, so a cycle
@@ -296,14 +307,14 @@ name = "No two siblings import each other, directly or through others"
 type = "acyclic_siblings"
 ancestors = ["khoailanggraph"]
 ignore_imports = [
-    # Not broken yet.
-    "khoailanggraph.features.assistant.commands -> khoailanggraph.features.runs.models",
-    "khoailanggraph.features.assistant.recorder -> khoailanggraph.features.runs.models",
-    "khoailanggraph.features.assistant.recorder -> khoailanggraph.features.runs.service",
-    "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.models",
-    "khoailanggraph.features.assistant.service -> khoailanggraph.features.runs.service",
-    "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.models",
-    "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.features.runs.usage",
+    # Not broken yet: the execution and the runs still import the assistant, which imports them.
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.features.assistant.recorder",
+    "khoailanggraph.modules.execution.infrastructure.message_schemas -> khoailanggraph.features.assistant.schemas",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.features.assistant",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.features.assistant.recorder",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.features.assistant.service",
+    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.features.assistant.schemas",
+    "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.features.assistant.models",
 ]
 
 # Inside a module, the infrastructure imports the application and the domain, the application
@@ -323,8 +334,19 @@ containers = [
 ]
 layers = ["infrastructure", "application", "domain"]
 
+# The same for the runs and the execution, which have no operations of their own yet: their code
+# still works on the rows of a run, in the infrastructure, until the run becomes an entity.
+[[tool.importlinter.contracts]]
+name = "Inside the runs and the execution, a layer imports only the layers below it"
+type = "layers"
+containers = [
+    "khoailanggraph.modules.runs",
+    "khoailanggraph.modules.execution",
+]
+layers = ["infrastructure", "(application)", "(domain)"]
+
 # The rules and the operations of a module know no framework and no shared code but the shared
-# types: what they need from outside, they declare as a port that the infrastructure implements.
+# types and the types of the workflow: what they need from outside, they declare as a port that the infrastructure implements.
 [[tool.importlinter.contracts]]
 name = "The domain and the application of a module import only the shared types"
 type = "forbidden"
@@ -342,6 +364,8 @@ source_modules = [
     "khoailanggraph.modules.model_catalog.application",
     "khoailanggraph.modules.exports.domain",
     "khoailanggraph.modules.exports.application",
+    "khoailanggraph.modules.runs.domain",
+    "khoailanggraph.modules.runs.application",
 ]
 forbidden_modules = [
     "khoailanggraph.api",
@@ -358,6 +382,12 @@ forbidden_modules = [
     "starlette",
     "sqlalchemy",
     "pydantic",
+]
+# The runs may import the domain of the workflow, which the workflow package exports: the stages,
+# the statuses of a step and the sources of a directive.
+ignore_imports = [
+    "khoailanggraph.modules.runs.domain.** -> khoailanggraph.modules.workflow",
+    "khoailanggraph.modules.runs.application.** -> khoailanggraph.modules.workflow",
 ]
 
 # The artifacts and the trace links hold the content of the workflow, whose entries and rules are
@@ -413,9 +443,11 @@ forbidden_modules = [
     "khoailanggraph.modules.accounts",
     "khoailanggraph.modules.artifacts",
     "khoailanggraph.modules.documents",
+    "khoailanggraph.modules.execution",
     "khoailanggraph.modules.exports",
     "khoailanggraph.modules.model_catalog",
     "khoailanggraph.modules.projects",
+    "khoailanggraph.modules.runs",
     "khoailanggraph.modules.threads",
     "khoailanggraph.modules.trace_links",
 ]
@@ -529,11 +561,11 @@ ignore_imports = [
     "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.tables",
     "khoailanggraph.features.assistant.tools.reads -> khoailanggraph.modules.artifacts.infrastructure.views",
     "khoailanggraph.features.assistant.tools.registry -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.features.runs.project_refs -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.user_versions",
-    "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",
-    "khoailanggraph.features.runs.restore -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.features.runs.service -> khoailanggraph.modules.artifacts.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.project_refs -> khoailanggraph.modules.artifacts.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.user_versions",
+    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",
+    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.tables",
+    "khoailanggraph.modules.runs.infrastructure.service -> khoailanggraph.modules.artifacts.infrastructure.tables",
 ]
 
 [[tool.importlinter.contracts]]
@@ -549,6 +581,104 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the runs module and the composition roots import the inside of the runs"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.runs.domain",
+    "khoailanggraph.modules.runs.application",
+    "khoailanggraph.modules.runs.infrastructure",
+]
+allowed_importers = [
+    "khoailanggraph.modules.runs",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+ignore_imports = [
+    # Not split yet: the execution walks a run over the rows, the views and the run settings of the
+    # runs, and the message routes build on the routes of the runs. Each entry goes when the run is
+    # an entity that the execution reads and saves through a store of the runs.
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.runs.domain.messages",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.runs.infrastructure.config",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.runs.infrastructure.locking",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.runs.infrastructure.service",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.runs.infrastructure.usage",
+    "khoailanggraph.modules.execution.infrastructure.jobs -> khoailanggraph.modules.runs.infrastructure.locking",
+    "khoailanggraph.modules.execution.infrastructure.jobs -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.config",
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.dependencies",
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.service",
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.message_schemas -> khoailanggraph.modules.runs.infrastructure.schemas",
+    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.runs.infrastructure.events",
+    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.reply_jobs -> khoailanggraph.modules.runs.infrastructure.config",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.config",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.locking",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.service",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.sql_directive_sink -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.step_results -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.runs.infrastructure.schemas",
+    "khoailanggraph.modules.execution.infrastructure.tool_calls -> khoailanggraph.modules.runs.domain.messages",
+    "khoailanggraph.modules.execution.infrastructure.tracing -> khoailanggraph.modules.runs.infrastructure.tables",
+    # Not moved yet: the assistant writes and reads the runs of its replies; each entry goes when the
+    # assistant moves to a module and reads the runs through their facade.
+    "khoailanggraph.features.assistant.commands -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.runs.infrastructure.service",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.runs.infrastructure.service",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.modules.runs.infrastructure.tables",
+    "khoailanggraph.features.assistant.tools.runs -> khoailanggraph.modules.runs.infrastructure.usage",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the execution module and the composition roots import the inside of the execution"
+type = "protected"
+protected_modules = ["khoailanggraph.modules.execution.infrastructure"]
+allowed_importers = [
+    "khoailanggraph.modules.execution",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only the workflow module and the composition roots import the inside of the workflow"
+type = "protected"
+protected_modules = [
+    "khoailanggraph.modules.workflow.application",
+    "khoailanggraph.modules.workflow.assistance",
+    "khoailanggraph.modules.workflow.domain",
+    "khoailanggraph.modules.workflow.prompts",
+    "khoailanggraph.modules.workflow.requirements_engineering",
+    "khoailanggraph.modules.workflow.shared",
+    "khoailanggraph.modules.workflow.workflows",
+]
+allowed_importers = [
+    "khoailanggraph.modules.workflow",
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.main",
+]
+ignore_imports = [
+    # Not moved yet: the assistant and the endpoint of the definition still live in the features;
+    # each entry goes when its feature moves into a module and reads the workflow through the
+    # names that the package exports.
+    "khoailanggraph.features.assistant.commands -> khoailanggraph.modules.workflow.shared.catalogs",
+    "khoailanggraph.features.assistant.recorder -> khoailanggraph.modules.workflow.assistance.definition",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.assistance",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.assistance.definition",
+    "khoailanggraph.features.assistant.service -> khoailanggraph.modules.workflow.prompts",
+    "khoailanggraph.features.assistant.tools.guide -> khoailanggraph.modules.workflow.shared.catalogs",
+    "khoailanggraph.features.workflow_definition.router -> khoailanggraph.modules.workflow.shared",
 ]
 
 [[tool.importlinter.contracts]]
@@ -576,20 +706,22 @@ ignore_imports = [
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.threads.infrastructure.sequence",
     "khoailanggraph.features.assistant.service -> khoailanggraph.modules.threads.infrastructure.tables",
     "khoailanggraph.features.assistant.watcher -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.threads.infrastructure.history",
-    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.features.runs.executor -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.features.runs.journal -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.features.runs.journal -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.features.runs.locking -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.features.runs.message_router -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.features.runs.recovery -> khoailanggraph.modules.threads.infrastructure.delivery",
-    "khoailanggraph.features.runs.recovery -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.features.runs.replying -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.features.runs.replying -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.features.runs.router -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.features.runs.service -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.features.runs.service -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.threads.infrastructure.history",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.execution.infrastructure.executor -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.runs.infrastructure.locking -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.threads.infrastructure.delivery",
+    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.runs.infrastructure.run_adapters -> khoailanggraph.modules.threads.infrastructure.tables",
+    "khoailanggraph.modules.runs.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.sequence",
+    "khoailanggraph.modules.runs.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.tables",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract
@@ -697,11 +829,8 @@ ignore_imports = [
     # The container of the API application puts what it builds on the state of the app.
     "khoailanggraph.composition.container -> fastapi",
     "khoailanggraph.features.*.router -> fastapi",
-    "khoailanggraph.features.*.dependencies -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.version_router -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.reading_router -> fastapi",
-    "khoailanggraph.features.runs.message_router -> fastapi",
-    "khoailanggraph.features.runs.review_router -> fastapi",
     "khoailanggraph.modules.*.infrastructure.** -> fastapi",
     "khoailanggraph.platform.http.** -> fastapi",
     "khoailanggraph.platform.app_state -> fastapi",
@@ -745,7 +874,7 @@ type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["pwdlib"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.shared.security.password_hashing -> pwdlib"]
+ignore_imports = ["khoailanggraph.modules.accounts.infrastructure.password_hashing -> pwdlib"]
 
 [[tool.importlinter.contracts]]
 name = "Only the reading of HTML imports the text extraction library"

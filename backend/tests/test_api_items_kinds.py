@@ -10,11 +10,12 @@ from uuid import UUID, uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.statuses import ReviewStatus
-from khoailanggraph.features.runs.models import DirectiveRow
+from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow, RunRow, RunStepRow
 from khoailanggraph.modules.workflow import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.platform.http.pages import encode_cursor
@@ -726,6 +727,35 @@ async def test_the_state_of_a_run_is_the_state_of_its_last_step(client: AsyncCli
     assert set(values) <= set(schema), "the values follow the state schema of the definition"
     steps = (await client.get(f"/runs/{run_id}/steps")).json()["items"]
     assert body["step_id"] == steps[-1]["id"]
+
+
+async def test_the_state_of_a_run_follows_the_state_schema_of_the_version_it_froze(
+    app: FastAPI, client: AsyncClient
+) -> None:
+    _project_id, thread_id = await seeded_run(client)
+    run_id = await _the_run(client, thread_id)
+    first = wf.definition_at(1)
+    assert first is not None
+    first_fields = set(first.graph.state_schema()["properties"])
+    latest_fields = set(wf.latest_definition().graph.state_schema()["properties"])
+    first_only = min(first_fields - latest_fields)
+    latest_only = min(latest_fields - first_fields)
+    async with container_of(app).session_factory()() as session:
+        run = await session.get_one(RunRow, UUID(run_id))
+        run.workflow_version = first.version
+        step = await session.scalar(
+            select(RunStepRow)
+            .where(RunStepRow.run_id == run.id, RunStepRow.state_json.is_not(None))
+            .order_by(RunStepRow.sequence.desc())
+            .limit(1)
+        )
+        assert step is not None
+        step.state_json = json.dumps({first_only: ["kept"], latest_only: ["dropped"]}).encode()
+        await session.commit()
+
+    values = (await client.get(f"/runs/{run_id}/state")).json()["values"]
+
+    assert values == {first_only: ["kept"]}
 
 
 async def test_the_state_after_an_earlier_step_does_not_hold_what_came_later(

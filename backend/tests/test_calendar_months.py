@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 import pytest
 
-from khoailanggraph.shared import calendar_months
+from khoailanggraph.modules.runs.infrastructure import calendar_months
 
 
 def test_a_moment_reads_as_its_iso_day_and_month() -> None:

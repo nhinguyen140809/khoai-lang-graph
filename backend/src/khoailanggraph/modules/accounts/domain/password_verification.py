@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.shared.types.password_check import PasswordCheck
+from khoailanggraph.modules.accounts.domain.password_check import PasswordCheck
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.accounts.domain.user import User

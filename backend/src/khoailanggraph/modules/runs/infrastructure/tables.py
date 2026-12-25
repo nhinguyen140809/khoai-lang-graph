@@ -1,0 +1,187 @@
+"""Runs, steps, events, interrupts and decisions (dbml execution group).
+
+The durable event log lives on `run_events`: the workflow writes into it and
+the stream endpoint reads from it, so the graph never writes into an HTTP
+response (API.md §6). Steps record every node execution with usage and the
+items it produced; interrupts carry the checkpoint options of the definition
+version the run froze.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime
+
+from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
+from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
+from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
+from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.platform.db import Base, StrEnumType
+from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.run_status import RunStatus
+
+# A thread has at most one unfinished run of each workflow.
+_UNFINISHED_SQL = "status IN ({})".format(
+    ", ".join(
+        f"'{status}'" for status in sorted(UNFINISHED_RUN_STATUSES, key=list(RunStatus).index)
+    )
+)
+
+
+class RunRow(Base):  # noqa: D101 - older than the rule
+    __tablename__ = "runs"
+    __table_args__ = (
+        # The number is the order of the run in its thread: two runs never share one.
+        Index("uq_runs_thread_number", "thread_id", "number", unique=True),
+        Index(
+            "uq_runs_one_unfinished_per_workflow",
+            "thread_id",
+            "workflow_name",
+            unique=True,
+            sqlite_where=text(_UNFINISHED_SQL),
+            postgresql_where=text(_UNFINISHED_SQL),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    thread_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("threads.id"), nullable=False, index=True
+    )
+    project_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("projects.id"), nullable=False, index=True
+    )
+    number: Mapped[int] = mapped_column(Integer, nullable=False)
+    started_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
+    workflow_name: Mapped[str] = mapped_column(String, nullable=False)
+    workflow_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[RunStatus] = mapped_column(
+        StrEnumType(RunStatus), default=RunStatus.QUEUED, nullable=False, index=True
+    )
+    current_stage: Mapped[str] = mapped_column(String, nullable=False)
+    iteration_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    run_config_json: Mapped[bytes] = mapped_column(nullable=False)
+    retry_of_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    error_code: Mapped[ErrorCode | None] = mapped_column(StrEnumType(ErrorCode), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    error_stage: Mapped[str | None] = mapped_column(String, nullable=True)
+    usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
+    step_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_event_id: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    input_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class RunStepRow(Base):  # noqa: D101 - older than the rule
+    __tablename__ = "run_steps"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
+    )
+    sequence: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    node: Mapped[str] = mapped_column(String, nullable=False)
+    agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    stage: Mapped[str] = mapped_column(String, nullable=False)
+    status: Mapped[StepStatus] = mapped_column(StrEnumType(StepStatus), nullable=False)
+    iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    model_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    llm_calls: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
+    produced_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    # The short notes the step wrote to the user while it worked, in order.
+    notes_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    state_json: Mapped[bytes | None] = mapped_column(nullable=True)
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class RunEventRow(Base):  # noqa: D101 - older than the rule
+    __tablename__ = "run_events"
+
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("runs.id"), primary_key=True, index=True
+    )
+    sequence: Mapped[int] = mapped_column(Integer, primary_key=True)
+    step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    type: Mapped[str] = mapped_column(String, nullable=False)
+    data_json: Mapped[bytes] = mapped_column(nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime, default=utcnow, nullable=False, index=True
+    )
+
+
+class InterruptRow(Base):  # noqa: D101 - older than the rule
+    __tablename__ = "interrupts"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
+    )
+    step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    node: Mapped[str] = mapped_column(String, nullable=False)
+    prompt: Mapped[str] = mapped_column(Text, nullable=False)
+    options_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    questions_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    artifacts_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    status: Mapped[InterruptStatus] = mapped_column(
+        StrEnumType(InterruptStatus), default=InterruptStatus.PENDING, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class HumanDecisionRow(Base):  # noqa: D101 - older than the rule
+    __tablename__ = "human_decisions"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    interrupt_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("interrupts.id"), nullable=False, unique=True
+    )
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
+    )
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    option: Mapped[str | None] = mapped_column(String, nullable=True)
+    feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
+    answers_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+class DirectiveRow(Base):  # noqa: D101 - older than the rule
+    __tablename__ = "directives"
+
+    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    run_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
+    )
+    kind: Mapped[str] = mapped_column(String, nullable=False)
+    issued_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    human_decision_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    target_node: Mapped[str] = mapped_column(String, nullable=False)
+    source: Mapped[DirectiveSource] = mapped_column(StrEnumType(DirectiveSource), nullable=False)
+    # The step that received the directive; none before a step that read it was saved.
+    consumed_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    instruction: Mapped[str] = mapped_column(Text, nullable=False)
+    items_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
+    details_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
+
+
+__all__ = [
+    "DirectiveRow",
+    "HumanDecisionRow",
+    "InterruptRow",
+    "RunEventRow",
+    "RunRow",
+    "RunStepRow",
+]

@@ -13,6 +13,7 @@ import pytest
 import structlog
 from opentelemetry.sdk.trace import SpanProcessor
 
+from khoailanggraph.modules.execution.infrastructure.time_limit import call_within
 from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.shared.observability import tracing
 from khoailanggraph.shared.observability.logging import link_to_trace
@@ -26,7 +27,6 @@ from khoailanggraph.shared.observability.tracing import (
     span,
     start_tracing,
 )
-from khoailanggraph.shared.time_limit import call_within
 from support.settings import make_settings
 from support.traces import attributes_of, kept_spans, named, parent_of
 

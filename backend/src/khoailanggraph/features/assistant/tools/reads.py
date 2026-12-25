@@ -19,6 +19,8 @@ from khoailanggraph.modules import trace_links
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow
 from khoailanggraph.modules.artifacts.infrastructure.views import item_title
 from khoailanggraph.modules.workflow import (
+    CheckpointPurpose,
+    checkpoint_purpose,
     latest_definition,
     latest_link_types,
 )
@@ -38,9 +40,6 @@ if TYPE_CHECKING:
 # The kinds of item that say something is still open, and the field that says whether it is.
 ISSUE_KINDS = ("validation_issue", "conflict", "ambiguity_issue", "assumption")
 _OPEN_STATUS = {"open", "unverified"}
-
-# The purpose of a checkpoint where the user reads a document and decides.
-_REVIEW = "review"
 
 # The words of each tool live beside its code, as the words of a prompt do; the limits they name are
 # filled in from the settings, so the words never disagree with what a tool returns.
@@ -181,7 +180,8 @@ async def run_settings(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG00
     reviews = [
         str(node["title"])
         for name, node in latest_definition().graph.checkpoint_nodes().items()
-        if node["purpose"] == _REVIEW and name in config.review_checkpoints
+        if checkpoint_purpose(node) is CheckpointPurpose.REVIEW
+        and name in config.review_checkpoints
     ]
     lines = [
         f"- max steps in one run: {config.max_steps}",

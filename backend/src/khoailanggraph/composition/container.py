@@ -17,8 +17,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     LatestRunDefaultsRules,
     latest_export_templates,
 )
-from khoailanggraph.features import runs
-from khoailanggraph.modules import artifacts
+from khoailanggraph.modules import artifacts, execution, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AccountPorts,
@@ -39,6 +38,7 @@ from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
 )
+from khoailanggraph.modules.runs.infrastructure.dependencies import RUN_PORTS, RunPorts
 from khoailanggraph.modules.threads.infrastructure.dependencies import THREAD_PORTS, ThreadPorts
 from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TRACE_LINK_PORTS,
@@ -87,12 +87,12 @@ class AppContainer(ProcessContainer):
     agent_roles = providers.Singleton(LatestAgentRoles, ProcessContainer.model_registry)
     run_defaults_rules = providers.Singleton(LatestRunDefaultsRules)
     executor = providers.Singleton(
-        runs.run_executor, ProcessContainer.settings.provided.runs.run_execution
+        execution.run_executor, ProcessContainer.settings.provided.runs.run_execution
     )
     # The replies being written; the event loop keeps no task alive by itself.
     reply_tasks: providers.Singleton[set[asyncio.Task[None]]] = providers.Singleton(set)
     run_dispatcher = providers.Singleton(
-        runs.run_dispatcher,
+        execution.run_dispatcher,
         run_job_dependencies=ProcessContainer.run_job_dependencies,
         reply_job_dependencies=ProcessContainer.reply_job_dependencies,
         engine=ProcessContainer.sync_engine,
@@ -126,8 +126,8 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     PROJECT_PORTS.provide(
         state,
         lambda: ProjectPorts(
-            run_overview=runs.run_overview,
-            unfinished_runs=runs.unfinished_runs,
+            run_overview=runs.SqlRunOverview,
+            unfinished_runs=runs.SqlUnfinishedRuns,
             item_counts=artifacts.SqlItemCounts,
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
@@ -136,7 +136,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     THREAD_PORTS.provide(
         state,
         lambda: ThreadPorts(
-            run_overview=runs.thread_run_overview, unfinished_runs=runs.unfinished_thread_runs
+            run_overview=runs.SqlThreadRunOverview, unfinished_runs=runs.SqlUnfinishedThreadRuns
         ),
     )
     TRACE_LINK_PORTS.provide(
@@ -146,8 +146,8 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     ARTIFACT_PORTS.provide(
         state,
         lambda: ArtifactPorts(
-            project_runs=runs.project_runs,
-            workflow_documents=runs.latest_workflow_documents(),
+            project_runs=runs.SqlProjectRuns,
+            workflow_documents=execution.latest_workflow_documents(),
         ),
     )
     EXPORT_PORTS.provide(
@@ -166,7 +166,8 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
         ),
     )
     MODEL_REGISTRY.provide(state, container.model_registry)
-    runs.RUN_DISPATCHER.provide(state, container.run_dispatcher)
+    RUN_PORTS.provide(state, lambda: RunPorts(run_starts=container.run_dispatcher()))
+    execution.RUN_DISPATCHER.provide(state, container.run_dispatcher)
     keep_state(app, state)
 
 

@@ -25,8 +25,8 @@ from khoailanggraph.api.openapi import ErrorDocumentingApp
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.composition.container import AppContainer, container_of, keep_container
-from khoailanggraph.features.runs import recover_runs
-from khoailanggraph.features.runs.jobs import run_job
+from khoailanggraph.modules.execution import recover_runs
+from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.platform.app_state import (
     has_started,
@@ -43,7 +43,7 @@ from khoailanggraph.platform.http.session_reading import session_middleware
 from khoailanggraph.settings import (
     SCHEMA_ON_START,
     AppEnv,
-    RunExecution,
+    RunExecutionMode,
     Settings,
     get_settings,
 )
@@ -115,7 +115,7 @@ async def start_pending_runs(app: FastAPI) -> None:
     fails, the app still serves and the runs stay as they were until the next start."""
     container = container_of(app)
     engine, run_job_dependencies = container.sync_engine(), container.run_job_dependencies()
-    if run_job_dependencies.runs.run_execution == RunExecution.WORKER:
+    if run_job_dependencies.runs.run_execution == RunExecutionMode.WORKER:
         return  # this process walks no run
     try:
         queued = recover_runs(engine)

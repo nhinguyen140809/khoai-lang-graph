@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING, cast
 
 import pytest
 
-from khoailanggraph.features.runs.executor import UsageGate
+from khoailanggraph.modules.execution.infrastructure.executor import UsageGate
 from khoailanggraph.modules.model_access import NoteStream, fit_note
 from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.settings import get_settings
 from support.run_context import AGENT_LIMITS
 
 if TYPE_CHECKING:
-    from khoailanggraph.features.runs.executor import RunWalker
+    from khoailanggraph.modules.execution.infrastructure.executor import RunWalker
 
 ANSWER = {
     "notes": [

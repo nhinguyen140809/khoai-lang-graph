@@ -7,8 +7,8 @@ from typing import Annotated
 from pydantic import PositiveInt
 
 from khoailanggraph.settings.config_file import InFile
+from khoailanggraph.settings.duration import Duration
 from khoailanggraph.settings.env import EnvSettings
-from khoailanggraph.shared.types.duration import Duration
 
 
 class AuthSettings(EnvSettings):

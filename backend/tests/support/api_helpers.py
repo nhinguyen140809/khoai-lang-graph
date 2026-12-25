@@ -11,12 +11,12 @@ from sqlalchemy import select
 
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
-from khoailanggraph.features.runs.models import InterruptRow, RunRow
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
 from khoailanggraph.shared.types.run_status import RunStatus
 

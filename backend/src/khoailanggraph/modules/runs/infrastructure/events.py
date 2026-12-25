@@ -1,0 +1,69 @@
+"""Adding to the log of a run, which a stream of the run reads, outside the walk of the run."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from sqlalchemy import func, select
+
+from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
+from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.platform.numbering import insert_numbered, next_number
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
+    from uuid import UUID
+
+    from sqlalchemy import Select
+    from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
+
+
+def _last_sequence(run_id: UUID) -> Select[int | None]:
+    return select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == run_id)
+
+
+def _event(
+    run_id: UUID, sequence: int, event: str, data: Mapping[str, object], step_id: UUID | None
+) -> RunEventRow:
+    return RunEventRow(
+        run_id=run_id,
+        sequence=sequence,
+        step_id=step_id,
+        type=event,
+        data_json=json_bytes(dict(data)),
+    )
+
+
+def append_event(
+    session: Session,
+    run_id: UUID,
+    event: str,
+    data: Mapping[str, object],
+    step_id: UUID | None = None,
+) -> int:
+    """Write the next event of a run that nothing else writes to now; returns its sequence."""
+    row = _event(run_id, next_number(session, _last_sequence(run_id)), event, data, step_id)
+    session.add(row)
+    session.flush()
+    return row.sequence
+
+
+async def append_event_beside_walk(
+    session: AsyncSession, run_id: UUID, event: str, data: Mapping[str, object]
+) -> int:
+    """Write and commit the next event of a run that may be walking; returns its sequence.
+
+    The session holds no other change: the walk may hold the row of the run while it waits for the
+    sequence, so a transaction that held the sequence and waited for the run would stop both.
+    """
+    row = await session.run_sync(
+        lambda sync: insert_numbered(
+            sync,
+            _last_sequence(run_id),
+            lambda sequence: _event(run_id, sequence, event, data, None),
+            what="event",
+        )
+    )
+    await session.commit()
+    return row.sequence

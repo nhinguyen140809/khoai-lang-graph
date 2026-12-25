@@ -1,7 +1,8 @@
 # Execution classes
 
-The target class structure for the execution of runs, to refactor towards. None of it is implemented
-yet. It was drawn against `main` at `8312356f9`; the work on the worker pool is tracked in #143.
+The target class structure for the execution of runs, to refactor towards. Only the run and its
+operations are built (rows 1 and 2 of section 4). It was drawn against `main` at `8312356f9`; the
+work on the worker pool is tracked in #143.
 
 The figures show the classes, their members and which layer of which module holds them. The text
 below adds only what the figures do not show.
@@ -14,9 +15,11 @@ below adds only what the figures do not show.
   definition, so no code lists the steps a second time. The router returns `state.step` or `END`, so
   the library never decides the order.
 - `StepExecution` records the progress itself, so the graph runs with `invoke()`.
-- A review point ends the walk. The answer sets the next step in the saved state and queues the run
-  again, and the next walk starts there. This is why no checkpointer and no `interrupt()` are used
-  (#131).
+- A review point stops the graph with `interrupt()`. The checkpointer of `GraphWalker` keeps the
+  control state, and the answer resumes the graph from there (decision A3 in section 6 of
+  [the target architecture](agent-harness/07-target-architecture.md), #131). The code on `main` does
+  not use one yet: the answer sets the next step in the saved state and queues the run again,
+  and the next walk starts there.
 - `DatabaseStateStore` and `MemoryStateStore` keep one contract (refuse a stale claim, save all or
   nothing), so one test suite runs against both.
 
@@ -46,8 +49,8 @@ The number is the one shown in the figures. Paths are relative to `backend/src/k
 
 | n | Class | Reuse |
 |---|---|---|
-| 1 | Run | Status changes now spread over `features/runs/executor.py` (`_finish`, `recover_runs`) and `features/runs/service.py` |
-| 2 | RunService | `features/runs/service.py` (`create_run`, `next_run_number`, `unfinished_run_of_thread`, `ensure_budget`), `resume.py` (`option_problems`, `answer_problems`), `restore.py` (`bring_back`), `config.py` (`resolve_run_config`); `follow_up` from `executor._start_follow_up` |
+| 1 | Run | Built in `modules/runs/domain/run.py`: `RUN_TRANSITIONS`, `cancel` and `resume`. The other status changes still write the row, in `modules/execution/infrastructure/executor.py` (`_finish`) and `recovery.py` (`recover_runs`) |
+| 2 | RunService | Built as one class for each group of operations in `modules/runs/application/`, each marked as a part of `RunService`: `RunAccess`, `RunCancellation`, `RunRetry` and `RunResumption`. Start and `follow_up` are still in `modules/runs/infrastructure/service.py` (`create_run`, `unfinished_run_of_thread`, `ensure_budget`), `config.py` (`resolve_run_config`) and `executor._start_follow_up`; `restore.py` (`bring_back`) is in the execution |
 | 3 | JobQueue | Built: `platform/jobs`, on a table of its own. `background.commit_and_start` writes the job of a run when `RUN_EXECUTION=worker` |
 | 4 | Worker, RunJobHandler | Built: `platform/jobs/worker.py` and `features/runs/jobs.py`. A lease that runs out takes the place of a sweeper; `recovery.undo_lost_step` lets the next worker go on instead of failing the run |
 | 5 | RunExecution | `RunWalker.execute`, `_entry`, `_fail_unexpected`, `_finish` |

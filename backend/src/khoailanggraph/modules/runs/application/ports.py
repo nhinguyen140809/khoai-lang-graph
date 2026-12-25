@@ -1,0 +1,55 @@
+"""What the operations of the runs need from outside the module, each named after the need; the
+composition root fills them."""
+
+from __future__ import annotations
+
+from collections.abc import Awaitable, Callable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Protocol
+from uuid import UUID
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.runs.domain.run import Run
+    from khoailanggraph.modules.workflow import StageName
+
+# The check of whether a user, the second argument, may open a project, the first one.
+type ProjectAccessCheck = Callable[[UUID, UUID], Awaitable[bool]]
+
+
+class MonthlyBudget(Protocol):
+    """The budget of the month of a user, which new work of a model spends."""
+
+    async def ensure_left(self, user_id: UUID) -> None:
+        """Raise `budget_exceeded` when the month of the user has no budget left."""
+        ...
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class RetrySettings:
+    """The settings that the retry of a run starts with: its frozen configuration, resolved now,
+    and the choices of the sender of the run it retries, which the new run keeps in its input."""
+
+    config: Mapping[str, object]
+    choices_input: Mapping[str, object]
+
+
+class RetrySettingsResolution(Protocol):
+    """The settings of the retry of a run, with what its sender chose for the run it retries."""
+
+    async def resolve(self, run: Run, user_id: UUID) -> RetrySettings:
+        """The settings of a retry of the run by the user; a thread or a project that the user may
+        not open raises `not_found`."""
+        ...
+
+
+class ThreadOfRun(Protocol):
+    """What the end of a run changes in its thread."""
+
+    async def record_stage(self, thread_id: UUID, stage: StageName) -> None:
+        """Keep the stage that the latest run of the thread reached."""
+        ...
+
+    async def undeliver_pending_messages(self, thread_id: UUID) -> None:
+        """Mark the messages that waited for a run of the thread, which ended without taking them
+        in, as not delivered."""
+        ...

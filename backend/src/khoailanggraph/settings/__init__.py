@@ -13,7 +13,7 @@ from khoailanggraph.settings.llm import LlmSettings
 from khoailanggraph.settings.logging import LoggingSettings
 from khoailanggraph.settings.rate_limits import RateLimitSettings, RateLimitStoreKind
 from khoailanggraph.settings.research import ResearchSettings
-from khoailanggraph.settings.runs import RunExecution, RunSettings
+from khoailanggraph.settings.runs import RunExecutionMode, RunSettings
 from khoailanggraph.settings.storage import StorageSettings
 from khoailanggraph.shared.observability.logging import LogFormat, LogLevel
 
@@ -37,7 +37,7 @@ __all__ = [
     "RateLimitSettings",
     "RateLimitStoreKind",
     "ResearchSettings",
-    "RunExecution",
+    "RunExecutionMode",
     "RunSettings",
     "Settings",
     "StorageSettings",

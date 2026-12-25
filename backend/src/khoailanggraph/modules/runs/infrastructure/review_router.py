@@ -1,0 +1,120 @@
+"""The routes of the review of a run: its interrupts and the answer that lets it go on."""
+
+from __future__ import annotations
+
+from http import HTTPStatus
+from typing import Annotated, Any, Literal
+
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
+
+from khoailanggraph.modules.runs.application.run_resumption import (
+    InterruptAnswer,
+    RunResumption,
+)
+from khoailanggraph.modules.runs.infrastructure import schemas, service
+from khoailanggraph.modules.runs.infrastructure.dependencies import (
+    OwnedRun,
+    OwnsRun,
+    RunRequestLimit,
+    run_resumption,
+    run_starts,
+)
+from khoailanggraph.modules.runs.infrastructure.tables import (
+    HumanDecisionRow,
+    InterruptRow,
+    RunRow,
+)
+from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.platform.ids import UUID
+from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.errors import (
+    ErrorCode,
+)
+
+router = APIRouter()
+
+
+@router.get("/runs/{run_id}/interrupts")
+async def list_interrupts(
+    run_id: UUID,
+    run: OwnedRun,
+    db: deps.DbSession,
+    status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
+    cursor: Cursor = 0,
+    limit: PageLimit = DEFAULT_LIMIT,
+) -> Page[schemas.Interrupt]:
+    """The interrupts of a run, the oldest first, each with the decision that resolved it;
+    `?status=pending` gives the one the user must answer."""
+    statement = select(InterruptRow).where(InterruptRow.run_id == run_id)
+    if status is not None:
+        statement = statement.where(InterruptRow.status == status)
+    statement = statement.order_by(InterruptRow.created_at, InterruptRow.id)
+    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
+    decisions = {
+        decision.interrupt_id: decision
+        for decision in (
+            await db.scalars(select(HumanDecisionRow).where(HumanDecisionRow.run_id == run_id))
+        ).all()
+    }
+    views = [
+        service.interrupt_output(row, decisions.get(row.id), run.workflow_version) for row in rows
+    ]
+    return Page(items=views, next_cursor=next_cursor)
+
+
+class ResumeBody(BaseModel):
+    """POST /runs/{id}/resume: the answer to the pending interrupt."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    interrupt_id: str
+    option: str | None = None
+    feedback: str | None = None
+    answers: dict[str, schemas.QuestionAnswer] = {}
+
+
+def _answer_of(body: ResumeBody) -> InterruptAnswer:
+    """The answer of a resume with every field of an answer, as it is checked and stored."""
+    return InterruptAnswer(
+        interrupt_id=body.interrupt_id,
+        option=body.option,
+        feedback=body.feedback,
+        answers={key: answer.model_dump() for key, answer in body.answers.items()},
+    )
+
+
+@router.post(
+    "/runs/{run_id}/resume",
+    status_code=HTTPStatus.ACCEPTED,
+    response_model=schemas.Run,
+    dependencies=[RunRequestLimit, OwnsRun],
+)
+@raises(ErrorCode.INVALID_STATE, ErrorCode.BUDGET_EXCEEDED)
+async def resume_run(
+    run_id: UUID,
+    user: CurrentUser,
+    resumption: Annotated[RunResumption, Depends(run_resumption)],
+    db: deps.DbSession,
+    idempotent: Idempotent,
+    request: Request,
+    body: ResumeBody,
+) -> Any:  # noqa: ANN401 - older than the rule
+    """Answer the pending interrupt; the run continues along the edge of the option.
+
+    A run that is not waiting at this interrupt answers 409 invalid_state.
+    """
+    replayed = await idempotent.replay()
+    if replayed is not None:
+        return replayed
+    interrupt = await resumption.resume(run_id, UUID(str(user.id)), _answer_of(body))
+    await run_starts(request.app).commit_and_start(db, run_id, interrupt.id)
+    row = await db.get_one(RunRow, run_id)
+    await db.refresh(row)
+    result = service.runs_output(row).model_dump(mode="json")
+    return await idempotent.remember(HTTPStatus.ACCEPTED, result)
