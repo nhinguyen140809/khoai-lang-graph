@@ -30,7 +30,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         NodeDefinition,
     )
-    from khoailanggraph.modules.workflow.requirements_engineering.review import AskedQuestion
+    from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import AskedQuestion
 
 # The questions of the agent come with an `ask` checkpoint; its spec is the review one with them on.
 SPEC: NodeDefinition = {

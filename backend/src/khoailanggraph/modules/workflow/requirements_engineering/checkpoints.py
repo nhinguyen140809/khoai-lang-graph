@@ -33,10 +33,14 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
         NodeDefinition,
     )
+    from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
+        AskedQuestion,
+        CheckpointReview,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFn
 
 
-def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[review.AskedQuestion]:
+def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[AskedQuestion]:
     """The questions of an `ask` checkpoint, which the agent chose.
 
     They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
@@ -98,7 +102,7 @@ def make_checkpoint(
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
                     outcome = review.unasked_outcome(node_id)
                     return {"checkpoint_outcomes": [outcome]}
-                asked: review.CheckpointReview = {
+                asked: CheckpointReview = {
                     **review.checkpoint_review(spec, None),
                     "questions": questions,
                 }

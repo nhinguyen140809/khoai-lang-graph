@@ -12,16 +12,12 @@ payload of the interrupt, dropping whatever does not hold the rules of a questio
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, NotRequired, TypedDict
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.question_source import QuestionSource
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
-)
-from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
-    CheckpointOption,
-    CheckpointQuestion,
 )
 
 if TYPE_CHECKING:
@@ -29,9 +25,16 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        CheckpointOption,
+        CheckpointQuestion,
         NodeDefinition,
         QuestionAnswer,
         QuestionChoice,
+    )
+    from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
+        AskedQuestion,
+        CheckpointReview,
+        ReviewOption,
     )
     from khoailanggraph.modules.workflow.requirements_engineering.state import (
         CheckpointOutcome,
@@ -53,29 +56,6 @@ _KEY = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 OTHER_KEY = "other"
 OTHER_OPTION_KEY = "other"
 OTHER_LABEL = "Something else, please tell me"
-
-
-class ReviewOption(CheckpointOption):
-    """An option of a checkpoint as the user sees it, with the description and the suggested
-    feedback that the review of this case gives it."""
-
-    description: NotRequired[str]
-    suggested_feedback: NotRequired[str]
-
-
-class AskedQuestion(CheckpointQuestion):
-    """A question that the user is asked at a checkpoint, and whether the definition or the agent
-    asks it."""
-
-    source: NotRequired[QuestionSource]
-
-
-class CheckpointReview(TypedDict):
-    """What the user is asked at a checkpoint: the prompt, the options and the questions."""
-
-    prompt: str
-    options: list[ReviewOption]
-    questions: list[AskedQuestion]
 
 
 def _review_option(option: CheckpointOption) -> ReviewOption:
