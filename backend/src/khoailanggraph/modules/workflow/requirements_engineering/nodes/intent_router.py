@@ -136,7 +136,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     # What the user answered when the router asked about a message: the message with the answers,
     # which stands in for the pending ones this once.
     clarified = str(
-        state.get("review_briefs", {}).get("ask_message", {}).get("answered_message", "")
+        state.get("review_briefs", {}).get(node_ids.ASK_MESSAGE, {}).get("answered_message", "")
     )
     if not pending and not clarified:
         msg = (
@@ -174,7 +174,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         tell_user(context, step, directive)
         briefs = {
             **state.get("review_briefs", {}),
-            "ask_message": {
+            node_ids.ASK_MESSAGE: {
                 "questions": [q.model_dump(mode="json") for q in directive.questions],
                 "message": messages,
             },
@@ -200,7 +200,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
     tell_user(context, step, directive)
     update: dict[str, Any] = {
         # What was asked about this message is settled: the next message starts clean.
-        "review_briefs": {**state.get("review_briefs", {}), "ask_message": {}},
+        "review_briefs": {**state.get("review_briefs", {}), node_ids.ASK_MESSAGE: {}},
         "current_stage": stage_names.INTENT_ROUTING,
         "routed_target": target,
     }
