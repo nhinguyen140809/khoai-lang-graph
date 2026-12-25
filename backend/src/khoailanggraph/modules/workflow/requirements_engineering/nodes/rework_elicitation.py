@@ -8,6 +8,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -30,10 +31,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 
 
 def _rework_items(step: ReadingStep, open_issues: list[dict[str, Any]]) -> list[DirectiveItem]:
-    """The items a rework directive refers to: the open issues that caused it (`about`) and the
-    personas that those issues involve, to interview again (`addressed_to`)."""
+    """The items a rework directive refers to: the open issues that caused it, and the personas that
+    those issues involve, to interview again."""
     items: list[DirectiveItem] = [
-        {"item_id": str(issue["item_id"]), "role": "about"} for issue in open_issues
+        {"item_id": str(issue["item_id"]), "role": DirectiveItemRole.ABOUT} for issue in open_issues
     ]
     catalog = step.entries.read_artifact(step.project_id, kinds.PERSONA_CATALOG)
     if catalog is None:
@@ -47,7 +48,9 @@ def _rework_items(step: ReadingStep, open_issues: list[dict[str, Any]]) -> list[
         for key in link["targets"]
     )
     items += [
-        {"item_id": personas[key], "role": "addressed_to"} for key in involved if key in personas
+        {"item_id": personas[key], "role": DirectiveItemRole.ADDRESSED_TO}
+        for key in involved
+        if key in personas
     ]
     return items
 

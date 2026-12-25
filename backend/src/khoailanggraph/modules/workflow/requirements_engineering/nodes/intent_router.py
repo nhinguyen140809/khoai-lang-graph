@@ -9,6 +9,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
@@ -191,7 +192,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         iteration=int(state["iteration_count"]),
         instruction=directive.instruction,
         items=[
-            {"item_id": project.item_ids[key], "role": "about"}
+            {"item_id": project.item_ids[key], "role": DirectiveItemRole.ABOUT}
             for key in dict.fromkeys(directive.about)
             if key in project.item_ids
         ],
