@@ -15,7 +15,7 @@ from sqlalchemy import select
 import khoailanggraph.modules.model_access.factory as llm_factory
 from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
-from khoailanggraph.modules.execution.infrastructure.executor import RunWalker
+from khoailanggraph.modules.execution.infrastructure.starting_state import settle_asked_idea
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
@@ -656,9 +656,7 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
         "initial_intent": "A booking app",
         "review_briefs": {"ask_message": {"message": "1. Change the limit"}},
     }
-    RunWalker._settle_asked_idea(  # noqa: SLF001 - older than the rule
-        node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, state, ["- Which: length"]
-    )
+    settle_asked_idea(node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, state, ["- Which: length"])
 
     answered = state["review_briefs"]["ask_message"]["answered_message"]
     assert answered.startswith("1. Change the limit")
@@ -666,7 +664,7 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
     assert state["initial_intent"] == "A booking app"
 
     blank: Any = {"review_briefs": {"ask_message": {"message": "1. Change it"}}}
-    RunWalker._settle_asked_idea(node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, blank, [])  # noqa: SLF001 - older than the rule
+    settle_asked_idea(node_ids.ASK_MESSAGE, node_ids.INTENT_ROUTER, blank, [])
     assert (
         "left the questions unanswered" in blank["review_briefs"]["ask_message"]["answered_message"]
     )
@@ -674,9 +672,7 @@ def test_the_answers_about_a_message_go_back_to_the_router_with_the_message() ->
 
 def test_the_answers_about_the_idea_become_a_part_of_the_idea() -> None:
     state: Any = {"initial_intent": "A booking app", "review_briefs": {}}
-    RunWalker._settle_asked_idea(  # noqa: SLF001 - older than the rule
-        node_ids.CHECKPOINT_PLAN, node_ids.PLANNER, state, ["- Login: campus"]
-    )
+    settle_asked_idea(node_ids.CHECKPOINT_PLAN, node_ids.PLANNER, state, ["- Login: campus"])
 
     assert state["initial_intent"].endswith("Clarifications from the user:\n- Login: campus")
     assert state["review_briefs"] == {}
