@@ -85,6 +85,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
 from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+from support.change_sets import (
+    ambiguity_content,
+    message_content,
+    spec_requirement_content,
+)
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -1105,7 +1110,7 @@ class _AnswerThatKeepsMoving:
             "key": "MSG-002",
             "version": self.reads,
             "review_status": ReviewStatus.DRAFT,
-            "content": {"speaker": "Minh", "text": "I book on my phone."},
+            "content": {**message_content("I book on my phone."), "speaker": "Minh"},
             "links": [],
         }
 
@@ -1131,7 +1136,7 @@ def _answer_messages() -> list[ItemRecord]:
             "key": "MSG-002",
             "version": 1,
             "review_status": ReviewStatus.DRAFT,
-            "content": {"speaker": "Minh", "text": "I book on my phone."},
+            "content": {**message_content("I book on my phone."), "speaker": "Minh"},
             "links": [],
         }
     ]
@@ -1181,12 +1186,7 @@ def _spec_item(key: str, *, kind: str, criteria: list[str], fit: str | None) -> 
         "key": key,
         "version": 1,
         "review_status": ReviewStatus.APPROVED,
-        "content": {
-            "title": f"{key} title",
-            "type": kind,
-            "acceptance_criteria": criteria,
-            "fit_criterion": fit,
-        },
+        "content": spec_requirement_content(f"{key} title", criteria, kind, fit),
         "links": [],
     }
 
@@ -1244,11 +1244,7 @@ def test_the_requirement_that_answers_an_open_question_closes_it() -> None:
         "key": "AMB-001",
         "version": 3,
         "review_status": "approved",
-        "content": {
-            "title": "How long a session lasts",
-            "status": "open",
-            "resolution": None,
-        },
+        "content": ambiguity_content("How long a session lasts"),
         "links": [],
     }
     sink = _RecordingSink(question)
@@ -1273,8 +1269,7 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
         "version": 1,
         "review_status": "approved",
         "content": {
-            "title": "Who verifies a mentor",
-            "status": "resolved",
+            **ambiguity_content("Who verifies a mentor", "resolved"),
             "resolution": "An admin.",
         },
         "links": [],

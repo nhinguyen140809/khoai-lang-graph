@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 import structlog
 
-from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
+from khoailanggraph.modules.artifacts.domain.content.items import LatentNeedContent
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
@@ -36,6 +36,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     confidence_policy,
     run_decision,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -57,6 +58,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     log_decision,
     tell_user,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     EngineerOutput,
     ResolutionDraft,
@@ -145,10 +147,7 @@ def _close_resolved(
     left as it is.
     """
     open_questions: dict[str, ItemRecord] = {
-        str(entry["key"]): entry
-        for entry in analysis_items
-        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-        and entry["content"].get("status") == IssueStatus.OPEN
+        str(entry["key"]): entry for entry in analysis_items if is_open_question(entry)
     }
     for resolution in resolutions:
         entry = open_questions.get(str(resolution.ambiguity))
@@ -218,7 +217,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
                 entry
                 for entry in analysis_items
                 if entry["kind"] == kinds.LATENT_NEED
-                and entry["content"].get("disposition") == LatentNeedDisposition.OPEN
+                and content_of(entry, LatentNeedContent).disposition is LatentNeedDisposition.OPEN
             ]
         )
         or "(none)",
@@ -230,18 +229,12 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
             [
                 entry
                 for entry in analysis_items
-                if entry["kind"] == kinds.CONFLICT
-                and entry["content"].get("status") == IssueStatus.OPEN
+                if is_open_question(entry, of_kinds=frozenset({kinds.CONFLICT}))
             ]
         )
         or "(none)",
         "open_questions": prompt_views(
-            [
-                entry
-                for entry in analysis_items
-                if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-                and entry["content"].get("status") == IssueStatus.OPEN
-            ]
+            [entry for entry in analysis_items if is_open_question(entry)]
         )
         or "(none)",
         "current_specification": current_lines,

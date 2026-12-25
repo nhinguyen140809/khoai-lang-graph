@@ -8,7 +8,8 @@ import structlog
 from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report import (
     ValidationVerdict,
 )
-from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity, IssueStatus
+from khoailanggraph.modules.artifacts.domain.content.issues import IssueSeverity
+from khoailanggraph.modules.artifacts.domain.content.items import SpecRequirementContent
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
@@ -38,6 +39,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     run_decision,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_access import writers_of
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -52,6 +54,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     log_decision,
     tell_user,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import value_lines
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
@@ -92,15 +95,13 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
     """
     issues: list[ValidationIssueDraft] = []
     for index, item in enumerate(spec_items, start=1):
-        content = item["content"]
-        raw_criteria = content.get("acceptance_criteria")
-        listed = raw_criteria if isinstance(raw_criteria, list) else []
-        criteria = [str(entry).strip() for entry in listed if str(entry).strip()]
-        fit = str(content.get("fit_criterion") or "").strip()
+        requirement = content_of(item, SpecRequirementContent)
+        criteria = [line.strip() for line in requirement.acceptance_criteria if line.strip()]
+        fit = (requirement.fit_criterion or "").strip()
         missing: list[str] = []
         if not criteria:
             missing.append("no acceptance criterion")
-        if content.get("type") == RequirementType.NON_FUNCTIONAL and not fit:
+        if requirement.type is RequirementType.NON_FUNCTIONAL and not fit:
             missing.append("no fit criterion with a number to check it against")
         if not missing:
             continue
@@ -111,7 +112,7 @@ def untestable_issues(spec_items: Sequence[ItemRecord]) -> list[ValidationIssueD
                 title=f"{key} cannot be tested",
                 category="specification",
                 severity=IssueSeverity.HIGH,
-                description=f"{key} '{content.get('title')}' has {' and '.join(missing)}.",
+                description=f"{key} '{requirement.title}' has {' and '.join(missing)}.",
                 suggestion=(
                     "Write the criterion a tester can run, with the number the sources gave; "
                     "when no number was given, say at the review what has to be decided."
@@ -141,12 +142,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     analysis_record = entries.read_artifact(step.project_id, kinds.REQUIREMENTS_ANALYSIS)
     if analysis_record is not None:
         analysis_items = live_items(entries, analysis_record)
-    open_issues = [
-        entry
-        for entry in analysis_items
-        if entry["kind"] in {kinds.AMBIGUITY_ISSUE, kinds.CONFLICT}
-        and entry["content"].get("status") == IssueStatus.OPEN
-    ]
+    open_issues = [entry for entry in analysis_items if is_open_question(entry)]
 
     iteration = int(state["iteration_count"]) + 1
     draft: ValidatorOutput = invoke(

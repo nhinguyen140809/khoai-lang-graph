@@ -9,7 +9,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NewType
 
-from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.keys import key_prefixes, keys_in
 from khoailanggraph.modules.artifacts.domain.links import SECTION_KIND
@@ -34,6 +33,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
     of_kind,
     without_superseded,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.shared.text import shorten
 
 if TYPE_CHECKING:
@@ -151,7 +151,7 @@ def read_project(
     open_points = [
         item
         for item in [*of_kind(analysis, AMBIGUITY_ISSUE), *of_kind(analysis, CONFLICT)]
-        if item["content"]["status"] == IssueStatus.OPEN
+        if is_open_question(item)
     ]
     specification = of_kind(live[REQUIREMENT_SPECIFICATION], SPEC_REQUIREMENT)
     backlog = of_kind(live[PRODUCT_BACKLOG], BACKLOG_ITEM)

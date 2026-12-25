@@ -6,6 +6,7 @@ from typing import Any
 import structlog
 
 from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
+from khoailanggraph.modules.artifacts.domain.content.items import InterviewMessageContent
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
@@ -20,6 +21,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.analysis_outputs i
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     analysis_fields,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -73,7 +75,8 @@ def _answer_to(entries: EntryReader, known: Known, key: str) -> str:
     if key not in known or reply not in known:
         return key
     speakers = [
-        entries.read_item(known[name]["item_id"])["content"]["speaker"] for name in (key, reply)
+        content_of(entries.read_item(known[name]["item_id"]), InterviewMessageContent).speaker
+        for name in (key, reply)
     ]
     return reply if speakers[0] == INTERVIEWER_KEY != speakers[1] else key
 

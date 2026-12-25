@@ -12,6 +12,10 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcr
     ParticipantRole,
     TranscriptStatus,
 )
+from khoailanggraph.modules.artifacts.domain.content.items import (
+    InterviewMessageContent,
+    PersonaContent,
+)
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
@@ -33,6 +37,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     confidence_policy,
     run_decision,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interview_coverage import (
     DataCoverage,
     coverage_lines,
@@ -84,7 +89,7 @@ logger = structlog.get_logger(__name__)
 
 def _role_of(transcript: ArtifactRecord, message: ItemRecord) -> str:
     """The role (`interviewer` or `persona`) of the participant who says a message."""
-    speaker = message["content"]["speaker"]
+    speaker = content_of(message, InterviewMessageContent).speaker
     for participant in participants_of(transcript):
         if participant["key"] == speaker:
             return participant["role"]
@@ -249,6 +254,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             ),
             default=turn.stop,
         )
+        profile = content_of(persona, PersonaContent)
         decision_result = run_decision(
             context.decisions,
             context.model_clients,
@@ -256,13 +262,13 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             {
                 "persona": {
                     "key": persona["key"],
-                    "name": persona["content"].get("name"),
-                    "stakeholder_type": persona["content"].get("stakeholder_type"),
+                    "name": profile.name,
+                    "stakeholder_type": profile.stakeholder_type,
                 },
                 "transcript": [
                     {
                         "role": _role_of(transcript, entry),
-                        "content": entry["content"]["content"],
+                        "content": content_of(entry, InterviewMessageContent).content,
                     }
                     for entry in recent_messages(context, messages)
                 ],
@@ -346,7 +352,7 @@ def _record_what_the_last_answer_gave(
     version it read and is tried again with a fresh read; a message that keeps moving fails the run
     with `item_conflict` (runtime.md §6).
     """
-    if not messages or messages[-1]["content"]["speaker"] == INTERVIEWER_KEY:
+    if not messages or content_of(messages[-1], InterviewMessageContent).speaker == INTERVIEWER_KEY:
         return
     answer_id = str(messages[-1]["item_id"])
     current = messages[-1]

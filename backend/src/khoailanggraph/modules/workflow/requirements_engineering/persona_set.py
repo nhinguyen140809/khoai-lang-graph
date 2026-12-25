@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts.domain.content.items import PersonaContent
 from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     INTERVIEW_TRANSCRIPT,
 )
@@ -35,7 +37,7 @@ def interviews_to_hold(
     heard = [
         entry["key"]
         for entry in kept
-        if entry["content"].get("interview_status") == InterviewStatus.COMPLETED
+        if content_of(entry, PersonaContent).interview_status is InterviewStatus.COMPLETED
     ]
     return {
         "heard_personas": heard,

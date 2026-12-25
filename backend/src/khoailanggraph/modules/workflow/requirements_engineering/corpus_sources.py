@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.artifacts.domain.content.items import SourceDocumentContent
 from khoailanggraph.modules.artifacts.domain.content.items.source_document import SourceOrigin
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import NewSource
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import (
     UPLOAD_PUBLISHER,
@@ -24,7 +26,7 @@ def new_pages[PageT: Mapping[str, object]](
     pages: Sequence[PageT], held: Sequence[ItemRecord]
 ) -> list[PageT]:
     """The pages that are not in the corpus yet, told by their address."""
-    known = {str(source["content"].get("url", "")) for source in held}
+    known = {content_of(source, SourceDocumentContent).url for source in held}
     return [page for page in pages if str(page.get("url", "")) not in known]
 
 

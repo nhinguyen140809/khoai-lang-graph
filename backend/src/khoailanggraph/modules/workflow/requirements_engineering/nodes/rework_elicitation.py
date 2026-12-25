@@ -3,7 +3,6 @@ the interviews."""
 
 from typing import Any
 
-from khoailanggraph.modules.artifacts.domain.content.issues import IssueStatus
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
 )
@@ -21,6 +20,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     directive_sink,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.open_issues import is_open_question
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
     REStateUpdate,
@@ -73,9 +73,7 @@ def rework_elicitation_node(
     open_issues: list[dict[str, Any]] = []
     if analysis is not None:
         open_issues = [
-            dict(entry)
-            for entry in live_items(entries, analysis)
-            if entry["content"].get("status") == IssueStatus.OPEN
+            dict(entry) for entry in live_items(entries, analysis) if is_open_question(entry)
         ]
 
     if open_issues:

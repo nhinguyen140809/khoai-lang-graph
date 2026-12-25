@@ -2,6 +2,7 @@
 
 import json
 
+from khoailanggraph.modules.artifacts.domain.content.items import InterviewMessageContent
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -9,6 +10,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     node_ids,
     orchestrator,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews import (
     INTERVIEWER_KEY,
     merge_transcripts,
@@ -54,9 +56,11 @@ def persona_agent_node(  # noqa: D103 - older than the rule
 
     question = next(
         (
-            str(entry["content"]["content"])
-            for entry in reversed(messages)
-            if entry["content"]["speaker"] == INTERVIEWER_KEY
+            message.content
+            for message in (
+                content_of(entry, InterviewMessageContent) for entry in reversed(messages)
+            )
+            if message.speaker == INTERVIEWER_KEY
         ),
         None,
     )
@@ -87,7 +91,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             "speaker": str(persona["key"]),
             "content": shorten_to_sentence(answer.answer, context.limits.persona_max_answer_chars),
             "iteration": int(state["iteration_count"]),
-            "topic": messages[-1]["content"].get("topic"),
+            "topic": content_of(messages[-1], InterviewMessageContent).topic,
             "message_kind": "answer",
             "follows_up_on": None,
             "covers": [],

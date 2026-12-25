@@ -14,7 +14,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.requirements_engineering.nodes.links": 1,
     "modules.workflow.requirements_engineering.nodes.model_calls": 1,
     "modules.workflow.requirements_engineering.nodes.rework_elicitation": 2,
-    "modules.workflow.requirements_engineering.nodes.stakeholder_miner": 3,
+    "modules.workflow.requirements_engineering.nodes.stakeholder_miner": 2,
     "modules.workflow.requirements_engineering.nodes.validator": 2,
     "modules.workflow.requirements_engineering.outputs": 7,
     "modules.workflow.requirements_engineering.persona_outputs": 12,

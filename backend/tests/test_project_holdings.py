@@ -13,6 +13,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.project_holdings i
     index_lines,
     read_project,
 )
+from support.change_sets import ambiguity_content, conflict_content
 
 
 class _Project:
@@ -65,8 +66,8 @@ def test_the_router_reads_names_and_titles_and_can_name_each_of_them() -> None:
     minh = _item(
         "persona", "PER-001", name="Minh", stakeholder_type="Students", interview_status="completed"
     )
-    late = _item("ambiguity_issue", "AMB-001", title="How late is late")
-    late["content"]["status"] = "open"
+    late = _item("ambiguity_issue", "AMB-001")
+    late["content"] = ambiguity_content("How late is late")
     reading = _read(
         _Project(
             elicitation_plan=(plan, []),
@@ -86,8 +87,8 @@ def test_the_router_reads_names_and_titles_and_can_name_each_of_them() -> None:
 
 
 def test_what_no_longer_counts_is_left_out() -> None:
-    settled = _item("conflict", "CON-001", title="Settled")
-    settled["content"]["status"] = "resolved"
+    settled = _item("conflict", "CON-001")
+    settled["content"] = conflict_content("Settled", status="resolved")
     reading = _read(
         _Project(
             requirements_analysis=({}, [settled]),
@@ -148,8 +149,8 @@ def test_the_missing_keys_are_the_named_ones_that_the_project_lacks(
 
 def test_an_item_that_was_replaced_or_settled_is_not_missing() -> None:
     replaced = _item("spec_requirement", "REQ-001", status="superseded", statement="Old")
-    settled = _item("ambiguity_issue", "AMB-001", title="Late")
-    settled["content"]["status"] = "resolved"
+    settled = _item("ambiguity_issue", "AMB-001")
+    settled["content"] = ambiguity_content("Late", status="resolved")
     reading = _read(
         _Project(requirement_specification=({}, [replaced]), requirements_analysis=({}, [settled]))
     )
