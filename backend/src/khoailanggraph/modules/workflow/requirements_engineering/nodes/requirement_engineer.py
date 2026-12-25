@@ -9,8 +9,8 @@ import structlog
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
-from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
+from khoailanggraph.modules.artifacts.domain.kind_layouts import value_meanings
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
@@ -81,18 +81,15 @@ from khoailanggraph.shared.prompt_files import load_text
 logger = structlog.get_logger(__name__)
 
 
-# The field of the content schema of a requirement whose values say what each type means.
+# The field of an analyzed requirement that holds its type.
 _TYPE_FIELD = "type"
 
 
 def _type_options() -> list[DecisionOption]:
     """The types of a requirement, as options of the decision that reviews them, with what each
     means as the content schema of an analyzed requirement says it."""
-    meanings = schema_dict(kinds.ANALYZED_REQUIREMENT)["properties"][_TYPE_FIELD]["x-ui-values"]
-    return [
-        {"value": kind, "what": str(meanings[kind]["description"])}
-        for kind in get_args(RequirementType)
-    ]
+    meanings = value_meanings(kinds.ANALYZED_REQUIREMENT, _TYPE_FIELD)
+    return [{"value": kind, "what": meanings[kind]} for kind in get_args(RequirementType)]
 
 
 def _priority_options() -> list[DecisionOption]:

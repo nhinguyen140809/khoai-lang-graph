@@ -8,6 +8,14 @@ from functools import cache
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
+from khoailanggraph.modules.artifacts.domain.content.schema_keys import (
+    DISPLAY_KEY,
+    FIELD_ORDER_KEY,
+    PARTICIPANTS_FIELD_KEY,
+    ROLE_FIELD_KEY,
+    TITLE_FIELD_KEY,
+    VALUES_KEY,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -40,14 +48,10 @@ class KindLayout:
 
 # The display of a kind whose content is a conversation.
 TRANSCRIPT_DISPLAY = "transcript"
-# The keys of a schema that the layout comes from.
+# The keys of JSON Schema that the layout comes from, beside those of `schema_keys`.
 _PROPERTIES_KEY = "properties"
 _TITLE_KEY = "title"
-_DISPLAY_KEY = "x-ui-display"
-_FIELD_ORDER_KEY = "x-ui-field-order"
-_TITLE_FIELD_KEY = "x-ui-title-field"
-_ROLE_FIELD_KEY = "x-ui-role-field"
-_PARTICIPANTS_FIELD_KEY = "x-ui-participants-field"
+_DESCRIPTION_KEY = "description"
 
 
 def _optional_text(schema: Mapping[str, object], key: str) -> str | None:
@@ -61,13 +65,20 @@ def layout_of(kind: ArtifactKind | ItemKind) -> KindLayout:
     gives, or else the order of its properties."""
     schema = schema_dict(kind)
     properties = schema[_PROPERTIES_KEY]
-    order = schema.get(_FIELD_ORDER_KEY) or list(properties)
+    order = schema.get(FIELD_ORDER_KEY) or list(properties)
     return KindLayout(
         fields=tuple(
             LabeledField(name, str(properties[name].get(_TITLE_KEY) or name)) for name in order
         ),
-        title_field=_optional_text(schema, _TITLE_FIELD_KEY),
-        is_transcript=schema.get(_DISPLAY_KEY) == TRANSCRIPT_DISPLAY,
-        role_field=_optional_text(schema, _ROLE_FIELD_KEY),
-        participants_field=_optional_text(schema, _PARTICIPANTS_FIELD_KEY),
+        title_field=_optional_text(schema, TITLE_FIELD_KEY),
+        is_transcript=schema.get(DISPLAY_KEY) == TRANSCRIPT_DISPLAY,
+        role_field=_optional_text(schema, ROLE_FIELD_KEY),
+        participants_field=_optional_text(schema, PARTICIPANTS_FIELD_KEY),
     )
+
+
+@cache
+def value_meanings(kind: ArtifactKind | ItemKind, field: str) -> Mapping[str, str]:
+    """What each fixed value of a field of a kind means, by the value, as its schema says it."""
+    values = schema_dict(kind)[_PROPERTIES_KEY][field].get(VALUES_KEY, {})
+    return {value: str(entry[_DESCRIPTION_KEY]) for value, entry in values.items()}
