@@ -32,6 +32,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 from khoailanggraph.shared.agents.closed_fields import ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.model_client import ModelClient
+from khoailanggraph.shared.settings import AgentSettings
 from khoailanggraph.shared.types.agent_role import AgentRole
 
 logger = structlog.get_logger(__name__)
@@ -73,7 +74,7 @@ class ReportedOutput(Protocol):
 
 def tell_user(context: RunContext, step: ReadingStep, output: ReportedOutput) -> None:
     """What the node tells the user: its notes while it worked, then its report as a message."""
-    step.add_notes(output.first_notes(context.limits.max_notes_per_answer))
+    step.add_notes(output.first_notes(context.element(AgentSettings).max_notes_per_answer))
     step.add_report(output.report)
 
 

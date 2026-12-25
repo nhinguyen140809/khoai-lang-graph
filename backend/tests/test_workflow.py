@@ -55,9 +55,12 @@ from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,
+    InterviewWindow,
     ItemRef,
+    ResearchSources,
     RunConfig,
     RunLimitError,
+    ThreadMessages,
     build_re_graph,
     latest_definition,
     upload_hit,
@@ -428,7 +431,10 @@ def test_uploaded_documents_lead_the_corpus_and_ground_the_persona() -> None:  #
             }
         ]
 
-    context = replace(fake_run_context(sink, directives), uploaded_documents=uploaded_documents)
+    context = fake_run_context(sink, directives)
+    context = context.with_elements(
+        replace(context.element(ResearchSources), uploaded_documents=uploaded_documents)
+    )
     graph = build_re_graph()
     final = graph.invoke(run_state(), context=context)
 
@@ -941,9 +947,8 @@ class _UnclearMessageData(DemoData):
 def _router_context(message: str, project: InMemoryStepResults | None = None) -> RunContext:
     """A message to `project`, by default one that holds every document, so that any step can read
     what it needs."""
-    return replace(
-        fake_run_context(project or finished_run(), InMemoryDirectiveSink()),
-        pending_messages=[{"id": "m1", "content": message}],
+    return fake_run_context(project or finished_run(), InMemoryDirectiveSink()).with_elements(
+        ThreadMessages(pending=[{"id": "m1", "content": message}])
     )
 
 
@@ -1290,8 +1295,8 @@ def test_a_question_that_is_not_open_is_left_alone() -> None:
 
 def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:
     messages = [cast("ItemRecord", {"key": f"MSG-{number}"}) for number in range(5)]
-    context = replace(
-        fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()), max_interview_messages=2
+    context = fake_run_context(InMemoryStepResults(), InMemoryDirectiveSink()).with_elements(
+        InterviewWindow(max_messages=2)
     )
 
     recent = interviews.recent_messages(context, messages)

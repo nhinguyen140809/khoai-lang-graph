@@ -17,7 +17,14 @@ from khoailanggraph.modules.workflow.application.ports import (
     RunModelClients,
     Search,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import (
+    InterviewWindow,
+    ResearchSources,
+    RunContext,
+    ThreadMessages,
+    UploadedDocuments,
+    run_elements,
+)
 from khoailanggraph.modules.workflow.application.step_result import StepResult
 from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
@@ -95,6 +102,7 @@ __all__ = [
     "EntryReader",
     "GraphWorkflow",
     "IncrementalNoteParser",
+    "InterviewWindow",
     "ItemRecord",
     "ItemRef",
     "NodeId",
@@ -103,6 +111,7 @@ __all__ = [
     "QuestionType",
     "REState",
     "REStateUpdate",
+    "ResearchSources",
     "ReviewBrief",
     "RoleModelProblems",
     "RunConfig",
@@ -115,6 +124,8 @@ __all__ = [
     "StagedEntryReader",
     "StepResult",
     "StepStatus",
+    "ThreadMessages",
+    "UploadedDocuments",
     "Workflow",
     "WorkflowDefinition",
     "answered_outcome",
@@ -133,6 +144,7 @@ __all__ = [
     "next_persona",
     "node_ids",
     "read_state_update",
+    "run_elements",
     "stage_names",
     "upload_hit",
     "workflow_named",
