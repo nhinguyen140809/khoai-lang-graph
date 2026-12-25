@@ -36,7 +36,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-    language_name,
     tell_user,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
@@ -144,7 +143,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
         context,
         CorpusBuilderOutput,
         {
-            "output_language": language_name(run_config),
+            "output_language": run_config.output_language.english_name,
             "intent": state["initial_intent"],
             "plan": plan_json,
             "target_sources_num": str(wanted),

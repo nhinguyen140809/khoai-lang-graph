@@ -44,7 +44,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews i
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-    language_name,
     log_decision,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
@@ -134,7 +133,7 @@ def _ask_interviewer(
             [str(message["key"]) for message in recent],
         ),
         {
-            "output_language": language_name(run_config),
+            "output_language": run_config.output_language.english_name,
             "plan": plan_lines,
             "coverage": coverage_lines(data_items, messages),
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),

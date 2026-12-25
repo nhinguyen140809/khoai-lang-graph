@@ -38,7 +38,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     directive_sink,
     invoke,
-    language_name,
     log_decision,
     tell_user,
 )
@@ -142,7 +141,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         context,
         ValidatorOutput,
         {
-            "output_language": language_name(run_config),
+            "output_language": run_config.output_language.english_name,
             "categories": value_lines("validation_category"),
             "specification": prompt_views(spec_items) if spec_items else "(none)",
             "backlog": prompt_views(backlog_items) if backlog_items else "(none)",

@@ -18,7 +18,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews i
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-    language_name,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     PersonaAnswerOutput,
@@ -71,7 +70,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         context,
         PersonaAnswerOutput,
         {
-            "output_language": language_name(run_config),
+            "output_language": run_config.output_language.english_name,
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
             "knowledge": persona_knowledge(step.entries, step.project_id, persona, context.limits),
             "question": question,

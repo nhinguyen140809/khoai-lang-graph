@@ -7,7 +7,6 @@ from typing import Any
 import structlog
 from pydantic import BaseModel
 
-from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
@@ -69,11 +68,6 @@ def directive_sink(context: RunContext) -> DirectiveSink:
         msg = "the run has no directive sink"
         raise RuntimeError(msg)
     return context.directive_sink
-
-
-def language_name(run_config: RunConfig) -> str:
-    """The name of the language that the run writes its documents in."""
-    return "English" if run_config.output_language == "en" else "Vietnamese"  # noqa: PLR2004 - older than the rule
 
 
 def invoke[T: BaseModel](

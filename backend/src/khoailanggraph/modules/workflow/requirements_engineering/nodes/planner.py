@@ -18,7 +18,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.asking impor
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     PROMPTS_PACKAGE,
     invoke,
-    language_name,
     tell_user,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
@@ -99,7 +98,7 @@ def _planner_context(state: REState, step: StepContext) -> dict[str, str]:
     plan is made again, and the plan that exists."""
     record = step.entries.read_artifact(step.project_id, kinds.ELICITATION_PLAN)
     return {
-        "output_language": language_name(step.run_config),
+        "output_language": step.run_config.output_language.english_name,
         "intent": state["initial_intent"],
         "directive": step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN)),
         "current_plan": "(none yet)"

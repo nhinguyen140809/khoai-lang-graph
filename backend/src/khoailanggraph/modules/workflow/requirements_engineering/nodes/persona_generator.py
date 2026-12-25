@@ -29,7 +29,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.asking impor
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     PROMPTS_PACKAGE,
     invoke,
-    language_name,
     tell_user,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
@@ -103,7 +102,7 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     catalog_record = entries.read_artifact(step.project_id, kinds.PERSONA_CATALOG)
     current = of_kind(live_items(entries, catalog_record), kinds.PERSONA)
     inputs = {
-        "output_language": language_name(run_config),
+        "output_language": run_config.output_language.english_name,
         "intent": state["initial_intent"],
         "plan": (
             json.dumps(plan_record["content"], ensure_ascii=False)

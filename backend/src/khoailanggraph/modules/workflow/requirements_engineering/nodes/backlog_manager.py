@@ -19,7 +19,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-    language_name,
     tell_user,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
@@ -61,7 +60,7 @@ def backlog_manager_node(  # noqa: D103, PLR0914 - older than the rule
         context,
         BacklogOutput,
         {
-            "output_language": language_name(run_config),
+            "output_language": run_config.output_language.english_name,
             "specification": spec_lines,
             "current_backlog": current_lines,
             "directive": step.brief.instruction(step.brief.decisions(node_ids.CHECKPOINT_SPEC)),

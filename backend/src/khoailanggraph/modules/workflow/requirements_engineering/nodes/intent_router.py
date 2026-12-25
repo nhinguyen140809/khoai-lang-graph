@@ -27,7 +27,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.live_items import 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     ask_model,
     directive_sink,
-    language_name,
     tell_user,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
@@ -155,7 +154,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         project.holdings,
         messages=messages,
         history="\n".join(context.message_history),
-        output_language=language_name(run_config),
+        output_language=run_config.output_language.english_name,
     )
     target = NodeId(_reachable_target(directive.target_node, entries, step.project_id))
     if target != directive.target_node:

@@ -46,7 +46,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     PROMPTS_PACKAGE,
     invoke,
-    language_name,
     log_decision,
     tell_user,
 )
@@ -179,7 +178,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     verified_lines = prompt_views(analysis_items) if analysis_items else "(none)"
 
     inputs = {
-        "output_language": language_name(run_config),
+        "output_language": run_config.output_language.english_name,
         "analyzed_requirements": verified_lines,
         "latent_needs": prompt_views(
             [

@@ -36,7 +36,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-    language_name,
     tell_user,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
@@ -180,7 +179,7 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
         context,
         AnalystOutput,
         {
-            "output_language": language_name(run_config),
+            "output_language": run_config.output_language.english_name,
             "topics": topics,
             "personas": prompt_views(personas),
             "transcripts": str(transcript_rendered),

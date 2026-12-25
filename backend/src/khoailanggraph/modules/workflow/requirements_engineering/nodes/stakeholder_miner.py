@@ -23,7 +23,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-    language_name,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner import (
     stop_prior_failure,
@@ -164,7 +163,7 @@ def stakeholder_miner_node(
             context,
             MinerOutput,
             {
-                "output_language": language_name(run_config),
+                "output_language": run_config.output_language.english_name,
                 "intent": state["initial_intent"],
                 "known_groups": json.dumps(known_groups, ensure_ascii=False),
                 "source": json.dumps(prompt_view(record), ensure_ascii=False),
