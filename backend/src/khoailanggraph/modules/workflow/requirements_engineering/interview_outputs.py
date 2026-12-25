@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import GenericAlias
 from typing import TYPE_CHECKING, Any, Literal
 
 from pydantic import Field, create_model, model_validator
@@ -96,6 +97,11 @@ class InterviewerTurnOutput(OutputModel):  # noqa: D101 - older than the rule
         return self
 
 
+def _one_of(keys: Sequence[str]) -> Any:  # noqa: ANN401 - a type made at run time
+    """The type of a field that takes one of these keys."""
+    return Literal[tuple(keys)]
+
+
 def interviewer_output_for(
     data_items: Sequence[str], topics: Sequence[str], message_keys: Sequence[str]
 ) -> type[InterviewerTurnOutput]:
@@ -106,9 +112,8 @@ def interviewer_output_for(
     """
     fields: dict[str, Any] = {}
     if data_items:
-        data: Any = Literal[tuple(data_items)]
         fields["covered_by_last_answer"] = (
-            list[data],
+            GenericAlias(list, (_one_of(data_items),)),
             Field(
                 default_factory=list,
                 description=InterviewerTurnOutput.model_fields[
@@ -117,17 +122,15 @@ def interviewer_output_for(
             ),
         )
     if topics:
-        topic: Any = Literal[tuple(topics)]
         fields["topic"] = (
-            topic | None,
+            _one_of(topics) | None,
             Field(
                 default=None, description=InterviewerTurnOutput.model_fields["topic"].description
             ),
         )
     if message_keys:
-        key: Any = Literal[tuple(message_keys)]
         fields["follows_up_on"] = (
-            key | None,
+            _one_of(message_keys) | None,
             Field(
                 default=None,
                 description=InterviewerTurnOutput.model_fields["follows_up_on"].description,
@@ -135,8 +138,7 @@ def interviewer_output_for(
         )
     if not fields:
         return InterviewerTurnOutput
-    schema: Any = create_model("InterviewerTurnOutput", __base__=InterviewerTurnOutput, **fields)
-    return schema
+    return create_model("InterviewerTurnOutput", __base__=InterviewerTurnOutput, **fields)
 
 
 class PersonaAnswerOutput(OutputModel):  # noqa: D101 - older than the rule
