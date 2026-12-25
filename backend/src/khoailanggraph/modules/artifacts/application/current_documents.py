@@ -7,9 +7,9 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
@@ -17,13 +17,13 @@ class CurrentDocuments(Protocol):
     """The live artifacts and their items, at their current versions."""
 
     async def live_artifacts_of_kinds(
-        self, project_id: UUID, kinds: Collection[ArtifactKind]
+        self, project_id: ProjectId, kinds: Collection[ArtifactKind]
     ) -> list[ArtifactEntry]:
         """The live artifacts of a project whose kind is one of `kinds`, in creation order."""
         ...
 
     async def live_items_in_outline_order(
-        self, artifact_ids: Collection[UUID]
+        self, artifact_ids: Collection[ArtifactId]
     ) -> dict[str, list[ItemEntry]]:
         """The live items of each artifact, by the id of the artifact, in outline order: a
         section, then what it contains. An artifact without items has an empty list."""

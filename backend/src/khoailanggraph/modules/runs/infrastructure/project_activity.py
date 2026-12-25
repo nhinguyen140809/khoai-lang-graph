@@ -16,9 +16,10 @@ from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
 
 # The status a project shows, from the one that needs the user most to the one that needs least.
 ROLLUP_ORDER = (
@@ -42,7 +43,9 @@ class SqlRunOverview(RunOverview):
         """The statuses a project may roll up to, from the one that needs the user most."""
         return tuple(status for status in ROLLUP_ORDER)
 
-    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
+    async def rollup_run_statuses(
+        self, project_ids: Collection[ProjectId]
+    ) -> dict[ProjectId, RunStatus]:
         """The status that the latest run of each conversation of each project rolls up to: the
         one that needs the user most. A run that a later run of its conversation replaced no
         longer counts; a project before its first run is missing."""
@@ -54,11 +57,11 @@ class SqlRunOverview(RunOverview):
                 )
             )
         ).all()
-        latest: dict[UUID, tuple[UUID, int, str]] = {}
+        latest: dict[ThreadId, tuple[ProjectId, int, str]] = {}
         for row_project_id, thread_id, number, row_status in rows:
             if thread_id not in latest or number > latest[thread_id][1]:
                 latest[thread_id] = (row_project_id, number, str(row_status))
-        statuses: dict[UUID, set[str]] = defaultdict(set)
+        statuses: dict[ProjectId, set[str]] = defaultdict(set)
         for project_id, _number, status in latest.values():
             statuses[project_id].add(status)
         return {
@@ -67,8 +70,8 @@ class SqlRunOverview(RunOverview):
         }
 
     async def unfinished_run_counts(
-        self, project_ids: Collection[UUID]
-    ) -> dict[UUID, UnfinishedRunCounts]:
+        self, project_ids: Collection[ProjectId]
+    ) -> dict[ProjectId, UnfinishedRunCounts]:
         """How many runs of each project are not finished, by status; a project whose runs are
         all finished is missing."""
         statement = (
@@ -76,7 +79,7 @@ class SqlRunOverview(RunOverview):
             .where(RunRow.project_id.in_(project_ids), RunRow.status.in_(UNFINISHED_RUN_STATUSES))
             .group_by(RunRow.project_id, RunRow.status)
         )
-        counts: dict[UUID, dict[str, int]] = defaultdict(dict)
+        counts: dict[ProjectId, dict[str, int]] = defaultdict(dict)
         for project_id, status, count in (await self._db.execute(statement)).all():
             counts[project_id][status] = int(count)
         return {
@@ -96,7 +99,7 @@ class SqlUnfinishedRuns(UnfinishedRuns):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def has_unfinished_run(self, project_id: UUID) -> bool:
+    async def has_unfinished_run(self, project_id: ProjectId) -> bool:
         """Whether a run of the project is queued, running or waiting for a review."""
         count = await self._db.scalar(
             select(func.count()).where(

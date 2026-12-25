@@ -36,6 +36,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
 # What the error of a version that got no number calls it.
 _NUMBERED_ROW = "document version"
 
@@ -105,7 +107,9 @@ class SqlDocumentRepository(DocumentReadRepository, DocumentWriteRepository):
         row = await self._db.get(UploadedDocumentRow, document_id)
         return None if row is None else _document_of(row)
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> DocumentPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> DocumentPage:
         """The live documents of a project, newest first, from the position `cursor`."""
         statement = (
             select(UploadedDocumentRow)
@@ -196,7 +200,7 @@ class SyncSqlDocumentRepository(QueuedTextRepository, DocumentTextRepository):
             .values(text_extract=version.content.text, text_status=version.content.text_status)
         )
 
-    def latest_texts_of_project(self, project_id: UUID) -> Sequence[DocumentText]:
+    def latest_texts_of_project(self, project_id: ProjectId) -> Sequence[DocumentText]:
         """The latest text of each live document of a project whose text has been read, newest
         document first, in one query."""
         rows = self._db.execute(

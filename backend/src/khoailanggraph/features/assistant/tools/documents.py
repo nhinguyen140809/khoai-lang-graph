@@ -11,6 +11,7 @@ from khoailanggraph.modules.artifacts.infrastructure.service import list_artifac
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.modules.documents import documents_facade
 from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId
 
 from .text import fields_of, fit, title_of, whole_lines
 
@@ -32,7 +33,7 @@ async def latest_artifact(ctx: ToolContext, kind: str) -> ArtifactRow | None:
     )
 
 
-async def _artifact_by_id(ctx: ToolContext, artifact_id: UUID) -> ArtifactRow | None:
+async def _artifact_by_id(ctx: ToolContext, artifact_id: ArtifactId) -> ArtifactRow | None:
     """A document by its id, only when it is one of this project."""
     return await ctx.session.scalar(
         select(ArtifactRow).where(
@@ -68,7 +69,7 @@ async def read_document(ctx: ToolContext, key: str | None) -> str:
     if artifact_id is None:
         artifact = await latest_artifact(ctx, name)
     else:
-        artifact = await _artifact_by_id(ctx, artifact_id)
+        artifact = await _artifact_by_id(ctx, ArtifactId(artifact_id))
     if artifact is None:
         return f"This project has no {name} document yet."
     ctx.reads.note_artifact(artifact)
@@ -88,7 +89,7 @@ async def _outline(ctx: ToolContext, artifact: ArtifactRow, name: str, start: in
     """The items of a document from `start` on, and the key that reads the ones after them."""
     items, following = await list_artifact_items(
         ctx.session,
-        UUID(str(artifact.id)),
+        artifact.id,
         kind=None,
         review_status=None,
         parent_item_id=None,

@@ -40,6 +40,7 @@ from khoailanggraph.modules.projects.domain.repositories import (
 )
 from khoailanggraph.modules.projects.infrastructure.schemas import PROJECT_API_NAMES, ProjectPatch
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
@@ -64,7 +65,7 @@ def _project(
     deleted_at: datetime | None = None,
 ) -> Project:
     return Project(
-        id=uuid4(),
+        id=ProjectId(uuid4()),
         owner_id=owner_id,
         name="Mentoring",
         description=None,
@@ -82,7 +83,7 @@ class InMemoryProjectRepository(ProjectRepository):
     def __init__(self, *projects: Project) -> None:
         self.projects = {project.id: project for project in projects}
 
-    async def by_id(self, project_id: UUID) -> Project | None:
+    async def by_id(self, project_id: ProjectId) -> Project | None:
         return self.projects.get(project_id)
 
     async def of_owner(
@@ -90,7 +91,7 @@ class InMemoryProjectRepository(ProjectRepository):
     ) -> Sequence[Project]:
         return [p for p in self.projects.values() if p.owner_id == owner_id and p.status == status]
 
-    async def ids_of_owner(self, owner_id: UUID) -> list[UUID]:
+    async def ids_of_owner(self, owner_id: UUID) -> list[ProjectId]:
         return [p.id for p in self.projects.values() if p.owner_id == owner_id]
 
     async def add(self, project: Project) -> None:
@@ -108,13 +109,15 @@ class FakeRunActivity(RunOverview, UnfinishedRuns):
     def rollup_status_order(self) -> tuple[RunStatus, ...]:
         return (SUCCEEDED,)
 
-    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
+    async def rollup_run_statuses(
+        self, project_ids: Collection[ProjectId]
+    ) -> dict[ProjectId, RunStatus]:
         self.reads.append(project_ids)
         return dict.fromkeys(project_ids, SUCCEEDED)
 
     async def unfinished_run_counts(
-        self, project_ids: Collection[UUID]
-    ) -> dict[UUID, UnfinishedRunCounts]:
+        self, project_ids: Collection[ProjectId]
+    ) -> dict[ProjectId, UnfinishedRunCounts]:
         if not self._unfinished:
             return {}
         return {
@@ -122,12 +125,14 @@ class FakeRunActivity(RunOverview, UnfinishedRuns):
             for project_id in project_ids
         }
 
-    async def has_unfinished_run(self, project_id: UUID) -> bool:
+    async def has_unfinished_run(self, project_id: ProjectId) -> bool:
         return self._unfinished
 
 
 class FakeItemCounts(ItemCounts):
-    async def live_item_counts(self, project_ids: Collection[UUID]) -> dict[UUID, dict[str, int]]:
+    async def live_item_counts(
+        self, project_ids: Collection[ProjectId]
+    ) -> dict[ProjectId, dict[str, int]]:
         return {}
 
 
@@ -137,7 +142,7 @@ class InMemorySyncProjectRepository(SyncProjectRepository):
     def __init__(self, *projects: Project) -> None:
         self.projects = {project.id: project for project in projects}
 
-    def by_id(self, project_id: UUID) -> Project | None:
+    def by_id(self, project_id: ProjectId) -> Project | None:
         return self.projects.get(project_id)
 
     def save(self, project: Project) -> None:

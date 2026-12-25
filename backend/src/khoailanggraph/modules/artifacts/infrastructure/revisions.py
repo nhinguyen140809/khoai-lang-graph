@@ -28,6 +28,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.statuses import ChangeReason
     from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 
 REVISION_VERSION = 1
@@ -107,7 +108,7 @@ def bump_artifact(session: Session, row: ArtifactRow, reason: ChangeReason, by: 
     write_artifact_revision(session, row, reason, by)
 
 
-async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.ItemRevision]:
+async def item_revisions(session: AsyncSession, item_id: ItemId) -> list[schemas.ItemRevision]:
     """The versions of one item, newest first; they stay readable after the item is deleted."""
     row = await session.get(ArtifactItemRow, item_id)
     if row is None:
@@ -134,7 +135,7 @@ async def item_revisions(session: AsyncSession, item_id: UUID) -> list[schemas.I
 
 
 async def artifact_revisions(
-    session: AsyncSession, artifact_id: UUID
+    session: AsyncSession, artifact_id: ArtifactId
 ) -> list[schemas.ArtifactRevision]:
     """The versions of one artifact, newest first, each with the content it had."""
     row = await session.get(ArtifactRow, artifact_id)
@@ -195,7 +196,7 @@ def item_at_revision(row: ArtifactItemRow, revision: ItemRevisionRow) -> Artifac
     )
 
 
-async def item_revision_at(session: AsyncSession, item_id: UUID, version: int) -> ItemRevisionRow:
+async def item_revision_at(session: AsyncSession, item_id: ItemId, version: int) -> ItemRevisionRow:
     """The revision of an item at a version; `404` when the item never had that version."""
     """The revision of an item at a version; `404` when the item never had that version."""
     revision = await session.get(ItemRevisionRow, (item_id, version))
@@ -205,7 +206,7 @@ async def item_revision_at(session: AsyncSession, item_id: UUID, version: int) -
 
 
 async def artifact_revision_at(
-    session: AsyncSession, artifact_id: UUID, version: int
+    session: AsyncSession, artifact_id: ArtifactId, version: int
 ) -> ArtifactRevisionRow:
     """The revision of an artifact at a version; `404` when it never had that version."""
     """The revision of an artifact at a version; `404` when the artifact never had that version."""

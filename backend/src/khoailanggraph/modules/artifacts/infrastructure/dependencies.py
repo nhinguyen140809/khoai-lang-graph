@@ -5,7 +5,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import Depends, Request
 
@@ -16,6 +15,7 @@ from khoailanggraph.platform.app_state import AppKey, state_of
 from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
@@ -47,20 +47,22 @@ def workflow_documents(request: Request) -> WorkflowDocuments:
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def owned_artifact(artifact_id: UUID, user: CurrentUser, db: deps.DbSession) -> ArtifactRow:
+async def owned_artifact(
+    artifact_id: ArtifactId, user: CurrentUser, db: deps.DbSession
+) -> ArtifactRow:
     """The live artifact of the path in a project of the signed-in user."""
     return await access.owned_artifact(db, artifact_id, user.id)
 
 
 @raises(ErrorCode.NOT_FOUND)
-async def owned_item(item_id: UUID, user: CurrentUser, db: deps.DbSession) -> ArtifactItemRow:
+async def owned_item(item_id: ItemId, user: CurrentUser, db: deps.DbSession) -> ArtifactItemRow:
     """The live item of the path in a project of the signed-in user."""
     return await access.owned_item(db, item_id, user.id)
 
 
 @raises(ErrorCode.NOT_FOUND)
 async def owned_item_or_deleted(
-    item_id: UUID, user: CurrentUser, db: deps.DbSession
+    item_id: ItemId, user: CurrentUser, db: deps.DbSession
 ) -> ArtifactItemRow:
     """The item of the path in a project of the signed-in user, also when it was deleted: its
     history and its old versions stay readable."""

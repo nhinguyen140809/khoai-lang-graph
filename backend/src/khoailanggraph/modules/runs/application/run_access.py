@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.runs.application.ports import ProjectAccessCheck
     from khoailanggraph.modules.runs.domain.repositories import RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 
 # Part of RunService.
@@ -23,7 +24,7 @@ class RunAccess:
         self._runs = runs
         self._can_open_project = can_open_project
 
-    async def open_run(self, run_id: UUID, user_id: UUID) -> Run:
+    async def open_run(self, run_id: RunId, user_id: UUID) -> Run:
         """The run, when the user may open its project; `not_found` otherwise."""
         run = await self._runs.by_id(run_id)
         if run is None or not await self._can_open_project(run.project_id, user_id):

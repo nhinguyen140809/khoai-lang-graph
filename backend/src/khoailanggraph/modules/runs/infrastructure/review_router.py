@@ -33,6 +33,7 @@ from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 -
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.paging import fetch_page
+from khoailanggraph.shared.types.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,
 )
@@ -42,7 +43,7 @@ router = APIRouter()
 
 @router.get("/runs/{run_id}/interrupts")
 async def list_interrupts(
-    run_id: UUID,
+    run_id: RunId,
     run: OwnedRun,
     db: deps.DbSession,
     status: Annotated[Literal["pending", "resolved", "cancelled"] | None, Query()] = None,
@@ -97,7 +98,7 @@ def _answer_of(body: ResumeBody) -> InterruptAnswer:
 )
 @raises(ErrorCode.INVALID_STATE, ErrorCode.BUDGET_EXCEEDED)
 async def resume_run(
-    run_id: UUID,
+    run_id: RunId,
     user: CurrentUser,
     resumption: Annotated[RunResumption, Depends(run_resumption)],
     db: deps.DbSession,

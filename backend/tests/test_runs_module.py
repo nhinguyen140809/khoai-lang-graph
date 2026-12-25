@@ -40,6 +40,7 @@ from khoailanggraph.modules.runs.domain.run import (
     Run,
 )
 from khoailanggraph.modules.workflow import StageName
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, RunId, ThreadId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -52,11 +53,11 @@ OPTION_APPROVE = "approve"
 OPTION_REVISE = "revise"
 
 
-def _run(*, status: RunStatus = RunStatus.RUNNING, project_id: UUID | None = None) -> Run:
+def _run(*, status: RunStatus = RunStatus.RUNNING, project_id: ProjectId | None = None) -> Run:
     return Run(
-        id=uuid4(),
-        thread_id=uuid4(),
-        project_id=project_id or uuid4(),
+        id=RunId(uuid4()),
+        thread_id=ThreadId(uuid4()),
+        project_id=project_id or ProjectId(uuid4()),
         number=1,
         started_by=uuid4(),
         workflow_name="requirements_engineering",
@@ -79,10 +80,10 @@ def _run(*, status: RunStatus = RunStatus.RUNNING, project_id: UUID | None = Non
 
 
 def _interrupt(
-    run_id: UUID,
+    run_id: RunId,
     *,
     status: InterruptStatus = InterruptStatus.PENDING,
-    artifact_id: UUID | None = None,
+    artifact_id: ArtifactId | None = None,
 ) -> Interrupt:
     return Interrupt(
         id=uuid4(),
@@ -110,19 +111,19 @@ class InMemoryRunRepository(RunRepository):
         self.locked_ids: list[UUID] = []
         self.refuse_start = False
 
-    async def by_id(self, run_id: UUID) -> Run | None:
+    async def by_id(self, run_id: RunId) -> Run | None:
         return self.runs.get(run_id)
 
-    async def locked(self, run_id: UUID) -> Run | None:
+    async def locked(self, run_id: RunId) -> Run | None:
         self.locked_ids.append(run_id)
         return self.runs.get(run_id)
 
-    async def has_unfinished_run_in_project(self, project_id: UUID) -> bool:
+    async def has_unfinished_run_in_project(self, project_id: ProjectId) -> bool:
         return any(
             run.project_id == project_id and not run.is_finished for run in self.runs.values()
         )
 
-    async def stage_of_step(self, run_id: UUID, step_id: UUID) -> StageName | None:
+    async def stage_of_step(self, run_id: RunId, step_id: UUID) -> StageName | None:
         return self.step_stages.get(step_id) if self.step_runs.get(step_id) == run_id else None
 
     async def start(self, new_run: NewRun) -> Run | None:
@@ -156,7 +157,7 @@ class InMemoryInterruptRepository(InterruptRepository):
     async def by_id(self, interrupt_id: UUID) -> Interrupt | None:
         return self.interrupts.get(interrupt_id)
 
-    async def pending_of_run(self, run_id: UUID) -> Sequence[Interrupt]:
+    async def pending_of_run(self, run_id: RunId) -> Sequence[Interrupt]:
         return [
             interrupt
             for interrupt in self.interrupts.values()
@@ -175,10 +176,10 @@ class FakeThreadOfRun(ThreadOfRun):
         self.stages: dict[UUID, StageName] = {}
         self.undelivered: list[UUID] = []
 
-    async def record_stage(self, thread_id: UUID, stage: StageName) -> None:
+    async def record_stage(self, thread_id: ThreadId, stage: StageName) -> None:
         self.stages[thread_id] = stage
 
-    async def undeliver_pending_messages(self, thread_id: UUID) -> None:
+    async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
         self.undelivered.append(thread_id)
 
 
@@ -199,7 +200,7 @@ class FakeRetrySettingsResolution(RetrySettingsResolution):
         )
 
 
-async def _open_to(opened: set[UUID], project_id: UUID, user_id: UUID) -> bool:
+async def _open_to(opened: set[UUID], project_id: ProjectId, user_id: UUID) -> bool:
     return project_id in opened
 
 
@@ -277,7 +278,7 @@ def test_a_run_that_waits_for_a_review_resumes_running() -> None:
 
 
 def test_a_pending_interrupt_is_resolved_once() -> None:
-    interrupt = _interrupt(uuid4())
+    interrupt = _interrupt(RunId(uuid4()))
 
     interrupt.resolve(NOW)
 
@@ -298,9 +299,9 @@ async def test_a_run_of_a_project_the_user_may_not_open_reads_like_a_missing_one
         can_open_project=lambda project_id, user_id: _open_to(set(), project_id, user_id),
     )
 
-    for run_id in (run.id, uuid4()):
+    for run_id in (run.id, RunId(uuid4())):
         with pytest.raises(AppError) as raised:
-            await access.open_run(run_id, uuid4())
+            await access.open_run(run_id, RunId(uuid4()))
         assert (raised.value.code, raised.value.detail) == (
             ErrorCode.NOT_FOUND,
             messages.RUN_NOT_FOUND,
@@ -363,7 +364,7 @@ async def test_a_cancel_of_a_run_gone_since_reads_like_a_missing_one() -> None:
     )
 
     with pytest.raises(AppError) as raised:
-        await cancellation.cancel(uuid4())
+        await cancellation.cancel(RunId(uuid4()))
 
     assert raised.value.code is ErrorCode.NOT_FOUND
 
@@ -495,7 +496,7 @@ async def test_an_answer_to_an_interrupt_that_is_not_one_of_the_run_is_not_found
     interrupt_id: str,
 ) -> None:
     run = _run(status=RunStatus.INTERRUPTED)
-    other = replace(_interrupt(uuid4()), id=OTHER_INTERRUPT_ID)
+    other = replace(_interrupt(RunId(uuid4())), id=OTHER_INTERRUPT_ID)
 
     with pytest.raises(AppError) as raised:
         await _resumption(InMemoryRunRepository(run), InMemoryInterruptRepository(other)).resume(

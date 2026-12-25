@@ -61,6 +61,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 logger = structlog.get_logger(__name__)
 
@@ -301,7 +302,7 @@ async def record_reply(
     thread: ThreadRow,
     decision: AssistantDecision,
     reads: ReadLog,
-    run_id: UUID | None = None,
+    run_id: RunId | None = None,
 ) -> MessageRow:
     """The answer as a message of the thread, so it reads with the other lines after a reload.
 

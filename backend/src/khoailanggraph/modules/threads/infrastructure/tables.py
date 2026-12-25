@@ -13,6 +13,7 @@ from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStat
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
 class ThreadRow(Base):
@@ -20,8 +21,8 @@ class ThreadRow(Base):
 
     __tablename__ = "threads"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[ThreadId] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
     created_by: Mapped[uuid.UUID] = mapped_column(Uuid(), ForeignKey("users.id"), nullable=False)
@@ -48,11 +49,11 @@ class MessageRow(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    thread_id: Mapped[uuid.UUID] = mapped_column(
+    thread_id: Mapped[ThreadId] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
-    run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True, index=True)
+    run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True, index=True)
     author: Mapped[MessageAuthor] = mapped_column(StrEnumType(MessageAuthor), nullable=False)
     agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)

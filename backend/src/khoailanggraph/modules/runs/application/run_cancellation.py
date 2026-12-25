@@ -8,11 +8,10 @@ from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.runs.application.ports import ThreadOfRun
     from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
     from khoailanggraph.modules.runs.domain.run import Run
+    from khoailanggraph.shared.types.aggregate_ids import RunId
     from khoailanggraph.shared.types.clock import Clock
 
 
@@ -33,7 +32,7 @@ class RunCancellation:
         self._thread = thread
         self._clock = clock
 
-    async def cancel(self, run_id: UUID) -> Run:
+    async def cancel(self, run_id: RunId) -> Run:
         """Cancel the run and its pending interrupt, keep the stage it reached in its thread, and
         mark the messages that waited for it as not delivered. The lock of the thread is taken
         first, so that a walk or an answer of the run never writes over the cancel. A finished run

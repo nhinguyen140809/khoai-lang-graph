@@ -12,11 +12,10 @@ from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRo
 from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.trace_links.domain.trace_link import LinkFilter
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class SqlTraceLinkReadRepository(TraceLinkReadRepository):
@@ -25,7 +24,7 @@ class SqlTraceLinkReadRepository(TraceLinkReadRepository):
     def __init__(self, session: AsyncSession) -> None:
         self._session = session
 
-    async def current_links(self, project_id: UUID, chosen: LinkFilter) -> list[TraceLink]:
+    async def current_links(self, project_id: ProjectId, chosen: LinkFilter) -> list[TraceLink]:
         """The current links of a project that the filter keeps, whatever their ends."""
         statement = select(TraceLinkRow).where(
             TraceLinkRow.project_id == project_id, TraceLinkRow.deleted_at.is_(None)

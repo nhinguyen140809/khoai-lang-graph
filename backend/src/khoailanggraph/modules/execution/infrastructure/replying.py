@@ -54,6 +54,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.settings import AssistantSettings, RunSettings
+    from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 
 logger = structlog.get_logger(__name__)
 
@@ -66,7 +67,7 @@ class ReplyJob:
 
     user_id: UUID
     message_id: UUID
-    run_id: UUID
+    run_id: RunId
     choices: RunChoices = field(default_factory=RunChoices)
 
 
@@ -79,7 +80,7 @@ class ReplyContext:
     assistant: AssistantSettings
     clients: ModelClients
     open_session: Callable[[], AsyncSession]
-    start_run: Callable[[AsyncSession, UUID], Awaitable[None]]
+    start_run: Callable[[AsyncSession, RunId], Awaitable[None]]
     start_reply: Callable[[AsyncSession, ReplyJob], Awaitable[None]]
 
 
@@ -218,7 +219,7 @@ async def _reply_one(
         )
 
 
-async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | None:
+async def _next_waiting(session: AsyncSession, thread_id: ThreadId) -> MessageRow | None:
     """The oldest message of the thread that waits for a run of the assistant that has ended, or
     that is gone because its message was about the work."""
     ended = and_(

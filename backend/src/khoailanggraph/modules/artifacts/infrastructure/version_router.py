@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from typing import Annotated
-from uuid import UUID  # noqa: TC003 - FastAPI reads the annotation at run time
 
 from fastapi import APIRouter, Header, Response
 
@@ -30,6 +29,7 @@ from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the
 from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import Page
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter()
@@ -40,7 +40,7 @@ ReadVersion = Annotated[str, Header(alias="If-Match")]
 
 @router.get("/artifacts/{artifact_id}/revisions", dependencies=[OwnsArtifact])
 async def list_artifact_revisions(
-    artifact_id: UUID,
+    artifact_id: ArtifactId,
     db: deps.DbSession,
 ) -> Page[schemas.ArtifactRevision]:
     """The versions of an artifact, newest first, each with its content."""
@@ -50,7 +50,7 @@ async def list_artifact_revisions(
 @router.post("/artifacts/{artifact_id}/restore")
 @raises(ErrorCode.INVALID_STATE, ErrorCode.VERSION_CONFLICT)
 async def restore_artifact(
-    artifact_id: UUID,
+    artifact_id: ArtifactId,
     artifact: OwnedArtifact,
     body: schemas.RestoreBody,
     if_match: ReadVersion,
@@ -72,7 +72,7 @@ async def restore_artifact(
 @router.delete("/items/{item_id}", status_code=HTTPStatus.NO_CONTENT)
 @raises(ErrorCode.INVALID_STATE, ErrorCode.VERSION_CONFLICT)
 async def delete_item(
-    item_id: UUID,
+    item_id: ItemId,
     item: OwnedItem,
     if_match: ReadVersion,
     user: CurrentUser,
@@ -92,7 +92,7 @@ async def delete_item(
 @router.post("/items/{item_id}/restore")
 @raises(ErrorCode.INVALID_STATE, ErrorCode.VERSION_CONFLICT)
 async def restore_item(
-    item_id: UUID,
+    item_id: ItemId,
     item: OwnedItemOrDeleted,
     body: schemas.RestoreBody,
     if_match: ReadVersion,

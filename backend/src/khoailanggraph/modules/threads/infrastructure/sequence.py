@@ -27,8 +27,10 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId
 
-def lock_thread(thread_id: UUID) -> Select[UUID]:
+
+def lock_thread(thread_id: ThreadId) -> Select[UUID]:
     """The statement that waits for the other transactions that number something in the thread, and
     keeps new ones waiting until this one ends. Rows that only refer to the thread are still
     written meanwhile. SQLite leaves the lock out: it has one writer at a time."""
@@ -36,7 +38,7 @@ def lock_thread(thread_id: UUID) -> Select[UUID]:
 
 
 async def add_message(
-    session: AsyncSession, thread_id: UUID, build: Callable[[int], MessageRow]
+    session: AsyncSession, thread_id: ThreadId, build: Callable[[int], MessageRow]
 ) -> MessageRow:
     """Write a message of a thread with the next sequence. `build` makes it for a number, and is
     called again for each attempt."""
@@ -44,7 +46,7 @@ async def add_message(
 
 
 def add_message_sync(
-    session: Session, thread_id: UUID, build: Callable[[int], MessageRow]
+    session: Session, thread_id: ThreadId, build: Callable[[int], MessageRow]
 ) -> MessageRow:
     """`add_message` for the code that writes through a synchronous session, such as a run."""
     session.execute(lock_thread(thread_id))

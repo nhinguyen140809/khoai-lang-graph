@@ -37,6 +37,7 @@ from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.ids import UUID  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.platform.paging import fetch_page
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.aggregate_ids import ThreadId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.model_id import ModelId
 
@@ -56,7 +57,7 @@ def run_dispatcher(app: FastAPI) -> RunDispatcher:
 
 @router.get("/threads/{thread_id}/messages", dependencies=[OwnsThread])
 async def list_messages(
-    thread_id: UUID,
+    thread_id: ThreadId,
     db: deps.DbSession,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,

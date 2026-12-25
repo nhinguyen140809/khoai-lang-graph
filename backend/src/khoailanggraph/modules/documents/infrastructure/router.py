@@ -22,6 +22,7 @@ from khoailanggraph.modules.projects import OwnsProject
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["documents"])
@@ -35,7 +36,7 @@ router = APIRouter(tags=["documents"])
 )
 @raises(ErrorCode.TOO_LARGE, ErrorCode.UNSUPPORTED_FORMAT)
 async def upload_document(
-    project_id: UUID,
+    project_id: ProjectId,
     request: Request,
     documents: ProjectDocuments,
     queries: ProjectDocumentQueries,
@@ -70,7 +71,7 @@ async def upload_document(
 
 @router.get("/projects/{project_id}/documents", dependencies=[OwnsProject])
 async def list_documents(
-    project_id: UUID,
+    project_id: ProjectId,
     queries: ProjectDocumentQueries,
     cursor: Cursor = 0,
     limit: PageLimit = DEFAULT_LIMIT,

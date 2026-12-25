@@ -14,6 +14,7 @@ from khoailanggraph.shared.types.language import Language
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
@@ -40,14 +41,16 @@ class RunOverview(Protocol):
         """The statuses a project may roll up to, from the one that needs the user most."""
         ...
 
-    async def rollup_run_statuses(self, project_ids: Collection[UUID]) -> Mapping[UUID, RunStatus]:
+    async def rollup_run_statuses(
+        self, project_ids: Collection[ProjectId]
+    ) -> Mapping[ProjectId, RunStatus]:
         """The status that the latest run of each conversation of each project rolls up to: the
         one that needs the user most; a project before its first run is missing."""
         ...
 
     async def unfinished_run_counts(
-        self, project_ids: Collection[UUID]
-    ) -> Mapping[UUID, UnfinishedRunCounts]:
+        self, project_ids: Collection[ProjectId]
+    ) -> Mapping[ProjectId, UnfinishedRunCounts]:
         """How many runs of each project are not finished, by status; a project whose runs are
         all finished is missing."""
         ...
@@ -56,7 +59,7 @@ class RunOverview(Protocol):
 class UnfinishedRuns(Protocol):
     """Whether a project has a run that is not finished."""
 
-    async def has_unfinished_run(self, project_id: UUID) -> bool:
+    async def has_unfinished_run(self, project_id: ProjectId) -> bool:
         """Whether a run of the project is queued, running or waiting for a review."""
         ...
 
@@ -65,8 +68,8 @@ class ItemCounts(Protocol):
     """The items of the documents of some projects, read together."""
 
     async def live_item_counts(
-        self, project_ids: Collection[UUID]
-    ) -> Mapping[UUID, Mapping[str, int]]:
+        self, project_ids: Collection[ProjectId]
+    ) -> Mapping[ProjectId, Mapping[str, int]]:
         """How many items of each kind each project holds, the deleted ones left out; a kind
         without items, and a project without any, is missing."""
         ...

@@ -17,6 +17,7 @@ from khoailanggraph.modules.documents.infrastructure.upload_reading import (
     UploadedFile,
     UploadReader,
 )
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 MEGABYTE = 1024 * 1024
@@ -60,7 +61,7 @@ async def test_a_file_of_another_format_is_refused_with_the_formats_it_may_have(
     upload = Upload(filename="survey.xlsx", payload=b"PK", title=None, document_id=None)
 
     with pytest.raises(AppError) as refused:
-        await documents.upload(uuid4(), upload)
+        await documents.upload(ProjectId(uuid4()), upload)
 
     assert refused.value.code == ErrorCode.UNSUPPORTED_FORMAT
     assert refused.value.detail == (

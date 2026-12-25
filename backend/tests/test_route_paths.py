@@ -13,6 +13,7 @@ from starlette.routing import NoMatchFound, Route
 
 from khoailanggraph.main import create_app
 from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.types.aggregate_ids import ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from support.settings import make_settings
 
 if TYPE_CHECKING:
@@ -24,7 +25,7 @@ PREFIX = "/root/v9"
 ITEM_ID = UUID("00000000-0000-0000-0000-000000000001")
 
 
-async def get_item(item_id: UUID) -> None:
+async def get_item(item_id: ItemId) -> None:
     """A route of the app under test."""
 
 

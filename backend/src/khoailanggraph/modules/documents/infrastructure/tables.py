@@ -13,6 +13,7 @@ from khoailanggraph.modules.documents.domain.document import DocumentFormat, Tex
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class UploadedDocumentRow(Base):
@@ -21,7 +22,7 @@ class UploadedDocumentRow(Base):
     __tablename__ = "source_documents"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
     title: Mapped[str] = mapped_column(String, nullable=False)

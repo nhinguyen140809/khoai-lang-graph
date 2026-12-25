@@ -8,12 +8,14 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 from uuid import UUID
 
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+
 if TYPE_CHECKING:
     from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.workflow import StageName
 
 # The check of whether a user, the second argument, may open a project, the first one.
-type ProjectAccessCheck = Callable[[UUID, UUID], Awaitable[bool]]
+type ProjectAccessCheck = Callable[[ProjectId, UUID], Awaitable[bool]]
 
 
 class MonthlyBudget(Protocol):
@@ -45,11 +47,11 @@ class RetrySettingsResolution(Protocol):
 class ThreadOfRun(Protocol):
     """What the end of a run changes in its thread."""
 
-    async def record_stage(self, thread_id: UUID, stage: StageName) -> None:
+    async def record_stage(self, thread_id: ThreadId, stage: StageName) -> None:
         """Keep the stage that the latest run of the thread reached."""
         ...
 
-    async def undeliver_pending_messages(self, thread_id: UUID) -> None:
+    async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
         """Mark the messages that waited for a run of the thread, which ended without taking them
         in, as not delivered."""
         ...

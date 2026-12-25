@@ -41,6 +41,7 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.types.aggregate_ids import ItemId
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -243,7 +244,7 @@ class _Saver:
         artifact = self._artifact(str(moved.artifact_id))
         rows = [self._item(place.item_id) for place in change.placements]
         for row, place in zip(rows, change.placements, strict=True):
-            row.parent_item_id = None if place.parent_id is None else UUID(place.parent_id)
+            row.parent_item_id = None if place.parent_id is None else ItemId(UUID(place.parent_id))
             row.position = place.position
             self._write_item(row, change.reason, by)
             self._links_follow(row)

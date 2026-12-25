@@ -21,6 +21,7 @@ from khoailanggraph.modules.workflow import DirectiveKind, DirectiveSource, Stag
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -47,11 +48,11 @@ class RunRow(Base):  # noqa: D101 - older than the rule
         ),
     )
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    thread_id: Mapped[uuid.UUID] = mapped_column(
+    id: Mapped[RunId] = mapped_column(Uuid(), primary_key=True, default=new_id)
+    thread_id: Mapped[ThreadId] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
     number: Mapped[int] = mapped_column(Integer, nullable=False)
@@ -64,7 +65,7 @@ class RunRow(Base):  # noqa: D101 - older than the rule
     current_stage: Mapped[StageName] = mapped_column(String, nullable=False)
     iteration_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     run_config_json: Mapped[bytes] = mapped_column(nullable=False)
-    retry_of_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
+    retry_of_run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True)
     error_code: Mapped[ErrorCode | None] = mapped_column(StrEnumType(ErrorCode), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
     error_stage: Mapped[StageName | None] = mapped_column(String, nullable=True)
@@ -82,9 +83,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "run_steps"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    run_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
-    )
+    run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     sequence: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     node: Mapped[str] = mapped_column(String, nullable=False)
     agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
@@ -107,7 +106,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
 class RunEventRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "run_events"
 
-    run_id: Mapped[uuid.UUID] = mapped_column(
+    run_id: Mapped[RunId] = mapped_column(
         Uuid(), ForeignKey("runs.id"), primary_key=True, index=True
     )
     sequence: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -123,9 +122,7 @@ class InterruptRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "interrupts"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    run_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
-    )
+    run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     node: Mapped[str] = mapped_column(String, nullable=False)
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
@@ -146,9 +143,7 @@ class HumanDecisionRow(Base):  # noqa: D101 - older than the rule
     interrupt_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("interrupts.id"), nullable=False, unique=True
     )
-    run_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
-    )
+    run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     decided_by: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     option: Mapped[str | None] = mapped_column(String, nullable=True)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -160,9 +155,7 @@ class DirectiveRow(Base):  # noqa: D101 - older than the rule
     __tablename__ = "directives"
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid(), primary_key=True, default=new_id)
-    run_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid(), ForeignKey("runs.id"), nullable=False, index=True
-    )
+    run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     kind: Mapped[DirectiveKind] = mapped_column(StrEnumType(DirectiveKind), nullable=False)
     issued_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     human_decision_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)

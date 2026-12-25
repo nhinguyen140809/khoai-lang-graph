@@ -18,9 +18,10 @@ from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
 
 
 def _thread_of(row: ThreadRow) -> Thread:
@@ -54,13 +55,13 @@ class SqlThreadRepository(ThreadReadRepository, ThreadWriteRepository):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def by_id(self, thread_id: UUID) -> Thread | None:
+    async def by_id(self, thread_id: ThreadId) -> Thread | None:
         """The thread with this id, deleted or not; None when there is none."""
         row = await self._db.get(ThreadRow, thread_id)
         return None if row is None else _thread_of(row)
 
     async def page_of_projects(
-        self, project_ids: Collection[UUID], *, cursor: int, limit: int
+        self, project_ids: Collection[ProjectId], *, cursor: int, limit: int
     ) -> ThreadPage:
         """The live threads of some projects, the latest message first, from the position
         `cursor`."""
@@ -92,7 +93,7 @@ class SqlThreadRepository(ThreadReadRepository, ThreadWriteRepository):
         _write_changes(row, thread)
         await self._db.flush()
 
-    async def lock(self, thread_id: UUID) -> None:
+    async def lock(self, thread_id: ThreadId) -> None:
         """Wait for the other transactions that number something in the thread or end a run of it,
         and keep new ones waiting until the transaction of the caller ends."""
         await self._db.execute(lock_thread(thread_id))

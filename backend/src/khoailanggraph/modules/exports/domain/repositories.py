@@ -8,6 +8,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.exports.domain.export import Export, ExportPage
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class ExportReadRepository(Protocol):
@@ -17,7 +18,9 @@ class ExportReadRepository(Protocol):
         """The export with this id; None when there is none."""
         ...
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> ExportPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> ExportPage:
         """The exports of a project, newest first, from the position `cursor`."""
         ...
 

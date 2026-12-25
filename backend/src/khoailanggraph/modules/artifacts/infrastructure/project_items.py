@@ -12,9 +12,10 @@ from khoailanggraph.modules.projects import ItemCounts
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class SqlItemCounts(ItemCounts):
@@ -23,7 +24,9 @@ class SqlItemCounts(ItemCounts):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def live_item_counts(self, project_ids: Collection[UUID]) -> dict[UUID, dict[str, int]]:
+    async def live_item_counts(
+        self, project_ids: Collection[ProjectId]
+    ) -> dict[ProjectId, dict[str, int]]:
         """How many items of each kind each project holds, the deleted ones left out; a kind
         without items, and a project without any, is missing."""
         statement = (
@@ -33,7 +36,7 @@ class SqlItemCounts(ItemCounts):
             )
             .group_by(ArtifactItemRow.project_id, ArtifactItemRow.kind)
         )
-        counts: dict[UUID, dict[str, int]] = defaultdict(dict)
+        counts: dict[ProjectId, dict[str, int]] = defaultdict(dict)
         for project_id, kind, count in (await self._db.execute(statement)).all():
             counts[project_id][kind] = int(count)
         return dict(counts)

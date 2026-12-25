@@ -8,15 +8,14 @@ from typing import TYPE_CHECKING, Protocol
 from khoailanggraph.modules.trace_links.domain.traceability import LinkTypeEntries
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from khoailanggraph.modules.trace_links.domain.trace_link import LinkFilter, TraceLink
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class TraceLinkReadRepository(Protocol):
     """The current trace links of the projects."""
 
-    async def current_links(self, project_id: UUID, chosen: LinkFilter) -> list[TraceLink]:
+    async def current_links(self, project_id: ProjectId, chosen: LinkFilter) -> list[TraceLink]:
         """The current links of a project that the filter keeps, whatever their ends."""
         ...
 

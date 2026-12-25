@@ -24,8 +24,8 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.domain.entries import ItemEntry
-    from khoailanggraph.platform.ids import UUID
     from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 
 def origin_view(by: Origin) -> schemas.Origin:
@@ -40,7 +40,7 @@ def origin_view(by: Origin) -> schemas.Origin:
     )
 
 
-def outline_of(rows: list[ArtifactItemRow]) -> dict[UUID, tuple[str, int]]:
+def outline_of(rows: list[ArtifactItemRow]) -> dict[ItemId, tuple[str, int]]:
     """The outline number and depth of each item of one artifact.
 
     The number is the position of the item among its siblings, joined with the numbers of its
@@ -48,15 +48,15 @@ def outline_of(rows: list[ArtifactItemRow]) -> dict[UUID, tuple[str, int]]:
     whose parent is not among `rows` counts as top level.
     """
     present = {row.id for row in rows}
-    children: dict[UUID | None, list[ArtifactItemRow]] = {}
+    children: dict[ItemId | None, list[ArtifactItemRow]] = {}
     for row in rows:
         parent = row.parent_item_id if row.parent_item_id in present else None
         children.setdefault(parent, []).append(row)
     for siblings in children.values():
         siblings.sort(key=lambda row: (row.position, row.key))
-    numbering: dict[UUID, tuple[str, int]] = {}
+    numbering: dict[ItemId, tuple[str, int]] = {}
 
-    def walk(parent: UUID | None, prefix: str, depth: int) -> None:
+    def walk(parent: ItemId | None, prefix: str, depth: int) -> None:
         for index, row in enumerate(children.get(parent, []), start=1):
             number = f"{prefix}{index}"
             numbering[row.id] = (number, depth)
@@ -77,8 +77,8 @@ def outline_in_order(rows: list[ArtifactItemRow]) -> list[ArtifactItemRow]:
 
 
 async def numbering_of(
-    session: AsyncSession, artifact_ids: set[UUID]
-) -> dict[UUID, tuple[str, int]]:
+    session: AsyncSession, artifact_ids: set[ArtifactId]
+) -> dict[ItemId, tuple[str, int]]:
     """The outline of every artifact in `artifact_ids`, from their live items."""
     if not artifact_ids:
         return {}
@@ -90,28 +90,30 @@ async def numbering_of(
             )
         )
     ).all()
-    by_artifact: dict[UUID, list[ArtifactItemRow]] = {}
+    by_artifact: dict[ArtifactId, list[ArtifactItemRow]] = {}
     for row in rows:
         by_artifact.setdefault(row.artifact_id, []).append(row)
-    numbering: dict[UUID, tuple[str, int]] = {}
+    numbering: dict[ItemId, tuple[str, int]] = {}
     for items in by_artifact.values():
         numbering |= outline_of(items)
     return numbering
 
 
-def item_view(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> schemas.Item:  # noqa: D103 - older than the rule
+def item_view(row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]) -> schemas.Item:  # noqa: D103 - older than the rule
     return schemas.Item(**_item_fields(row, numbering))
 
 
 def outline_item_view(  # noqa: D103 - older than the rule
-    row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]
+    row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]
 ) -> schemas.OutlineItem:
     return schemas.OutlineItem(
         **_item_fields(row, numbering), depth=numbering.get(row.id, ("1", 1))[1]
     )
 
 
-def _item_fields(row: ArtifactItemRow, numbering: dict[UUID, tuple[str, int]]) -> dict[str, object]:
+def _item_fields(
+    row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]
+) -> dict[str, object]:
     return {
         "id": str(row.id),
         "artifact_id": str(row.artifact_id),

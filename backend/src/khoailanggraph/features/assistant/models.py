@@ -17,6 +17,7 @@ from khoailanggraph.features.assistant.schemas import DecisionKind
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
 
 
 class ReplyCostRow(Base):
@@ -28,10 +29,10 @@ class ReplyCostRow(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("users.id"), nullable=False, index=True
     )
-    project_id: Mapped[uuid.UUID] = mapped_column(
+    project_id: Mapped[ProjectId] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    thread_id: Mapped[uuid.UUID] = mapped_column(
+    thread_id: Mapped[ThreadId] = mapped_column(
         Uuid(), ForeignKey("threads.id"), nullable=False, index=True
     )
     kind: Mapped[DecisionKind] = mapped_column(StrEnumType(DecisionKind), nullable=False)

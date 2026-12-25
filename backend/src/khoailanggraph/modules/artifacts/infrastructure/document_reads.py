@@ -17,11 +17,11 @@ from khoailanggraph.modules.artifacts.infrastructure.views import outline_in_ord
 
 if TYPE_CHECKING:
     from collections.abc import Collection
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.domain.entries import ArtifactEntry, ItemEntry
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 
@@ -32,7 +32,7 @@ class SqlCurrentDocuments(CurrentDocuments):
         self._session = session
 
     async def live_artifacts_of_kinds(
-        self, project_id: UUID, kinds: Collection[ArtifactKind]
+        self, project_id: ProjectId, kinds: Collection[ArtifactKind]
     ) -> list[ArtifactEntry]:
         """The live artifacts of a project whose kind is one of `kinds`, in creation order."""
         rows = await self._session.scalars(
@@ -47,7 +47,7 @@ class SqlCurrentDocuments(CurrentDocuments):
         return [artifact_entry(row) for row in rows]
 
     async def live_items_in_outline_order(
-        self, artifact_ids: Collection[UUID]
+        self, artifact_ids: Collection[ArtifactId]
     ) -> dict[str, list[ItemEntry]]:
         """The live items of each artifact, by the id of the artifact, in outline order."""
         rows = await self._session.scalars(
@@ -56,7 +56,7 @@ class SqlCurrentDocuments(CurrentDocuments):
                 ArtifactItemRow.deleted_at.is_(None),
             )
         )
-        rows_by_artifact: dict[UUID, list[ArtifactItemRow]] = {
+        rows_by_artifact: dict[ArtifactId, list[ArtifactItemRow]] = {
             artifact_id: [] for artifact_id in artifact_ids
         }
         for row in rows:

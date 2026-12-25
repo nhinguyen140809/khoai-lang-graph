@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.documents.domain.document import DocumentPage
     from khoailanggraph.modules.documents.domain.repositories import DocumentReadRepository
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class DocumentQueries:
@@ -21,7 +22,9 @@ class DocumentQueries:
     def __init__(self, repository: DocumentReadRepository) -> None:
         self._repository = repository
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> DocumentPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> DocumentPage:
         """The live documents of a project, newest first, from the position `cursor`."""
         return await self._repository.page_of_project(project_id, cursor=cursor, limit=limit)
 

@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.documents.application.ports import DocumentFileStore
     from khoailanggraph.modules.documents.application.text_reading import TextReading
     from khoailanggraph.modules.documents.domain.repositories import DocumentWriteRepository
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
     from khoailanggraph.shared.types.clock import Clock
     from khoailanggraph.shared.types.id_source import IdSource
 
@@ -66,7 +67,7 @@ class Documents:
         self._clock = clock
         self._new_id = new_id
 
-    async def upload(self, project_id: UUID, upload: Upload) -> DocumentVersion:
+    async def upload(self, project_id: ProjectId, upload: Upload) -> DocumentVersion:
         """Keep the file as the first version of a new document, or as the next version of the
         document that the upload names. The text of the file is cut at the most characters that
         a document keeps. The bytes are dropped again when the version cannot be kept."""
@@ -97,7 +98,7 @@ class Documents:
         await self._repository.save(document.deleted(self._clock()))
 
     async def _document_of_upload(
-        self, project_id: UUID, upload: Upload, document_format: DocumentFormat, now: datetime
+        self, project_id: ProjectId, upload: Upload, document_format: DocumentFormat, now: datetime
     ) -> UploadedDocument:
         """The new document of the upload, or the document that it is a new version of; `not_found`
         when that one is not a live document of the project, and `unsupported_format` when

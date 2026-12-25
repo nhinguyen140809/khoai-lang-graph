@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, ThreadId
+
 
 class ThreadStatus(StrEnum):
     """Whether a thread is in use or archived."""
@@ -36,8 +38,8 @@ class Thread(SoftDeletable):
     takes nothing and reads like a missing one. A change to the status that the thread has
     already changes nothing."""
 
-    id: UUID
-    project_id: UUID
+    id: ThreadId
+    project_id: ProjectId
     created_by: UUID
     title: str | None
     status: ThreadStatus

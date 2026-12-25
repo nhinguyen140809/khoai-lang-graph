@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
 from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import (
     FieldProblem,
     field_invalid,
@@ -95,7 +96,7 @@ class Projects:
             raise field_invalid(field=ProjectField.NAME, message=messages.NAME_EMPTY)
         now = self._clock()
         project = Project(
-            id=self._new_id(),
+            id=ProjectId(self._new_id()),
             owner_id=owner_id,
             name=name,
             description=draft.description,

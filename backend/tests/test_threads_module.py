@@ -22,6 +22,7 @@ from khoailanggraph.modules.threads.domain.repositories import (
 )
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage, ThreadStatus
 from khoailanggraph.modules.threads.infrastructure.schemas import ThreadPatch, thread_changes
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode, not_found
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -34,13 +35,13 @@ PROJECT_NOT_FOUND = "The project does not exist."
 
 
 def _thread(
-    project_id: UUID,
+    project_id: ProjectId,
     *,
     status: ThreadStatus = ThreadStatus.ACTIVE,
     deleted_at: datetime | None = None,
 ) -> Thread:
     return Thread(
-        id=uuid4(),
+        id=ThreadId(uuid4()),
         project_id=project_id,
         created_by=uuid4(),
         title=None,
@@ -58,11 +59,11 @@ class InMemoryThreadRepository(ThreadReadRepository, ThreadWriteRepository):
         self.threads = {thread.id: thread for thread in threads}
         self.calls: list[str] = []
 
-    async def by_id(self, thread_id: UUID) -> Thread | None:
+    async def by_id(self, thread_id: ThreadId) -> Thread | None:
         return self.threads.get(thread_id)
 
     async def page_of_projects(
-        self, project_ids: Collection[UUID], *, cursor: int, limit: int
+        self, project_ids: Collection[ProjectId], *, cursor: int, limit: int
     ) -> ThreadPage:
         live = [
             thread
@@ -78,7 +79,7 @@ class InMemoryThreadRepository(ThreadReadRepository, ThreadWriteRepository):
     async def save(self, thread: Thread) -> None:
         self.threads[thread.id] = thread
 
-    async def lock(self, thread_id: UUID) -> None:
+    async def lock(self, thread_id: ThreadId) -> None:
         self.calls.append("lock")
 
 
@@ -89,18 +90,20 @@ class FakeThreadRuns(ThreadRunOverview, UnfinishedThreadRuns):
     def __init__(self, calls: list[str], *, unfinished: bool = False) -> None:
         self._calls = calls
         self._unfinished = unfinished
-        self.run_id = uuid4()
-        self.reads: list[Collection[UUID]] = []
+        self.run_id = RunId(uuid4())
+        self.reads: list[Collection[ThreadId]] = []
 
-    async def active_run_ids(self, thread_ids: Collection[UUID]) -> dict[UUID, UUID]:
+    async def active_run_ids(self, thread_ids: Collection[ThreadId]) -> dict[ThreadId, RunId]:
         self.reads.append(thread_ids)
         return dict.fromkeys(thread_ids, self.run_id) if self._unfinished else {}
 
-    async def latest_run_statuses(self, thread_ids: Collection[UUID]) -> dict[UUID, RunStatus]:
+    async def latest_run_statuses(
+        self, thread_ids: Collection[ThreadId]
+    ) -> dict[ThreadId, RunStatus]:
         self.reads.append(thread_ids)
         return dict.fromkeys(thread_ids, RunStatus.SUCCEEDED)
 
-    async def has_unfinished_run(self, thread_id: UUID) -> bool:
+    async def has_unfinished_run(self, thread_id: ThreadId) -> bool:
         self._calls.append("runs")
         return self._unfinished
 
@@ -108,18 +111,18 @@ class FakeThreadRuns(ThreadRunOverview, UnfinishedThreadRuns):
 class FakeProjects:
     """The projects that one user may open."""
 
-    def __init__(self, user_id: UUID, *project_ids: UUID) -> None:
+    def __init__(self, user_id: UUID, *project_ids: ProjectId) -> None:
         self._user_id = user_id
         self._project_ids = list(project_ids)
 
-    async def is_open_to(self, project_id: UUID, user_id: UUID) -> bool:
+    async def is_open_to(self, project_id: ProjectId, user_id: UUID) -> bool:
         return user_id == self._user_id and project_id in self._project_ids
 
-    async def open_project(self, project_id: UUID, user_id: UUID) -> None:
+    async def open_project(self, project_id: ProjectId, user_id: UUID) -> None:
         if not await self.is_open_to(project_id, user_id):
             raise not_found(PROJECT_NOT_FOUND)
 
-    async def ids_open_to(self, user_id: UUID) -> Sequence[UUID]:
+    async def ids_open_to(self, user_id: UUID) -> Sequence[ProjectId]:
         return self._project_ids if user_id == self._user_id else []
 
 
@@ -147,7 +150,7 @@ def _summaries(
 
 
 async def test_a_thread_of_a_project_that_the_user_may_open_is_found() -> None:
-    user_id, project_id = uuid4(), uuid4()
+    user_id, project_id = uuid4(), ProjectId(uuid4())
     thread = _thread(project_id)
     access = ThreadAccess(
         InMemoryThreadRepository(thread), FakeProjects(user_id, project_id).is_open_to
@@ -158,11 +161,11 @@ async def test_a_thread_of_a_project_that_the_user_may_open_is_found() -> None:
 
 @pytest.mark.parametrize("case", ["deleted", "another user", "missing"])
 async def test_any_other_thread_answers_that_the_thread_does_not_exist(case: str) -> None:
-    user_id, project_id = uuid4(), uuid4()
+    user_id, project_id = uuid4(), ProjectId(uuid4())
     thread = _thread(project_id, deleted_at=NOW if case == "deleted" else None)
     projects = FakeProjects(uuid4() if case == "another user" else user_id, project_id)
     access = ThreadAccess(InMemoryThreadRepository(thread), projects.is_open_to)
-    thread_id = uuid4() if case == "missing" else thread.id
+    thread_id = ThreadId(uuid4()) if case == "missing" else thread.id
 
     with pytest.raises(AppError) as raised:
         await access.open_thread(thread_id, user_id)
@@ -172,7 +175,7 @@ async def test_any_other_thread_answers_that_the_thread_does_not_exist(case: str
 
 
 async def test_a_new_thread_has_no_title_and_belongs_to_its_creator() -> None:
-    user_id, project_id = uuid4(), uuid4()
+    user_id, project_id = uuid4(), ProjectId(uuid4())
     repository = InMemoryThreadRepository()
 
     thread = await _threads(repository, FakeProjects(user_id, project_id)).create(
@@ -188,14 +191,14 @@ async def test_a_thread_of_a_project_that_the_user_may_not_open_is_not_created()
     repository = InMemoryThreadRepository()
 
     with pytest.raises(AppError) as raised:
-        await _threads(repository, FakeProjects(uuid4())).create(uuid4(), uuid4())
+        await _threads(repository, FakeProjects(uuid4())).create(ProjectId(uuid4()), uuid4())
 
     assert raised.value.code == ErrorCode.NOT_FOUND
     assert repository.threads == {}
 
 
 async def test_a_change_takes_a_trimmed_title_and_a_status() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
     repository = InMemoryThreadRepository(thread)
     changes = ThreadChanges(
         given=frozenset(ThreadField), title="  Interview plan ", status=ThreadStatus.ARCHIVED
@@ -211,7 +214,7 @@ async def test_a_change_takes_a_trimmed_title_and_a_status() -> None:
 
 
 async def test_a_blank_title_and_a_missing_status_are_both_reported() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
     changes = ThreadChanges(given=frozenset(ThreadField), title="   ", status=None)
 
     with pytest.raises(AppError) as raised:
@@ -234,7 +237,7 @@ def test_a_patch_names_only_the_fields_that_it_gives() -> None:
 
 
 async def test_an_archived_thread_takes_a_new_title_and_stays_archived() -> None:
-    thread = _thread(uuid4(), status=ThreadStatus.ARCHIVED)
+    thread = _thread(ProjectId(uuid4()), status=ThreadStatus.ARCHIVED)
 
     await _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4())).update(
         thread, ThreadChanges(given=frozenset({ThreadField.TITLE}), title="Plan")
@@ -248,7 +251,7 @@ async def test_an_archived_thread_takes_a_new_title_and_stays_archived() -> None
 
 
 def test_the_title_a_thread_has_keeps_the_time_of_its_last_change() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
     thread.rename("Plan", NOW)
 
     thread.rename(" Plan ", LATER)
@@ -257,7 +260,7 @@ def test_the_title_a_thread_has_keeps_the_time_of_its_last_change() -> None:
 
 
 async def test_a_title_and_an_archive_in_one_request_change_both() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
 
     await _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4())).update(
         thread,
@@ -268,7 +271,7 @@ async def test_a_title_and_an_archive_in_one_request_change_both() -> None:
 
 
 async def test_a_status_that_the_thread_has_already_changes_nothing() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
 
     await _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4())).update(
         thread, ThreadChanges(given=frozenset({ThreadField.STATUS}), status=ThreadStatus.ACTIVE)
@@ -278,7 +281,7 @@ async def test_a_status_that_the_thread_has_already_changes_nothing() -> None:
 
 
 async def test_a_deleted_thread_takes_no_change() -> None:
-    thread = _thread(uuid4(), deleted_at=NOW)
+    thread = _thread(ProjectId(uuid4()), deleted_at=NOW)
     threads = _threads(InMemoryThreadRepository(thread), FakeProjects(uuid4()))
 
     with pytest.raises(AppError) as renaming:
@@ -293,7 +296,7 @@ async def test_a_deleted_thread_takes_no_change() -> None:
 
 
 async def test_a_delete_takes_the_lock_of_the_thread_before_reading_its_runs() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
     repository = InMemoryThreadRepository(thread)
 
     await _threads(repository, FakeProjects(uuid4())).delete(thread)
@@ -303,7 +306,7 @@ async def test_a_delete_takes_the_lock_of_the_thread_before_reading_its_runs() -
 
 
 async def test_a_thread_with_an_unfinished_run_is_not_deleted() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
     repository = InMemoryThreadRepository(thread)
 
     with pytest.raises(AppError) as raised:
@@ -314,7 +317,7 @@ async def test_a_thread_with_an_unfinished_run_is_not_deleted() -> None:
 
 
 async def test_a_page_of_threads_reads_the_runs_once_for_all_its_threads() -> None:
-    user_id, project_id = uuid4(), uuid4()
+    user_id, project_id = uuid4(), ProjectId(uuid4())
     threads = [_thread(project_id) for _ in range(3)]
     repository = InMemoryThreadRepository(*threads)
     runs = FakeThreadRuns(repository.calls, unfinished=True)
@@ -329,7 +332,7 @@ async def test_a_page_of_threads_reads_the_runs_once_for_all_its_threads() -> No
 
 
 async def test_the_threads_of_a_user_leave_out_the_projects_they_may_not_open() -> None:
-    user_id, open_project_id, other_project_id = uuid4(), uuid4(), uuid4()
+    user_id, open_project_id, other_project_id = uuid4(), ProjectId(uuid4()), ProjectId(uuid4())
     mine, other = _thread(open_project_id), _thread(other_project_id)
     repository = InMemoryThreadRepository(mine, other)
     summaries = _summaries(
@@ -344,9 +347,9 @@ async def test_the_threads_of_a_user_leave_out_the_projects_they_may_not_open() 
 
 
 def test_a_snapshot_of_a_thread_is_a_copy_that_does_not_follow_it() -> None:
-    thread = _thread(uuid4())
+    thread = _thread(ProjectId(uuid4()))
     snapshot = ThreadSnapshot.of(thread)
-    moved = replace(thread, project_id=uuid4())
+    moved = replace(thread, project_id=ProjectId(uuid4()))
 
     assert (snapshot.id, snapshot.project_id) == (thread.id, thread.project_id)
     assert snapshot.project_id != moved.project_id

@@ -10,6 +10,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.entries import LinkEntry
     from khoailanggraph.domain.entry_rules import DefinitionRules
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
     from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
@@ -35,7 +36,7 @@ class WorkflowDocuments(Protocol):
 class ProjectRuns(Protocol):
     """The runs of a project, as a restore of its documents asks of them."""
 
-    async def has_queued_or_running_run(self, project_id: UUID) -> bool:
+    async def has_queued_or_running_run(self, project_id: ProjectId) -> bool:
         """Whether a run of the project is queued or running: a step of it runs or is about to."""
         ...
 
@@ -58,7 +59,7 @@ class TraceLinkStore(Protocol):
         *,
         project_id: str,
         target_version: int,
-        run_id: UUID | None,
+        run_id: RunId | None,
         step_id: UUID | None,
     ) -> None:
         """Keep the link as the current one between its two items, made while the target had

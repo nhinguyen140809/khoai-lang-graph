@@ -14,6 +14,8 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.shared.types.aggregate_ids import RunId
+
 
 class InterruptStatus(StrEnum):
     """Whether a question of a run to the user waits, got its answer or was dropped."""
@@ -33,7 +35,7 @@ class Interrupt:
     read only."""
 
     id: UUID
-    run_id: UUID
+    run_id: RunId
     step_id: UUID | None
     node: str
     prompt: str
@@ -67,7 +69,7 @@ class ReviewDecision:
 
     id: UUID
     interrupt_id: UUID
-    run_id: UUID
+    run_id: RunId
     decided_by: UUID
     option: str | None
     feedback: str | None

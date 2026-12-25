@@ -10,12 +10,13 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.projects.domain.project import Project, ProjectStatus
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class ProjectRepository(Protocol):
     """The projects, in the transaction of the caller."""
 
-    async def by_id(self, project_id: UUID) -> Project | None:
+    async def by_id(self, project_id: ProjectId) -> Project | None:
         """The project with this id, deleted or not; None when there is none."""
         ...
 
@@ -26,7 +27,7 @@ class ProjectRepository(Protocol):
         first; only those with activity after a time when one is given."""
         ...
 
-    async def ids_of_owner(self, owner_id: UUID) -> Sequence[UUID]:
+    async def ids_of_owner(self, owner_id: UUID) -> Sequence[ProjectId]:
         """The ids of the projects of an owner that are not deleted, archived ones included."""
         ...
 
@@ -43,7 +44,7 @@ class SyncProjectRepository(Protocol):
     """The projects, in the transaction of a caller that does not await, such as a run walking its
     steps."""
 
-    def by_id(self, project_id: UUID) -> Project | None:
+    def by_id(self, project_id: ProjectId) -> Project | None:
         """The project with this id, deleted or not; None when there is none."""
         ...
 

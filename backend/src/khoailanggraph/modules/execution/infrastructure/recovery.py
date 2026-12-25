@@ -21,20 +21,20 @@ from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy import Engine
     from sqlalchemy.orm import Session
+
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 RESTARTED = "The server restarted while the run was working."
 STEP_LOST = "The process that ran the step stopped; the step runs again."
 
 
-def recover_runs(engine: Engine) -> list[UUID]:
+def recover_runs(engine: Engine) -> list[RunId]:
     """What the API does when it starts again: a run that was `running` lost the step in
     progress and fails with `server_restarted`; a run that was `queued` is returned to be started;
     a run that was `interrupted` waits as before."""
-    queued: list[UUID] = []
+    queued: list[RunId] = []
     unfinished = select(RunRow).where(RunRow.status.in_((RunStatus.QUEUED, RunStatus.RUNNING)))
     with make_sync_session_factory(engine)() as session:
         for run in session.scalars(unfinished).all():

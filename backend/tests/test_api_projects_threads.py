@@ -20,6 +20,7 @@ from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.http.pages import encode_cursor
+from khoailanggraph.shared.types.aggregate_ids import ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.app import open_app
 from support.settings import make_settings
@@ -522,7 +523,7 @@ async def test_a_run_that_starts_while_its_thread_is_deleted_keeps_the_thread(
                     run_config_json=b"{}",
                 )
             )
-        return lock_thread(locked_thread_id)
+        return lock_thread(ThreadId(locked_thread_id))
 
     with patch.object(thread_repositories, "lock_thread", run_started_first):
         response = await file_client.delete(f"/threads/{thread_id}")

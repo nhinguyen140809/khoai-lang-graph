@@ -11,9 +11,9 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.ext.asyncio import AsyncSession
+
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
 class SqlProjectRuns(ProjectRuns):
@@ -22,7 +22,7 @@ class SqlProjectRuns(ProjectRuns):
     def __init__(self, db: AsyncSession) -> None:
         self._db = db
 
-    async def has_queued_or_running_run(self, project_id: UUID) -> bool:
+    async def has_queued_or_running_run(self, project_id: ProjectId) -> bool:
         """Whether a run of the project is in the status `queued` or `running`."""
         moving = exists().where(
             RunRow.project_id == project_id,

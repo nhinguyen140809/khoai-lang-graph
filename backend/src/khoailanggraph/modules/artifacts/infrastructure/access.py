@@ -15,8 +15,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
-async def owned_artifact(db: AsyncSession, artifact_id: UUID, user_id: UUID) -> ArtifactRow:
+
+async def owned_artifact(db: AsyncSession, artifact_id: ArtifactId, user_id: UUID) -> ArtifactRow:
     """The live artifact of a project of the user."""
     row = await db.get(ArtifactRow, artifact_id)
     if row is None or row.deleted_at is not None:
@@ -26,7 +28,7 @@ async def owned_artifact(db: AsyncSession, artifact_id: UUID, user_id: UUID) -> 
 
 
 async def owned_item(
-    db: AsyncSession, item_id: UUID, user_id: UUID, *, deleted: bool = False
+    db: AsyncSession, item_id: ItemId, user_id: UUID, *, deleted: bool = False
 ) -> ArtifactItemRow:
     """The item of a project of the user; `deleted` also reads a soft-deleted item, at an old
     version."""

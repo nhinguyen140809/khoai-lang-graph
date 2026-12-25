@@ -40,6 +40,7 @@ from khoailanggraph.modules.exports.domain.export_content import (
     numbered_in_outline,
 )
 from khoailanggraph.modules.exports.domain.export_template import ExportTemplate
+from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
@@ -89,7 +90,7 @@ class FakeProjectDocuments:
         self.asked_kinds: list[Collection[ArtifactKind]] = []
 
     async def of_kinds(
-        self, project_id: UUID, kinds: Collection[ArtifactKind]
+        self, project_id: ProjectId, kinds: Collection[ArtifactKind]
     ) -> list[SourceDocument]:
         self.asked_kinds.append(kinds)
         return [document for document in self.documents if document.artifact.kind in kinds]
@@ -101,7 +102,7 @@ class FakeTraceabilityMatrices:
     def __init__(self) -> None:
         self.reads = 0
 
-    async def of_project(self, project_id: UUID) -> TraceabilityMatrix:
+    async def of_project(self, project_id: ProjectId) -> TraceabilityMatrix:
         self.reads += 1
         return TraceabilityMatrix(columns=(), rows=())
 
@@ -149,7 +150,9 @@ class InMemoryExportRepository:
     async def by_id(self, export_id: UUID) -> Export | None:
         return self.exports.get(export_id)
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> ExportPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> ExportPage:
         return ExportPage(list(self.exports.values())[cursor : cursor + limit], None)
 
 
@@ -178,7 +181,7 @@ def _creation(
 
 def _request(template: str = TEMPLATE.key, format_name: str = "markdown") -> ExportRequest:
     return ExportRequest(
-        project_id=uuid4(),
+        project_id=ProjectId(uuid4()),
         project_name=None,
         requested_by=uuid4(),
         template=template,
@@ -299,7 +302,7 @@ async def test_a_project_without_a_document_of_the_template_makes_no_export() ->
 def _export(owner: UUID, *, storage_key: str | None, status: ExportStatus) -> Export:
     return Export(
         id=uuid4(),
-        project_id=uuid4(),
+        project_id=ProjectId(uuid4()),
         requested_by=owner,
         template=TEMPLATE.key,
         format=ExportFormat.MARKDOWN,
@@ -316,7 +319,7 @@ def _export(owner: UUID, *, storage_key: str | None, status: ExportStatus) -> Ex
 def _access(
     exports: InMemoryExportRepository, files: InMemoryExportFileStorage, owner: UUID
 ) -> ExportAccess:
-    async def can_open_project(project_id: UUID, user_id: UUID) -> bool:
+    async def can_open_project(project_id: ProjectId, user_id: UUID) -> bool:
         return user_id == owner
 
     return ExportAccess(exports, files, can_open_project)
@@ -358,7 +361,7 @@ def test_a_ready_export_takes_the_file_that_was_stored() -> None:
 
     export = Export.ready(
         export_id=uuid4(),
-        project_id=uuid4(),
+        project_id=ProjectId(uuid4()),
         requested_by=uuid4(),
         template=TEMPLATE.key,
         export_format=ExportFormat.MARKDOWN,

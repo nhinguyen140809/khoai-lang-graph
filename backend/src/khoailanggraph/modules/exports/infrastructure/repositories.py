@@ -22,6 +22,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
 
 def _export_of(row: ExportRow) -> Export:
     return Export(
@@ -86,7 +88,9 @@ class SqlExportRepository(ExportReadRepository, ExportWriteRepository):
         row = await self._session.get(ExportRow, export_id)
         return None if row is None else _export_of(row)
 
-    async def page_of_project(self, project_id: UUID, *, cursor: int, limit: int) -> ExportPage:
+    async def page_of_project(
+        self, project_id: ProjectId, *, cursor: int, limit: int
+    ) -> ExportPage:
         """The exports of a project, newest first."""
         statement = (
             select(ExportRow)

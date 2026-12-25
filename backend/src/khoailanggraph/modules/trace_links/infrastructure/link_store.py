@@ -20,6 +20,8 @@ if TYPE_CHECKING:
     from sqlalchemy import ColumnElement
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
+
 
 class SqlTraceLinkStore(TraceLinkStore):
     """The trace links of the projects, through the session of the caller, who commits."""
@@ -43,7 +45,7 @@ class SqlTraceLinkStore(TraceLinkStore):
         *,
         project_id: str,
         target_version: int,
-        run_id: UUID | None,
+        run_id: RunId | None,
         step_id: UUID | None,
     ) -> None:
         """Keep the link as the current one between its two items, made while the target had
@@ -91,7 +93,7 @@ class SqlTraceLinkStore(TraceLinkStore):
             .execution_options(synchronize_session=False)
         )
 
-    def remove_links_of_steps(self, project_id: UUID, step_ids: Collection[UUID]) -> None:
+    def remove_links_of_steps(self, project_id: ProjectId, step_ids: Collection[UUID]) -> None:
         """Remove the current links of a project that the steps made."""
         now = utcnow()
         for link in self._session.scalars(
@@ -128,7 +130,9 @@ def trace_link_store(session: Session) -> TraceLinkStore:
     return SqlTraceLinkStore(session)
 
 
-def remove_links_of_steps(session: Session, project_id: UUID, step_ids: Collection[UUID]) -> None:
+def remove_links_of_steps(
+    session: Session, project_id: ProjectId, step_ids: Collection[UUID]
+) -> None:
     """Remove the current links of a project that the steps made, through the session of the
     caller, who commits."""
     SqlTraceLinkStore(session).remove_links_of_steps(project_id, step_ids)

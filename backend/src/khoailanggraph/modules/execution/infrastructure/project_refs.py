@@ -11,12 +11,11 @@ from khoailanggraph.modules.workflow import StagedEntryReader, next_persona
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.orm import Session
 
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
     from khoailanggraph.modules.workflow import ItemRecord, REState
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 # The state fields that hold an artifact. The items of an artifact are read when a step runs.
 ARTIFACT_FIELDS = ("elicitation_plan", "research_corpus", "validation_report")
@@ -24,7 +23,7 @@ TRANSCRIPT = "interview_transcript"
 
 
 def project_refs(
-    session: Session, entries: StagedEntryLookup, project_id: UUID
+    session: Session, entries: StagedEntryLookup, project_id: ProjectId
 ) -> dict[str, object]:
     """The state fields that refer to the documents the project holds now, as `entries` reads
     them."""

@@ -21,6 +21,7 @@ from khoailanggraph.platform.db import StrEnumType
 
 if TYPE_CHECKING:
     from khoailanggraph.shared.types.agent_role import AgentRole
+    from khoailanggraph.shared.types.aggregate_ids import RunId
 
 
 class Actor(StrEnum):
@@ -37,7 +38,7 @@ class Origin:
     actor: Actor
     agent_role: AgentRole | None = None
     user_id: uuid.UUID | None = None
-    run_id: uuid.UUID | None = None
+    run_id: RunId | None = None
     step_id: uuid.UUID | None = None
 
     @classmethod
@@ -48,7 +49,7 @@ class Origin:
     def of_agent(  # noqa: D102 - older than the rule
         cls,
         agent_role: AgentRole | None = None,
-        run_id: uuid.UUID | None = None,
+        run_id: RunId | None = None,
         step_id: uuid.UUID | None = None,
     ) -> Origin:
         return cls(actor=Actor.AGENT, agent_role=agent_role, run_id=run_id, step_id=step_id)

@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
+
 
 GROUPS = ("day", "project", "agent_role", "model")
 # The group of the days, which is ordered by day rather than by cost.
@@ -67,7 +69,11 @@ async def usage_of_month(
     groups: dict[str, Usage] = {}
 
     def add(
-        usage: Usage, day: str, project_id: UUID, agent_role: AgentRole | None, model: str | None
+        usage: Usage,
+        day: str,
+        project_id: ProjectId,
+        agent_role: AgentRole | None,
+        model: str | None,
     ) -> None:
         nonlocal total
         total = add_usage(total, usage)

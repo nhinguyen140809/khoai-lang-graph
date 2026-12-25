@@ -29,14 +29,13 @@ from khoailanggraph.modules.trace_links import remove_links_of_steps
 from khoailanggraph.platform.clock import utcnow
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy.orm import Session
 
     from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 
-def bring_back(session: Session, project_id: UUID, from_step: RunStepRow, by: Origin) -> None:
+def bring_back(session: Session, project_id: ProjectId, from_step: RunStepRow, by: Origin) -> None:
     """Set the documents of the project back to how they were before `from_step` ran."""
     later = set(
         session.scalars(

@@ -10,12 +10,12 @@ from khoailanggraph.modules.threads.domain.message import MessageAuthor
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 
 if TYPE_CHECKING:
-    from uuid import UUID
-
     from sqlalchemy import Select
 
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId
 
-def latest_messages(thread_id: UUID, count: int) -> Select[MessageRow]:
+
+def latest_messages(thread_id: ThreadId, count: int) -> Select[MessageRow]:
     """The last messages of a thread, the newest first."""
     return (
         select(MessageRow)

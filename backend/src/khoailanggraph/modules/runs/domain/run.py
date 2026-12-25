@@ -16,6 +16,7 @@ if TYPE_CHECKING:
     from uuid import UUID
 
     from khoailanggraph.modules.workflow import StageName
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
     from khoailanggraph.shared.types.errors import ErrorCode
 
 # A run that has not ended: a thread has at most one such run of each workflow.
@@ -58,15 +59,15 @@ class NewRun:
     no usage yet. A retry names the step it starts from; `chosen_settings` is what the sender chose
     for the run, kept so that a later retry repeats the choices only."""
 
-    id: UUID
-    thread_id: UUID
-    project_id: UUID
+    id: RunId
+    thread_id: ThreadId
+    project_id: ProjectId
     started_by: UUID
     workflow_name: str
     workflow_version: int
     current_stage: StageName
     config: Mapping[str, object]
-    retry_of_run_id: UUID | None
+    retry_of_run_id: RunId | None
     retry_from_step_id: UUID | None
     chosen_settings: Mapping[str, object]
 
@@ -80,9 +81,9 @@ class Run:
     raises `invalid_state`, and a finished run never changes again. `config`, `usage` and
     `run_input` are the JSON objects that the run keeps, read only."""
 
-    id: UUID
-    thread_id: UUID
-    project_id: UUID
+    id: RunId
+    thread_id: ThreadId
+    project_id: ProjectId
     number: int
     started_by: UUID
     workflow_name: str
@@ -91,7 +92,7 @@ class Run:
     current_stage: StageName
     iteration_count: int
     config: Mapping[str, object]
-    retry_of_run_id: UUID | None
+    retry_of_run_id: RunId | None
     failure: RunFailure | None
     usage: Mapping[str, object]
     step_count: int
