@@ -19,9 +19,8 @@ from typing import Any
 from httpx import ASGITransport, AsyncClient
 from opentelemetry.sdk.trace.export import ConsoleSpanExporter, SimpleSpanProcessor
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
-from khoailanggraph.agents.workflows import MAIN_WORKFLOW
 from khoailanggraph.main import create_app
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW, latest_definition
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.shared.observability.tracing import PayloadMode, start_tracing
 from khoailanggraph_evals.client import SUCCEEDED, AppClient, CaseWalk

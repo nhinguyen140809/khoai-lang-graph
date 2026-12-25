@@ -6,13 +6,10 @@ from typing import Any, Literal
 
 from pydantic import BaseModel
 
-from khoailanggraph.domain.statuses import (
-    DirectiveSource,
-    InterruptStatus,
-    StepStatus,
-)
+from khoailanggraph.domain.statuses import InterruptStatus
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
+from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_status import RunStatus

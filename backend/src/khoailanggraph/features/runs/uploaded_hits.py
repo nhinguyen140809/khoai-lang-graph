@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session
 
-from khoailanggraph.agents.requirements_engineering import upload_hit
 from khoailanggraph.modules.documents import sync_documents_facade
+from khoailanggraph.modules.workflow import upload_hit
 
 if TYPE_CHECKING:
     from uuid import UUID

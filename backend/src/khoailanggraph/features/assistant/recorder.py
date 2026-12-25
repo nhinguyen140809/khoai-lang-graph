@@ -13,9 +13,6 @@ from typing import TYPE_CHECKING, Any, Literal
 
 from sqlalchemy import delete, select
 
-from khoailanggraph.agents import workflows
-from khoailanggraph.agents.assistance import definition as assistance
-from khoailanggraph.domain.statuses import StepStatus
 from khoailanggraph.features.assistant import service
 from khoailanggraph.features.runs import service as runs_service
 from khoailanggraph.features.runs.models import RunEventRow, RunRow, RunStepRow
@@ -26,6 +23,8 @@ from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus
+from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
@@ -94,8 +93,8 @@ async def start_reply(
             project_id=thread.project_id,
             number=number,
             started_by=user_id,
-            workflow_name=workflows.ASSISTANCE.name,
-            workflow_version=workflows.ASSISTANCE.version,
+            workflow_name=ASSISTANCE.name,
+            workflow_version=ASSISTANCE.version,
             status=RunStatus.RUNNING,
             current_stage=stage,
             run_config_json=json_bytes(_run_config(language)),

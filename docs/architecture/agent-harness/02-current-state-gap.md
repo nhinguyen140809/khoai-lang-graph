@@ -49,10 +49,10 @@ Bảng dưới đây liệt kê những phần đã có.
 
 | Phần đã có | Bằng chứng |
 |---|---|
-| Khung workflow có thứ tự bước do code quyết định, các giai đoạn và review point cố định | `agents/requirements_engineering/graph.py`, `definition.v2.json` |
+| Khung workflow có thứ tự bước do code quyết định, các giai đoạn và review point cố định | `modules/workflow/requirements_engineering/graph.py`, `definition.v2.json` |
 | Mỗi role là một node; node gọi model qua `_invoke` | `nodes.py:260` |
 | Vòng tool duy nhất của workflow: `corpus_builder` tìm web | `nodes.py:822` (`_search_for_corpus`), `corpus_search.run_search_loop` |
-| Assistant đọc dữ liệu qua 14 read tool, tối đa `max_reads` lần | `agents/assistance/definition.v1.json` (khóa `tools`), `features/assistant/service.py` |
+| Assistant đọc dữ liệu qua 14 read tool, tối đa `max_reads` lần | `modules/workflow/assistance/definition.v1.json` (khóa `tools`), `features/assistant/service.py` |
 
 Workflow là lựa chọn phù hợp cho khung của hệ thống, vì người dùng review ở các điểm cố định và chi phí của một run ước lượng được trước. Điểm còn thiếu nằm bên trong từng bước. Một số việc đòi hỏi model tra cứu rồi tự sửa, ví dụ phân tích nhiều cuộc phỏng vấn hoặc sửa specification theo lỗi của validator. Hiện tại model phải hoàn thành những việc này trong một lần gọi.
 
@@ -115,7 +115,7 @@ Context là toàn bộ nội dung được gửi cho model trong một lần g�
 | Khía cạnh | Hiện tại | Bằng chứng | Khoảng cách |
 |---|---|---|---|
 | Ai dựng context | Mỗi node tự đọc qua `ArtifactSink` và ghép thành dict `prompt_values`. **Đã sửa một phần**: node đọc qua `EntryReader` của bước (PR 6.2); giá trị đi qua `ContextBuilder` theo công thức của role, công thức khai báo section nào role được nhận (PR 4.4); node vẫn tự viết text của từng section; cột bằng chứng mô tả code trước khi sửa | ví dụ `analyst_node`, `nodes.py:2160-2200`; `requirement_engineer_node`, `nodes.py:2600-2640` | Không có thành phần context riêng; logic lặp ở 11 node |
-| Cấu trúc prompt | System cố định theo version, User có các tag dữ liệu | `agents/prompts.py`, prompt `.md` có frontmatter khai báo input | Không có khoảng cách; nên dùng tiếp |
+| Cấu trúc prompt | System cố định theo version, User có các tag dữ liệu | `modules/workflow/prompts.py`, prompt `.md` có frontmatter khai báo input | Không có khoảng cách; nên dùng tiếp |
 | Thứ tự ổn định cho cache | Item sắp theo key, field theo thứ tự schema | `views.py` | Không có khoảng cách; nên dùng tiếp |
 | Cache với Anthropic | Không gửi `cache_control` | `llm/factory.py:98`, issue #126 | Không có cache với model Anthropic |
 | Chọn dữ liệu | Đưa hết trước: analyst nhận mọi message của mọi transcript và toàn bộ analysis; engineer nhận toàn bộ analysis và specification | `nodes.py:2164-2190`, `2610-2640` | Số token tăng tuyến tính theo kích thước project; không có ngân sách token |

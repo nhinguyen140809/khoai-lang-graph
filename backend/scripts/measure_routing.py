@@ -22,9 +22,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from khoailanggraph.agents.requirements_engineering.nodes import ask_router
-from khoailanggraph.agents.requirements_engineering.project_holdings import ProjectHoldings
 from khoailanggraph.llm import ModelClients, load_registry
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import ask_router
+from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
+    ProjectHoldings,
+)
 from khoailanggraph.settings import get_settings
 
 if TYPE_CHECKING:

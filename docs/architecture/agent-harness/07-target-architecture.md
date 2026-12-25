@@ -449,7 +449,7 @@ class AgentRole(Protocol):
 
 Các interface để đọc dữ liệu, như `EntryReader`, `UploadReader` hay `DocumentSearch`, được truyền vào constructor của role. Mỗi role chỉ nhận những interface mà việc của nó cần. `StepContext` chỉ chứa dữ liệu của bước hiện tại.
 
-**Phần đã có trong code** (`agents/requirements_engineering/step.py`). `StepResult` hiện chỉ có các trường đã có nguồn: `status`, `state_update`, `changes`, `reports`, `notes` và `directives` (id của các chỉ thị mà bước là bước đầu tiên của node nhận được; `RunWalker` ghi `consumed_by_step_id` cho chúng khi lưu bước). Trường `report` của thiết kế thành `reports`, vì một bước báo cáo hai lần khi agent hỏi người dùng trước rồi mới viết. Các trường còn lại được thêm khi phần tạo ra chúng có code: `comment_answers` và `messages_read` khi agent xử lý comment (G34), `review` khi review brief không còn nằm trong state, `outcome` khi một role chạy dạng loop (G19).
+**Phần đã có trong code** (`modules/workflow/requirements_engineering/step.py`). `StepResult` hiện chỉ có các trường đã có nguồn: `status`, `state_update`, `changes`, `reports`, `notes` và `directives` (id của các chỉ thị mà bước là bước đầu tiên của node nhận được; `RunWalker` ghi `consumed_by_step_id` cho chúng khi lưu bước). Trường `report` của thiết kế thành `reports`, vì một bước báo cáo hai lần khi agent hỏi người dùng trước rồi mới viết. Các trường còn lại được thêm khi phần tạo ra chúng có code: `comment_answers` và `messages_read` khi agent xử lý comment (G34), `review` khi review brief không còn nằm trong state, `outcome` khi một role chạy dạng loop (G19).
 
 `StepContext` hiện có `entries` (interface đọc `EntryReader`, đọc dữ liệu đã lưu cùng các thay đổi của bước) và `changes` (các thao tác ghi vào change set của bước). Node không ghi gì thì nhận `ReadingStep`, không có `changes`. Cả hai chỉ đọc và ghi các artifact kind mà definition cho node đó: `reads` và `writes` của role với agent node, các kind được review với checkpoint; đọc hay ghi kind khác làm bước thất bại. Cả hai còn nhận note và report của bước; [migration plan](08-migration-plan.md) mục 11, dòng 8.3, ghi việc chuyển chúng vào `StepResult`. Cả hai còn có `project_id` và `run_config` của run, nên node không đọc chúng từ state. `StepContext` của node ghi có thêm `brief`, task brief của bước ([context design](04-context-design.md) mục 3). `state` chưa nằm trong `StepContext`: node vẫn nhận state từ LangGraph tới khi executor được tách (G27).
 
@@ -504,7 +504,7 @@ Năm luật dưới đây được thêm vào các contract ở [target design](
 
 Evaluation harness ở `research/` là package riêng; luật 6 của [target design](../target-design.md) mục 1 cấm backend import package này.
 
-Trong giai đoạn chuyển tiếp, code vẫn nằm ở `agents/` và `features/`. Vì vậy luật 3 và luật 4 được viết theo tên package hiện tại và được thêm vào `backend/pyproject.toml` ngay từ giai đoạn 0 của [migration plan](08-migration-plan.md).
+Trong giai đoạn chuyển tiếp, một phần code vẫn nằm ở `features/`. Vì vậy luật 3 và luật 4 được viết theo tên package hiện tại và được thêm vào `backend/pyproject.toml` ngay từ giai đoạn 0 của [migration plan](08-migration-plan.md).
 
 ## 15. Hướng mở rộng
 

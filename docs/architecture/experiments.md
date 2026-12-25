@@ -66,8 +66,8 @@ What the harness replaces, compared with a run started from the web app:
 
 Rules:
 
-- The harness imports only `agents/`, `llm/`, `tools/`, `domain/` and `settings/`, as the [dependency rules](../../backend/CONTRIBUTING.md#layout-and-dependency-rules) state. A workflow change made for an experiment goes into `agents/` as a new workflow definition version; agent code is never copied into `research/`.
-- The code that turns the output of the workflow runtime into steps and usage lives in `agents/`, so that the run executor of the product and the harness record steps the same way.
+- The harness imports only `modules/workflow/`, `llm/`, `tools/`, `domain/` and `settings/`, as the [dependency rules](../../backend/CONTRIBUTING.md#layout-and-dependency-rules) state. A workflow change made for an experiment goes into `agents/` as a new workflow definition version; agent code is never copied into `research/`.
+- The code that turns the output of the workflow runtime into steps and usage lives in `modules/workflow/`, so that the run executor of the product and the harness record steps the same way.
 - The harness creates no run in the database, as [Runtime: what a run is](runtime.md#1-what-a-run-is) states.
 
 ## 3. Inputs
@@ -383,7 +383,7 @@ research/
 1. **Messages during a run.** The harness sends no message while a run works, so the intent router is never used. An experiment on incremental intent needs scripted messages in the case, each with the node after which it is sent.
 2. **Changes asked at checkpoints.** A review policy asks for changes only in words (feedback or answers), as a person does; no policy edits items.
 3. **State after a run.** The checkpoint store in memory drops the state when the record is written. A store in a local file keeps it for inspecting a run step by step, at the cost of disk space.
-4. **Step recording.** Section 2 assumes that the code turning the runtime output into steps lives in `agents/`. Its exact module depends on how the run executor of the product is built.
+4. **Step recording.** Section 2 assumes that the code turning the runtime output into steps lives in `modules/workflow/`. Its exact module depends on how the run executor of the product is built.
 5. **Quality metrics and references.** They depend on the research questions, which are not fixed.
 
 ## 11. Review checklist

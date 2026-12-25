@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering.project_holdings import (
+from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     TITLE_LENGTH,
     ProjectHoldings,
     StageKey,

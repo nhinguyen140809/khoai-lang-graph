@@ -6,8 +6,8 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
-from khoailanggraph.agents.requirements_engineering import StagedEntryReader, next_persona
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
+from khoailanggraph.modules.workflow import StagedEntryReader, next_persona
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
@@ -15,8 +15,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.agents.requirements_engineering import ItemRecord, REState
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
+    from khoailanggraph.modules.workflow import ItemRecord, REState
 
 # The state fields that hold an artifact. The items of an artifact are read when a step runs.
 ARTIFACT_FIELDS = ("elicitation_plan", "research_corpus", "validation_report")

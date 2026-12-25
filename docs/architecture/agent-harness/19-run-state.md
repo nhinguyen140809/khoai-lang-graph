@@ -18,7 +18,7 @@
 
 ## 1. Phạm vi và căn cứ
 
-Tài liệu này xét `REState` (`agents/requirements_engineering/state.py`), ba hàm dựng state trong `features/runs/executor.py` (`_started_state`, `_resumed_state`, `_retried_state`) và các hàm của node đọc lại câu trả lời của người dùng (`_decisions_of`, `_directive_for`, `_may_ask` trong `nodes.py`).
+Tài liệu này xét `REState` (`modules/workflow/requirements_engineering/state.py`), ba hàm dựng state trong `features/runs/executor.py` (`_started_state`, `_resumed_state`, `_retried_state`) và các hàm của node đọc lại câu trả lời của người dùng (`_decisions_of`, `_directive_for`, `_may_ask` trong `nodes.py`).
 
 Căn cứ thiết kế:
 

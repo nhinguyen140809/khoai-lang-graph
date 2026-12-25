@@ -8,8 +8,8 @@ from typing import TYPE_CHECKING
 
 from dotenv import dotenv_values
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunParameters
+from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.settings.base import concerns
 from khoailanggraph.settings.config_file import paths_of
 from khoailanggraph_evals.cases import ItemsExpectation, select_cases

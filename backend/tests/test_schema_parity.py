@@ -13,8 +13,8 @@ from typing import Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition as workflow
 from khoailanggraph.domain import registry
+from khoailanggraph.modules.workflow.requirements_engineering import definition as workflow
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DOCS_SCHEMAS = REPO_ROOT / "docs" / "schemas"
@@ -53,7 +53,7 @@ def test_every_published_definition_version_is_served_from_the_package() -> None
 
 
 def test_a_prompt_of_the_docs_is_the_prompt_of_the_package() -> None:
-    package = REPO_ROOT / "backend" / "src" / "khoailanggraph" / "agents"
+    package = REPO_ROOT / "backend" / "src" / "khoailanggraph" / "modules" / "workflow"
     prompts = package / "requirements_engineering" / "prompts"
 
     docs = sorted((DOCS_WORKFLOW / "prompts").glob("*.md"))

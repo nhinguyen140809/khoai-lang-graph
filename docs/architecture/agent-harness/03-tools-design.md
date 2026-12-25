@@ -367,7 +367,7 @@ Giới hạn mặc định của loop (đọc từ `run_parameters_schema` của
 
 ## 7. Mô tả tool là dữ liệu có version
 
-- File `agents/requirements_engineering/tools/<tool>.v<n>.md`, cùng quy ước frontmatter với prompt (hiện đã có `tools/search_web.md` không version).
+- File `modules/workflow/requirements_engineering/tools/<tool>.v<n>.md`, cùng quy ước frontmatter với prompt (hiện đã có `tools/search_web.md` không version).
 - Definition khai báo cho mỗi role: danh sách tool và version của mô tả, cạnh `prompt_version`:
 
 ```json

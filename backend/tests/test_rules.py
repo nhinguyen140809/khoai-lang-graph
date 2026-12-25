@@ -6,7 +6,6 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering import definition as wf
 from khoailanggraph.domain.entries import ItemEntry
 from khoailanggraph.domain.errors import IntegrityError, RuleName, Violation
 from khoailanggraph.domain.rules import (
@@ -18,6 +17,7 @@ from khoailanggraph.domain.rules import (
     check_parent,
     validate_content,
 )
+from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from support.change_sets import ANALYSIS, PERSONA, PROJECT, RAW, SECTION, STORY
 
 if TYPE_CHECKING:

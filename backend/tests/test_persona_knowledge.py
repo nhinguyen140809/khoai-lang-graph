@@ -4,7 +4,9 @@ from __future__ import annotations
 
 from typing import Any, cast
 
-from khoailanggraph.agents.requirements_engineering.persona_knowledge import persona_knowledge
+from khoailanggraph.modules.workflow.requirements_engineering.persona_knowledge import (
+    persona_knowledge,
+)
 from support.run_context import AGENT_LIMITS
 
 

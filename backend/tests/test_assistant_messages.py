@@ -9,13 +9,13 @@ from typing import TYPE_CHECKING, Any, get_args
 
 import pytest
 
-from khoailanggraph.agents.shared.catalogs import command_catalog
 from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.features.assistant.schemas import DecisionKind, ToolName
 from khoailanggraph.features.assistant.tools import ToolContext, run_tool
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
+from khoailanggraph.modules.workflow.shared.catalogs import command_catalog
 from khoailanggraph.settings import AssistantSettings
 from support.scripts import load_script
 

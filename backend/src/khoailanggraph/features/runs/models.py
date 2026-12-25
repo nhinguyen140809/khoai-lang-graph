@@ -15,12 +15,8 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.domain.statuses import (
-    UNFINISHED_RUN_STATUSES,
-    DirectiveSource,
-    InterruptStatus,
-    StepStatus,
-)
+from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES, InterruptStatus
+from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id

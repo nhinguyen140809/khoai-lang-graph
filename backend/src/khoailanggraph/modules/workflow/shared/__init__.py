@@ -1,0 +1,6 @@
+"""What every workflow shares: the schema that a definition is valid against, and the catalogs that
+its stages, its tools and its answers name entries of."""
+
+from khoailanggraph.modules.workflow.shared.catalogs import act_catalog
+
+__all__ = ["act_catalog"]

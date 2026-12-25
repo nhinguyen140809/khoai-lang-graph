@@ -124,7 +124,7 @@ uv run python scripts/export_run.py data/demo.db ../docs/demo/run
 ## Decision layer (Jev)
 
 At three gates of the workflow, a bounded decision model
-(`agents/requirements_engineering/decisions.py`) can check the value that the LLM gave: whether an
+(`modules/workflow/requirements_engineering/decisions.py`) can check the value that the LLM gave: whether an
 interview stops (`interview_turn_policy`), whether a spec has the right type and priority
 (`spec_type_priority_review`), and whether the validation passed (`validation_status_review`).
 

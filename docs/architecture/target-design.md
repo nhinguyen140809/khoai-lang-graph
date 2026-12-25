@@ -485,10 +485,10 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `api/errors.py`, `platform/http/` (dependency của request, Page, Cursor, idempotency, rate limit) | Phần error đã ở `shared/types`. `platform/http/` chuyển thành một package của `shared/`, không vào `shared/types` vì nó dùng FastAPI và SQLAlchemy |
 | `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain` |
 | `domain/run_config` | `modules/runs/domain` |
-| `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py` |
-| `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`) |
-| `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader |
-| `agents/prompts.py` | `modules/workflow` (`prompts/`) |
+| `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py`. Đã chuyển thư mục sang `modules/workflow/requirements_engineering/`; việc đổi tên và tách `nodes.py` chưa làm |
+| `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`). Đã chuyển thư mục sang `modules/workflow/shared/`; việc chia vào `definition/` và `prompts/` chưa làm |
+| `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
+| `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
 | `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`; `threads`, `artifacts`, `llm` giữ tên hiện tại) |
 | `features/runs/executor.py` (RunWalker, RunExecutor, UsageGate, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
 | `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router) |

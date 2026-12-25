@@ -11,13 +11,17 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents.requirements_engineering import ArtifactRef, ItemRef, latest_definition
 from khoailanggraph.features.runs.change_sets import run_unit_of_work
 from khoailanggraph.features.runs.models import RunEventRow, RunStepRow
 from khoailanggraph.llm.note_stream import fit_note
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.workflow import (
+    ArtifactRef,
+    ItemRef,
+    latest_definition,
+)
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number

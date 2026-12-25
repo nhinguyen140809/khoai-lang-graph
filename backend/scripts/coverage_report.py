@@ -29,7 +29,7 @@ if TYPE_CHECKING:
 MARKER = "<!-- backend-coverage-report -->"
 PACKAGE = PurePosixPath("src/khoailanggraph")
 # The packages whose parts are listed one by one.
-SPLIT_PACKAGES = ("agents", "features")
+SPLIT_PACKAGES = ("features", "modules")
 NEW_FILE = re.compile(r"^\+\+\+ b/(?P<path>.+)$")
 HUNK = re.compile(r"^@@ -\S+ \+(?P<start>\d+)(?:,(?P<count>\d+))? @@")
 

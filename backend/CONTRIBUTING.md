@@ -40,14 +40,13 @@ Every suppression names its rule (`# noqa: S603`, `# type: ignore[arg-type]`) an
 Current layout and rules, enforced by import-linter in `just lint` and CI:
 
 ```text
-features/*    -> modules/*, agents, llm, tools, integrations, platform, domain, settings
-modules/*     -> agents, llm, tools, integrations, platform, domain, settings  (inside: see below)
-api/          -> features/* (through their package and routers), platform, domain, settings  (the HTTP edge)
-composition/  -> everything                    (the composition root: the container, the tables of every module, and the adapters between modules)
-agents        -> llm, tools, domain, settings  (never features/, api/, fastapi, platform.db)
-tools         -> agents.ports, integrations, platform, domain, settings
-llm           -> settings
-domain        -> nothing                       (standard library and Pydantic only; no I/O, no settings)
+features/*        -> modules/*, llm, tools, integrations, platform, domain, settings
+modules/*         -> llm, tools, integrations, platform, domain, settings  (inside: see below)
+api/              -> features/* (through their package and routers), platform, domain, settings
+modules/workflow  -> llm, domain, settings  (no other module; never features/, api/, fastapi, platform.db)
+tools             -> integrations, platform, domain, settings
+llm               -> settings
+domain            -> nothing               (standard library and Pydantic only; no I/O, no settings)
 ```
 
 The evaluation harness is not part of `backend/`, and the backend never imports it. It is [`research/evals/`](../research/evals/README.md) at the root of the repository and runs the workflow through the API of the app, in the same process. From the package it uses only `create_app`, the definition of the workflow, the settings, the clock and the tracing. Renaming a step, a checkpoint, an agent role or a kind of item can break a case; `just eval check` tells.
@@ -62,9 +61,9 @@ A third-party library is imported only by the code that adapts it (contracts in 
 
 | Library | Imported only by |
 |---|---|
-| `langgraph` | The graph walker; today `agents/requirements_engineering/graph.py` and `routing.py` |
+| `langgraph` | The graph walker; today `modules/workflow/requirements_engineering/graph.py` and `routing.py` |
 | `langchain_openai`, `openai`, `langchain_anthropic`, `anthropic`, `typesafe_sdk` | The adapter of the provider in `llm/providers/`; `typesafe_sdk` by the decision layer |
-| `langchain_core` | `agents/`, `llm/` and the loop of the agents in `shared/agents/loop.py` |
+| `langchain_core` | `modules/workflow/`, `llm/` and the loop of the agents in `shared/agents/loop.py` |
 | `fastapi`, `starlette` | `main.py`, `api/`, `platform/http/`, the routers and request dependencies of `features/`; today also `runs/background.py` |
 | `sqlalchemy`, `alembic` | `main.py`, `platform/`, `api/`, `features/`, the `infrastructure` of each module |
 | `pydantic_settings`, `dotenv` | `settings/` |
@@ -82,6 +81,7 @@ Target layout ([target design](../docs/architecture/target-design.md)): one pack
 - **A module that a lower module needs data from** declares a port and lets the other implement it, so the imports keep one direction. The adapter names the port it implements as its base (see "An implementation names its interface" below). Only the lower module declares a port, so that import keeps the one direction; two modules that each declared a port for the other would import each other. An adapter that the workflow would write for a module lives in the runs or the composition root, since the workflow imports no module. Another module reaches an adapter of a module through a function of its package that returns the interface (`item_directory(db)`, like `projects_facade(db)`), never through the class of its infrastructure. The modules whose data belongs to a project import `projects`, so `projects` imports none of them: the counts and the status of the runs and the items of a project come through the ports `RunOverview`, `UnfinishedRuns` and `ItemCounts` of `modules/projects/application/ports.py`, one port for each use case that reads them, which runs and artifacts implement and the container wires. The threads read their runs the same way, through `ThreadRunOverview` and `UnfinishedThreadRuns` of `modules/threads/application/ports.py`; a list reads the runs of a whole page of threads in one query per port, never one per thread. Another module reads a project as a `ProjectSnapshot`, which it cannot change, and a route of another module that names a project guards it with `OwnedProjectSnapshot` or `OwnsProject` of the projects package; a thread likewise, as a `ThreadSnapshot` that holds only what other modules read, guarded with `OwnedThreadSnapshot` or `OwnsThread`. A field that the API names otherwise than the domain is renamed in the infrastructure (`PROJECT_API_NAMES`, `api_field_names` of `platform/http/field_names.py`), so the application reports its problems by the names of the domain.
 - **A behavior that varies by kind** is a mapping from a closed set to small strategies that the application takes through its constructor, not a branch on the kind: `TEXT_EXTRACTORS` maps each `DocumentFormat` to the extractor that recognizes the bytes of the format and reads their plain text, so a new format is one value of the enum and one entry, and a test checks that every format has one. A port with one method is a `Callable` type (`IsProjectOpen`, `ReadFile`), which a bound method of an adapter or a facade fills.
 - **Types that several modules share** without one owning them live in `shared/types/` (`AgentRole`, `Language`, `RunDefaults`, `RunStatus`), each one enum or type that every module and schema uses as it is, never a copy as a `Literal`; the kinds that the workflow lists (`ArtifactKind`, `ItemKind`, `LinkType` of `shared/types/workflow_kinds.py`) are `NewType`s of `str`, since only the workflow knows their values; the shape of run defaults in a request and a response is `RunDefaultsSchema` of `platform/http/run_defaults.py`. The building blocks of entities that know no domain live there too: an entity that a deletion hides extends `SoftDeletable` and calls `check_not_deleted(message)` in each change, and the changes of a PATCH extend `FieldChanges[Field]`, whose `given` the router reads with `given_fields(body, Field, api_names)` of `platform/http/field_names.py`.
+- **Types that the workflow owns** live in `modules/workflow/domain/`, and the other packages import them from `khoailanggraph.modules.workflow`: the stages (`StageName`, a `NewType` of `str`), and `StepStatus` and `DirectiveSource`, which the workflow sets and the runs keep. Every other package imports the workflow only through that package, never its inside: its `application/` holds the interfaces that the workflow needs from outside and the execution implements, the run context that a step is handed and the result that it returns, and the package also exports the reading of the definition and the graph that the execution walks. The protected contract of the workflow lists by name what the assistant and the endpoint of the definition still import of its inside, until they become modules.
 - **Signing in** goes through a sign-in method (`SignInMethod` of `modules/accounts/application/sign_in_method.py`), which turns some credentials into a user; the password (`PasswordSignInMethod`) is one. `SignIn` opens a session for the user that any method identifies, so a passkey or an outside identity provider is a new class of the interface, with the identity it keeps beside the user, and the sessions stay as they are. Registering, changing the password and the sessions are classes of their own (`PasswordRegistration`, `PasswordChange`, `UserSessions`). A new account is made by `AccountCreation`, whichever method it is made for, so a method that creates the account at its first sign-in reuses it. The password of a user is checked by the domain service `PasswordVerifier` only, for signing in and for changing it alike. The token of a session travels in the cookie of `platform/http/session_cookie.py`, which alone reads, writes and drops it.
 - **The signed-in user** comes from `platform/http/current_user.py` (`CurrentUser`, `SignedIn`), a `SignedInUser` with the id of the user and of the session. The session middleware reads it through the port `SessionReader`, which accounts implement; the container wires it. A route that needs more of the user asks the module that owns it.
 
@@ -155,7 +155,7 @@ A word names one concept in the code, and a concept has one word, in names, para
 - **Time** is timezone-aware UTC (`datetime.now(UTC)`).
 - **Paths** use `pathlib`.
 - **Docstrings:** Google style for public modules, classes and functions. Comments explain why, not what.
-- **Imports:** absolute (`from khoailanggraph.agents...`), sorted by Ruff.
+- **Imports:** absolute (`from khoailanggraph.modules.workflow...`), sorted by Ruff.
 - **What the shared code does is not written again.** A text that is too long is cut with `truncate` or `shorten` of `shared/text.py`, a list is paged with `platform/paging.py`, and a number of a message or a run comes from `platform/numbering.py`. The limits of a run (`max_steps`, `max_cost_usd`) are read through `ExecutionConfig` of `domain/run_config.py`, never from the dict of the config. `tests/architecture/shared_helpers.py` finds a text cut by hand, a JSON column written or read by hand, a next number taken by hand, a page cut by hand, and a limit of a run read from a dict; the places of today are in its baseline.
 
 ### Where a value lives
@@ -214,7 +214,7 @@ The run executor hands a graph one typed `RunContext` (`run_context.py` of the g
 
 ## Agents, prompts and tools
 
-- **Graphs:** today one graph per package under `agents/<graph_name>/` (`state.py`, `nodes.py`, `graph.py`, `prompts/`). Target (not in place yet): nodes split by role and the graph built from the workflow definition.
+- **Graphs:** today one graph per package under `modules/workflow/<graph_name>/` (`state.py`, `nodes.py`, `graph.py`, `prompts/`). Target (not in place yet): nodes split by role and the graph built from the workflow definition.
 - **State** is explicitly typed with annotated reducers, and kept minimal: no lists of item references that can be read from the store.
 - **Nodes** take state and return a partial update. Side effects go through injected interfaces, so nodes are unit-testable.
 - **Prompts live only in versioned `.md` files** (`prompts/<role>.v<n>.md`). Python code holds no text that is sent to a model. A text that is not the whole prompt of a role, such as the task of one call, has a name that starts with an underscore (`prompts/_<name>.v<n>.md`); any package reads it with `load_text` of `shared/prompt_files.py` and puts the values in with `fill`. A change of a prompt is a new file version, selected through the definition; a file that a run has used is never edited. `tests/architecture/model_text.py` finds the messages whose words are in the code; those of today are in its baseline.
@@ -284,7 +284,7 @@ Uploaded documents, web pages and search results are untrusted, and so is agent 
 - A test file imports no other test file: what two test files share (helpers, fixtures, fakes) lives in `tests/support/`. `tests/architecture/suite_layout.py` checks it, and its baseline is empty.
 - A behavior that is planned but not built yet is a test marked `xfail(strict=True)` with the reason, written before the code ([test strategy](../docs/architecture/agent-harness/09-test-strategy.md)).
 - `tests/model_requests/` holds the first request of each kind that the requirements workflow and the assistant send to the model: prompt, context and the schema of the answer. A refactor keeps these files unchanged. A change of agent behavior updates them in the same commit with `uv run pytest tests/test_model_requests.py --update-snapshots`, together with the tests of the new behavior and the eval comparison.
-- Coverage target: at least 80% for `features/*/service.py`, `agents/` and `tools/`.
+- Coverage target: at least 80% for `features/*/service.py`, `modules/workflow/` and `tools/`.
 - The CI measures the coverage and comments it on the pull request, with the changed lines that no test runs. No minimum is checked. To see it on your machine: `uv run pytest -n auto --cov --cov-report=json`, then `uv run python scripts/coverage_report.py coverage.json`.
 - A bug fix includes a test that fails without the fix.
 

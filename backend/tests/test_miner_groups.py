@@ -1,4 +1,4 @@
-from khoailanggraph.agents.requirements_engineering.nodes import group_name
+from khoailanggraph.modules.workflow.requirements_engineering.nodes import group_name
 
 
 def test_a_name_that_differs_in_case_or_spacing_is_the_known_group() -> None:

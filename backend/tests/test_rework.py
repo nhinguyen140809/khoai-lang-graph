@@ -7,12 +7,11 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
-from khoailanggraph.agents.requirements_engineering.live_items import live_items
-from khoailanggraph.agents.requirements_engineering.ports import RunLimitError
-from khoailanggraph.agents.requirements_engineering.rework import DraftWriter
-from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.modules.workflow import RunLimitError, StagedEntryReader
+from khoailanggraph.modules.workflow.requirements_engineering.live_items import live_items
+from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
+from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.shared.types.errors import ErrorCode
 from support.change_sets import (
     ANALYSIS,
@@ -27,7 +26,7 @@ from support.change_sets import (
 )
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.state import ItemRef
+    from khoailanggraph.modules.workflow import ItemRef
 
 
 class _Rework:

@@ -7,10 +7,10 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.agents import workflows
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.threads import ThreadRunOverview, UnfinishedThreadRuns
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 
 if TYPE_CHECKING:
     from collections.abc import Collection
@@ -34,7 +34,7 @@ class SqlThreadRunOverview(ThreadRunOverview):
         rows = await self._db.execute(
             select(RunRow.thread_id, RunRow.id).where(
                 RunRow.thread_id.in_(thread_ids),
-                RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
+                RunRow.workflow_name == MAIN_WORKFLOW.name,
                 RunRow.status.in_(UNFINISHED_RUN_STATUSES),
             )
         )
@@ -46,7 +46,7 @@ class SqlThreadRunOverview(ThreadRunOverview):
         rows = await self._db.execute(
             select(RunRow.thread_id, RunRow.number, RunRow.status).where(
                 RunRow.thread_id.in_(thread_ids),
-                RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
+                RunRow.workflow_name == MAIN_WORKFLOW.name,
             )
         )
         latest: dict[UUID, tuple[int, RunStatus]] = {}

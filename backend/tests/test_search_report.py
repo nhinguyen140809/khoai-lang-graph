@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.agents.requirements_engineering.page_grading import Voice
-from khoailanggraph.agents.requirements_engineering.search_report import report_of
+from khoailanggraph.modules.workflow.requirements_engineering.page_grading import Voice
+from khoailanggraph.modules.workflow.requirements_engineering.search_report import report_of
 from khoailanggraph.shared.search.contract import SearchHit, SearchResult
 from support.run_context import AGENT_LIMITS
 

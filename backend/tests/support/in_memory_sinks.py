@@ -5,24 +5,27 @@ from __future__ import annotations
 from itertools import count
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import DirectiveSink, latest_definition
-from khoailanggraph.agents.requirements_engineering.entry_reader import StagedEntryReader
-from khoailanggraph.agents.requirements_engineering.ports import (
-    ArtifactDirectiveRecord,
-    DirectiveItem,
-)
-from khoailanggraph.agents.requirements_engineering.step import StepContext
-from khoailanggraph.agents.requirements_engineering.step_changes import StepChanges
 from khoailanggraph.domain.change_set import ChangeSet
 from khoailanggraph.domain.changes import ArtifactCreated, ItemAdded, LinkAdded
 from khoailanggraph.domain.keys import SchemaItemKeys
 from khoailanggraph.domain.run_config import RunConfig
-from khoailanggraph.domain.statuses import DirectiveSource, StepStatus
+from khoailanggraph.modules.workflow import (
+    ArtifactDirectiveRecord,
+    DirectiveItem,
+    DirectiveSink,
+    DirectiveSource,
+    NodeId,
+    StagedEntryReader,
+    StepStatus,
+    latest_definition,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
+from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
 from support.in_memory_entries import InMemoryEntryLookup, InMemoryKeyNumbers
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.step_result import StepResult
     from khoailanggraph.domain.entries import LinkEntry
+    from khoailanggraph.modules.workflow import StepResult
 
 
 class InMemoryStepResults:
@@ -187,7 +190,7 @@ class InMemoryDirectiveSink(DirectiveSink):
             id=str(row["id"]),
             kind=str(row["kind"]),
             source=DirectiveSource(row["source"]),
-            target_node=str(row["target_node"]),
+            target_node=NodeId(str(row["target_node"])),
             instruction=str(row["instruction"]),
             iteration=int(row["iteration"]),
             item_ids=[str(entry) for entry in row["item_ids"]],

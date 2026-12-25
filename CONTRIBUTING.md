@@ -224,7 +224,7 @@ The harness of these steps is not built yet. To measure a change of the agents, 
 
 **Rules**
 
-- **Reuse product code.** Import graphs from `khoailanggraph.agents`; add variants via config/parameters, don't fork code into `research/`.
+- **Reuse product code.** Import graphs from `khoailanggraph.modules.workflow`; add variants via config/parameters, don't fork code into `research/`.
 - **Notebooks** are for exploration and figures. Outputs are stripped by `nbstripout` on commit. Promote reusable code to `research/src/`.
 - **Data:** small files (< 10 MB) in Git; larger via DVC. Never commit personal or licensed data without permission; document dataset sources and licenses in `research/datasets/README.md`.
 - **Cost awareness:** estimate LLM cost before large runs; use caching; note actual cost in the experiment README.

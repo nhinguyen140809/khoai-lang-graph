@@ -10,10 +10,10 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any
 
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import DEFAULT_MAX_STEPS
 from khoailanggraph.features.runs import messages, service
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.workflow import latest_definition
 from khoailanggraph.platform.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid

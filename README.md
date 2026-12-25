@@ -96,7 +96,7 @@ flowchart LR
 ```
 
 - **Web app:** talks to the API through typed clients that check each response against a schema.
-- **Backend:** a modular monolith. Business features live in `features/<name>/`; the graphs in `agents/` never import features or HTTP code; `domain/` holds the rules that need no infrastructure. The layering is checked by import-linter.
+- **Backend:** a modular monolith. Business features live in `features/<name>/`; the graphs in `modules/workflow/` never import features, other modules or HTTP code; `domain/` holds the rules that need no infrastructure. The layering is checked by import-linter.
 - **Model layer:** the only place that creates chat models. Agents ask for a role, never for a model.
 
 Diagrams and details: [`docs/architecture/`](docs/architecture/).

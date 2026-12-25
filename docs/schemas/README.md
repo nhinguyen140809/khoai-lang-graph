@@ -180,7 +180,7 @@ The kinds a run may use, and the schema version of each, are chosen by the workf
 |---|---|
 | Source | One Pydantic model per kind and version in a backend package `domain/`. The package imports no other backend package |
 | Conditional rules | The rules of the table above are functions in the same package, next to the models |
-| Used by `agents/` | The output format an agent must return |
+| Used by `modules/workflow/` | The output format an agent must return |
 | Used by `features/` | Validation of `content` when an artifact or item is saved or edited, and the responses of `GET /api/v1/artifact-kinds` and `GET /api/v1/content-schemas/{kind}/{schema_version}` |
 | Used by `research/` | Reading run results in experiments |
 | These files | Exported from the models by a script. A check in continuous integration fails when the exported files differ from the committed ones, so a schema change is visible in review |

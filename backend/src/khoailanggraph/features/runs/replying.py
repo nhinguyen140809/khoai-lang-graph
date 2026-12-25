@@ -19,8 +19,6 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import and_, or_, select
 
-from khoailanggraph.agents import workflows
-from khoailanggraph.agents.requirements_engineering import latest_definition
 from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.domain.statuses import UNFINISHED_RUN_STATUSES
 from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
@@ -36,6 +34,7 @@ from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, latest_definition
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -95,9 +94,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
     """Hand a message about the work of the project to the main workflow: it starts a run, or
     waits as `pending` in the run of the thread that is unfinished."""
     user_id, thread, project, message = rows.user_id, rows.thread, rows.project, rows.message
-    unfinished = await service.unfinished_run_of_thread(
-        session, thread.id, workflows.MAIN_WORKFLOW.name
-    )
+    unfinished = await service.unfinished_run_of_thread(session, thread.id, MAIN_WORKFLOW.name)
     if unfinished is not None:
         message.run_id = unfinished.id
         message.delivery = MessageDelivery.PENDING
@@ -221,7 +218,7 @@ async def _next_waiting(session: AsyncSession, thread_id: UUID) -> MessageRow | 
     """The oldest message of the thread that waits for a run of the assistant that has ended, or
     that is gone because its message was about the work."""
     ended = and_(
-        RunRow.workflow_name == workflows.ASSISTANCE.name,
+        RunRow.workflow_name == ASSISTANCE.name,
         RunRow.status.not_in(UNFINISHED_RUN_STATUSES),
     )
     return await session.scalar(

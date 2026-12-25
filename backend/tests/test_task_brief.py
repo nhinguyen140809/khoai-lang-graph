@@ -4,12 +4,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
-from khoailanggraph.agents.requirements_engineering.task_brief import TaskBrief, brief_of
-from khoailanggraph.domain.statuses import DirectiveSource
+from khoailanggraph.modules.workflow import DirectiveSource
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids
+from khoailanggraph.modules.workflow.requirements_engineering.task_brief import TaskBrief, brief_of
 from support.in_memory_sinks import InMemoryDirectiveSink
 
 if TYPE_CHECKING:
-    from khoailanggraph.agents.requirements_engineering.state import REState
+    from khoailanggraph.modules.workflow import REState
 
 HANDLED_HEADING = "Asked before in this run and already done"
 
@@ -41,7 +42,7 @@ def test_a_step_is_given_only_the_directives_for_its_node_newest_first() -> None
         ("requirement_engineer", "Add a dark mode.", False),
     )
 
-    brief = brief_of("requirement_engineer", state, sink)
+    brief = brief_of(node_ids.REQUIREMENT_ENGINEER, state, sink)
 
     assert [directive["instruction"] for directive in brief.new] == [
         "Add a dark mode.",
@@ -56,7 +57,7 @@ def test_what_the_step_had_before_comes_apart_and_after_what_is_new() -> None:
         ("requirement_engineer", "Add a dark mode.", False),
     )
 
-    brief = brief_of("requirement_engineer", state, sink)
+    brief = brief_of(node_ids.REQUIREMENT_ENGINEER, state, sink)
     told = brief.instruction()
 
     assert brief.given == [brief.new[0]["id"]]
@@ -67,7 +68,9 @@ def test_what_the_step_had_before_comes_apart_and_after_what_is_new() -> None:
 def test_what_the_user_says_again_is_not_listed_as_done() -> None:
     state, sink = _run_with(("requirement_engineer", "Name the booking window.", True))
 
-    told = brief_of("requirement_engineer", state, sink).instruction("Name the booking window.")
+    told = brief_of(node_ids.REQUIREMENT_ENGINEER, state, sink).instruction(
+        "Name the booking window."
+    )
 
     assert told == "Name the booking window."
 
@@ -78,7 +81,7 @@ def test_what_was_done_stays_listed_when_a_new_instruction_only_contains_its_wor
         ("requirement_engineer", "Add a persona for the nurses.", False),
     )
 
-    told = brief_of("requirement_engineer", state, sink).instruction()
+    told = brief_of(node_ids.REQUIREMENT_ENGINEER, state, sink).instruction()
 
     assert told.index(HANDLED_HEADING) < told.index("- Add a persona.")
 

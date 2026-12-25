@@ -9,9 +9,9 @@ from uuid import UUID
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.agents.shared import catalogs
 from khoailanggraph.features.runs.models import RunRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:

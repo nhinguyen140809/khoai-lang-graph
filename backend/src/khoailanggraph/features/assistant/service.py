@@ -19,10 +19,6 @@ from typing import TYPE_CHECKING, Any
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.agents import prompts as prompt_loader
-from khoailanggraph.agents import workflows
-from khoailanggraph.agents.assistance import ASSISTANT_RECIPE
-from khoailanggraph.agents.assistance import definition as assistance
 from khoailanggraph.features.assistant.commands import command_lines, kept_commands
 from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.features.assistant.model_calls import MessageMeter, answered, with_words
@@ -47,6 +43,10 @@ from khoailanggraph.llm.usage import Usage, zero_usage
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.workflow import MAIN_WORKFLOW
+from khoailanggraph.modules.workflow import prompts as prompt_loader
+from khoailanggraph.modules.workflow.assistance import ASSISTANT_RECIPE
+from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -65,7 +65,7 @@ if TYPE_CHECKING:
 
 logger = structlog.get_logger(__name__)
 
-PROMPTS_PACKAGE = "khoailanggraph.agents.assistance"
+PROMPTS_PACKAGE = "khoailanggraph.modules.workflow.assistance"
 ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
 
 
@@ -81,7 +81,7 @@ async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str
             select(RunRow.status, RunRow.current_stage)
             .where(
                 RunRow.project_id == project.id,
-                RunRow.workflow_name == workflows.MAIN_WORKFLOW.name,
+                RunRow.workflow_name == MAIN_WORKFLOW.name,
             )
             .order_by(RunRow.created_at.desc(), RunRow.number.desc())
             .limit(1)

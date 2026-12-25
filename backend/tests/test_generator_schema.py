@@ -8,7 +8,7 @@ from typing import Any, cast
 import pytest
 from pydantic import ValidationError
 
-from khoailanggraph.agents.requirements_engineering.persona_outputs import (
+from khoailanggraph.modules.workflow.requirements_engineering.persona_outputs import (
     GeneratorOutputV2,
     generator_output_for,
 )
