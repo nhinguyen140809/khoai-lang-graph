@@ -5,7 +5,7 @@ retry, or from the last saved state when a stopped walker lost a step."""
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from sqlalchemy import select
 
@@ -41,6 +41,10 @@ from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
+    from collections.abc import Mapping
+
+    from sqlalchemy import ColumnElement
+
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
     from khoailanggraph.shared.random_ids import UUID
 
@@ -73,7 +77,7 @@ class StartingState:
             return self._retried_state(retried_from)
         return self._started_state()
 
-    def _user_messages(self, *where: Any) -> list[MessageRow]:  # noqa: ANN401 - older than the rule
+    def _user_messages(self, *where: ColumnElement[bool]) -> list[MessageRow]:
         """The messages of the user that match `where`, in the order they were sent."""
         return list(
             self.walk.session.scalars(
@@ -145,7 +149,7 @@ class StartingState:
                 clarifications.append(f"- {prompts.get(str(key), str(key))}: {text}")
         state["status"] = RunStatus.RUNNING
         state["interrupt_payload"] = None
-        chosen: dict[str, Any] = next(
+        chosen: Mapping[str, object] = next(
             (entry for entry in read_list(interrupt.options_json) if entry["key"] == option), {}
         )
         self.walk.journal.user_id = decision.decided_by

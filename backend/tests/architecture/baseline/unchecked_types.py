@@ -31,8 +31,6 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.trace_links.infrastructure.schemas": 1,
     "modules.runs.infrastructure.config": 4,
     "modules.execution.infrastructure.graph_walker": 4,
-    "modules.execution.infrastructure.run_execution": 8,
-    "modules.execution.infrastructure.starting_state": 2,
     "modules.execution.infrastructure.message_router": 3,
     "modules.runs.infrastructure.schemas": 3,
     "modules.runs.infrastructure.service": 4,

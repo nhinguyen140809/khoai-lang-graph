@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from functools import partial
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 
 from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session factory
 
@@ -57,7 +57,6 @@ from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.execution.infrastructure.uploaded_hits import uploaded_documents_as_hits
 from khoailanggraph.modules.model_access import usage_of, zero_usage
 from khoailanggraph.modules.projects import (
-    ProjectSnapshot,
     sync_projects_facade,
 )
 from khoailanggraph.modules.runs import ExecutionConfig
@@ -87,7 +86,7 @@ from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
 
     from sqlalchemy import Engine
 
@@ -121,9 +120,13 @@ class RunExecution:
             run = lock_run(session, self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
-            thread = cast("ThreadRow", session.get(ThreadRow, run.thread_id))
+            thread = session.get_one(ThreadRow, run.thread_id)
             projects = sync_projects_facade(session)
             config = read_object(run.run_config_json)
+            project = projects.project_of_any_owner(run.project_id)
+            if project is None:
+                msg = "the project of the run is missing or deleted"
+                raise ValueError(msg)
             month_budget, month_before = self._month_budget(session, run)
             journal = RunJournal(session, run_id=run.id, thread_id=thread.id)
             changes = run_unit_of_work(session).change_set()
@@ -134,7 +137,7 @@ class RunExecution:
                     session=session,
                     run=run,
                     thread=thread,
-                    project=cast("ProjectSnapshot", projects.project_of_any_owner(run.project_id)),
+                    project=project,
                     projects=projects,
                     journal=journal,
                     changes=changes,
@@ -267,13 +270,13 @@ class RunExecution:
             for row in reversed(rows[: runs.history_max_messages])
         ]
 
-    def tool(
-        self, name: str, call: Callable[..., Any], describe: Callable[..., dict[str, Any]]
-    ) -> Callable[..., Any]:
+    def tool[**P, R](
+        self, name: str, call: Callable[P, R], describe: Callable[P, Mapping[str, object]]
+    ) -> Callable[P, R]:
         """A tool of the run: each call is an event, and it may take only so long."""
 
-        def run(*args: Any) -> Any:  # noqa: ANN401 - older than the rule
-            described = describe(*args)
+        def run(*args: P.args, **kwargs: P.kwargs) -> R:
+            described = describe(*args, **kwargs)
             step = self.steps.step
             if step is not None:
                 self.walk.journal.tell(
@@ -282,13 +285,13 @@ class RunExecution:
                 )
                 self.walk.commit()
             return call_tool(
-                name, described, self.dependencies.runs.tool_timeout, partial(call, *args)
+                name, described, self.dependencies.runs.tool_timeout, partial(call, *args, **kwargs)
             )
 
         return run
 
     def _fail_unexpected(self, exc: Exception) -> None:
-        self.walk.run = cast("RunRow", self.walk.session.get(RunRow, self.run_id))
+        self.walk.run = self.walk.session.get_one(RunRow, self.run_id)
         if self.steps.step is not None:
             step = self.walk.session.get(RunStepRow, self.steps.step.id)
             if step is not None:
