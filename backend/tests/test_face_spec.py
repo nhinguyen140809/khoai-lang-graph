@@ -106,6 +106,16 @@ def test_a_choice_that_does_not_fit_the_age_is_dropped() -> None:
     } <= set(notes)
 
 
+def test_a_color_token_that_does_not_fit_the_age_is_dropped() -> None:
+    face, notes = sanitize_face(
+        FaceSpec.model_validate({**ADULT_FACE, "colors": {"hair": "white"}}), "teen"
+    )
+
+    assert face is not None
+    assert "hair" not in face.colors
+    assert "token 'white' does not fit the age 'teen'" in notes
+
+
 def test_a_part_that_a_face_may_not_go_without_cannot_be_null() -> None:
     face, notes = sanitize_face(
         FaceSpec.model_validate({**ADULT_FACE, "parts": {**ADULT_FACE["parts"], "mouth": None}}),

@@ -76,7 +76,7 @@ def token_of(role: str, key: str) -> dict[str, Any] | None:
     """The token of a color role with this key, if the role has one."""
     return next(
         (
-            entry
+            token
             for entry in face_catalog()["colors"]
             if entry["role"] == role
             for token in entry.get("tokens", [])
