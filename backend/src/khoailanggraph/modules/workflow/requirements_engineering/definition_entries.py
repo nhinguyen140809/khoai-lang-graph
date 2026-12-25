@@ -10,8 +10,9 @@ and the schema list the same keys.
 
 from typing import Literal, NotRequired, TypedDict
 
+from khoailanggraph.modules.artifacts.domain.content_rules import ListedValue
 from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules
-from khoailanggraph.modules.artifacts.domain.rules import ArtifactKindRules, ListedValue
+from khoailanggraph.modules.artifacts.domain.placement_rules import ArtifactKindRules
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.stage_name import StageName

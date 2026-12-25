@@ -6,16 +6,15 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 
+from khoailanggraph.modules.artifacts.domain.content_rules import validate_content
 from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, RuleName, Violation
-from khoailanggraph.modules.artifacts.domain.rules import (
+from khoailanggraph.modules.artifacts.domain.link_rules import LinkCandidate, check_link
+from khoailanggraph.modules.artifacts.domain.placement_rules import (
     MAX_SECTION_DEPTH,
-    LinkCandidate,
     check_item_in_artifact,
     check_item_tree,
-    check_link,
     check_parent,
-    validate_content,
 )
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType

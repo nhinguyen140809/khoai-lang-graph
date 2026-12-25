@@ -6,7 +6,7 @@ from typing import Literal, NotRequired, TypedDict, Unpack
 
 import structlog
 
-from khoailanggraph.modules.artifacts.domain import rules as domain_rules
+from khoailanggraph.modules.artifacts.domain import link_rules
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
@@ -107,7 +107,7 @@ def held_quote(
     if quote is None:
         return None
     item = step.entries.read_item(item_id)
-    violations = domain_rules.check_quote(
+    violations = link_rules.check_quote(
         side,
         quote,
         link_type=link_type,

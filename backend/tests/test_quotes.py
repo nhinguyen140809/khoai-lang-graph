@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from khoailanggraph.modules.artifacts.domain import rules
+from khoailanggraph.modules.artifacts.domain import link_rules
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import links
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink, MessageLink
@@ -15,7 +15,7 @@ from support.quote_cases import CASES, QuoteCase
 @pytest.mark.parametrize("case", CASES, ids=[case.name for case in CASES])
 def test_a_quote_holds_or_breaks_a_rule(case: QuoteCase) -> None:
     link_type = LinkType(case.link_type)
-    violations = rules.check_quote(
+    violations = link_rules.check_quote(
         case.side,
         case.quote,
         link_type=link_type,

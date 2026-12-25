@@ -49,7 +49,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.step_changes import StepChanges
     from khoailanggraph.shared.search.contract import SearchHit
 
-from khoailanggraph.modules.artifacts.domain import rules as domain_rules
+from khoailanggraph.modules.artifacts.domain import content_rules
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
@@ -229,12 +229,12 @@ def test_full_workflow_succeeds_and_passes_domain_rules() -> None:  # noqa: PLR0
         ["elicitation_plan.topics", "elicitation_plan.stakeholder_types"],
     )
     for artifact in sink.artifacts:
-        violations = domain_rules.validate_content(
+        violations = content_rules.validate_content(
             artifact["kind"], artifact["content"], value_lists=value_lists
         )
         assert violations == [], (artifact["kind"], violations)
     for entry in sink.items:
-        violations = domain_rules.validate_content(
+        violations = content_rules.validate_content(
             entry["kind"],
             entry["content"],
             value_lists=value_lists,

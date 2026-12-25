@@ -22,6 +22,7 @@ from khoailanggraph.modules.artifacts.domain.changes import (
     LinkAdded,
     Placement,
 )
+from khoailanggraph.modules.artifacts.domain.content_rules import lifecycle_fields
 from khoailanggraph.modules.artifacts.domain.entries import ArtifactEntry, ItemEntry, LinkEntry
 from khoailanggraph.modules.artifacts.domain.entry_rules import EntryRules
 from khoailanggraph.modules.artifacts.domain.errors import (
@@ -32,7 +33,6 @@ from khoailanggraph.modules.artifacts.domain.errors import (
 )
 from khoailanggraph.modules.artifacts.domain.keys import ItemPlace
 from khoailanggraph.modules.artifacts.domain.links import SUPERSEDES
-from khoailanggraph.modules.artifacts.domain.rules import lifecycle_fields
 from khoailanggraph.modules.artifacts.domain.staged_entries import StagedEntryLookup
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId
