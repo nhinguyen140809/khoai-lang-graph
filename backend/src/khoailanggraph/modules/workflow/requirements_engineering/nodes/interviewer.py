@@ -56,6 +56,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     InterviewerTurnOutput,
     interviewer_output_for,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.refs import artifact_ref
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
     REState,
@@ -321,7 +322,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         )
         return {
             **cursor,
-            "interview_transcripts": merge_transcripts(state, transcript),
+            "interview_transcripts": merge_transcripts(state, artifact_ref(transcript)),
             "current_stage": "interviewing",
         }
     return {

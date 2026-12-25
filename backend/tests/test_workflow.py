@@ -526,6 +526,26 @@ def test_an_interviewer_that_stops_before_asking_still_asks_the_opening_question
         assert sink.entries.read_items(str(transcript["artifact_id"])), transcript["title"]
 
 
+def test_the_state_keeps_a_transcript_as_a_reference_without_its_content() -> None:
+    sink = InMemoryStepResults()
+    written = [
+        transcript
+        for chunk in build_re_graph().stream(
+            run_state(),
+            context=fake_run_context(sink, InMemoryDirectiveSink()),
+            stream_mode="updates",
+        )
+        for update in chunk.values()
+        if update
+        for transcript in update.get("interview_transcripts", [])
+    ]
+
+    assert written
+    assert all(
+        set(transcript) == {"artifact_id", "kind", "title", "version"} for transcript in written
+    )
+
+
 def test_every_interviewed_persona_is_marked_as_interviewed() -> None:
     sink = finished_run()
 
