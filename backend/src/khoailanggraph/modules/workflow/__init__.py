@@ -54,7 +54,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import
 from khoailanggraph.modules.workflow.workflows import (
     ASSISTANCE,
     MAIN_WORKFLOW,
+    GraphWorkflow,
     Workflow,
+    graph_of,
     workflow_named,
 )
 
@@ -70,6 +72,7 @@ __all__ = [
     "DirectiveSink",
     "DirectiveSource",
     "EntryReader",
+    "GraphWorkflow",
     "IncrementalNoteParser",
     "ItemRecord",
     "ItemRef",
@@ -92,6 +95,7 @@ __all__ = [
     "definition_at",
     "definition_of_run",
     "fit_note",
+    "graph_of",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",

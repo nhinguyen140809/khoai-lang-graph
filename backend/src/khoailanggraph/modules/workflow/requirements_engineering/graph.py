@@ -99,6 +99,10 @@ NODE_NAMES = (
 EDGE_COUNT = 41
 
 
+# The compiled graph of the workflow, as the walk of a run drives it.
+type REGraph = CompiledStateGraph[REState, RunContext]
+
+
 def _given_context(node: NodeFn) -> GraphNode:
     """The node as the graph calls it: the context of the run comes from the runtime, so that no
     node needs to know LangGraph."""
@@ -111,7 +115,7 @@ def _given_context(node: NodeFn) -> GraphNode:
 
 def build_re_graph(  # noqa: PLR0915 - older than the rule
     checkpointer: BaseCheckpointSaver[Any] | None = None,
-) -> CompiledStateGraph[REState, RunContext]:
+) -> REGraph:
     """Assemble and compile the workflow graph, with an optional checkpointer."""
     builder = StateGraph(REState, context_schema=RunContext)
 

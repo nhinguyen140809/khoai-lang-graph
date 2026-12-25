@@ -76,7 +76,6 @@ from khoailanggraph.modules.workflow import (
     REState,
     RunContext,
     StepStatus,
-    build_re_graph,
 )
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
@@ -165,7 +164,9 @@ class RunExecution:
         return month_budget, run_usage_totals.spent_beside(session, run)
 
     def _walk(self, state: REState) -> None:
-        walker = GraphWalker(build_re_graph(), self.walk.limits.max_steps)
+        run = self.walk.run
+        graph = workflow.graph_of(run.workflow_name, run.workflow_version)
+        walker = GraphWalker(graph, self.walk.limits.max_steps)
         context = self._run_context()
         guards = self._guards()
         while True:
