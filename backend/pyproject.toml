@@ -221,7 +221,6 @@ module = [
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.usage",
     "khoailanggraph.shared.database.json_bytes",
-    "khoailanggraph.shared.database.origin",
 ]
 disallow_any_explicit = false
 

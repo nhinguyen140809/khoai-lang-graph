@@ -12,7 +12,6 @@ from __future__ import annotations
 import uuid  # noqa: TC003 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
 
 from sqlalchemy import String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
@@ -86,7 +85,16 @@ class ChangedOriginMixin:  # noqa: D101 - older than the rule
     changed_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
 
 
-def write(row: Any, prefix: str, origin: Origin) -> None:  # noqa: ANN401 - older than the rule
+class OriginColumns(StrEnum):
+    """The prefix of the columns of a row that hold one origin: who created the row, who changed it
+    last, or who made the change that a revision records."""
+
+    CREATED = "created"
+    UPDATED = "updated"
+    CHANGED = "changed"
+
+
+def write(row: object, prefix: OriginColumns, origin: Origin) -> None:
     """Store `origin` in the columns `<prefix>_actor`, `<prefix>_agent_role`, ... of `row`."""
     setattr(row, f"{prefix}_actor", origin.actor)
     setattr(row, f"{prefix}_agent_role", origin.agent_role)
@@ -95,7 +103,7 @@ def write(row: Any, prefix: str, origin: Origin) -> None:  # noqa: ANN401 - olde
     setattr(row, f"{prefix}_step_id", origin.step_id)
 
 
-def read(row: Any, prefix: str) -> Origin:  # noqa: ANN401 - older than the rule
+def read(row: object, prefix: OriginColumns) -> Origin:
     """The origin stored under `prefix` in `row`."""
     return Origin(
         actor=getattr(row, f"{prefix}_actor"),

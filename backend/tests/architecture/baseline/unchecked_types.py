@@ -22,5 +22,4 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.model_access.registry": 1,
     "modules.model_access.usage": 3,
     "shared.database.json_bytes": 2,
-    "shared.database.origin": 2,
 }

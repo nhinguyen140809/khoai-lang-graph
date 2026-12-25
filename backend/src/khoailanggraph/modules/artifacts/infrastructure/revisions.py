@@ -102,7 +102,7 @@ def bump_artifact(session: Session, row: ArtifactRow, reason: ChangeReason, by: 
     """The artifact or one of its items changed: a new version of the artifact, with its
     revision."""
     row.version += 1
-    origins.write(row, "updated", by)
+    origins.write(row, origins.OriginColumns.UPDATED, by)
     row.updated_at = utcnow()
     session.flush()
     write_artifact_revision(session, row, reason, by)
@@ -126,7 +126,7 @@ async def item_revisions(session: AsyncSession, item_id: ItemId) -> list[schemas
         schemas.ItemRevision(
             version=entry.version,
             change_reason=entry.change_reason,
-            changed_by=origin_view(origins.read(entry, "changed")),
+            changed_by=origin_view(origins.read(entry, origins.OriginColumns.CHANGED)),
             created_at=entry.created_at,
             content=read_object(entry.snapshot_json).get("content", {}),
         )
@@ -152,7 +152,7 @@ async def artifact_revisions(
         schemas.ArtifactRevision(
             version=entry.version,
             change_reason=entry.change_reason,
-            changed_by=origin_view(origins.read(entry, "changed")),
+            changed_by=origin_view(origins.read(entry, origins.OriginColumns.CHANGED)),
             created_at=entry.created_at,
             content=read_object(entry.snapshot_json).get("content", {}),
         )
@@ -170,7 +170,7 @@ def changed_columns(
     prefix: str, revision: ArtifactRevisionRow | ItemRevisionRow
 ) -> dict[str, object]:
     """The `<prefix>_*` origin columns holding who made a revision."""
-    by = origins.read(revision, "changed")
+    by = origins.read(revision, origins.OriginColumns.CHANGED)
     return {
         f"{prefix}_actor": by.actor,
         f"{prefix}_agent_role": by.agent_role,

@@ -175,8 +175,8 @@ class _Saver:
             content_json=json_bytes(new.content),
             subject_item_id=new.subject_id,
         )
-        origins.write(row, "created", by)
-        origins.write(row, "updated", by)
+        origins.write(row, origins.OriginColumns.CREATED, by)
+        origins.write(row, origins.OriginColumns.UPDATED, by)
         self._session.add(row)
         self._session.flush()
         write_artifact_revision(self._session, row, ChangeReason.GENERATED, by)
@@ -233,8 +233,8 @@ class _Saver:
             position=new.position,
             content_json=json_bytes(new.content),
         )
-        origins.write(row, "created", by)
-        origins.write(row, "updated", by)
+        origins.write(row, origins.OriginColumns.CREATED, by)
+        origins.write(row, origins.OriginColumns.UPDATED, by)
         self._session.add(row)
         self._session.flush()
         self._session.add(item_revision_row(row, ChangeReason.GENERATED, by))
@@ -298,7 +298,7 @@ class _Saver:
     def _write_item(self, row: ArtifactItemRow, reason: ChangeReason, by: Origin) -> None:
         """The next version of a changed item, with its revision."""
         row.version += 1
-        origins.write(row, "updated", by)
+        origins.write(row, origins.OriginColumns.UPDATED, by)
         row.updated_at = utcnow()
         self._session.flush()
         self._session.add(item_revision_row(row, reason, by))

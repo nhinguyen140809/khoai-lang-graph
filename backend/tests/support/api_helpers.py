@@ -102,7 +102,7 @@ async def review_item(app: FastAPI, item_id: str, review_status: ReviewStatus) -
         by = origins.Origin.of_agent(AgentRole("validator"))
         item.review_status = review_status
         item.version += 1
-        origins.write(item, "updated", by)
+        origins.write(item, origins.OriginColumns.UPDATED, by)
         session.flush()
         session.add(item_revision_row(item, ChangeReason.REVIEWED, by))
         session.flush()

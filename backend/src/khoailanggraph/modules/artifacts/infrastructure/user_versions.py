@@ -72,7 +72,7 @@ def _live_items(session: Session, artifact_id: ArtifactId) -> list[ArtifactItemR
 def _changed_item(row: ArtifactItemRow, reason: ChangeReason, by: Origin, session: Session) -> None:
     """A new version of an item, with its revision."""
     row.version += 1
-    origins.write(row, "updated", by)
+    origins.write(row, origins.OriginColumns.UPDATED, by)
     row.updated_at = utcnow()
     session.flush()
     session.add(item_revision_row(row, reason, by))
