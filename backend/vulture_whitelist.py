@@ -3,8 +3,6 @@
 Each entry says why it stays. Remove an entry when its name goes away.
 """
 
-# Named only inside the string of a `cast(...)`.
-LlmGate  # noqa: B018, F821
 # Parameters of the LangChain callback signature, which the callback manager passes by name.
 parent_run_id  # noqa: B018, F821
 serialized  # noqa: B018, F821

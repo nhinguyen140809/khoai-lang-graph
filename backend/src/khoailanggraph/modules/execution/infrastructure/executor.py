@@ -13,8 +13,7 @@ Because the state after every step is stored, nothing has to stay alive while a 
 
 Between two steps the executor checks the run for a cancel, the step limit and the messages that
 the user sent meanwhile; a message that waits is handed to the intent router before the next node.
-Before every call to a model the cost limit of the run and the budget of the user are checked and
-afterwards the usage is added, see `UsageGate`.
+`RunCallHooks` checks the run cost limit and the user budget before a model call, then adds usage.
 """
 
 from __future__ import annotations
@@ -32,17 +31,18 @@ from sqlalchemy.orm import Session  # noqa: TC002 - runtime type of the session 
 
 from khoailanggraph.domain.errors import NotNumberedError
 from khoailanggraph.domain.run_config import ExecutionConfig
-from khoailanggraph.modules import workflow
+from khoailanggraph.modules import model_access, workflow
 from khoailanggraph.modules.accounts import sync_accounts_facade
 from khoailanggraph.modules.execution.infrastructure import recovery, restore, step_results
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
+from khoailanggraph.modules.execution.infrastructure.model_clients import HookedModelClients
 from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona, project_refs
 from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
 from khoailanggraph.modules.execution.infrastructure.tool_calls import call_tool
 from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace, walk_trace
 from khoailanggraph.modules.execution.infrastructure.uploaded_hits import uploaded_documents_as_hits
-from khoailanggraph.modules.model_access import NoteStream, Usage, add_usage, usage_of, zero_usage
+from khoailanggraph.modules.model_access import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import (
     ProjectSnapshot,
     SyncProjectsFacade,
@@ -83,6 +83,7 @@ from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.platform.json_bytes import read_list, read_object
 from khoailanggraph.platform.origin import Actor, Origin
 from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_named, run_code_of
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -129,17 +130,16 @@ class RunExecutor:
             thread.join(timeout)
 
 
-class UsageGate(workflow.LlmGate):
-    """Around every call to a model: the limits before it, the usage after it."""
+class RunCallHooks(model_access.ModelCallHooks):
+    """Around each call of a model: the limits before it, its notes during it, the usage after."""
 
     def __init__(self, walker: RunWalker) -> None:
         self.walker = walker
-        # Reads the notes of the answer that the model writes now; each call starts a new one.
-        self.notes = NoteStream(walker.dependencies.agents.max_notes_per_answer)
+        self.notes = workflow.IncrementalNoteParser(walker.dependencies.agents.max_notes_per_answer)
 
-    def before_call(self, role: str) -> None:  # noqa: ARG002, D102 - older than the rule
+    def before_call(self) -> None:  # noqa: D102 - older than the rule
         walker = self.walker
-        self.notes = NoteStream(walker.dependencies.agents.max_notes_per_answer)
+        self.notes = workflow.IncrementalNoteParser(walker.dependencies.agents.max_notes_per_answer)
         limit_seconds = walker.dependencies.runs.step_timeout.total_seconds()
         if walker.step is not None and time.monotonic() - walker.step_started > limit_seconds:
             msg = messages.STEP_TOO_LONG.format(seconds=limit_seconds)
@@ -157,13 +157,13 @@ class UsageGate(workflow.LlmGate):
             msg = messages.MONTH_BUDGET_SPENT.format(budget=budget)
             raise RunLimitError(ErrorCode.BUDGET_EXCEEDED, msg)
 
-    def record_text(self, role: str, text: str) -> None:  # noqa: ARG002, D102 - older than the rule
+    def on_text(self, text: str) -> None:  # noqa: D102 - older than the rule
         self.walker.buffer_text(text)
         # A note is sent as soon as the model has written it, not when the whole answer is done.
         for note in self.notes.feed(text):
             self.walker.stream_note(note)
 
-    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:  # noqa: ARG002, D102 - older than the rule
+    def after_call(self, model_id: ModelId, usage: Usage) -> None:  # noqa: D102 - older than the rule
         walker = self.walker
         walker.flush_text()
         walker.step_usage = add_usage(walker.step_usage, usage)
@@ -545,14 +545,14 @@ class RunWalker:
             directive_sink=SqlDirectiveSink(
                 self.session, lambda: self.step.id if self.step is not None else None
             ),
-            llm_gate=UsageGate(self),
-            models=self.limits.models,
             pending_messages=self.pending_for_router,
             message_history=self._message_history(),
             max_interview_messages=dependencies.runs.history_max_interview_messages,
             decisions=dependencies.decisions,
             limits=dependencies.agents,
-            clients=dependencies.model_clients(),
+            model_clients=HookedModelClients(
+                dependencies.model_clients(), self.limits.models, RunCallHooks(self)
+            ),
             research_search=self.tool(
                 "research_search",
                 service.make_document_search(
@@ -695,7 +695,9 @@ class RunWalker:
         self.step_usage = zero_usage()
         self.step_calls = 0
         self.step_model = None
-        self.journal.begin_node(step.id, step.agent_role)
+        self.journal.begin_node(
+            step.id, None if step.agent_role is None else AgentRole(step.agent_role)
+        )
         self.journal.tell(
             "node_start",
             {

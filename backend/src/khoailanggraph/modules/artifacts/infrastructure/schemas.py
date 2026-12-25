@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.platform.origin import Actor
 from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.types.agent_role import AgentRole
 
 
 class Origin(BaseModel):
@@ -17,7 +18,7 @@ class Origin(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     actor: Actor
-    agent_role: str | None
+    agent_role: AgentRole | None
     user_id: str | None
     run_id: str | None
     step_id: str | None

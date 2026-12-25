@@ -321,7 +321,7 @@ Mục này bổ sung cho bảng class ở [target design](../target-design.md) m
 | Thành phần | Trách nhiệm |
 |---|---|
 | `AgentLoop` | Chạy vòng gọi model và gọi tool cho tới khi model gọi tool kết thúc hoặc loop chạm giới hạn; trả lỗi của tool và lỗi parse cho model. Đã có code; span `agent` chưa có |
-| `LoopLimits` | Chứa `max_turns` và `max_tool_calls`. Yêu cầu hủy được kiểm tra trong hàm gọi model mà bên gọi truyền vào (`CallMeter.before_call`), và lỗi hủy đi ra khỏi loop |
+| `LoopLimits` | Chứa `max_turns` và `max_tool_calls`. Yêu cầu hủy được kiểm tra trong hàm gọi model mà bên gọi truyền vào (`ModelCallHooks.before_call`), và lỗi hủy đi ra khỏi loop |
 | `Tool`, `ToolError`, `LoopWords` | Khai báo tool và kiểm tra tham số; lỗi mà model sửa được; câu chữ mà loop nói với model ([tools design](03-tools-design.md) mục 3). Mỗi call có span `execute_tool` |
 | `ContextBuilder`, `Section`, `SectionRecord` | Dựng messages theo độ ổn định, ngân sách và cách xử lý khi vượt ngân sách; đánh dấu vị trí cache |
 | `ModelClient` | Interface để gọi model mà loop cần; Model access implement |
@@ -335,7 +335,7 @@ Mục này bổ sung cho bảng class ở [target design](../target-design.md) m
 |---|---|
 | `ProviderRegistry` | Tìm hàm tạo client theo tên provider |
 | `ChatClient` | Implement `ModelClient` |
-| `BudgetDecorator` | Kiểm tra giới hạn chi phí và budget trước mỗi lần gọi (từ `UsageGate.before_call`) |
+| `BudgetDecorator` | Kiểm tra giới hạn chi phí và budget trước mỗi lần gọi (từ `RunCallHooks.before_call`) |
 | `CacheDecorator` | Đặt `cache_control` tại vị trí cache với provider cần nó (#126) |
 | `TransientRetryDecorator` | Gọi lại khi provider gặp lỗi tạm thời, có backoff; không gọi lại khi lỗi nằm trong nội dung |
 | `TracingDecorator` | Mở span `llm` cho mỗi lần thử; ghi usage và payload |

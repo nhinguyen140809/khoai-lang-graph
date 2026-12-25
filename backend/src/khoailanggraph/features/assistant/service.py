@@ -21,7 +21,7 @@ from sqlalchemy import select
 
 from khoailanggraph.features.assistant.commands import command_lines, kept_commands
 from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.features.assistant.model_calls import MessageMeter, answered, with_words
+from khoailanggraph.features.assistant.model_calls import MessageCallHooks, answered, with_words
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.features.assistant.schemas import (
     AssistantDecision,
@@ -66,7 +66,7 @@ if TYPE_CHECKING:
 logger = structlog.get_logger(__name__)
 
 PROMPTS_PACKAGE = "khoailanggraph.modules.workflow.assistance"
-ASSISTANT_PROMPT_VERSION = assistance.prompt_version("assistant")
+ASSISTANT_PROMPT_VERSION = assistance.prompt_version(assistance.ASSISTANT_ROLE)
 
 
 def _language(project: ProjectSnapshot) -> str:
@@ -185,12 +185,14 @@ async def decide(  # noqa: PLR0914 - older than the rule
     workflow, where it is never lost.
     """
     project, thread, content = asked.project, asked.thread, asked.content
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, "assistant", ASSISTANT_PROMPT_VERSION)
+    prompt = prompt_loader.load_cached(
+        PROMPTS_PACKAGE, assistance.ASSISTANT_ROLE, ASSISTANT_PROMPT_VERSION
+    )
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
     models = runs_service.role_models()
-    meter = MessageMeter()
-    model = asked.clients.of_role("assistant", models, meter)
+    call_hooks = MessageCallHooks()
+    model = asked.clients.of_role(assistance.ASSISTANT_ROLE, models, call_hooks)
     sections = ASSISTANT_RECIPE.sections_of(
         {
             "output_language": _language(project),
@@ -208,7 +210,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     budget = asked.settings.default_monthly_budget_usd
     context = ToolContext(session, project, asked.user_id, budget, asked.run_config, asked.limits)
     reads_allowed = assistance.max_reads()
-    work = _Work(model.model_id, meter, time.monotonic(), context.reads)
+    work = _Work(model.model_id, call_hooks, time.monotonic(), context.reads)
     arrivals = work.arrivals
     try:
         while len(context.reads.calls) < reads_allowed:
@@ -250,7 +252,7 @@ class _Work:
     """What a message cost the assistant while it decided, and what it looked at on the way."""
 
     model_id: str
-    meter: MessageMeter
+    call_hooks: MessageCallHooks
     started: float
     reads: ReadLog
     arrivals: list[MessageRow] = field(default_factory=list)
@@ -260,7 +262,7 @@ def _usage_of(work: _Work) -> Usage:
     elapsed_ms = int((time.monotonic() - work.started) * 1000)
     if not work.model_id:
         return zero_usage()
-    return Usage({**work.meter.usage, "duration_ms": elapsed_ms})
+    return Usage({**work.call_hooks.usage, "duration_ms": elapsed_ms})
 
 
 async def _tell_usage(watcher: Watcher | None, work: _Work) -> None:
@@ -319,7 +321,7 @@ async def record_reply(
             sequence=sequence,
             run_id=run_id,
             author="agent",
-            agent_role="assistant",
+            agent_role=assistance.ASSISTANT_ROLE,
             content=decision.text,
             artifact_refs_json=json_bytes(list(reads.artifacts.values())),
             item_refs_json=json_bytes(list(reads.items.values())),

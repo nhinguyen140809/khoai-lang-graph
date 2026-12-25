@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.execution import HookedModelClients
 from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow import RunContext, latest_definition
 from khoailanggraph.settings import DecisionProvider, DecisionSettings, get_settings
@@ -43,8 +44,9 @@ def fake_run_context(
         changes=steps.changes,
         keep_result=steps.keep,
         directive_sink=directives if directives is not None else InMemoryDirectiveSink(),
-        models=models,
-        clients=ModelClients(load_registry(get_settings().llm), get_settings().llm),
+        model_clients=HookedModelClients(
+            ModelClients(load_registry(get_settings().llm), get_settings().llm), models, None
+        ),
         research_search=demo_research_search,
         project_documents=lambda _project_id: [],
         pending_messages=[{"id": "m0", "content": DEMO_INTENT}],

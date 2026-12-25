@@ -24,7 +24,7 @@ from support.in_memory_sinks import InMemoryStepResults
 from support.run_context import fake_run_context
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.model_access import ModelClients
+    from khoailanggraph.modules.workflow import RunModelClients
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 
 
@@ -80,7 +80,7 @@ def test_gate_points_call_the_decision_layer() -> None:
 
     def _run(
         _settings: DecisionSettings,
-        _clients: ModelClients,
+        _clients: RunModelClients,
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
@@ -108,7 +108,7 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
 
     def _run(
         _settings: DecisionSettings,
-        _clients: ModelClients,
+        _clients: RunModelClients,
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
@@ -131,7 +131,7 @@ def test_low_confidence_keeps_the_llm_values() -> None:
 
     def _run(
         _settings: DecisionSettings,
-        _clients: ModelClients,
+        _clients: RunModelClients,
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],

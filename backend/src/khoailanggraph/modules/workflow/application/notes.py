@@ -2,8 +2,8 @@
 
 A model that answers with a structured output sends its JSON in small pieces. When `notes` is the
 first field, each note is complete long before the rest of the answer, and the user can read it at
-once instead of waiting for the whole call. `NoteStream` takes the pieces as they come and returns
-each note of the array the moment its closing brace arrives.
+once instead of waiting for the whole call. `IncrementalNoteParser` takes the pieces as they come
+and returns each note of the array the moment its closing brace arrives.
 """
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ import re
 from khoailanggraph.shared.text import shorten
 
 _NOTES_KEY = re.compile(r'"notes"\s*:\s*\[')
-# The notes are the first field; a key that appears later is a value of something else.
-_SEARCH_LIMIT = 2000
+# How many characters from the start of an answer hold the `notes` key: the notes are the first
+# field, so a key that appears later is a value of something else.
+_NOTES_KEY_SEARCH_SPAN = 2000
 
 
 # The longest note, after which a note is shortened.
@@ -27,7 +28,7 @@ def fit_note(text: str) -> str:
     return shorten(text, NOTE_LENGTH)
 
 
-class NoteStream:
+class IncrementalNoteParser:
     """Collects the pieces of one answer and returns its notes as they become complete."""
 
     def __init__(self, max_notes: int) -> None:
@@ -43,7 +44,7 @@ class NoteStream:
             return []
         self._text += piece
         if self._scan_from is None:
-            found = _NOTES_KEY.search(self._text, 0, _SEARCH_LIMIT)
+            found = _NOTES_KEY.search(self._text, 0, _NOTES_KEY_SEARCH_SPAN)
             if found is None:
                 return []
             self._scan_from = found.end()

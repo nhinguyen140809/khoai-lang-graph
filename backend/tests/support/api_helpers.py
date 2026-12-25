@@ -18,6 +18,7 @@ from khoailanggraph.modules.artifacts.infrastructure.revisions import (
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
 from khoailanggraph.platform import origin as origins
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -98,7 +99,7 @@ async def review_item(app: FastAPI, item_id: str, review_status: ReviewStatus) -
         assert item is not None
         artifact = session.get(ArtifactRow, item.artifact_id)
         assert artifact is not None
-        by = origins.Origin.of_agent("validator")
+        by = origins.Origin.of_agent(AgentRole("validator"))
         item.review_status = review_status
         item.version += 1
         origins.write(item, "updated", by)

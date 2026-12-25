@@ -9,7 +9,7 @@ from langchain_openai import ChatOpenAI
 from pydantic import SecretStr
 
 from khoailanggraph.modules.model_access import (
-    ModelClient,
+    ChatClient,
     ModelClients,
     ModelProfile,
     ModelRegistry,
@@ -95,9 +95,11 @@ def test_a_role_gets_the_model_of_the_run_else_the_one_of_the_models_file(tmp_pa
     settings = LlmSettings(models_config_file=file, openai_api_key="key", llm_max_output_tokens=123)
     clients = ModelClients(load_registry(settings), settings)
 
-    assert clients.of_role("analyst").model_id == "openai:from-this-file"
+    assert clients.of_role(AgentRole("analyst")).model_id == "openai:from-this-file"
     assert (
-        clients.of_role("analyst", {AgentRole("analyst"): ModelId("openai:chosen")}).model_id
+        clients.of_role(
+            AgentRole("analyst"), {AgentRole("analyst"): ModelId("openai:chosen")}
+        ).model_id
         == "openai:chosen"
     )
 
@@ -207,7 +209,7 @@ def test_the_reasoning_is_turned_off_only_for_a_model_that_says_how(
         ModelId("openai:m"), FakeChatModel(demo=None), OpenAIModelProvider(), profile
     )
 
-    assert ModelClient(served, None, max_attempts=1).options_without_reasoning == options
+    assert ChatClient(served, None, max_attempts=1).options_without_reasoning == options
 
 
 def test_a_model_estimates_tokens_with_its_own_number_or_the_default() -> None:

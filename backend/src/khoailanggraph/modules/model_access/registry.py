@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import BaseModel, Field, PositiveFloat, model_validator
 from yaml import safe_load
 
+from khoailanggraph.modules.model_access import messages
 from khoailanggraph.shared.agents.tokens import TokenEstimator
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_capability import ModelCapability
@@ -54,7 +55,8 @@ class ModelProfile(ModelFacts):
     `priced_as` names the model in the published prices, so an entry repeats neither its prices
     nor its context window; a value the entry states itself wins over the published one.
 
-    `allowed_roles` names the agent roles the model may serve; left out, it serves every role.
+    `allowed_roles` names the agent roles the model is allowed for; left out, it is allowed for
+    every role.
 
     `base_url` and `api_key_env` say where the model is served. A model with a `base_url` is
     called through the OpenAI-compatible protocol, whatever the name before the colon of its id
@@ -85,8 +87,8 @@ class ModelProfile(ModelFacts):
             raise ValueError(msg)
         return self
 
-    def serves(self, role: AgentRole) -> bool:
-        """Whether the model may serve an agent role: any role, when it names none."""
+    def allows_role(self, role: AgentRole) -> bool:
+        """Whether the model is allowed for an agent role: for any role, when it names none."""
         return self.allowed_roles is None or role in self.allowed_roles
 
 
@@ -103,6 +105,16 @@ class ModelRegistry(BaseModel):
     def profile(self, model_id: ModelId) -> ModelProfile | None:
         """The allowlist entry of a model id, None for a model that is not listed."""
         return next((entry for entry in self.allowlist if entry.id == model_id), None)
+
+    def role_model_problems(self, role: AgentRole, model_id: ModelId) -> list[str]:
+        """Why the model may not be chosen for the agent role: it is not listed, or it is not
+        allowed for that role. Empty when it may."""
+        profile = self.profile(model_id)
+        if profile is None:
+            return [messages.NOT_A_MODEL]
+        if not profile.allows_role(role):
+            return [messages.ROLE_NOT_ALLOWED_FOR_MODEL]
+        return []
 
     def model_for_role(self, role: AgentRole) -> ModelId:
         """The `provider:model` of a role; an unlisted role uses the default."""

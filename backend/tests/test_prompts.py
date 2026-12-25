@@ -12,6 +12,7 @@ from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering import review, review_outputs
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import PROMPTS_PACKAGE
+from khoailanggraph.shared.types.agent_role import AgentRole
 from support.workflow_document import DOCUMENT
 
 ROLES = sorted(wf.latest_definition().roles.agent_roles())
@@ -102,7 +103,7 @@ def test_a_role_in_character_knows_only_the_person_it_plays(role: str) -> None:
 
 
 def test_the_common_settings_cover_the_writing_rules_and_how_to_ask() -> None:
-    common = _common_of("planner")
+    common = _common_of(AgentRole("planner"))
 
     for heading in ("Writing for people", "Asking the user", "How you work"):
         assert f"## {heading}" in common
@@ -112,7 +113,9 @@ def test_the_common_settings_cover_the_writing_rules_and_how_to_ask() -> None:
 
 def test_the_assistant_reads_the_app_and_the_writing_rules_but_not_the_team_or_how_to_ask() -> None:
     prompt = prompt_loader.load_cached(
-        ASSISTANT_PROMPTS, "assistant", assistance.prompt_version("assistant")
+        ASSISTANT_PROMPTS,
+        assistance.ASSISTANT_ROLE,
+        assistance.prompt_version(assistance.ASSISTANT_ROLE),
     )
     common = prompt.system.split(prompt_loader.COMMON_HEADING)[0]
 
@@ -132,7 +135,7 @@ def test_the_assistant_reads_the_app_and_the_writing_rules_but_not_the_team_or_h
 def test_common_topics_must_start_with_the_app_and_name_each_topic_once() -> None:
     for declared in (["writing.v1"], ["app.v1", "app.v1"], ["app"], []):
         with pytest.raises(ValueError, match="common"):
-            prompt_loader._common_of("planner", 3, declared)  # noqa: SLF001 - older than the rule
+            prompt_loader._common_of(AgentRole("planner"), 3, declared)  # noqa: SLF001 - older than the rule
 
 
 @pytest.mark.parametrize("role", ["persona_generator", "analyst", "requirement_engineer"])
@@ -148,7 +151,7 @@ def test_the_skills_come_after_the_goal_and_before_the_inputs_or_the_prompt_is_r
     wrong = "".join(f"\n## {title}\n\nx\n" for title in titles)
 
     with pytest.raises(ValueError, match="must appear in the order"):
-        prompt_loader._validate_system_sections("planner", 2, wrong)  # noqa: SLF001 - older than the rule
+        prompt_loader._validate_system_sections(AgentRole("planner"), 2, wrong)  # noqa: SLF001 - older than the rule
 
 
 @pytest.mark.parametrize("role", sorted(ASKING_ROLES))

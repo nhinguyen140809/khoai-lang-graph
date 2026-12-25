@@ -65,7 +65,9 @@ def request_problems(
             "run_config", run_config.to_run_defaults()
         )
     if models is not None:
-        problems += latest_definition().roles.model_problems("models", models, registry)
+        problems += latest_definition().roles.model_problems(
+            "models", models, registry.role_model_problems
+        )
     if problems:
         raise fields_invalid(problems)
 

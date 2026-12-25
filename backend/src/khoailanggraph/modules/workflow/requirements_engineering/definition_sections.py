@@ -17,7 +17,7 @@ from khoailanggraph.modules.workflow.shared import definition_schema
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.modules.model_access import ModelRegistry
+    from khoailanggraph.modules.workflow.application.ports import RoleModelProblems
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.errors import FieldProblem
     from khoailanggraph.shared.types.model_id import ModelId
@@ -36,6 +36,9 @@ _PURPOSE = "purpose"
 _DEFAULT_PURPOSE = CheckpointPurpose(
     definition_schema()["$defs"]["checkpointNode"]["properties"][_PURPOSE][_DEFAULT]
 )
+# The export templates whose file is the traceability matrix; a published definition does not
+# say it of its templates.
+_MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
 
 
 def checkpoint_purpose(node: Mapping[str, object]) -> CheckpointPurpose:
@@ -140,6 +143,10 @@ class DocumentCatalog:
         """The export templates, keyed by template."""
         return _keyed(self._document, "export_templates")
 
+    def shows_traceability_matrix(self, template_key: str) -> bool:  # noqa: PLR6301 - a question of the catalog
+        """Whether the file of the export template is the traceability matrix."""
+        return template_key in _MATRIX_TEMPLATE_KEYS
+
     def rules(self) -> DefinitionRules:
         """What the rules of a change need to know of this version."""
         return DefinitionRules(
@@ -150,7 +157,7 @@ class DocumentCatalog:
 
 
 class AgentRoles:
-    """The agent roles, and the models that may serve each."""
+    """The agent roles, and the models that may be chosen for each."""
 
     def __init__(self, document: Document) -> None:
         self._document = document
@@ -164,22 +171,27 @@ class AgentRoles:
         return list(self.agent_roles())
 
     def model_problems(
-        self, prefix: str, choices: Mapping[AgentRole, ModelId], registry: ModelRegistry
+        self,
+        prefix: str,
+        choices: Mapping[AgentRole, ModelId],
+        role_model_problems: RoleModelProblems,
     ) -> list[FieldProblem]:
         """The problems of a map of agent role to model: the role is one of this version and the
-        model is in the registry and may serve the role."""
-        problems: list[FieldProblem] = []
-        roles = set(self.role_names())
-        for role, model in choices.items():
-            field = f"{prefix}.{role}"
-            profile = registry.profile(model)
-            if role not in roles:
-                problems.append({"field": field, "message": messages.NOT_A_ROLE})
-            elif profile is None:
-                problems.append({"field": field, "message": messages.NOT_A_MODEL})
-            elif not profile.serves(role):
-                problems.append({"field": field, "message": messages.MODEL_DOES_NOT_SERVE_ROLE})
-        return problems
+        model is in the registry and allowed for the role."""
+        return [
+            {"field": f"{prefix}.{role}", "message": message}
+            for role, model in choices.items()
+            for message in self.role_choice_problems(role, model, role_model_problems)
+        ]
+
+    def role_choice_problems(
+        self, role: AgentRole, model: ModelId, role_model_problems: RoleModelProblems
+    ) -> list[str]:
+        """Why the model may not be chosen for the agent role: the role is not one of this version,
+        or `role_model_problems` finds a problem with the model. Empty when it may."""
+        if role not in self.agent_roles():
+            return [messages.NOT_A_ROLE]
+        return role_model_problems(role, model)
 
 
 class AgentTools:

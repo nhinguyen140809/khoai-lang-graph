@@ -7,7 +7,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, BeforeValidator, ConfigDict, Field
 
-from khoailanggraph.modules.model_access import fit_note
+from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
 )

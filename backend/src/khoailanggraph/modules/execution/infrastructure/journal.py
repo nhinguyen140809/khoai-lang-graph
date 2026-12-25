@@ -13,15 +13,10 @@ from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.model_access import fit_note
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow import (
-    ArtifactRef,
-    ItemRef,
-    latest_definition,
-)
+from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, fit_note, latest_definition
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number
@@ -33,6 +28,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.platform.ids import UUID
+    from khoailanggraph.shared.types.agent_role import AgentRole
 
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
@@ -74,7 +70,7 @@ class RunJournal(ChangeJournal):
         self.thread_id = thread_id
         # The agent role of the node that is writing; the user whose decision the writes follow
         # (an approval, an edit at a review), when there is one.
-        self.agent_role: str | None = None
+        self.agent_role: AgentRole | None = None
         # The step of the run that is writing: its id goes on every event and every revision.
         self.step_id: UUID | None = None
         self.user_id = user_id
@@ -82,7 +78,7 @@ class RunJournal(ChangeJournal):
         self._touched_artifacts: dict[str, None] = {}
         self._touched_items: dict[str, None] = {}
 
-    def begin_node(self, step_id: UUID, agent_role: str | None) -> None:
+    def begin_node(self, step_id: UUID, agent_role: AgentRole | None) -> None:
         """A node starts in a step: its writes are credited to the step and to its role, and its
         report starts empty."""
         self.step_id = step_id

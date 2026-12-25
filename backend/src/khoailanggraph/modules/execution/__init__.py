@@ -14,11 +14,13 @@ from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
     RunJobDependencies,
 )
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
+from khoailanggraph.modules.execution.infrastructure.model_clients import HookedModelClients
 
 __all__ = [
     "REPLY_JOB",
     "RUN_DISPATCHER",
     "RUN_JOB",
+    "HookedModelClients",
     "ReplyJobDependencies",
     "RunJobDependencies",
     "job_handlers",

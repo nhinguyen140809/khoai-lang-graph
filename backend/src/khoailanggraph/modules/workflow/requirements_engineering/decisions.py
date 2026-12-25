@@ -27,7 +27,7 @@ from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
-    from khoailanggraph.modules.model_access import ModelClients
+    from khoailanggraph.modules.workflow.application.ports import RunModelClients
     from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 
 
@@ -159,7 +159,7 @@ class LLMDecisionModel(DecisionModel):
     provider_name = "llm"
     calibrated = False
 
-    def __init__(self, settings: DecisionSettings, clients: ModelClients) -> None:
+    def __init__(self, settings: DecisionSettings, clients: RunModelClients) -> None:
         self._settings = settings
         self._clients = clients
 
@@ -183,10 +183,9 @@ class LLMDecisionModel(DecisionModel):
                 )
         prompt_schema = create_model(f"Decision_{decision_id.replace('-', '_')}", **fields)
 
-        model_id = ModelId(
-            (self._settings.decision_model or self._clients.default_model_id).strip()
-        )
-        outcome = self._clients.of_model(model_id).structured(
+        chosen = (self._settings.decision_model or "").strip()
+        client = self._clients.client_of_model(ModelId(chosen) if chosen else None)
+        outcome = client.structured(
             messages_of(context, specs, self._settings.decision_max_input_chars),
             prompt_schema,
             SCHEMA_SAYS_ALL,
@@ -311,7 +310,9 @@ def confidence_policy(settings: DecisionSettings) -> ConfidencePolicy:
     )
 
 
-def get_decision_model(settings: DecisionSettings, clients: ModelClients) -> DecisionModel | None:
+def get_decision_model(
+    settings: DecisionSettings, clients: RunModelClients
+) -> DecisionModel | None:
     """The decision model that the settings name; None when off."""
     match settings.decision_provider:
         case DecisionProvider.OFF:
@@ -328,7 +329,7 @@ def get_decision_model(settings: DecisionSettings, clients: ModelClients) -> Dec
 
 def run_decision(
     settings: DecisionSettings,
-    clients: ModelClients,
+    clients: RunModelClients,
     decision_id: str,
     context: dict[str, Any],
     specs: list[DecisionSpec],

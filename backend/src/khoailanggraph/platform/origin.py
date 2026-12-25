@@ -12,12 +12,15 @@ from __future__ import annotations
 import uuid  # noqa: TC003 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.platform.db import StrEnumType
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.agent_role import AgentRole
 
 
 class Actor(StrEnum):
@@ -32,7 +35,7 @@ class Origin:
     """The actor of a change and where it came from."""
 
     actor: Actor
-    agent_role: str | None = None
+    agent_role: AgentRole | None = None
     user_id: uuid.UUID | None = None
     run_id: uuid.UUID | None = None
     step_id: uuid.UUID | None = None
@@ -44,7 +47,7 @@ class Origin:
     @classmethod
     def of_agent(  # noqa: D102 - older than the rule
         cls,
-        agent_role: str | None = None,
+        agent_role: AgentRole | None = None,
         run_id: uuid.UUID | None = None,
         step_id: uuid.UUID | None = None,
     ) -> Origin:

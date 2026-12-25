@@ -1,5 +1,5 @@
 """The rules of the latest workflow definition, in the shape that the ports of the modules ask
-for them."""
+for them. Each adapter only delegates: the rules and their words are the workflow's."""
 
 from __future__ import annotations
 
@@ -18,16 +18,10 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.run_defaults import RunDefaults
 
-# The field that the workflow names in a problem of a model setting.
-_MODELS_FIELD = "models"
-# The export templates whose file is the traceability matrix; a published definition does not
-# say it of its templates.
-_MATRIX_TEMPLATE_KEYS = frozenset({"traceability_matrix"})
-
 
 class LatestAgentRoles(account_ports.AgentRoles, project_ports.AgentRoles):
-    """The agent roles of the latest definition, and the models of the registry that may serve
-    each."""
+    """The agent roles of the latest definition, and the models of the registry that may
+    be chosen for each."""
 
     def __init__(self, registry: ModelRegistry) -> None:
         self._registry = registry
@@ -37,11 +31,10 @@ class LatestAgentRoles(account_ports.AgentRoles, project_ports.AgentRoles):
         return latest_definition().roles.role_names()
 
     def model_problems(self, agent_role: AgentRole, model_id: ModelId) -> list[str]:
-        """Why the model may not serve the agent role; empty when it may."""
-        problems = latest_definition().roles.model_problems(
-            _MODELS_FIELD, {agent_role: model_id}, self._registry
+        """Why the model may not be chosen for the agent role; empty when it may."""
+        return latest_definition().roles.role_choice_problems(
+            agent_role, model_id, self._registry.role_model_problems
         )
-        return [problem["message"] for problem in problems]
 
 
 class LatestRunDefaultsRules(account_ports.RunDefaultsRules, project_ports.RunDefaultsRules):
@@ -56,13 +49,14 @@ class LatestRunDefaultsRules(account_ports.RunDefaultsRules, project_ports.RunDe
 
 def latest_export_templates() -> dict[str, ExportTemplate]:
     """The export templates of the latest definition, by their key."""
+    documents = latest_definition().documents
     return {
         key: ExportTemplate(
             key=key,
             title=str(template["title"]),
             artifact_kinds=tuple(ArtifactKind(str(kind)) for kind in template["artifact_kinds"]),
             formats=tuple(str(name) for name in template["formats"]),
-            shows_traceability_matrix=key in _MATRIX_TEMPLATE_KEYS,
+            shows_traceability_matrix=documents.shows_traceability_matrix(key),
         )
-        for key, template in latest_definition().documents.export_templates().items()
+        for key, template in documents.export_templates().items()
     }

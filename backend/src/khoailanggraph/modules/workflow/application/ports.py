@@ -14,12 +14,13 @@ from typing import TYPE_CHECKING, Protocol, TypedDict, runtime_checkable
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
+    from collections.abc import Callable, Sequence
 
-    from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
+    from khoailanggraph.shared.agents.model_client import ModelClient
     from khoailanggraph.shared.search.contract import SearchOptions, SearchResult
+    from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
@@ -141,20 +142,20 @@ class DirectiveSink(Protocol):
         ...
 
 
-@runtime_checkable
-class LlmGate(Protocol):
-    """The one place around every call to a model: it checks the limits before the call and
-    records the usage after it."""
+class RunModelClients(Protocol):
+    """The models that one run calls. Every call of a client counts for the run: the limits of the
+    run are checked before it, and its usage is added to the step in progress after it."""
 
-    def before_call(self, role: str) -> None:
-        """Raise `RunLimitError` when the cost limit of the run or the budget of the user does not
-        allow another call."""
+    def client_of(self, agent: AgentRole) -> ModelClient:
+        """The model of an agent: the one the run chose for its role, or the default of the
+        role."""
         ...
 
-    def record_text(self, role: str, text: str) -> None:
-        """A piece of the text the model is generating."""
+    def client_of_model(self, model_id: ModelId | None) -> ModelClient:
+        """A model by its `provider:model` id; the default model when the id is None."""
         ...
 
-    def record_call(self, role: str, model_id: ModelId, usage: Usage) -> None:
-        """Add the usage of one call to the step in progress and to the run."""
-        ...
+
+# Why a model may not be chosen for an agent role: it is not a model that may be chosen, or it is
+# not allowed for that role. Empty when it may.
+type RoleModelProblems = Callable[[AgentRole, ModelId], list[str]]

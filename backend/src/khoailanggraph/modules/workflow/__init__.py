@@ -5,18 +5,21 @@ This package is the public API of the module: another module imports only the na
 package inside it.
 """
 
+from khoailanggraph.modules.workflow.application.notes import IncrementalNoteParser, fit_note
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactDirectiveRecord,
     DirectiveItem,
     DirectiveSink,
     EntryReader,
     ItemRecord,
-    LlmGate,
+    RoleModelProblems,
     RunLimitError,
+    RunModelClients,
     Search,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.application.step_result import StepResult
+from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
@@ -57,6 +60,7 @@ from khoailanggraph.modules.workflow.workflows import (
 
 __all__ = [
     "ASSISTANCE",
+    "ASSISTANT_ROLE",
     "MAIN_WORKFLOW",
     "OTHER_OPTION",
     "ArtifactDirectiveRecord",
@@ -66,13 +70,15 @@ __all__ = [
     "DirectiveSink",
     "DirectiveSource",
     "EntryReader",
+    "IncrementalNoteParser",
     "ItemRecord",
     "ItemRef",
-    "LlmGate",
     "NodeId",
     "REState",
+    "RoleModelProblems",
     "RunContext",
     "RunLimitError",
+    "RunModelClients",
     "Search",
     "StageName",
     "StagedEntryReader",
@@ -85,6 +91,7 @@ __all__ = [
     "checkpoint_purpose",
     "definition_at",
     "definition_of_run",
+    "fit_note",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",

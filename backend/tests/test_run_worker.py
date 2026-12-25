@@ -22,7 +22,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ProjectKeyCounterRow,
 )
 from khoailanggraph.modules.execution import RUN_JOB
-from khoailanggraph.modules.execution.infrastructure.executor import RunWalker, UsageGate
+from khoailanggraph.modules.execution.infrastructure.executor import RunCallHooks, RunWalker
 from khoailanggraph.modules.model_access import usage_of
 from khoailanggraph.modules.runs.infrastructure import locking
 from khoailanggraph.modules.runs.infrastructure.tables import (
@@ -414,13 +414,13 @@ async def test_the_cost_of_a_call_is_kept_when_the_worker_stops_right_after_it(
     run = await _send(client, app, await open_thread(client), [])
     claim = _claim(app, NO_LEASE)
     assert claim is not None
-    record = UsageGate.record_call
+    record = RunCallHooks.after_call
 
-    def stopping(gate: UsageGate, role: str, model_id: ModelId, usage: Usage) -> None:
-        record(gate, role, model_id, usage)
+    def stopping(gate: RunCallHooks, model_id: ModelId, usage: Usage) -> None:
+        record(gate, model_id, usage)
         raise _Stop
 
-    with patch.object(UsageGate, "record_call", stopping), pytest.raises(_Stop):
+    with patch.object(RunCallHooks, "after_call", stopping), pytest.raises(_Stop):
         _handler(app).run(claim)
     paid = (await _run(client, run["id"]))["usage"]["output_tokens"]
     _work(app)
