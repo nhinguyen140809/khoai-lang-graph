@@ -401,7 +401,7 @@ là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả
 | `migrations/` | alembic (giữ) |
 | `engine.py` | tạo engine theo settings (sqlite hoặc postgres, một nơi duy nhất) |
 
-### worker.py và platform/jobs (nấc 3, đã có)
+### worker.py và shared/jobs (nấc 3, đã có)
 
 | Class/file | Trách nhiệm |
 |---|---|
@@ -413,7 +413,7 @@ là rule của workflow nên ở lại Workflow; provider chỉ trả câu trả
 | Thành phần | Trách nhiệm |
 |---|---|
 | `api/` | tạo app, gắn endpoint của các module dưới `/api/v1`, kiểm tra session và membership của project, trả lỗi theo một format; KHÔNG tự dựng executor |
-| dependency của request | DB session, kiểm tra origin, idempotency nằm ở shared code (hiện là `platform/http/`); current user (`CurrentUser`, chỉ gồm id của user và của session) nằm ở `platform/http`, đọc session qua port `SessionReader` do `accounts` implement và composition root nối vào; nhờ vậy module khác không import `accounts` chỉ để biết ai đã đăng nhập |
+| dependency của request | DB session, kiểm tra origin, idempotency nằm ở shared code (`shared/http/`); current user (`CurrentUser`, chỉ gồm id của user và của session) nằm ở `shared/http`, đọc session qua port `SessionReader` do `accounts` implement và composition root nối vào; nhờ vậy module khác không import `accounts` chỉ để biết ai đã đăng nhập |
 
 Composition root là nơi DUY NHẤT biết mọi implementation: mỗi entry point (API application,
 worker, evaluation harness) tạo implementation mà chương trình của nó cần rồi đưa cho các
@@ -436,7 +436,7 @@ Người dùng tạo project mà không cần đặt tên; run đầu tiên đ�
 
 ## 5. Worker (nấc 3) trong thiết kế này
 
-Phần này đã có trong code, ở `platform/jobs`, `features/runs/jobs.py` và `worker.py`.
+Phần này đã có trong code, ở `shared/jobs`, `modules/execution/infrastructure/jobs.py` và `worker.py`.
 
 Luồng: API ghi run (status queued) và một job trong cùng transaction, rồi trả response ngay.
 `Worker` claim job bằng UPDATE có điều kiện (không hai worker nhận cùng job) và gia hạn lease
@@ -483,14 +483,14 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 
 | Hiện tại | Đích |
 |---|---|
-| `api/errors.py`, `platform/http/` (dependency của request, Page, Cursor, idempotency, rate limit) | Phần error đã ở `shared/types`. `platform/http/` chuyển thành một package của `shared/`, không vào `shared/types` vì nó dùng FastAPI và SQLAlchemy |
+| `api/errors.py`, `platform/http/` (dependency của request, Page, Cursor, idempotency, rate limit) | Phần error đã ở `shared/types`. `platform/http/` chuyển thành một package của `shared/`, không vào `shared/types` vì nó dùng FastAPI và SQLAlchemy. Đã chuyển sang `shared/http/` |
 | `domain/` (artifacts, items, faces, content_schemas, rules, keys, links, registry) | `modules/artifacts/domain`; content model, content schema và faces của từng kind nằm trong `content/`. Đã chuyển |
 | `domain/run_config` | `RunParameters`, `RunConfig` và `DEFAULT_MAX_STEPS` vào `modules/workflow/domain`, vì Workflow đọc tham số của run và chỉ được import `domain` của Artifacts; `ExecutionConfig` (giới hạn mà Execution đọc) vào `modules/runs/domain`. Đã chuyển |
 | `agents/requirements_engineering/` | `modules/workflow` (đổi tên), nodes.py tách thành `nodes/<role>.py`. Đã chuyển thư mục sang `modules/workflow/requirements_engineering/` và tách `nodes.py`; việc đổi tên chưa làm |
 | `agents/shared/` (catalogs, definition schema, phần prompt dùng chung) | `modules/workflow` (`definition/`, `prompts/`). Đã chuyển thư mục sang `modules/workflow/shared/`; việc chia vào `definition/` và `prompts/` chưa làm |
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
-| `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`, `llm` -> `model_access`; `threads`, `artifacts` giữ tên hiện tại) |
+| `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`, `llm` -> `model_access`; `threads`, `artifacts` giữ tên hiện tại). Đã chuyển hết; package `features/` không còn |
 | `features/runs/executor.py` (RunWalker, RunExecutor, RunCallHooks, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
 | `features/runs/` (service, config, router, review, locking, event log) | `modules/runs`: entity `Run`, `Interrupt`, `ReviewDecision`, các thao tác ở mục 4 (bảng các module còn lại), repository và adapter của port. Message của thread và route gửi message nằm ở `modules/execution`, vì gửi message là bắt đầu hoặc tiếp tục một lần chạy. Đã làm phần runs; executor chờ tách |
 | `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router) |
@@ -503,9 +503,9 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `features/exports/` (route tạo, đọc, tải export) | `modules/exports`: bảng `exports`, entity `Export`, renderer trên `ExportContent`; đọc document qua `CurrentDocuments` của Artifacts, matrix qua `Traceability` của Trace links, template qua port `ExportTemplates` do composition root nối. Đã làm |
 | `modules/model_access/factory.py` (if/elif provider) | `modules/model_access` (`ProviderRegistry` + `ChatClient`) |
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
-| `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution` |
-| `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu |
-| `settings/` | `shared/settings` |
+| `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution`. Đã chuyển: phần dựng search nằm ở `composition/document_search.py` và đi vào run qua `RunJobDependencies`, các kind của document nằm ở `modules/workflow`, `language_of` nằm ở `shared/search`; package `tools/` không còn |
+| `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu. Đã chuyển: `shared/database` (engine, session, origin, cột JSON, paging, numbering), `shared/file_storage.py` (file lưu trên đĩa, không phải bảng), `shared/http` (thêm state của app, serialization, idempotency key), `shared/security` (rate limit), `shared/jobs`, `shared/system_clock.py`, `shared/random_ids.py`; package `platform/` không còn |
+| `settings/` | `shared/settings`. Đã chuyển |
 | `integrations/` (1 file chết) | xóa. Đã xóa |
 
 ### 7.1 Hàm của `nodes.py` và `service.py` đi về đâu
@@ -533,7 +533,7 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
 
 1. Dời shared kernel (ApiError, Page, Cursor, deps chung) ra `shared/types`; xóa import ngược
    features -> api. Cơ khí, ít rủi ro. Đã làm: import ngược không còn, phần dùng chung của router
-   nằm ở `platform/http/`.
+   nằm ở `shared/http/`.
 2. Thêm import-linter vào CI, bắt đầu bằng các contract đã đúng ở codebase hiện tại (`shared`,
    `workflow` không import ngược); thêm contract giữa module khi từng module đã tách. Đã làm:
    CI chạy `lint-imports` với contract giữa các layer và contract cho mỗi thư viện ngoài (chỉ
