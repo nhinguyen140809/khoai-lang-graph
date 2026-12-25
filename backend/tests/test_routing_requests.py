@@ -5,15 +5,15 @@ from __future__ import annotations
 
 from collections import Counter
 from types import SimpleNamespace
-from typing import Any, get_args
+from typing import Any
 
 import pytest
 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import intent_router
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import ROUTER_TARGETS
+from khoailanggraph.modules.workflow.requirements_engineering.routing import router_targets
 from support.scripts import load_script
 
-STEPS = set(get_args(ROUTER_TARGETS))
+STEPS = set(router_targets())
 # The tests give the answer themselves, so no model is asked.
 NO_MODEL = None
 

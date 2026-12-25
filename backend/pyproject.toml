@@ -263,6 +263,7 @@ disallow_any_explicit = false
 # The fields whose type is a review model made at run time from the definition: mypy reads such a
 # model as `Any`.
 module = [
+    "khoailanggraph.modules.workflow.requirements_engineering.intent_router_output",
     "khoailanggraph.modules.workflow.requirements_engineering.outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
 ]
