@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.modules.exports.domain.export import Export, ExportPage, IncludedArtifact
+from khoailanggraph.modules.exports.domain.export_template import ExportTemplateKey
 from khoailanggraph.modules.exports.domain.repositories import (
     ExportReadRepository,
     ExportWriteRepository,
@@ -31,7 +32,7 @@ def _export_of(row: ExportRow) -> Export:
         id=row.id,
         project_id=row.project_id,
         requested_by=row.requested_by,
-        template=row.template,
+        template=ExportTemplateKey(row.template),
         format=row.format,
         status=row.status,
         file_name=row.file_name,

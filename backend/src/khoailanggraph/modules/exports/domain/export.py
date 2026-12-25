@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.modules.exports.domain.export_template import ExportTemplateKey
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ProjectId, UserId
     from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
@@ -67,7 +68,7 @@ class Export:
     id: UUID
     project_id: ProjectId
     requested_by: UserId
-    template: str
+    template: ExportTemplateKey
     format: ExportFormat
     status: ExportStatus
     file_name: str
@@ -84,7 +85,7 @@ class Export:
         export_id: UUID,
         project_id: ProjectId,
         requested_by: UserId,
-        template: str,
+        template: ExportTemplateKey,
         export_format: ExportFormat,
         stored_file: StoredFile,
         included_artifacts: tuple[IncludedArtifact, ...],
