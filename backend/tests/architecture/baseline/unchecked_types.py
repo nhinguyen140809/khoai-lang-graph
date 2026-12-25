@@ -3,7 +3,7 @@
 LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.assistance.definition": 2,
     "modules.workflow.prompts": 1,
-    "modules.workflow.requirements_engineering.corpus_search": 9,
+    "modules.workflow.requirements_engineering.corpus_search": 7,
     "modules.workflow.requirements_engineering.decisions": 1,
     "modules.workflow.requirements_engineering.definition_sections": 2,
     "modules.workflow.requirements_engineering.graph": 1,

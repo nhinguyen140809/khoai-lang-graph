@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING, Any, Literal
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, create_model
 
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
@@ -65,63 +66,57 @@ def _source_types() -> list[ListedValue]:
     )
 
 
-def _search_web_schema() -> type[BaseModel]:
+class SearchWebArguments(BaseModel):
+    """The arguments of a call of the search tool; the kinds of document come from the value list
+    of the definition when the tool is made."""
+
+    query: str = Field(
+        min_length=3,
+        description=(
+            "What to search for, in your own words: an open description of the people or "
+            "the situation, without the answer that you expect."
+        ),
+    )
+    note: str | None = Field(
+        default=None,
+        description=(
+            "One short sentence for the user, in your own words and different every "
+            'time, about what this search looks for and why, such as "Checking how '
+            'students talk about rooms that stay empty." It may join two or three '
+            "ideas. Do not repeat the query word for word, and do not start it with "
+            '"I am searching".'
+        ),
+    )
+    source_type: ListedKey | None = Field(
+        default=None,
+        description=(
+            "The kind of document you hope to find. It decides which sources are asked, "
+            "such as papers for a study and communities for a forum thread, and the result "
+            "is marked with it. Leave empty to ask every source."
+        ),
+    )
+    preferred_domains: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Sites that you expect to hold the voices of these people, such as a student "
+            "newspaper. They are searched next to the whole web, not instead of it."
+        ),
+    )
+    blocked_domains: list[str] = Field(
+        default_factory=list,
+        description="Never return pages from these domains. Leave empty for none.",
+    )
+
+
+def _search_web_schema() -> type[SearchWebArguments]:
     """The arguments of the tool, with the kinds of document of the value list."""
     keys = tuple(str(entry["key"]) for entry in _source_types()) or (value_lists.OTHER_SOURCE_TYPE,)
     kind: Any = Literal[keys]
+    source_type = SearchWebArguments.model_fields["source_type"]
     return create_model(
         "SearchWeb",
-        query=(
-            str,
-            Field(
-                min_length=3,
-                description=(
-                    "What to search for, in your own words: an open description of the people or "
-                    "the situation, without the answer that you expect."
-                ),
-            ),
-        ),
-        note=(
-            str | None,
-            Field(
-                default=None,
-                description=(
-                    "One short sentence for the user, in your own words and different every "
-                    'time, about what this search looks for and why, such as "Checking how '
-                    'students talk about rooms that stay empty." It may join two or three '
-                    "ideas. Do not repeat the query word for word, and do not start it with "
-                    '"I am searching".'
-                ),
-            ),
-        ),
-        source_type=(
-            kind | None,
-            Field(
-                default=None,
-                description=(
-                    "The kind of document you hope to find. It decides which sources are asked, "
-                    "such as papers for a study and communities for a forum thread, and the result "
-                    "is marked with it. Leave empty to ask every source."
-                ),
-            ),
-        ),
-        preferred_domains=(
-            list[str],
-            Field(
-                default_factory=list,
-                description=(
-                    "Sites that you expect to hold the voices of these people, such as a student "
-                    "newspaper. They are searched next to the whole web, not instead of it."
-                ),
-            ),
-        ),
-        blocked_domains=(
-            list[str],
-            Field(
-                default_factory=list,
-                description="Never return pages from these domains. Leave empty for none.",
-            ),
-        ),
+        __base__=SearchWebArguments,
+        source_type=(kind | None, Field(default=None, description=source_type.description)),
     )
 
 
@@ -165,18 +160,15 @@ def task_messages(
     return [SystemMessage(content=task), HumanMessage(content=brief)]
 
 
-def _options_of(call: BaseModel) -> SearchOptions:
+def _options_of(call: SearchWebArguments) -> SearchOptions:
     """The options of a search that differ from the plain search."""
-    given = call.model_dump(
-        include={"source_type", "preferred_domains", "blocked_domains"}, exclude_defaults=True
-    )
     options: SearchOptions = {}
-    if kind := given.get("source_type"):
-        options["route"] = kind
-    if preferred := given.get("preferred_domains"):
-        options["preferred_domains"] = preferred
-    if blocked := given.get("blocked_domains"):
-        options["blocked_domains"] = blocked
+    if call.source_type:
+        options["route"] = call.source_type
+    if call.preferred_domains:
+        options["preferred_domains"] = call.preferred_domains
+    if call.blocked_domains:
+        options["blocked_domains"] = call.blocked_domains
     return options
 
 
@@ -231,11 +223,11 @@ def run_search_loop(
     return found.best_first()
 
 
-def _run_search(setup: SearchSetup, found: _Found, call: BaseModel) -> str:
+def _run_search(setup: SearchSetup, found: _Found, call: SearchWebArguments) -> str:
     """Run one call of the tool; the text for the agent."""
-    query = str(call.query)  # type: ignore[attr-defined]
+    query = call.query
     if setup.on_search is not None:
-        setup.on_search(note_of(call.note, query))  # type: ignore[attr-defined]
+        setup.on_search(note_of(call.note, query))
     options = _options_of(call)
     result = setup.search([query], options) if options else setup.search([query])
     fresh: list[dict[str, Any]] = []
