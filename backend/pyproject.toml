@@ -209,7 +209,7 @@ disallow_any_unimported = true
 module = [
     "khoailanggraph.modules.workflow.assistance.definition",
     "khoailanggraph.modules.workflow.requirements_engineering.corpus_search",
-    "khoailanggraph.modules.workflow.requirements_engineering.decisions",
+    "khoailanggraph.modules.workflow.requirements_engineering.llm_decision_model",
     "khoailanggraph.modules.workflow.requirements_engineering.definition_sections",
     "khoailanggraph.modules.workflow.requirements_engineering.interview_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
@@ -803,7 +803,7 @@ ignore_imports = [
     "khoailanggraph.modules.model_access.providers.openai -> openai",
     "khoailanggraph.modules.model_access.providers.anthropic -> langchain_anthropic",
     # The optional provider of the decision layer, created where the decision is taken.
-    "khoailanggraph.modules.workflow.requirements_engineering.decisions -> typesafe_sdk",
+    "khoailanggraph.modules.workflow.requirements_engineering.jev_decision_model -> typesafe_sdk",
 ]
 
 [[tool.importlinter.contracts]]

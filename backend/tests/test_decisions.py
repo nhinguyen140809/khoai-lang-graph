@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from khoailanggraph.modules.execution import HookedModelClients
 from khoailanggraph.modules.model_access import ModelClients, load_registry
+from khoailanggraph.modules.workflow.requirements_engineering.decision_model import (
+    DecisionAnswer,
+    DecisionResult,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
     ConfidencePolicy,
     DecisionAction,
@@ -11,11 +15,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.decision_policy im
 )
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
-    DecisionAnswer,
-    DecisionResult,
-    MockDecisionModel,
     get_decision_model,
     run_decision,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.mock_decision_model import (
+    MockDecisionModel,
 )
 from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings, LlmSettings
 
