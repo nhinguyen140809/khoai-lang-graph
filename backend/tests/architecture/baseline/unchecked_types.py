@@ -47,7 +47,6 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.execution.infrastructure.run_execution": 10,
     "modules.execution.infrastructure.starting_state": 5,
     "modules.execution.infrastructure.step_execution": 2,
-    "modules.runs.domain.review_answers": 6,
     "modules.execution.infrastructure.message_router": 4,
     "modules.runs.infrastructure.review_router": 1,
     "modules.runs.infrastructure.router": 1,

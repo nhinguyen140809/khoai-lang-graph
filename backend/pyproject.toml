@@ -243,7 +243,6 @@ module = [
     "khoailanggraph.modules.execution.infrastructure.run_execution",
     "khoailanggraph.modules.execution.infrastructure.starting_state",
     "khoailanggraph.modules.execution.infrastructure.step_execution",
-    "khoailanggraph.modules.runs.domain.review_answers",
     "khoailanggraph.modules.execution.infrastructure.message_router",
     "khoailanggraph.modules.runs.infrastructure.review_router",
     "khoailanggraph.modules.runs.infrastructure.router",

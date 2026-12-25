@@ -68,13 +68,8 @@ class RunResumption:
             raise invalid_state(messages.RUN_NOT_IN_REVIEW)
         interrupt = await self._interrupt_of(run, answer.interrupt_id)
         problems = [
-            *review_answers.option_problems(
-                [dict(entry) for entry in interrupt.options], answer.option, answer.feedback
-            ),
-            *review_answers.answer_problems(
-                [dict(entry) for entry in interrupt.questions],
-                {key: dict(value) for key, value in answer.answers.items()},
-            ),
+            *review_answers.option_problems(interrupt.options, answer.option, answer.feedback),
+            *review_answers.answer_problems(interrupt.questions, answer.answers),
         ]
         if problems:
             raise fields_invalid(problems)
