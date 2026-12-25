@@ -69,22 +69,8 @@ class DecisionResult(BaseModel):
         return self.answers[name].value if name in self.answers else None
 
 
-class ConfidencePolicy(BaseModel):  # noqa: D101 - older than the rule
-    auto: float
-    review: float
-
-
 class DecisionProviderError(Exception):
     """The decision provider could not produce a decision."""
-
-
-class AppliedDecision(BaseModel):
-    """What happened to one spec after the confidence policy ran."""
-
-    name: str
-    chosen: DecisionValue | None
-    action: Literal["auto", "kept_low_confidence", "needs_review", "applied_unrated"]
-    needs_human: bool = False
 
 
 @runtime_checkable
@@ -311,15 +297,8 @@ class JevDecisionModel(DecisionModel):  # noqa: D101 - older than the rule
 
 
 # ---------------------------------------------------------------------------
-# Config and the confidence policy
+# The decision model of the settings, and one call of it
 # ---------------------------------------------------------------------------
-
-
-def confidence_policy(settings: DecisionSettings) -> ConfidencePolicy:
-    """How sure an answer must be to be applied, or to skip the review."""
-    return ConfidencePolicy(
-        auto=settings.decision_apply_confidence, review=settings.decision_skip_review_confidence
-    )
 
 
 def get_decision_model(
@@ -359,27 +338,3 @@ def run_decision(
         result = fallback_model.decide(decision_id, context, specs)
         result.fallback_used = True
         return result
-
-
-def apply_confidence_policy(
-    result: DecisionResult,
-    spec: DecisionSpec,
-    current_value: DecisionValue | None,
-    policy: ConfidencePolicy,
-) -> AppliedDecision:
-    """The graded application of one answer: auto, keep, or human review."""
-    answer = result.answers.get(spec.name)
-    if answer is None or answer.value is None:
-        return AppliedDecision(name=spec.name, chosen=current_value, action="kept_low_confidence")
-    if not result.calibrated or answer.confidence is None:
-        return AppliedDecision(name=spec.name, chosen=answer.value, action="applied_unrated")
-    if answer.confidence >= policy.auto:
-        return AppliedDecision(name=spec.name, chosen=answer.value, action="auto")
-    if answer.confidence >= policy.review:
-        return AppliedDecision(name=spec.name, chosen=current_value, action="kept_low_confidence")
-    return AppliedDecision(
-        name=spec.name,
-        chosen=current_value,
-        action="needs_review",
-        needs_human=True,
-    )

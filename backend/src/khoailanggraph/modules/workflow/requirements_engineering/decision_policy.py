@@ -1,0 +1,60 @@
+"""What a run does with the answer of the decision layer: applied when the model is sure enough,
+the current value kept when it is not, and a human review asked for below the lower threshold."""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Literal
+
+from pydantic import BaseModel
+
+from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
+
+if TYPE_CHECKING:
+    from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+    from khoailanggraph.modules.workflow.requirements_engineering.decisions import DecisionResult
+    from khoailanggraph.shared.settings import DecisionSettings
+
+
+class ConfidencePolicy(BaseModel):  # noqa: D101 - older than the rule
+    auto: float
+    review: float
+
+
+class AppliedDecision(BaseModel):
+    """What happened to one spec after the confidence policy ran."""
+
+    name: str
+    chosen: DecisionValue | None
+    action: Literal["auto", "kept_low_confidence", "needs_review", "applied_unrated"]
+    needs_human: bool = False
+
+
+def confidence_policy(settings: DecisionSettings) -> ConfidencePolicy:
+    """How sure an answer must be to be applied, or to skip the review."""
+    return ConfidencePolicy(
+        auto=settings.decision_apply_confidence, review=settings.decision_skip_review_confidence
+    )
+
+
+def apply_confidence_policy(
+    result: DecisionResult,
+    spec: DecisionSpec,
+    current_value: DecisionValue | None,
+    policy: ConfidencePolicy,
+) -> AppliedDecision:
+    """The graded application of one answer: auto, keep, or human review."""
+    answer = result.answers.get(spec.name)
+    if answer is None or answer.value is None:
+        return AppliedDecision(name=spec.name, chosen=current_value, action="kept_low_confidence")
+    if not result.calibrated or answer.confidence is None:
+        return AppliedDecision(name=spec.name, chosen=answer.value, action="applied_unrated")
+    if answer.confidence >= policy.auto:
+        return AppliedDecision(name=spec.name, chosen=answer.value, action="auto")
+    if answer.confidence >= policy.review:
+        return AppliedDecision(name=spec.name, chosen=current_value, action="kept_low_confidence")
+    return AppliedDecision(
+        name=spec.name,
+        chosen=current_value,
+        action="needs_review",
+        needs_human=True,
+    )

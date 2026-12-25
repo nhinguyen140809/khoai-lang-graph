@@ -16,8 +16,10 @@ from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.requirements_engineering.context_recipes import (
     recipe_of,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
     AppliedDecision,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     DecisionResult,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (

@@ -27,14 +27,16 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     specification_fields,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
+    AppliedDecision,
+    apply_confidence_policy,
+    confidence_policy,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import (
     DecisionOption,
     DecisionSpec,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
-    AppliedDecision,
-    apply_confidence_policy,
-    confidence_policy,
     run_decision,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of

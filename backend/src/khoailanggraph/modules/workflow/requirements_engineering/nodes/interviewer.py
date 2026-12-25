@@ -32,10 +32,12 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     orchestrator,
     value_lists,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
-from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
+from khoailanggraph.modules.workflow.requirements_engineering.decision_policy import (
     apply_confidence_policy,
     confidence_policy,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
+from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     run_decision,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
