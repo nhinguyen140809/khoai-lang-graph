@@ -17,6 +17,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     LatestRunDefaultsRules,
     latest_export_templates,
 )
+from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.modules import artifacts, execution, runs
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
@@ -45,7 +46,6 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TraceLinkPorts,
 )
 from khoailanggraph.modules.workflow import latest_link_types
-from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
 from khoailanggraph.shared.http.app_state import (
     SESSION_FACTORY,

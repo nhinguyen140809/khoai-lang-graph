@@ -10,6 +10,12 @@ from dataclasses import dataclass, replace
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import (
+    ANY_KIND,
+    KINDS,
+    SourceGroup,
+    WebHints,
+)
 from khoailanggraph.shared.search.combinations import (
     FallbackSearch,
     MergedSearch,
@@ -32,6 +38,7 @@ from khoailanggraph.shared.search.engines.wikipedia import (
     WikipediaSearchEngine,
 )
 from khoailanggraph.shared.search.http_reader import HttpReader
+from khoailanggraph.shared.search.query_language import language_of
 from khoailanggraph.shared.search.search_decorators import (
     DomainFilterDecorator,
     FixedOptionsDecorator,
@@ -39,20 +46,15 @@ from khoailanggraph.shared.search.search_decorators import (
     QueryWordsDecorator,
     SitesDecorator,
 )
-from khoailanggraph.tools.document_kinds import (
-    ANY_KIND,
-    KINDS,
-    SourceGroup,
-    WebHints,
-    language_of,
-)
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
+    from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import (
+        DocumentKind,
+    )
     from khoailanggraph.shared.search.contract import DocumentSearch, SearchEngine
     from khoailanggraph.shared.settings.research import ResearchSettings
-    from khoailanggraph.tools.document_kinds import DocumentKind
 
 # How the application names itself to the sources that ask for it.
 USER_AGENT = "khoailanggraph-research/0.1 (capstone student project)"
@@ -74,6 +76,14 @@ class SearchTime:
     end: timedelta
 
 
+def new_document_search(
+    research: ResearchSettings, call_limit: timedelta
+) -> Callable[[], DocumentSearch]:
+    """What builds the search of one run. It looks `run_search_builder` up when called, so that a
+    test or a script can replace how the search of a run is built."""
+    return lambda: run_search_builder(research, call_limit)
+
+
 def make_document_search(research: ResearchSettings, call_limit: timedelta) -> DocumentSearch:
     """One search that picks its sources by the kind of document. A source that fails is named in
     the result, and the others still answer."""
@@ -92,6 +102,10 @@ def make_document_search(research: ResearchSettings, call_limit: timedelta) -> D
         routes={key: _search_of(kind, groups) for key, kind in KINDS.items()},
         default=_search_of(ANY_KIND, groups),
     )
+
+
+# How the search of a run is built; a test or a script replaces it to search offline.
+run_search_builder: Callable[[ResearchSettings, timedelta], DocumentSearch] = make_document_search
 
 
 def search_time(call_limit: timedelta, research: ResearchSettings) -> SearchTime:

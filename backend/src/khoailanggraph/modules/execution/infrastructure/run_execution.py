@@ -241,9 +241,7 @@ class RunExecution:
             ),
             research_search=self.tool(
                 "research_search",
-                service.make_document_search(
-                    dependencies.research, dependencies.runs.tool_timeout
-                ).search,
+                dependencies.new_document_search().search,
                 lambda queries, options=None: {
                     "queries": list(queries),
                     **({"options": dict(options)} if options else {}),

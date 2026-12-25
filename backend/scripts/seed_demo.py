@@ -26,6 +26,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
+from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.modules.accounts.infrastructure import tables as account_tables
 from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
@@ -35,7 +36,6 @@ from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure import tables as run_models
 from khoailanggraph.modules.threads.infrastructure import tables as thread_models
 from khoailanggraph.modules.workflow import latest_definition
-from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.shared.database.db import (
     Base,
     ensure_schema,

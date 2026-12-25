@@ -9,26 +9,28 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.model_access import ModelClients
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
+
     from khoailanggraph.modules.model_access import ModelRegistry
+    from khoailanggraph.shared.search.contract import DocumentSearch
     from khoailanggraph.shared.settings import (
         AgentSettings,
         AssistantSettings,
         DecisionSettings,
         LlmSettings,
-        ResearchSettings,
         RunSettings,
     )
 
 
 @dataclass(frozen=True)
 class RunJobDependencies:
-    """What a run job reads: the limits of the run, the settings of its agents and tools, and the
-    models of the process."""
+    """What a run job reads: the limits of the run, the settings of its agents, the search that its
+    research builds once per run, and the models of the process."""
 
     runs: RunSettings
     agents: AgentSettings
     decisions: DecisionSettings
-    research: ResearchSettings
+    new_document_search: Callable[[], DocumentSearch]
     llm: LlmSettings
     registry: ModelRegistry
 

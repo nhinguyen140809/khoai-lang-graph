@@ -302,7 +302,6 @@ layers = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.tools",
     "khoailanggraph.shared",
 ]
 ignore_imports = [
@@ -392,7 +391,6 @@ forbidden_modules = [
     "khoailanggraph.features",
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
-    "khoailanggraph.tools",
     "khoailanggraph.shared.database",
     "khoailanggraph.shared.file_storage",
     "khoailanggraph.shared.http",
@@ -437,7 +435,6 @@ forbidden_modules = [
     "khoailanggraph.features",
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
-    "khoailanggraph.tools",
     "khoailanggraph.shared.database",
     "khoailanggraph.shared.file_storage",
     "khoailanggraph.shared.http",
@@ -795,7 +792,6 @@ forbidden_modules = [
     "khoailanggraph.features",
     "khoailanggraph.modules",
     "khoailanggraph.modules.model_access",
-    "khoailanggraph.tools",
 ]
 
 [[tool.importlinter.contracts]]
@@ -808,7 +804,7 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.composition.container -> dependency_injector",
     "khoailanggraph.worker -> dependency_injector",
-    "khoailanggraph.process_container -> dependency_injector",
+    "khoailanggraph.composition.process_container -> dependency_injector",
 ]
 
 [[tool.importlinter.contracts]]
@@ -1048,6 +1044,5 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.main",
-    "khoailanggraph.process_container",
     "khoailanggraph.worker",
 ]

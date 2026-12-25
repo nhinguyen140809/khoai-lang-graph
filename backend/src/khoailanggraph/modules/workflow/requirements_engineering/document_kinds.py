@@ -1,10 +1,9 @@
-"""Where each kind of document is searched. A new kind is an entry of `KINDS`, a new language is a
-member of `Language` with its hints, and a new place to search is a member of `SourceGroup` and its
-builder in `document_search`."""
+"""Where each kind of document that the research of a project looks for is searched. A new kind
+is an entry of `KINDS`, a new language is a member of `Language` with its hints, and a new place to
+search is a member of `SourceGroup` and its builder in the composition root."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import TYPE_CHECKING
@@ -23,15 +22,6 @@ class SourceGroup(StrEnum):
     SITES = "sites"
     PAPERS = "papers"
     COMMUNITIES = "communities"
-
-
-# Letters of Vietnamese that no other common language in Latin letters has.
-_VIETNAMESE_LETTER = re.compile("[ăđơưạ-ỹ]", re.IGNORECASE)
-
-
-def language_of(query: str) -> Language:
-    """The language of a query; Vietnamese without its marks counts as English."""
-    return Language.VI if _VIETNAMESE_LETTER.search(query) else Language.EN
 
 
 @dataclass(frozen=True)

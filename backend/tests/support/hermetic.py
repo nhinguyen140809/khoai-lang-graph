@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from khoailanggraph.composition import document_search
 from khoailanggraph.modules.model_access import factory as llm_factory
 from khoailanggraph.modules.model_access.providers import PROVIDERS
 from khoailanggraph.modules.model_access.providers.contract import ModelProvider
@@ -69,4 +70,5 @@ def install_fake_provider() -> None:
         # model in a test, so that no test reaches a provider.
         AgentRole("assistant"): FAKE_MODEL_ID,
     }
-    service_seam.make_document_search = lambda *_: FakeDocumentSearch()
+    search_seam: Any = document_search
+    search_seam.run_search_builder = lambda *_: FakeDocumentSearch()
