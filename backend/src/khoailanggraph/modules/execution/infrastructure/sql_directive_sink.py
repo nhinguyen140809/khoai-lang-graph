@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.workflow import (
         ArtifactDirectiveRecord,
         DirectiveItem,
+        DirectiveKind,
         DirectiveSource,
     )
 
@@ -31,7 +32,7 @@ class SqlDirectiveSink(DirectiveSink):
     def create_directive(  # noqa: PLR0913 - older than the rule
         self,
         run_id: str,
-        kind: str,
+        kind: DirectiveKind,
         *,
         target_node: NodeId,
         source: DirectiveSource,

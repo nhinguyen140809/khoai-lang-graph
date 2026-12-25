@@ -9,6 +9,7 @@ import pytest
 from khoailanggraph.modules.trace_links.domain import traceability
 from khoailanggraph.modules.trace_links.domain.traceability import Chain, Direction
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
+from khoailanggraph.shared.types.workflow_kinds import ItemKind
 from support.traceability_graph import ITEMS, LINKS, graph
 
 CHAIN = Chain.of(wf.latest_definition().documents.link_types())
@@ -31,7 +32,7 @@ def test_the_interview_column_holds_every_kind_that_evidenced_by_leads_to() -> N
 
 
 def test_a_kind_is_named_by_the_title_of_its_schema() -> None:
-    assert traceability.kind_title("raw_requirement") == "Stated need"
+    assert traceability.kind_title(ItemKind("raw_requirement")) == "Stated need"
 
 
 def test_the_matrix_has_a_column_for_each_level_then_the_interview() -> None:

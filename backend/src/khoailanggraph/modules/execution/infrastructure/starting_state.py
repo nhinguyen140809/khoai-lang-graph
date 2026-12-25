@@ -27,6 +27,7 @@ from khoailanggraph.modules.threads.infrastructure.sequence import add_message_s
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
+    DirectiveKind,
     DirectiveSource,
     NodeId,
     REState,
@@ -160,7 +161,7 @@ class StartingState:
         elif option and not chosen.get("approves"):
             directive = SqlDirectiveSink(self.walk.session, lambda: None).create_directive(
                 str(self.walk.run.id),
-                "rework",
+                DirectiveKind.REWORK,
                 target_node=target,
                 source=DirectiveSource.REVIEW_FEEDBACK,
                 iteration=int(state["iteration_count"]),
@@ -170,7 +171,7 @@ class StartingState:
             )
             state["rework_directives"] = [*state["rework_directives"], directive]
         state["start_at"] = target
-        self.walk.run.current_stage = str(state["current_stage"])
+        self.walk.run.current_stage = state["current_stage"]
         # A walk that begins again after this step, or a retry from the next one, finds the answer.
         step.state_json = run_json_bytes(state)
         return state

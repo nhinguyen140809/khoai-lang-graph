@@ -21,11 +21,12 @@ from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.application.step_result import StepResult
 from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
+from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids
+from khoailanggraph.modules.workflow.requirements_engineering import node_ids, stage_names
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
@@ -69,6 +70,7 @@ __all__ = [
     "ArtifactRef",
     "CheckpointPurpose",
     "DirectiveItem",
+    "DirectiveKind",
     "DirectiveSink",
     "DirectiveSource",
     "EntryReader",
@@ -102,6 +104,7 @@ __all__ = [
     "next_after_checkpoint",
     "next_persona",
     "node_ids",
+    "stage_names",
     "upload_hit",
     "workflow_named",
 ]

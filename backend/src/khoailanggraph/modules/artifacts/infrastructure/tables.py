@@ -24,6 +24,7 @@ from khoailanggraph.platform.origin import (
     CreatedOriginMixin,
     UpdatedOriginMixin,
 )
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:
     from sqlalchemy.engine.default import DefaultExecutionContext
@@ -32,7 +33,7 @@ if TYPE_CHECKING:
 def _current_schema_version(context: DefaultExecutionContext) -> int:
     """The version of the content schema of the row's kind that a new row is written with."""
     parameters = context.get_current_parameters()  # type: ignore[no-untyped-call]
-    return schema_version(str(parameters["kind"]))
+    return schema_version(ArtifactKind(str(parameters["kind"])))
 
 
 class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 - older than the rule
@@ -42,7 +43,7 @@ class ArtifactRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D101 -
     project_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    kind: Mapped[ArtifactKind] = mapped_column(String, nullable=False, index=True)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     schema_version: Mapped[int] = mapped_column(
@@ -69,7 +70,7 @@ class ArtifactItemRow(CreatedOriginMixin, UpdatedOriginMixin, Base):  # noqa: D1
     project_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("projects.id"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String, nullable=False, index=True)
+    kind: Mapped[ItemKind] = mapped_column(String, nullable=False, index=True)
     key: Mapped[str] = mapped_column(String, nullable=False, index=True)
     parent_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

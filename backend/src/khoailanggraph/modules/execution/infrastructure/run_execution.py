@@ -67,7 +67,7 @@ from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage_totals
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
-from khoailanggraph.modules.threads import MessageDelivery
+from khoailanggraph.modules.threads import MessageDelivery, ThreadStage
 from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
@@ -344,7 +344,7 @@ class RunExecution:
         return follow_up
 
     def _end_thread(self) -> None:
-        self.walk.thread.current_stage = self.walk.run.current_stage
+        self.walk.thread.current_stage = ThreadStage(self.walk.run.current_stage)
 
     def _undeliver_pending(self) -> None:
         for message in self.walk.pending_messages():
@@ -373,7 +373,7 @@ class RunExecution:
                     workflow_name=self.walk.run.workflow_name,
                     workflow_version=self.walk.run.workflow_version,
                     status=RunStatus.QUEUED,
-                    current_stage="intent_routing",
+                    current_stage=workflow.stage_names.INTENT_ROUTING,
                     run_config_json=self.walk.run.run_config_json,
                     input_json=run_json_bytes(
                         run_config_rules.choices_input(

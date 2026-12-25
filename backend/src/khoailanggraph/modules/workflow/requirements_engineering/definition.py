@@ -36,6 +36,7 @@ from __future__ import annotations
 import json
 from functools import cache
 from importlib import resources
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
     AgentRoles,
@@ -43,9 +44,12 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
     DefinitionGraph,
     Document,
     DocumentCatalog,
-    Entries,
+    Entry,
     RunDefaultsRules,
 )
+
+if TYPE_CHECKING:
+    from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 _PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
 # The version that a new run uses.
@@ -93,7 +97,7 @@ def definition_of_run(workflow_version: int) -> WorkflowDefinition:
     return definition_at(workflow_version) or latest_definition()
 
 
-def latest_link_types() -> Entries:
+def latest_link_types() -> dict[LinkType, Entry]:
     """The link types of the version of the definition that a new run uses, keyed by link
     type."""
     return latest_definition().documents.link_types()

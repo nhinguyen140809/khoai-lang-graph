@@ -17,7 +17,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES
-from khoailanggraph.modules.workflow import DirectiveSource, StepStatus
+from khoailanggraph.modules.workflow import DirectiveKind, DirectiveSource, StageName, StepStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -61,13 +61,13 @@ class RunRow(Base):  # noqa: D101 - older than the rule
     status: Mapped[RunStatus] = mapped_column(
         StrEnumType(RunStatus), default=RunStatus.QUEUED, nullable=False, index=True
     )
-    current_stage: Mapped[str] = mapped_column(String, nullable=False)
+    current_stage: Mapped[StageName] = mapped_column(String, nullable=False)
     iteration_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     run_config_json: Mapped[bytes] = mapped_column(nullable=False)
     retry_of_run_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     error_code: Mapped[ErrorCode | None] = mapped_column(StrEnumType(ErrorCode), nullable=True)
     error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    error_stage: Mapped[str | None] = mapped_column(String, nullable=True)
+    error_stage: Mapped[StageName | None] = mapped_column(String, nullable=True)
     usage_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
     step_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_event_id: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -88,7 +88,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     sequence: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     node: Mapped[str] = mapped_column(String, nullable=False)
     agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
-    stage: Mapped[str] = mapped_column(String, nullable=False)
+    stage: Mapped[StageName] = mapped_column(String, nullable=False)
     status: Mapped[StepStatus] = mapped_column(StrEnumType(StepStatus), nullable=False)
     iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     subject_item_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -163,7 +163,7 @@ class DirectiveRow(Base):  # noqa: D101 - older than the rule
     run_id: Mapped[uuid.UUID] = mapped_column(
         Uuid(), ForeignKey("runs.id"), nullable=False, index=True
     )
-    kind: Mapped[str] = mapped_column(String, nullable=False)
+    kind: Mapped[DirectiveKind] = mapped_column(StrEnumType(DirectiveKind), nullable=False)
     issued_by_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     human_decision_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     target_node: Mapped[str] = mapped_column(String, nullable=False)

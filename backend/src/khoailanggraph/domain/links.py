@@ -26,28 +26,28 @@ SUPERSEDES = LinkType("supersedes")
 SECTION_KIND = ItemKind("section")
 
 # 'any' as a pair source or target means every item kind except a section.
-_ANY_KIND = "any"
-_SAME_KIND = "same"
+_ANY_KIND = ItemKind("any")
+_SAME_KIND = ItemKind("same")
 
 
-def _kinds(value: Any) -> list[str]:  # noqa: ANN401 - older than the rule
-    """A pair's source or target, always as a list of kind names."""
+def _kinds(value: object) -> list[ItemKind]:
+    """A pair's source or target, always as a list of kind names (`any` and `same` among them)."""
     if isinstance(value, list):
-        return [str(kind) for kind in value]
-    return [str(value)]
+        return [ItemKind(str(kind)) for kind in value]
+    return [ItemKind(str(value))]
 
 
-def is_acyclic(link_type: LinkType, link_types: Mapping[str, Mapping[str, object]]) -> bool:
+def is_acyclic(link_type: LinkType, link_types: Mapping[LinkType, Mapping[str, object]]) -> bool:
     """Whether the links of a type must never lead back to the item they start from."""
     return bool(link_types.get(link_type, {}).get("acyclic", False))
 
 
 def allowed_target_kinds(
-    link_type: str,
-    source_kind: str,
-    link_types: Mapping[str, Mapping[str, Any]],
-    all_item_kinds: Sequence[str],
-) -> set[str]:
+    link_type: LinkType,
+    source_kind: ItemKind,
+    link_types: Mapping[LinkType, Mapping[str, Any]],
+    all_item_kinds: Sequence[ItemKind],
+) -> set[ItemKind]:
     """The item kinds a `link_type` may point at from a `source_kind`.
 
     An unknown link type or source kind allows nothing.
@@ -55,7 +55,7 @@ def allowed_target_kinds(
     definition = link_types.get(link_type)
     if definition is None:
         return set()
-    allowed: set[str] = set()
+    allowed: set[ItemKind] = set()
     for pair in definition.get("pairs", []):
         sources = _kinds(pair.get("source"))
         source_matches = source_kind in sources or (
@@ -73,18 +73,18 @@ def allowed_target_kinds(
 
 
 def link_pair_allowed(
-    link_type: str,
-    source_kind: str,
-    target_kind: str,
-    link_types: Mapping[str, Mapping[str, Any]],
-    all_item_kinds: Sequence[str],
+    link_type: LinkType,
+    source_kind: ItemKind,
+    target_kind: ItemKind,
+    link_types: Mapping[LinkType, Mapping[str, Any]],
+    all_item_kinds: Sequence[ItemKind],
 ) -> bool:
     """Whether one link of `link_type` from source_kind to target_kind follows
     the pairs of the definition in use."""
     return target_kind in allowed_target_kinds(link_type, source_kind, link_types, all_item_kinds)
 
 
-def has_cycle(links: Sequence[tuple[str, str, str]], link_type: str) -> bool:
+def has_cycle(links: Sequence[tuple[str, str, LinkType]], link_type: LinkType) -> bool:
     """Whether following `link_type` links (source to target) from any item
     reaches that item again.
 

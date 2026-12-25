@@ -46,6 +46,7 @@ if TYPE_CHECKING:
 from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.domain.errors import IntegrityError, StaleItemError
 from khoailanggraph.domain.run_config import RunConfig
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,
     ItemRef,
@@ -79,7 +80,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
 from khoailanggraph.modules.workflow.requirements_engineering.views import transcript_lines
-from khoailanggraph.shared.types.workflow_kinds import LinkType
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.fake_data import (
     DEMO_INTENT,
     DemoData,
@@ -541,7 +542,7 @@ def test_evidence_that_names_a_question_is_linked_to_its_answer() -> None:
     known: links.Known = {
         str(entry["key"]): {
             "item_id": str(entry["item_id"]),
-            "kind": "interview_message",
+            "kind": ItemKind("interview_message"),
             "key": str(entry["key"]),
             "version": 1,
         }
@@ -581,7 +582,7 @@ def test_a_quote_that_does_not_hold_keeps_the_link_without_it() -> None:
     known = {
         str(other["key"]): ItemRef(
             item_id=str(other["item_id"]),
-            kind="interview_message",
+            kind=ItemKind("interview_message"),
             key=str(other["key"]),
             version=1,
         )
@@ -1072,10 +1073,10 @@ class _AnswerThatKeepsMoving:
         self.reads += 1
         return {
             "item_id": item_id,
-            "kind": "interview_message",
+            "kind": ItemKind("interview_message"),
             "key": "MSG-002",
             "version": self.reads,
-            "review_status": "draft",
+            "review_status": ReviewStatus.DRAFT,
             "content": {"speaker": "Minh", "text": "I book on my phone."},
             "links": [],
         }
@@ -1098,10 +1099,10 @@ def _answer_messages() -> list[ItemRecord]:
     return [
         {
             "item_id": "a1",
-            "kind": "interview_message",
+            "kind": ItemKind("interview_message"),
             "key": "MSG-002",
             "version": 1,
-            "review_status": "draft",
+            "review_status": ReviewStatus.DRAFT,
             "content": {"speaker": "Minh", "text": "I book on my phone."},
             "links": [],
         }
@@ -1148,10 +1149,10 @@ def test_an_answer_that_keeps_moving_fails_the_run_with_item_conflict() -> None:
 def _spec_item(key: str, *, kind: str, criteria: list[str], fit: str | None) -> ItemRecord:
     return {
         "item_id": f"item-{key}",
-        "kind": "spec_requirement",
+        "kind": ItemKind("spec_requirement"),
         "key": key,
         "version": 1,
-        "review_status": "approved",
+        "review_status": ReviewStatus.APPROVED,
         "content": {
             "title": f"{key} title",
             "type": kind,

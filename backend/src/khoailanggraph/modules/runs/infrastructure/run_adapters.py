@@ -15,7 +15,7 @@ from khoailanggraph.modules.runs.application.ports import (
 )
 from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.threads import threads_facade
+from khoailanggraph.modules.threads import ThreadStage, threads_facade
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 
 if TYPE_CHECKING:
@@ -38,7 +38,7 @@ class SqlThreadOfRun(ThreadOfRun):
     async def record_stage(self, thread_id: UUID, stage: StageName) -> None:
         """Keep the stage that the latest run of the thread reached."""
         thread = await self._db.get_one(ThreadRow, thread_id)
-        thread.current_stage = stage
+        thread.current_stage = ThreadStage(stage)
 
     async def undeliver_pending_messages(self, thread_id: UUID) -> None:
         """Mark the messages that waited for a run of the thread as not delivered."""

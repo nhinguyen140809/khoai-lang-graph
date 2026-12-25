@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NewType
 
 from khoailanggraph.modules.threads.domain import messages
 from khoailanggraph.shared.types.soft_deletion import SoftDeletable
@@ -22,6 +22,11 @@ class ThreadStatus(StrEnum):
     ARCHIVED = "archived"
 
 
+# The stage that the latest run of a thread reached, by the key that the workflow gives it. The
+# thread keeps and shows it, and never reads what it means.
+ThreadStage = NewType("ThreadStage", str)
+
+
 @dataclass(slots=True, kw_only=True)
 class Thread(SoftDeletable):
     """A thread: its title, whether it is archived, and the stage that its latest run reached. A
@@ -36,7 +41,7 @@ class Thread(SoftDeletable):
     created_by: UUID
     title: str | None
     status: ThreadStatus
-    current_stage: str | None
+    current_stage: ThreadStage | None
     last_message_at: datetime
     created_at: datetime
     updated_at: datetime

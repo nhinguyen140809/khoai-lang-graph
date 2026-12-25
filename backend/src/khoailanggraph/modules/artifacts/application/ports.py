@@ -10,7 +10,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.entries import LinkEntry
     from khoailanggraph.domain.entry_rules import DefinitionRules
-    from khoailanggraph.shared.types.workflow_kinds import LinkType
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
 class WorkflowDocuments(Protocol):
@@ -27,7 +27,7 @@ class WorkflowDocuments(Protocol):
         them."""
         ...
 
-    def item_kinds(self) -> Mapping[str, Mapping[str, object]]:
+    def item_kinds(self) -> Mapping[ItemKind, Mapping[str, object]]:
         """The item kinds, keyed by kind."""
         ...
 

@@ -7,6 +7,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     DirectiveItem,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
@@ -81,7 +82,7 @@ def rework_elicitation_node(
         instruction = "Interview the stakeholders again to gather more evidence."
     directive_id = directive_sink(context).create_directive(
         context.run_id,
-        "rework",
+        DirectiveKind.REWORK,
         target_node=node_ids.INTERVIEWER,
         source=DirectiveSource.REWORK,
         iteration=int(state["iteration_count"]),

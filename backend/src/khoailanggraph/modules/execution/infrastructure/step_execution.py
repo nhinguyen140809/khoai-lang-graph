@@ -20,7 +20,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.threads import MessageDelivery
-from khoailanggraph.modules.workflow import NodeId, StepStatus
+from khoailanggraph.modules.workflow import NodeId, StageName, StepStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import UUID, new_id
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -72,7 +72,7 @@ class StepExecution:
             sequence=run.step_count + 1,
             node=node,
             agent_role=spec.get("agent_role"),
-            stage=str(spec.get("stage") or run.current_stage),
+            stage=StageName(str(spec["stage"])) if spec.get("stage") else run.current_stage,
             status=StepStatus.RUNNING,
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=UUID(str(subject["item_id"])) if subject else None,
@@ -155,7 +155,7 @@ class StepExecution:
             error = dict(self.returned.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
             walk.failure = (run_code_named(error.get("code")), step.error)
-        walk.run.current_stage = str(state.get("current_stage", walk.run.current_stage))
+        walk.run.current_stage = state.get("current_stage", walk.run.current_stage)
         walk.run.iteration_count = int(state.get("iteration_count", 0))
         walk.journal.tell(
             "node_end",

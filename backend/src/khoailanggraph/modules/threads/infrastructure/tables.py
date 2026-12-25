@@ -9,7 +9,7 @@ from sqlalchemy import DateTime, ForeignKey, Index, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.modules.threads.domain.message import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.domain.thread import ThreadStatus
+from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStatus
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
@@ -29,7 +29,7 @@ class ThreadRow(Base):
     status: Mapped[ThreadStatus] = mapped_column(
         StrEnumType(ThreadStatus), default=ThreadStatus.ACTIVE, nullable=False
     )
-    current_stage: Mapped[str | None] = mapped_column(String, nullable=True)
+    current_stage: Mapped[ThreadStage | None] = mapped_column(String, nullable=True)
     last_message_at: Mapped[datetime] = mapped_column(
         DateTime, default=utcnow, nullable=False, index=True
     )

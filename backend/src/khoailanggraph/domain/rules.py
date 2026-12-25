@@ -22,20 +22,25 @@ from jsonschema import Draft202012Validator
 
 from khoailanggraph.domain.errors import RuleName, Violation
 from khoailanggraph.domain.links import SECTION_KIND, SUPERSEDES, allowed_target_kinds
-from khoailanggraph.domain.registry import all_kinds, schema_dict, schema_dict_at
+from khoailanggraph.domain.registry import all_item_kinds, schema_dict, schema_dict_at
 from khoailanggraph.shared.text import collapse_whitespace
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.domain.entries import ItemEntry
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.types.workflow_kinds import (
+        ArtifactKind,
+        EntryKind,
+        ItemKind,
+        LinkType,
+    )
 
 MAX_SECTION_DEPTH = 4
 
 
 def schema_with_value_lists(
-    kind: str,
+    kind: EntryKind,
     value_lists: Mapping[str, Sequence[Mapping[str, Any]]],
     version: int | None = None,
 ) -> dict[str, Any]:
@@ -66,7 +71,7 @@ def schema_with_value_lists(
 
 
 def validate_content(
-    kind: str,
+    kind: EntryKind,
     content: Mapping[str, Any],
     *,
     value_lists: Mapping[str, Sequence[Mapping[str, Any]]],
@@ -105,7 +110,7 @@ def validate_content(
 ASSUMPTION_PLAN_MIN_IMPACT = 4
 
 
-def _check_assumption_plan(kind: str, content: Mapping[str, Any]) -> list[Violation]:
+def _check_assumption_plan(kind: EntryKind, content: Mapping[str, Any]) -> list[Violation]:
     """An assumption at impact 4 or 5 names how it is confirmed.
 
     The JSON Schema cannot express it, and an assumption that high without a plan is one the
@@ -139,7 +144,7 @@ def lifecycle_fields(kind: ItemKind) -> frozenset[str]:
 
 
 def check_plan_values(
-    kind: str,
+    kind: EntryKind,
     content: Mapping[str, Any],
     plan_values: Mapping[str, Sequence[str]],
 ) -> list[Violation]:
@@ -169,9 +174,9 @@ def check_plan_values(
 
 
 def check_item_in_artifact(
-    item_kind: str,
-    artifact_kind: str,
-    artifact_kinds: Mapping[str, Mapping[str, Any]],
+    item_kind: ItemKind,
+    artifact_kind: ArtifactKind,
+    artifact_kinds: Mapping[ArtifactKind, Mapping[str, Any]],
 ) -> list[Violation]:
     """Whether an item kind lives inside an artifact kind of the definition."""
     spec = artifact_kinds.get(artifact_kind)
@@ -226,11 +231,11 @@ def check_item_tree(items: Sequence[ItemEntry]) -> list[Violation]:
 class LinkCandidate:
     """One link a save path wants to write, before the rules accept it."""
 
-    link_type: str
+    link_type: LinkType
     source_id: str
-    source_kind: str
+    source_kind: ItemKind
     target_id: str
-    target_kind: str
+    target_kind: ItemKind
 
 
 def _section_link_problem(link: LinkCandidate) -> str:
@@ -244,7 +249,7 @@ def _section_link_problem(link: LinkCandidate) -> str:
 def check_link(
     link: LinkCandidate,
     *,
-    link_types: Mapping[str, Mapping[str, Any]],
+    link_types: Mapping[LinkType, Mapping[str, Any]],
 ) -> list[Violation]:
     """The per-link rules: no section endpoints, no self link, allowed pair."""
     violations: list[Violation] = []
@@ -253,7 +258,7 @@ def check_link(
     if link.source_id == link.target_id:
         violations.append(Violation(RuleName.NO_SELF_LINK, link.source_id))
     if link.target_kind not in allowed_target_kinds(
-        link.link_type, link.source_kind, link_types, all_kinds()
+        link.link_type, link.source_kind, link_types, all_item_kinds()
     ):
         violations.append(
             Violation(
@@ -269,7 +274,7 @@ MAX_QUOTE_LENGTH = 300
 _QUOTABLE_WIDGETS = frozenset({"text", "textarea"})
 
 
-def quotable_texts(kind: str, content: Mapping[str, Any]) -> list[str]:
+def quotable_texts(kind: ItemKind, content: Mapping[str, Any]) -> list[str]:
     """The text of the `text` and `textarea` fields of an item: where a quote may be found."""
     fields = schema_dict(kind)["properties"]
     return [
@@ -284,9 +289,9 @@ def check_quote(  # noqa: PLR0913 - a side, its words, and the link type and ite
     side: str,
     quote: str,
     *,
-    link_type: str,
+    link_type: LinkType,
     link_type_definition: Mapping[str, Any],
-    kind: str,
+    kind: ItemKind,
     content: Mapping[str, Any],
 ) -> list[Violation]:
     """The quote rules of one side of a link: the link type allows a quote on that side, the quote

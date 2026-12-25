@@ -13,6 +13,7 @@ from khoailanggraph.domain.entry_rules import DefinitionRules
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.requirements_engineering import messages
 from khoailanggraph.modules.workflow.shared import definition_schema
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -123,17 +124,19 @@ class DocumentCatalog:
             for entry in self._document["value_lists"]
         }
 
-    def artifact_kinds(self) -> Entries:
+    def artifact_kinds(self) -> dict[ArtifactKind, Entry]:
         """The artifact kinds, keyed by kind, in the order of the file."""
-        return {str(entry["kind"]): entry for entry in self._document["artifact_kinds"]}
+        return {
+            ArtifactKind(str(entry["kind"])): entry for entry in self._document["artifact_kinds"]
+        }
 
-    def item_kinds(self) -> Entries:
+    def item_kinds(self) -> dict[ItemKind, Entry]:
         """The item kinds, keyed by kind."""
-        return {str(entry["kind"]): entry for entry in self._document["item_kinds"]}
+        return {ItemKind(str(entry["kind"])): entry for entry in self._document["item_kinds"]}
 
-    def link_types(self) -> Entries:
+    def link_types(self) -> dict[LinkType, Entry]:
         """The link types, keyed by link type."""
-        return _keyed(self._document, "link_types")
+        return {LinkType(key): entry for key, entry in _keyed(self._document, "link_types").items()}
 
     def persona_aspects(self) -> list[Entry]:
         """The aspects that every persona is scored on, defined by the system (the first tier)."""

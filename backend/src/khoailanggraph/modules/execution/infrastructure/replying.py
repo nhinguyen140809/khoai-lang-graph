@@ -34,7 +34,12 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, latest_definition
+from khoailanggraph.modules.workflow import (
+    ASSISTANCE,
+    MAIN_WORKFLOW,
+    latest_definition,
+    stage_names,
+)
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.jobs import LeaseLostError
 from khoailanggraph.platform.json_bytes import json_bytes
@@ -118,7 +123,7 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
                 workflow_name=latest_definition().name,
                 workflow_version=latest_definition().version,
                 status=RunStatus.QUEUED,
-                current_stage="intent_routing",
+                current_stage=stage_names.INTENT_ROUTING,
                 run_config_json=json_bytes(resolved),
                 input_json=json_bytes(run_config_rules.choices_input(rows.choices)),
                 usage_json=json_bytes(service.ZERO_USAGE),

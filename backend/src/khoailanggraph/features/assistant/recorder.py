@@ -22,7 +22,7 @@ from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
+from khoailanggraph.modules.workflow import ASSISTANCE, StageName, StepStatus, fit_note
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
@@ -44,8 +44,10 @@ if TYPE_CHECKING:
 NODE = assistance.ASSISTANT_NODE
 
 
-def _stage() -> str:
-    return str(next(node["stage"] for node in assistance.DEFINITION["nodes"] if node["id"] == NODE))
+def _stage() -> StageName:
+    return StageName(
+        next(node["stage"] for node in assistance.DEFINITION["nodes"] if node["id"] == NODE)
+    )
 
 
 def _note_of(name: str, subject: str | None) -> dict[str, str] | None:

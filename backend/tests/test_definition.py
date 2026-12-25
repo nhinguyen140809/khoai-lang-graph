@@ -16,6 +16,7 @@ from khoailanggraph.modules.workflow import CheckpointPurpose, checkpoint_purpos
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 from support.workflow_document import DOCUMENT
 
 
@@ -138,7 +139,8 @@ def test_value_from_targets_a_per_project_artifact() -> None:
         for spec in schema.get("properties", {}).values():
             if not isinstance(spec, dict) or "x-value-from" not in spec:
                 continue
-            artifact_kind, field_name = str(spec["x-value-from"]).split(".", maxsplit=1)
+            artifact_name, field_name = str(spec["x-value-from"]).split(".", maxsplit=1)
+            artifact_kind = ArtifactKind(artifact_name)
             artifact = artifact_kinds.get(artifact_kind)
             assert artifact is not None
             assert artifact.get("per_project") == "one"

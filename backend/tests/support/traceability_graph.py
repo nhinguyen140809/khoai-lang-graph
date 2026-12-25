@@ -5,7 +5,9 @@ Items are `(key, kind)` and links `(source key, target key, link type)`.
 
 from __future__ import annotations
 
+from khoailanggraph.domain.statuses import ReviewStatus
 from khoailanggraph.modules.trace_links.domain.traceability import Edge, Graph, Node
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
 
 def graph(
@@ -23,9 +25,9 @@ def graph(
         key: Node(
             id=key,
             key=key,
-            kind=kind,
+            kind=ItemKind(kind),
             version=versions.get(key, 1),
-            review_status="superseded" if key in superseded else "draft",
+            review_status=ReviewStatus.SUPERSEDED if key in superseded else ReviewStatus.DRAFT,
             title=f"title of {key}",
         )
         for key, kind in items
@@ -35,7 +37,7 @@ def graph(
             id=f"{source}>{target}:{link_type}",
             source=source,
             target=target,
-            link_type=link_type,
+            link_type=LinkType(link_type),
             target_version=link_versions.get((source, target, link_type), 1),
         )
         for source, target, link_type in links

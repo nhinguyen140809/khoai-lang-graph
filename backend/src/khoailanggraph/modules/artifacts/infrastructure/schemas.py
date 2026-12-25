@@ -6,10 +6,11 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.domain.statuses import ChangeReason
+from khoailanggraph.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.platform.origin import Actor
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 
 class Origin(BaseModel):
@@ -33,13 +34,13 @@ class Item(BaseModel):
     artifact_id: str
     project_id: str
     key: str
-    kind: str
+    kind: ItemKind
     parent_item_id: str | None
     position: int
     outline_number: str
     schema_version: int
     version: int
-    review_status: str
+    review_status: ReviewStatus
     created_by: Origin
     updated_by: Origin
     created_at: IsoDatetime
@@ -65,7 +66,7 @@ class Artifact(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     id: str
-    kind: str
+    kind: ArtifactKind
     project_id: str
     title: str
     summary: str | None
@@ -73,7 +74,7 @@ class Artifact(BaseModel):
     content: dict[str, Any]
     subject_item_id: str | None
     version: int
-    review_status: str
+    review_status: ReviewStatus
     item_count: int
     created_by: Origin
     updated_by: Origin

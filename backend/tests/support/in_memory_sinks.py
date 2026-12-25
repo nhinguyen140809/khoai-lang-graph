@@ -12,6 +12,7 @@ from khoailanggraph.domain.run_config import RunConfig
 from khoailanggraph.modules.workflow import (
     ArtifactDirectiveRecord,
     DirectiveItem,
+    DirectiveKind,
     DirectiveSink,
     DirectiveSource,
     NodeId,
@@ -188,7 +189,7 @@ class InMemoryDirectiveSink(DirectiveSink):
             return None
         return ArtifactDirectiveRecord(
             id=str(row["id"]),
-            kind=str(row["kind"]),
+            kind=DirectiveKind(row["kind"]),
             source=DirectiveSource(row["source"]),
             target_node=NodeId(str(row["target_node"])),
             instruction=str(row["instruction"]),

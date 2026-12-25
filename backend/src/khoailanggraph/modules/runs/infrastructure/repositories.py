@@ -46,7 +46,7 @@ def run_of_row(row: RunRow) -> Run:
         workflow_name=row.workflow_name,
         workflow_version=row.workflow_version,
         status=row.status,
-        current_stage=StageName(row.current_stage),
+        current_stage=row.current_stage,
         iteration_count=row.iteration_count,
         config=MappingProxyType(read_object(row.run_config_json)),
         retry_of_run_id=row.retry_of_run_id,
@@ -55,7 +55,7 @@ def run_of_row(row: RunRow) -> Run:
         else RunFailure(
             code=row.error_code,
             message=row.error_message,
-            stage=None if row.error_stage is None else StageName(row.error_stage),
+            stage=row.error_stage,
         ),
         usage=MappingProxyType(read_object(row.usage_json)),
         step_count=row.step_count,

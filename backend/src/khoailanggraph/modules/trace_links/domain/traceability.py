@@ -14,15 +14,16 @@ from typing import Any, Literal
 
 from khoailanggraph.domain.registry import schema_dict
 from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 
-DERIVATION = "derived_from"
-EVIDENCE = "evidenced_by"
+DERIVATION = LinkType("derived_from")
+EVIDENCE = LinkType("evidenced_by")
 CHAIN_LINK_TYPES = (DERIVATION, EVIDENCE)
 
 Direction = Literal["backward", "forward", "both"]
 
 # The link types of a workflow definition, keyed by link type: the pairs of kinds each one joins.
-type LinkTypeEntries = dict[str, dict[str, Any]]
+type LinkTypeEntries = dict[LinkType, dict[str, Any]]
 
 # The matrix or the coverage of a project, in the shape that its view validates.
 type TraceabilityView = dict[str, Any]
@@ -34,9 +35,9 @@ class Node:
 
     id: str
     key: str
-    kind: str
+    kind: ItemKind
     version: int
-    review_status: str
+    review_status: ReviewStatus
     title: str
 
 
@@ -47,28 +48,28 @@ class Edge:
     id: str
     source: str
     target: str
-    link_type: str
+    link_type: LinkType
     target_version: int
 
 
 # - the kinds of the chain -
 
 
-def _listed_pairs(link_type: dict[str, Any]) -> list[tuple[list[str], list[str]]]:
+def _listed_pairs(link_type: dict[str, Any]) -> list[tuple[list[ItemKind], list[ItemKind]]]:
     """The pairs that list their kinds: `any` and `same` name no kind."""
     return [
-        (list(pair["source"]), list(pair["target"]))
+        ([ItemKind(kind) for kind in pair["source"]], [ItemKind(kind) for kind in pair["target"]])
         for pair in link_type["pairs"]
         if isinstance(pair["source"], list) and isinstance(pair["target"], list)
     ]
 
 
-def target_kinds(link_type: dict[str, Any]) -> list[str]:
+def target_kinds(link_type: dict[str, Any]) -> list[ItemKind]:
     """The kinds that the pairs of a link type lead to, without a repeat, in listed order."""
     return list(dict.fromkeys(kind for _s, targets in _listed_pairs(link_type) for kind in targets))
 
 
-def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
+def kind_levels(link_type: dict[str, Any]) -> list[list[ItemKind]]:
     """The kinds of a chain of links, level by level: the top is a kind that only starts links,
     and each level holds the kinds that the level above links to."""
     pairs = _listed_pairs(link_type)
@@ -79,7 +80,7 @@ def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
         if kind not in receivers
     ]
     placed = set(level)
-    levels: list[list[str]] = []
+    levels: list[list[ItemKind]] = []
     while level:
         levels.append(level)
         current = set(level)
@@ -91,7 +92,7 @@ def kind_levels(link_type: dict[str, Any]) -> list[list[str]]:
     return levels
 
 
-def kind_title(kind: str) -> str:
+def kind_title(kind: ItemKind) -> str:
     """The name of a kind, as its content schema gives it."""
     return str(schema_dict(kind)["title"])
 
@@ -100,8 +101,8 @@ def kind_title(kind: str) -> str:
 class Chain:
     """What the views follow in a definition."""
 
-    levels: list[list[str]]
-    evidence_kinds: list[str]
+    levels: list[list[ItemKind]]
+    evidence_kinds: list[ItemKind]
 
     @classmethod
     def of(cls, link_types: LinkTypeEntries) -> Chain:  # noqa: D102 - older than the rule
@@ -111,20 +112,20 @@ class Chain:
         )
 
     @property
-    def top_kinds(self) -> list[str]:  # noqa: D102 - older than the rule
+    def top_kinds(self) -> list[ItemKind]:  # noqa: D102 - older than the rule
         return self.levels[0]
 
     @property
-    def built_from_top_kinds(self) -> list[str]:  # noqa: D102 - older than the rule
+    def built_from_top_kinds(self) -> list[ItemKind]:  # noqa: D102 - older than the rule
         return self.levels[1]
 
     @property
-    def derived_kinds(self) -> list[str]:
+    def derived_kinds(self) -> list[ItemKind]:
         """The kinds between the top and the last level."""
         return [kind for level in self.levels[1:-1] for kind in level]
 
 
-def _column(kinds: list[str]) -> dict[str, Any]:
+def _column(kinds: list[ItemKind]) -> dict[str, Any]:
     return {
         "key": kinds[0],
         "title": " / ".join(kind_title(kind) for kind in kinds),
@@ -153,7 +154,7 @@ class Graph:
             self.out.setdefault(edge.source, []).append(edge)
             self.inc.setdefault(edge.target, []).append(edge)
 
-    def targets_of(self, node: Node, link_type: str) -> list[Node]:
+    def targets_of(self, node: Node, link_type: LinkType) -> list[Node]:
         """The items that `node` links to with a link type, in link order."""
         return [
             self.nodes[edge.target]
@@ -161,7 +162,7 @@ class Graph:
             if edge.link_type == link_type
         ]
 
-    def sources_of(self, node: Node, link_type: str) -> list[Node]:
+    def sources_of(self, node: Node, link_type: LinkType) -> list[Node]:
         """The items that link to `node` with a link type, in link order."""
         return [
             self.nodes[edge.source]
@@ -169,7 +170,7 @@ class Graph:
             if edge.link_type == link_type
         ]
 
-    def of_kinds(self, kinds: list[str]) -> list[Node]:  # noqa: D102 - older than the rule
+    def of_kinds(self, kinds: list[ItemKind]) -> list[Node]:  # noqa: D102 - older than the rule
         return [node for node in self.nodes.values() if node.kind in kinds]
 
 

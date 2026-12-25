@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.domain.entries import ArtifactEntry, LinkEntry
     from khoailanggraph.domain.staged_entries import StagedEntryLookup
-    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
+    from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
 
 # What an item is called in the rules before it has an id and a key.
 NEW_ITEM = "the new item"
@@ -40,8 +40,8 @@ class PerProject(StrEnum):
 class DefinitionRules:
     """The parts of the workflow definition that the rules need, by name."""
 
-    artifact_kinds: Mapping[str, Mapping[str, object]]
-    link_types: Mapping[str, Mapping[str, object]]
+    artifact_kinds: Mapping[ArtifactKind, Mapping[str, object]]
+    link_types: Mapping[LinkType, Mapping[str, object]]
     value_lists: Mapping[str, Sequence[Mapping[str, object]]]
 
 

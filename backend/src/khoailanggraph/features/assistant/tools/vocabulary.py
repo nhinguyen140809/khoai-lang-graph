@@ -20,6 +20,8 @@ from .guide import concepts_page
 if TYPE_CHECKING:
     from collections.abc import Iterator, Mapping
 
+    from khoailanggraph.shared.types.workflow_kinds import EntryKind
+
 # A concept is a heading of the page and the text under it, up to the next heading.
 _CONCEPT = re.compile(r"^## (?P<title>.+)\n+(?P<text>(?:(?!## ).*\n?)+)", re.MULTILINE)
 # A value that a concept lists: its label, its key and its meaning.
@@ -100,12 +102,15 @@ def _fields(fields: Mapping[str, _Field], owner: str) -> Iterator[Word]:
         yield from _fields(field.get("items", {}).get("properties", {}), owner)
 
 
+def _entry_kinds() -> list[EntryKind]:
+    """The artifact kinds and the item kinds of the definition that a new run uses."""
+    documents = latest_definition().documents
+    return [*documents.artifact_kinds(), *documents.item_kinds()]
+
+
 def _words() -> Iterator[Word]:
     yield from _concepts()
-    for kind in (
-        *latest_definition().documents.artifact_kinds(),
-        *latest_definition().documents.item_kinds(),
-    ):
+    for kind in _entry_kinds():
         schema = schema_dict(kind)
         yield Word(schema["title"], kind, schema["description"])
         yield from _fields(schema["properties"], schema["title"])
@@ -119,13 +124,7 @@ def vocabulary() -> Mapping[str, tuple[Word, ...]]:
     thing it belongs to, such as `status of conflict`. A word used in several places has several
     entries."""
     found: dict[str, dict[Word, None]] = defaultdict(dict)
-    owners = {
-        schema_dict(kind)["title"]: kind
-        for kind in (
-            *latest_definition().documents.artifact_kinds(),
-            *latest_definition().documents.item_kinds(),
-        )
-    }
+    owners = {schema_dict(kind)["title"]: kind for kind in _entry_kinds()}
     for word in _words():
         for name in (word.title, word.key):
             found[normal(name)][word] = None

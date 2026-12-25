@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 from pydantic import BaseModel, ConfigDict
 
 from khoailanggraph.modules.threads.application.threads import ThreadChanges, ThreadField
-from khoailanggraph.modules.threads.domain.thread import ThreadStatus
+from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStatus
 from khoailanggraph.platform.http.field_names import given_fields
 from khoailanggraph.platform.serialization import IsoDatetime
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -35,7 +35,7 @@ class ThreadSummaryResponse(BaseModel):
     created_by: str
     title: str | None
     status: ThreadStatus
-    current_stage: str | None
+    current_stage: ThreadStage | None
     active_run_id: str | None
     latest_run_status: RunStatus | None
     last_message_at: IsoDatetime

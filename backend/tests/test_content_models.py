@@ -12,13 +12,14 @@ import pytest
 from pydantic import BaseModel
 
 from khoailanggraph.domain import registry
+from khoailanggraph.shared.types.workflow_kinds import EntryKind  # noqa: TC001 - pytest reads the annotation
 from support.workflow_document import DOCUMENT
 
 _JSON_TYPE_TO_PY = {"string": "str", "integer": "int", "array": "list", "object": "dict"}
 
 
 @pytest.mark.parametrize("kind", sorted(registry.CONTENT_MODELS))
-def test_model_fields_match_schema_properties(kind: str) -> None:
+def test_model_fields_match_schema_properties(kind: EntryKind) -> None:
     model = registry.content_model(kind)
     schema = dict(registry.schema_dict(kind))
     properties: dict[str, Any] = schema["properties"]
@@ -81,8 +82,9 @@ def test_every_model_is_strict() -> None:
 def test_schema_versions_mirror_the_definition() -> None:
     kinds = DOCUMENT["artifact_kinds"] + DOCUMENT["item_kinds"]
     for entry in kinds:
-        kind = str(entry["kind"])
+        kind = registry.kind_named(str(entry["kind"]))
         version = int(entry["schema_version"])
+        assert kind is not None, f"{entry['kind']} has no content schema"
         assert registry.schema_version(kind) == version, f"{kind} diverged from the definition"
     known = {str(entry["kind"]) for entry in kinds}
     unheard = set(registry.SCHEMA_VERSIONS) - known

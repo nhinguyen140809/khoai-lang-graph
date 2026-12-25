@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.domain.entry_rules import DefinitionRules
+    from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 
 class LatestWorkflowDocuments(WorkflowDocuments):
@@ -30,7 +31,7 @@ class LatestWorkflowDocuments(WorkflowDocuments):
         them."""
         return latest_definition().documents.rules()
 
-    def item_kinds(self) -> Mapping[str, Mapping[str, object]]:  # noqa: PLR6301 - implements a port
+    def item_kinds(self) -> Mapping[ItemKind, Mapping[str, object]]:  # noqa: PLR6301 - implements a port
         """The item kinds, keyed by kind."""
         return latest_definition().documents.item_kinds()
 

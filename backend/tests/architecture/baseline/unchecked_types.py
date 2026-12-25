@@ -36,7 +36,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.shared.catalogs": 4,
     "api.errors": 2,
     "domain.faces.catalog": 7,
-    "domain.links": 3,
+    "domain.links": 2,
     "domain.registry": 4,
     "domain.rules": 11,
     "modules.artifacts.infrastructure.user_versions": 1,

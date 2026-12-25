@@ -6,6 +6,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.domain.statuses import ReviewStatus
+from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
+
 
 class TraceLink(BaseModel):
     """One current trace link (API.md traceability)."""
@@ -15,7 +18,7 @@ class TraceLink(BaseModel):
     id: str
     source_item_id: str
     target_item_id: str
-    link_type: str
+    link_type: LinkType
     target_version: int
     source_quote: str | None
     target_quote: str | None
@@ -30,9 +33,9 @@ class TraceItem(BaseModel):
     id: str
     artifact_id: str
     key: str
-    kind: str
+    kind: ItemKind
     version: int
-    review_status: str
+    review_status: ReviewStatus
     content: dict[str, Any]
 
 
@@ -52,7 +55,7 @@ class ItemSummary(BaseModel):
 
     item_id: str
     key: str
-    kind: str
+    kind: ItemKind
     title: str
 
 
@@ -85,7 +88,7 @@ class ChangedTarget(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     target: ItemSummary
-    link_type: str
+    link_type: LinkType
     made_from_version: int
     current_version: int
 
