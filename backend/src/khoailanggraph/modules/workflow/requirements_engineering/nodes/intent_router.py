@@ -55,14 +55,14 @@ logger = structlog.get_logger(__name__)
 
 # The steps that can start a walk, in the order of the work, each with the artifact it reads and the
 # kind of item that the artifact must hold for it (none: the artifact itself is enough).
-_WORK_ORDER: tuple[tuple[str, tuple[ArtifactKind, ItemKind | None] | None], ...] = (
-    ("planner", None),
-    ("corpus_builder", (kinds.ELICITATION_PLAN, None)),
-    ("persona_generator", (kinds.RESEARCH_CORPUS, kinds.STAKEHOLDER_OBSERVATION)),
-    ("interviewer", (kinds.PERSONA_CATALOG, kinds.PERSONA)),
-    ("analyst", (kinds.INTERVIEW_TRANSCRIPT, None)),
-    ("requirement_engineer", (kinds.REQUIREMENTS_ANALYSIS, kinds.ANALYZED_REQUIREMENT)),
-    ("backlog_manager", (kinds.REQUIREMENT_SPECIFICATION, kinds.SPEC_REQUIREMENT)),
+_WORK_ORDER: tuple[tuple[NodeId, tuple[ArtifactKind, ItemKind | None] | None], ...] = (
+    (node_ids.PLANNER, None),
+    (node_ids.CORPUS_BUILDER, (kinds.ELICITATION_PLAN, None)),
+    (node_ids.PERSONA_GENERATOR, (kinds.RESEARCH_CORPUS, kinds.STAKEHOLDER_OBSERVATION)),
+    (node_ids.INTERVIEWER, (kinds.PERSONA_CATALOG, kinds.PERSONA)),
+    (node_ids.ANALYST, (kinds.INTERVIEW_TRANSCRIPT, None)),
+    (node_ids.REQUIREMENT_ENGINEER, (kinds.REQUIREMENTS_ANALYSIS, kinds.ANALYZED_REQUIREMENT)),
+    (node_ids.BACKLOG_MANAGER, (kinds.REQUIREMENT_SPECIFICATION, kinds.SPEC_REQUIREMENT)),
 )
 
 
@@ -70,7 +70,7 @@ def _reachable_target(target: str, entries: EntryReader, project_id: str) -> str
     """The step the router sends the message to: the one it chose when the project holds what that
     step reads, and otherwise the nearest step before it that can make what is missing. A new
     project holds nothing, so any choice leads to the planner."""
-    names = [name for name, _needs in _WORK_ORDER]
+    names: list[str] = [name for name, _needs in _WORK_ORDER]
     if target not in names:
         return target
     index = names.index(target)

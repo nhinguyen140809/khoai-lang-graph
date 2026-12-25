@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 TOKEN_GROUP_SECONDS = 0.2
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 # The nodes whose step speaks with one persona, named as the subject of the step.
-PERSONA_NODES = frozenset({"interviewer", "persona_agent"})
+PERSONA_NODES = frozenset({workflow.node_ids.INTERVIEWER, workflow.node_ids.PERSONA_AGENT})
 
 # What a node returned: the keys of the state that it changes.
 type NodeReturn = dict[str, Any]
