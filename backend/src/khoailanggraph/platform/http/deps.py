@@ -15,7 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from khoailanggraph.platform.app_state import session_factory_of, settings_of
 from khoailanggraph.platform.http import messages
 from khoailanggraph.platform.http.guard_errors import SAFE_METHODS, UNSAFE_METHODS, raises
-from khoailanggraph.settings import AppEnv
+from khoailanggraph.shared.settings import AppEnv
 from khoailanggraph.shared.types.errors import ErrorCode, forbidden
 
 if TYPE_CHECKING:
@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import async_sessionmaker
 
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.shared.settings import Settings
 
 # How long a client keeps an answer: without end, or not without asking the server again.
 KEPT_FOREVER = "public, max-age=31536000, immutable"

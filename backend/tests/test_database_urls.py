@@ -12,7 +12,7 @@ from khoailanggraph.platform.db import (
     loggable_database_url,
     sync_database_url,
 )
-from khoailanggraph.settings import DatabaseSettings
+from khoailanggraph.shared.settings import DatabaseSettings
 from support.params import as_params
 
 

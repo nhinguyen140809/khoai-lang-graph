@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, RunConfig
-    from khoailanggraph.settings import AssistantSettings
+    from khoailanggraph.shared.settings import AssistantSettings
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 

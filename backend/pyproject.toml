@@ -128,7 +128,7 @@ allow-magic-value-types = []
 # the bases of this package are listed too.
 runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
-    "khoailanggraph.settings.env.EnvSettings",
+    "khoailanggraph.shared.settings.env.EnvSettings",
     "khoailanggraph.platform.db.Base",
     "khoailanggraph_evals.model.DataModel",
 ]
@@ -161,7 +161,7 @@ convention = "google"
 
 # The one module of a concern, which every other module goes through.
 # Reads the environment.
-"src/khoailanggraph/settings/**" = ["TID251"]
+"src/khoailanggraph/shared/settings/**" = ["TID251"]
 # Configures the standard logging behind structlog.
 "src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
 # Reads the current time.
@@ -303,7 +303,6 @@ layers = [
     "khoailanggraph.features",
     "khoailanggraph.modules",
     "khoailanggraph.tools | khoailanggraph.platform",
-    "khoailanggraph.settings",
     "khoailanggraph.shared",
 ]
 ignore_imports = [
@@ -395,7 +394,7 @@ forbidden_modules = [
     "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
     "khoailanggraph.platform",
-    "khoailanggraph.settings",
+    "khoailanggraph.shared.settings",
     "khoailanggraph.modules.artifacts",
     "fastapi",
     "starlette",
@@ -434,7 +433,7 @@ forbidden_modules = [
     "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
     "khoailanggraph.platform",
-    "khoailanggraph.settings",
+    "khoailanggraph.shared.settings",
     "fastapi",
     "starlette",
     "sqlalchemy",
@@ -896,13 +895,31 @@ ignore_imports = [
     "khoailanggraph.modules.*.infrastructure.** -> sqlalchemy",
 ]
 
+# The settings sit above the rest of the shared code: they read the environment and hand each
+# part its values, and no other shared code reads them.
+[[tool.importlinter.contracts]]
+name = "The shared code below the settings does not import them"
+type = "forbidden"
+source_modules = [
+    "khoailanggraph.shared.agents",
+    "khoailanggraph.shared.html_text",
+    "khoailanggraph.shared.numbered_keys",
+    "khoailanggraph.shared.observability",
+    "khoailanggraph.shared.prompt_files",
+    "khoailanggraph.shared.search",
+    "khoailanggraph.shared.text",
+    "khoailanggraph.shared.types",
+    "khoailanggraph.shared.utc",
+]
+forbidden_modules = ["khoailanggraph.shared.settings"]
+
 [[tool.importlinter.contracts]]
 name = "Only the settings read the environment files"
 type = "forbidden"
 source_modules = ["khoailanggraph"]
 forbidden_modules = ["pydantic_settings", "dotenv"]
 allow_indirect_imports = true
-ignore_imports = ["khoailanggraph.settings.** -> pydantic_settings", "khoailanggraph.settings.** -> dotenv"]
+ignore_imports = ["khoailanggraph.shared.settings.** -> pydantic_settings", "khoailanggraph.shared.settings.** -> dotenv"]
 
 [[tool.importlinter.contracts]]
 name = "Only the HTTP reader of the search imports the retry library"

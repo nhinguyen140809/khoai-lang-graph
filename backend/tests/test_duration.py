@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from khoailanggraph.settings.duration import Duration
+from khoailanggraph.shared.settings.duration import Duration
 
 DURATION: TypeAdapter[timedelta] = TypeAdapter(Duration)
 

@@ -29,7 +29,7 @@ from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
 from khoailanggraph.modules.workflow import RunConfig, RunParameters
 from khoailanggraph.modules.workflow.shared.catalogs import guide_page
-from khoailanggraph.settings import AssistantSettings
+from khoailanggraph.shared.settings import AssistantSettings
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support.api_helpers import REGISTER

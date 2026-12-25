@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, TypedDict
 from pydantic import SecretStr
 
 from khoailanggraph.modules.model_access.providers.contract import EarlyFinish, ModelProvider
-from khoailanggraph.settings import env_value
+from khoailanggraph.shared.settings import env_value
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -16,7 +16,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.model_access.providers.contract import ModelSpec
     from khoailanggraph.modules.model_access.registry import ModelProfile
-    from khoailanggraph.settings import LlmSettings
+    from khoailanggraph.shared.settings import LlmSettings
 
 
 # The values of `finish_reason` for an answer that is not complete.

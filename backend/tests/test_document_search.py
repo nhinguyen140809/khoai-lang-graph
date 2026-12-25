@@ -18,8 +18,8 @@ from khoailanggraph.tools.document_search import make_document_search, search_ti
 from support.settings import make_settings
 
 if TYPE_CHECKING:
-    from khoailanggraph.settings import Settings
     from khoailanggraph.shared.search.contract import DocumentSearch
+    from khoailanggraph.shared.settings import Settings
 
 TIMES = make_settings(
     research_specialist_ratio=0.5,

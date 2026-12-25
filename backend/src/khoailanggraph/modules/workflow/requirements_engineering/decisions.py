@@ -31,8 +31,8 @@ from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.requirements_engineering.decision_prompt import messages_of
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
-from khoailanggraph.settings import DecisionFallback, DecisionProvider, DecisionSettings
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.settings import DecisionFallback, DecisionProvider, DecisionSettings
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:

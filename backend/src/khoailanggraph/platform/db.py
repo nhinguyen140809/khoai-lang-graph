@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from sqlalchemy.engine import Dialect
     from sqlalchemy.engine.interfaces import DBAPIConnection
 
-    from khoailanggraph.settings import DatabaseSettings
+    from khoailanggraph.shared.settings import DatabaseSettings
 
 SQLITE = "sqlite"
 SQLITE_IN_MEMORY = ":memory:"

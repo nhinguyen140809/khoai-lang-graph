@@ -50,8 +50,8 @@ from khoailanggraph.tools.document_kinds import (
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from khoailanggraph.settings.research import ResearchSettings
     from khoailanggraph.shared.search.contract import DocumentSearch, SearchEngine
+    from khoailanggraph.shared.settings.research import ResearchSettings
     from khoailanggraph.tools.document_kinds import DocumentKind
 
 # How the application names itself to the sources that ask for it.

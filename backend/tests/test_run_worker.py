@@ -40,7 +40,7 @@ from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs import SqlJobQueue
 from khoailanggraph.platform.jobs.models import JobRow
-from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.settings import RunExecutionMode
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data

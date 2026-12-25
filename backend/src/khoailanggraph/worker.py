@@ -19,9 +19,9 @@ from khoailanggraph.modules.model_access import turn_off_langsmith
 from khoailanggraph.platform.db import loggable_database_url
 from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.process_container import ProcessContainer
-from khoailanggraph.settings import RunExecutionMode, get_settings
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.observability.tracing import configure_tracing
+from khoailanggraph.shared.settings import RunExecutionMode, get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -29,7 +29,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
     from khoailanggraph.platform.jobs import JobHandler, JobKind
-    from khoailanggraph.settings.worker import WorkerSettings
+    from khoailanggraph.shared.settings.worker import WorkerSettings
 
 logger = structlog.get_logger(__name__)
 

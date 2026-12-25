@@ -41,7 +41,7 @@ from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.shared.settings import Settings
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

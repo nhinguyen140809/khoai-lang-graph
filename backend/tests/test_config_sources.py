@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING
 import pytest
 from yaml import safe_load
 
-from khoailanggraph.settings import BACKEND_DIR, ResearchSettings, Settings
-from khoailanggraph.settings.base import check_config_file, concerns
-from khoailanggraph.settings.config_file import SEPARATOR, file_values, paths_of
-from khoailanggraph.settings.env import APP_CONFIG_FILE
+from khoailanggraph.shared.settings import BACKEND_DIR, ResearchSettings, Settings
+from khoailanggraph.shared.settings.base import check_config_file, concerns
+from khoailanggraph.shared.settings.config_file import SEPARATOR, file_values, paths_of
+from khoailanggraph.shared.settings.env import APP_CONFIG_FILE
 
 if TYPE_CHECKING:
     from pathlib import Path

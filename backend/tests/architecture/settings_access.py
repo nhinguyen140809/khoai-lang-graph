@@ -20,9 +20,9 @@ REQUEST_STATE_OWNER = "platform.http.request_state"
 # The only module that hands a graph what its nodes need.
 GRAPH_WALKER = "modules.execution.infrastructure.graph_walker"
 GRAPH_CONFIG = "configurable"
-SETTINGS_PACKAGE = "settings"
+SETTINGS_PACKAGE = "shared.settings"
 # The entry points, the HTTP layer and the dependencies of the routes put the application together.
-ASSEMBLY = ("main", "worker", "api.", "platform.app_state", "platform.http.", "settings")
+ASSEMBLY = ("main", "worker", "api.", "platform.app_state", "platform.http.", "shared.settings")
 ASSEMBLY_MODULE = ".dependencies"
 SETTINGS_READERS = frozenset({"get_settings", "settings_of", "app_settings", "CurrentSettings"})
 

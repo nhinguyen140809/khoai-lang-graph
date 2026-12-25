@@ -7,23 +7,23 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from khoailanggraph.settings.agents import AgentSettings
-from khoailanggraph.settings.app import AppSettings
-from khoailanggraph.settings.assistant import AssistantSettings
-from khoailanggraph.settings.auth import AuthSettings
-from khoailanggraph.settings.config_file import check_file, paths_of
-from khoailanggraph.settings.database import DatabaseSettings
-from khoailanggraph.settings.decisions import DecisionSettings
-from khoailanggraph.settings.env import APP_CONFIG_FILE, EnvSettings
-from khoailanggraph.settings.http import HttpSettings
-from khoailanggraph.settings.llm import LlmSettings
-from khoailanggraph.settings.logging import LoggingSettings
-from khoailanggraph.settings.rate_limits import RateLimitSettings
-from khoailanggraph.settings.research import ResearchSettings
-from khoailanggraph.settings.runs import RunSettings
-from khoailanggraph.settings.storage import StorageSettings
-from khoailanggraph.settings.tracing import TracingSettings
-from khoailanggraph.settings.worker import WorkerSettings
+from khoailanggraph.shared.settings.agents import AgentSettings
+from khoailanggraph.shared.settings.app import AppSettings
+from khoailanggraph.shared.settings.assistant import AssistantSettings
+from khoailanggraph.shared.settings.auth import AuthSettings
+from khoailanggraph.shared.settings.config_file import check_file, paths_of
+from khoailanggraph.shared.settings.database import DatabaseSettings
+from khoailanggraph.shared.settings.decisions import DecisionSettings
+from khoailanggraph.shared.settings.env import APP_CONFIG_FILE, EnvSettings
+from khoailanggraph.shared.settings.http import HttpSettings
+from khoailanggraph.shared.settings.llm import LlmSettings
+from khoailanggraph.shared.settings.logging import LoggingSettings
+from khoailanggraph.shared.settings.rate_limits import RateLimitSettings
+from khoailanggraph.shared.settings.research import ResearchSettings
+from khoailanggraph.shared.settings.runs import RunSettings
+from khoailanggraph.shared.settings.storage import StorageSettings
+from khoailanggraph.shared.settings.tracing import TracingSettings
+from khoailanggraph.shared.settings.worker import WorkerSettings
 
 if TYPE_CHECKING:
     from pathlib import Path

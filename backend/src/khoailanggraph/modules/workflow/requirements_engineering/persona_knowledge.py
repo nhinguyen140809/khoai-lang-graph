@@ -15,7 +15,7 @@ if TYPE_CHECKING:
         EntryReader,
         ItemRecord,
     )
-    from khoailanggraph.settings import AgentSettings
+    from khoailanggraph.shared.settings import AgentSettings
 
 
 def persona_knowledge(

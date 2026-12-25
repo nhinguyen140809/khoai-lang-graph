@@ -7,8 +7,8 @@ from typing import Annotated
 
 from pydantic import PositiveInt
 
-from khoailanggraph.settings.config_file import InFile
-from khoailanggraph.settings.env import BACKEND_DIR, EnvSettings
+from khoailanggraph.shared.settings.config_file import InFile
+from khoailanggraph.shared.settings.env import BACKEND_DIR, EnvSettings
 from khoailanggraph.shared.types.size import Size
 
 

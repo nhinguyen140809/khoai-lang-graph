@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.shared.settings import Settings
 
 
 class AppState:

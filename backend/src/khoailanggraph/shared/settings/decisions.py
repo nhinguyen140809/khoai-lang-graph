@@ -7,8 +7,8 @@ from typing import Annotated
 
 from pydantic import PositiveInt
 
-from khoailanggraph.settings.config_file import InFile
-from khoailanggraph.settings.env import EnvSettings
+from khoailanggraph.shared.settings.config_file import InFile
+from khoailanggraph.shared.settings.env import EnvSettings
 from khoailanggraph.shared.types.model_id import ModelId
 
 # Values that also mean the layer is off.

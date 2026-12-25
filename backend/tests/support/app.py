@@ -15,7 +15,7 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
     from khoailanggraph.platform.jobs import JobHandler, JobKind
-    from khoailanggraph.settings import Settings
+    from khoailanggraph.shared.settings import Settings
 
 
 @asynccontextmanager

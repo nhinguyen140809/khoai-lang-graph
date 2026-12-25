@@ -13,13 +13,13 @@ from khoailanggraph.platform.app_state import AppKey, settings_of, state_of
 from khoailanggraph.platform.http.guard_errors import raises
 from khoailanggraph.platform.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
 from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore
-from khoailanggraph.settings import RateLimitStoreKind
+from khoailanggraph.shared.settings import RateLimitStoreKind
 from khoailanggraph.shared.types.errors import ErrorCode, RateLimitedError
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from khoailanggraph.settings import RateLimitSettings
+    from khoailanggraph.shared.settings import RateLimitSettings
 
 
 # The address of a request whose client is not known.

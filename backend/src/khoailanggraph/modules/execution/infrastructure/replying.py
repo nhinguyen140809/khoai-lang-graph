@@ -53,7 +53,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.settings import AssistantSettings, RunSettings
+    from khoailanggraph.shared.settings import AssistantSettings, RunSettings
     from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
 
 logger = structlog.get_logger(__name__)

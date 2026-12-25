@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers tables
 from khoailanggraph.platform.db import Base
-from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.settings import get_settings
 
 config = context.config
 if config.config_file_name is not None:

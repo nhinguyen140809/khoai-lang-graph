@@ -45,10 +45,10 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access.failures import CallFailure
     from khoailanggraph.modules.model_access.registry import ModelRegistry
     from khoailanggraph.modules.model_access.usage import Usage
-    from khoailanggraph.settings import LlmSettings
     from khoailanggraph.shared.agents.closed_fields import ClosedField, OpenValue
     from khoailanggraph.shared.agents.model_client import Message
     from khoailanggraph.shared.agents.tokens import TokenEstimator
+    from khoailanggraph.shared.settings import LlmSettings
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.model_id import ModelId
 

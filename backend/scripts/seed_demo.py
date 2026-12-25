@@ -44,7 +44,7 @@ from khoailanggraph.platform.db import (
     make_sync_session_factory,
 )
 from khoailanggraph.process_container import ProcessContainer
-from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.settings import get_settings
 
 # The scripted storyline lives with the test doubles (the test suite is its
 # other consumer); the seed reaches them through the tests directory.

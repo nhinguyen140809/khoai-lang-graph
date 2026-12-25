@@ -33,7 +33,7 @@ if TYPE_CHECKING:
         ReplyJobDependencies,
     )
     from khoailanggraph.platform.jobs import Claim
-    from khoailanggraph.settings import DatabaseSettings
+    from khoailanggraph.shared.settings import DatabaseSettings
 
 
 def enqueue_reply(session: AsyncSession, job: ReplyJob) -> None:

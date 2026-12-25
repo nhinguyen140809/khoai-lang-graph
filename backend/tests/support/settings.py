@@ -6,7 +6,7 @@ from typing import Any
 
 from pydantic_settings import BaseSettings
 
-from khoailanggraph.settings import AppEnv, LogFormat, LogLevel, Settings
+from khoailanggraph.shared.settings import AppEnv, LogFormat, LogLevel, Settings
 from support.postgres import database_for_test
 
 # What every test app runs with unless the test says otherwise.

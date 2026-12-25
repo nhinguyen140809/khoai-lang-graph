@@ -46,8 +46,8 @@ from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.platform.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes
-from khoailanggraph.settings import get_settings
-from khoailanggraph.settings.database import DatabaseSettings
+from khoailanggraph.shared.settings import get_settings
+from khoailanggraph.shared.settings.database import DatabaseSettings
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from khoailanggraph.settings.env import EnvSettings
+from khoailanggraph.shared.settings.env import EnvSettings
 
 
 class AppEnv(StrEnum):

@@ -10,7 +10,7 @@ from khoailanggraph.modules.model_access import ModelClients
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import ModelRegistry
-    from khoailanggraph.settings import (
+    from khoailanggraph.shared.settings import (
         AgentSettings,
         AssistantSettings,
         DecisionSettings,

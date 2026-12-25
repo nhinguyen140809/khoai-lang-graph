@@ -40,15 +40,15 @@ from khoailanggraph.platform.db import (
     loggable_database_url,
 )
 from khoailanggraph.platform.http.session_reading import session_middleware
-from khoailanggraph.settings import (
+from khoailanggraph.shared.observability.logging import configure_logging
+from khoailanggraph.shared.observability.tracing import configure_tracing
+from khoailanggraph.shared.settings import (
     SCHEMA_ON_START,
     AppEnv,
     RunExecutionMode,
     Settings,
     get_settings,
 )
-from khoailanggraph.shared.observability.logging import configure_logging
-from khoailanggraph.shared.observability.tracing import configure_tracing
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:

@@ -8,10 +8,10 @@ from pathlib import Path
 from dotenv import dotenv_values
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
-from khoailanggraph.settings.config_file import ConfigFileSource
+from khoailanggraph.shared.settings.config_file import ConfigFileSource
 
-# src/khoailanggraph/settings/env.py -> parents[3] is the backend/ directory.
-BACKEND_DIR = Path(__file__).resolve().parents[3]
+# src/khoailanggraph/shared/settings/env.py -> parents[4] is the backend/ directory.
+BACKEND_DIR = Path(__file__).resolve().parents[4]
 # How the application behaves, as against the keys and addresses of the environment.
 APP_CONFIG_FILE = BACKEND_DIR / "config" / "app.yaml"
 

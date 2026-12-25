@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.settings.env import BACKEND_DIR, EnvSettings
+from khoailanggraph.shared.settings.env import BACKEND_DIR, EnvSettings
 
 
 class DatabaseSettings(EnvSettings):

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pydantic import field_validator
 
-from khoailanggraph.settings.env import EnvSettings
 from khoailanggraph.shared.observability.tracing import PayloadMode, TracingOptions
+from khoailanggraph.shared.settings.env import EnvSettings
 
 
 class TracingSettings(EnvSettings):

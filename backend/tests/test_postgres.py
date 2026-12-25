@@ -8,7 +8,7 @@ import pytest
 import sqlalchemy as sa
 
 from khoailanggraph.platform.db import make_async_engine, make_sync_engine
-from khoailanggraph.settings import DatabaseSettings
+from khoailanggraph.shared.settings import DatabaseSettings
 from support.postgres import SERVER_VARIABLE, database_for_test, server_url
 
 pytestmark = pytest.mark.skipif(server_url() is None, reason=f"needs {SERVER_VARIABLE}")

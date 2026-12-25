@@ -20,7 +20,7 @@ import httpx
 from yaml import safe_load
 
 from khoailanggraph.modules.model_access.registry import ModelFacts, PublishedPrices
-from khoailanggraph.settings import BACKEND_DIR
+from khoailanggraph.shared.settings import BACKEND_DIR
 
 PRICES_URL = (
     "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"

@@ -32,7 +32,7 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.users import Sq
 from khoailanggraph.modules.accounts.infrastructure.tables import SessionRow
 from khoailanggraph.platform.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.platform.ids import new_id
-from khoailanggraph.settings import DatabaseSettings
+from khoailanggraph.shared.settings import DatabaseSettings
 
 if TYPE_CHECKING:
     from pathlib import Path

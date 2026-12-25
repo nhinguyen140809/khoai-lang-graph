@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.settings import RunSettings
+    from khoailanggraph.shared.settings import RunSettings
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
     from khoailanggraph.shared.types.model_id import ModelId

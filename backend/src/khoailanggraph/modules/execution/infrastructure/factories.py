@@ -24,7 +24,7 @@ if TYPE_CHECKING:
         RunJobDependencies,
     )
     from khoailanggraph.platform.jobs import JobHandler, JobKind
-    from khoailanggraph.settings import DatabaseSettings, RunExecutionMode
+    from khoailanggraph.shared.settings import DatabaseSettings, RunExecutionMode
     from khoailanggraph.shared.types.aggregate_ids import RunId
 
 # What starts the runs and the replies of an API process, with what the process opened.

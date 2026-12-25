@@ -14,7 +14,7 @@ from alembic.migration import MigrationContext
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers the tables
 from khoailanggraph.platform.db import Base
-from khoailanggraph.settings import get_settings
+from khoailanggraph.shared.settings import get_settings
 from support.postgres import (
     PREFIX,
     alembic_config,

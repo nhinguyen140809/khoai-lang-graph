@@ -41,8 +41,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.page_grading impor
     best_first,
     voices_of,
 )
-from khoailanggraph.settings import get_settings
 from khoailanggraph.shared.search.hits import host_of
+from khoailanggraph.shared.settings import get_settings
 from khoailanggraph.tools.document_kinds import KINDS
 from khoailanggraph.tools.document_search import make_document_search
 

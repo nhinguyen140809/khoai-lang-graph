@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from khoailanggraph.settings.env import EnvSettings
 from khoailanggraph.shared.observability.logging import LogFormat, LogLevel
+from khoailanggraph.shared.settings.env import EnvSettings
 
 
 class LoggingSettings(EnvSettings):
