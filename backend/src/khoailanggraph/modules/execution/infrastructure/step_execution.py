@@ -26,6 +26,7 @@ from khoailanggraph.platform.ids import new_id
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import run_code_named
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -95,7 +96,7 @@ class StepExecution:
         journal = walk.journal
         journal.begin_node(step.id, None if step.agent_role is None else AgentRole(step.agent_role))
         journal.tell(
-            "node_start",
+            RunEventType.NODE_START,
             {
                 "node": node,
                 "step_id": str(step.id),
@@ -120,7 +121,7 @@ class StepExecution:
             return
         walk.project = replace(walk.project, name=name)
         walk.journal.tell(
-            "project_named",
+            RunEventType.PROJECT_NAMED,
             {"step_id": str(step.id), "project_id": str(walk.project.id), "name": name},
         )
 
@@ -131,7 +132,7 @@ class StepExecution:
             message.delivery = MessageDelivery.DELIVERED
             message.delivered_in_step_id = step.id
             self.walk.journal.tell(
-                "message_delivered",
+                RunEventType.MESSAGE_DELIVERED,
                 {"message_id": str(message.id), "step_id": str(step.id), "node": INTENT_ROUTER},
             )
         if waiting:
@@ -160,7 +161,7 @@ class StepExecution:
         walk.run.current_stage = state.get("current_stage", walk.run.current_stage)
         walk.run.iteration_count = int(state.get("iteration_count", 0))
         walk.journal.tell(
-            "node_end",
+            RunEventType.NODE_END,
             {
                 "node": step.node,
                 "step_id": str(step.id),
@@ -187,7 +188,7 @@ class StepExecution:
             session.flush()
             walk.paused = True
             walk.journal.tell(
-                "interrupt",
+                RunEventType.INTERRUPT,
                 {
                     "node": step.node,
                     "step_id": str(step.id),
@@ -282,6 +283,6 @@ class StepExecution:
         text = "".join(self.text_buffer)
         self.text_buffer = []
         self.walk.journal.tell(
-            "token", {"node": self.step.node, "step_id": str(self.step.id), "text": text}
+            RunEventType.TOKEN, {"node": self.step.node, "step_id": str(self.step.id), "text": text}
         )
         self.walk.commit()

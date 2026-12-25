@@ -40,6 +40,7 @@ from khoailanggraph.platform import origin as origins
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -56,7 +57,7 @@ if TYPE_CHECKING:
 
 # The reasons that the revisions of these changes carry.
 
-type ChangeEvent = Literal["artifact_created", "artifact_delta"]
+type ChangeEvent = Literal[RunEventType.ARTIFACT_CREATED, RunEventType.ARTIFACT_DELTA]
 
 
 class ChangeJournal(Protocol):
@@ -181,7 +182,7 @@ class _Saver:
         write_artifact_revision(self._session, row, ChangeReason.GENERATED, by)
         self._journal.wrote_artifact(row.id)
         self._journal.tell(
-            "artifact_created",
+            RunEventType.ARTIFACT_CREATED,
             {
                 "artifact_id": str(row.id),
                 "name": row.title,
@@ -319,7 +320,7 @@ class _Saver:
     ) -> None:
         """The event of a change of an artifact or of one of its items."""
         self._journal.tell(
-            "artifact_delta",
+            RunEventType.ARTIFACT_DELTA,
             {
                 "artifact_id": str(artifact.id),
                 "delta": delta,

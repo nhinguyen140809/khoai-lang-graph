@@ -29,6 +29,7 @@ from khoailanggraph.platform.ids import new_id
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -130,13 +131,15 @@ def _begin_step(session: AsyncSession, run: RunRow) -> None:
     )
     session.add(step)
     data = {"node": NODE, "step_id": str(step.id), "agent_role": NODE, "stage": stage}
-    _add_event(session, run, "node_start", data, step)
+    _add_event(session, run, RunEventType.NODE_START, data, step)
 
 
 def _add_event(
     session: AsyncSession,
     run: RunRow,
-    kind: Literal["node_start", "step_note", "node_end", "done"],
+    kind: Literal[
+        RunEventType.NODE_START, RunEventType.STEP_NOTE, RunEventType.NODE_END, RunEventType.DONE
+    ],
     data: Mapping[str, object],
     step: RunStepRow | None = None,
 ) -> None:
@@ -163,7 +166,7 @@ async def begin_again(session: AsyncSession, run: RunRow, reason: str) -> None:
         lost.finished_at = utcnow()
         await session.run_sync(take_back_from_step, lost.id)
         data = {"node": NODE, "step_id": str(lost.id), "status": lost.status}
-        _add_event(session, run, "node_end", data, lost)
+        _add_event(session, run, RunEventType.NODE_END, data, lost)
     run.step_count += 1
     _begin_step(session, run)
     await session.flush()
@@ -208,7 +211,7 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
     notes.append(note)
     step.notes_json = json_bytes(notes)
     step.llm_calls = len(notes)
-    _add_event(session, run, "step_note", {"step_id": str(step.id), **note}, step)
+    _add_event(session, run, RunEventType.STEP_NOTE, {"step_id": str(step.id), **note}, step)
     await session.flush()
 
 
@@ -253,8 +256,8 @@ async def finish_reply(
         step.finished_at = now
     step_id = str(step.id) if step is not None else None
     ended = {"node": NODE, "step_id": step_id, "status": StepStatus.SUCCEEDED}
-    _add_event(session, run, "node_end", ended, step)
-    _add_event(session, run, "done", {"status": RunStatus.SUCCEEDED})
+    _add_event(session, run, RunEventType.NODE_END, ended, step)
+    _add_event(session, run, RunEventType.DONE, {"status": RunStatus.SUCCEEDED})
     run.status = RunStatus.SUCCEEDED
     run.finished_at = now
     reply = await service.record_reply(
@@ -287,5 +290,5 @@ async def fail_reply(session: AsyncSession, run: RunRow, reason: str) -> None:
     run.error_message = reason
     run.error_stage = run.current_stage
     run.finished_at = utcnow()
-    _add_event(session, run, "done", {"status": RunStatus.FAILED})
+    _add_event(session, run, RunEventType.DONE, {"status": RunStatus.FAILED})
     await session.flush()

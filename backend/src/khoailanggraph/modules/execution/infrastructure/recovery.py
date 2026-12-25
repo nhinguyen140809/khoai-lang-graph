@@ -18,6 +18,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.origin import Origin
 from khoailanggraph.shared.types.errors import ErrorCode
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -63,10 +64,12 @@ def fail_stopped_run(session: Session, run: RunRow, message: str) -> None:
     append_event(
         session,
         run.id,
-        "error",
+        RunEventType.ERROR,
         {"message": message, "code": run.error_code, "stage": run.error_stage},
     )
-    run.last_event_id = append_event(session, run.id, "done", {"status": RunStatus.FAILED})
+    run.last_event_id = append_event(
+        session, run.id, RunEventType.DONE, {"status": RunStatus.FAILED}
+    )
 
 
 def _undo(session: Session, run: RunRow, step: RunStepRow, reason: str) -> None:
@@ -109,7 +112,7 @@ def undo_lost_step(
     append_event(
         session,
         run.id,
-        "node_end",
+        RunEventType.NODE_END,
         {
             "node": lost_step.node,
             "step_id": str(lost_step.id),

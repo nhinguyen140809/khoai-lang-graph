@@ -32,8 +32,6 @@ BARE_STR_FIELDS: set[str] = {
     "modules.artifacts.infrastructure.service.search_project_items.review_status",
     "features.assistant.tools.documents.latest_artifact.kind",
     "modules.exports.infrastructure.schemas.ExportBody.format",
-    "modules.execution.infrastructure.journal.RunJournal.emit.event_type",
-    "modules.runs.infrastructure.tables.RunEventRow.type",
     "modules.runs.infrastructure.schemas.ArtifactRef.kind",
     "modules.runs.infrastructure.schemas.Directive.kind",
     "modules.runs.infrastructure.schemas.DirectiveItem.role",

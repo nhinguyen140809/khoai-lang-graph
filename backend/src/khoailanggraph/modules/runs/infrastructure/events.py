@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.shared.types.run_event_type import RunEventType
 
 
 def _last_sequence(run_id: RunId) -> Select[int | None]:
@@ -26,7 +27,11 @@ def _last_sequence(run_id: RunId) -> Select[int | None]:
 
 
 def _event(
-    run_id: RunId, sequence: int, event: str, data: Mapping[str, object], step_id: UUID | None
+    run_id: RunId,
+    sequence: int,
+    event: RunEventType,
+    data: Mapping[str, object],
+    step_id: UUID | None,
 ) -> RunEventRow:
     return RunEventRow(
         run_id=run_id,
@@ -40,7 +45,7 @@ def _event(
 def append_event(
     session: Session,
     run_id: RunId,
-    event: str,
+    event: RunEventType,
     data: Mapping[str, object],
     step_id: UUID | None = None,
 ) -> int:
@@ -52,7 +57,7 @@ def append_event(
 
 
 async def append_event_beside_walk(
-    session: AsyncSession, run_id: RunId, event: str, data: Mapping[str, object]
+    session: AsyncSession, run_id: RunId, event: RunEventType, data: Mapping[str, object]
 ) -> int:
     """Write and commit the next event of a run that may be walking; returns its sequence.
 

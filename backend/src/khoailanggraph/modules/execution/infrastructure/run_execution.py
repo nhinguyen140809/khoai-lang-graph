@@ -83,6 +83,7 @@ from khoailanggraph.platform.json_bytes import read_object
 from khoailanggraph.platform.numbering import NotNumberedError
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId
 from khoailanggraph.shared.types.errors import run_code_named, run_code_of
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -278,7 +279,7 @@ class RunExecution:
             step = self.steps.step
             if step is not None:
                 self.walk.journal.tell(
-                    "tool_call",
+                    RunEventType.TOOL_CALL,
                     {"node": step.node, "step_id": str(step.id), "tool": name, "args": described},
                 )
                 self.walk.commit()
@@ -333,10 +334,10 @@ class RunExecution:
             run.error_code, run.error_message = self.walk.failure
             run.error_stage = run.current_stage
             journal.emit(
-                "error",
+                RunEventType.ERROR,
                 {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},
             )
-        journal.emit("done", {"status": run.status})
+        journal.emit(RunEventType.DONE, {"status": run.status})
         self._end_thread()
         follow_up = self._start_follow_up() if run.status == RunStatus.SUCCEEDED else None
         if follow_up is not None and self.start_next is not None:

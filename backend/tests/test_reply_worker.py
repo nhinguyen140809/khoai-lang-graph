@@ -22,6 +22,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunSt
 from khoailanggraph.platform.db import make_sync_session_factory
 from khoailanggraph.platform.jobs.models import JobRow
 from khoailanggraph.settings import RunExecutionMode
+from khoailanggraph.shared.types.run_event_type import RunEventType
 from support.api_runs import open_thread
 from support.app import open_app
 from support.replies import claim_reply, do_replies, reply_handler
@@ -148,7 +149,7 @@ async def test_a_worker_that_stops_at_any_commit_leaves_one_reply_with_its_whole
     assert each > 0, "every call that returned is counted"
     events = session.scalars(select(RunEventRow).order_by(RunEventRow.sequence)).all()
     assert [event.sequence for event in events] == list(range(1, len(events) + 1))
-    assert [event.type for event in events].count("done") == 1
+    assert [event.type for event in events].count(RunEventType.DONE) == 1
 
 
 @pytest.mark.parametrize("commit", range(1, 7))

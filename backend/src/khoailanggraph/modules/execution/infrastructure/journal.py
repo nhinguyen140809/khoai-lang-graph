@@ -21,6 +21,7 @@ from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.json_bytes import json_bytes, read_list
 from khoailanggraph.platform.numbering import next_number
 from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -111,7 +112,11 @@ class RunJournal(ChangeJournal):
                 continue
             known.add((fields["kind"], fields["text"]))
             kept.append({**fields, "created_at": utcnow().isoformat()})
-            self.emit("step_note", {"step_id": str(self.step_id), **fields}, step_id=self.step_id)
+            self.emit(
+                RunEventType.STEP_NOTE,
+                {"step_id": str(self.step_id), **fields},
+                step_id=self.step_id,
+            )
         step.notes_json = json_bytes(kept)
         self.session.flush()
 
@@ -155,7 +160,9 @@ class RunJournal(ChangeJournal):
             return Origin(actor=Actor.USER, user_id=self.user_id, run_id=self.run_id)
         return Origin.of_agent(self.agent_role, self.run_id, self.step_id)
 
-    def emit(self, event_type: str, data: dict[str, object], *, step_id: UUID | None = None) -> int:
+    def emit(
+        self, event_type: RunEventType, data: dict[str, object], *, step_id: UUID | None = None
+    ) -> int:
         """Append one event to the log of the run, for a step or (without one) for the whole
         run, and return its sequence; a journal without a run keeps none."""
         if self.run_id is None:
@@ -173,7 +180,7 @@ class RunJournal(ChangeJournal):
         self.session.flush()
         return sequence
 
-    def tell(self, event: str, data: dict[str, object]) -> None:
+    def tell(self, event: RunEventType, data: dict[str, object]) -> None:
         """One event of the step that writes."""
         self.emit(event, data, step_id=self.step_id)
 
