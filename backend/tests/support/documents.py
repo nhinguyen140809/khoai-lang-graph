@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.documents.application.ports import DocumentFileStore
+from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
 from khoailanggraph.modules.documents.domain.document import DocumentPage
 from khoailanggraph.modules.documents.domain.repositories import (
     DocumentReadRepository,
@@ -67,7 +67,7 @@ class FailingVersionRepository(InMemoryDocumentRepository):
         raise RuntimeError(document_id)
 
 
-class InMemoryFileStore(DocumentFileStore):
+class InMemoryDocumentFileStorage(DocumentFileStorage):
     def __init__(self) -> None:
         self.files: dict[str, bytes] = {}
 

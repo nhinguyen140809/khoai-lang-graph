@@ -111,7 +111,7 @@ class TextStatus(StrEnum):
 @dataclass(frozen=True, slots=True, kw_only=True)
 class VersionContent:
     """What one upload stores: its size, the plain text read from it and whether it was read,
-    and the key of its bytes in the file store, which no response shows."""
+    and the key of its bytes in the file storage, which no response shows."""
 
     size_bytes: int
     text: str

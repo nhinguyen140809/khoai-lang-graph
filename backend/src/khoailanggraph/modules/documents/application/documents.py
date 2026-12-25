@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
-    from khoailanggraph.modules.documents.application.ports import DocumentFileStore
+    from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
     from khoailanggraph.modules.documents.application.text_reading import TextReading
     from khoailanggraph.modules.documents.domain.repositories import DocumentWriteRepository
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
@@ -56,7 +56,7 @@ class Documents:
         self,
         repository: DocumentWriteRepository,
         *,
-        files: DocumentFileStore,
+        files: DocumentFileStorage,
         texts: TextReading,
         clock: Clock,
         new_id: IdSource,
@@ -127,7 +127,7 @@ class Documents:
         return document
 
     async def _content_of(self, document_format: DocumentFormat, payload: bytes) -> VersionContent:
-        """The bytes kept in the file store, with their text when it is read now."""
+        """The bytes kept in the file storage, with their text when it is read now."""
         text, status = await self._texts.text_at_upload(document_format, payload)
         storage_key = await self._files.save(payload)
         return VersionContent(

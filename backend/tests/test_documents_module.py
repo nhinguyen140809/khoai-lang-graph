@@ -19,8 +19,8 @@ from khoailanggraph.shared.types.aggregate_ids import ProjectId, UserId
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 from support.documents import (
     FailingVersionRepository,
+    InMemoryDocumentFileStorage,
     InMemoryDocumentRepository,
-    InMemoryFileStore,
 )
 
 NOW = datetime(2026, 12, 23, 9, 0, tzinfo=UTC)
@@ -38,11 +38,11 @@ class Projects:
 
 
 def _documents(
-    repository: InMemoryDocumentRepository, files: InMemoryFileStore | None = None
+    repository: InMemoryDocumentRepository, files: InMemoryDocumentFileStorage | None = None
 ) -> Documents:
     return Documents(
         repository,
-        files=files or InMemoryFileStore(),
+        files=files or InMemoryDocumentFileStorage(),
         texts=TextReading(TEXT_EXTRACTORS, MAX_CHARS),
         clock=lambda: NOW,
         new_id=uuid4,
@@ -203,7 +203,7 @@ async def test_a_document_of_a_project_the_user_may_not_open_is_an_unknown_docum
 
 
 async def test_the_file_of_a_version_that_could_not_be_kept_is_deleted() -> None:
-    files = InMemoryFileStore()
+    files = InMemoryDocumentFileStorage()
 
     with pytest.raises(RuntimeError):
         await _documents(FailingVersionRepository(), files).upload(ProjectId(uuid4()), _upload())

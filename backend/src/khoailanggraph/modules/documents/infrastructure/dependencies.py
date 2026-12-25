@@ -13,7 +13,7 @@ from khoailanggraph.modules.documents.application.document_queries import Docume
 from khoailanggraph.modules.documents.application.documents import Documents
 from khoailanggraph.modules.documents.application.text_reading import TextReading
 from khoailanggraph.modules.documents.domain.document import UploadedDocument
-from khoailanggraph.modules.documents.infrastructure.document_files import LocalDocumentFileStore
+from khoailanggraph.modules.documents.infrastructure.document_files import LocalDocumentFileStorage
 from khoailanggraph.modules.documents.infrastructure.repositories import SqlDocumentRepository
 from khoailanggraph.modules.documents.infrastructure.text_extraction import (
     extractors_by_format,
@@ -34,7 +34,7 @@ def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Doc
     storage = settings.storage
     return Documents(
         SqlDocumentRepository(db),
-        files=LocalDocumentFileStore(storage.documents_dir),
+        files=LocalDocumentFileStorage(storage.documents_dir),
         texts=TextReading(
             extractors_by_format(storage.max_unpacked_size), storage.max_document_chars
         ),
