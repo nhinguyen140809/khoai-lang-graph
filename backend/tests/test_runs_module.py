@@ -483,12 +483,19 @@ async def test_an_answer_to_a_run_that_does_not_wait_is_refused() -> None:
     )
 
 
-@pytest.mark.parametrize("interrupt_id", ["not-an-id", str(uuid4())])
+# The id of an interrupt that waits in another run.
+OTHER_INTERRUPT_ID = UUID("00000000-0000-0000-0000-000000000001")
+UNKNOWN_INTERRUPT_ID = UUID("00000000-0000-0000-0000-000000000002")
+
+
+@pytest.mark.parametrize(
+    "interrupt_id", ["not-an-id", str(UNKNOWN_INTERRUPT_ID), str(OTHER_INTERRUPT_ID)]
+)
 async def test_an_answer_to_an_interrupt_that_is_not_one_of_the_run_is_not_found(
     interrupt_id: str,
 ) -> None:
     run = _run(status=RunStatus.INTERRUPTED)
-    other = _interrupt(uuid4())
+    other = replace(_interrupt(uuid4()), id=OTHER_INTERRUPT_ID)
 
     with pytest.raises(AppError) as raised:
         await _resumption(InMemoryRunRepository(run), InMemoryInterruptRepository(other)).resume(
