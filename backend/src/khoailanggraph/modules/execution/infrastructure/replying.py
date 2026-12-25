@@ -19,9 +19,9 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import and_, or_, select
 
-from khoailanggraph.features.assistant import DecisionKind, Watcher, recorder
-from khoailanggraph.features.assistant import service as assistant_service
 from khoailanggraph.modules.accounts import accounts_facade
+from khoailanggraph.modules.assistant.infrastructure import DecisionKind, Watcher, recorder
+from khoailanggraph.modules.assistant.infrastructure import service as assistant_service
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES

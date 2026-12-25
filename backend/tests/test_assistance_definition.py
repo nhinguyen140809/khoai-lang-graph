@@ -8,8 +8,8 @@ from typing import Any, get_args
 import pytest
 from jsonschema import Draft202012Validator
 
-from khoailanggraph.features.assistant.schemas import ToolName
-from khoailanggraph.features.assistant.tools import READ_TOOLS
+from khoailanggraph.modules.assistant.infrastructure.schemas import ToolName
+from khoailanggraph.modules.assistant.infrastructure.tools import READ_TOOLS
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.shared import catalogs

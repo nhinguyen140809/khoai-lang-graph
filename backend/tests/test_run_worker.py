@@ -16,11 +16,11 @@ from sqlalchemy import func, select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
+from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution

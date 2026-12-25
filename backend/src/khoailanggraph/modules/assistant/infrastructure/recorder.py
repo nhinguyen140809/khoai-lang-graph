@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, Literal
 
 from sqlalchemy import delete, select
 
-from khoailanggraph.features.assistant import service
+from khoailanggraph.modules.assistant.infrastructure import service
 from khoailanggraph.modules.model_access import add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
@@ -37,7 +37,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.assistant.service import AssistantOutcome
+    from khoailanggraph.modules.assistant.infrastructure.service import AssistantOutcome
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
     from khoailanggraph.shared.types.aggregate_ids import UserId

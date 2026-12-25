@@ -32,9 +32,9 @@ from typing import TYPE_CHECKING, Any
 from structlog.testing import capture_logs
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
-from khoailanggraph.features.assistant.service import Asked, decide
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.assistant.infrastructure.service import Asked, decide
 from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow

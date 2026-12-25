@@ -30,7 +30,7 @@ BARE_STR_FIELDS: set[str] = {
     "modules.artifacts.infrastructure.service.list_project_artifacts.review_status",
     "modules.artifacts.infrastructure.service.search_project_items.kind",
     "modules.artifacts.infrastructure.service.search_project_items.review_status",
-    "features.assistant.tools.documents.latest_artifact.kind",
+    "modules.assistant.infrastructure.tools.documents.latest_artifact.kind",
     "modules.exports.infrastructure.schemas.ExportBody.format",
     "modules.runs.infrastructure.schemas.ArtifactRef.kind",
     "modules.runs.infrastructure.schemas.Directive.kind",

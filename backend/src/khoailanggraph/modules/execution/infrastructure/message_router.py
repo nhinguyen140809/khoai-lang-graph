@@ -10,7 +10,7 @@ from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the an
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 
-from khoailanggraph.features.assistant import recorder as assistant_recorder
+from khoailanggraph.modules.assistant.infrastructure import recorder as assistant_recorder
 from khoailanggraph.modules.execution import RUN_DISPATCHER
 from khoailanggraph.modules.execution.infrastructure import (
     message_schemas,

@@ -11,7 +11,10 @@ from architecture.ratchet import Rule, each_once
 from architecture.sources import SourceFile, source_files
 
 # The code of the agents: those of the workflow, and the assistant.
-AGENT_PACKAGES = ("khoailanggraph.modules.workflow", "khoailanggraph.features.assistant")
+AGENT_PACKAGES = (
+    "khoailanggraph.modules.workflow",
+    "khoailanggraph.modules.assistant.infrastructure",
+)
 POLICY_NAME = re.compile(r"^_?(MAX_\w+|HISTORY_\w+|\w+_(LIMIT|TAIL))$")
 
 

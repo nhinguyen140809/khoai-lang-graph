@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import select
 
-from khoailanggraph.features.assistant.models import ReplyCostRow
+from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.model_access import Usage, add_usage, usage_of, zero_usage
 from khoailanggraph.modules.runs.infrastructure import calendar_months
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow

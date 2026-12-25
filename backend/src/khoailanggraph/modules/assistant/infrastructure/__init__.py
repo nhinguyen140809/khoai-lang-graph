@@ -7,7 +7,7 @@ asks for go back to the client. It never writes an artifact, never starts a run 
 touches the graph.
 """
 
-from khoailanggraph.features.assistant.schemas import DecisionKind, UiCommand
-from khoailanggraph.features.assistant.watcher import Watcher
+from khoailanggraph.modules.assistant.infrastructure.schemas import DecisionKind, UiCommand
+from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
 
 __all__ = ["DecisionKind", "UiCommand", "Watcher"]

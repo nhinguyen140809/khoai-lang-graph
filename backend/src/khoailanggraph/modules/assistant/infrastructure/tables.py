@@ -13,7 +13,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.features.assistant.schemas import DecisionKind
+from khoailanggraph.modules.assistant.infrastructure.schemas import DecisionKind
 from khoailanggraph.shared.database.db import Base, StrEnumType
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow

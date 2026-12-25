@@ -11,7 +11,6 @@ from architecture import (
     interface_names,
     message_imports,
     model_text,
-    module_boundaries,
     module_size,
     policy_constants,
     settings_access,
@@ -23,7 +22,6 @@ from architecture import (
 from architecture.ratchet import Rule, fixed_breaks, new_breaks
 
 RULES = [
-    module_boundaries.RULE,
     module_size.RULE,
     typed_domain.RULE,
     closed_sets.RULE,

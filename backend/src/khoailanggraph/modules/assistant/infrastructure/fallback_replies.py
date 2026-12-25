@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from khoailanggraph.features.assistant.schemas import DecisionKind
+from khoailanggraph.modules.assistant.infrastructure.schemas import DecisionKind
 from khoailanggraph.shared.prompt_files import load_text
 
 # By the kind of the decision and the language of the project. They stand in only after the model

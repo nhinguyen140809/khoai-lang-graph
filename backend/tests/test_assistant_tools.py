@@ -16,13 +16,13 @@ from sqlalchemy import select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.assistant.tools import ToolContext, run_tool
-from khoailanggraph.features.assistant.tools.guide import task_pages
-from khoailanggraph.features.assistant.tools.vocabulary import normal, vocabulary
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import all_kinds, schema_dict
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
+from khoailanggraph.modules.assistant.infrastructure.tools.guide import task_pages
+from khoailanggraph.modules.assistant.infrastructure.tools.vocabulary import normal, vocabulary
 from khoailanggraph.modules.documents.infrastructure.tables import UploadedDocumentRow
 from khoailanggraph.modules.projects import ProjectSnapshot, projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow

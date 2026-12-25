@@ -6,7 +6,9 @@ from importlib import resources
 
 import pytest
 
-from khoailanggraph.features.assistant.service import PROMPTS_PACKAGE as ASSISTANT_PROMPTS
+from khoailanggraph.modules.assistant.infrastructure.service import (
+    PROMPTS_PACKAGE as ASSISTANT_PROMPTS,
+)
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf

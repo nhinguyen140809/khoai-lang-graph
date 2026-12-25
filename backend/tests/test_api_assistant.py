@@ -13,13 +13,13 @@ import sqlalchemy as sa
 from dependency_injector import providers
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.features.assistant import DecisionKind
-from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.features.assistant.service import (
-    PROMPTS_PACKAGE,
-)
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
+from khoailanggraph.modules.assistant.infrastructure import DecisionKind
+from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
+from khoailanggraph.modules.assistant.infrastructure.service import (
+    PROMPTS_PACKAGE,
+)
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow

@@ -4,9 +4,9 @@ The composition root may import the inside of every module, so the tables come t
 no module needs to know the tables of another. The entry points, the migrations and the tests
 import it."""
 
-from khoailanggraph.features.assistant.models import *  # noqa: F403
 from khoailanggraph.modules.accounts.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.artifacts.infrastructure.tables import *  # noqa: F403
+from khoailanggraph.modules.assistant.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.documents.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.exports.infrastructure.tables import *  # noqa: F403
 from khoailanggraph.modules.projects.infrastructure.tables import *  # noqa: F403

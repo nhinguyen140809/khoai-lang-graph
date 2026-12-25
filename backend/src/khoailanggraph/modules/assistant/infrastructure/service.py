@@ -19,17 +19,21 @@ from typing import TYPE_CHECKING
 import structlog
 from sqlalchemy import select
 
-from khoailanggraph.features.assistant.commands import command_lines, kept_commands
-from khoailanggraph.features.assistant.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.features.assistant.model_calls import MessageCallHooks, answered, with_words
-from khoailanggraph.features.assistant.models import ReplyCostRow
-from khoailanggraph.features.assistant.schemas import (
+from khoailanggraph.modules.assistant.infrastructure.commands import command_lines, kept_commands
+from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
+from khoailanggraph.modules.assistant.infrastructure.model_calls import (
+    MessageCallHooks,
+    answered,
+    with_words,
+)
+from khoailanggraph.modules.assistant.infrastructure.schemas import (
     AssistantDecision,
     AssistantStep,
     DecisionKind,
     ToolCall,
 )
-from khoailanggraph.features.assistant.tools import (
+from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
+from khoailanggraph.modules.assistant.infrastructure.tools import (
     READ_TOOLS,
     ReadLog,
     ToolContext,
@@ -54,7 +58,7 @@ from khoailanggraph.shared.system_clock import utcnow
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.features.assistant.watcher import Watcher
+    from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.workflow import RunConfig
