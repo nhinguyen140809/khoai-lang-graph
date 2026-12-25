@@ -22,6 +22,7 @@ from khoailanggraph.modules.workflow.application.notes import fit_note
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
 )
+from khoailanggraph.modules.workflow.requirements_engineering import value_lists
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
     Voice,
     best_first,
@@ -58,13 +59,15 @@ LOOP_WORDS = LoopWords(
 
 def _source_types() -> list[ListedValue]:
     return list(
-        workflow_definition.latest_definition().documents.value_lists().get("source_type", [])
+        workflow_definition.latest_definition()
+        .documents.value_lists()
+        .get(value_lists.SOURCE_TYPE_VALUE_LIST, [])
     )
 
 
 def _search_web_schema() -> type[BaseModel]:
     """The arguments of the tool, with the kinds of document of the value list."""
-    keys = tuple(str(entry["key"]) for entry in _source_types()) or ("other",)
+    keys = tuple(str(entry["key"]) for entry in _source_types()) or (value_lists.OTHER_SOURCE_TYPE,)
     kind: Any = Literal[keys]
     return create_model(
         "SearchWeb",
@@ -145,7 +148,7 @@ def kind_lines() -> str:
     return "\n".join(
         f"- {entry['key']}: {entry.get('description', '')}"
         for entry in _source_types()
-        if entry["key"] != "other"  # noqa: PLR2004 - older than the rule
+        if entry["key"] != value_lists.OTHER_SOURCE_TYPE
     )
 
 

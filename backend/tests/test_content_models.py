@@ -39,6 +39,13 @@ def _closed_values(annotation: object) -> set[str]:
     return found
 
 
+def _without_new_type(annotation: object) -> object:
+    """The type that a NewType names, for a field typed with one."""
+    while (supertype := getattr(annotation, "__supertype__", None)) is not None:
+        annotation = supertype
+    return annotation
+
+
 @pytest.mark.parametrize("kind", sorted(registry.CONTENT_MODELS))
 def test_model_fields_match_schema_properties(kind: EntryKind) -> None:
     model = registry.content_model(kind)
@@ -76,7 +83,7 @@ def test_model_fields_match_schema_properties(kind: EntryKind) -> None:
         # model of it (a nested object mirrored by its own BaseModel).
         if enum_values is None or spec.get("x-value-list"):
             expected = {_JSON_TYPE_TO_PY[value] for value in type_list if value in _JSON_TYPE_TO_PY}
-            signature = repr(annotation)
+            signature = repr(_without_new_type(annotation))
             nested = "object" in type_list and any(
                 isinstance(arg, type) and issubclass(arg, BaseModel)
                 for arg in [*get_args(annotation), annotation]

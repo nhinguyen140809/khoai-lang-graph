@@ -6,6 +6,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+
 # What a requirement is: a behaviour of the system, a quality it must hold, or a limit on the
 # design.
 
@@ -33,5 +35,5 @@ class AnalyzedRequirementContent(BaseModel):
     statement: str
     type: RequirementType
     quality_category: str | None
-    priority: str
+    priority: ListedKey
     rationale: str

@@ -54,7 +54,7 @@ class AnalyzedRequirementDraft(OutputModel):  # noqa: D101 - older than the rule
     statement: str
     type: RequirementType
     quality_category: str | None = DEFAULT_QUALITY
-    priority: Priority  # type: ignore[valid-type]
+    priority: Priority
     rationale: str
     derived_from: list[LinkRef] = Field(min_length=1)
     involves: list[str]
@@ -102,7 +102,7 @@ class AmbiguityIssueDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     description: str
-    ambiguity_type: AmbiguityType  # type: ignore[valid-type]
+    ambiguity_type: AmbiguityType
     ambiguous_text: str
     interpretations: list[str] = Field(
         description=(
@@ -123,7 +123,7 @@ class ConflictDraft(OutputModel):  # noqa: D101 - older than the rule
     ref: str
     title: ItemTitle
     description: str
-    conflict_type: ConflictType  # type: ignore[valid-type]
+    conflict_type: ConflictType
     severity: IssueSeverity
     proposed_resolutions: list[str]
     status: IssueStatus

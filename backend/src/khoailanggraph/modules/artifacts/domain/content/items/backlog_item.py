@@ -6,6 +6,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+
 
 class BacklogItemType(StrEnum):
     """Whether a backlog item is an epic or a user story."""
@@ -49,6 +51,6 @@ class BacklogItemContent(BaseModel):
     i_want: str | None
     so_that: str | None
     acceptance_criteria: list[AcceptanceCriterion]
-    priority: str
+    priority: ListedKey
     story_points: int | None = Field(ge=0)
     delivery_status: DeliveryStatus

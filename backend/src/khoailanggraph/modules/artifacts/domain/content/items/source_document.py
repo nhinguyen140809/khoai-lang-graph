@@ -6,6 +6,8 @@ from enum import StrEnum
 
 from pydantic import BaseModel, ConfigDict
 
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
+
 
 class SourceOrigin(StrEnum):
     """Where a source document comes from: a page of the web, or a file that the user uploaded."""
@@ -28,7 +30,7 @@ class SourceDocumentContent(BaseModel):
     title: str
     url: str
     publisher: str
-    source_type: str = "other"
+    source_type: ListedKey = ListedKey("other")
     year: str
     excerpt: str
     text: str

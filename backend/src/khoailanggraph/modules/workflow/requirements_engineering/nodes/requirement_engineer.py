@@ -12,6 +12,7 @@ from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement 
 from khoailanggraph.modules.artifacts.domain.content.items.latent_need import LatentNeedDisposition
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.kind_layouts import value_meanings
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ItemRecord,
@@ -104,8 +105,9 @@ def _priority_options() -> list[DecisionOption]:
     ]
 
 
-def _priority_values() -> set[str]:
-    return {option["value"] for option in _priority_options()}
+def _priority_values() -> set[ListedKey]:
+    """The keys of the priority list of the definition."""
+    return {ListedKey(option["value"]) for option in _priority_options()}
 
 
 def _normalize_engineer_derived_from(draft: EngineerOutput, known: Known) -> None:
@@ -322,9 +324,10 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
                     "auto",
                     "applied_unrated",
                 }
-                and priority_choice.chosen in _priority_values()
+                and isinstance(priority_choice.chosen, str)
+                and ListedKey(priority_choice.chosen) in _priority_values()
             ):
-                spec_draft.priority = priority_choice.chosen
+                spec_draft.priority = ListedKey(priority_choice.chosen)
         log_decision(
             node_ids.REQUIREMENT_ENGINEER,
             "spec_type_priority_review",

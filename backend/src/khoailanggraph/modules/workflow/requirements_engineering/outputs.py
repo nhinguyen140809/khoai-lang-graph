@@ -21,6 +21,7 @@ from khoailanggraph.modules.artifacts.domain.content.items import (
     SourceOrigin,
     VerificationMethod,
 )
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey  # noqa: TC001 - pydantic reads the annotations of the model at run time
 from khoailanggraph.modules.workflow.requirements_engineering.output_base import (
     NarratedOutput,
     OutputModel,
@@ -34,7 +35,8 @@ from khoailanggraph.modules.workflow.requirements_engineering.output_base import
 from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import (  # noqa: TC001
     SpecificationReview,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.value_lists import (  # noqa: TC001
+from khoailanggraph.modules.workflow.requirements_engineering.value_lists import (
+    SOURCE_TYPE_VALUE_LIST,
     Priority,
 )
 
@@ -112,8 +114,8 @@ class NewSource(OutputModel):
     title: str
     url: str
     publisher: str
-    source_type: str = Field(
-        description="What kind of document this is: one of " + keys_of("source_type") + "."
+    source_type: ListedKey = Field(
+        description=f"What kind of document this is: one of {keys_of(SOURCE_TYPE_VALUE_LIST)}."
     )
     year: str = ""
     excerpt: str
@@ -181,7 +183,7 @@ class NewSpecRequirement(OutputModel):  # noqa: D101 - older than the rule
     statement: str
     type: RequirementType
     quality_category: str | None = DEFAULT_QUALITY
-    priority: Priority  # type: ignore[valid-type]
+    priority: Priority
     rationale: str
     acceptance_criteria: list[str]
     fit_criterion: str | None
@@ -231,7 +233,7 @@ class NewBacklogItem(OutputModel):  # noqa: D101 - older than the rule
     i_want: str | None
     so_that: str | None
     acceptance_criteria: list[AcceptanceCriterionDraft]
-    priority: Priority  # type: ignore[valid-type]
+    priority: Priority
     story_points: int | None
     derived_from: list[LinkRef] = Field(min_length=1)
     depends_on: list[str]

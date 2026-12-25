@@ -39,6 +39,7 @@ if TYPE_CHECKING:
 
     from khoailanggraph.modules.artifacts.domain.entries import ItemEntry
     from khoailanggraph.modules.artifacts.domain.links import LinkTypeRules, QuoteSide
+    from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
     from khoailanggraph.shared.types.aggregate_ids import ItemId
     from khoailanggraph.shared.types.workflow_kinds import (
         ArtifactKind,
@@ -53,7 +54,7 @@ MAX_SECTION_DEPTH = 4
 class ListedValue(TypedDict):
     """One value of a named value list of the workflow definition."""
 
-    key: str
+    key: ListedKey
     title: str
     description: str
 

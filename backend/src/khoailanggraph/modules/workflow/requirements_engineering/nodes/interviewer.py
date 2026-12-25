@@ -30,6 +30,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
     orchestrator,
+    value_lists,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionSpec
 from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
@@ -327,7 +328,11 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
                 "content": turn.question,
                 "iteration": int(state["iteration_count"]),
                 "topic": turn.topic,
-                "message_kind": "opening" if not messages else (turn.question_kind or "follow_up"),
+                "message_kind": (
+                    value_lists.OPENING_MESSAGE
+                    if not messages
+                    else (turn.question_kind or value_lists.FOLLOW_UP_MESSAGE)
+                ),
                 "follows_up_on": turn.follows_up_on,
                 "covers": [],
             },

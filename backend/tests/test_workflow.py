@@ -51,6 +51,7 @@ if TYPE_CHECKING:
 
 from khoailanggraph.modules.artifacts.domain import rules as domain_rules
 from khoailanggraph.modules.artifacts.domain.errors import IntegrityError, StaleItemError
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.workflow import (
     DirectiveSource,
@@ -383,7 +384,7 @@ def test_an_upload_the_curation_left_out_is_still_read() -> None:
         title="A page",
         url="https://example.org/page",
         publisher="web",
-        source_type="other",
+        source_type=ListedKey("other"),
         excerpt="words",
         relevance_reason="on the topic",
     )

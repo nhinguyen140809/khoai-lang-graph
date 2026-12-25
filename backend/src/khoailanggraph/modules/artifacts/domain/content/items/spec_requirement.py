@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict
 from khoailanggraph.modules.artifacts.domain.content.items.analyzed_requirement import (
     RequirementType,
 )
+from khoailanggraph.modules.artifacts.domain.listed_key import ListedKey
 
 
 class VerificationMethod(StrEnum):
@@ -36,7 +37,7 @@ class SpecRequirementContent(BaseModel):
     statement: str
     type: RequirementType
     quality_category: str | None
-    priority: str
+    priority: ListedKey
     rationale: str
     acceptance_criteria: list[str]
     fit_criterion: str | None

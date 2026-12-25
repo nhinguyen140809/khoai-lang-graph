@@ -9,6 +9,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
     orchestrator,
+    value_lists,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
@@ -92,7 +93,7 @@ def persona_agent_node(  # noqa: D103 - older than the rule
             "content": shorten_to_sentence(answer.answer, context.limits.persona_max_answer_chars),
             "iteration": int(state["iteration_count"]),
             "topic": content_of(messages[-1], InterviewMessageContent).topic,
-            "message_kind": "answer",
+            "message_kind": value_lists.ANSWER_MESSAGE,
             "follows_up_on": None,
             "covers": [],
         },

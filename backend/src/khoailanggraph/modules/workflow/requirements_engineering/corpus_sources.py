@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.domain.content.items import SourceDocumentContent
 from khoailanggraph.modules.artifacts.domain.content.items.source_document import SourceOrigin
+from khoailanggraph.modules.workflow.requirements_engineering import value_lists
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import NewSource
 from khoailanggraph.modules.workflow.requirements_engineering.upload_hits import (
@@ -79,7 +80,7 @@ def _source_of(
         title=str(hit.get("title", "") or title),
         url=url,
         publisher=str(hit.get("publisher", "") or publisher),
-        source_type="other",
+        source_type=value_lists.OTHER_SOURCE_TYPE,
         year=str(hit.get("year", "") or ""),
         excerpt=text[:SOURCE_EXCERPT_LENGTH],
         text=text,
