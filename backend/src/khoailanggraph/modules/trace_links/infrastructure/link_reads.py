@@ -9,7 +9,6 @@ from sqlalchemy import select
 from khoailanggraph.modules.trace_links.application.ports import TraceLinkReadRepository
 from khoailanggraph.modules.trace_links.domain.trace_link import TraceLink
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
-from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -43,7 +42,7 @@ def _trace_link(row: TraceLinkRow) -> TraceLink:
         id=str(row.id),
         source_item_id=row.source_item_id,
         target_item_id=row.target_item_id,
-        link_type=LinkType(row.link_type),
+        link_type=row.link_type,
         target_version=row.target_version,
         source_quote=row.source_quote,
         target_quote=row.target_quote,

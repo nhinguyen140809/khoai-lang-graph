@@ -12,6 +12,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.modules.documents import documents_facade
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId
+from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 from .text import fields_of, fit, title_of, whole_lines
 
@@ -19,7 +20,7 @@ if TYPE_CHECKING:
     from .registry import ToolContext
 
 
-async def latest_artifact(ctx: ToolContext, kind: str) -> ArtifactRow | None:
+async def latest_artifact(ctx: ToolContext, kind: ArtifactKind) -> ArtifactRow | None:
     """The newest document of `kind`: the one a person means when they name the document."""
     return await ctx.session.scalar(
         select(ArtifactRow)
@@ -67,7 +68,7 @@ async def read_document(ctx: ToolContext, key: str | None) -> str:
     name, start = _name_and_start(key)
     artifact_id = _as_id(name)
     if artifact_id is None:
-        artifact = await latest_artifact(ctx, name)
+        artifact = await latest_artifact(ctx, ArtifactKind(name))
     else:
         artifact = await _artifact_by_id(ctx, ArtifactId(artifact_id))
     if artifact is None:

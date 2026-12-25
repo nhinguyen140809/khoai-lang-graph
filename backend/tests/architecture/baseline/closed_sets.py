@@ -2,13 +2,11 @@
 bare `str`, as `module.owner.name`."""
 
 BARE_STR_FIELDS: set[str] = {
-    "modules.workflow.requirements_engineering.checkpoints.make_checkpoint.artifact_kind",
     "modules.workflow.requirements_engineering.corpus_search.task_messages.intent",
     "modules.workflow.requirements_engineering.outputs.NewPersona.stakeholder_type",
     "modules.workflow.requirements_engineering.outputs.NewSource.source_type",
     "modules.workflow.requirements_engineering.persona_outputs.NewPersonaV2.stakeholder_type",
     "modules.workflow.requirements_engineering.state.REState.initial_intent",
-    "modules.workflow.requirements_engineering.state.RunError.code",
     "modules.workflow.requirements_engineering.state.make_initial_state.initial_intent",
     "modules.artifacts.domain.content.faces.catalog.token_of.role",
     "modules.artifacts.domain.content.items.ambiguity_issue.AmbiguityIssueContent.ambiguity_type",
@@ -19,12 +17,5 @@ BARE_STR_FIELDS: set[str] = {
     "modules.artifacts.domain.content.items.persona.PersonaContent.stakeholder_type",
     "modules.artifacts.domain.content.items.source_document.SourceDocumentContent.source_type",
     "modules.artifacts.domain.content.items.spec_requirement.SpecRequirementContent.priority",
-    "modules.trace_links.infrastructure.tables.TraceLinkRow.link_type",
-    "modules.assistant.infrastructure.tools.documents.latest_artifact.kind",
     "modules.exports.infrastructure.schemas.ExportBody.format",
-    "modules.runs.infrastructure.schemas.RunError.code",
-    "modules.accounts.infrastructure.tables.ModelSettingsRow.agent_role",
-    "shared.database.origin.ChangedOriginMixin.changed_agent_role",
-    "shared.database.origin.CreatedOriginMixin.created_agent_role",
-    "shared.database.origin.UpdatedOriginMixin.updated_agent_role",
 }

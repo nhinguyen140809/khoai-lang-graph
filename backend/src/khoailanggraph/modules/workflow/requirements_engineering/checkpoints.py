@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, review
+from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, review
 from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
     checkpoint_purpose,
@@ -50,7 +50,7 @@ def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[review.Asked
 
 def make_checkpoint(
     node_id: NodeId,
-    artifact_kind: str,
+    artifact_kind: ArtifactKind,
 ) -> NodeFn:
     """Build one human-review checkpoint node from the definition's node.
 
@@ -134,11 +134,11 @@ def make_checkpoint(
     return node
 
 
-checkpoint_plan = make_checkpoint(node_ids.CHECKPOINT_PLAN, "elicitation_plan")
-ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, "persona_catalog")
-ask_analysis = make_checkpoint(node_ids.ASK_ANALYSIS, "requirements_analysis")
-ask_spec = make_checkpoint(node_ids.ASK_SPEC, "requirement_specification")
-ask_message = make_checkpoint(node_ids.ASK_MESSAGE, "elicitation_plan")
-checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, "persona_catalog")
-checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, "requirements_analysis")
-checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, "requirement_specification")
+checkpoint_plan = make_checkpoint(node_ids.CHECKPOINT_PLAN, kinds.ELICITATION_PLAN)
+ask_personas = make_checkpoint(node_ids.ASK_PERSONAS, kinds.PERSONA_CATALOG)
+ask_analysis = make_checkpoint(node_ids.ASK_ANALYSIS, kinds.REQUIREMENTS_ANALYSIS)
+ask_spec = make_checkpoint(node_ids.ASK_SPEC, kinds.REQUIREMENT_SPECIFICATION)
+ask_message = make_checkpoint(node_ids.ASK_MESSAGE, kinds.ELICITATION_PLAN)
+checkpoint_personas = make_checkpoint(node_ids.CHECKPOINT_PERSONAS, kinds.PERSONA_CATALOG)
+checkpoint_analysis = make_checkpoint(node_ids.CHECKPOINT_ANALYSIS, kinds.REQUIREMENTS_ANALYSIS)
+checkpoint_spec = make_checkpoint(node_ids.CHECKPOINT_SPEC, kinds.REQUIREMENT_SPECIFICATION)

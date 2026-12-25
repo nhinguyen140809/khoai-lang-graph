@@ -12,19 +12,17 @@ from __future__ import annotations
 import uuid  # noqa: TC003 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 from sqlalchemy import String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from khoailanggraph.shared.database.db import StrEnumType
+from khoailanggraph.shared.types.agent_role import AgentRole  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from khoailanggraph.shared.types.aggregate_ids import (  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
     RunId,
     UserId,
 )
-
-if TYPE_CHECKING:
-    from khoailanggraph.shared.types.agent_role import AgentRole
 
 
 class Actor(StrEnum):
@@ -62,7 +60,7 @@ class CreatedOriginMixin:  # noqa: D101 - older than the rule
     created_actor: Mapped[Actor] = mapped_column(
         StrEnumType(Actor), default=Actor.AGENT, nullable=False
     )
-    created_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     created_run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True)
     created_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -72,7 +70,7 @@ class UpdatedOriginMixin:  # noqa: D101 - older than the rule
     updated_actor: Mapped[Actor] = mapped_column(
         StrEnumType(Actor), default=Actor.AGENT, nullable=False
     )
-    updated_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    updated_agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
     updated_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     updated_run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True)
     updated_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -82,7 +80,7 @@ class ChangedOriginMixin:  # noqa: D101 - older than the rule
     changed_actor: Mapped[Actor] = mapped_column(
         StrEnumType(Actor), default=Actor.AGENT, nullable=False
     )
-    changed_agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    changed_agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
     changed_by_user_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
     changed_run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True)
     changed_step_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)

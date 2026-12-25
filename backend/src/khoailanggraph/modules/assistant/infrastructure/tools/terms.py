@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from khoailanggraph.modules.workflow import kinds
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
@@ -20,7 +21,7 @@ if TYPE_CHECKING:
     from .vocabulary import Word
 
 # The document whose definitions are those of the project.
-DEFINING_DOCUMENT = "requirement_specification"
+DEFINING_DOCUMENT = kinds.REQUIREMENT_SPECIFICATION
 # How many words with a similar name are offered when the app has none of the name.
 SIMILAR_WORDS = 5
 

@@ -87,7 +87,7 @@ def runs_output(row: RunRow) -> schemas.Run:
         retry_of_run_id=str(row.retry_of_run_id) if row.retry_of_run_id else None,
         error=(
             schemas.RunError(
-                code=str(row.error_code),
+                code=row.error_code,
                 message=str(row.error_message),
                 stage=StageName(str(row.error_stage)),
             )

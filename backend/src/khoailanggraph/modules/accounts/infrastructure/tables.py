@@ -13,6 +13,7 @@ from khoailanggraph.modules.accounts.domain.user_settings import DEFAULT_LANGUAG
 from khoailanggraph.shared.database.db import Base, StrEnumType
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
@@ -76,7 +77,7 @@ class ModelSettingsRow(Base):
     __tablename__ = "user_model_settings"
 
     user_id: Mapped[UserId] = mapped_column(Uuid(), ForeignKey("users.id"), primary_key=True)
-    agent_role: Mapped[str] = mapped_column(String, primary_key=True)
+    agent_role: Mapped[AgentRole] = mapped_column(String, primary_key=True)
     model_id: Mapped[str] = mapped_column(String, nullable=False)
     temperature: Mapped[float | None] = mapped_column(nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)

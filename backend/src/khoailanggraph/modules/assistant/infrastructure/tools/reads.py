@@ -26,6 +26,7 @@ from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
     NodeId,
     checkpoint_purpose,
+    kinds,
     latest_definition,
     latest_link_types,
 )
@@ -92,7 +93,7 @@ def _is_open(row: ArtifactItemRow) -> bool:
 
 async def open_issues(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What still blocks the work: the open findings and the last validation verdict."""
-    report = await latest_artifact(ctx, "validation_report")
+    report = await latest_artifact(ctx, kinds.VALIDATION_REPORT)
     lines: list[str] = []
     if report is not None:
         content = read_object(report.content_json)

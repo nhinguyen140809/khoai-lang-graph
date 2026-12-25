@@ -20,6 +20,7 @@ from khoailanggraph.modules.workflow import (
 )
 from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
+from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -45,7 +46,7 @@ class RunConfig(BaseModel):  # noqa: D101 - older than the rule
 
 
 class RunError(BaseModel):  # noqa: D101 - older than the rule
-    code: str
+    code: ErrorCode
     message: str
     stage: StageName
 

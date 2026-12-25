@@ -34,7 +34,7 @@ from khoailanggraph.modules.workflow.domain.run_config import (
 )
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, stage_names
+from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, stage_names
 from khoailanggraph.modules.workflow.requirements_engineering.definition import (
     WorkflowDefinition,
     definition_at,
@@ -116,6 +116,7 @@ __all__ = [
     "definition_of_run",
     "fit_note",
     "graph_of",
+    "kinds",
     "latest_definition",
     "latest_link_types",
     "make_initial_state",

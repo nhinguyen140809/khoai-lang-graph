@@ -24,6 +24,7 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_engineering import stage_names
+from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
     ArtifactKind,
@@ -46,7 +47,7 @@ class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
 
 
 class RunError(TypedDict):  # noqa: D101 - older than the rule
-    code: str
+    code: ErrorCode
     message: str
     stage: StageName
 
