@@ -11,6 +11,9 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     orchestrator,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
+from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
+    PersonaAnswerOutput,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews import (
     INTERVIEWER_KEY,
     merge_transcripts,
@@ -19,9 +22,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.interviews i
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
     invoke,
-)
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    PersonaAnswerOutput,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.persona_knowledge import (
     persona_knowledge,

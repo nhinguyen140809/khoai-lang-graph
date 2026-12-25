@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from khoailanggraph.modules.workflow.requirements_engineering import (
+    interview_outputs,
     outputs,
     review_outputs,
     validation_outputs,
@@ -64,7 +65,7 @@ def test_the_interviewer_examples_are_valid_turns() -> None:
 
     assert len(turns) == 2
     for turn in turns:
-        outputs.InterviewerTurnOutput.model_validate(turn)
+        interview_outputs.InterviewerTurnOutput.model_validate(turn)
 
 
 def test_the_validator_example_has_valid_checks_and_issues() -> None:

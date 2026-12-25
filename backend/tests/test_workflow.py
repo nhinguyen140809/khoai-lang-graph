@@ -68,6 +68,9 @@ from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources imp
     with_every_upload,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.definition import GRAPH_PACKAGE
+from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
+    InterviewerTurnOutput,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
@@ -79,7 +82,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     RESEARCH_CORPUS,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
-    InterviewerTurnOutput,
     ResolutionDraft,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.step import StepContext
