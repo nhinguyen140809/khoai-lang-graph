@@ -15,7 +15,7 @@ from khoailanggraph.modules.runs.application.run_resumption import (
     RunResumption,
 )
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.modules.runs.infrastructure import schemas, service
+from khoailanggraph.modules.runs.infrastructure import outputs, schemas
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     OwnedRun,
     OwnsRun,
@@ -65,7 +65,7 @@ async def list_interrupts(
         ).all()
     }
     views = [
-        service.interrupt_output(row, decisions.get(row.id), run.workflow_version) for row in rows
+        outputs.interrupt_output(row, decisions.get(row.id), run.workflow_version) for row in rows
     ]
     return Page.by_position(items=views, next_position=next_cursor)
 
@@ -118,5 +118,5 @@ async def resume_run(
     await run_starts(request.app).commit_and_start(db, run_id, interrupt.id)
     row = await db.get_one(RunRow, run_id)
     await db.refresh(row)
-    result = service.runs_output(row).model_dump(mode="json")
+    result = outputs.runs_output(row).model_dump(mode="json")
     return await idempotent.remember(HTTPStatus.ACCEPTED, result)

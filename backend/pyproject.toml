@@ -561,7 +561,7 @@ ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.user_versions",
     "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.revisions",
     "khoailanggraph.modules.execution.infrastructure.restore -> khoailanggraph.modules.artifacts.infrastructure.tables",
-    "khoailanggraph.modules.runs.infrastructure.service -> khoailanggraph.modules.artifacts.infrastructure.tables",
+    "khoailanggraph.modules.runs.infrastructure.outputs -> khoailanggraph.modules.artifacts.infrastructure.tables",
 ]
 
 [[tool.importlinter.contracts]]
@@ -611,6 +611,7 @@ ignore_imports = [
     "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.config",
     "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.dependencies",
+    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.outputs",
     "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.service",
     "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.message_schemas -> khoailanggraph.modules.runs.infrastructure.schemas",
