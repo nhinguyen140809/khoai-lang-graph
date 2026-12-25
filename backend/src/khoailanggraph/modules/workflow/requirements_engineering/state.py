@@ -24,6 +24,10 @@ from khoailanggraph.modules.artifacts.domain.content.artifacts.validation_report
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.modules.workflow.requirements_engineering import stage_names
+from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
+    AskedQuestion,
+    ReviewOption,
+)
 from khoailanggraph.shared.types.errors import ErrorCode  # noqa: TC001 - LangGraph reads the annotations of the state at run time
 from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import (  # noqa: TC001 - LangGraph reads the annotations of the state at run time
@@ -44,6 +48,17 @@ class ArtifactRef(TypedDict):  # noqa: D101 - older than the rule
     kind: ArtifactKind
     title: str
     version: int
+
+
+class InterruptPayload(TypedDict):
+    """What a checkpoint asks the user when the run pauses there: the prompt, the options, the
+    questions, and the documents under review."""
+
+    node: NodeId
+    prompt: str
+    options: list[ReviewOption]
+    questions: list[AskedQuestion]
+    review_artifacts: list[ArtifactRef]
 
 
 class RunError(TypedDict):  # noqa: D101 - older than the rule
@@ -119,7 +134,7 @@ class REState(TypedDict):
     # The node that a walk begins at (a resume or a retry) instead of the entry rule.
     start_at: NodeId
     # The review a checkpoint hands to the executor when it pauses the run.
-    interrupt_payload: dict[str, object] | None
+    interrupt_payload: InterruptPayload | None
     # What the node before each checkpoint wrote for its review, by the id of the checkpoint.
     review_briefs: dict[NodeId, ReviewBrief]
 
@@ -151,7 +166,7 @@ class REStateUpdate(TypedDict, total=False):
     response_validator_status: ValidationVerdict | None
     routed_target: NodeId
     start_at: NodeId
-    interrupt_payload: dict[str, object] | None
+    interrupt_payload: InterruptPayload | None
     review_briefs: dict[NodeId, ReviewBrief]
     heard_personas: list[str]
     interview_turn: int

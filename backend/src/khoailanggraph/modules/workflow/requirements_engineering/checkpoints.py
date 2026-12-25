@@ -20,6 +20,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.planner impo
 )
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     ArtifactRef,
+    InterruptPayload,
     REState,
     REStateUpdate,
 )
@@ -108,7 +109,7 @@ def make_checkpoint(
                 }
             else:
                 asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
-            payload: dict[str, object] = {
+            payload: InterruptPayload = {
                 "node": node_id,
                 "prompt": asked["prompt"],
                 "options": asked["options"],

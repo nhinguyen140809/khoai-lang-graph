@@ -236,7 +236,6 @@ module = [
     "khoailanggraph.modules.runs.infrastructure.config",
     "khoailanggraph.modules.execution.infrastructure.run_execution",
     "khoailanggraph.modules.execution.infrastructure.starting_state",
-    "khoailanggraph.modules.execution.infrastructure.step_execution",
     "khoailanggraph.modules.execution.infrastructure.message_router",
     "khoailanggraph.modules.runs.infrastructure.schemas",
     "khoailanggraph.modules.runs.infrastructure.service",

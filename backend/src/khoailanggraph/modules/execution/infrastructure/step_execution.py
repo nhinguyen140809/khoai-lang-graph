@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import time
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import step_results
@@ -41,7 +41,7 @@ INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 PERSONA_NODES = frozenset({workflow.node_ids.INTERVIEWER, workflow.node_ids.PERSONA_AGENT})
 
 # What a node returned: the keys of the state that it changes.
-type NodeReturn = dict[str, Any]
+type NodeReturn = workflow.REStateUpdate
 
 
 @dataclass
@@ -51,7 +51,7 @@ class StepExecution:
     walk: RunWalk
     step: RunStepRow | None = None
     # What the node of the step returned so far.
-    returned: NodeReturn = field(default_factory=dict)
+    returned: NodeReturn = field(default_factory=workflow.REStateUpdate)
     usage: Usage = field(default_factory=zero_usage)
     calls: int = 0
     model_id: ModelId | None = None
@@ -233,7 +233,7 @@ class StepExecution:
                 )
             )
 
-    def _interrupt_row(self, step: RunStepRow, payload: Mapping[str, Any]) -> InterruptRow:
+    def _interrupt_row(self, step: RunStepRow, payload: Mapping[str, object]) -> InterruptRow:
         return InterruptRow(
             id=new_id(),
             run_id=self.walk.run.id,
