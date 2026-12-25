@@ -24,6 +24,7 @@ from khoailanggraph.modules.workflow.domain.checkpoint_purpose import Checkpoint
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.requirements_engineering import node_ids, stage_names
@@ -79,6 +80,7 @@ __all__ = [
     "ItemRecord",
     "ItemRef",
     "NodeId",
+    "QuestionType",
     "REState",
     "RoleModelProblems",
     "RunContext",

@@ -8,6 +8,7 @@ import pytest
 
 from khoailanggraph.domain.links import LinkPair, LinkQuotes
 from khoailanggraph.domain.rules import ListedValue
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import definition_entries as entries
 from khoailanggraph.modules.workflow.shared import definition_schema
 
@@ -77,6 +78,6 @@ def test_the_node_kinds_and_question_types_are_the_ones_of_the_schema() -> None:
     }
 
     assert set(get_args(entries.NodeKind.__value__)) == schema_kinds
-    assert set(get_args(entries.QuestionType.__value__)) == set(
+    assert {question_type.value for question_type in QuestionType} == set(
         _DEFINED["question"]["properties"]["type"]["enum"]
     )

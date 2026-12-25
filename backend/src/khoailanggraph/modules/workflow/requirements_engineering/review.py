@@ -14,6 +14,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
 )
@@ -30,7 +31,6 @@ if TYPE_CHECKING:
         NodeDefinition,
         QuestionAnswer,
         QuestionChoice,
-        QuestionType,
     )
     from khoailanggraph.modules.workflow.requirements_engineering.state import CheckpointOutcome
 
@@ -160,10 +160,10 @@ def agent_question(raw: object, taken: set[str]) -> AskedQuestion | None:  # noq
     kind = raw.get("kind")
     if not _KEY.match(key) or key in taken or not prompt:
         return None
-    if kind == "free_text":  # noqa: PLR2004 - older than the rule
+    if kind == QuestionType.FREE_TEXT:
         return {
             "key": key,
-            "type": "free_text",
+            "type": QuestionType.FREE_TEXT,
             "prompt": prompt,
             "required": False,
             "choices": [],
@@ -172,15 +172,15 @@ def agent_question(raw: object, taken: set[str]) -> AskedQuestion | None:  # noq
             "default_answer": None,
             "source": "agent",
         }
-    if kind not in {"single_select", "multi_select"}:
+    if kind not in {QuestionType.SINGLE_SELECT, QuestionType.MULTI_SELECT}:
         return None
-    question_type: QuestionType = "single_select" if kind == "single_select" else "multi_select"  # noqa: PLR2004 - older than the rule
+    question_type = QuestionType(kind)
     choices = _choices(raw.get("choices"))
     if len(choices) < MIN_CHOICES:
         return None
     keys = [choice["key"] for choice in choices]
     wanted = [str(key) for key in raw.get("default_choice_keys") or [] if str(key) in keys]
-    default = wanted[:1] if question_type == "single_select" else wanted  # noqa: PLR2004 - older than the rule
+    default = wanted[:1] if question_type is QuestionType.SINGLE_SELECT else wanted
     if not default:
         default = keys[:1]
     # The user may always say something the choices do not.
@@ -192,7 +192,7 @@ def agent_question(raw: object, taken: set[str]) -> AskedQuestion | None:  # noq
         # Leaving it alone accepts the default, so the review can be approved without a word.
         "required": False,
         "choices": choices,
-        "min_selected": 1 if question_type == "multi_select" else None,  # noqa: PLR2004 - older than the rule
+        "min_selected": 1 if question_type is QuestionType.MULTI_SELECT else None,
         "max_selected": None,
         "default_answer": {"choice_keys": default, "text": None, "number": None},
         "source": "agent",

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from khoailanggraph.modules.workflow import NodeId
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.requirements_engineering import checkpoints, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering import definition as wf
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import asking
@@ -170,7 +171,7 @@ def test_the_answers_become_lines_for_the_agents_that_go_on() -> None:
 def test_questions_of_the_definition_are_not_repeated_in_the_decisions() -> None:
     question: AskedQuestion = {
         "key": "q",
-        "type": "free_text",
+        "type": QuestionType.FREE_TEXT,
         "prompt": "P",
         "required": False,
         "choices": [],

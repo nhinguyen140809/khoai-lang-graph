@@ -13,6 +13,7 @@ from typing import Literal, NotRequired, TypedDict
 from khoailanggraph.domain.links import LinkTypeRules
 from khoailanggraph.domain.rules import ArtifactKindRules, ListedValue
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.domain.question_type import QuestionType
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, LinkType
@@ -20,7 +21,6 @@ from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind, L
 # The kinds of a node of the graph.
 type NodeKind = Literal["start", "end", "agent", "checkpoint", "control"]
 # The types of a question that a checkpoint puts to the user.
-type QuestionType = Literal["single_select", "multi_select", "free_text", "number"]
 
 
 class AgentRoleDefinition(TypedDict):

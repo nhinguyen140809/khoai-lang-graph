@@ -10,6 +10,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.domain import messages
+from khoailanggraph.modules.workflow import QuestionType
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -85,20 +86,20 @@ def _answer_problems(question: JsonEntry, answer: JsonEntry) -> list[str]:
     number = answer.get("number")
     choices = {str(choice.get("key")): choice for choice in _entries(question.get("choices"))}
     problems: list[str] = []
-    if kind in {"single_select", "multi_select"}:
+    if kind in {QuestionType.SINGLE_SELECT, QuestionType.MULTI_SELECT}:
         problems += [messages.NOT_A_CHOICE.format(choice=key) for key in keys if key not in choices]
-        if kind == "single_select" and len(keys) != 1:  # noqa: PLR2004 - older than the rule
+        if kind == QuestionType.SINGLE_SELECT and len(keys) != 1:
             problems.append(messages.NOT_ONE_CHOICE)
         low, high = _count(question.get("min_selected")), _count(question.get("max_selected"))
-        if kind == "multi_select" and low is not None and len(keys) < low:  # noqa: PLR2004 - older than the rule
+        if kind == QuestionType.MULTI_SELECT and low is not None and len(keys) < low:
             problems.append(messages.TOO_FEW_CHOICES.format(count=low))
-        if kind == "multi_select" and high is not None and len(keys) > high:  # noqa: PLR2004 - older than the rule
+        if kind == QuestionType.MULTI_SELECT and high is not None and len(keys) > high:
             problems.append(messages.TOO_MANY_CHOICES.format(count=high))
         if any(choices.get(key, {}).get("requires_text") for key in keys) and not text:
             problems.append(messages.CHOICE_TEXT_MISSING)
-    elif kind == "free_text" and not text:  # noqa: PLR2004 - older than the rule
+    elif kind == QuestionType.FREE_TEXT and not text:
         problems.append(messages.TEXT_MISSING)
-    elif kind == "number" and number is None:  # noqa: PLR2004 - older than the rule
+    elif kind == QuestionType.NUMBER and number is None:
         problems.append(messages.NUMBER_MISSING)
     return problems
 
