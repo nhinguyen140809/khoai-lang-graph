@@ -107,8 +107,8 @@ def schema_version(kind: EntryKind) -> int:
     return SCHEMA_VERSIONS.get(kind, _DEFAULT_SCHEMA_VERSION)
 
 
-# The package that holds the folder `schemas` of the content schema files.
-_CONTENT_PACKAGE = "khoailanggraph.modules.artifacts.domain.content"
+# The folder of this package that holds the content schema files.
+_SCHEMAS_FOLDER = "schemas"
 
 
 def schema_filename(kind: EntryKind) -> str:
@@ -118,7 +118,7 @@ def schema_filename(kind: EntryKind) -> str:
 
 def schema_bytes(kind: EntryKind) -> bytes:
     """The exact bytes of a kind's canonical content schema file."""
-    return (resources.files(_CONTENT_PACKAGE) / "schemas" / schema_filename(kind)).read_bytes()
+    return (resources.files(__package__) / _SCHEMAS_FOLDER / schema_filename(kind)).read_bytes()
 
 
 def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
@@ -127,7 +127,7 @@ def schema_dict_at(kind: EntryKind, version: int) -> dict[str, Any] | None:
         return None
     try:
         raw = (
-            resources.files(_CONTENT_PACKAGE) / "schemas" / f"{kind}.v{version}.json"
+            resources.files(__package__) / _SCHEMAS_FOLDER / f"{kind}.v{version}.json"
         ).read_bytes()
     except FileNotFoundError:
         return None

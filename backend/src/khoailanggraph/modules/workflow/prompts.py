@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, cast
 from pydantic import BaseModel
 from yaml import safe_load
 
+from khoailanggraph.modules.workflow.shared.catalogs import SHARED_PACKAGE
 from khoailanggraph.shared.prompt_files import (
     PLACEHOLDER,
     fill,
@@ -29,9 +30,6 @@ from khoailanggraph.shared.types.agent_role import AgentRole
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
-
-# The package whose `prompts` folder holds the common settings.
-COMMON_PACKAGE = "khoailanggraph.modules.workflow.shared"
 
 _REQUIRED_SYSTEM_H2 = ["role", "goal", "inputs", "procedure", "rules"]
 _OPTIONAL_SYSTEM_H2 = ["skills", "output", "examples"]
@@ -79,7 +77,7 @@ def _common_of(role: AgentRole, version: int, declared: object) -> str:
     if declared is None or declared == 0:
         return ""
     if isinstance(declared, int):
-        return load_text(COMMON_PACKAGE, "_common", declared)
+        return load_text(SHARED_PACKAGE, "_common", declared)
     if not isinstance(declared, list) or not declared:
         msg = f"prompt for '{role}' v{version}: common must be a version or a list of topics"
         raise ValueError(msg)
@@ -95,7 +93,7 @@ def _common_of(role: AgentRole, version: int, declared: object) -> str:
             "and names each topic once"
         )
         raise ValueError(msg)
-    return "\n\n".join(load_text(COMMON_PACKAGE, f"_{topic}", number) for topic, number in topics)
+    return "\n\n".join(load_text(SHARED_PACKAGE, f"_{topic}", number) for topic, number in topics)
 
 
 def load_prompt(graph_package: str, role: AgentRole, version: int) -> LoadedPrompt:

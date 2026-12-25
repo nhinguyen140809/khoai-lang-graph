@@ -18,6 +18,7 @@ from khoailanggraph.modules.workflow.application.ports import (
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
+    definition,
     kinds,
     node_ids,
 )
@@ -34,7 +35,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     confidence_policy,
     run_decision,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
 )
@@ -52,7 +52,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.links import
     set_summary,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
-    PROMPTS_PACKAGE,
     invoke,
     log_decision,
     tell_user,
@@ -100,7 +99,7 @@ def _priority_options() -> list[DecisionOption]:
     """The priorities of the definition, as options of the decision that reviews them."""
     return [
         {"value": entry["key"], "what": entry["description"]}
-        for entry in latest_definition().documents.value_lists()[PRIORITY_VALUE_LIST]
+        for entry in definition.latest_definition().documents.value_lists()[PRIORITY_VALUE_LIST]
     ]
 
 
@@ -174,9 +173,9 @@ def _close_resolved(
             )
 
 
-SPEC_ASK_TASK = load_text(PROMPTS_PACKAGE, "_specification_questions", 1)
+SPEC_ASK_TASK = load_text(definition.GRAPH_PACKAGE, "_specification_questions", 1)
 
-SPEC_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_specification_write", 1)
+SPEC_WRITE_TASK = load_text(definition.GRAPH_PACKAGE, "_specification_write", 1)
 
 SPEC_ASKS = AskFirst(
     roles.REQUIREMENT_ENGINEER, node_ids.ASK_SPEC, SpecificationQuestionsOutput, SPEC_ASK_TASK

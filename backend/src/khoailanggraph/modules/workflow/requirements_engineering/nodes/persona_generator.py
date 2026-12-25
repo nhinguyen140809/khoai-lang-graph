@@ -15,7 +15,10 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
 from khoailanggraph.modules.workflow.requirements_engineering.closed_fields import (
     persona_fields,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.definition import (
+    GRAPH_PACKAGE,
+    latest_definition,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.live_items import (
     live_items,
     of_kind,
@@ -27,7 +30,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.asking impor
     review_for,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
-    PROMPTS_PACKAGE,
     invoke,
     tell_user,
 )
@@ -191,11 +193,11 @@ def persona_generator_node(  # noqa: PLR0914 - older than the rule
     }
 
 
-PERSONAS_ASK_TASK = load_text(PROMPTS_PACKAGE, "_personas_questions", 1)
+PERSONAS_ASK_TASK = load_text(GRAPH_PACKAGE, "_personas_questions", 1)
 
-PERSONAS_WRITE_TASK = load_text(PROMPTS_PACKAGE, "_personas_write", 1)
+PERSONAS_WRITE_TASK = load_text(GRAPH_PACKAGE, "_personas_write", 1)
 
-PERSONAS_REVISE_TASK = load_text(PROMPTS_PACKAGE, "_personas_revise", 1)
+PERSONAS_REVISE_TASK = load_text(GRAPH_PACKAGE, "_personas_revise", 1)
 
 PERSONAS_ASK = AskFirst(
     roles.PERSONA_GENERATOR, node_ids.ASK_PERSONAS, PersonaQuestionsOutput, PERSONAS_ASK_TASK

@@ -20,7 +20,10 @@ from khoailanggraph.modules.workflow.requirements_engineering.decisions import (
     AppliedDecision,
     DecisionResult,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.definition import (
+    GRAPH_PACKAGE,
+    latest_definition,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.step import (
     ReadingStep,
 )
@@ -28,8 +31,6 @@ from khoailanggraph.shared.agents.closed_fields import ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.types.agent_role import AgentRole
-
-PROMPTS_PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
 
 logger = structlog.get_logger(__name__)
 
@@ -94,7 +95,7 @@ def ask_model[T: BaseModel](
     if entry is None:
         msg = f"role '{role}' has no agent_roles entry in the workflow definition"
         raise ValueError(msg)
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, int(entry["prompt_version"]))
+    prompt = prompt_loader.load_cached(GRAPH_PACKAGE, role, int(entry["prompt_version"]))
     recipe = recipe_of(role)
     rules = {
         key: str(value)

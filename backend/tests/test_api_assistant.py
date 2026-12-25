@@ -17,9 +17,6 @@ from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.modules.assistant.infrastructure.service import (
-    PROMPTS_PACKAGE,
-)
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
@@ -241,7 +238,7 @@ async def test_a_repeated_request_gets_one_reply(
 
 async def test_the_prompt_of_the_assistant_loads() -> None:
     prompt = prompt_loader.load_prompt(
-        PROMPTS_PACKAGE,
+        assistance_definition.GRAPH_PACKAGE,
         assistance_definition.ASSISTANT_ROLE,
         assistance_definition.prompt_version(assistance_definition.ASSISTANT_ROLE),
     )

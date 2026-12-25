@@ -15,7 +15,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.workflow.requirements_engineering.definition import latest_definition
+from khoailanggraph.modules.workflow.requirements_engineering.definition import (
+    GRAPH_PACKAGE,
+    latest_definition,
+)
 from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
@@ -31,8 +34,7 @@ if TYPE_CHECKING:
         REState,
     )
 
-PROMPTS_PACKAGE = "khoailanggraph.modules.workflow.requirements_engineering"
-HANDLED = load_text(PROMPTS_PACKAGE, "_handled_directives", 1)
+HANDLED = load_text(GRAPH_PACKAGE, "_handled_directives", 1)
 
 
 @dataclass(frozen=True)

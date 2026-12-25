@@ -14,11 +14,12 @@ from typing import Any
 
 from khoailanggraph.shared.types.agent_role import AgentRole
 
-_PACKAGE = "khoailanggraph.modules.workflow.assistance"
+# The package of the assistance, whose folders hold its definition and its prompts.
+GRAPH_PACKAGE = __package__
 _DEFINITION_FILE = "definition.v1.json"
 
 DEFINITION: dict[str, Any] = json.loads(
-    (resources.files(_PACKAGE) / _DEFINITION_FILE).read_text(encoding="utf-8")
+    (resources.files(GRAPH_PACKAGE) / _DEFINITION_FILE).read_text(encoding="utf-8")
 )
 
 # The kind of a node that an agent role runs.
@@ -56,6 +57,6 @@ def definition_bytes_for(version: int | None = None) -> bytes | None:
     version), None when the version was never published."""
     name = _DEFINITION_FILE if version is None else f"definition.v{version}.json"
     try:
-        return (resources.files(_PACKAGE) / name).read_bytes()
+        return (resources.files(GRAPH_PACKAGE) / name).read_bytes()
     except FileNotFoundError:
         return None

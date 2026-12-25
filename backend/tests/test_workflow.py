@@ -61,6 +61,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.corpus_sources imp
     origin_of,
     with_every_upload,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.definition import GRAPH_PACKAGE
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     ANALYZED_REQUIREMENT,
     ELICITATION_PLAN,
@@ -70,9 +71,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
     REQUIREMENT_SPECIFICATION,
     REQUIREMENTS_ANALYSIS,
     RESEARCH_CORPUS,
-)
-from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
-    PROMPTS_PACKAGE,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.outputs import (
     InterviewerTurnOutput,
@@ -294,7 +292,7 @@ def test_get_graph_topology_matches_definition() -> None:
 )
 def test_every_prompt_loads_and_validates(case: tuple[str, int]) -> None:
     role, version = case
-    prompt = prompt_loader.load_cached(PROMPTS_PACKAGE, role, version)
+    prompt = prompt_loader.load_cached(GRAPH_PACKAGE, role, version)
     assert prompt.role == role
     assert prompt.version == version
     text = prompt.system + prompt.user

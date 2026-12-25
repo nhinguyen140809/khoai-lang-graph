@@ -11,13 +11,13 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
     node_ids,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.definition import GRAPH_PACKAGE
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.asking import (
     AskFirst,
     ask_before_writing,
     with_questions,
 )
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls import (
-    PROMPTS_PACKAGE,
     invoke,
     tell_user,
 )
@@ -88,9 +88,9 @@ def planner_node(
     }
 
 
-PLANNER_CLARIFY_TASK = load_text(PROMPTS_PACKAGE, "_planner_questions", 1)
+PLANNER_CLARIFY_TASK = load_text(GRAPH_PACKAGE, "_planner_questions", 1)
 
-PLANNER_PLAN_TASK = load_text(PROMPTS_PACKAGE, "_planner_plan", 1)
+PLANNER_PLAN_TASK = load_text(GRAPH_PACKAGE, "_planner_plan", 1)
 
 PLANNER_ASKS = AskFirst(
     roles.PLANNER, node_ids.CHECKPOINT_PLAN, PlannerQuestionsOutput, PLANNER_CLARIFY_TASK
