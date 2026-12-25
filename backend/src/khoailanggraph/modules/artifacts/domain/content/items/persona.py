@@ -2,11 +2,20 @@
 
 from __future__ import annotations
 
+from enum import StrEnum
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from khoailanggraph.modules.artifacts.domain.content.faces import FaceSpec
+
+
+class InterviewStatus(StrEnum):
+    """Where the interview of a persona stands."""
+
+    NOT_STARTED = "not_started"
+    IN_PROGRESS = "in_progress"
+    COMPLETED = "completed"
 
 
 class PersonaEvidence(BaseModel):
@@ -66,5 +75,7 @@ class PersonaContent(BaseModel):
     behavioral_tendencies: str
     scores: list[PersonaScore] = Field(default_factory=list)
     evidence: list[PersonaEvidence]
-    interview_status: Literal["not_started", "in_progress", "completed"]
+    interview_status: Literal[
+        InterviewStatus.NOT_STARTED, InterviewStatus.IN_PROGRESS, InterviewStatus.COMPLETED
+    ]
     face: FaceSpec | None = None

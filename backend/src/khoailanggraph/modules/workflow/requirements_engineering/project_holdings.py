@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, NewType
 
+from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.keys import key_prefixes, keys_in
 from khoailanggraph.modules.artifacts.domain.links import SECTION_KIND
 from khoailanggraph.modules.workflow.requirements_engineering.kinds import (
@@ -52,9 +53,9 @@ OPEN = "open"
 UNREAD_KINDS = (SECTION_KIND, VALIDATION_ISSUE)
 UNREAD_PREFIXES = tuple(f"{prefix}-" for kind in UNREAD_KINDS for prefix in key_prefixes(kind))
 INTERVIEW_WORDS = {
-    "not_started": "not interviewed yet",
-    "in_progress": "interview under way",
-    "completed": "interviewed",
+    InterviewStatus.NOT_STARTED: "not interviewed yet",
+    InterviewStatus.IN_PROGRESS: "interview under way",
+    InterviewStatus.COMPLETED: "interviewed",
 }
 
 
@@ -188,7 +189,9 @@ def index_lines(entries: Mapping[str, str]) -> str:
 def _persona_line(item: ItemRecord) -> str:
     content = item["content"]
     name = shorten(str(content["name"]), TITLE_LENGTH)
-    heard = INTERVIEW_WORDS[str(content.get("interview_status") or "not_started")]
+    heard = INTERVIEW_WORDS[
+        InterviewStatus(str(content.get("interview_status") or InterviewStatus.NOT_STARTED))
+    ]
     return f"{name} ({content['stakeholder_type']}), {heard}"
 
 

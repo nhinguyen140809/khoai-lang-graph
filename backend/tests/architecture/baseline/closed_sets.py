@@ -4,7 +4,6 @@ bare `str`, as `module.owner.name`."""
 BARE_STR_FIELDS: set[str] = {
     "modules.workflow.requirements_engineering.checkpoints.make_checkpoint.artifact_kind",
     "modules.workflow.requirements_engineering.corpus_search.task_messages.intent",
-    "modules.workflow.requirements_engineering.nodes.interviews.set_interview_status.status",
     "modules.workflow.requirements_engineering.outputs.NewPersona.stakeholder_type",
     "modules.workflow.requirements_engineering.outputs.NewSource.source_type",
     "modules.workflow.requirements_engineering.persona_outputs.NewPersonaV2.stakeholder_type",

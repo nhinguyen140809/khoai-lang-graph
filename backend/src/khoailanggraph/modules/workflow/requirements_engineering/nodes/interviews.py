@@ -7,7 +7,9 @@ from pydantic import TypeAdapter
 
 from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcript import (
     ParticipantRole,
+    TranscriptStatus,
 )
+from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
@@ -28,7 +30,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 INTERVIEWER_KEY = "interviewer"
 
 
-def set_interview_status(step: StepContext, persona_id: str, status: str) -> None:
+def set_interview_status(step: StepContext, persona_id: str, status: InterviewStatus) -> None:
     """Where the interview of a persona stands, written on the persona when it changes."""
     if step.entries.read_item(persona_id)["content"].get("interview_status") == status:
         return
@@ -81,7 +83,7 @@ def transcript_of(
                     "item_id": str(persona["item_id"]),
                 },
             ],
-            "status": "in_progress",
+            "status": TranscriptStatus.IN_PROGRESS,
             "turn_count": 0,
             "stop_reason": None,
             "data_coverage": [],
@@ -90,7 +92,7 @@ def transcript_of(
         },
         subject_id=persona["item_id"],
     )
-    set_interview_status(step, str(persona["item_id"]), "in_progress")
+    set_interview_status(step, str(persona["item_id"]), InterviewStatus.IN_PROGRESS)
     # The reference of a new artifact has no content; the record that is read back does.
     record = step.entries.read_artifact(
         step.project_id, kinds.INTERVIEW_TRANSCRIPT, subject_id=persona["item_id"]

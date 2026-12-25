@@ -8,6 +8,11 @@ from typing import Any
 
 import structlog
 
+from khoailanggraph.modules.artifacts.domain.content.artifacts.interview_transcript import (
+    InterviewStopReason,
+    TranscriptStatus,
+)
+from khoailanggraph.modules.artifacts.domain.content.items.persona import InterviewStatus
 from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
 from khoailanggraph.modules.workflow.application.ports import (
@@ -157,7 +162,7 @@ def _ask_interviewer(
 def _close_interview(
     step: StepContext,
     transcript: ArtifactRecord,
-    stop_reason: str,
+    stop_reason: InterviewStopReason,
     turn: InterviewerTurnOutput,
     coverage: list[DataCoverage],
 ) -> ArtifactRef:
@@ -168,7 +173,7 @@ def _close_interview(
         transcript["artifact_id"],
         dict(transcript["content"])
         | {
-            "status": "completed",
+            "status": TranscriptStatus.COMPLETED,
             "stop_reason": stop_reason,
             "data_coverage": coverage,
             "top_findings": list(turn.top_findings),
@@ -177,7 +182,7 @@ def _close_interview(
     )
     for participant in participants_of(transcript):
         if participant["role"] == "persona" and participant["item_id"] is not None:  # noqa: PLR2004 - older than the rule
-            set_interview_status(step, participant["item_id"], "completed")
+            set_interview_status(step, participant["item_id"], InterviewStatus.COMPLETED)
     if turn.summary:
         step.changes.set_artifact_summary(transcript["artifact_id"], turn.summary)
     else:
@@ -217,7 +222,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             closed = _close_interview(
                 step,
                 transcript,
-                "max_turns",
+                InterviewStopReason.MAX_TURNS,
                 last,
                 coverage_of(data_items_of(step), messages, last.covered_by_last_answer),
             )
@@ -297,7 +302,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             closed = _close_interview(
                 step,
                 transcript,
-                "interviewer_stopped",
+                InterviewStopReason.INTERVIEWER_STOPPED,
                 turn,
                 coverage_of(data_items_of(step), messages, turn.covered_by_last_answer),
             )
