@@ -7,7 +7,7 @@ step.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import structlog
 
@@ -62,7 +62,7 @@ def check_groups(
 
 
 def check_persona_grounding(
-    persona: Any,  # noqa: ANN401 - older than the rule
+    persona: NewPersonaV2,
     known_observations: dict[str, ItemRecord],
 ) -> None:
     """A persona's evidence is the mined record, word for word, and its

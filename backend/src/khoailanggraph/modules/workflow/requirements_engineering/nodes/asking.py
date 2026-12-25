@@ -3,7 +3,7 @@ checkpoint after it."""
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
@@ -17,6 +17,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
     invoke,
     tell_user,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.review_outputs import QuestionsOutput
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     REState,
     REStateUpdate,
@@ -34,7 +35,7 @@ if TYPE_CHECKING:
     )
 
 
-def review_for(state: REState, checkpoint: NodeId, output: Any) -> REStateUpdate:  # noqa: ANN401 - older than the rule
+def review_for(state: REState, checkpoint: NodeId, output: object) -> REStateUpdate:
     """The state update that keeps what a node wrote for the review after it.
 
     The brief replaces whatever an earlier round left for that checkpoint, the questions asked
@@ -74,7 +75,7 @@ class AskFirst:
 
     role: AgentRole
     ask_node: NodeId
-    schema: type[BaseModel]
+    schema: type[QuestionsOutput]
     task: str
 
 
@@ -102,9 +103,7 @@ def ask_before_writing(
     draft is written twice. The call is small: it returns questions, not the document."""
     if not _may_ask(state, step, asks.ask_node):
         return AskRound({}, waits=False)
-    asked: Any = invoke(
-        asks.role, context, asks.schema, {**inputs, "task": asks.task}, SCHEMA_SAYS_ALL
-    )
+    asked = invoke(asks.role, context, asks.schema, {**inputs, "task": asks.task}, SCHEMA_SAYS_ALL)
     tell_user(context, step, asked)
     if not asked.questions:
         nothing = review.unasked_outcome(asks.ask_node)

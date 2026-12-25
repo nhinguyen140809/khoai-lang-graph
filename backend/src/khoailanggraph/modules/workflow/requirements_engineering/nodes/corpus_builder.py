@@ -3,7 +3,6 @@ research reads, and keeps the source documents it chose."""
 
 import json
 from collections.abc import Mapping, Sequence
-from typing import Any
 
 import structlog
 from langchain_core.messages import BaseMessage
@@ -62,6 +61,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     summary_lines,
 )
 from khoailanggraph.shared.agents.loop import Chat
+from khoailanggraph.shared.search.contract import SearchHit
 
 logger = structlog.get_logger(__name__)
 
@@ -72,7 +72,7 @@ def _search_for_corpus(
     step: ReadingStep,
     search: Search,
     brief: list[BaseMessage],
-) -> list[dict[str, Any]]:
+) -> list[SearchHit]:
     """The pages that the corpus builder finds by searching on its own, as the brief says."""
     idea = str(state["initial_intent"])
     client = context.client_of(roles.CORPUS_BUILDER)
@@ -133,7 +133,7 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     if not found and not held:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
-        found = [dict(hit) for hit in search(queries).hits]
+        found = list(search(queries).hits)
     hits = [*uploaded, *new_pages(found, held)]
     if corpus_record is not None and held and not hits:
         return {"research_corpus": artifact_ref(corpus_record)}

@@ -146,7 +146,7 @@ def test_a_kind_goes_to_the_search_and_marks_the_pages_it_found() -> None:
     assert search.asked == [
         (["room booking"], {"route": "forum_thread", "preferred_domains": ["quora.com"]})
     ]
-    assert pages[0]["searched_as"] == "forum_thread"
+    assert pages == [{**PAGE, "searched_as": "forum_thread"}]
 
 
 def _told(search: FakeScriptedSearch) -> str:

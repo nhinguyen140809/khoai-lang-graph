@@ -32,6 +32,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.search_report impo
 from khoailanggraph.shared.agents.loop import AgentLoop, LoopLimits, LoopWords, Tool
 from khoailanggraph.shared.agents.validation_issues import describe_issues
 from khoailanggraph.shared.prompt_files import fill, load_text
+from khoailanggraph.shared.search.contract import SearchHit
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
@@ -180,14 +181,20 @@ def note_of(note: str | None, query: str) -> dict[str, str]:
     return {"kind": "tool", "tool": SEARCH_TOOL, "text": fit_note(text)}
 
 
+class FoundPage(SearchHit, total=False):
+    """A page that the agent found, with the route of the search that found it when it took one."""
+
+    searched_as: str
+
+
 @dataclass
 class _Found:
     """Every distinct page of a conversation by its URL, and who speaks in it when that is known."""
 
-    pages: dict[str, dict[str, Any]] = field(default_factory=dict)
+    pages: dict[str, SearchHit] = field(default_factory=dict)
     voices: dict[str, Voice] = field(default_factory=dict)
 
-    def best_first(self) -> list[dict[str, Any]]:
+    def best_first(self) -> list[SearchHit]:
         voices = [self.voices.get(url, Voice.UNKNOWN) for url in self.pages]
         return [page for page, _ in best_first(list(self.pages.values()), voices)]
 
@@ -205,9 +212,7 @@ class SearchSetup:
     grade: Grade | None = None
 
 
-def run_search_loop(
-    chat: Chat, setup: SearchSetup, messages: list[BaseMessage]
-) -> list[dict[str, Any]]:
+def run_search_loop(chat: Chat, setup: SearchSetup, messages: list[BaseMessage]) -> list[SearchHit]:
     """Let the agent search until it stops, and return every distinct page it found, those in which
     the people of the study speak first.
 
@@ -230,14 +235,13 @@ def _run_search(setup: SearchSetup, found: _Found, call: SearchWebArguments) -> 
         setup.on_search(note_of(call.note, query))
     options = _options_of(call)
     result = setup.search([query], options) if options else setup.search([query])
-    fresh: list[dict[str, Any]] = []
+    route = options.get("route")
+    fresh: list[SearchHit] = []
     for hit in result.hits:
         if hit["url"] not in found.pages:
-            marked: dict[str, Any] = dict(hit)
-            if kind := options.get("route"):
-                marked["searched_as"] = kind
-            found.pages[hit["url"]] = marked
-            fresh.append(marked)
+            page = FoundPage(**hit, searched_as=route) if route else hit
+            found.pages[hit["url"]] = page
+            fresh.append(page)
     if setup.grade is None:
         return report_of(result, fresh, setup.limits)
     graded = best_first(fresh, setup.grade(query, fresh))
@@ -246,6 +250,6 @@ def _run_search(setup: SearchSetup, found: _Found, call: SearchWebArguments) -> 
     return report_of(result, pages, setup.limits, voices)
 
 
-def hits_as_json_lines(hits: Sequence[Mapping[str, Any]]) -> str:
+def hits_as_json_lines(hits: Sequence[Mapping[str, object]]) -> str:
     """The pages as the curation step reads them: one JSON object per line."""
     return "\n".join(json.dumps(hit, ensure_ascii=False) for hit in hits)

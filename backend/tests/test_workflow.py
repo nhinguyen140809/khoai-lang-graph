@@ -19,7 +19,7 @@ from unittest.mock import patch
 import pytest
 
 import khoailanggraph.modules.model_access.factory as llm_factory
-from khoailanggraph.modules.workflow.requirements_engineering import node_ids, routing
+from khoailanggraph.modules.workflow.requirements_engineering import kinds, node_ids, routing
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
     analyst,
     intent_router,
@@ -663,7 +663,7 @@ def test_a_link_of_an_item_to_itself_is_left_out() -> None:
         sink.step(),
         source_id=str(raw["item_id"]),
         target_id=str(raw["item_id"]),
-        link_type="derived_from",
+        link_type=kinds.DERIVED_FROM,
     )
 
     assert len(sink.links) == before

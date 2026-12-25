@@ -1,7 +1,8 @@
 """The analyst: turns the interviews into raw requirements and concerns, each linked to the messages
 that say it, and decides whether the stakeholders are interviewed again."""
 
-from typing import Any
+from collections.abc import Sequence
+from typing import Protocol
 
 import structlog
 
@@ -45,7 +46,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes.model_calls 
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.stored_plan import (
     read_stored_plan,
 )
-from khoailanggraph.modules.workflow.requirements_engineering.outputs import ItemLink
+from khoailanggraph.modules.workflow.requirements_engineering.outputs import EvidencedBy, ItemLink
 from khoailanggraph.modules.workflow.requirements_engineering.rework import DraftWriter
 from khoailanggraph.modules.workflow.requirements_engineering.state import (
     AnalystVerdict,
@@ -81,11 +82,21 @@ def _answer_to(entries: EntryReader, known: Known, key: str) -> str:
     return reply if speakers[0] == INTERVIEWER_KEY != speakers[1] else key
 
 
+class _Draft(Protocol):
+    """A draft of the analyst that may write again an item the analysis holds."""
+
+    @property
+    def ref(self) -> str: ...
+
+    @property
+    def supersedes(self) -> Sequence[str]: ...
+
+
 def _evidence_links(
     step: StepContext,
     source_id: str,
     known: Known,
-    evidence: list[Any],
+    evidence: Sequence[EvidencedBy],
 ) -> None:
     """One `evidenced_by` link per answer, with the words of the answer that it quotes."""
     seen: set[str] = set()
@@ -219,8 +230,8 @@ def analyst_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - older than th
 
     def write(
         kind: ItemKind,
-        draft: Any,  # noqa: ANN401 - older than the rule
-        content: dict[str, Any],
+        draft: _Draft,
+        content: dict[str, object],
     ) -> ItemRef:
         """Write one item of the response, or write one the analysis already holds again."""
         return drafts.write(kind, content, ref=str(draft.ref), supersedes=draft.supersedes)
