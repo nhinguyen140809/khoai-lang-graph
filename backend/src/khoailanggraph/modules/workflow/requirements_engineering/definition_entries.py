@@ -64,9 +64,8 @@ class QuestionChoice(TypedDict):
     requires_text: bool
 
 
-class DefaultAnswer(TypedDict):
-    """The answer that a question takes without asking: the keys of the choices, a text or a
-    number."""
+class QuestionAnswer(TypedDict):
+    """An answer to a question: the keys of the chosen choices, a text or a number."""
 
     choice_keys: list[str]
     text: str | None
@@ -83,7 +82,7 @@ class CheckpointQuestion(TypedDict):
     choices: list[QuestionChoice]
     min_selected: int | None
     max_selected: int | None
-    default_answer: DefaultAnswer | None
+    default_answer: QuestionAnswer | None
 
 
 class NodeDefinition(TypedDict):

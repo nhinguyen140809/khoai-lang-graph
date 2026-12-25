@@ -23,7 +23,7 @@ _SHAPES: dict[type, Callable[[], dict[str, Any]]] = {
     entries.StageDefinition: lambda: _DEFINED["stage"],
     entries.CheckpointOption: lambda: _DEFINED["option"],
     entries.QuestionChoice: lambda: _DEFINED["choice"],
-    entries.DefaultAnswer: lambda: _DEFINED["answer"],
+    entries.QuestionAnswer: lambda: _DEFINED["answer"],
     entries.CheckpointQuestion: lambda: _DEFINED["question"],
     entries.EdgeDefinition: lambda: _DEFINED["edge"],
     entries.QuestionRules: lambda: _SCHEMA["properties"]["question_rules"],

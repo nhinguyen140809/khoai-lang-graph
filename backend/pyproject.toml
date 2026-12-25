@@ -227,7 +227,6 @@ module = [
     "khoailanggraph.modules.workflow.requirements_engineering.outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.persona_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.personas",
-    "khoailanggraph.modules.workflow.requirements_engineering.review",
     "khoailanggraph.modules.workflow.requirements_engineering.review_outputs",
     "khoailanggraph.modules.workflow.requirements_engineering.state",
     "khoailanggraph.modules.workflow.requirements_engineering.views",

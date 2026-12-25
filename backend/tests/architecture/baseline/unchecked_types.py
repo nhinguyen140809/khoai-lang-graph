@@ -3,7 +3,7 @@
 LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.assistance.definition": 2,
     "modules.workflow.prompts": 1,
-    "modules.workflow.requirements_engineering.checkpoints": 4,
+    "modules.workflow.requirements_engineering.checkpoints": 1,
     "modules.workflow.requirements_engineering.corpus_search": 9,
     "modules.workflow.requirements_engineering.decision_spec": 2,
     "modules.workflow.requirements_engineering.decisions": 14,
@@ -29,7 +29,6 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.requirements_engineering.outputs": 10,
     "modules.workflow.requirements_engineering.persona_outputs": 12,
     "modules.workflow.requirements_engineering.personas": 2,
-    "modules.workflow.requirements_engineering.review": 14,
     "modules.workflow.requirements_engineering.review_outputs": 3,
     "modules.workflow.requirements_engineering.state": 1,
     "modules.workflow.requirements_engineering.views": 3,

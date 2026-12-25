@@ -24,25 +24,24 @@ from khoailanggraph.shared.types.run_status import RunStatus
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
-
     from khoailanggraph.modules.workflow.application.run_context import RunContext
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        NodeDefinition,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.step import NodeFn
 
 
-def _questions_to_ask(spec: Mapping[str, Any], state: REState) -> list[dict[str, Any]]:
+def _questions_to_ask(spec: NodeDefinition, state: REState) -> list[review.AskedQuestion]:
     """The questions of an `ask` checkpoint, which the agent chose.
 
     They are in the brief that an agent wrote for the review that follows (`asks_before`), or, with
     no review after it, in the brief written for the checkpoint itself."""
     brief = state.get("review_briefs", {}).get(
-        latest_definition().graph.question_brief_key(str(spec["id"]))
+        latest_definition().graph.question_brief_key(spec["id"])
     )
-    questions: list[dict[str, Any]] = review.checkpoint_review(
-        {**spec, "agent_questions": True}, brief
-    )["questions"]
-    return questions
+    asking: NodeDefinition = {**spec, "agent_questions": True}
+    return review.checkpoint_review(asking, brief)["questions"]
 
 
 def make_checkpoint(
@@ -96,7 +95,10 @@ def make_checkpoint(
                     # Nothing to ask: the run goes on at once, without a pause that has no point.
                     outcome = review.unasked_outcome(node_id)
                     return {"checkpoint_outcomes": [outcome], "current_stage": stage}
-                asked = {"prompt": spec["prompt"], "options": options, "questions": questions}
+                asked: review.CheckpointReview = {
+                    **review.checkpoint_review(spec, None),
+                    "questions": questions,
+                }
             else:
                 asked = review.checkpoint_review(spec, state.get("review_briefs", {}).get(node_id))
             payload: dict[str, object] = {

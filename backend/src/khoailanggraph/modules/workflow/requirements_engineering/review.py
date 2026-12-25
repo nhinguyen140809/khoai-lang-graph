@@ -12,16 +12,26 @@ payload of the interrupt, dropping whatever does not hold the rules of a questio
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 from khoailanggraph.modules.workflow.requirements_engineering import (
     definition as workflow_definition,
+)
+from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+    CheckpointOption,
+    CheckpointQuestion,
 )
 
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.workflow.domain.node_id import NodeId
+    from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
+        NodeDefinition,
+        QuestionAnswer,
+        QuestionChoice,
+        QuestionType,
+    )
     from khoailanggraph.modules.workflow.requirements_engineering.state import CheckpointOutcome
 
 _RULES = workflow_definition.latest_definition().graph.question_rules()
@@ -41,27 +51,80 @@ OTHER_OPTION_KEY = "other"
 OTHER_LABEL = "Something else, please tell me"
 
 
+class ReviewOption(CheckpointOption):
+    """An option of a checkpoint as the user sees it, with the description and the suggested
+    feedback that the review of this case gives it."""
+
+    description: NotRequired[str]
+    suggested_feedback: NotRequired[str]
+
+
+class AskedQuestion(CheckpointQuestion):
+    """A question that the user is asked at a checkpoint, and whether the definition or the agent
+    asks it."""
+
+    source: NotRequired[Literal["definition", "agent"]]
+
+
+class CheckpointReview(TypedDict):
+    """What the user is asked at a checkpoint: the prompt, the options and the questions."""
+
+    prompt: str
+    options: list[ReviewOption]
+    questions: list[AskedQuestion]
+
+
+def _review_option(option: CheckpointOption) -> ReviewOption:
+    """A copy of an option of the definition, to which the review of this case adds its words."""
+    return {
+        "key": option["key"],
+        "label": option["label"],
+        "requires_feedback": option["requires_feedback"],
+        "approves": option["approves"],
+        "is_default": option["is_default"],
+    }
+
+
+def _asked_question(question: CheckpointQuestion) -> AskedQuestion:
+    """A copy of a question of the definition, as the user is asked it."""
+    return {
+        "key": question["key"],
+        "type": question["type"],
+        "prompt": question["prompt"],
+        "required": question["required"],
+        "choices": question["choices"],
+        "min_selected": question["min_selected"],
+        "max_selected": question["max_selected"],
+        "default_answer": question["default_answer"],
+    }
+
+
+def _listed(value: object) -> list[object]:
+    """A list that the model wrote, or nothing when it wrote something else."""
+    return value if isinstance(value, list) else []
+
+
 def _text(value: object, limit: int) -> str:
     """A text of the model, trimmed and cut at `limit` characters."""
     return str(value or "").strip()[:limit].strip()
 
 
-def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) -> dict[str, Any]:
+def checkpoint_review(spec: NodeDefinition, brief: Mapping[str, object] | None) -> CheckpointReview:
     """The prompt, the options and the questions of a checkpoint for this case.
 
     Without a brief, or for what the brief leaves out, the definition's own words stand. Questions
     of the agent come only when the checkpoint allows them (`agent_questions`)."""
     brief = brief or {}
-    prompt = _text(brief.get("prompt"), PROMPT_LENGTH) or str(spec.get("prompt", ""))
+    prompt = _text(brief.get("prompt"), PROMPT_LENGTH) or spec.get("prompt", "")
     suggestions = {
         str(entry.get("key")): entry
-        for entry in brief.get("options") or []
+        for entry in _listed(brief.get("options"))
         if isinstance(entry, dict)
     }
-    options: list[dict[str, Any]] = []
+    options: list[ReviewOption] = []
     for option in spec.get("options", []):
-        merged = dict(option)
-        suggestion = suggestions.get(str(option["key"]), {})
+        merged = _review_option(option)
+        suggestion = suggestions.get(option["key"], {})
         label = _text(suggestion.get("label"), LABEL_LENGTH)
         if label:
             merged["label"] = label
@@ -69,14 +132,14 @@ def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) 
         if description:
             merged["description"] = description
         feedback = _text(suggestion.get("suggested_feedback"), FEEDBACK_LENGTH)
-        if feedback and option.get("requires_feedback") and option["key"] != OTHER_OPTION_KEY:
+        if feedback and option["requires_feedback"] and option["key"] != OTHER_OPTION_KEY:
             merged["suggested_feedback"] = feedback
         options.append(merged)
-    questions = [dict(question) for question in spec.get("questions", [])]
+    questions = [_asked_question(question) for question in spec.get("questions", [])]
     if spec.get("agent_questions"):
-        taken = {str(question["key"]) for question in questions}
+        taken = {question["key"] for question in questions}
         asked = 0
-        for raw in brief.get("questions") or []:
+        for raw in _listed(brief.get("questions")):
             question = agent_question(raw, taken)
             if question is None:
                 continue
@@ -88,7 +151,7 @@ def checkpoint_review(spec: Mapping[str, Any], brief: Mapping[str, Any] | None) 
     return {"prompt": prompt, "options": options, "questions": questions}
 
 
-def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:  # noqa: PLR0911 - older than the rule
+def agent_question(raw: object, taken: set[str]) -> AskedQuestion | None:  # noqa: PLR0911 - older than the rule
     """A question of the agent as the interrupt carries it, or None when it breaks a rule."""
     if not isinstance(raw, dict):
         return None
@@ -111,35 +174,36 @@ def agent_question(raw: object, taken: set[str]) -> dict[str, Any] | None:  # no
         }
     if kind not in {"single_select", "multi_select"}:
         return None
+    question_type: QuestionType = "single_select" if kind == "single_select" else "multi_select"  # noqa: PLR2004 - older than the rule
     choices = _choices(raw.get("choices"))
     if len(choices) < MIN_CHOICES:
         return None
     keys = [choice["key"] for choice in choices]
     wanted = [str(key) for key in raw.get("default_choice_keys") or [] if str(key) in keys]
-    default = wanted[:1] if kind == "single_select" else wanted  # noqa: PLR2004 - older than the rule
+    default = wanted[:1] if question_type == "single_select" else wanted  # noqa: PLR2004 - older than the rule
     if not default:
         default = keys[:1]
     # The user may always say something the choices do not.
     choices.append({"key": OTHER_KEY, "label": OTHER_LABEL, "requires_text": True})
     return {
         "key": key,
-        "type": kind,
+        "type": question_type,
         "prompt": prompt,
         # Leaving it alone accepts the default, so the review can be approved without a word.
         "required": False,
         "choices": choices,
-        "min_selected": 1 if kind == "multi_select" else None,  # noqa: PLR2004 - older than the rule
+        "min_selected": 1 if question_type == "multi_select" else None,  # noqa: PLR2004 - older than the rule
         "max_selected": None,
         "default_answer": {"choice_keys": default, "text": None, "number": None},
         "source": "agent",
     }
 
 
-def _choices(raw: object) -> list[dict[str, Any]]:
+def _choices(raw: object) -> list[QuestionChoice]:
     """The choices of a question that are valid, each key once, at most four."""
-    choices: list[dict[str, Any]] = []
+    choices: list[QuestionChoice] = []
     seen: set[str] = {OTHER_KEY}
-    for entry in raw if isinstance(raw, list) else []:
+    for entry in _listed(raw):
         if not isinstance(entry, dict):
             continue
         key = str(entry.get("key") or "")
@@ -147,7 +211,7 @@ def _choices(raw: object) -> list[dict[str, Any]]:
         if not _KEY.match(key) or key in seen or not label:
             continue
         seen.add(key)
-        choice: dict[str, Any] = {"key": key, "label": label, "requires_text": False}
+        choice: QuestionChoice = {"key": key, "label": label, "requires_text": False}
         description = _text(entry.get("description"), DESCRIPTION_LENGTH)
         if description:
             choice["description"] = description
@@ -155,7 +219,9 @@ def _choices(raw: object) -> list[dict[str, Any]]:
     return choices[:MAX_CHOICES]
 
 
-def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[str, Any]) -> str:
+def describe_answers(
+    questions: Sequence[AskedQuestion], answers: Mapping[str, QuestionAnswer]
+) -> str:
     """The answers to the questions of the agent as lines of words, for the agents that go on.
 
     A question that was not answered counts as answered with its default, which the user accepted
@@ -165,7 +231,7 @@ def describe_answers(questions: Sequence[Mapping[str, Any]], answers: Mapping[st
     for question in questions:
         if question.get("source") != "agent":  # noqa: PLR2004 - older than the rule
             continue
-        answer = answers.get(str(question["key"])) or question.get("default_answer") or {}
+        answer = answers.get(question["key"]) or question["default_answer"]
         text = _answer_words(question, answer)
         if text:
             lines.append(f"- {question['prompt']} {text}")
@@ -178,8 +244,8 @@ def answered_outcome(
     node: NodeId,
     option: str,
     feedback: str | None,
-    questions: Sequence[Mapping[str, Any]],
-    answers: Mapping[str, Any],
+    questions: Sequence[AskedQuestion],
+    answers: Mapping[str, QuestionAnswer],
 ) -> CheckpointOutcome:
     """The outcome that a checkpoint records once the user answered it: the option, and the words
     of the user followed by the answers as lines."""
@@ -196,20 +262,22 @@ def unasked_outcome(node: NodeId) -> CheckpointOutcome:
     """The outcome of a checkpoint that had nothing to ask: its default option, or none for a
     checkpoint that only asks, taken at once."""
     options = workflow_definition.latest_definition().graph.nodes()[node].get("options", [])
-    default = next((option for option in options if option.get("is_default")), None)
+    default = next((option for option in options if option["is_default"]), None)
     return {
         "node": node,
-        "option": "" if default is None else str(default["key"]),
+        "option": "" if default is None else default["key"],
         "feedback": "",
         "automatic": True,
         "silent": True,
     }
 
 
-def _answer_words(question: Mapping[str, Any], answer: Mapping[str, Any]) -> str:
-    labels = {str(choice["key"]): str(choice["label"]) for choice in question.get("choices", [])}
-    chosen = [labels.get(str(key), str(key)) for key in answer.get("choice_keys") or []]
-    text = str(answer.get("text") or "").strip()
+def _answer_words(question: CheckpointQuestion, answer: QuestionAnswer | None) -> str:
+    if answer is None:
+        return ""
+    labels = {choice["key"]: choice["label"] for choice in question["choices"]}
+    chosen = [labels.get(key, key) for key in answer.get("choice_keys") or []]
+    text = (answer.get("text") or "").strip()
     parts = [", ".join(chosen)] if chosen else []
     if text:
         parts.append(text if not chosen else f"({text})")
