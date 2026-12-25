@@ -164,7 +164,6 @@ class Interrupt(BaseModel):
     prompt: str
     options: list[dict[str, Any]]
     questions: list[dict[str, Any]]
-    allow_edits: bool
     review_artifacts: list[ArtifactRef]
     status: InterruptStatus
     created_at: IsoDatetime

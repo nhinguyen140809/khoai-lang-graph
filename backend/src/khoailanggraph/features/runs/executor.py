@@ -360,10 +360,7 @@ class RunWalker:
                 source=DirectiveSource.REVIEW_FEEDBACK,
                 iteration=int(state["iteration_count"]),
                 instruction=feedback or str(chosen.get("label", option)),
-                items=[
-                    {"item_id": str(entry["item_id"]), "role": "edited"}
-                    for entry in read_list(decision.modified_items_json)
-                ],
+                items=[],
                 decision_id=decision.id,
             )
             state["rework_directives"] = [*state["rework_directives"], directive]
@@ -789,7 +786,6 @@ class RunWalker:
                             {"source": "definition", **question}
                             for question in payload["questions"]
                         ],
-                        "allow_edits": row.allow_edits,
                         "review_artifacts": payload["review_artifacts"],
                     },
                 },
@@ -804,7 +800,6 @@ class RunWalker:
                     "prompt": spec.get("prompt", ""),
                     "options": spec.get("options", []),
                     "questions": spec.get("questions", []),
-                    "allow_edits": spec.get("allow_edits", False),
                     "review_artifacts": [],
                 },
             )
@@ -821,7 +816,6 @@ class RunWalker:
                     option=outcome["option"],
                     feedback=None,
                     answers_json=_dumps({}),
-                    modified_items_json=_dumps([]),
                 )
             )
 
@@ -834,7 +828,6 @@ class RunWalker:
             prompt=str(payload.get("prompt", "")),
             options_json=_dumps(payload.get("options", [])),
             questions_json=_dumps(payload.get("questions", [])),
-            allow_edits=bool(payload.get("allow_edits", False)),
             artifacts_json=_dumps(payload.get("review_artifacts", [])),
         )
 

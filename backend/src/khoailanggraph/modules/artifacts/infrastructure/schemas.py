@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from typing import Any
-from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -95,39 +94,6 @@ class ItemRevision(BaseModel):
 
 class ArtifactRevision(ItemRevision):
     """One version of an artifact: what its content was and who changed it."""
-
-
-class ArtifactPatch(BaseModel):
-    """PATCH /artifacts/{id}: the fields to change; a field left out keeps its value."""
-
-    model_config = ConfigDict(extra="forbid")
-
-    title: str | None = None
-    summary: str | None = None
-    content: dict[str, Any] | None = None
-    review_status: str | None = None
-
-
-class CreateItemBody(BaseModel):  # noqa: D101 - older than the rule
-    model_config = ConfigDict(extra="forbid")
-
-    kind: str
-    content: dict[str, Any]
-    parent_item_id: UUID | None = None
-
-
-class ReorderBody(BaseModel):  # noqa: D101 - older than the rule
-    model_config = ConfigDict(extra="forbid")
-
-    parent_item_id: UUID | None
-    ids: list[UUID]
-
-
-class MoveBody(BaseModel):  # noqa: D101 - older than the rule
-    model_config = ConfigDict(extra="forbid")
-
-    parent_item_id: UUID | None
-    position: int = Field(ge=1)
 
 
 class RestoreBody(BaseModel):  # noqa: D101 - older than the rule

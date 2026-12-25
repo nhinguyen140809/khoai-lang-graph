@@ -269,10 +269,6 @@
           "$ref": "#/$defs/names",
           "description": "Kinds of the artifacts under review. Their current versions become review_artifacts of the interrupt."
         },
-        "allow_edits": {
-          "type": "boolean",
-          "description": "Whether the user may edit items of the artifacts under review before answering."
-        },
         "options": {
           "type": "array",
           "items": { "$ref": "#/$defs/option" },
@@ -297,7 +293,7 @@
           "description": "For an `ask` checkpoint: the review checkpoint that follows it. The questions are those that the agent wrote for that review. Without it, the agent writes the questions from the idea of the product."
         }
       },
-      "required": ["id", "kind", "label", "title", "stage", "prompt", "review_artifact_kinds", "allow_edits", "options", "questions", "agent_questions"]
+      "required": ["id", "kind", "label", "title", "stage", "prompt", "review_artifact_kinds", "options", "questions", "agent_questions"]
     },
     "controlNode": {
       "type": "object",

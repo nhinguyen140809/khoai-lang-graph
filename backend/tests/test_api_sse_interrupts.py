@@ -184,7 +184,6 @@ async def test_interrupts_come_oldest_first_with_the_decision_of_a_resolved_one(
             node="checkpoint_personas",
             prompt="Review the personas.",
             options_json=json.dumps(options).encode(),
-            allow_edits=True,
             status="resolved",
             created_at=datetime(2020, 1, 1, tzinfo=UTC),
             resolved_at=datetime(2020, 1, 1, 1, tzinfo=UTC),

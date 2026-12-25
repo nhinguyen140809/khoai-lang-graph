@@ -18,7 +18,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     LatestRunDefaultsRules,
 )
 from khoailanggraph.features import runs
-from khoailanggraph.modules import artifacts, trace_links
+from khoailanggraph.modules import artifacts
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AccountPorts,
@@ -143,8 +143,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     ARTIFACT_PORTS.provide(
         state,
         lambda: ArtifactPorts(
-            open_reviews=runs.open_reviews,
-            trace_link_store=trace_links.trace_link_store,
+            project_runs=runs.project_runs,
             workflow_documents=runs.latest_workflow_documents(),
         ),
     )

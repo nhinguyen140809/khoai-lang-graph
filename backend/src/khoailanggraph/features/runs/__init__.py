@@ -23,11 +23,11 @@ if TYPE_CHECKING:
         SqlRunOverview,
         SqlUnfinishedRuns,
     )
+    from khoailanggraph.features.runs.sql_project_runs import SqlProjectRuns
     from khoailanggraph.features.runs.thread_activity import (
         SqlThreadRunOverview,
         SqlUnfinishedThreadRuns,
     )
-    from khoailanggraph.features.runs.waiting_reviews import SqlOpenReviews
     from khoailanggraph.platform.jobs import JobHandler, JobKind
     from khoailanggraph.settings import DatabaseSettings, RunExecution
 
@@ -39,7 +39,7 @@ __all__ = [
     "RunJobDependencies",
     "job_handlers",
     "latest_workflow_documents",
-    "open_reviews",
+    "project_runs",
     "recover_runs",
     "run_dispatcher",
     "run_executor",
@@ -124,11 +124,11 @@ def latest_workflow_documents() -> LatestWorkflowDocuments:
     return LatestWorkflowDocuments()
 
 
-def open_reviews(db: AsyncSession) -> SqlOpenReviews:
-    """The reviews that wait for the user, read with the session `db`."""
-    from khoailanggraph.features.runs.waiting_reviews import SqlOpenReviews  # noqa: PLC0415
+def project_runs(db: AsyncSession) -> SqlProjectRuns:
+    """The runs of a project, as a restore asks of them, read with the session `db`."""
+    from khoailanggraph.features.runs.sql_project_runs import SqlProjectRuns  # noqa: PLC0415
 
-    return SqlOpenReviews(db)
+    return SqlProjectRuns(db)
 
 
 def thread_run_overview(db: AsyncSession) -> SqlThreadRunOverview:

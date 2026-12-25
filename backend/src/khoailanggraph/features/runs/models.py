@@ -134,7 +134,6 @@ class InterruptRow(Base):  # noqa: D101 - older than the rule
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     options_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     questions_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
-    allow_edits: Mapped[bool] = mapped_column(nullable=False, default=False)
     artifacts_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     status: Mapped[InterruptStatus] = mapped_column(
         StrEnumType(InterruptStatus), default=InterruptStatus.PENDING, nullable=False
@@ -157,8 +156,6 @@ class HumanDecisionRow(Base):  # noqa: D101 - older than the rule
     option: Mapped[str | None] = mapped_column(String, nullable=True)
     feedback: Mapped[str | None] = mapped_column(Text, nullable=True)
     answers_json: Mapped[bytes] = mapped_column(default=b"{}", nullable=False)
-    # The items the user edited before answering, each as an ItemRef at the version it has now.
-    modified_items_json: Mapped[bytes] = mapped_column(default=b"[]", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, nullable=False)
 
 

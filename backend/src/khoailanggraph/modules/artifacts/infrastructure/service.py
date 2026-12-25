@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 from sqlalchemy import func, select
 
-from khoailanggraph.domain import rules as domain_rules
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     artifact_revision_at,
@@ -32,13 +31,12 @@ from khoailanggraph.modules.artifacts.infrastructure.views import (
 from khoailanggraph.platform.ids import UUID
 from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.platform.paging import fetch_page, page_of
-from khoailanggraph.shared.types.errors import FieldProblem, not_found
+from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.infrastructure import schemas
-    from khoailanggraph.modules.artifacts.infrastructure.kind_schemas import ValueLists
 
 
 async def search_project_items(  # noqa: PLR0913 - older than the rule
@@ -80,27 +78,6 @@ async def search_project_items(  # noqa: PLR0913 - older than the rule
     if query.strip():
         views = [view for view in views if matches(view, query.strip())]
     return page_of(views, cursor=cursor, limit=limit)
-
-
-def validate_item_content(
-    kind: str,
-    content: dict[str, Any],
-    plan_values: dict[str, list[str]],
-    value_lists: ValueLists,
-) -> list[FieldProblem]:
-    """The violations of an item edit against its canonical schema and the
-    plan vocabulary — the same rules the agent writes go through, so what
-    an agent produces and what the API accepts cannot disagree."""
-    violations = domain_rules.validate_content(
-        kind,
-        content,
-        value_lists=value_lists,
-        plan_values=plan_values,
-    )
-    return [
-        {"field": violation.path or "content", "message": violation.message}
-        for violation in violations
-    ]
 
 
 async def list_project_artifacts(  # noqa: PLR0913 - older than the rule

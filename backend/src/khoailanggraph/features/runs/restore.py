@@ -15,7 +15,7 @@ from sqlalchemy import select
 
 from khoailanggraph.domain.statuses import ChangeReason
 from khoailanggraph.features.runs.models import RunStepRow
-from khoailanggraph.modules.artifacts.infrastructure import editing
+from khoailanggraph.modules.artifacts.infrastructure import user_versions
 from khoailanggraph.modules.artifacts.infrastructure.revisions import (
     bump_artifact,
     item_revision_row,
@@ -62,7 +62,7 @@ def bring_back(session: Session, project_id: UUID, from_step: RunStepRow, by: Or
         ).all()
         target = next((rev for rev in revisions if rev.changed_step_id not in later), None)
         if target is not None and target.version != artifact.version:
-            editing.restore_artifact(session, artifact.id, target.version, by)
+            user_versions.put_artifact_back(session, artifact.id, target.version, by)
     # The links that a replayed step wrote describe documents that were put back. A link that a
     # later step removed is not brought back, because a link keeps no record of the step that
     # removed it; the coverage view reports the gap instead.

@@ -96,7 +96,6 @@ def make_checkpoint(
                 "prompt": asked["prompt"],
                 "options": asked["options"],
                 "questions": asked["questions"],
-                "allow_edits": bool(spec.get("allow_edits", False)),
                 "review_artifacts": review_artifacts,
             }
             return {"status": "interrupted", "current_stage": stage, "interrupt_payload": payload}

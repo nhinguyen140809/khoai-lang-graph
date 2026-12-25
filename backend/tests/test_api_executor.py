@@ -49,7 +49,6 @@ async def test_a_run_pauses_at_a_review_and_waits_for_the_user(client: AsyncClie
     assert run["status"] == "interrupted"
     interrupt = await pending_interrupt(client, run["id"])
     assert interrupt["node"] == "checkpoint_personas"
-    assert interrupt["allow_edits"] is True
     assert [ref["kind"] for ref in interrupt["review_artifacts"]] == ["persona_catalog"]
     assert [option["key"] for option in interrupt["options"]] == ["approve", "other"]
     thread = (await client.get(f"/threads/{thread_id}")).json()
@@ -284,51 +283,6 @@ async def test_a_later_message_starts_a_run_at_the_intent_router(client: AsyncCl
     assert second["number"] == 2
     steps = (await client.get(f"/runs/{second['id']}/steps", params={"limit": 200})).json()
     assert steps["items"][0]["node"] == "intent_router"
-
-
-async def test_a_user_edits_while_the_run_waits_and_the_run_goes_on_with_the_edit(
-    client: AsyncClient,
-) -> None:
-    thread_id = await open_thread(client)
-    run = (await send_task(client, thread_id, ["checkpoint_analysis"]))["run"]
-    interrupt = await pending_interrupt(client, run["id"])
-    analysis = interrupt["review_artifacts"][0]
-    items = (await client.get(f"/artifacts/{analysis['artifact_id']}/items")).json()["items"]
-    target = next(item for item in items if item["kind"] == "analyzed_requirement")
-
-    edited = await client.patch(
-        f"/items/{target['id']}",
-        json={"content": {**target["content"], "statement": "Edited."}},
-    )
-    assert edited.status_code == 200, edited.text
-    assert edited.json()["version"] == target["version"] + 1
-    too_far = await resume_run(
-        client,
-        run["id"],
-        interrupt,
-        option="accept",
-        modified_items=[{"item_id": target["id"], "version": 99}],
-    )
-    assert too_far.status_code == 422
-
-    response = await resume_run(
-        client,
-        run["id"],
-        interrupt,
-        option="accept",
-        modified_items=[{"item_id": target["id"], "version": edited.json()["version"]}],
-    )
-
-    assert response.status_code == 202
-    assert (await client.get(f"/runs/{run['id']}")).json()["status"] == "succeeded"
-    decision = (await client.get(f"/runs/{run['id']}/interrupts")).json()["items"]
-    resolved = next(entry for entry in decision if entry["id"] == interrupt["id"])
-    assert resolved["decision"]["option"] == "accept"
-    # Once the run has moved on, the review is over: edits are refused again.
-    late = await client.patch(
-        f"/items/{target['id']}", json={"content": {**target["content"], "statement": "Late."}}
-    )
-    assert late.status_code == 409
 
 
 async def _events(app: FastAPI, run_id: str, kind: str) -> list[RunEventRow]:

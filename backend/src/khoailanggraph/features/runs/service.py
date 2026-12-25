@@ -133,7 +133,6 @@ def interrupt_output(row: InterruptRow, decision: HumanDecisionRow | None) -> sc
         prompt=row.prompt,
         options=read_list(row.options_json),
         questions=[{"source": "definition", **question} for question in questions],
-        allow_edits=row.allow_edits,
         review_artifacts=[
             schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
         ],
