@@ -40,7 +40,9 @@ async def list_project_trace_links(
     chosen = LinkFilter(link_type, source_item_id, target_item_id)
     links = await reads.live_links(project_id, chosen)
     page, next_cursor = page_of(links, cursor=cursor, limit=limit)
-    return Page(items=[views.link_view(link) for link in page], next_cursor=next_cursor)
+    return Page.by_position(
+        items=[views.link_view(link) for link in page], next_position=next_cursor
+    )
 
 
 @router.get("/projects/{project_id}/traceability/matrix", dependencies=[OwnsProject])

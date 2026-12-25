@@ -69,8 +69,8 @@ async def list_messages(
         select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
     )
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(
-        items=[thread_messages.message_output(row) for row in rows], next_cursor=next_cursor
+    return Page.by_position(
+        items=[thread_messages.message_output(row) for row in rows], next_position=next_cursor
     )
 
 

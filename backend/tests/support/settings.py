@@ -35,8 +35,8 @@ def make_settings(**values: Any) -> Settings:
     known = {key for concern in concerns.values() for key in concern.model_fields}
     unknown = sorted(set(values) - known)
     assert not unknown, f"no setting is named {unknown}"
-    return Settings(
-        **{
+    return Settings.model_validate(
+        {
             name: concern(**{k: v for k, v in values.items() if k in concern.model_fields})
             for name, concern in concerns.items()
         }

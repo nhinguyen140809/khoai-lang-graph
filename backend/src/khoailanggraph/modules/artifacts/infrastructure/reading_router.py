@@ -60,7 +60,7 @@ async def search_items(
         limit=limit,
         cursor=cursor,
     )
-    return Page(items=items, next_cursor=next_cursor)
+    return Page.by_position(items=items, next_position=next_cursor)
 
 
 @router.get("/projects/{project_id}/artifacts", dependencies=[OwnsProject])
@@ -77,7 +77,7 @@ async def list_project_artifacts(
     artifacts, next_cursor = await service.list_project_artifacts(
         db, project_id, kind=kind, review_status=review_status, limit=limit, cursor=cursor
     )
-    return Page(items=artifacts, next_cursor=next_cursor)
+    return Page.by_position(items=artifacts, next_position=next_cursor)
 
 
 @router.get("/items/{item_id}/revisions", dependencies=[OwnsItemOrDeleted])
@@ -116,8 +116,8 @@ async def list_artifact_items(
         cursor=cursor,
     )
     if shape == "tree":  # noqa: PLR2004 - older than the rule
-        return Page(items=views.nested_outline(items), next_cursor=next_cursor)
-    return Page(items=items, next_cursor=next_cursor)
+        return Page.by_position(items=views.nested_outline(items), next_position=next_cursor)
+    return Page.by_position(items=items, next_position=next_cursor)
 
 
 @router.get("/artifacts/{artifact_id}", dependencies=[OwnsArtifact])

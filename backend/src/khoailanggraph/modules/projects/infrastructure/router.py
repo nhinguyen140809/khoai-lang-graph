@@ -79,7 +79,7 @@ async def list_projects(
     views, next_cursor = page_of(
         [schemas.summary_response(summary) for summary in summaries], cursor=cursor, limit=limit
     )
-    return Page(items=views, next_cursor=next_cursor)
+    return Page.by_position(items=views, next_position=next_cursor)
 
 
 @router.post(

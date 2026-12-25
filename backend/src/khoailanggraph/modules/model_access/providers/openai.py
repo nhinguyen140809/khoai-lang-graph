@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
+
+from pydantic import SecretStr
 
 from khoailanggraph.modules.model_access.providers.contract import EarlyFinish, ModelProvider
 from khoailanggraph.settings import env_value
@@ -73,7 +75,14 @@ class OpenAIModelProvider(ModelProvider):
         return EarlyFinish.LENGTH if isinstance(error, LengthFinishReasonError) else None
 
 
-def _credentials(profile: ModelProfile | None, settings: LlmSettings) -> dict[str, str]:
+class _Credentials(TypedDict, total=False):
+    """The endpoint and the key that a client of the OpenAI-compatible protocol is given."""
+
+    api_key: SecretStr
+    base_url: str
+
+
+def _credentials(profile: ModelProfile | None, settings: LlmSettings) -> _Credentials:
     """The endpoint and key of a model called through the OpenAI-compatible protocol.
 
     A model of the allowlist with its own `base_url` or `api_key_env` uses them, and never the
@@ -81,7 +90,7 @@ def _credentials(profile: ModelProfile | None, settings: LlmSettings) -> dict[st
     `OPENAI_BASE_URL` and `OPENAI_API_KEY` settings, and what is left out stays with the client
     library, which reads the process environment itself.
     """
-    credentials: dict[str, str] = {}
+    credentials: _Credentials = {}
     if profile is not None and profile.api_key_env:
         key = env_value(profile.api_key_env)
         if key is None:
@@ -89,10 +98,10 @@ def _credentials(profile: ModelProfile | None, settings: LlmSettings) -> dict[st
                 f"Model '{profile.id}' needs the variable {profile.api_key_env}, which is not set."
             )
             raise ValueError(msg)
-        credentials["api_key"] = key
+        credentials["api_key"] = SecretStr(key)
     elif profile is None or not profile.base_url:
         if settings.openai_api_key:
-            credentials["api_key"] = settings.openai_api_key
+            credentials["api_key"] = SecretStr(settings.openai_api_key)
     if profile is not None and profile.base_url:
         credentials["base_url"] = profile.base_url
     elif settings.openai_base_url:

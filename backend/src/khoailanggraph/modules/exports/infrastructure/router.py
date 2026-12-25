@@ -85,9 +85,9 @@ async def list_exports(
     """The exports of a project, newest first."""
     page = await queries.page_of_project(project_id, cursor=cursor, limit=limit)
     file_url = _file_url(request)
-    return Page(
+    return Page.by_position(
         items=[ExportResponse.of(export, file_url) for export in page.exports],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 

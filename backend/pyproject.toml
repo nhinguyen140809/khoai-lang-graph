@@ -191,6 +191,10 @@ warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool", "possibly-undefined"]
 plugins = ["pydantic.mypy"]
 
+[tool.pydantic-mypy]
+# A model is built with arguments of the types of its fields, as a function is called.
+init_typed = true
+
 [[tool.mypy.overrides]]
 # No `Any` written in a type of the application: a value whose shape is known gets
 # a named type. Tests keep it, since fakes and fixtures mirror loose shapes.

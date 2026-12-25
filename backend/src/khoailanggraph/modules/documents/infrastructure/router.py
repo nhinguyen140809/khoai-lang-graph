@@ -78,9 +78,9 @@ async def list_documents(
 ) -> Page[schemas.DocumentResponse]:
     """The documents of the project, newest first, one page at a time."""
     page = await queries.page_of_project(project_id, cursor=cursor, limit=limit)
-    return Page(
+    return Page.by_position(
         items=[schemas.document_response(document) for document in page.documents],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 

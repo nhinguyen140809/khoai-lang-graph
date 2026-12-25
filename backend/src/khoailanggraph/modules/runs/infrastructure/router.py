@@ -80,7 +80,9 @@ async def list_runs(
     if workflow is not None:
         statement = statement.where(RunRow.workflow_name == workflow)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(items=[service.runs_output(row) for row in rows], next_cursor=next_cursor)
+    return Page.by_position(
+        items=[service.runs_output(row) for row in rows], next_position=next_cursor
+    )
 
 
 @router.get("/runs/{run_id}")
@@ -100,7 +102,9 @@ async def get_run_steps(
     """Run steps in order, with usage and produced ItemRefs."""
     statement = select(RunStepRow).where(RunStepRow.run_id == run_id).order_by(RunStepRow.sequence)
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
-    return Page(items=[service.run_step_output(row) for row in rows], next_cursor=next_cursor)
+    return Page.by_position(
+        items=[service.run_step_output(row) for row in rows], next_position=next_cursor
+    )
 
 
 @router.get("/runs/{run_id}/stream", dependencies=[OwnsRun])
@@ -190,7 +194,7 @@ async def list_directives(
     )
     rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     views = [await service.directive_output(db, row) for row in rows]
-    return Page(items=views, next_cursor=next_cursor)
+    return Page.by_position(items=views, next_position=next_cursor)
 
 
 @router.get("/runs/{run_id}/state")

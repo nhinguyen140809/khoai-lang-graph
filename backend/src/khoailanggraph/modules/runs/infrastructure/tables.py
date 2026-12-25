@@ -27,6 +27,7 @@ from khoailanggraph.modules.workflow import (
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId, ThreadId
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -92,7 +93,7 @@ class RunStepRow(Base):  # noqa: D101 - older than the rule
     run_id: Mapped[RunId] = mapped_column(Uuid(), ForeignKey("runs.id"), nullable=False, index=True)
     sequence: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
     node: Mapped[NodeId] = mapped_column(String, nullable=False)
-    agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
     stage: Mapped[StageName] = mapped_column(String, nullable=False)
     status: Mapped[StepStatus] = mapped_column(StrEnumType(StepStatus), nullable=False)
     iteration: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

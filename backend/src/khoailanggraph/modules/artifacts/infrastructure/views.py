@@ -4,7 +4,7 @@ their titles."""
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypedDict
 
 from sqlalchemy import select
 
@@ -20,10 +20,12 @@ from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.domain.entries import ItemEntry
+    from khoailanggraph.domain.statuses import ReviewStatus
     from khoailanggraph.platform.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
@@ -111,9 +113,28 @@ def outline_item_view(  # noqa: D103 - older than the rule
     )
 
 
-def _item_fields(
-    row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]
-) -> dict[str, object]:
+class _ItemFields(TypedDict):
+    """The fields that an item and an item of an outline share."""
+
+    id: str
+    artifact_id: str
+    project_id: str
+    key: str
+    kind: ItemKind
+    parent_item_id: str | None
+    position: int
+    outline_number: str
+    schema_version: int
+    version: int
+    review_status: ReviewStatus
+    created_by: schemas.Origin
+    updated_by: schemas.Origin
+    created_at: datetime
+    updated_at: datetime
+    content: dict[str, object]
+
+
+def _item_fields(row: ArtifactItemRow, numbering: dict[ItemId, tuple[str, int]]) -> _ItemFields:
     return {
         "id": str(row.id),
         "artifact_id": str(row.artifact_id),

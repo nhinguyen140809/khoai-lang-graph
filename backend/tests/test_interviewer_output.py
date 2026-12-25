@@ -47,7 +47,7 @@ def test_a_stop_without_findings_is_accepted() -> None:
     ],
 )
 def test_a_stop_without_its_summary_or_its_report_is_refused(
-    fields: dict[str, str], missing: str
+    fields: dict[str, object], missing: str
 ) -> None:
     with pytest.raises(ValidationError, match=missing):
-        InterviewerTurnOutput(question="", stop=True, **fields)
+        InterviewerTurnOutput.model_validate({"question": "", "stop": True, **fields})

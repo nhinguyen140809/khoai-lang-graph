@@ -159,10 +159,13 @@ def _parsed(path: Path, prices: Path) -> ModelRegistry:
         raise ValueError(msg)
     allowlist = [_profile_of(entry, prices) for entry in raw.get("allowlist", [])]
     return ModelRegistry(
-        default_model=str(default_model),
+        default_model=ModelId(str(default_model)),
         default_temperature=float(defaults.get("temperature", 0.2)),
         max_retries=int(defaults.get("max_retries", 2)),
         chars_per_token=float(defaults.get("chars_per_token", DEFAULT_CHARS_PER_TOKEN)),
-        roles={str(key): str(value) for key, value in (raw.get("roles") or {}).items()},
+        roles={
+            AgentRole(str(key)): ModelId(str(value))
+            for key, value in (raw.get("roles") or {}).items()
+        },
         allowlist=allowlist,
     )

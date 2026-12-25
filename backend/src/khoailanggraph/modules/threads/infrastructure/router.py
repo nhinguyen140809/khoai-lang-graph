@@ -34,9 +34,9 @@ async def list_threads(
 ) -> Page[schemas.ThreadSummaryResponse]:
     """The threads of the project, the latest message first."""
     page = await summaries.of_project(project_id, user.id, cursor=cursor, limit=limit)
-    return Page(
+    return Page.by_position(
         items=[schemas.summary_response(summary) for summary in page.summaries],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 
@@ -68,9 +68,9 @@ async def list_user_threads(
     """The threads of the user across their projects, `?project_id=` keeps those of one project;
     the latest message first."""
     page = await summaries.of_user(user.id, project_id, cursor=cursor, limit=limit)
-    return Page(
+    return Page.by_position(
         items=[schemas.summary_response(summary) for summary in page.summaries],
-        next_cursor=page.next_cursor,
+        next_position=page.next_cursor,
     )
 
 

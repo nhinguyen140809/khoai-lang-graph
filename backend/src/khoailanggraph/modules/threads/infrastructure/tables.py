@@ -13,6 +13,7 @@ from khoailanggraph.modules.threads.domain.thread import ThreadStage, ThreadStat
 from khoailanggraph.platform.clock import utcnow
 from khoailanggraph.platform.db import Base, StrEnumType
 from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
@@ -55,7 +56,7 @@ class MessageRow(Base):
     sequence: Mapped[int] = mapped_column(Integer, nullable=False)
     run_id: Mapped[RunId | None] = mapped_column(Uuid(), nullable=True, index=True)
     author: Mapped[MessageAuthor] = mapped_column(StrEnumType(MessageAuthor), nullable=False)
-    agent_role: Mapped[str | None] = mapped_column(String, nullable=True)
+    agent_role: Mapped[AgentRole | None] = mapped_column(String, nullable=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
     delivery: Mapped[MessageDelivery | None] = mapped_column(
         StrEnumType(MessageDelivery), nullable=True, index=True

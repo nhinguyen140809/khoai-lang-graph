@@ -67,7 +67,7 @@ async def list_interrupts(
     views = [
         service.interrupt_output(row, decisions.get(row.id), run.workflow_version) for row in rows
     ]
-    return Page(items=views, next_cursor=next_cursor)
+    return Page.by_position(items=views, next_position=next_cursor)
 
 
 class ResumeBody(BaseModel):
