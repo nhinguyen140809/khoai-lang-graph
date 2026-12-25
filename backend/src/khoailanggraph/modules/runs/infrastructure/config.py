@@ -7,8 +7,7 @@ the user per agent role in the place of the user level.
 
 from __future__ import annotations
 
-from dataclasses import asdict
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
@@ -16,15 +15,16 @@ from pydantic import BaseModel, ConfigDict
 from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.runs.domain import messages
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, latest_definition
+from khoailanggraph.modules.workflow import DEFAULT_MAX_STEPS, NodeId, RunConfig, latest_definition
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.http.run_defaults import RunDefaultsSchema
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.errors import FieldProblem, field_invalid, fields_invalid
 from khoailanggraph.shared.types.model_id import ModelId
+from khoailanggraph.shared.types.run_defaults import RunDefaults
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Callable, Mapping
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -143,25 +143,22 @@ async def resolve_run_config(
     user_id: UserId,
     runs: RunSettings,
     choices: RunChoices,
-) -> dict[str, Any]:
-    """The frozen configuration of a run that starts now."""
+) -> RunConfig:
+    """The frozen configuration of a run that starts now: each setting from the choices of the
+    run, else from the project, else from the user, else its default."""
     accounts = accounts_facade(session)
-    run_defaults = asdict(await accounts.run_defaults(user_id))
-    levels: list[dict[str, Any]] = [
-        choices.run_config.model_dump(exclude_none=True) if choices.run_config is not None else {},
-        asdict(project.run_defaults),
-        run_defaults,
+    levels = [
+        choices.run_config.to_run_defaults() if choices.run_config is not None else RunDefaults(),
+        project.run_defaults,
+        await accounts.run_defaults(user_id),
     ]
 
-    def first(name: str, default: Any) -> Any:  # noqa: ANN401 - older than the rule
-        for level in levels:
-            if level.get(name) is not None:
-                return level[name]
-        return default
+    def first[T](setting: Callable[[RunDefaults], T | None], default: T) -> T:
+        return next((value for level in levels if (value := setting(level)) is not None), default)
 
     parameters = parameter_defaults()
     for level in reversed(levels):
-        parameters.update(level.get("parameters") or {})
+        parameters.update(level.parameters or {})
     chosen = await accounts.chosen_models(user_id)
     resolved_models: dict[AgentRole, ModelId] = {
         **service.role_models(),
@@ -170,14 +167,19 @@ async def resolve_run_config(
         **project.model_overrides,
         **(choices.models or {}),
     }
-    return {
-        "models": resolved_models,
-        "review_checkpoints": first("review_checkpoints", server_review_checkpoints(runs)),
-        "output_language": project.output_language,
-        "max_steps": first("max_steps", DEFAULT_MAX_STEPS),
-        "max_cost_usd": first("max_cost_usd", None),
-        "parameters": parameters,
-    }
+    return RunConfig.model_validate(
+        {
+            "models": resolved_models,
+            "review_checkpoints": first(
+                lambda level: level.review_checkpoints,
+                [str(node) for node in server_review_checkpoints(runs)],
+            ),
+            "output_language": project.output_language,
+            "max_steps": first(lambda level: level.max_steps, DEFAULT_MAX_STEPS),
+            "max_cost_usd": first(lambda level: level.max_cost_usd, None),
+            "parameters": parameters,
+        }
+    )
 
 
 class RunPolicy:
@@ -209,7 +211,8 @@ class RunPolicy:
     async def resolve_config(
         self, project: ProjectSnapshot, choices: RunChoices
     ) -> dict[str, object]:
-        """The settings a run starts with, from the choices down to the defaults."""
-        return await resolve_run_config(
+        """The settings a run starts with, from the choices down to the defaults, as JSON."""
+        resolved = await resolve_run_config(
             self._session, project, self.user_id, self._settings, choices
         )
+        return resolved.model_dump(mode="json")

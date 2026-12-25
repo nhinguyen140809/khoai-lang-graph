@@ -7,7 +7,7 @@ The walk of a run lives in `executor`; the settings a run starts with are resolv
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from sqlalchemy import func, select
@@ -33,6 +33,7 @@ from khoailanggraph.shared.types.errors import AppError, ErrorCode
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
+    from pydantic import JsonValue
     from sqlalchemy import Select
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
@@ -52,15 +53,6 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-
-ZERO_USAGE: dict[str, Any] = {
-    "input_tokens": 0,
-    "output_tokens": 0,
-    "cache_read_tokens": 0,
-    "cache_write_tokens": 0,
-    "cost_usd": 0.0,
-    "duration_ms": 0,
-}
 
 
 def role_models() -> dict[AgentRole, ModelId]:
@@ -147,15 +139,16 @@ def interrupt_output(
     )
 
 
-def workflow_state_values(state: Mapping[str, Any], workflow_version: int) -> dict[str, Any]:
+def workflow_state_values(
+    state: Mapping[str, object], workflow_version: int
+) -> dict[str, JsonValue]:
     """The values of the workflow state that a run shows: the fields of the `state_schema` of
     the definition version of the run, as plain JSON. They hold references to artifacts and items,
     never copies."""
     fields = definition_of_run(workflow_version).graph.state_schema()["properties"]
-    return cast(
-        "dict[str, Any]",
-        json.loads(json.dumps({k: v for k, v in state.items() if k in fields}, default=str)),
-    )
+    shown = {key: value for key, value in state.items() if key in fields}
+    values: dict[str, JsonValue] = json.loads(json.dumps(shown, default=str))
+    return values
 
 
 def run_step_output(row: RunStepRow) -> schemas.RunStep:

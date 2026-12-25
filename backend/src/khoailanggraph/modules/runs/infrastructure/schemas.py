@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, JsonValue
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
 from khoailanggraph.modules.workflow import (
@@ -42,7 +42,7 @@ class RunConfig(BaseModel):  # noqa: D101 - older than the rule
     output_language: Language
     max_steps: int
     max_cost_usd: float | None
-    parameters: dict[str, Any]
+    parameters: dict[str, JsonValue]
 
 
 class RunError(BaseModel):  # noqa: D101 - older than the rule
@@ -214,7 +214,7 @@ class Directive(BaseModel):
     iteration: int
     instruction: str
     items: list[DirectiveItem]
-    details: dict[str, Any]
+    details: dict[str, JsonValue]
     created_at: IsoDatetime
 
 
@@ -224,4 +224,4 @@ class RunState(BaseModel):
     run_id: str
     step_id: str | None
     workflow_version: int
-    values: dict[str, Any]
+    values: dict[str, JsonValue]

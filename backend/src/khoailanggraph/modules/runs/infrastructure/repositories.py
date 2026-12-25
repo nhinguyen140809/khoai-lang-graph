@@ -9,6 +9,7 @@ from uuid import UUID
 
 from sqlalchemy import func, select
 
+from khoailanggraph.modules.model_access import zero_usage
 from khoailanggraph.modules.runs.domain.interrupt import Interrupt, InterruptStatus
 from khoailanggraph.modules.runs.domain.repositories import InterruptRepository, RunRepository
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES, Run, RunFailure
@@ -136,7 +137,7 @@ class SqlRunRepository(RunRepository):
                     status=RunStatus.QUEUED,
                     current_stage=new_run.current_stage,
                     run_config_json=json_bytes(dict(new_run.config)),
-                    usage_json=json_bytes(service.ZERO_USAGE),
+                    usage_json=json_bytes(zero_usage()),
                     retry_of_run_id=new_run.retry_of_run_id,
                     input_json=json_bytes(run_config.run_input_of(new_run)),
                 ),
