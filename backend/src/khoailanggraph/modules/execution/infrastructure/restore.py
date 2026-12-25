@@ -26,12 +26,12 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
 )
 from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
 from khoailanggraph.modules.trace_links import remove_links_of_steps
-from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.database.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ProjectId
 
 

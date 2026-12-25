@@ -49,7 +49,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.runs.infrastructure.usage": 1,
     "modules.model_access.registry": 1,
     "modules.model_access.usage": 3,
-    "platform.http.idempotency": 1,
-    "platform.json_bytes": 2,
-    "platform.origin": 2,
+    "shared.http.idempotency": 1,
+    "shared.database.json_bytes": 2,
+    "shared.database.origin": 2,
 }

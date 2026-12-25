@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING
 
 import sqlalchemy as sa
 
-from khoailanggraph.platform.db import Base, make_sync_engine, make_sync_session_factory
-from khoailanggraph.platform.jobs import JobKind, enqueue
-from khoailanggraph.platform.jobs.models import JobRow
+from khoailanggraph.shared.database.db import Base, make_sync_engine, make_sync_session_factory
+from khoailanggraph.shared.jobs import JobKind, enqueue
+from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.settings import DatabaseSettings
 from support.postgres import database_for_test
 

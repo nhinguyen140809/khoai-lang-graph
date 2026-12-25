@@ -19,13 +19,13 @@ from khoailanggraph.modules.accounts.infrastructure.settings_schemas import (
     settings_changes,
     settings_response,
 )
-from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.field_names import (
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.field_names import (
     api_field_names,
     nested_under,
     renamed_first_part,
 )
-from khoailanggraph.platform.http.pages import Page
+from khoailanggraph.shared.http.pages import Page
 
 router = APIRouter(tags=["account"])
 

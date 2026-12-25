@@ -15,8 +15,8 @@ from khoailanggraph.modules.execution.infrastructure.run_execution import RunExe
 from khoailanggraph.modules.runs import InterruptStatus
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow, RunRow
-from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.jobs import JobHandler, enqueue
+from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.jobs import JobHandler, enqueue
 from khoailanggraph.shared.types.aggregate_ids import RunId
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import RunJobDependencies
-    from khoailanggraph.platform.jobs import Claim
+    from khoailanggraph.shared.jobs import Claim
 
 GIVEN_UP = "The run was started again several times, and each time it stopped before its end."
 

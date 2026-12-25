@@ -12,16 +12,16 @@ from typing import TYPE_CHECKING, Protocol
 
 import structlog
 
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.jobs.queue import LeaseLostError
+from khoailanggraph.shared.jobs.queue import LeaseLostError
+from khoailanggraph.shared.random_ids import new_id
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from datetime import timedelta
     from uuid import UUID
 
-    from khoailanggraph.platform.jobs.models import JobKind
-    from khoailanggraph.platform.jobs.queue import Claim, JobQueue
+    from khoailanggraph.shared.jobs.models import JobKind
+    from khoailanggraph.shared.jobs.queue import Claim, JobQueue
 
 logger = structlog.get_logger(__name__)
 

@@ -10,9 +10,9 @@ from khoailanggraph.modules.accounts.infrastructure.repositories.user_sessions i
     SqlUserSessionRepository,
 )
 from khoailanggraph.modules.accounts.infrastructure.repositories.users import SqlUserRepository
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.http.request_state import SignedInUser
-from khoailanggraph.platform.http.session_reading import SessionReader
+from khoailanggraph.shared.http.request_state import SignedInUser
+from khoailanggraph.shared.http.session_reading import SessionReader
+from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from datetime import timedelta

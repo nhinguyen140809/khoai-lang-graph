@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 import pytest
 
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import SQLITE, make_sync_session_factory
-from khoailanggraph.platform.jobs import JobKind, LeaseLostError, SqlJobQueue, enqueue
-from khoailanggraph.platform.jobs.models import JobStatus
+from khoailanggraph.shared.database.db import SQLITE, make_sync_session_factory
+from khoailanggraph.shared.jobs import JobKind, LeaseLostError, SqlJobQueue, enqueue
+from khoailanggraph.shared.jobs.models import JobStatus
+from khoailanggraph.shared.system_clock import utcnow
 from support.jobs import KIND, add_job, jobs_engine, rows
 
 if TYPE_CHECKING:
@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
-    from khoailanggraph.platform.jobs import Claim
+    from khoailanggraph.shared.jobs import Claim
 
 LEASE = timedelta(minutes=1)
 # A lease that has run out when it is given: the worker went silent.
@@ -180,8 +180,8 @@ def test_a_job_is_due_at_once_whatever_the_clock_of_its_writer_says(
         pytest.skip("a file has the one clock of its machine")
     ahead = utcnow() + timedelta(hours=1)
     with (
-        patch("khoailanggraph.platform.jobs.queue.utcnow", lambda: ahead),
-        patch("khoailanggraph.platform.jobs.models.utcnow", lambda: ahead),
+        patch("khoailanggraph.shared.jobs.queue.utcnow", lambda: ahead),
+        patch("khoailanggraph.shared.jobs.models.utcnow", lambda: ahead),
     ):
         add_job(engine)
 

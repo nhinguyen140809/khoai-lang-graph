@@ -19,11 +19,11 @@ from khoailanggraph.modules.exports.infrastructure.dependencies import (
 from khoailanggraph.modules.exports.infrastructure.renderers import FILE_TYPES
 from khoailanggraph.modules.exports.infrastructure.schemas import ExportBody, ExportResponse
 from khoailanggraph.modules.projects import OwnedProjectSnapshot, OwnsProject
-from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.idempotency import Idempotent  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.paths import path_to
 from khoailanggraph.shared.types.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 

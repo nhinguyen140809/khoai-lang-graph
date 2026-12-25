@@ -14,8 +14,8 @@ from sqlalchemy.orm import Session
 
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message, add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.platform import numbering
-from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.database import numbering
+from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.types.aggregate_ids import ThreadId
 
 if TYPE_CHECKING:

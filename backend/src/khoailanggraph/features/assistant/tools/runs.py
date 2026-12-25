@@ -12,7 +12,7 @@ from khoailanggraph.modules.runs import InterruptStatus
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW, StepStatus
-from khoailanggraph.platform.json_bytes import read_list
+from khoailanggraph.shared.database.json_bytes import read_list
 from khoailanggraph.shared.text import truncate
 
 from .text import one_line

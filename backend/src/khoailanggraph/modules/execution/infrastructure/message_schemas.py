@@ -7,7 +7,7 @@ from pydantic import BaseModel
 from khoailanggraph.features.assistant.schemas import UiCommand
 from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef, ItemRef, Run
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.platform.serialization import IsoDatetime
+from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.types.agent_role import AgentRole
 
 

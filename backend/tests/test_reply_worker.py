@@ -19,8 +19,8 @@ from khoailanggraph.composition.container import container_of
 from khoailanggraph.features.assistant.models import ReplyCostRow
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
-from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.jobs.models import JobRow
+from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.settings import RunExecutionMode
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from support.api_runs import open_thread

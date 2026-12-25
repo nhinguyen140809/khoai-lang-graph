@@ -16,9 +16,9 @@ from dependency_injector import providers
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
 from khoailanggraph.modules.execution import REPLY_JOB, RUN_JOB, job_handlers
 from khoailanggraph.modules.model_access import turn_off_langsmith
-from khoailanggraph.platform.db import loggable_database_url
-from khoailanggraph.platform.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.process_container import ProcessContainer
+from khoailanggraph.shared.database.db import loggable_database_url
+from khoailanggraph.shared.jobs import SqlJobQueue, Worker, WorkerLimits
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.observability.tracing import configure_tracing
 from khoailanggraph.shared.settings import RunExecutionMode, get_settings
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy import Engine
 
-    from khoailanggraph.platform.jobs import JobHandler, JobKind
+    from khoailanggraph.shared.jobs import JobHandler, JobKind
     from khoailanggraph.shared.settings.worker import WorkerSettings
 
 logger = structlog.get_logger(__name__)

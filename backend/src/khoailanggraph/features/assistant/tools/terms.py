@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 

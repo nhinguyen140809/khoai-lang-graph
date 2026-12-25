@@ -32,12 +32,12 @@ from khoailanggraph.modules.trace_links import (
     WorkflowLinkTypes,
     build_traceability,
 )
-from khoailanggraph.platform.app_state import AppKey, state_of
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.app_state import AppKey, state_of
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 if TYPE_CHECKING:

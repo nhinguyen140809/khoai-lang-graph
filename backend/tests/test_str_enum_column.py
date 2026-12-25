@@ -7,7 +7,7 @@ from enum import StrEnum
 import pytest
 from sqlalchemy.dialects import sqlite
 
-from khoailanggraph.platform.db import StrEnumType
+from khoailanggraph.shared.database.db import StrEnumType
 
 DIALECT = sqlite.dialect()
 

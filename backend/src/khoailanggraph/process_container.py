@@ -10,7 +10,7 @@ from dependency_injector import containers, providers
 
 from khoailanggraph.modules import execution
 from khoailanggraph.modules.model_access import load_registry
-from khoailanggraph.platform.db import open_sync_engine
+from khoailanggraph.shared.database.db import open_sync_engine
 from khoailanggraph.shared.settings import Settings
 
 

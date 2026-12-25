@@ -22,9 +22,9 @@ from khoailanggraph.modules.execution.infrastructure.recovery import recover_run
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.modules.workflow.requirements_engineering.nodes import analyst
-from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.database.json_bytes import read_object
+from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.types.workflow_kinds import ItemKind, LinkType
 from support.api_runs import app, client, open_thread, pending_interrupt, send_task
 

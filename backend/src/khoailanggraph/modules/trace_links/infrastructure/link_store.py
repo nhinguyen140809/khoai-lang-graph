@@ -10,8 +10,8 @@ from sqlalchemy import select, update
 from khoailanggraph.modules.artifacts import TraceLinkStore
 from khoailanggraph.modules.artifacts.domain.entries import LinkEntry
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import UUID, new_id
+from khoailanggraph.shared.random_ids import UUID, new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.workflow_kinds import LinkType
 
 if TYPE_CHECKING:

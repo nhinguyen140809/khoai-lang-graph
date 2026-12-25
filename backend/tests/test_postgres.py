@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 import pytest
 import sqlalchemy as sa
 
-from khoailanggraph.platform.db import make_async_engine, make_sync_engine
+from khoailanggraph.shared.database.db import make_async_engine, make_sync_engine
 from khoailanggraph.shared.settings import DatabaseSettings
 from support.postgres import SERVER_VARIABLE, database_for_test, server_url
 

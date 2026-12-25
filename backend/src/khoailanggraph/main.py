@@ -28,18 +28,18 @@ from khoailanggraph.composition.container import AppContainer, container_of, kee
 from khoailanggraph.modules.execution import recover_runs
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.model_access import turn_off_langsmith
-from khoailanggraph.platform.app_state import (
+from khoailanggraph.shared.database.db import (
+    creates_schema_at_start,
+    ensure_schema,
+    loggable_database_url,
+)
+from khoailanggraph.shared.http.app_state import (
     has_started,
     mark_started,
     session_factory_of,
     settings_of,
 )
-from khoailanggraph.platform.db import (
-    creates_schema_at_start,
-    ensure_schema,
-    loggable_database_url,
-)
-from khoailanggraph.platform.http.session_reading import session_middleware
+from khoailanggraph.shared.http.session_reading import session_middleware
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.observability.tracing import configure_tracing
 from khoailanggraph.shared.settings import (

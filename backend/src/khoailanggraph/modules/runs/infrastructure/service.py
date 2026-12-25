@@ -20,8 +20,8 @@ from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.modules.workflow import NodeId, checkpoint_purpose, definition_of_run
-from khoailanggraph.platform.json_bytes import read_list, read_object
-from khoailanggraph.platform.numbering import insert_numbered
+from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:

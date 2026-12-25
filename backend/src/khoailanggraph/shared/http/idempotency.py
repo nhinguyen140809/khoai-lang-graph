@@ -16,13 +16,13 @@ from typing import TYPE_CHECKING, Annotated, Any
 from fastapi import Depends, Request
 from fastapi.responses import JSONResponse
 
-from khoailanggraph.platform.app_state import settings_of
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.request_state import user_id_of
-from khoailanggraph.platform.idempotency import IdempotencyKeyRow
-from khoailanggraph.platform.json_bytes import json_bytes
+from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.app_state import settings_of
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.idempotency_keys import IdempotencyKeyRow
+from khoailanggraph.shared.http.request_state import user_id_of
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode, idempotency_conflict, unauthenticated
 
 if TYPE_CHECKING:

@@ -129,7 +129,7 @@ allow-magic-value-types = []
 runtime-evaluated-base-classes = [
     "pydantic.BaseModel",
     "khoailanggraph.shared.settings.env.EnvSettings",
-    "khoailanggraph.platform.db.Base",
+    "khoailanggraph.shared.database.db.Base",
     "khoailanggraph_evals.model.DataModel",
 ]
 
@@ -139,9 +139,9 @@ convention = "google"
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "os.getenv".msg = "Read configuration through Settings."
 "os.environ".msg = "Read configuration through Settings."
-"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.platform.clock."
-"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.platform.clock, the one source of time."
-"uuid.uuid4".msg = "Use new_id() of khoailanggraph.platform.ids, the one source of new ids."
+"datetime.datetime.utcnow".msg = "Use utcnow() of khoailanggraph.shared.system_clock."
+"datetime.datetime.now".msg = "Use utcnow() of khoailanggraph.shared.system_clock, the one source of time."
+"uuid.uuid4".msg = "Use new_id() of khoailanggraph.shared.random_ids, the one source of new ids."
 "logging.getLogger".msg = "Log through structlog.get_logger(); shared/observability/logging.py configures logging."
 
 [tool.ruff.lint.per-file-ignores]
@@ -165,9 +165,9 @@ convention = "google"
 # Configures the standard logging behind structlog.
 "src/khoailanggraph/shared/observability/logging.py" = ["TID251"]
 # Reads the current time.
-"src/khoailanggraph/platform/clock.py" = ["TID251"]
+"src/khoailanggraph/shared/system_clock.py" = ["TID251"]
 # Makes new ids.
-"src/khoailanggraph/platform/ids.py" = ["TID251"]
+"src/khoailanggraph/shared/random_ids.py" = ["TID251"]
 
 # Shapes that a framework sets.
 # A FastAPI endpoint takes each dependency and each part of the request as a parameter.
@@ -253,9 +253,9 @@ module = [
     "khoailanggraph.modules.runs.infrastructure.usage",
     "khoailanggraph.modules.model_access.registry",
     "khoailanggraph.modules.model_access.usage",
-    "khoailanggraph.platform.http.idempotency",
-    "khoailanggraph.platform.json_bytes",
-    "khoailanggraph.platform.origin",
+    "khoailanggraph.shared.http.idempotency",
+    "khoailanggraph.shared.database.json_bytes",
+    "khoailanggraph.shared.database.origin",
 ]
 disallow_any_explicit = false
 
@@ -302,7 +302,7 @@ layers = [
     "khoailanggraph.composition",
     "khoailanggraph.features",
     "khoailanggraph.modules",
-    "khoailanggraph.tools | khoailanggraph.platform",
+    "khoailanggraph.tools",
     "khoailanggraph.shared",
 ]
 ignore_imports = [
@@ -393,7 +393,13 @@ forbidden_modules = [
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
-    "khoailanggraph.platform",
+    "khoailanggraph.shared.database",
+    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.http",
+    "khoailanggraph.shared.jobs",
+    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.security",
+    "khoailanggraph.shared.system_clock",
     "khoailanggraph.shared.settings",
     "khoailanggraph.modules.artifacts",
     "fastapi",
@@ -432,7 +438,13 @@ forbidden_modules = [
     "khoailanggraph.modules.workflow",
     "khoailanggraph.modules.model_access",
     "khoailanggraph.tools",
-    "khoailanggraph.platform",
+    "khoailanggraph.shared.database",
+    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.http",
+    "khoailanggraph.shared.jobs",
+    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.security",
+    "khoailanggraph.shared.system_clock",
     "khoailanggraph.shared.settings",
     "fastapi",
     "starlette",
@@ -773,10 +785,10 @@ ignore_imports = [
 # outside its place today; that part of a list only shrinks.
 
 [[tool.importlinter.contracts]]
-# The layers above leave the domain open to the platform.
+# The layers above leave the domain open to the shared code.
 name = "The job worker knows nothing of what its jobs do"
 type = "forbidden"
-source_modules = ["khoailanggraph.platform.jobs"]
+source_modules = ["khoailanggraph.shared.jobs"]
 forbidden_modules = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
@@ -875,8 +887,8 @@ ignore_imports = [
     "khoailanggraph.modules.artifacts.infrastructure.version_router -> fastapi",
     "khoailanggraph.modules.artifacts.infrastructure.reading_router -> fastapi",
     "khoailanggraph.modules.*.infrastructure.** -> fastapi",
-    "khoailanggraph.platform.http.** -> fastapi",
-    "khoailanggraph.platform.app_state -> fastapi",
+    "khoailanggraph.shared.http.** -> fastapi",
+    "khoailanggraph.shared.http.app_state -> fastapi",
 ]
 
 [[tool.importlinter.contracts]]
@@ -888,17 +900,21 @@ allow_indirect_imports = true
 ignore_imports = [
     "khoailanggraph.main -> sqlalchemy",
     "khoailanggraph.worker -> sqlalchemy",
-    "khoailanggraph.platform.** -> sqlalchemy",
+    "khoailanggraph.shared.database.** -> sqlalchemy",
+    "khoailanggraph.shared.http.** -> sqlalchemy",
+    "khoailanggraph.shared.jobs.** -> sqlalchemy",
+    "khoailanggraph.shared.security.** -> sqlalchemy",
     # Each feature keeps its tables and its queries.
     "khoailanggraph.features.** -> sqlalchemy",
     # Each module keeps its tables and its repositories in its infrastructure.
     "khoailanggraph.modules.*.infrastructure.** -> sqlalchemy",
 ]
 
-# The settings sit above the rest of the shared code: they read the environment and hand each
-# part its values, and no other shared code reads them.
+# The shared code has three levels, from the top down: what keeps the state of the application
+# (the database, the file storage, the HTTP layer, the jobs, the security, the clock and the ids),
+# the settings that hand each part its values, and the code below them, which reads neither.
 [[tool.importlinter.contracts]]
-name = "The shared code below the settings does not import them"
+name = "The shared code below the settings does not import them, nor what keeps the state"
 type = "forbidden"
 source_modules = [
     "khoailanggraph.shared.agents",
@@ -911,7 +927,30 @@ source_modules = [
     "khoailanggraph.shared.types",
     "khoailanggraph.shared.utc",
 ]
-forbidden_modules = ["khoailanggraph.shared.settings"]
+forbidden_modules = [
+    "khoailanggraph.shared.settings",
+    "khoailanggraph.shared.database",
+    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.http",
+    "khoailanggraph.shared.jobs",
+    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.security",
+    "khoailanggraph.shared.system_clock",
+]
+
+[[tool.importlinter.contracts]]
+name = "The settings do not import what keeps the state of the application"
+type = "forbidden"
+source_modules = ["khoailanggraph.shared.settings"]
+forbidden_modules = [
+    "khoailanggraph.shared.database",
+    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.http",
+    "khoailanggraph.shared.jobs",
+    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.security",
+    "khoailanggraph.shared.system_clock",
+]
 
 [[tool.importlinter.contracts]]
 name = "Only the settings read the environment files"

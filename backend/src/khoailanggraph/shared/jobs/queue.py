@@ -14,11 +14,11 @@ from typing import TYPE_CHECKING, Protocol
 
 from sqlalchemy import and_, case, delete, event, func, or_, select, update
 
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import SQLITE, make_sync_session_factory
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.jobs.models import JobKind, JobRow, JobStatus
-from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.database.db import SQLITE, make_sync_session_factory
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.jobs.models import JobKind, JobRow, JobStatus
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from collections.abc import Collection, Mapping

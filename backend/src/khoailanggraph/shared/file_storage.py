@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from anyio import to_thread
 
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.random_ids import new_id
 
 if TYPE_CHECKING:
     from pathlib import Path

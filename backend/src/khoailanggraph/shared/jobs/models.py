@@ -10,9 +10,9 @@ from typing import NewType
 from sqlalchemy import DateTime, Index, Integer, LargeBinary, String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import Base, StrEnumType
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.database.db import Base, StrEnumType
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 
 # What a job does. The kinds are named by the code that handles them, not here.
 JobKind = NewType("JobKind", str)

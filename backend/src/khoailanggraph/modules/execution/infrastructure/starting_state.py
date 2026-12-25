@@ -33,15 +33,15 @@ from khoailanggraph.modules.workflow import (
     REState,
     make_initial_state,
 )
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.json_bytes import read_list, read_object
-from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.database.json_bytes import read_list, read_object
+from khoailanggraph.shared.database.origin import Actor, Origin
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
-    from khoailanggraph.platform.ids import UUID
+    from khoailanggraph.shared.random_ids import UUID
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 

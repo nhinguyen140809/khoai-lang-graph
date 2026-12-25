@@ -9,8 +9,8 @@ from khoailanggraph.modules.model_catalog.infrastructure.schemas import (
     ModelCatalogEntry,
     catalog_entry_response,
 )
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.paging import page_of
+from khoailanggraph.shared.database.paging import page_of
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 
 router = APIRouter(tags=["models"])
 

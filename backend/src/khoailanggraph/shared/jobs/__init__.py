@@ -5,15 +5,15 @@ of the rows the job is about; a `Worker` claims it and calls the handler of its 
 knows what a job does.
 """
 
-from khoailanggraph.platform.jobs.models import JobKind
-from khoailanggraph.platform.jobs.queue import (
+from khoailanggraph.shared.jobs.models import JobKind
+from khoailanggraph.shared.jobs.queue import (
     Claim,
     JobQueue,
     LeaseLostError,
     SqlJobQueue,
     enqueue,
 )
-from khoailanggraph.platform.jobs.worker import JobHandler, Worker, WorkerLimits
+from khoailanggraph.shared.jobs.worker import JobHandler, Worker, WorkerLimits
 
 __all__ = [
     "Claim",

@@ -16,8 +16,8 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     OpensItemOrDeleted,
     TraceabilityReads,
 )
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.paging import page_of
+from khoailanggraph.shared.database.paging import page_of
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.workflow_kinds import LinkType  # noqa: TC001 - FastAPI reads the annotation at run time
 

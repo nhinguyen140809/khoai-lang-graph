@@ -23,8 +23,8 @@ from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
     ProfileResponse,
     profile_response,
 )
-from khoailanggraph.platform.http import rate_limit
-from khoailanggraph.platform.http.guard_errors import raises
+from khoailanggraph.shared.http import rate_limit
+from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.types.errors import ErrorCode
 
 router = APIRouter(tags=["auth"])

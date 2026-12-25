@@ -37,9 +37,9 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
 from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.workflow import NodeId, StepStatus
-from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.jobs import SqlJobQueue
-from khoailanggraph.platform.jobs.models import JobRow
+from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.jobs import SqlJobQueue
+from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.settings import RunExecutionMode
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -60,7 +60,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.model_access import Usage
-    from khoailanggraph.platform.jobs import Claim, JobHandler
+    from khoailanggraph.shared.jobs import Claim, JobHandler
     from khoailanggraph.shared.types.model_id import ModelId
 
 LEASE = timedelta(minutes=5)

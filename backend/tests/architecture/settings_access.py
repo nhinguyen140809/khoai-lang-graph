@@ -14,15 +14,15 @@ from architecture.ratchet import Rule
 from architecture.sources import source_files
 
 # The only modules that know how the state of the application is kept.
-STATE_OWNERS = ("main", "platform.app_state")
+STATE_OWNERS = ("main", "shared.http.app_state")
 # The only module that knows how the state of a request is kept.
-REQUEST_STATE_OWNER = "platform.http.request_state"
+REQUEST_STATE_OWNER = "shared.http.request_state"
 # The only module that hands a graph what its nodes need.
 GRAPH_WALKER = "modules.execution.infrastructure.graph_walker"
 GRAPH_CONFIG = "configurable"
 SETTINGS_PACKAGE = "shared.settings"
 # The entry points, the HTTP layer and the dependencies of the routes put the application together.
-ASSEMBLY = ("main", "worker", "api.", "platform.app_state", "platform.http.", "shared.settings")
+ASSEMBLY = ("main", "worker", "api.", "shared.http.app_state", "shared.http.", "shared.settings")
 ASSEMBLY_MODULE = ".dependencies"
 SETTINGS_READERS = frozenset({"get_settings", "settings_of", "app_settings", "CurrentSettings"})
 

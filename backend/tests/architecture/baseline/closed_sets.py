@@ -41,7 +41,7 @@ BARE_STR_FIELDS: set[str] = {
     "modules.runs.infrastructure.schemas.RunError.stage",
     "modules.runs.infrastructure.schemas.RunStep.stage",
     "modules.accounts.infrastructure.tables.ModelSettingsRow.agent_role",
-    "platform.origin.ChangedOriginMixin.changed_agent_role",
-    "platform.origin.CreatedOriginMixin.created_agent_role",
-    "platform.origin.UpdatedOriginMixin.updated_agent_role",
+    "shared.database.origin.ChangedOriginMixin.changed_agent_role",
+    "shared.database.origin.CreatedOriginMixin.created_agent_role",
+    "shared.database.origin.UpdatedOriginMixin.updated_agent_role",
 }

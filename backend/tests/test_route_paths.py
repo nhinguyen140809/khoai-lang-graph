@@ -12,7 +12,7 @@ from fastapi import APIRouter, FastAPI, Request
 from starlette.routing import NoMatchFound, Route
 
 from khoailanggraph.main import create_app
-from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.http.paths import path_to
 from khoailanggraph.shared.types.aggregate_ids import ItemId  # noqa: TC001 - FastAPI reads the annotation at run time
 from support.settings import make_settings
 

@@ -8,8 +8,8 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, Integer, String, Text, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.platform.db import Base
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.database.db import Base
+from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.types.aggregate_ids import ItemId, ProjectId, RunId
 
 

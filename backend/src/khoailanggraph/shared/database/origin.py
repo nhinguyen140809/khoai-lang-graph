@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 from sqlalchemy import String, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.platform.db import StrEnumType
+from khoailanggraph.shared.database.db import StrEnumType
 from khoailanggraph.shared.types.aggregate_ids import (  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
     RunId,
     UserId,

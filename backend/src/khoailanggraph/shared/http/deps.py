@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING, Annotated
 from fastapi import Depends, Header, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from khoailanggraph.platform.app_state import session_factory_of, settings_of
-from khoailanggraph.platform.http import messages
-from khoailanggraph.platform.http.guard_errors import SAFE_METHODS, UNSAFE_METHODS, raises
+from khoailanggraph.shared.http import messages
+from khoailanggraph.shared.http.app_state import session_factory_of, settings_of
+from khoailanggraph.shared.http.guard_errors import SAFE_METHODS, UNSAFE_METHODS, raises
 from khoailanggraph.shared.settings import AppEnv
 from khoailanggraph.shared.types.errors import ErrorCode, forbidden
 

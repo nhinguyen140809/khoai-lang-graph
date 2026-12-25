@@ -25,15 +25,15 @@ from khoailanggraph.modules.runs.infrastructure.run_adapters import (
     SqlThreadOfRun,
 )
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.platform.app_state import AppKey, state_of
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.http import (
+from khoailanggraph.shared.http import (
     deps,
     rate_limit,
 )
-from khoailanggraph.platform.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.ids import new_id
+from khoailanggraph.shared.http.app_state import AppKey, state_of
+from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 

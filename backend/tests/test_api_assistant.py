@@ -26,7 +26,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.shared import catalogs
-from khoailanggraph.platform import numbering
+from khoailanggraph.shared.database import numbering
 from khoailanggraph.shared.settings import RunExecutionMode
 from support.api_helpers import REGISTER, TASK
 from support.api_runs import app, client

@@ -13,7 +13,7 @@ from khoailanggraph.modules.model_catalog.application.ports import (  # noqa: TC
     OfferedModels,
     WorkflowRoleNames,
 )
-from khoailanggraph.platform.app_state import AppKey, state_of
+from khoailanggraph.shared.http.app_state import AppKey, state_of
 
 # The models that the process serves, read once when it starts.
 MODEL_REGISTRY: AppKey[ModelRegistry] = AppKey("model_registry")

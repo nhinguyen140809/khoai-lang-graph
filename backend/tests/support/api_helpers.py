@@ -17,7 +17,7 @@ from khoailanggraph.modules.artifacts.infrastructure.revisions import (
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow
-from khoailanggraph.platform import origin as origins
+from khoailanggraph.shared.database import origin as origins
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.run_status import RunStatus
 

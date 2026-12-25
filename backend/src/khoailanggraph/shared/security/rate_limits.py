@@ -8,8 +8,8 @@ from sqlalchemy import BigInteger, String, case, delete, select
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Mapped, mapped_column
 
-from khoailanggraph.platform.db import SQLITE, Base
-from khoailanggraph.platform.rate_limiter import RateLimit, RateLimitStore
+from khoailanggraph.shared.database.db import SQLITE, Base
+from khoailanggraph.shared.security.rate_limiter import RateLimit, RateLimitStore
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker

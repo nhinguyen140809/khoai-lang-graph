@@ -10,9 +10,9 @@ import pytest
 from sqlalchemy import func, select
 
 from khoailanggraph.composition.container import container_of
-from khoailanggraph.platform.db import make_async_engine, make_session_factory
-from khoailanggraph.platform.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
-from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore, RateLimitRow
+from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
+from khoailanggraph.shared.security.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
+from khoailanggraph.shared.security.rate_limits import DatabaseRateLimitStore, RateLimitRow
 from support.app import open_app
 from support.settings import make_settings
 
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-    from khoailanggraph.platform.rate_limiter import RateLimitStore
+    from khoailanggraph.shared.security.rate_limiter import RateLimitStore
 
 SECOND = 1_000_000
 # One more request each 20 seconds.

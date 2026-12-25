@@ -16,9 +16,9 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ItemRevisionRow,
 )
 from khoailanggraph.modules.artifacts.infrastructure.views import origin_view, outline_in_order
-from khoailanggraph.platform import origin as origins
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.database import origin as origins
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import parse_item_id
 from khoailanggraph.shared.types.errors import not_found
 
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason
-    from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.database.origin import Origin
     from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 

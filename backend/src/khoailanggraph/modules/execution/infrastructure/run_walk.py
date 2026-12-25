@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.platform.clock import utcnow
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:

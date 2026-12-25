@@ -9,10 +9,10 @@ from typing import TYPE_CHECKING
 
 from fastapi import Depends, Request
 
-from khoailanggraph.platform.app_state import AppKey, settings_of, state_of
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
-from khoailanggraph.platform.rate_limits import DatabaseRateLimitStore
+from khoailanggraph.shared.http.app_state import AppKey, settings_of, state_of
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.security.rate_limiter import MemoryRateLimitStore, RateLimit, RateLimiter
+from khoailanggraph.shared.security.rate_limits import DatabaseRateLimitStore
 from khoailanggraph.shared.settings import RateLimitStoreKind
 from khoailanggraph.shared.types.errors import ErrorCode, RateLimitedError
 

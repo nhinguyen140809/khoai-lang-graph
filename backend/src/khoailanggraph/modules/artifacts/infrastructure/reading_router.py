@@ -24,9 +24,9 @@ from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
     WorkflowDocumentsOf,
 )
 from khoailanggraph.modules.projects import OwnsProject
-from khoailanggraph.platform.http import deps
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, MAX_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http import deps
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, MAX_LIMIT, Cursor, Page, PageLimit
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import (
     ErrorCode,

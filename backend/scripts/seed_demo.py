@@ -35,7 +35,8 @@ from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure import tables as run_models
 from khoailanggraph.modules.threads.infrastructure import tables as thread_models
 from khoailanggraph.modules.workflow import latest_definition
-from khoailanggraph.platform.db import (
+from khoailanggraph.process_container import ProcessContainer
+from khoailanggraph.shared.database.db import (
     Base,
     ensure_schema,
     make_async_engine,
@@ -43,7 +44,6 @@ from khoailanggraph.platform.db import (
     make_sync_engine,
     make_sync_session_factory,
 )
-from khoailanggraph.process_container import ProcessContainer
 from khoailanggraph.shared.settings import get_settings
 
 # The scripted storyline lives with the test doubles (the test suite is its

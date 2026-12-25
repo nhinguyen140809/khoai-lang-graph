@@ -19,9 +19,9 @@ from khoailanggraph.modules.documents.infrastructure.dependencies import (
     ProjectDocuments,
 )
 from khoailanggraph.modules.projects import OwnsProject
-from khoailanggraph.platform.http.guard_errors import raises
-from khoailanggraph.platform.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
-from khoailanggraph.platform.http.paths import path_to
+from khoailanggraph.shared.http.guard_errors import raises
+from khoailanggraph.shared.http.pages import DEFAULT_LIMIT, Cursor, Page, PageLimit
+from khoailanggraph.shared.http.paths import path_to
 from khoailanggraph.shared.types.aggregate_ids import ProjectId  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.types.errors import ErrorCode
 

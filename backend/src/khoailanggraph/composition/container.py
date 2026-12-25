@@ -45,7 +45,9 @@ from khoailanggraph.modules.trace_links.infrastructure.dependencies import (
     TraceLinkPorts,
 )
 from khoailanggraph.modules.workflow import latest_link_types
-from khoailanggraph.platform.app_state import (
+from khoailanggraph.process_container import ProcessContainer
+from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
+from khoailanggraph.shared.http.app_state import (
     SESSION_FACTORY,
     SETTINGS,
     SYNC_ENGINE,
@@ -54,10 +56,8 @@ from khoailanggraph.platform.app_state import (
     keep_state,
     state_of,
 )
-from khoailanggraph.platform.db import make_async_engine, make_session_factory
-from khoailanggraph.platform.http.rate_limit import RATE_LIMITER, make_limiter
-from khoailanggraph.platform.http.session_reading import SESSION_READER
-from khoailanggraph.process_container import ProcessContainer
+from khoailanggraph.shared.http.rate_limit import RATE_LIMITER, make_limiter
+from khoailanggraph.shared.http.session_reading import SESSION_READER
 
 if TYPE_CHECKING:
     import asyncio

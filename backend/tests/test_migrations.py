@@ -13,7 +13,7 @@ from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers the tables
-from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.settings import get_settings
 from support.postgres import (
     PREFIX,

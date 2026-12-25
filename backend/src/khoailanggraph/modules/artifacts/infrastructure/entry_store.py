@@ -15,7 +15,7 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ProjectKeyCounterRow,
 )
-from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
 if TYPE_CHECKING:

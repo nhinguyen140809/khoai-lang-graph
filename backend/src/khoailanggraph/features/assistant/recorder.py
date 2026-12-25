@@ -24,9 +24,9 @@ from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.modules.workflow import ASSISTANCE, StageName, StepStatus, fit_note
 from khoailanggraph.modules.workflow.assistance import definition as assistance
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.ids import new_id
-from khoailanggraph.platform.json_bytes import json_bytes, read_list
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
+from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_event_type import RunEventType

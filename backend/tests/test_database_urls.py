@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from khoailanggraph.platform.db import (
+from khoailanggraph.shared.database.db import (
     async_database_url,
     loggable_database_url,
     sync_database_url,

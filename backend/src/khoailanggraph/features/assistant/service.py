@@ -47,9 +47,9 @@ from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import ASSISTANT_RECIPE
 from khoailanggraph.modules.workflow.assistance import definition as assistance
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.json_bytes import json_bytes
 from khoailanggraph.shared.agents.context import ContextBuilder
+from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.system_clock import utcnow
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

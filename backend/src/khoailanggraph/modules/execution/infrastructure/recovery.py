@@ -14,9 +14,9 @@ from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunR
 from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
 from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
 from khoailanggraph.modules.workflow import StepStatus
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.db import make_sync_session_factory
-from khoailanggraph.platform.origin import Origin
+from khoailanggraph.shared.database.db import make_sync_session_factory
+from khoailanggraph.shared.database.origin import Origin
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus

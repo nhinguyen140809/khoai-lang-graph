@@ -17,10 +17,10 @@ from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunSt
 from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, fit_note, latest_definition
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.json_bytes import json_bytes, read_list
-from khoailanggraph.platform.numbering import next_number
-from khoailanggraph.platform.origin import Actor, Origin
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
+from khoailanggraph.shared.database.numbering import next_number
+from khoailanggraph.shared.database.origin import Actor, Origin
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.platform.ids import UUID
+    from khoailanggraph.shared.random_ids import UUID
     from khoailanggraph.shared.types.agent_role import AgentRole
     from khoailanggraph.shared.types.aggregate_ids import (
         ArtifactId,

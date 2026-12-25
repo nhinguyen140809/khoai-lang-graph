@@ -10,7 +10,7 @@ from sqlalchemy import select
 from khoailanggraph.modules.artifacts.infrastructure.service import list_artifact_items
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactRow
 from khoailanggraph.modules.documents import documents_facade
-from khoailanggraph.platform.json_bytes import read_object
+from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId
 
 from .text import fields_of, fit, title_of, whole_lines

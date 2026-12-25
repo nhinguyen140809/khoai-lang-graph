@@ -32,16 +32,16 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.platform import origin as origins
-from khoailanggraph.platform.clock import utcnow
-from khoailanggraph.platform.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.database import origin as origins
+from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.errors import invalid_state, not_found
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.platform.origin import Origin
+    from khoailanggraph.shared.database.origin import Origin
 
 
 def _live_artifact(session: Session, artifact_id: ArtifactId) -> ArtifactRow:

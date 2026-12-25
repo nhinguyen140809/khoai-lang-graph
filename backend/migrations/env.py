@@ -13,7 +13,7 @@ from sqlalchemy import engine_from_config, pool
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from khoailanggraph.composition import table_registry  # noqa: F401 - registers tables
-from khoailanggraph.platform.db import Base
+from khoailanggraph.shared.database.db import Base
 from khoailanggraph.shared.settings import get_settings
 
 config = context.config
@@ -25,7 +25,7 @@ target_metadata = Base.metadata
 
 def _database_url() -> str:
     """The sync database URL of this environment (SQLite in dev)."""
-    from khoailanggraph.platform.db import sync_database_url
+    from khoailanggraph.shared.database.db import sync_database_url
 
     return sync_database_url(get_settings().database)
 

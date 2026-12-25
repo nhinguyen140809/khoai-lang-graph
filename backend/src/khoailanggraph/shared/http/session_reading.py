@@ -10,16 +10,16 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Protocol
 
-from khoailanggraph.platform.app_state import AppKey, has_started, state_of
-from khoailanggraph.platform.http.request_state import set_signed_in
-from khoailanggraph.platform.http.session_cookie import SessionTokenCookie
+from khoailanggraph.shared.http.app_state import AppKey, has_started, state_of
+from khoailanggraph.shared.http.request_state import set_signed_in
+from khoailanggraph.shared.http.session_cookie import SessionTokenCookie
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
 
     from fastapi import Request, Response
 
-    from khoailanggraph.platform.http.request_state import SignedInUser
+    from khoailanggraph.shared.http.request_state import SignedInUser
 
 
 class SessionReader(Protocol):
