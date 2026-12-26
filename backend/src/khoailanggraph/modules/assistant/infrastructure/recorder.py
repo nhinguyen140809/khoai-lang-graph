@@ -48,7 +48,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
+    from khoailanggraph.modules.assistant.application.answers import AssistantDecision
     from khoailanggraph.modules.assistant.infrastructure.service import AssistantOutcome
     from khoailanggraph.modules.assistant.infrastructure.tools import ReadLog
     from khoailanggraph.modules.projects import ProjectSnapshot

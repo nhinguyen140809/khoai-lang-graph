@@ -7,14 +7,13 @@ from typing import TYPE_CHECKING
 
 import structlog
 
+from khoailanggraph.modules.assistant.application.answers import AssistantDecision
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
-from khoailanggraph.modules.assistant.infrastructure.fallback_replies import ASK_FOR_WORDS
-from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
 from khoailanggraph.modules.model_access import ModelCallHooks
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.shared.agents.chat_messages import UserMessage
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.prompt_files import fill
+from khoailanggraph.shared.prompt_files import fill, load_text
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -25,6 +24,9 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.agents.model_client import ModelClient
 
 logger = structlog.get_logger(__name__)
+
+# What the model reads when its answer holds no words.
+ASK_FOR_WORDS = load_text(__package__, "_empty_answer", 1)
 
 
 class MessageCallHooks(ModelCallHooks):

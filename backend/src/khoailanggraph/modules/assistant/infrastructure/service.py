@@ -17,19 +17,19 @@ from typing import TYPE_CHECKING
 
 import structlog
 
-from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
-from khoailanggraph.modules.assistant.infrastructure.commands import command_lines, kept_commands
-from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
-from khoailanggraph.modules.assistant.infrastructure.model_calls import (
-    MessageCallHooks,
-    answered,
-    with_words,
-)
-from khoailanggraph.modules.assistant.infrastructure.schemas import (
+from khoailanggraph.modules.assistant.application.answers import (
     AssistantDecision,
     AssistantStep,
     ToolCall,
 )
+from khoailanggraph.modules.assistant.application.model_calls import (
+    MessageCallHooks,
+    answered,
+    with_words,
+)
+from khoailanggraph.modules.assistant.domain.decisions import DecisionKind
+from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
+from khoailanggraph.modules.assistant.infrastructure.commands import command_lines, kept_commands
 from khoailanggraph.modules.assistant.infrastructure.tools import (
     READ_TOOLS,
     ReadLog,
@@ -48,8 +48,8 @@ from khoailanggraph.shared.agents.context import ContextBuilder
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.assistant.application.watcher import Watcher
     from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
-    from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs.adapters import RunSettings

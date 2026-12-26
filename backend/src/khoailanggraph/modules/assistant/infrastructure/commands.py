@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision, UiCommand
+    from khoailanggraph.modules.assistant.application.answers import AssistantDecision, UiCommand
     from khoailanggraph.modules.projects import ProjectSnapshot
 
 logger = structlog.get_logger(__name__)
