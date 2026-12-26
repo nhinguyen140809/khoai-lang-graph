@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.assistant import assistant_recorder
+from khoailanggraph.modules.assistant.adapters import assistant_recorder
 from khoailanggraph.modules.execution import RUN_DISPATCHER
 from khoailanggraph.modules.execution.infrastructure import (
     message_schemas,

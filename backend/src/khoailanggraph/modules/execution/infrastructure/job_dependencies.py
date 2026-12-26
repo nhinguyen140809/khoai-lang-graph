@@ -11,7 +11,7 @@ from khoailanggraph.modules.model_access import ModelClients
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-    from khoailanggraph.modules.assistant import AssistantSettings
+    from khoailanggraph.modules.assistant.adapters import AssistantSettings
     from khoailanggraph.modules.execution.infrastructure.run_elements import RunElementFactory
     from khoailanggraph.modules.model_access import LlmSettings, ModelRegistry
     from khoailanggraph.modules.runs.adapters import RunSettings

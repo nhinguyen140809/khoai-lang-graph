@@ -7,22 +7,13 @@ asks for go back to the client. It never writes an artifact, never starts a run 
 the graph.
 
 The execution replies to a message through `assistant_service`, which decides and answers, and
-`assistant_recorder`, which keeps the run of the reply.
+`assistant_recorder`, which keeps the run of the reply; both are in `adapters`, with the settings
+and the shapes that the replies carry.
 """
 
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
-from khoailanggraph.modules.assistant.infrastructure import recorder as assistant_recorder
-from khoailanggraph.modules.assistant.infrastructure import service as assistant_service
-from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
-from khoailanggraph.modules.assistant.infrastructure.schemas import UiCommand
-from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
 
 __all__ = [
-    "AssistantSettings",
     "DecisionKind",
     "ToolName",
-    "UiCommand",
-    "Watcher",
-    "assistant_recorder",
-    "assistant_service",
 ]

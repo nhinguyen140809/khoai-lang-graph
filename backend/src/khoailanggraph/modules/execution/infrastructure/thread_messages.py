@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.assistant import UiCommand
+from khoailanggraph.modules.assistant.adapters import UiCommand
 from khoailanggraph.modules.execution.infrastructure import message_schemas
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.adapters import ArtifactRef, ItemRef

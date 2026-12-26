@@ -19,12 +19,8 @@ from typing import TYPE_CHECKING
 import structlog
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
-from khoailanggraph.modules.assistant import (
-    DecisionKind,
-    Watcher,
-    assistant_recorder,
-    assistant_service,
-)
+from khoailanggraph.modules.assistant import DecisionKind
+from khoailanggraph.modules.assistant.adapters import Watcher, assistant_recorder, assistant_service
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES, NewRun, UnfinishedRunExistsError
@@ -51,7 +47,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.modules.assistant import AssistantSettings
+    from khoailanggraph.modules.assistant.adapters import AssistantSettings
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.runs import Run

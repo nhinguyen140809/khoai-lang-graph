@@ -20,7 +20,7 @@ from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.domain.content.registry import all_kinds, schema_dict
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.assistant import AssistantSettings
+from khoailanggraph.modules.assistant.adapters import AssistantSettings
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
 from khoailanggraph.modules.assistant.infrastructure.tools.guide import task_pages
 from khoailanggraph.modules.assistant.infrastructure.tools.vocabulary import normal, vocabulary
