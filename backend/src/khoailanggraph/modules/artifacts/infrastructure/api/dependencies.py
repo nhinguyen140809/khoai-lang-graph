@@ -12,8 +12,8 @@ from khoailanggraph.modules.artifacts.application.ports import ProjectRuns, Work
 from khoailanggraph.modules.artifacts.application.user_document_changes import (
     UserDocumentChanges,
 )
-from khoailanggraph.modules.artifacts.infrastructure import access
-from khoailanggraph.modules.artifacts.infrastructure.document_version_store import (
+from khoailanggraph.modules.artifacts.infrastructure.read_models import access
+from khoailanggraph.modules.artifacts.infrastructure.stores.document_version_store import (
     user_document_changes,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow

@@ -11,18 +11,15 @@ from fastapi import APIRouter, Query
 from fastapi.responses import JSONResponse
 
 from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.modules.artifacts.infrastructure import (
-    kind_schemas,
-    revisions,
-    schemas,
-    service,
-    views,
-)
-from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
+from khoailanggraph.modules.artifacts.infrastructure import kind_schemas
+from khoailanggraph.modules.artifacts.infrastructure.api.dependencies import (
     OwnsArtifact,
     OwnsItemOrDeleted,
     WorkflowDocumentsOf,
 )
+from khoailanggraph.modules.artifacts.infrastructure.views import artifact_queries as service
+from khoailanggraph.modules.artifacts.infrastructure.views import item_views as views
+from khoailanggraph.modules.artifacts.infrastructure.views import revision_history, schemas
 from khoailanggraph.modules.projects.adapters import OwnsProject
 from khoailanggraph.shared.http import deps
 from khoailanggraph.shared.http.guard_errors import raises
@@ -99,7 +96,7 @@ async def item_revisions(
     db: deps.DbSession,
 ) -> Page[schemas.ItemRevision]:
     """Version history of the item, newest first (the TIMELINE view)."""
-    history = await revisions.item_revisions(db, item_id)
+    history = await revision_history.item_revisions(db, item_id)
     return Page(items=history, next_cursor=None)
 
 

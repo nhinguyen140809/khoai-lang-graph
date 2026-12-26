@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.application.item_directory import ItemAccess, ItemDirectory
-from khoailanggraph.modules.artifacts.infrastructure import access
-from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
+from khoailanggraph.modules.artifacts.infrastructure.outline import entry_title
+from khoailanggraph.modules.artifacts.infrastructure.read_models import access
+from khoailanggraph.modules.artifacts.infrastructure.stores.entry_store import (
     artifact_entry,
     item_entry,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.artifacts.infrastructure.outline import entry_title
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

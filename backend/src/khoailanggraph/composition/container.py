@@ -26,7 +26,7 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
 from khoailanggraph.modules.accounts.infrastructure.session_reader import AccountSessionReader
 from khoailanggraph.modules.artifacts import layout_of
 from khoailanggraph.modules.artifacts.adapters import SqlItemCounts
-from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
+from khoailanggraph.modules.artifacts.infrastructure.api.dependencies import (
     ARTIFACT_PORTS,
     ArtifactPorts,
 )

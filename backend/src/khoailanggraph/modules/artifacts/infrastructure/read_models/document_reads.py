@@ -8,12 +8,12 @@ from typing import TYPE_CHECKING
 from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.application.current_documents import CurrentDocuments
-from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
+from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order
+from khoailanggraph.modules.artifacts.infrastructure.stores.entry_store import (
     artifact_entry,
     item_entry,
 )
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
-from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order
 
 if TYPE_CHECKING:
     from collections.abc import Collection

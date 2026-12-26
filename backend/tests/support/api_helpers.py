@@ -13,7 +13,7 @@ from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.artifacts import Origin
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
-from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+from khoailanggraph.modules.artifacts.infrastructure.stores.revisions import (
     bump_artifact,
     item_revision_row,
 )

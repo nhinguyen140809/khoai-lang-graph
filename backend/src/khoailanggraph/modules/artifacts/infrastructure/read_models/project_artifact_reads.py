@@ -10,9 +10,12 @@ from khoailanggraph.modules.artifacts.application.project_artifact_reads import 
     OutlinedItem,
     ProjectArtifactReads,
 )
-from khoailanggraph.modules.artifacts.infrastructure.entry_store import artifact_entry, item_entry
-from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order, outline_of
+from khoailanggraph.modules.artifacts.infrastructure.stores.entry_store import (
+    artifact_entry,
+    item_entry,
+)
+from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.shared.database.paging import page_of
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 

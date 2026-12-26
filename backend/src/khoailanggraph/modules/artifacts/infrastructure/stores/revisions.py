@@ -1,5 +1,5 @@
-"""The revisions of the artifacts and their items: written with each change, read as the history
-of a document and as the document at one of its versions."""
+"""The revisions of the artifacts and their items: written with each change, and read as the
+document at one of its versions."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
-from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
+from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order
+from khoailanggraph.modules.artifacts.infrastructure.stores.revision_snapshots import (
     ArtifactSnapshot,
     ItemSnapshot,
     ItemVersion,
@@ -21,7 +22,6 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.modules.artifacts.infrastructure.outline import outline_in_order
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.kernel.aggregate_ids import parse_item_id
 from khoailanggraph.shared.system_clock import utcnow

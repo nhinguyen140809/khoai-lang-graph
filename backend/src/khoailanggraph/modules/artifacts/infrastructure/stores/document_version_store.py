@@ -24,12 +24,12 @@ from khoailanggraph.modules.artifacts.domain.versioned_entries import (
     VersionedItem,
 )
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
-from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
+from khoailanggraph.modules.artifacts.infrastructure.stores.revision_snapshots import (
     artifact_snapshot,
     item_snapshot,
     item_versions,
 )
-from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+from khoailanggraph.modules.artifacts.infrastructure.stores.revisions import (
     bump_artifact,
     item_revision_row,
 )

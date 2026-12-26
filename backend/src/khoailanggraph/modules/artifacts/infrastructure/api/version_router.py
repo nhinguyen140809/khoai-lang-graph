@@ -9,14 +9,16 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header, Response
 
-from khoailanggraph.modules.artifacts.infrastructure import access, revisions, schemas, service
-from khoailanggraph.modules.artifacts.infrastructure.dependencies import (
+from khoailanggraph.modules.artifacts.infrastructure.api.dependencies import (
     OwnedArtifact,
     OwnedItem,
     OwnedItemOrDeleted,
     OwnsArtifact,
     UserDocumentChangesOf,
 )
+from khoailanggraph.modules.artifacts.infrastructure.read_models import access
+from khoailanggraph.modules.artifacts.infrastructure.views import artifact_queries as service
+from khoailanggraph.modules.artifacts.infrastructure.views import revision_history, schemas
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.guard_errors import raises
@@ -36,7 +38,7 @@ async def list_artifact_revisions(
     db: deps.DbSession,
 ) -> Page[schemas.ArtifactRevision]:
     """The versions of an artifact, newest first, each with its content."""
-    return Page(items=await revisions.artifact_revisions(db, artifact_id), next_cursor=None)
+    return Page(items=await revision_history.artifact_revisions(db, artifact_id), next_cursor=None)
 
 
 @router.post("/artifacts/{artifact_id}/restore")

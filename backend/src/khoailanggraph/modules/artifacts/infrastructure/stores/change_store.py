@@ -24,11 +24,11 @@ from khoailanggraph.modules.artifacts.domain.errors import StaleItemError
 from khoailanggraph.modules.artifacts.domain.keys import SchemaItemKeys
 from khoailanggraph.modules.artifacts.domain.statuses import ChangeReason, ReviewStatus
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
-from khoailanggraph.modules.artifacts.infrastructure.entry_store import (
+from khoailanggraph.modules.artifacts.infrastructure.stores.entry_store import (
     SqlEntryLookup,
     SqlKeyNumbers,
 )
-from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+from khoailanggraph.modules.artifacts.infrastructure.stores.revisions import (
     bump_artifact,
     item_revision_row,
     write_artifact_revision,

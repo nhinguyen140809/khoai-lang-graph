@@ -8,8 +8,7 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.infrastructure import origin_columns as origins
-from khoailanggraph.modules.artifacts.infrastructure import schemas
-from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import (
+from khoailanggraph.modules.artifacts.infrastructure.stores.revision_snapshots import (
     artifact_snapshot,
     item_snapshot,
 )
@@ -19,7 +18,8 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.modules.artifacts.infrastructure.views import origin_view
+from khoailanggraph.modules.artifacts.infrastructure.views import schemas
+from khoailanggraph.modules.artifacts.infrastructure.views.item_views import origin_view
 from khoailanggraph.shared.types.errors import not_found
 
 if TYPE_CHECKING:

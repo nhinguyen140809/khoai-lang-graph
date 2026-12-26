@@ -7,8 +7,13 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts.domain import messages
-from khoailanggraph.modules.artifacts.infrastructure.revision_snapshots import item_versions
-from khoailanggraph.modules.artifacts.infrastructure.revisions import (
+from khoailanggraph.modules.artifacts.infrastructure.outline import (
+    numbering_of,
+    outline_in_order,
+    outline_of,
+)
+from khoailanggraph.modules.artifacts.infrastructure.stores.revision_snapshots import item_versions
+from khoailanggraph.modules.artifacts.infrastructure.stores.revisions import (
     artifact_revision_at,
     changed_columns,
     copy_row,
@@ -20,16 +25,11 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactRow,
     ItemRevisionRow,
 )
-from khoailanggraph.modules.artifacts.infrastructure.views import (
+from khoailanggraph.modules.artifacts.infrastructure.views.item_views import (
     artifact_view,
     item_view,
     matches,
     outline_item_view,
-)
-from khoailanggraph.modules.artifacts.infrastructure.outline import (
-    numbering_of,
-    outline_in_order,
-    outline_of,
 )
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list, read_object
 from khoailanggraph.shared.database.paging import fetch_page, page_of
@@ -40,7 +40,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.artifacts.domain.statuses import ReviewStatus
-    from khoailanggraph.modules.artifacts.infrastructure import schemas
+    from khoailanggraph.modules.artifacts.infrastructure.views import schemas
     from khoailanggraph.shared.kernel.aggregate_ids import ArtifactId, ItemId, ProjectId, RunId
     from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
 
