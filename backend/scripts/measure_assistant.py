@@ -40,12 +40,13 @@ from khoailanggraph.modules.model_access.adapters import load_registry, model_cl
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.threads import MessageAuthor
+from khoailanggraph.modules.threads import MessageAuthor, ThreadSnapshot
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
 from khoailanggraph.modules.trace_links.infrastructure.tables import TraceLinkRow
 from khoailanggraph.modules.workflow.domain.run_config import RunConfig
 from khoailanggraph.shared.database.db import ensure_schema, make_async_engine, make_session_factory
 from khoailanggraph.shared.database.json_bytes import json_bytes
+from khoailanggraph.shared.kernel.aggregate_ids import ProjectId, ThreadId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.settings.database import DatabaseSettings
@@ -106,8 +107,8 @@ class SampleProject:
     """The sample project in its database, with a thread for each message."""
 
     sessions: async_sessionmaker[AsyncSession]
-    project_id: UUID
-    thread_ids: Mapping[str, UUID]
+    project_id: ProjectId
+    thread_ids: Mapping[str, ThreadId]
 
 
 def read_file() -> tuple[dict[str, Any], list[Message]]:
@@ -148,7 +149,7 @@ async def sample_project(
 
 async def _write(
     session: AsyncSession, project: Mapping[str, Any], messages: Sequence[Message]
-) -> tuple[UUID, dict[str, UUID]]:
+) -> tuple[ProjectId, dict[str, ThreadId]]:
     user = UserRow(id=new_id(), email="sample@example.com", display_name="Sample")
     session.add(user)
     await session.flush()
@@ -165,7 +166,7 @@ async def _write(
     for message in messages:
         _write_history(session, threads[message.key].id, message.history)
     await _write_documents(session, row.id, project)
-    return row.id, {key: thread.id for key, thread in threads.items()}
+    return ProjectId(row.id), {key: ThreadId(thread.id) for key, thread in threads.items()}
 
 
 def _write_run(session: AsyncSession, user_id: UUID, project_id: UUID, thread_id: UUID) -> None:
@@ -239,6 +240,12 @@ async def _write_documents(
         )
 
 
+async def _thread_snapshot(session: AsyncSession, thread_id: ThreadId) -> ThreadSnapshot:
+    """The thread of the sample, as the assistant is told of it."""
+    row = await session.get_one(ThreadRow, thread_id)
+    return ThreadSnapshot(id=ThreadId(row.id), project_id=ProjectId(row.project_id))
+
+
 async def ask(sample: SampleProject, message: Message, settings: Settings) -> Answer:
     """The answer of the assistant to one message."""
     async with sample.sessions() as session:
@@ -248,7 +255,7 @@ async def ask(sample: SampleProject, message: Message, settings: Settings) -> An
             session,
             Asked(
                 project=project,
-                thread=await session.get_one(ThreadRow, sample.thread_ids[message.key]),
+                thread=await _thread_snapshot(session, sample.thread_ids[message.key]),
                 content=message.message,
                 user_id=project.owner_id,
                 settings=settings.runs,
