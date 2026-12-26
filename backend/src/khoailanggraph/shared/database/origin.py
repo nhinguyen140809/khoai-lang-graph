@@ -1,16 +1,13 @@
-"""Who made a change: the `Origin` value object and the columns that store it.
+"""The columns that store who made a change, an `Origin` of the shared types.
 
-An origin is `actor` (`agent` or `user`), the agent role, the user, the run and
-the step. A row keeps it as five columns under a prefix: `created_` and
-`updated_` on an artifact or an item, `changed_` on a revision. The three
-mixins give a model those columns; `read` and `write` move an origin between a
-row and the value object.
+A row keeps an origin as five columns under a prefix: `created_` and `updated_` on an artifact or
+an item, `changed_` on a revision. The three mixins give a model those columns; `read` and `write`
+move an origin between a row and the value object.
 """
 
 from __future__ import annotations
 
 import uuid  # noqa: TC003 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
-from dataclasses import dataclass
 from enum import StrEnum
 
 from sqlalchemy import String, Uuid
@@ -20,39 +17,19 @@ from khoailanggraph.shared.database.db import StrEnumType
 from khoailanggraph.shared.types.agent_role import AgentRole  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
 from khoailanggraph.shared.types.aggregate_ids import (  # noqa: TC001 - SQLAlchemy resolves the `Mapped[...]` annotations at run time
     RunId,
-    UserId,
 )
+from khoailanggraph.shared.types.origin import Actor, Origin
 
-
-class Actor(StrEnum):
-    """Who made a change: an agent of a run or the user."""
-
-    AGENT = "agent"
-    USER = "user"
-
-
-@dataclass(frozen=True)
-class Origin:
-    """The actor of a change and where it came from."""
-
-    actor: Actor
-    agent_role: AgentRole | None = None
-    user_id: UserId | None = None
-    run_id: RunId | None = None
-    step_id: uuid.UUID | None = None
-
-    @classmethod
-    def of_user(cls, user_id: UserId) -> Origin:  # noqa: D102 - older than the rule
-        return cls(actor=Actor.USER, user_id=user_id)
-
-    @classmethod
-    def of_agent(  # noqa: D102 - older than the rule
-        cls,
-        agent_role: AgentRole | None = None,
-        run_id: RunId | None = None,
-        step_id: uuid.UUID | None = None,
-    ) -> Origin:
-        return cls(actor=Actor.AGENT, agent_role=agent_role, run_id=run_id, step_id=step_id)
+__all__ = [
+    "Actor",
+    "ChangedOriginMixin",
+    "CreatedOriginMixin",
+    "Origin",
+    "OriginColumns",
+    "UpdatedOriginMixin",
+    "read",
+    "write",
+]
 
 
 class CreatedOriginMixin:  # noqa: D101 - older than the rule
