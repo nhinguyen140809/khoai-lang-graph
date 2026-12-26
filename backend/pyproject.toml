@@ -290,6 +290,7 @@ containers = [
     "khoailanggraph.modules.trace_links",
     "khoailanggraph.modules.exports",
     "khoailanggraph.modules.usage",
+    "khoailanggraph.modules.model_access",
 ]
 layers = ["infrastructure", "application", "domain"]
 
