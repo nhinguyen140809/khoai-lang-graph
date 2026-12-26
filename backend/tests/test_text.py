@@ -6,6 +6,7 @@ import pytest
 
 from khoailanggraph.shared.text import (
     collapse_whitespace,
+    comparable_text,
     find_words,
     shorten,
     shorten_to_sentence,
@@ -64,3 +65,9 @@ def test_one_very_long_word_is_cut_inside_the_word() -> None:
 )
 def test_a_long_text_is_cut_after_a_sentence_or_a_word(text: str, short: str) -> None:
     assert shorten_to_sentence(text, 20) == short
+
+
+def test_comparable_text_leaves_out_case_and_spacing() -> None:
+    assert comparable_text("  Small   Business\nOwners ") == comparable_text(
+        "small business owners"
+    )

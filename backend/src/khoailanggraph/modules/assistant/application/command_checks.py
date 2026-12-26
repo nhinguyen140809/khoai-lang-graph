@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
-from uuid import UUID
 
 import structlog
 
 from khoailanggraph.modules.workflow import CommandNeed, command_catalog
+from khoailanggraph.shared.narrowing import uuid_or_none
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 
 if TYPE_CHECKING:
@@ -45,16 +45,6 @@ async def kept_commands(
     return kept
 
 
-def _as_uuid(text: str | None) -> UUID | None:
-    """The id that a command names, or None when it names none or a text that is not an id."""
-    if text is None:
-        return None
-    try:
-        return UUID(text)
-    except ValueError:
-        return None
-
-
 async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited
     targets: CommandTargets,  # noqa: ARG001 - the shape of every check
     project_id: ProjectId,  # noqa: ARG001 - the shape of every check
@@ -67,13 +57,13 @@ async def _needs_document(
     targets: CommandTargets, project_id: ProjectId, command: UiCommand
 ) -> bool:
     """Whether the command names a live document of this project: the only ids it may open."""
-    wanted = _as_uuid(command.artifact_id)
+    wanted = uuid_or_none(command.artifact_id)
     return wanted is not None and await targets.has_artifact(project_id, ArtifactId(wanted))
 
 
 async def _needs_item(targets: CommandTargets, project_id: ProjectId, command: UiCommand) -> bool:
     """Whether the command names a live item of this project: the only ids it may open."""
-    wanted = _as_uuid(command.item_id)
+    wanted = uuid_or_none(command.item_id)
     return wanted is not None and await targets.has_item(project_id, ItemId(wanted))
 
 

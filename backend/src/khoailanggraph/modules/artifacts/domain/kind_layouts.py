@@ -16,6 +16,7 @@ from khoailanggraph.modules.artifacts.domain.content.schema_keys import (
     TITLE_FIELD_KEY,
     VALUES_KEY,
 )
+from khoailanggraph.shared.narrowing import text_or_none
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -54,11 +55,6 @@ _TITLE_KEY = "title"
 _DESCRIPTION_KEY = "description"
 
 
-def _optional_text(schema: Mapping[str, object], key: str) -> str | None:
-    value = schema.get(key)
-    return None if value is None else str(value)
-
-
 @cache
 def layout_of(kind: ArtifactKind | ItemKind) -> KindLayout:
     """The layout of a kind, from its canonical schema; the fields keep the order the schema
@@ -70,10 +66,10 @@ def layout_of(kind: ArtifactKind | ItemKind) -> KindLayout:
         fields=tuple(
             LabeledField(name, str(properties[name].get(_TITLE_KEY) or name)) for name in order
         ),
-        title_field=_optional_text(schema, TITLE_FIELD_KEY),
+        title_field=text_or_none(schema.get(TITLE_FIELD_KEY)),
         is_transcript=schema.get(DISPLAY_KEY) == TRANSCRIPT_DISPLAY,
-        role_field=_optional_text(schema, ROLE_FIELD_KEY),
-        participants_field=_optional_text(schema, PARTICIPANTS_FIELD_KEY),
+        role_field=text_or_none(schema.get(ROLE_FIELD_KEY)),
+        participants_field=text_or_none(schema.get(PARTICIPANTS_FIELD_KEY)),
     )
 
 

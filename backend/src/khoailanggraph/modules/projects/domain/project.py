@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.projects.domain import messages
+from khoailanggraph.shared.text import collapse_whitespace
 from khoailanggraph.shared.types.run_defaults import RunDefaults
 from khoailanggraph.shared.types.soft_deletion import SoftDeletable
 
@@ -133,7 +134,7 @@ class Project(SoftDeletable):
         replaced. The name given, or None when the project keeps its name or the idea is empty."""
         if self.name is not None:
             return None
-        words = " ".join(idea.split())
+        words = collapse_whitespace(idea)
         name = words[:NAME_FROM_IDEA_LENGTH].rstrip()
         if not name:
             return None

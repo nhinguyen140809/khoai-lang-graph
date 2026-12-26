@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.artifacts.domain import messages
 from khoailanggraph.modules.artifacts.domain.content.registry import kind_named, schema_dict_at
 from khoailanggraph.modules.artifacts.domain.content_rules import schema_with_value_lists
+from khoailanggraph.shared.narrowing import list_or_empty
 from khoailanggraph.shared.types.errors import not_found
 from khoailanggraph.shared.types.workflow_kinds import ItemKind
 
@@ -35,7 +36,9 @@ def artifact_kinds_response(workflow_documents: WorkflowDocuments) -> dict[str, 
                 "schema_version": item_versions[item_kind],
                 "schema": schema_with_value_lists(item_kind, value_lists),
             }
-            for item_kind in (ItemKind(str(kind)) for kind in _listed(artifact.get("item_kinds")))
+            for item_kind in (
+                ItemKind(str(kind)) for kind in list_or_empty(artifact.get("item_kinds"))
+            )
         ]
         artifact_kinds.append(
             {
@@ -67,8 +70,3 @@ def _schema_version(kind_entry: Mapping[str, object]) -> int:
     none."""
     version = kind_entry.get("schema_version", 1)
     return version if isinstance(version, int) else int(str(version))
-
-
-def _listed(value: object) -> list[object]:
-    """A list of the definition; empty when it is missing."""
-    return list(value) if isinstance(value, list) else []

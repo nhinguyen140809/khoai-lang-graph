@@ -14,6 +14,7 @@ from khoailanggraph.modules.threads.domain.message import (
 )
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
+from khoailanggraph.shared.narrowing import text_or_none
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.workflow_kinds import ArtifactKind, ItemKind
 
@@ -116,9 +117,9 @@ def _item_link(stored: dict[str, JsonValue]) -> ItemLink:
 def _command(stored: dict[str, JsonValue]) -> MessageCommand:
     return MessageCommand(
         command=str(stored["command"]),
-        artifact_id=_text_or_none(stored.get("artifact_id")),
-        item_id=_text_or_none(stored.get("item_id")),
-        label=_text_or_none(stored.get("label")),
+        artifact_id=text_or_none(stored.get("artifact_id")),
+        item_id=text_or_none(stored.get("item_id")),
+        label=text_or_none(stored.get("label")),
     )
 
 
@@ -131,7 +132,3 @@ def _int(stored: JsonValue) -> int:
         msg = f"a stored version is not a whole number: {stored!r}"
         raise TypeError(msg)
     return stored
-
-
-def _text_or_none(stored: JsonValue) -> str | None:
-    return None if stored is None else str(stored)

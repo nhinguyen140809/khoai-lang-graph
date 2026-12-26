@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow import kinds
+from khoailanggraph.shared.narrowing import objects_in
 from khoailanggraph.shared.text import truncate
 from khoailanggraph.shared.types.vocabulary import Vocabulary
 
@@ -31,8 +32,8 @@ async def _project_meaning(ctx: ToolContext, name: str) -> str | None:
     if document is None:
         return None
     definitions = document.content.get("definitions")
-    for entry in definitions if isinstance(definitions, list) else []:
-        if isinstance(entry, dict) and normal(str(entry.get("term", ""))) == name:
+    for entry in objects_in(definitions):
+        if normal(str(entry.get("term", ""))) == name:
             ctx.reads.note_artifact(document)
             return str(entry.get("definition", ""))
     return None

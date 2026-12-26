@@ -36,7 +36,6 @@ from __future__ import annotations
 
 import json
 from functools import cache
-from importlib import resources
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.requirements_engineering.definition_sections import (
@@ -47,6 +46,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.definition_section
     DocumentCatalog,
     RunDefaultsRules,
 )
+from khoailanggraph.shared.package_files import package_file_bytes
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.requirements_engineering.definition_entries import (
@@ -66,10 +66,7 @@ def definition_bytes_for(version: int) -> bytes | None:
     The published files stay readable beside the latest one: a past run is shown with the version
     it used, and a client may keep a version for ever.
     """
-    try:
-        return (resources.files(GRAPH_PACKAGE) / f"definition.v{version}.json").read_bytes()
-    except FileNotFoundError:
-        return None
+    return package_file_bytes(GRAPH_PACKAGE, f"definition.v{version}.json")
 
 
 def definition_bytes() -> bytes:
