@@ -7,13 +7,11 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import structlog
-from sqlalchemy import select
 
 from khoailanggraph.modules.artifacts import project_artifact_reads
-from khoailanggraph.modules.runs.infrastructure.tables import RunRow
+from khoailanggraph.modules.runs import project_run_reads
 from khoailanggraph.modules.workflow import CommandNeed, command_catalog
 from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
-from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -95,12 +93,7 @@ async def _item_in_project(
 
 async def _has_review_waiting(session: AsyncSession, project: ProjectSnapshot) -> bool:
     """Whether a run of the project waits for the user: what `open_review` brings into view."""
-    found = await session.scalar(
-        select(RunRow.id)
-        .where(RunRow.project_id == project.id, RunRow.status == RunStatus.INTERRUPTED)
-        .limit(1)
-    )
-    return found is not None
+    return await project_run_reads(session).has_review_waiting(project.id)
 
 
 async def _needs_nothing(  # noqa: RUF029 - every check of a command is awaited

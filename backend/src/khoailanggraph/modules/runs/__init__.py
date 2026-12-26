@@ -3,12 +3,13 @@ composition root gives the other modules the runs through the adapters below, ea
 database session of a request."""
 
 from khoailanggraph.modules.runs.application.interrupt_store import InterruptStore, ReviewRequest
+from khoailanggraph.modules.runs.application.project_run_reads import ProjectRunReads
 from khoailanggraph.modules.runs.application.run_directive_sink import RunDirectiveSink
 from khoailanggraph.modules.runs.application.run_event_log import RunEventLog
 from khoailanggraph.modules.runs.application.run_step_store import RunStepStore
 from khoailanggraph.modules.runs.application.run_store import RunStore
 from khoailanggraph.modules.runs.domain.execution_config import ExecutionConfig
-from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
+from khoailanggraph.modules.runs.domain.interrupt import Interrupt, InterruptStatus
 from khoailanggraph.modules.runs.domain.run import (
     UNFINISHED_RUN_STATUSES,
     NewRun,
@@ -33,6 +34,7 @@ from khoailanggraph.modules.runs.infrastructure.project_activity import (
     SqlRunOverview,
     SqlUnfinishedRuns,
 )
+from khoailanggraph.modules.runs.infrastructure.project_run_reads import project_run_reads
 from khoailanggraph.modules.runs.infrastructure.run_step_store import run_step_store
 from khoailanggraph.modules.runs.infrastructure.run_store import run_store
 from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef, ItemRef
@@ -47,11 +49,13 @@ __all__ = [
     "UNFINISHED_RUN_STATUSES",
     "ArtifactRef",
     "ExecutionConfig",
+    "Interrupt",
     "InterruptStatus",
     "InterruptStore",
     "ItemRef",
     "NewRun",
     "Policy",
+    "ProjectRunReads",
     "ReviewRequest",
     "Run",
     "RunChoices",
@@ -73,6 +77,7 @@ __all__ = [
     "choices_input",
     "choices_of",
     "interrupt_store",
+    "project_run_reads",
     "resolve_run_config",
     "run_directive_sink",
     "run_event_log",
