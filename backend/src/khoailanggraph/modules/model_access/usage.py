@@ -13,7 +13,7 @@ from typing import TYPE_CHECKING, TypedDict
 from langchain_core.callbacks import BaseCallbackHandler
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Callable, Mapping
     from uuid import UUID
 
     from langchain_core.outputs import ChatGenerationChunk, GenerationChunk, LLMResult
@@ -59,17 +59,26 @@ def add_usage(total: Usage, part: Usage) -> Usage:
 
 def usage_of(blob: bytes) -> Usage:
     """The usage that a row stores, as the JSON of a `Usage`."""
-    stored = json.loads((blob or b"{}").decode("utf-8")) or {}
-    total = zero_usage()
+    return usage_in(json.loads((blob or b"{}").decode("utf-8")) or {})
+
+
+def usage_in(stored: Mapping[str, object]) -> Usage:
+    """The usage that a JSON object keeps; a count it does not keep, or keeps as no number, is
+    zero."""
+
+    def amount(key: str) -> float:
+        value = stored.get(key, 0)
+        return float(value) if isinstance(value, int | float) else 0.0
+
     return add_usage(
-        total,
+        zero_usage(),
         Usage(
-            input_tokens=int(stored.get("input_tokens", 0)),
-            output_tokens=int(stored.get("output_tokens", 0)),
-            cache_read_tokens=int(stored.get("cache_read_tokens", 0)),
-            cache_write_tokens=int(stored.get("cache_write_tokens", 0)),
-            cost_usd=float(stored.get("cost_usd", 0.0)),
-            duration_ms=int(stored.get("duration_ms", 0)),
+            input_tokens=int(amount("input_tokens")),
+            output_tokens=int(amount("output_tokens")),
+            cache_read_tokens=int(amount("cache_read_tokens")),
+            cache_write_tokens=int(amount("cache_write_tokens")),
+            cost_usd=amount("cost_usd"),
+            duration_ms=int(amount("duration_ms")),
         ),
     )
 

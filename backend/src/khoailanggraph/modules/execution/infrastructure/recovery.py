@@ -9,8 +9,9 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.model_access import usage_of
+from khoailanggraph.modules.runs import run_store
 from khoailanggraph.modules.runs.infrastructure.events import append_event
-from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
+from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunStepRow
 from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
@@ -24,6 +25,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.runs import Run, RunStore
     from khoailanggraph.shared.types.aggregate_ids import RunId
 
 RESTARTED = "The server restarted while the run was working."
@@ -35,25 +37,21 @@ def recover_runs(engine: Engine) -> list[RunId]:
     progress and fails with `server_restarted`; a run that was `queued` is returned to be started;
     a run that was `interrupted` waits as before."""
     queued: list[RunId] = []
-    unfinished = select(RunRow).where(RunRow.status.in_((RunStatus.QUEUED, RunStatus.RUNNING)))
     with make_sync_session_factory(engine)() as session:
-        for run in session.scalars(unfinished).all():
+        runs = run_store(session)
+        for run in runs.walked_runs():
             if run.status == RunStatus.QUEUED:
                 queued.append(run.id)
                 continue
-            fail_stopped_run(session, run, RESTARTED)
+            fail_stopped_run(session, runs, run, RESTARTED)
         session.commit()
     return queued
 
 
-def fail_stopped_run(session: Session, run: RunRow, message: str) -> None:
+def fail_stopped_run(session: Session, runs: RunStore, run: Run, message: str) -> None:
     """End a run whose process stopped, and undo the step that was lost."""
     thread_message_store(session).writes.lock_thread(run.thread_id)
-    run.status = RunStatus.FAILED
-    run.error_code = ErrorCode.SERVER_RESTARTED
-    run.error_message = message
-    run.error_stage = run.current_stage
-    run.finished_at = utcnow()
+    run.fail(utcnow(), ErrorCode.SERVER_RESTARTED, message)
     for step in session.scalars(
         select(RunStepRow).where(
             RunStepRow.run_id == run.id, RunStepRow.status == StepStatus.RUNNING
@@ -64,14 +62,14 @@ def fail_stopped_run(session: Session, run: RunRow, message: str) -> None:
         session,
         run.id,
         RunEventType.ERROR,
-        {"message": message, "code": run.error_code, "stage": run.error_stage},
+        {"message": message, "code": ErrorCode.SERVER_RESTARTED, "stage": run.current_stage},
     )
-    run.last_event_id = append_event(
-        session, run.id, RunEventType.DONE, {"status": RunStatus.FAILED}
-    )
+    done = append_event(session, run.id, RunEventType.DONE, {"status": RunStatus.FAILED})
+    run.note_last_event(done, utcnow())
+    runs.save(run)
 
 
-def _undo(session: Session, run: RunRow, step: RunStepRow, reason: str) -> None:
+def _undo(session: Session, run: Run, step: RunStepRow, reason: str) -> None:
     """Close a lost step, and put the project back to how it was before it. A step saves its writes
     only when it succeeds; this takes away what a step left in another way."""
     step.status = StepStatus.FAILED
@@ -82,9 +80,7 @@ def _undo(session: Session, run: RunRow, step: RunStepRow, reason: str) -> None:
     )
 
 
-def undo_lost_step(
-    session: Session, run: RunRow, answered: InterruptRow | None
-) -> RunStepRow | None:
+def undo_lost_step(session: Session, run: Run, answered: InterruptRow | None) -> RunStepRow | None:
     """Undo the last step that a stopped process began in this part of the run, so that the walk
     can begin it again, and return it; None when no step began yet.
 
@@ -123,7 +119,7 @@ def undo_lost_step(
     return lost_step
 
 
-def last_saved_state(session: Session, run: RunRow) -> bytes | None:
+def last_saved_state(session: Session, run: Run) -> bytes | None:
     """The workflow state after the last step of the run that saved one."""
     return session.scalar(
         select(RunStepRow.state_json)

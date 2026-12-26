@@ -1,0 +1,158 @@
+"""What a walk changes of its run: the moves of the run entity while a walker holds it, and how the
+runs keep those changes beside what another transaction committed meanwhile."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from types import MappingProxyType
+from typing import TYPE_CHECKING
+from uuid import uuid4
+
+import pytest
+import sqlalchemy as sa
+from sqlalchemy.orm import Session
+
+from khoailanggraph.modules.runs import Run, run_store
+from khoailanggraph.modules.runs.infrastructure.tables import RunRow
+from khoailanggraph.modules.workflow import StageName
+from khoailanggraph.shared.database.db import Base
+from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
+from khoailanggraph.shared.types.errors import AppError, ErrorCode
+from khoailanggraph.shared.types.run_status import RunStatus
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    from sqlalchemy import Engine
+
+NOW = datetime(2026, 12, 1, tzinfo=UTC)
+LATER = NOW + timedelta(minutes=5)
+FIRST_STAGE = StageName("intent_routing")
+NEXT_STAGE = StageName("elicitation")
+
+
+def _run(status: RunStatus) -> Run:
+    return Run(
+        id=RunId(uuid4()),
+        thread_id=ThreadId(uuid4()),
+        project_id=ProjectId(uuid4()),
+        number=1,
+        started_by=UserId(uuid4()),
+        workflow_name="requirements_engineering",
+        workflow_version=1,
+        status=status,
+        current_stage=FIRST_STAGE,
+        iteration_count=0,
+        config=MappingProxyType({}),
+        retry_of_run_id=None,
+        failure=None,
+        usage=MappingProxyType({}),
+        step_count=0,
+        last_event_id=0,
+        run_input=MappingProxyType({}),
+        started_at=None,
+        finished_at=None,
+        created_at=NOW,
+        updated_at=NOW,
+    )
+
+
+def test_a_walker_starts_a_queued_run_and_keeps_the_time_it_first_started() -> None:
+    run = _run(RunStatus.QUEUED)
+
+    run.begin_walk(NOW)
+    run.begin_walk(LATER)
+
+    assert (run.status, run.started_at) == (RunStatus.RUNNING, NOW)
+
+
+def test_a_step_counts_in_the_run_and_moves_it_to_its_stage() -> None:
+    run = _run(RunStatus.RUNNING)
+
+    numbers = [run.begin_step(FIRST_STAGE), run.begin_step(NEXT_STAGE)]
+
+    assert (numbers, run.step_count, run.current_stage) == ([1, 2], 2, NEXT_STAGE)
+
+
+def test_a_failed_run_keeps_the_stage_where_it_failed() -> None:
+    run = _run(RunStatus.RUNNING)
+    run.reach(NEXT_STAGE, 2)
+
+    run.fail(NOW, ErrorCode.NODE_FAILED, "the step failed")
+
+    assert run.failure is not None
+    assert (run.status, run.failure.stage, run.finished_at) == (RunStatus.FAILED, NEXT_STAGE, NOW)
+
+
+def test_a_finished_run_counts_no_more_steps() -> None:
+    run = _run(RunStatus.RUNNING)
+    run.succeed(NOW)
+
+    with pytest.raises(AppError) as raised:
+        run.begin_step(NEXT_STAGE)
+
+    assert raised.value.code == ErrorCode.INVALID_STATE
+
+
+def test_only_a_running_run_waits_for_a_review() -> None:
+    run = _run(RunStatus.QUEUED)
+
+    with pytest.raises(AppError) as raised:
+        run.pause()
+
+    assert raised.value.code == ErrorCode.INVALID_STATE
+
+
+@pytest.fixture
+def engine(tmp_path: Path) -> Engine:
+    engine = sa.create_engine(f"sqlite:///{tmp_path / 'runs.db'}")
+    Base.metadata.create_all(engine)
+    return engine
+
+
+def _stored(engine: Engine, status: RunStatus) -> RunId:
+    run_id = RunId(uuid4())
+    with Session(engine) as session:
+        session.add(
+            RunRow(
+                id=run_id,
+                thread_id=uuid4(),
+                project_id=uuid4(),
+                number=1,
+                started_by=uuid4(),
+                workflow_name="requirements_engineering",
+                workflow_version=1,
+                status=status,
+                current_stage=FIRST_STAGE,
+                run_config_json=b"{}",
+                usage_json=b"{}",
+                created_at=NOW,
+            )
+        )
+        session.commit()
+    return run_id
+
+
+def test_a_walk_keeps_its_changes_without_undoing_a_cancel_committed_meanwhile(
+    engine: Engine,
+) -> None:
+    run_id = _stored(engine, RunStatus.RUNNING)
+    with Session(engine) as walk_session:
+        states = run_store(walk_session)
+        run = states.current(run_id)
+        assert run is not None
+        with Session(engine) as request_session:
+            request_session.get_one(RunRow, run_id).status = RunStatus.CANCELLED
+            request_session.commit()
+        run.begin_step(NEXT_STAGE)
+
+        states.save(run)
+        walk_session.commit()
+
+    with Session(engine) as session:
+        row = session.get_one(RunRow, run_id)
+        assert (row.status, row.step_count, row.current_stage) == (
+            RunStatus.CANCELLED,
+            1,
+            NEXT_STAGE,
+        )

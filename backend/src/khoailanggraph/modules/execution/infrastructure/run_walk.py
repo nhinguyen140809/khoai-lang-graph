@@ -23,8 +23,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.execution.infrastructure.tracing import WalkTrace
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
-    from khoailanggraph.modules.runs import ExecutionConfig
-    from khoailanggraph.modules.runs.infrastructure.tables import RunRow
+    from khoailanggraph.modules.runs import ExecutionConfig, Run, RunStore
     from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
     from khoailanggraph.modules.workflow import REState, StepResult
     from khoailanggraph.shared.types.aggregate_ids import ThreadId
@@ -36,7 +35,9 @@ class RunWalk:
     """What one walk of a run holds while it goes."""
 
     session: Session
-    run: RunRow
+    # The runs in the transaction of the walk; they keep the run as the walk read it.
+    run_store: RunStore
+    run: Run
     thread_id: ThreadId
     project: ProjectSnapshot
     projects: SyncProjectsFacade
@@ -57,6 +58,15 @@ class RunWalk:
     # context of the run holds it.
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
 
+    def reload_run(self) -> Run | None:
+        """Keep what the walk changed of its run, then read the run as it is stored now, with what
+        other transactions committed meanwhile, such as a cancel; None when the run is gone."""
+        self.run_store.save(self.run)
+        current = self.run_store.current(self.run.id)
+        if current is not None:
+            self.run = current
+        return current
+
     @property
     def thread_messages(self) -> ThreadMessageStore:
         """The messages of the thread of the run, in the transaction of the walk."""
@@ -74,18 +84,17 @@ class RunWalk:
 
     def cancelled(self) -> bool:
         """Whether the run was cancelled meanwhile."""
-        self.session.refresh(self.run, attribute_names=["status"])
-        return self.run.status == RunStatus.CANCELLED
+        return self.run_store.status_now(self.run.id) == RunStatus.CANCELLED
 
     def pending_messages(self) -> list[ThreadMessage]:
         """The messages of the user that wait in the thread, in the order they were sent."""
         return self.thread_messages.reads.pending_messages(self.thread_id)
 
     def commit(self) -> None:
-        """Commit what the walk wrote, with the last event of the run noted on its row."""
+        """Commit what the walk wrote, with the run and its last event."""
         top = self.session.scalar(
             select(func.max(RunEventRow.sequence)).where(RunEventRow.run_id == self.run.id)
         )
-        self.run.last_event_id = int(top or 0)
-        self.run.updated_at = utcnow()
+        self.run.note_last_event(int(top or 0), utcnow())
+        self.run_store.save(self.run)
         self.session.commit()

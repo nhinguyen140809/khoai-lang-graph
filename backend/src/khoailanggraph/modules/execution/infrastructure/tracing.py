@@ -14,7 +14,8 @@ if TYPE_CHECKING:
     from collections.abc import Iterator, Sequence
 
     from khoailanggraph.modules.artifacts.domain.changes import Change
-    from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
+    from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
+    from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId
 
 
 class WalkTrace:
@@ -63,15 +64,22 @@ class WalkTrace:
 
 
 @contextmanager
-def walk_trace(run: RunRow, *, is_resumed: bool = False) -> Iterator[WalkTrace]:
-    """The trace around one walk of the run."""
+def walk_trace(
+    *,
+    run_id: RunId,
+    thread_id: ThreadId,
+    project_id: ProjectId,
+    workflow_name: str,
+    is_resumed: bool = False,
+) -> Iterator[WalkTrace]:
+    """The trace around one walk of a run of `workflow_name`."""
     attributes = {
-        **workflow_attributes(run.workflow_name, str(run.thread_id)),
-        "khoai.run_id": str(run.id),
-        "khoai.project_id": str(run.project_id),
+        **workflow_attributes(workflow_name, str(thread_id)),
+        "khoai.run_id": str(run_id),
+        "khoai.project_id": str(project_id),
         "khoai.resumed": is_resumed,
     }
-    name = f"invoke_workflow {run.workflow_name}"
+    name = f"invoke_workflow {workflow_name}"
     with span(name, attributes, new_trace=True, span_type=OpenSpan) as root:
         trace = WalkTrace(root)
         try:

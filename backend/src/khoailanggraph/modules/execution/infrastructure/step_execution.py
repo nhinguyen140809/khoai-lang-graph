@@ -19,7 +19,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     InterruptRow,
     RunStepRow,
 )
-from khoailanggraph.modules.workflow import NodeId, QuestionSource, StepStatus
+from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName, StepStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -68,21 +68,20 @@ class StepExecution:
         subject = None
         if state is not None and node in PERSONA_NODES:
             subject = heard_persona(state, walk.changes.entries)
+        sequence = run.begin_step(StageName(node_stage or run.current_stage))
         step = RunStepRow(
             id=new_id(),
             run_id=run.id,
-            sequence=run.step_count + 1,
+            sequence=sequence,
             node=node,
             agent_role=None if spec is None else spec.get("agent_role"),
-            stage=node_stage or run.current_stage,
+            stage=run.current_stage,
             status=StepStatus.RUNNING,
             iteration=int(state["iteration_count"]) if state is not None else 0,
             subject_item_id=parse_item_id(str(subject["item_id"])) if subject else None,
             started_at=utcnow(),
         )
         walk.session.add(step)
-        run.step_count = step.sequence
-        run.current_stage = step.stage
         walk.session.flush()
         self.step = step
         walk.trace.begin_step(step)
@@ -158,8 +157,10 @@ class StepExecution:
             error = dict(self.returned.get("error") or {})
             step.error = str(error.get("message") or "the step failed")
             walk.failure = (run_code_named(error.get("code")), step.error)
-        walk.run.current_stage = state.get("current_stage", walk.run.current_stage)
-        walk.run.iteration_count = int(state.get("iteration_count", 0))
+        walk.run.reach(
+            StageName(state.get("current_stage", walk.run.current_stage)),
+            int(state.get("iteration_count", 0)),
+        )
         walk.journal.tell(
             RunEventType.NODE_END,
             {
@@ -259,7 +260,7 @@ class StepExecution:
         if (step := self.step) is not None:
             step.usage_json, step.llm_calls = run_json_bytes(self.usage), self.calls
             step.model_id = self.model_id
-        self.walk.run.usage_json = run_json_bytes(self.walk.run_usage)
+        self.walk.run.record_usage(self.walk.run_usage)
 
     def buffer_text(self, text: str) -> None:
         """Text the model generates is stored in pieces of at most 200 ms of output."""

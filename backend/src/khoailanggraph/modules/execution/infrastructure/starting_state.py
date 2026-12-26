@@ -16,11 +16,9 @@ from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit
 from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
 from khoailanggraph.modules.execution.infrastructure.run_json import run_json_bytes
 from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
-from khoailanggraph.modules.runs.infrastructure import config as run_config_rules
 from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     InterruptRow,
-    RunRow,
     RunStepRow,
 )
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
@@ -31,11 +29,12 @@ from khoailanggraph.modules.workflow import (
     NodeId,
     REState,
     ReviewBrief,
+    StageName,
     make_initial_state,
 )
 from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.origin import Actor, Origin
-from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
+from khoailanggraph.shared.types.aggregate_ids import RunId, parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -59,7 +58,7 @@ class StartingState:
 
     def build(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
-        retried_from = run_config_rules.retry_from_step_of(self.walk.run.input_json)
+        retried_from = self.walk.run_store.retried_step_of(self.walk.run)
         answered = (
             self.walk.session.get(InterruptRow, resume_interrupt) if resume_interrupt else None
         )
@@ -164,7 +163,7 @@ class StartingState:
             )
             state["rework_directives"] = [*state["rework_directives"], directive]
         state["start_at"] = target
-        self.walk.run.current_stage = state["current_stage"]
+        self.walk.run.reach(StageName(state["current_stage"]), self.walk.run.iteration_count)
         # A walk that begins again after this step, or a retry from the next one, finds the answer.
         step.state_json = run_json_bytes(state)
         return state
@@ -206,8 +205,8 @@ class StartingState:
         )
         if previous is not None:
             return previous
-        run = self.walk.session.get(RunRow, step.run_id)
-        retried_from = run_config_rules.retry_from_step_of(run.input_json) if run else None
+        run = self.walk.run_store.current(RunId(step.run_id))
+        retried_from = self.walk.run_store.retried_step_of(run) if run is not None else None
         if retried_from is None:
             return None
         retried = self.walk.session.get(RunStepRow, retried_from)

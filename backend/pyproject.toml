@@ -586,16 +586,10 @@ ignore_imports = [
     # Not split yet: the execution walks a run over the rows, the views and the run settings of the
     # runs, and the message routes build on the routes of the runs. Each entry goes when the run is
     # an entity that the execution reads and saves through a store of the runs.
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.runs.infrastructure.config",
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.runs.infrastructure.locking",
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.runs.infrastructure.service",
     "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.runs.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.runs.infrastructure.usage",
     "khoailanggraph.modules.execution.infrastructure.run_walk -> khoailanggraph.modules.runs.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.starting_state -> khoailanggraph.modules.runs.infrastructure.config",
     "khoailanggraph.modules.execution.infrastructure.starting_state -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.step_execution -> khoailanggraph.modules.runs.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.jobs -> khoailanggraph.modules.runs.infrastructure.locking",
     "khoailanggraph.modules.execution.infrastructure.jobs -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.runs.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.runs.infrastructure.config",

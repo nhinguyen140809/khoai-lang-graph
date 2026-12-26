@@ -29,7 +29,6 @@ from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit
 from khoailanggraph.modules.execution.infrastructure.graph_walker import GraphWalker
 from khoailanggraph.modules.execution.infrastructure.journal import RunJournal
 from khoailanggraph.modules.execution.infrastructure.run_context_factory import RunContextFactory
-from khoailanggraph.modules.execution.infrastructure.run_json import run_json_bytes
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.starting_state import StartingState
 from khoailanggraph.modules.execution.infrastructure.step_execution import (
@@ -45,16 +44,12 @@ from khoailanggraph.modules.execution.infrastructure.step_guards import (
     verdict_of,
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
-from khoailanggraph.modules.model_access import usage_of, zero_usage
+from khoailanggraph.modules.model_access import usage_in
 from khoailanggraph.modules.projects import (
     sync_projects_facade,
 )
-from khoailanggraph.modules.runs import ExecutionConfig
-from khoailanggraph.modules.runs.infrastructure import config as run_config_rules
-from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.runs.infrastructure import usage as run_usage_totals
-from khoailanggraph.modules.runs.infrastructure.locking import lock_run
-from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
+from khoailanggraph.modules.runs import ExecutionConfig, UnfinishedRunExistsError, run_store
+from khoailanggraph.modules.runs.infrastructure.tables import RunStepRow
 from khoailanggraph.modules.threads import ThreadStage
 from khoailanggraph.modules.workflow import (
     NodeId,
@@ -62,10 +57,10 @@ from khoailanggraph.modules.workflow import (
     StepStatus,
 )
 from khoailanggraph.shared.database.db import make_sync_session_factory
-from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id
 from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.types.aggregate_ids import RunId
 from khoailanggraph.shared.types.errors import ErrorCode, run_code_of
 from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -76,7 +71,7 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import RunJobDependencies
-    from khoailanggraph.shared.types.aggregate_ids import RunId
+    from khoailanggraph.modules.runs import Run
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
 
@@ -103,23 +98,31 @@ class RunExecution:
         with factory() as session:
             if self.guard is not None:
                 self.guard(session)
-            run = lock_run(session, self.run_id)
+            runs = run_store(session)
+            run = runs.locked(self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
             projects = sync_projects_facade(session)
-            config = read_object(run.run_config_json)
+            config = dict(run.config)
             project = projects.project_of_any_owner(run.project_id)
             if project is None:
                 msg = "the project of the run is missing or deleted"
                 raise ValueError(msg)
-            month_budget, month_before = self._month_budget(session, run)
+            month_budget = self._month_budget(session, run)
+            month_before = runs.spent_this_month_beside(run)
             journal = RunJournal(session, run_id=run.id, thread_id=run.thread_id)
             changes = run_unit_of_work(session).change_set()
-            run.status = RunStatus.RUNNING
-            run.started_at = run.started_at or utcnow()
-            with walk_trace(run, is_resumed=resume_interrupt is not None) as trace:
+            run.begin_walk(utcnow())
+            with walk_trace(
+                run_id=run.id,
+                thread_id=run.thread_id,
+                project_id=run.project_id,
+                workflow_name=run.workflow_name,
+                is_resumed=resume_interrupt is not None,
+            ) as trace:
                 self.walk = RunWalk(
                     session=session,
+                    run_store=runs,
                     run=run,
                     thread_id=run.thread_id,
                     project=project,
@@ -129,7 +132,7 @@ class RunExecution:
                     trace=trace,
                     config=config,
                     limits=ExecutionConfig.model_validate(config),
-                    run_usage=usage_of(run.usage_json),
+                    run_usage=usage_in(run.usage),
                     month_before=month_before,
                     month_budget=month_budget,
                 )
@@ -145,13 +148,11 @@ class RunExecution:
                     trace.fail(exc)
             return self._finish()
 
-    def _month_budget(self, session: Session, run: RunRow) -> tuple[float | None, float]:
-        """What the user who started the run may spend in a month, and what they spent this month
-        in other runs."""
+    def _month_budget(self, session: Session, run: Run) -> float | None:
+        """What the user who started the run may spend in a month."""
         budget = sync_accounts_facade(session).monthly_budget_usd(run.started_by)
-        runs = self.dependencies.runs
-        month_budget = runs.default_monthly_budget_usd if budget is None else budget
-        return month_budget, run_usage_totals.spent_beside(session, run)
+        settings = self.dependencies.runs
+        return settings.default_monthly_budget_usd if budget is None else budget
 
     def _walk(self, state: REState) -> None:
         run = self.walk.run
@@ -198,7 +199,10 @@ class RunExecution:
         return self.steps.step is not None and self.steps.finish()
 
     def _fail_unexpected(self, exc: Exception) -> None:
-        self.walk.run = self.walk.session.get_one(RunRow, self.run_id)
+        # The transaction rolled back: the run is read again as it was committed last.
+        committed = self.walk.run_store.current(self.run_id)
+        if committed is not None:
+            self.walk.run = committed
         if self.steps.step is not None:
             step = self.walk.session.get(RunStepRow, self.steps.step.id)
             if step is not None:
@@ -212,16 +216,15 @@ class RunExecution:
         of the thread start when this one succeeded."""
         session = self.walk.session
         self.walk.thread_messages.writes.lock_thread(self.walk.thread_id)
-        run = session.get(RunRow, self.run_id, populate_existing=True)
+        run = self.walk.reload_run()
         if run is None:
             return None
-        self.walk.run = run
         if run.status == RunStatus.CANCELLED:
             self._end_thread()
             session.commit()
             return None
         if self.walk.paused:
-            run.status = RunStatus.INTERRUPTED
+            run.pause()
             self.walk.commit()
             return None
         current = self.walk.state
@@ -233,20 +236,22 @@ class RunExecution:
                 ErrorCode.NODE_FAILED if error is None else error["code"],
                 (error and error["message"]) or "the workflow failed",
             )
-        run.status = RunStatus.FAILED if failed else RunStatus.SUCCEEDED
-        run.finished_at = utcnow()
-        run.usage_json = run_json_bytes(self.walk.run_usage)
+        run.record_usage(self.walk.run_usage)
         journal = self.walk.journal
         journal.step_id = None
         if failed and self.walk.failure is not None:
-            run.error_code, run.error_message = self.walk.failure
-            run.error_stage = run.current_stage
+            code, message = self.walk.failure
+            run.fail(utcnow(), code, message)
             journal.emit(
                 RunEventType.ERROR,
-                {"message": run.error_message, "code": run.error_code, "stage": run.error_stage},
+                {"message": message, "code": code, "stage": run.current_stage},
             )
+        else:
+            run.succeed(utcnow())
         journal.emit(RunEventType.DONE, {"status": run.status})
         self._end_thread()
+        # The run ends before the next one starts: a thread has one unfinished run of a workflow.
+        self.walk.run_store.save(run)
         follow_up = self._start_follow_up() if run.status == RunStatus.SUCCEEDED else None
         if follow_up is not None and self.start_next is not None:
             self.start_next(session, follow_up)
@@ -274,32 +279,15 @@ class RunExecution:
         waiting = self.walk.pending_messages()
         if not waiting:
             return None
+        runs = self.walk.run_store
+        follow_up = runs.follow_up_of(
+            self.walk.run, RunId(new_id()), workflow.stage_names.INTENT_ROUTING
+        )
         try:
-            run = service.create_run_sync(
-                self.walk.session,
-                self.walk.thread_id,
-                lambda number: RunRow(
-                    id=new_id(),
-                    thread_id=self.walk.thread_id,
-                    project_id=self.walk.project.id,
-                    number=number,
-                    started_by=self.walk.run.started_by,
-                    workflow_name=self.walk.run.workflow_name,
-                    workflow_version=self.walk.run.workflow_version,
-                    status=RunStatus.QUEUED,
-                    current_stage=workflow.stage_names.INTENT_ROUTING,
-                    run_config_json=self.walk.run.run_config_json,
-                    input_json=run_json_bytes(
-                        run_config_rules.choices_input(
-                            run_config_rules.choices_of(self.walk.run.input_json)
-                        )
-                    ),
-                    usage_json=run_json_bytes(zero_usage()),
-                ),
-            )
-        except service.RunConflictError as conflict:
+            run = runs.start(follow_up)
+        except UnfinishedRunExistsError as conflict:
             self.walk.thread_messages.deliveries.attach_to_run(
-                [message.id for message in waiting], conflict.existing.id
+                [message.id for message in waiting], conflict.existing_run_id
             )
             return None
         except NotNumberedError:

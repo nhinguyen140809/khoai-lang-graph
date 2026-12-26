@@ -197,7 +197,12 @@ async def _reply_one(
         context.clients,
         resolved,
     )
-    with walk_trace(run):
+    with walk_trace(
+        run_id=run.id,
+        thread_id=run.thread_id,
+        project_id=run.project_id,
+        workflow_name=run.workflow_name,
+    ):
         outcome = await assistant_service.decide(session, asked, watcher)
     run = await session.run_sync(lock_run, job.run_id)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
