@@ -35,20 +35,14 @@ if TYPE_CHECKING:
 
 
 def role_models() -> dict[AgentRole, ModelId]:
-    """The per-role model map of a run: empty — each role resolves through
+    """The per-role model map of a run: empty: each role resolves through
     `config/models.yaml` (defaults/roles) against the gateway env keys."""
     return {}
 
 
-async def unfinished_run_of_thread(
-    session: AsyncSession, thread_id: ThreadId, workflow_name: str
-) -> RunRow | None:
+def unfinished_run(thread_id: ThreadId, workflow_name: str) -> Select[RunRow]:
     """The run of a workflow in the thread that is queued, running or waiting for a review, if
     there is one: a thread has at most one for each workflow."""
-    return await session.scalar(_unfinished_run(thread_id, workflow_name))
-
-
-def _unfinished_run(thread_id: ThreadId, workflow_name: str) -> Select[RunRow]:
     return (
         select(RunRow)
         .where(
@@ -90,7 +84,7 @@ def create_run_sync(
 
     def refuse_second_unfinished(run: RunRow) -> None:
         if run.status in UNFINISHED_RUN_STATUSES:
-            existing = session.scalar(_unfinished_run(thread_id, run.workflow_name))
+            existing = session.scalar(unfinished_run(thread_id, run.workflow_name))
             if existing is not None:
                 raise RunConflictError(existing)
 

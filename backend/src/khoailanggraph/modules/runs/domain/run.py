@@ -72,6 +72,15 @@ class NewRun:
     chosen_settings: Mapping[str, object]
 
 
+class UnfinishedRunExistsError(Exception):
+    """The thread already has an unfinished run of the workflow, which another request started
+    between the moment this one looked and the moment it wrote."""
+
+    def __init__(self, existing: Run) -> None:
+        super().__init__("the thread has an unfinished run of this workflow")
+        self.existing = existing
+
+
 @dataclass(slots=True, kw_only=True)
 class Run:
     """A run of a workflow in a thread: its number in the thread, the version of the workflow it
@@ -113,6 +122,53 @@ class Run:
         """Whether the run waits at an interrupt for the answer of the user."""
         return self.status is RunStatus.INTERRUPTED
 
+    def begin_walk(self, now: datetime) -> None:
+        """A walker takes the run: a queued run starts running; a running run, whose walker
+        stopped, goes on. The time it first started stays."""
+        if self.status is not RunStatus.RUNNING:
+            self._move_to(RunStatus.RUNNING)
+        self.started_at = self.started_at or now
+
+    def begin_step(self, stage: StageName) -> int:
+        """Count a step that begins at `stage`, and return its number in the run."""
+        self._check_not_finished()
+        self.step_count += 1
+        self.current_stage = stage
+        return self.step_count
+
+    def reach(self, stage: StageName, iteration_count: int) -> None:
+        """The work of the run is now at `stage`, and the workflow went round its loop
+        `iteration_count` times."""
+        self._check_not_finished()
+        self.current_stage = stage
+        self.iteration_count = iteration_count
+
+    def record_usage(self, usage: Mapping[str, object]) -> None:
+        """What the run has used so far: tokens, cost and time. A call of a model that ends after
+        the run was cancelled was paid for, so a finished run still counts it."""
+        self.usage = MappingProxyType(dict(usage))
+
+    def note_last_event(self, event_id: int, now: datetime) -> None:
+        """The last event that the run wrote, so a client that reads it knows where its stream
+        stands; a finished run notes the events that end it too."""
+        self.last_event_id = event_id
+        self.updated_at = now
+
+    def pause(self) -> None:
+        """The running run waits at a review for the answer of the user."""
+        self._move_to(RunStatus.INTERRUPTED)
+
+    def succeed(self, now: datetime) -> None:
+        """The running run reached the end of its workflow."""
+        self._move_to(RunStatus.SUCCEEDED)
+        self.finished_at = now
+
+    def fail(self, now: datetime, code: ErrorCode, message: str | None) -> None:
+        """The run ends with an error at the stage where it stands."""
+        self._move_to(RunStatus.FAILED)
+        self.failure = RunFailure(code=code, message=message, stage=self.current_stage)
+        self.finished_at = now
+
     def cancel(self, now: datetime) -> None:
         """Stop the run that has not ended; a finished run raises `invalid_state`."""
         self._move_to(RunStatus.CANCELLED)
@@ -123,6 +179,10 @@ class Run:
         if not self.waits_for_review:
             raise invalid_state(messages.RUN_NOT_IN_REVIEW)
         self._move_to(RunStatus.RUNNING)
+
+    def _check_not_finished(self) -> None:
+        if self.is_finished:
+            raise invalid_state(messages.RUN_ALREADY_FINISHED.format(status=self.status))
 
     def _move_to(self, status: RunStatus) -> None:
         if status not in RUN_TRANSITIONS[self.status]:

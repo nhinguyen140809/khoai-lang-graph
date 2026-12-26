@@ -17,6 +17,7 @@ from khoailanggraph.modules.model_access.usage import (
     Usage,
     add_usage,
     cost_of,
+    usage_in,
     usage_of,
     zero_usage,
 )
@@ -32,6 +33,7 @@ __all__ = [
     "cost_of",
     "load_registry",
     "turn_off_langsmith",
+    "usage_in",
     "usage_of",
     "zero_usage",
 ]

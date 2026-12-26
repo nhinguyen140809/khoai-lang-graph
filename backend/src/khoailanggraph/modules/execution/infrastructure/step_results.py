@@ -5,8 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
-from khoailanggraph.modules.runs.infrastructure.tables import DirectiveRow
-from khoailanggraph.shared.random_ids import UUID
+from khoailanggraph.modules.runs import run_directive_sink
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -28,10 +27,7 @@ def save_results(
         run_unit_of_work(session).save(result.changes, journal)
         for report in result.reports:
             journal.add_report(report)
-        for directive_id in result.directives:
-            directive = session.get(DirectiveRow, UUID(directive_id))
-            if directive is not None and directive.consumed_by_step_id is None:
-                directive.consumed_by_step_id = journal.step_id
+        run_directive_sink(session).mark_received(result.directives, journal.step_id)
 
 
 def forget_results(results: list[StepResult]) -> None:

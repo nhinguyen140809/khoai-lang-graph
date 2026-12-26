@@ -13,16 +13,21 @@ holds it when the message enters the workflow instead.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from types import MappingProxyType
+from typing import TYPE_CHECKING
 from uuid import UUID
 
-from sqlalchemy import delete, select
-
 from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
-from khoailanggraph.modules.model_access import add_usage, usage_of, zero_usage
+from khoailanggraph.modules.model_access import add_usage, usage_in, zero_usage
 from khoailanggraph.modules.projects import projects_facade
-from khoailanggraph.modules.runs.infrastructure import service as runs_service
-from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
+from khoailanggraph.modules.runs import (
+    NewRun,
+    Run,
+    RunStep,
+    run_event_log,
+    run_step_store,
+    run_store,
+)
 from khoailanggraph.modules.threads import (
     ArtifactLink,
     ItemLink,
@@ -32,10 +37,10 @@ from khoailanggraph.modules.threads import (
     async_thread_message_store,
 )
 from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
-from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
+from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
-from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId, RunId
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_event_type import RunEventType
@@ -43,8 +48,10 @@ from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
+    from datetime import datetime
 
     from sqlalchemy.ext.asyncio import AsyncSession
+    from sqlalchemy.orm import Session
 
     from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision
     from khoailanggraph.modules.assistant.infrastructure.service import AssistantOutcome
@@ -52,7 +59,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
-    from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
+    from khoailanggraph.shared.types.aggregate_ids import UserId
 
 # The only node of the workflow: the definition names it and its stage, and the step is theirs.
 NODE = ASSISTANCE.agent_node
@@ -152,209 +159,230 @@ def _run_config(language: str) -> dict[str, object]:
 
 async def start_reply(
     session: AsyncSession, user_id: UserId, thread: ThreadSnapshot, message: ThreadMessage
-) -> RunRow:
+) -> Run:
     """Write the run of the assistance workflow that replies to a message, while it works.
 
     The run is `running` with its one step; `message` is the message of the user, which becomes a
-    message of the run. `RunConflictError` says that the thread has an unfinished run of the
-    assistance workflow already: the message waits for it.
+    message of the run. `UnfinishedRunExistsError` says that the thread has an unfinished run of
+    the assistance workflow already: the message waits for it.
     """
     project = await projects_facade(session).project_of_any_owner(thread.project_id)
     language = Language.EN if project is None else project.output_language
-    now = utcnow()
-    stage = ASSISTANCE.agent_stage
-    run = await runs_service.create_run(
-        session,
-        thread.id,
-        lambda number: RunRow(
-            id=new_id(),
-            thread_id=thread.id,
-            project_id=thread.project_id,
-            number=number,
-            started_by=user_id,
-            workflow_name=ASSISTANCE.name,
-            workflow_version=ASSISTANCE.version,
-            status=RunStatus.RUNNING,
-            current_stage=stage,
-            run_config_json=json_bytes(_run_config(language)),
-            usage_json=json_bytes(dict(zero_usage())),
-            step_count=1,
-            started_at=now,
-        ),
+    new_run = NewRun(
+        id=RunId(new_id()),
+        thread_id=thread.id,
+        project_id=thread.project_id,
+        started_by=user_id,
+        workflow_name=ASSISTANCE.name,
+        workflow_version=ASSISTANCE.version,
+        current_stage=ASSISTANCE.agent_stage,
+        config=MappingProxyType(_run_config(language)),
+        retry_of_run_id=None,
+        retry_from_step_id=None,
+        chosen_settings=MappingProxyType({}),
     )
-    await session.flush()
-    run.last_event_id = 0
-    _begin_step(session, run)
-    await session.flush()
+    run = await session.run_sync(_start, new_run, utcnow())
     await async_thread_message_store(session).deliveries.attach_to_run([message.id], run.id)
     return run
 
 
-def _begin_step(session: AsyncSession, run: RunRow) -> None:
-    """Add the next step of the run, which is the assistant at work."""
-    stage = ASSISTANCE.agent_stage
-    step = RunStepRow(
-        id=new_id(),
-        run_id=run.id,
-        sequence=run.step_count,
-        node=NODE,
-        agent_role=NODE,
-        stage=stage,
-        status=StepStatus.RUNNING,
-        usage_json=json_bytes(dict(zero_usage())),
-        notes_json=json_bytes([]),
-        started_at=utcnow(),
-    )
-    session.add(step)
-    data = {"node": NODE, "step_id": str(step.id), "agent_role": NODE, "stage": stage}
-    _add_event(session, run, RunEventType.NODE_START, data, step)
+class _Recording:
+    """The run of a reply and the step that the assistant works in, read and changed in one
+    synchronous transaction."""
 
+    def __init__(self, sync: Session) -> None:
+        self._sync = sync
+        self.runs = run_store(sync)
+        self.steps = run_step_store(sync)
+        self._events = run_event_log(sync)
+        self.step: RunStep | None = None
 
-def _add_event(
-    session: AsyncSession,
-    run: RunRow,
-    kind: Literal[
-        RunEventType.NODE_START, RunEventType.STEP_NOTE, RunEventType.NODE_END, RunEventType.DONE
-    ],
-    data: Mapping[str, object],
-    step: RunStepRow | None = None,
-) -> None:
-    """Add the next event of the run, about one of its steps or about the run itself."""
-    run.last_event_id += 1
-    session.add(
-        RunEventRow(
+    def read(self, run_id: RunId) -> Run | None:
+        """The run as it is stored now, and its last step, which the assistant works in."""
+        run = self.runs.current(run_id)
+        if run is not None:
+            self.step = self.steps.last_step_after(run_id, 0)
+        return run
+
+    def tell(
+        self, run: Run, kind: RunEventType, data: Mapping[str, object], step_id: UUID | None = None
+    ) -> None:
+        """Add the next event of the run, about one of its steps or about the run itself."""
+        run.note_last_event(self._events.append(run.id, kind, data, step_id), utcnow())
+
+    def begin_step(self, run: Run, now: datetime) -> None:
+        """Add the next step of the run, which is the assistant at work."""
+        stage = ASSISTANCE.agent_stage
+        step = RunStep.begin(
+            step_id=new_id(),
             run_id=run.id,
-            sequence=run.last_event_id,
-            step_id=step.id if step is not None else None,
-            type=kind,
-            data_json=json_bytes(data),
+            sequence=run.begin_step(stage),
+            node=NODE,
+            agent_role=ASSISTANCE.agent_role,
+            stage=stage,
+            iteration=0,
+            subject_item_id=None,
+            now=now,
         )
-    )
+        self.steps.add(step)
+        self.step = step
+        data = {"node": NODE, "step_id": str(step.id), "agent_role": NODE, "stage": stage}
+        self.tell(run, RunEventType.NODE_START, data, step.id)
+
+    def keep(self, run: Run) -> None:
+        """Write what changed of the run and of its working step."""
+        self.runs.save(run)
+        if self.step is not None:
+            self.steps.save(self.step)
+        self._sync.flush()
 
 
-async def begin_again(session: AsyncSession, run: RunRow, reason: str) -> None:
+def _start(sync: Session, new_run: NewRun, now: datetime) -> Run:
+    recording = _Recording(sync)
+    run = recording.runs.start(new_run)
+    run.begin_walk(now)
+    recording.begin_step(run, now)
+    recording.keep(run)
+    return run
+
+
+async def begin_again(session: AsyncSession, run: Run, reason: str) -> None:
     """Reply in a new step: the process that replied stopped in the last one. What that step cost
     stays in the run, and the messages that it took in wait for the new one."""
-    lost = await _step_of(session, run)
+    lost_step_id = await session.run_sync(_begin_again, run.id, reason, utcnow())
+    if lost_step_id is not None:
+        await async_thread_message_store(session).deliveries.take_back_from_step(lost_step_id)
+
+
+def _begin_again(sync: Session, run_id: RunId, reason: str, now: datetime) -> UUID | None:
+    recording = _Recording(sync)
+    run = recording.read(run_id)
+    if run is None:
+        return None
+    lost = recording.step
     if lost is not None:
-        lost.status = StepStatus.FAILED
-        lost.error = reason
-        lost.finished_at = utcnow()
-        await async_thread_message_store(session).deliveries.take_back_from_step(lost.id)
+        lost.undo(now, reason)
+        recording.steps.save(lost)
         data = {"node": NODE, "step_id": str(lost.id), "status": lost.status}
-        _add_event(session, run, RunEventType.NODE_END, data, lost)
-    run.step_count += 1
-    _begin_step(session, run)
-    await session.flush()
+        recording.tell(run, RunEventType.NODE_END, data, lost.id)
+    recording.begin_step(run, now)
+    recording.keep(run)
+    return None if lost is None else lost.id
 
 
-async def _step_of(session: AsyncSession, run: RunRow) -> RunStepRow | None:
-    """The step that the assistant works in: the last one of the run."""
-    return await session.scalar(
-        select(RunStepRow)
-        .where(RunStepRow.run_id == run.id)
-        .order_by(RunStepRow.sequence.desc())
-        .limit(1)
-    )
-
-
-async def record_usage(session: AsyncSession, run: RunRow, model_id: str, usage: Usage) -> Usage:
+async def record_usage(session: AsyncSession, run: Run, model_id: str, usage: Usage) -> Usage:
     """Keep what the step has used until now, and return what the run has: its lost steps too."""
-    step = await _step_of(session, run)
-    if step is None:
+    return await session.run_sync(_record_usage, run.id, model_id, usage)
+
+
+def _record_usage(sync: Session, run_id: RunId, model_id: str, usage: Usage) -> Usage:
+    recording = _Recording(sync)
+    run = recording.read(run_id)
+    step = recording.step
+    if run is None or step is None:
         return usage
-    step.model_id = model_id or None
-    step.usage_json = json_bytes(dict(usage))
-    await session.flush()
+    step.record_calls(model_id or None, usage, step.llm_calls)
+    recording.steps.save(step)
     total = zero_usage()
-    for stored in await session.scalars(
-        select(RunStepRow.usage_json).where(RunStepRow.run_id == run.id)
-    ):
-        total = add_usage(total, usage_of(stored))
-    run.usage_json = json_bytes(dict(total))
-    await session.flush()
+    for each in recording.steps.steps_of_run(run_id):
+        total = add_usage(total, usage_in(each.usage))
+    run.record_usage(total)
+    recording.keep(run)
     return total
 
 
-async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str | None) -> None:
+async def note_call(session: AsyncSession, run: Run, tool: str, subject: str | None) -> None:
     """Show a call of a tool in the run as it starts: a note of kind `tool` on its step, and the
     event that a stream of the run sends for it."""
-    step = await _step_of(session, run)
     note = _note_of(tool, subject)
-    if step is None or note is None:
+    if note is not None:
+        await session.run_sync(_note_call, run.id, note)
+
+
+def _note_call(sync: Session, run_id: RunId, note: Mapping[str, str]) -> None:
+    recording = _Recording(sync)
+    run = recording.read(run_id)
+    step = recording.step
+    if run is None or step is None:
         return
-    notes: list[object] = [*read_list(step.notes_json), note]
-    step.notes_json = json_bytes(notes)
-    step.llm_calls = len(notes)
-    _add_event(session, run, RunEventType.STEP_NOTE, {"step_id": str(step.id), **note}, step)
-    await session.flush()
+    notes = [*step.notes, note]
+    step.keep_notes(notes)
+    step.record_calls(step.model_id, step.usage, len(notes))
+    recording.tell(run, RunEventType.STEP_NOTE, {"step_id": str(step.id), **note}, step.id)
+    recording.keep(run)
+
+
+def _working_step_id(sync: Session, run_id: RunId) -> UUID | None:
+    step = run_step_store(sync).last_step_after(run_id, 0)
+    return None if step is None else step.id
 
 
 async def take_arrived(
-    session: AsyncSession, run: RunRow, first: ThreadMessage
+    session: AsyncSession, run: Run, first: ThreadMessage
 ) -> list[ThreadMessage]:
     """The messages that came into the run while it works, taken in by its step now: they were
     `pending`, and are `delivered` in the step. `first` is the message that the run replies to."""
-    step = await _step_of(session, run)
+    step_id = await session.run_sync(_working_step_id, run.id)
     store = async_thread_message_store(session)
     arrived = [
         message
         for message in await store.reads.pending_messages(run.thread_id)
         if message.run_id == run.id and message.id != first.id
     ]
-    await store.deliveries.mark_delivered(
-        [message.id for message in arrived], step.id if step is not None else None
-    )
+    await store.deliveries.mark_delivered([message.id for message in arrived], step_id)
     return arrived
 
 
 async def finish_reply(
-    session: AsyncSession, thread: ThreadSnapshot, run: RunRow, outcome: AssistantOutcome
+    session: AsyncSession, thread: ThreadSnapshot, run: Run, outcome: AssistantOutcome
 ) -> ThreadMessage:
     """End the run of a reply: its usage and cost, and the reply as a message of the run, with
     the commands that the client runs once. The notes of its calls were written as they were
     made."""
     await async_thread_message_store(session).writes.lock_thread(thread.id)
-    step = await _step_of(session, run)
-    now = utcnow()
     await record_usage(session, run, outcome.model_id, outcome.usage)
+    await session.run_sync(_finish, run.id, len(outcome.reads.calls) + 1, utcnow())
+    return await record_reply(session, thread, outcome.decision, outcome.reads, run_id=run.id)
+
+
+def _finish(sync: Session, run_id: RunId, calls: int, now: datetime) -> None:
+    recording = _Recording(sync)
+    run = recording.read(run_id)
+    if run is None:
+        return
+    step = recording.step
     if step is not None:
-        step.status = StepStatus.SUCCEEDED
-        step.llm_calls = len(outcome.reads.calls) + 1
-        step.finished_at = now
-    step_id = str(step.id) if step is not None else None
-    ended = {"node": NODE, "step_id": step_id, "status": StepStatus.SUCCEEDED}
-    _add_event(session, run, RunEventType.NODE_END, ended, step)
-    _add_event(session, run, RunEventType.DONE, {"status": RunStatus.SUCCEEDED})
-    run.status = RunStatus.SUCCEEDED
-    run.finished_at = now
-    reply = await record_reply(session, thread, outcome.decision, outcome.reads, run_id=run.id)
-    await session.flush()
-    return reply
+        step.record_calls(step.model_id, step.usage, calls)
+        step.succeed(now, ())
+    step_id = None if step is None else step.id
+    ended = {"node": NODE, "step_id": None if step_id is None else str(step_id)}
+    recording.tell(run, RunEventType.NODE_END, {**ended, "status": StepStatus.SUCCEEDED}, step_id)
+    recording.tell(run, RunEventType.DONE, {"status": RunStatus.SUCCEEDED})
+    run.succeed(now)
+    recording.keep(run)
 
 
-async def discard_reply(session: AsyncSession, run: RunRow) -> None:
+async def discard_reply(session: AsyncSession, run: Run) -> None:
     """Remove the run made for a message that turned out to belong to the work of the project: it
     has no reply to show."""
     await async_thread_message_store(session).writes.lock_thread(run.thread_id)
-    await session.execute(delete(RunEventRow).where(RunEventRow.run_id == run.id))
-    await session.execute(delete(RunStepRow).where(RunStepRow.run_id == run.id))
-    await session.delete(run)
-    await session.flush()
+    await session.run_sync(lambda sync: run_store(sync).discard(run.id))
 
 
-async def fail_reply(session: AsyncSession, run: RunRow, reason: str) -> None:
+async def fail_reply(session: AsyncSession, run: Run, reason: str) -> None:
     """End the run of a reply that could not be written."""
     await async_thread_message_store(session).writes.lock_thread(run.thread_id)
-    step = await _step_of(session, run)
-    if step is not None:
-        step.status = StepStatus.FAILED
-        step.error = reason
-        step.finished_at = utcnow()
-    run.status = RunStatus.FAILED
-    run.error_code = ErrorCode.ASSISTANT_FAILED
-    run.error_message = reason
-    run.error_stage = run.current_stage
-    run.finished_at = utcnow()
-    _add_event(session, run, RunEventType.DONE, {"status": RunStatus.FAILED})
-    await session.flush()
+    await session.run_sync(_fail, run.id, reason, utcnow())
+
+
+def _fail(sync: Session, run_id: RunId, reason: str, now: datetime) -> None:
+    recording = _Recording(sync)
+    run = recording.read(run_id)
+    if run is None:
+        return
+    step = recording.step
+    if step is not None and step.is_running:
+        step.fail(now, reason, ())
+    run.fail(now, ErrorCode.ASSISTANT_FAILED, reason)
+    recording.tell(run, RunEventType.DONE, {"status": RunStatus.FAILED})
+    recording.keep(run)

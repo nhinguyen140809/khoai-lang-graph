@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT as ASSISTANT_RECIPE
+from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.prompts import load_cached
 from khoailanggraph.modules.workflow.requirements_engineering import (
@@ -109,9 +110,9 @@ class AssistanceWorkflow(Workflow):
         return assistance_definition.ASSISTANT_ROLE
 
     @property
-    def agent_node(self) -> str:
+    def agent_node(self) -> NodeId:
         """The one agent node, whose step answers the message."""
-        return assistance_definition.ASSISTANT_NODE
+        return NodeId(assistance_definition.ASSISTANT_NODE)
 
     @property
     def agent_stage(self) -> StageName:

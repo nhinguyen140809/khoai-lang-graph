@@ -26,6 +26,7 @@ if TYPE_CHECKING:
     from pydantic import JsonValue
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.runs.domain.run import Run
     from khoailanggraph.modules.runs.infrastructure.tables import (
         DirectiveRow,
         HumanDecisionRow,
@@ -35,36 +36,36 @@ if TYPE_CHECKING:
     )
 
 
-def runs_output(row: RunRow) -> schemas.Run:
+def run_output(run: Run) -> schemas.Run:
     """A run with every field that the API shows of it."""
-    config = read_object(row.run_config_json)
+    failure = run.failure
     return schemas.Run(
-        id=str(row.id),
-        thread_id=str(row.thread_id),
-        project_id=str(row.project_id),
-        number=row.number,
-        started_by=str(row.started_by),
-        workflow_name=row.workflow_name,
-        workflow_version=row.workflow_version,
-        status=row.status,
-        current_stage=row.current_stage,
-        iteration_count=row.iteration_count,
-        run_config=schemas.RunConfig.model_validate(config),
-        retry_of_run_id=str(row.retry_of_run_id) if row.retry_of_run_id else None,
+        id=str(run.id),
+        thread_id=str(run.thread_id),
+        project_id=str(run.project_id),
+        number=run.number,
+        started_by=str(run.started_by),
+        workflow_name=run.workflow_name,
+        workflow_version=run.workflow_version,
+        status=run.status,
+        current_stage=run.current_stage,
+        iteration_count=run.iteration_count,
+        run_config=schemas.RunConfig.model_validate(dict(run.config)),
+        retry_of_run_id=str(run.retry_of_run_id) if run.retry_of_run_id else None,
         error=(
-            schemas.RunError(
-                code=row.error_code,
-                message=str(row.error_message),
-                stage=StageName(str(row.error_stage)),
+            None
+            if failure is None
+            else schemas.RunError(
+                code=failure.code,
+                message=str(failure.message),
+                stage=StageName(str(failure.stage)),
             )
-            if row.error_code
-            else None
         ),
-        usage=schemas.Usage.model_validate(read_object(row.usage_json)),
-        step_count=row.step_count,
-        last_event_id=row.last_event_id,
-        started_at=row.started_at,
-        finished_at=row.finished_at,
+        usage=schemas.Usage.model_validate(dict(run.usage)),
+        step_count=run.step_count,
+        last_event_id=run.last_event_id,
+        started_at=run.started_at,
+        finished_at=run.finished_at,
     )
 
 

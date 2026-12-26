@@ -18,6 +18,12 @@ def json_bytes(value: object) -> bytes:
     return json.dumps(value, ensure_ascii=False).encode("utf-8")
 
 
+def json_bytes_with_text(value: object) -> bytes:
+    """The value as JSON text in UTF-8, with every character written as itself; ids, times and
+    other values that JSON cannot hold are written as their text."""
+    return json.dumps(value, ensure_ascii=False, default=str).encode("utf-8")
+
+
 def read_object(column: bytes | None) -> dict[str, JsonValue]:
     """The JSON object of a column; empty when the column holds nothing or something else."""
     value = _read(column)

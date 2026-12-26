@@ -18,7 +18,7 @@ from khoailanggraph.modules.execution.infrastructure.replying import (
     give_up,
     reply_to_message,
 )
-from khoailanggraph.modules.runs.infrastructure.config import choices_input, choices_of
+from khoailanggraph.modules.runs import choices_input, choices_of
 from khoailanggraph.modules.threads import MessageId
 from khoailanggraph.shared.database.db import make_async_engine, make_session_factory
 from khoailanggraph.shared.database.json_bytes import json_bytes

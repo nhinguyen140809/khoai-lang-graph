@@ -75,7 +75,8 @@ def run_of_row(row: RunRow) -> Run:
     )
 
 
-def _interrupt_of_row(row: InterruptRow) -> Interrupt:
+def interrupt_of_row(row: InterruptRow) -> Interrupt:
+    """The interrupt that a row keeps."""
     return Interrupt(
         id=row.id,
         run_id=row.run_id,
@@ -169,7 +170,7 @@ class SqlInterruptRepository(InterruptRepository):
     async def by_id(self, interrupt_id: UUID) -> Interrupt | None:
         """The interrupt with this id; None when there is none."""
         row = await self._db.get(InterruptRow, interrupt_id)
-        return None if row is None else _interrupt_of_row(row)
+        return None if row is None else interrupt_of_row(row)
 
     async def pending_of_run(self, run_id: RunId) -> Sequence[Interrupt]:
         """The interrupts of the run that wait for an answer."""
@@ -178,7 +179,7 @@ class SqlInterruptRepository(InterruptRepository):
                 InterruptRow.run_id == run_id, InterruptRow.status == InterruptStatus.PENDING
             )
         )
-        return [_interrupt_of_row(row) for row in rows.all()]
+        return [interrupt_of_row(row) for row in rows.all()]
 
     async def save(self, interrupt: Interrupt) -> None:
         """Keep the status of the interrupt and when it was resolved."""
