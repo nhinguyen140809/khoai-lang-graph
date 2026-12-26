@@ -36,7 +36,7 @@ from khoailanggraph.modules.runs import (
     resolve_run_config,
     run_store,
 )
-from khoailanggraph.modules.threads import async_thread_message_store, threads_facade
+from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
     MAIN_WORKFLOW,

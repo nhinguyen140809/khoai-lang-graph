@@ -14,11 +14,8 @@ from khoailanggraph.modules.runs.application.ports import (
     ThreadOfRun,
 )
 from khoailanggraph.modules.runs.infrastructure import config as run_config
-from khoailanggraph.modules.threads import (
-    ThreadStage,
-    async_thread_message_store,
-    threads_facade,
-)
+from khoailanggraph.modules.threads import ThreadStage
+from khoailanggraph.modules.threads.adapters import async_thread_message_store, threads_facade
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession

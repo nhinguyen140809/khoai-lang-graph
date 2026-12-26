@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs import interrupt_store, run_event_log
-from khoailanggraph.modules.threads import thread_message_store
+from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 

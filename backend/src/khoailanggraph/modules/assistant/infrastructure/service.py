@@ -40,7 +40,7 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
 )
 from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.runs import project_run_reads, run_role_models
-from khoailanggraph.modules.threads import async_thread_message_store
+from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.context import ContextBuilder
 

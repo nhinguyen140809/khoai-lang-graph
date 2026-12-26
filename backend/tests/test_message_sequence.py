@@ -12,12 +12,8 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.threads import (
-    MessageAuthor,
-    NewMessage,
-    async_thread_message_store,
-    thread_message_store,
-)
+from khoailanggraph.modules.threads import MessageAuthor, NewMessage
+from khoailanggraph.modules.threads.adapters import async_thread_message_store, thread_message_store
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.shared.database import numbering
 from khoailanggraph.shared.database.db import Base

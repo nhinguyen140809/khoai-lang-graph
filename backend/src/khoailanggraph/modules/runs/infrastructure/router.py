@@ -40,7 +40,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.threads import OwnsThread
+from khoailanggraph.modules.threads.adapters import OwnsThread
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.shared.database.json_bytes import read_object
 from khoailanggraph.shared.database.paging import fetch_page

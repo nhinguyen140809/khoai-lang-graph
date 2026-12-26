@@ -27,8 +27,8 @@ from khoailanggraph.modules.runs import (
     run_store,
     usage_of_run,
 )
-from khoailanggraph.modules.threads import (
-    MessageDelivery,
+from khoailanggraph.modules.threads import MessageDelivery
+from khoailanggraph.modules.threads.adapters import (
     OwnedThreadSnapshot,
     OwnsThread,
     async_thread_message_store,

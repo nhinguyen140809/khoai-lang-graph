@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.runs import run_event_log, run_step_store, run_store
-from khoailanggraph.modules.threads import thread_message_store
+from khoailanggraph.modules.threads.adapters import thread_message_store
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory

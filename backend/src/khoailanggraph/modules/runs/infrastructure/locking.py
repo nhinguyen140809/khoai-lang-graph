@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.threads import thread_message_store
+from khoailanggraph.modules.threads.adapters import thread_message_store
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session

@@ -33,8 +33,8 @@ from khoailanggraph.modules.threads import (
     MessageAuthor,
     MessageCommand,
     NewMessage,
-    async_thread_message_store,
 )
+from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.usage.adapters import sync_cost_ledger
 from khoailanggraph.modules.workflow import ASSISTANCE, StepStatus, fit_note
