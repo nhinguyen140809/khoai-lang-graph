@@ -12,7 +12,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message, add_message_sync
+from khoailanggraph.modules.threads import (
+    MessageAuthor,
+    NewMessage,
+    async_thread_message_store,
+    thread_message_store,
+)
 from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
 from khoailanggraph.shared.database import numbering
 from khoailanggraph.shared.database.db import Base
@@ -21,6 +26,9 @@ from khoailanggraph.shared.types.aggregate_ids import ThreadId
 if TYPE_CHECKING:
     from collections.abc import AsyncIterator
     from pathlib import Path
+
+
+A_MESSAGE = NewMessage(author=MessageAuthor.USER, content="A message.")
 
 
 def _message(thread_id: ThreadId, sequence: int) -> MessageRow:
@@ -53,8 +61,9 @@ def test_two_messages_of_a_thread_never_share_a_sequence() -> None:
 async def test_a_message_is_numbered_after_the_last_one(session: AsyncSession) -> None:
     thread_id = ThreadId(uuid4())
 
-    first = await add_message(session, thread_id, lambda n: _message(thread_id, n))
-    second = await add_message(session, thread_id, lambda n: _message(thread_id, n))
+    writes = async_thread_message_store(session).writes
+    first = await writes.post(thread_id, A_MESSAGE)
+    second = await writes.post(thread_id, A_MESSAGE)
 
     assert (first.sequence, second.sequence) == (1, 2)
 
@@ -64,17 +73,13 @@ async def test_a_message_that_finds_its_number_taken_is_written_with_the_next_on
 ) -> None:
     """Another request wrote number 1 after this one read that the thread had no message."""
     thread_id = ThreadId(uuid4())
-    await add_message(session, thread_id, lambda n: _message(thread_id, n))
-    asked: list[int] = []
+    writes = async_thread_message_store(session).writes
+    await writes.post(thread_id, A_MESSAGE)
 
-    def build(number: int) -> MessageRow:
-        asked.append(number)
-        return _message(thread_id, number)
+    with patch.object(numbering, "next_number", side_effect=[1, 2]) as asked:
+        written = await writes.post(thread_id, A_MESSAGE)
 
-    with patch.object(numbering, "next_number", side_effect=[1, 2]):
-        written = await add_message(session, thread_id, build)
-
-    assert asked == [1, 2], "number 1 was refused, then the next one was asked for"
+    assert asked.call_count == 2, "number 1 was refused, then the next one was asked for"
     assert written.sequence == 2
 
 
@@ -83,15 +88,11 @@ def test_the_same_holds_for_the_messages_that_a_run_writes() -> None:
     Base.metadata.create_all(engine)
     thread_id = ThreadId(uuid4())
     with Session(engine) as session:
-        add_message_sync(session, thread_id, lambda n: _message(thread_id, n))
-        asked: list[int] = []
+        writes = thread_message_store(session).writes
+        writes.post(thread_id, A_MESSAGE)
 
-        def build(number: int) -> MessageRow:
-            asked.append(number)
-            return _message(thread_id, number)
+        with patch.object(numbering, "next_number", side_effect=[1, 2]) as asked:
+            written = writes.post(thread_id, A_MESSAGE)
 
-        with patch.object(numbering, "next_number", side_effect=[1, 2]):
-            written = add_message_sync(session, thread_id, build)
-
-    assert asked == [1, 2]
+    assert asked.call_count == 2
     assert written.sequence == 2

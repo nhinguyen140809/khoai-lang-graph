@@ -27,7 +27,6 @@ from khoailanggraph.modules.execution.infrastructure.run_execution import RunExe
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
 from khoailanggraph.modules.model_access import usage_of
-from khoailanggraph.modules.runs.infrastructure import locking
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     RunEventRow,
@@ -35,7 +34,8 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunStepRow,
 )
 from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure import message_store
+from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
 from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import SqlJobQueue
@@ -445,7 +445,7 @@ def _cancelled_before_the_turn(app: FastAPI, run_id: str) -> Iterator[None]:
             session.get_one(RunRow, UUID(run_id)).status = RunStatus.CANCELLED
         return lock_thread(thread_id)
 
-    with patch.object(locking, "lock_thread", cancelling):
+    with patch.object(message_store, "lock_thread", cancelling):
         yield
 
 

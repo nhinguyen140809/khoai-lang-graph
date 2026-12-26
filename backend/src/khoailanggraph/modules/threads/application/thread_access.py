@@ -33,3 +33,8 @@ class ThreadAccess:
         ):
             raise not_found(messages.THREAD_NOT_FOUND)
         return thread
+
+    async def thread_of_any_owner(self, thread_id: ThreadId) -> Thread | None:
+        """The thread with this id, deleted or not and whoever may open it, for the work that a
+        run or a reply already started in it; None when there is none."""
+        return await self._threads.by_id(thread_id)

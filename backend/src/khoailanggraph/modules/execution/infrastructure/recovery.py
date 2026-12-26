@@ -11,8 +11,7 @@ from khoailanggraph.modules.execution.infrastructure import restore
 from khoailanggraph.modules.model_access import usage_of
 from khoailanggraph.modules.runs.infrastructure.events import append_event
 from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunRow, RunStepRow
-from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.modules.workflow import StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.origin import Origin
@@ -49,7 +48,7 @@ def recover_runs(engine: Engine) -> list[RunId]:
 
 def fail_stopped_run(session: Session, run: RunRow, message: str) -> None:
     """End a run whose process stopped, and undo the step that was lost."""
-    session.execute(lock_thread(run.thread_id))
+    thread_message_store(session).writes.lock_thread(run.thread_id)
     run.status = RunStatus.FAILED
     run.error_code = ErrorCode.SERVER_RESTARTED
     run.error_message = message
@@ -108,7 +107,7 @@ def undo_lost_step(
     _undo(session, run, lost_step, STEP_LOST)
     # The state after it counts no more; a step begins with the state of the last step that has one.
     lost_step.state_json = None
-    take_back_from_step(session, lost_step.id)
+    thread_message_store(session).deliveries.take_back_from_step(lost_step.id)
     append_event(
         session,
         run.id,

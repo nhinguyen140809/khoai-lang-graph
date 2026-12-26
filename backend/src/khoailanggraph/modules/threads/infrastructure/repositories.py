@@ -11,7 +11,7 @@ from khoailanggraph.modules.threads.domain.repositories import (
     ThreadWriteRepository,
 )
 from khoailanggraph.modules.threads.domain.thread import Thread, ThreadPage, ThreadStatus
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 from khoailanggraph.shared.database.paging import fetch_page
 from khoailanggraph.shared.utc import assume_utc, assume_utc_or_none

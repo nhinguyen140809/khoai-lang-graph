@@ -19,7 +19,6 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     InterruptRow,
     RunStepRow,
 )
-from khoailanggraph.modules.threads import MessageDelivery
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StepStatus
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -128,9 +127,10 @@ class StepExecution:
     def _hand_messages_to_router(self, step: RunStepRow) -> None:
         """The messages that wait are delivered to the intent router in this step."""
         waiting = self.walk.pending_messages()
+        self.walk.thread_messages.deliveries.mark_delivered(
+            [message.id for message in waiting], step.id
+        )
         for message in waiting:
-            message.delivery = MessageDelivery.DELIVERED
-            message.delivered_in_step_id = step.id
             self.walk.journal.tell(
                 RunEventType.MESSAGE_DELIVERED,
                 {"message_id": str(message.id), "step_id": str(step.id), "node": INTENT_ROUTER},

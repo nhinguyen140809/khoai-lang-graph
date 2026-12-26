@@ -9,8 +9,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
 
@@ -26,8 +25,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
     from khoailanggraph.modules.runs import ExecutionConfig
     from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-    from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
+    from khoailanggraph.modules.threads import ThreadMessage, ThreadMessageStore
     from khoailanggraph.modules.workflow import REState, StepResult
+    from khoailanggraph.shared.types.aggregate_ids import ThreadId
     from khoailanggraph.shared.types.errors import ErrorCode
 
 
@@ -37,7 +37,7 @@ class RunWalk:
 
     session: Session
     run: RunRow
-    thread: ThreadRow
+    thread_id: ThreadId
     project: ProjectSnapshot
     projects: SyncProjectsFacade
     journal: RunJournal
@@ -57,7 +57,12 @@ class RunWalk:
     # context of the run holds it.
     pending_for_router: list[dict[str, str]] = field(default_factory=list)
 
-    def give_to_router(self, messages: list[MessageRow]) -> None:
+    @property
+    def thread_messages(self) -> ThreadMessageStore:
+        """The messages of the thread of the run, in the transaction of the walk."""
+        return thread_message_store(self.session)
+
+    def give_to_router(self, messages: list[ThreadMessage]) -> None:
         """The intent router of this walk reads `messages`, each of them."""
         self.pending_for_router[:] = [
             {"id": str(message.id), "content": message.content} for message in messages
@@ -72,19 +77,9 @@ class RunWalk:
         self.session.refresh(self.run, attribute_names=["status"])
         return self.run.status == RunStatus.CANCELLED
 
-    def pending_messages(self) -> list[MessageRow]:
+    def pending_messages(self) -> list[ThreadMessage]:
         """The messages of the user that wait in the thread, in the order they were sent."""
-        return list(
-            self.session.scalars(
-                select(MessageRow)
-                .where(
-                    MessageRow.thread_id == self.thread.id,
-                    MessageRow.author == MessageAuthor.USER,
-                    MessageRow.delivery == MessageDelivery.PENDING,
-                )
-                .order_by(MessageRow.sequence)
-            ).all()
-        )
+        return self.thread_messages.reads.pending_messages(self.thread_id)
 
     def commit(self) -> None:
         """Commit what the walk wrote, with the last event of the run noted on its row."""

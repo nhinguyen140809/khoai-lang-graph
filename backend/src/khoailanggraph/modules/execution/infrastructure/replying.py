@@ -17,7 +17,6 @@ from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
 import structlog
-from sqlalchemy import and_, or_, select
 
 from khoailanggraph.modules.accounts import accounts_facade
 from khoailanggraph.modules.assistant import (
@@ -35,9 +34,7 @@ from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure.config import RunChoices
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.threads import async_thread_message_store, threads_facade
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
     MAIN_WORKFLOW,
@@ -51,12 +48,12 @@ from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
-    from uuid import UUID
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.settings import AssistantSettings, RunSettings
     from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId, UserId
 
@@ -70,7 +67,7 @@ class ReplyJob:
     """A message to reply to, and the run of the assistant that replies to it."""
 
     user_id: UserId
-    message_id: UUID
+    message_id: MessageId
     run_id: RunId
     choices: RunChoices = field(default_factory=RunChoices)
 
@@ -89,31 +86,33 @@ class ReplyContext:
 
 
 @dataclass(frozen=True)
-class MessageRows:
-    """The rows that a message is handled with."""
+class MessageForWorkflow:
+    """A message about the work of the project, with who sent it, where, and what they chose."""
 
     user_id: UserId
-    thread: ThreadRow
+    thread: ThreadSnapshot
     project: ProjectSnapshot
-    message: MessageRow
+    message: ThreadMessage
     choices: RunChoices
 
 
-async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: MessageRows) -> None:
+async def enter_workflow(
+    context: ReplyContext, session: AsyncSession, sent: MessageForWorkflow
+) -> None:
     """Hand a message about the work of the project to the main workflow: it starts a run, or
     waits as `pending` in the run of the thread that is unfinished."""
-    user_id, thread, project, message = rows.user_id, rows.thread, rows.project, rows.message
+    user_id, thread, project, message = sent.user_id, sent.thread, sent.project, sent.message
+    deliveries = async_thread_message_store(session).deliveries
     unfinished = await service.unfinished_run_of_thread(session, thread.id, MAIN_WORKFLOW.name)
     if unfinished is not None:
-        message.run_id = unfinished.id
-        message.delivery = MessageDelivery.PENDING
+        await deliveries.mark_pending([message.id], unfinished.id)
         return
     resolved = await run_config_rules.resolve_run_config(
         session,
         project,
         user_id,
         context.settings,
-        rows.choices,
+        sent.choices,
     )
     try:
         run = await service.create_run(
@@ -130,17 +129,15 @@ async def enter_workflow(context: ReplyContext, session: AsyncSession, rows: Mes
                 status=RunStatus.QUEUED,
                 current_stage=stage_names.INTENT_ROUTING,
                 run_config_json=json_bytes(resolved.model_dump(mode="json")),
-                input_json=json_bytes(run_config_rules.choices_input(rows.choices)),
+                input_json=json_bytes(run_config_rules.choices_input(sent.choices)),
                 usage_json=json_bytes(zero_usage()),
             ),
         )
     except service.RunConflictError as conflict:
         # Another request started the run of this thread first: the message waits for it.
-        message.run_id = conflict.existing.id
-        message.delivery = MessageDelivery.PENDING
+        await deliveries.mark_pending([message.id], conflict.existing.id)
         return
-    message.run_id = run.id
-    message.delivery = MessageDelivery.STARTED_RUN
+    await deliveries.mark_started_run([message.id], run.id)
     await projects_facade(session).record_initial_message(project.id, message.id)
     await context.start_run(session, run.id)
 
@@ -149,7 +146,7 @@ class _RunWatcher(Watcher):
     """What the assistant tells its run while it works, kept as the run's rows as it goes: a call of
     a tool shows at once, and a message that came into the run is taken in for the next step."""
 
-    def __init__(self, session: AsyncSession, run: RunRow, message: MessageRow) -> None:
+    def __init__(self, session: AsyncSession, run: RunRow, message: ThreadMessage) -> None:
         self._session = session
         self._run = run
         self._message = message
@@ -158,7 +155,7 @@ class _RunWatcher(Watcher):
         await assistant_recorder.note_call(self._session, self._run, tool, subject)
         await self._session.commit()  # a page that asks for the run sees it now
 
-    async def arrived(self) -> list[MessageRow]:
+    async def arrived(self) -> list[ThreadMessage]:
         taken = await assistant_recorder.take_arrived(self._session, self._run, self._message)
         if taken:
             await self._session.commit()
@@ -174,11 +171,12 @@ async def _reply_one(
 ) -> None:
     user_id = job.user_id
     has_user = await accounts_facade(session).has_user(user_id)
-    message = await session.get(MessageRow, job.message_id)
+    store = async_thread_message_store(session)
+    message = await store.reads.message(job.message_id)
     run = await session.get(RunRow, job.run_id)
     if not has_user or message is None or run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return
-    thread = await session.get(ThreadRow, message.thread_id)
+    thread = await threads_facade(session).thread_of_any_owner(message.thread_id)
     if thread is None:
         return
     if is_retry:
@@ -216,46 +214,41 @@ async def _reply_one(
     # The assistant read the messages that came meanwhile with this one, and they all are about the
     # work: each goes to the main workflow in the order it came.
     for sent in (message, *outcome.arrived):
-        sent.run_id = None
-        sent.delivered_in_step_id = None
+        await store.deliveries.detach_from_run([sent.id])
         await enter_workflow(
-            context, session, MessageRows(user_id, thread, project, sent, job.choices)
+            context, session, MessageForWorkflow(user_id, thread, project, sent, job.choices)
         )
 
 
-async def _next_waiting(session: AsyncSession, thread_id: ThreadId) -> MessageRow | None:
+async def _next_waiting(session: AsyncSession, thread_id: ThreadId) -> ThreadMessage | None:
     """The oldest message of the thread that waits for a run of the assistant that has ended, or
     that is gone because its message was about the work."""
-    ended = and_(
-        RunRow.workflow_name == ASSISTANCE.name,
-        RunRow.status.not_in(UNFINISHED_RUN_STATUSES),
-    )
-    return await session.scalar(
-        select(MessageRow)
-        .outerjoin(RunRow, RunRow.id == MessageRow.run_id)
-        .where(
-            MessageRow.thread_id == thread_id,
-            MessageRow.author == MessageAuthor.USER,
-            MessageRow.delivery == MessageDelivery.PENDING,
-            or_(RunRow.id.is_(None), ended),
-        )
-        .order_by(MessageRow.sequence)
-        .limit(1)
-    )
+    for waiting in await async_thread_message_store(session).reads.pending_messages(thread_id):
+        run = None if waiting.run_id is None else await session.get(RunRow, waiting.run_id)
+        if run is None or (
+            run.workflow_name == ASSISTANCE.name and run.status not in UNFINISHED_RUN_STATUSES
+        ):
+            return waiting
+    return None
 
 
 async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
     """Start the reply to the message of the thread that waits longest, when one does."""
     async with context.open_session() as session:
-        message = await session.get(MessageRow, job.message_id)
-        thread = None if message is None else await session.get(ThreadRow, message.thread_id)
+        store = async_thread_message_store(session)
+        message = await store.reads.message(job.message_id)
+        thread = (
+            None
+            if message is None
+            else await threads_facade(session).thread_of_any_owner(message.thread_id)
+        )
         if thread is None or not await accounts_facade(session).has_user(job.user_id):
             return
-        await session.execute(lock_thread(thread.id))
+        await store.writes.lock_thread(thread.id)
         waiting = await _next_waiting(session, thread.id)
         if waiting is None:
             return
-        waiting.delivery = MessageDelivery.DELIVERED
+        await store.deliveries.mark_delivered([waiting.id])
         try:
             run = await assistant_recorder.start_reply(session, job.user_id, thread, waiting)
         except service.RunConflictError:

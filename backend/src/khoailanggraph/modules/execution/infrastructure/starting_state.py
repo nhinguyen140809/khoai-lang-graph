@@ -23,9 +23,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
     DirectiveKind,
@@ -37,16 +35,14 @@ from khoailanggraph.modules.workflow import (
 )
 from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.origin import Actor, Origin
-from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import parse_artifact_id
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
 
-    from sqlalchemy import ColumnElement
-
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.threads import ThreadMessage
     from khoailanggraph.shared.random_ids import UUID
 
 INTENT_ROUTER = workflow.node_ids.INTENT_ROUTER
@@ -81,24 +77,17 @@ class StartingState:
             return self._retried_state(retried_from)
         return self._started_state()
 
-    def _user_messages(self, *where: ColumnElement[bool]) -> list[MessageRow]:
-        """The messages of the user that match `where`, in the order they were sent."""
-        return list(
-            self.walk.session.scalars(
-                select(MessageRow)
-                .where(MessageRow.author == MessageAuthor.USER, *where)
-                .order_by(MessageRow.sequence)
-            ).all()
-        )
+    def _first_message(self, starting: ThreadMessage | None) -> ThreadMessage | None:
+        """The message that the project started from, else the message that started the run."""
+        initial = self.walk.project.initial_message_id
+        if initial is None:
+            return starting
+        return self.walk.thread_messages.reads.message(MessageId(initial))
 
     def _started_state(self) -> REState:
-        sent = self._user_messages(MessageRow.run_id == self.walk.run.id)
+        sent = self.walk.thread_messages.reads.user_messages_of_run(self.walk.run.id)
         starting = sent[0] if sent else None
-        first_message = (
-            self.walk.session.get(MessageRow, self.walk.project.initial_message_id)
-            if self.walk.project.initial_message_id
-            else starting
-        )
+        first_message = self._first_message(starting)
         intent = first_message.content if first_message is not None else ""
         first_run = starting is not None and self.walk.project.initial_message_id == starting.id
         state = make_initial_state(
@@ -193,19 +182,10 @@ class StartingState:
     def _say_something_else(self, text: str) -> None:
         """The answer of the user that no option says, as their message in the thread: it waits for
         the intent router, which reads it at the start of the walk."""
-        add_message_sync(
-            self.walk.session,
-            self.walk.thread.id,
-            lambda sequence: MessageRow(
-                thread_id=self.walk.thread.id,
-                sequence=sequence,
-                author=MessageAuthor.USER,
-                content=text,
-                delivery=MessageDelivery.PENDING,
-            ),
+        self.walk.thread_messages.writes.post(
+            self.walk.thread_id,
+            NewMessage(author=MessageAuthor.USER, content=text, delivery=MessageDelivery.PENDING),
         )
-        self.walk.thread.last_message_at = utcnow()
-        self.walk.session.flush()
 
     def _step_before(self, step: RunStepRow) -> RunStepRow | None:
         """The step that saved the state a step began with, which may belong to an earlier run.
@@ -241,13 +221,9 @@ class StartingState:
             raise ValueError(msg)
         previous = self._step_before(original)
         if previous is None or previous.state_json is None:
-            sent = self._user_messages(MessageRow.run_id == original.run_id)
+            sent = self.walk.thread_messages.reads.user_messages_of_run(original.run_id)
             starting = sent[0] if sent else None
-            first = (
-                self.walk.session.get(MessageRow, self.walk.project.initial_message_id)
-                if self.walk.project.initial_message_id
-                else starting
-            )
+            first = self._first_message(starting)
             state = make_initial_state(
                 str(self.walk.project.id),
                 first.content if first is not None else "",
@@ -262,7 +238,7 @@ class StartingState:
             if original.node == INTENT_ROUTER:
                 # The step read the messages that were handed to it; its retry reads them again.
                 self.walk.give_to_router(
-                    self._user_messages(MessageRow.delivered_in_step_id == original.id)
+                    self.walk.thread_messages.reads.user_messages_of_step(original.id)
                 )
         state["start_at"] = NodeId(original.node)
         restore.bring_back(

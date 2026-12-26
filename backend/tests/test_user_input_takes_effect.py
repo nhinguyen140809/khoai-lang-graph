@@ -30,7 +30,7 @@ if TYPE_CHECKING:
 
     from httpx import AsyncClient
 
-    from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+    from khoailanggraph.modules.threads import ThreadMessage
 
 __all__ = ["app", "client"]
 
@@ -234,7 +234,7 @@ async def test_messages_left_by_a_run_are_all_read_by_the_run_they_start(
     having started it and were never read."""
     waiting = RunWalk.pending_messages  # the walk reads them at each step
 
-    def only_when_the_run_is_over(walker: RunWalk) -> list[MessageRow]:
+    def only_when_the_run_is_over(walker: RunWalk) -> list[ThreadMessage]:
         return waiting(walker) if walker.run.status == "succeeded" else []
 
     thread_id = await open_thread(client)

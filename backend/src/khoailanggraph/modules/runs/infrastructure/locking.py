@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads import thread_message_store
 
 if TYPE_CHECKING:
     from sqlalchemy.orm import Session
@@ -19,5 +19,5 @@ def lock_run(session: Session, run_id: RunId) -> RunRow | None:
     run = session.get(RunRow, run_id)
     if run is None:
         return None
-    session.execute(lock_thread(run.thread_id))
+    thread_message_store(session).writes.lock_thread(run.thread_id)
     return session.get(RunRow, run_id, populate_existing=True)
