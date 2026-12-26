@@ -32,11 +32,7 @@ from typing import TYPE_CHECKING, TypedDict
 
 from khoailanggraph.composition.document_search import make_document_search
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.model_access import (
-    ModelClients,
-    load_registry,
-    model_clients,
-)
+from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
 from khoailanggraph.modules.workflow.requirements_engineering.document_kinds import KINDS
 from khoailanggraph.modules.workflow.requirements_engineering.page_grading import (
     HEARD,
@@ -49,6 +45,7 @@ from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.search.hits import host_of
 
 if TYPE_CHECKING:
+    from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.shared.agents.chat_messages import AssistantMessage, ChatMessage
     from khoailanggraph.shared.search.contract import SearchHit
 

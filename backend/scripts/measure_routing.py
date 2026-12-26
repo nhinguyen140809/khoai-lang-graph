@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.model_access import load_registry, model_clients
+from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_router import ask_router
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,

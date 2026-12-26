@@ -18,7 +18,7 @@ from khoailanggraph.modules.execution.adapters import (
     RunJobDependencies,
     ThreadMessagesFactory,
 )
-from khoailanggraph.modules.model_access import load_registry
+from khoailanggraph.modules.model_access.adapters import load_registry
 from khoailanggraph.shared.database.db import open_sync_engine
 
 

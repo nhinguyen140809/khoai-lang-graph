@@ -10,14 +10,9 @@ from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, SecretStr
 
 from khoailanggraph.composition.settings import get_settings
-from khoailanggraph.modules.model_access import (
-    CheckedModelClient,
-    LlmSettings,
-    ModelProfile,
-    ModelRegistry,
-    load_registry,
-    model_clients,
-)
+from khoailanggraph.modules.model_access import ModelProfile, ModelRegistry
+from khoailanggraph.modules.model_access.adapters import LlmSettings, load_registry, model_clients
+from khoailanggraph.modules.model_access.application.client import CheckedModelClient
 from khoailanggraph.modules.model_access.infrastructure.factory import ModelFactory, ServedModel
 from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (
     LangChainChatModel,

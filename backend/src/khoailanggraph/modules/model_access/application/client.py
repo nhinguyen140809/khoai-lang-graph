@@ -221,9 +221,7 @@ class ModelClients:
         """The model of a caller that names none."""
         return self._models.default_model_id
 
-    def of_model(
-        self, model_id: ModelId, call_hooks: ModelCallHooks | None = None
-    ) -> CheckedModelClient:
+    def of_model(self, model_id: ModelId, call_hooks: ModelCallHooks | None = None) -> ModelClient:
         """The client of a model by its `provider:model` id, with the temperature of the
         provider."""
         return CheckedModelClient(self._models.of_model(model_id), call_hooks, self._max_attempts)
@@ -233,7 +231,7 @@ class ModelClients:
         agent: AgentRole,
         models: Mapping[AgentRole, ModelId] | None = None,
         call_hooks: ModelCallHooks | None = None,
-    ) -> CheckedModelClient:
+    ) -> ModelClient:
         """The client of the model that an agent uses for a run that chose `models`."""
         return CheckedModelClient(
             self._models.of_role(agent, models), call_hooks, self._max_attempts

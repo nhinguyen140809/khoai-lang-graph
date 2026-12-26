@@ -23,7 +23,7 @@ from langchain_openai.chat_models.base import (
 from openai.types.chat import ChatCompletion
 from pydantic import BaseModel, ValidationError
 
-from khoailanggraph.modules.model_access import CheckedModelClient
+from khoailanggraph.modules.model_access.application.client import CheckedModelClient
 from khoailanggraph.modules.model_access.domain.call_failures import ProviderCallError
 from khoailanggraph.modules.model_access.infrastructure.factory import ServedModel
 from khoailanggraph.modules.model_access.infrastructure.langchain_chat_model import (

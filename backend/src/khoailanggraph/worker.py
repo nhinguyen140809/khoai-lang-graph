@@ -17,7 +17,7 @@ import khoailanggraph.composition.table_registry  # noqa: F401 - registers every
 from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.execution.adapters import REPLY_JOB, RUN_JOB, job_handlers
-from khoailanggraph.modules.model_access import turn_off_langsmith
+from khoailanggraph.modules.model_access.adapters import turn_off_langsmith
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.shared.database.db import loggable_database_url
 from khoailanggraph.shared.jobs import SqlJobQueue, Worker, WorkerLimits

@@ -6,14 +6,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.model_access import ModelClients, model_clients
+from khoailanggraph.modules.model_access.adapters import model_clients
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
     from khoailanggraph.modules.assistant.adapters import AssistantSettings
     from khoailanggraph.modules.execution.infrastructure.run_elements import RunElementFactory
-    from khoailanggraph.modules.model_access import LlmSettings, ModelRegistry
+    from khoailanggraph.modules.model_access import ModelClients, ModelRegistry
+    from khoailanggraph.modules.model_access.adapters import LlmSettings
     from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import AgentSettings

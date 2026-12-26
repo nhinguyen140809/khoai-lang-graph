@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.execution.adapters import HookedModelClients
-from khoailanggraph.modules.model_access import load_registry, model_clients
+from khoailanggraph.modules.model_access.adapters import load_registry, model_clients
 from khoailanggraph.modules.workflow import (
     DecisionProvider,
     DecisionSettings,
