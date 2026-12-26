@@ -52,6 +52,12 @@ class RunJournal(Protocol):
         """Add an event of the running step."""
         ...
 
+    def emit(
+        self, event_type: RunEventType, data: dict[str, object], *, step_id: UUID | None = None
+    ) -> int:
+        """Add an event of a step, or without one of the whole run, and return its sequence."""
+        ...
+
     def produced(self) -> list[ItemRef]:
         """The items that the node wrote since it began."""
         ...
