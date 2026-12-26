@@ -100,6 +100,7 @@ from khoailanggraph.modules.workflow.requirements_graph.research.corpus_sources 
     with_every_upload,
 )
 from khoailanggraph.modules.workflow.requirements_graph.step.step_context import StepContext
+from khoailanggraph.modules.workflow.requirements_graph.tools.tool_registry import BUILDERS
 from khoailanggraph.shared.files.prompt_files import load_tool_description
 from khoailanggraph.shared.kernel.workflow_kinds import ItemKind, LinkType
 from khoailanggraph.shared.types.model_id import ModelId
@@ -1345,7 +1346,7 @@ def test_a_model_reads_only_the_last_messages_of_an_interview() -> None:
     assert [message["key"] for message in recent] == ["MSG-3", "MSG-4"]
 
 
-def test_every_tool_that_a_role_names_has_its_description() -> None:
+def test_every_tool_that_a_role_names_is_built_with_its_description() -> None:
     definitions = [wf.definition_at(version) for version in range(1, LATEST_VERSION + 1)]
     named = {
         tool.name
@@ -1356,4 +1357,5 @@ def test_every_tool_that_a_role_names_has_its_description() -> None:
     }
 
     for name in named:
+        assert name in BUILDERS
         assert load_tool_description(GRAPH_PACKAGE, name)
