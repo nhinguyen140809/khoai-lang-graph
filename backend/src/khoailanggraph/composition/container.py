@@ -18,7 +18,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules import execution, runs
+from khoailanggraph.modules import execution
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
     AUTH_SETTINGS,
@@ -40,6 +40,13 @@ from khoailanggraph.modules.model_catalog.infrastructure.dependencies import (
 from khoailanggraph.modules.projects.infrastructure.dependencies import (
     PROJECT_PORTS,
     ProjectPorts,
+)
+from khoailanggraph.modules.runs.adapters import (
+    SqlProjectRuns,
+    SqlRunOverview,
+    SqlThreadRunOverview,
+    SqlUnfinishedRuns,
+    SqlUnfinishedThreadRuns,
 )
 from khoailanggraph.modules.runs.infrastructure.dependencies import (
     RUN_PORTS,
@@ -136,8 +143,8 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     PROJECT_PORTS.provide(
         state,
         lambda: ProjectPorts(
-            run_overview=runs.SqlRunOverview,
-            unfinished_runs=runs.SqlUnfinishedRuns,
+            run_overview=SqlRunOverview,
+            unfinished_runs=SqlUnfinishedRuns,
             item_counts=SqlItemCounts,
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
@@ -146,7 +153,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     THREAD_PORTS.provide(
         state,
         lambda: ThreadPorts(
-            run_overview=runs.SqlThreadRunOverview, unfinished_runs=runs.SqlUnfinishedThreadRuns
+            run_overview=SqlThreadRunOverview, unfinished_runs=SqlUnfinishedThreadRuns
         ),
     )
     TRACE_LINK_PORTS.provide(
@@ -156,7 +163,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     ARTIFACT_PORTS.provide(
         state,
         lambda: ArtifactPorts(
-            project_runs=runs.SqlProjectRuns,
+            project_runs=SqlProjectRuns,
             workflow_documents=execution.latest_workflow_documents(),
         ),
     )

@@ -13,10 +13,8 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.runs import (
-    ReviewRequest,
-    Run,
-    RunStep,
+from khoailanggraph.modules.runs import ReviewRequest, Run, RunStep
+from khoailanggraph.modules.runs.adapters import (
     interrupt_store,
     run_directive_sink,
     run_event_log,

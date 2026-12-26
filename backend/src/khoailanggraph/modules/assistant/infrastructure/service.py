@@ -39,7 +39,7 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
     run_tool,
 )
 from khoailanggraph.modules.model_access import Usage, zero_usage
-from khoailanggraph.modules.runs import project_run_reads, run_role_models
+from khoailanggraph.modules.runs.adapters import project_run_reads, run_role_models
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -51,7 +51,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import RunSettings
+    from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig

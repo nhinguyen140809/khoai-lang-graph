@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.adapters import restore_documents_before_steps
-from khoailanggraph.modules.runs import run_step_store
+from khoailanggraph.modules.runs.adapters import run_step_store
 from khoailanggraph.modules.trace_links.adapters import remove_links_of_steps
 
 if TYPE_CHECKING:

@@ -25,7 +25,7 @@ from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHo
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
 from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
 from khoailanggraph.modules.execution.infrastructure.step_execution import StepExecution
-from khoailanggraph.modules.runs import RunExecutionMode
+from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.tables import (
     DirectiveRow,
     RunEventRow,

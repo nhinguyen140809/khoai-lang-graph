@@ -19,14 +19,8 @@ from uuid import UUID
 
 from khoailanggraph.modules.assistant.infrastructure.tables import HandedOnMessageRow
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import (
-    NewRun,
-    Run,
-    RunStep,
-    run_event_log,
-    run_step_store,
-    run_store,
-)
+from khoailanggraph.modules.runs import NewRun, Run, RunStep
+from khoailanggraph.modules.runs.adapters import run_event_log, run_step_store, run_store
 from khoailanggraph.modules.threads import (
     ArtifactLink,
     ItemLink,

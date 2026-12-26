@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.assistant import UiCommand
 from khoailanggraph.modules.execution.infrastructure import message_schemas
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import ArtifactRef, ItemRef
+from khoailanggraph.modules.runs.adapters import ArtifactRef, ItemRef
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, NewMessage
 from khoailanggraph.modules.threads.adapters import async_thread_message_store
 

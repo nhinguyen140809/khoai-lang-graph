@@ -27,11 +27,9 @@ from khoailanggraph.modules.assistant import (
 )
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import (
-    UNFINISHED_RUN_STATUSES,
-    NewRun,
+from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES, NewRun, UnfinishedRunExistsError
+from khoailanggraph.modules.runs.adapters import (
     RunChoices,
-    UnfinishedRunExistsError,
     choices_input,
     resolve_run_config,
     run_store,
@@ -56,7 +54,8 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant import AssistantSettings
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import Run, RunSettings
+    from khoailanggraph.modules.runs import Run
+    from khoailanggraph.modules.runs.adapters import RunSettings
     from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
     from khoailanggraph.modules.usage.adapters import UsageSettings
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId

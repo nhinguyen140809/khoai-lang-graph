@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.runs import project_run_reads, usage_of_run
+from khoailanggraph.modules.runs.adapters import project_run_reads, usage_of_run
 from khoailanggraph.modules.usage import BudgetCheck
 from khoailanggraph.modules.usage.adapters import budget_repository, cost_ledger
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW

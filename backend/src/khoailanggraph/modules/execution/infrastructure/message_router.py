@@ -17,12 +17,12 @@ from khoailanggraph.modules.execution.infrastructure import (
     thread_messages,
 )
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import (
+from khoailanggraph.modules.runs import UnfinishedRunExistsError
+from khoailanggraph.modules.runs.adapters import (
     Policy,
     RunChoices,
     RunPolicy,
     RunRequestLimit,
-    UnfinishedRunExistsError,
     run_output,
     run_store,
     usage_of_run,

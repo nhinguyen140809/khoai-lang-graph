@@ -14,7 +14,7 @@ from khoailanggraph.modules.execution.infrastructure.replying import (
     ReplyJob,
     reply_to_message,
 )
-from khoailanggraph.modules.runs import RunDispatcher, RunExecutionMode
+from khoailanggraph.modules.runs.adapters import RunDispatcher, RunExecutionMode
 
 if TYPE_CHECKING:
     from collections.abc import Callable

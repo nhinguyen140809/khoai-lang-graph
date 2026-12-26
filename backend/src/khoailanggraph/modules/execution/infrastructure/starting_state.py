@@ -13,7 +13,7 @@ from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import recovery, restore
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
-from khoailanggraph.modules.runs import run_directive_sink
+from khoailanggraph.modules.runs.adapters import run_directive_sink
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,

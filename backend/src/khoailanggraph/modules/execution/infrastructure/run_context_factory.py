@@ -21,7 +21,7 @@ from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHo
 from khoailanggraph.modules.execution.infrastructure.model_clients import HookedModelClients
 from khoailanggraph.modules.execution.infrastructure.run_elements import RunScope
 from khoailanggraph.modules.execution.infrastructure.tool_calls import call_tool
-from khoailanggraph.modules.runs import run_directive_sink
+from khoailanggraph.modules.runs.adapters import run_directive_sink
 from khoailanggraph.modules.workflow import RunContext
 from khoailanggraph.shared.types.run_event_type import RunEventType
 
