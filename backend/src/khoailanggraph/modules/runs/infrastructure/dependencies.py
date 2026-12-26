@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Annotated, Protocol
 
 from fastapi import Depends, Request
 
-from khoailanggraph.modules.model_catalog import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
+from khoailanggraph.modules.model_catalog.adapters import ServedModels  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs.application.run_access import RunAccess
 from khoailanggraph.modules.runs.application.run_cancellation import RunCancellation
