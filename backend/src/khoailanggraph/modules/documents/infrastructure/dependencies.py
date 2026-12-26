@@ -28,7 +28,7 @@ from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.errors import ErrorCode
 
 
-def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Documents:
+def project_documents(db: deps.DbSession, settings: deps.CurrentPlatformSettings) -> Documents:
     """Uploading and deleting documents, into the directory and up to the limits of the
     settings."""
     storage = settings.storage
@@ -43,7 +43,7 @@ def project_documents(db: deps.DbSession, settings: deps.CurrentSettings) -> Doc
     )
 
 
-def upload_reader(settings: deps.CurrentSettings) -> UploadReader:
+def upload_reader(settings: deps.CurrentPlatformSettings) -> UploadReader:
     """Reading an upload up to the largest size of the settings."""
     return UploadReader(settings.storage.max_upload_size)
 

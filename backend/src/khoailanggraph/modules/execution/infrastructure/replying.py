@@ -53,11 +53,12 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
     from sqlalchemy.orm import Session
 
+    from khoailanggraph.modules.assistant import AssistantSettings
     from khoailanggraph.modules.model_access import ModelClients, Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.runs import Run
+    from khoailanggraph.modules.runs import Run, RunSettings
     from khoailanggraph.modules.threads import MessageId, ThreadMessage, ThreadSnapshot
-    from khoailanggraph.shared.settings import AssistantSettings, RunSettings
+    from khoailanggraph.modules.usage import UsageSettings
     from khoailanggraph.shared.types.aggregate_ids import ThreadId, UserId
 
 logger = structlog.get_logger(__name__)
@@ -92,6 +93,7 @@ class ReplyContext:
     the rows of what they start, and may commit it."""
 
     settings: RunSettings
+    usage: UsageSettings
     assistant: AssistantSettings
     clients: ModelClients
     open_session: Callable[[], AsyncSession]
@@ -203,6 +205,7 @@ async def _reply_one(
         message.content,
         user_id,
         context.settings,
+        context.usage,
         context.assistant,
         context.clients,
         resolved,

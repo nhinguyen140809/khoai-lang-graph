@@ -4,8 +4,13 @@ one for every element that the nodes read."""
 from __future__ import annotations
 
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules.workflow import InterviewWindow, ResearchSources, ThreadMessages
-from khoailanggraph.shared.settings import AgentSettings, DecisionSettings
+from khoailanggraph.modules.workflow import (
+    AgentSettings,
+    DecisionSettings,
+    InterviewWindow,
+    ResearchSources,
+    ThreadMessages,
+)
 from support.settings import make_settings
 
 # The elements that the nodes of the requirements workflow ask the run context for.

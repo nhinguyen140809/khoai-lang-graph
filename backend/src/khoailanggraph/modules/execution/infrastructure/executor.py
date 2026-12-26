@@ -7,7 +7,7 @@ import asyncio
 import threading
 from typing import TYPE_CHECKING
 
-from khoailanggraph.shared.settings import RunExecutionMode
+from khoailanggraph.modules.runs import RunExecutionMode
 
 if TYPE_CHECKING:
     from collections.abc import Callable

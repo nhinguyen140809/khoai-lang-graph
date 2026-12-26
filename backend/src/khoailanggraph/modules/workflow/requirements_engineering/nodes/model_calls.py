@@ -13,6 +13,7 @@ from khoailanggraph.modules.workflow.application.ports import (
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import AgentSettings
 from khoailanggraph.modules.workflow.requirements_engineering.context_recipes import (
     recipe_of,
 )
@@ -30,7 +31,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.step import (
 from khoailanggraph.shared.agents.closed_fields import ClosedField
 from khoailanggraph.shared.agents.context import ContextBuilder
 from khoailanggraph.shared.agents.model_client import ModelClient
-from khoailanggraph.shared.settings import AgentSettings
 from khoailanggraph.shared.types.agent_role import AgentRole
 
 logger = structlog.get_logger(__name__)

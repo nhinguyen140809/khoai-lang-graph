@@ -18,13 +18,13 @@ from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemR
 from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
+from khoailanggraph.modules.runs import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.run_store import SqlRunStore
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition
 from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.database import numbering
-from khoailanggraph.shared.settings import RunExecutionMode
 from support.api_helpers import REGISTER, TASK
 from support.api_runs import app, client
 from support.scripted_assistant import (

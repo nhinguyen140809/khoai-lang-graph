@@ -7,6 +7,7 @@ from khoailanggraph.modules.model_access.client import (
     ModelCallHooks,
     ModelClients,
 )
+from khoailanggraph.modules.model_access.llm_settings import LlmSettings
 from khoailanggraph.modules.model_access.registry import (
     ModelProfile,
     ModelRegistry,
@@ -24,6 +25,7 @@ from khoailanggraph.modules.model_access.usage import (
 
 __all__ = [
     "ChatClient",
+    "LlmSettings",
     "ModelCallHooks",
     "ModelClients",
     "ModelProfile",

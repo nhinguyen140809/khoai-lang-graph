@@ -39,8 +39,7 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
     run_tool,
 )
 from khoailanggraph.modules.model_access import Usage, zero_usage
-from khoailanggraph.modules.runs import project_run_reads
-from khoailanggraph.modules.runs.infrastructure import service as runs_service
+from khoailanggraph.modules.runs import project_run_reads, run_role_models
 from khoailanggraph.modules.threads import async_thread_message_store
 from khoailanggraph.modules.workflow import ASSISTANCE, MAIN_WORKFLOW, assemble_prompt
 from khoailanggraph.shared.agents.context import ContextBuilder
@@ -48,12 +47,14 @@ from khoailanggraph.shared.agents.context import ContextBuilder
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
+    from khoailanggraph.modules.assistant.infrastructure.assistant_settings import AssistantSettings
     from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.runs import RunSettings
     from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
+    from khoailanggraph.modules.usage import UsageSettings
     from khoailanggraph.modules.workflow import RunConfig
-    from khoailanggraph.shared.settings import AssistantSettings, RunSettings
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 logger = structlog.get_logger(__name__)
@@ -145,6 +146,7 @@ class Asked:
     content: str
     user_id: UserId
     settings: RunSettings
+    usage: UsageSettings
     limits: AssistantSettings
     clients: ModelClients
     # The configuration of the run that the message would start.
@@ -166,7 +168,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     prompt = ASSISTANCE.agent_prompt()
     # The role map of a run, read at call time: `assistant` resolves through it, so a test or a
     # script that replaces the map with scripted models answers here too.
-    models = runs_service.role_models()
+    models = run_role_models()
     call_hooks = MessageCallHooks()
     model = asked.clients.of_role(ASSISTANCE.agent_role, models, call_hooks)
     recipe = ASSISTANCE.context_recipe
@@ -184,7 +186,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     built = ContextBuilder(model.token_estimator).build(sections, recipe.name)
     built.check_order(prompt.system + prompt.user)
     messages = assemble_prompt(prompt, built.texts)
-    budget = asked.settings.default_monthly_budget_usd
+    budget = asked.usage.default_monthly_budget_usd
     context = ToolContext(session, project, asked.user_id, budget, asked.run_config, asked.limits)
     reads_allowed = ASSISTANCE.max_reads
     work = _Work(model.model_id, call_hooks, time.monotonic(), context.reads)

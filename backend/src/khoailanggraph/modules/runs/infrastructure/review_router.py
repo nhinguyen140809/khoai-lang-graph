@@ -20,8 +20,8 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import (
     OwnedRun,
     OwnsRun,
     RunRequestLimit,
+    run_dispatcher_of,
     run_resumption,
-    run_starts,
 )
 from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.run_usage import usage_of_run
@@ -117,7 +117,7 @@ async def resume_run(
     if replayed is not None:
         return replayed
     interrupt = await resumption.resume(run_id, user.id, _answer_of(body))
-    await run_starts(request.app).commit_and_start(db, run_id, interrupt.id)
+    await run_dispatcher_of(request.app).commit_and_start(db, run_id, interrupt.id)
     row = await db.get_one(RunRow, run_id)
     await db.refresh(row)
     usage = await usage_of_run(db, row.id)

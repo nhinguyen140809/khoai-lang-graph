@@ -24,13 +24,14 @@ from khoailanggraph.modules.runs.infrastructure.run_adapters import (
     SqlThreadOfRun,
     UsageMonthlyBudget,
 )
+from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.usage import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http import (
     deps,
     rate_limit,
 )
-from khoailanggraph.shared.http.app_state import AppKey, state_of
+from khoailanggraph.shared.http.app_state import AppKey, state_dependency, state_of
 from khoailanggraph.shared.http.current_user import CurrentUser  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.guard_errors import raises
 from khoailanggraph.shared.random_ids import new_id
@@ -44,17 +45,20 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
     from sqlalchemy.ext.asyncio import AsyncSession
 
+RUN_SETTINGS: AppKey[RunSettings] = AppKey("run_settings")
+CurrentRunSettings = Annotated[RunSettings, Depends(state_dependency(RUN_SETTINGS))]
+
 
 def run_policy(
     db: deps.DbSession,
     user: CurrentUser,
-    settings: deps.CurrentSettings,
+    settings: CurrentRunSettings,
     models: ServedModels,
     budget: CurrentBudgetCheck,
 ) -> RunPolicy:
     """The policy for the signed-in user, by the run settings, the models the app serves and the
     budget of their month."""
-    return RunPolicy(db, user.id, settings.runs, models, budget)
+    return RunPolicy(db, user.id, settings, models, budget)
 
 
 Policy = Annotated[RunPolicy, Depends(run_policy)]
@@ -70,7 +74,7 @@ async def count_run_request(request: Request, user: CurrentUser) -> None:
 RunRequestLimit = Depends(count_run_request)
 
 
-class RunStarts(Protocol):
+class RunDispatcher(Protocol):
     """What starts the walk of a run once a request has written it."""
 
     async def commit_and_start(
@@ -85,15 +89,15 @@ class RunStarts(Protocol):
 class RunPorts:
     """The ports of the runs that the composition root fills."""
 
-    run_starts: RunStarts
+    run_dispatcher: RunDispatcher
 
 
 RUN_PORTS: AppKey[RunPorts] = AppKey("run_ports")
 
 
-def run_starts(app: FastAPI) -> RunStarts:
+def run_dispatcher_of(app: FastAPI) -> RunDispatcher:
     """What starts the walk of the runs of the app."""
-    return state_of(app, RUN_PORTS).run_starts
+    return state_of(app, RUN_PORTS).run_dispatcher
 
 
 def run_access(db: deps.DbSession) -> RunAccess:

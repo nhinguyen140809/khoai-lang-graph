@@ -26,6 +26,11 @@ from khoailanggraph.modules.workflow.requirements_engineering.decision_model imp
     DecisionProviderError,
     DecisionResult,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.decision_settings import (
+    DecisionFallback,
+    DecisionProvider,
+    DecisionSettings,
+)
 from khoailanggraph.modules.workflow.requirements_engineering.jev_decision_model import (
     JevDecisionModel,
 )
@@ -35,7 +40,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.llm_decision_model
 from khoailanggraph.modules.workflow.requirements_engineering.mock_decision_model import (
     MockDecisionModel,
 )
-from khoailanggraph.shared.settings import DecisionFallback, DecisionProvider, DecisionSettings
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

@@ -11,22 +11,21 @@ from khoailanggraph.modules.model_access import ModelClients
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
+    from khoailanggraph.modules.assistant import AssistantSettings
     from khoailanggraph.modules.execution.infrastructure.run_elements import RunElementFactory
-    from khoailanggraph.modules.model_access import ModelRegistry
-    from khoailanggraph.shared.settings import (
-        AgentSettings,
-        AssistantSettings,
-        LlmSettings,
-        RunSettings,
-    )
+    from khoailanggraph.modules.model_access import LlmSettings, ModelRegistry
+    from khoailanggraph.modules.runs import RunSettings
+    from khoailanggraph.modules.usage import UsageSettings
+    from khoailanggraph.modules.workflow import AgentSettings
 
 
 @dataclass(frozen=True)
 class RunJobDependencies:
-    """What a run job reads: the limits of the run, the settings of its agents, the factories of
-    the elements of its context, and the models of the process."""
+    """What a run job reads: the limits of the run, the default budget, the settings of its agents,
+    the factories of the elements of its context, and the models of the process."""
 
     runs: RunSettings
+    usage: UsageSettings
     agents: AgentSettings
     # Each gives one element of the context of every run, of a class of its own.
     element_factories: Sequence[RunElementFactory[object]]
@@ -40,10 +39,11 @@ class RunJobDependencies:
 
 @dataclass(frozen=True)
 class ReplyJobDependencies:
-    """What a reply job reads: the limits of the runs, the settings of the assistant, and the models
-    of the process."""
+    """What a reply job reads: the limits of the runs, the default budget, the settings of the
+    assistant, and the models of the process."""
 
     runs: RunSettings
+    usage: UsageSettings
     assistant: AssistantSettings
     llm: LlmSettings
     registry: ModelRegistry

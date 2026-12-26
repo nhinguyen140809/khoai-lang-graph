@@ -16,19 +16,20 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher
+    from khoailanggraph.modules.execution.infrastructure.background import BackgroundRunDispatcher
     from khoailanggraph.modules.execution.infrastructure.change_sets import LatestWorkflowDocuments
     from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
     from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
         ReplyJobDependencies,
         RunJobDependencies,
     )
+    from khoailanggraph.modules.runs import RunExecutionMode
     from khoailanggraph.shared.jobs import JobHandler, JobKind
-    from khoailanggraph.shared.settings import DatabaseSettings, RunExecutionMode
+    from khoailanggraph.shared.settings import DatabaseSettings
     from khoailanggraph.shared.types.aggregate_ids import RunId
 
 # What starts the runs and the replies of an API process, with what the process opened.
-RUN_DISPATCHER: AppKey[RunDispatcher] = AppKey("run_dispatcher")
+RUN_DISPATCHER: AppKey[BackgroundRunDispatcher] = AppKey("run_dispatcher")
 
 # The functions below load what they need when they are called: the features that the walk of a run
 # writes with import the models of this one, and would find it half loaded.
@@ -72,11 +73,11 @@ def run_dispatcher(  # noqa: PLR0913 - one argument per dependency of the dispat
     open_session: Callable[[], AsyncSession],
     executor: RunExecutor,
     reply_tasks: set[asyncio.Task[None]],
-) -> RunDispatcher:
+) -> BackgroundRunDispatcher:
     """What starts the runs and the replies of an API process."""
-    from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher  # noqa: PLC0415
+    from khoailanggraph.modules.execution.infrastructure.background import BackgroundRunDispatcher  # noqa: PLC0415
 
-    return RunDispatcher(
+    return BackgroundRunDispatcher(
         run_job_dependencies, reply_job_dependencies, engine, open_session, executor, reply_tasks
     )
 

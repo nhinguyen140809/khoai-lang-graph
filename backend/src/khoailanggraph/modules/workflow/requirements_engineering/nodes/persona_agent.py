@@ -11,6 +11,7 @@ from khoailanggraph.modules.workflow.requirements_engineering import (
     orchestrator,
     value_lists,
 )
+from khoailanggraph.modules.workflow.requirements_engineering.agent_settings import AgentSettings
 from khoailanggraph.modules.workflow.requirements_engineering.entry_content import content_of
 from khoailanggraph.modules.workflow.requirements_engineering.interview_outputs import (
     PersonaAnswerOutput,
@@ -40,7 +41,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
-from khoailanggraph.shared.settings import AgentSettings
 from khoailanggraph.shared.text import shorten_to_sentence
 
 

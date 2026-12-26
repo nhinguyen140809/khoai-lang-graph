@@ -24,7 +24,12 @@ SETTINGS_PACKAGE = "shared.settings"
 # The entry points, the HTTP layer and the dependencies of the routes put the application together.
 ASSEMBLY = ("main", "worker", "api.", "shared.http.app_state", "shared.http.", "shared.settings")
 ASSEMBLY_MODULE = ".dependencies"
-SETTINGS_READERS = frozenset({"get_settings", "settings_of", "app_settings", "CurrentSettings"})
+SETTINGS_READERS = frozenset(
+    {"get_settings", "platform_settings_of", "platform_settings", "CurrentPlatformSettings"}
+)
+# The bases of the classes of settings: each reads the environment when built. The settings of
+# the platform are one of them, though their own base is a plain model.
+SETTINGS_BASES = frozenset({"BaseSettings", "EnvSettings", "PlatformSettings"})
 
 
 def _is_state_of_app(node: ast.AST) -> bool:
@@ -47,14 +52,22 @@ def _is_state_of_request(node: ast.AST) -> bool:
     )
 
 
+def _is_settings_class(node: ast.AST) -> bool:
+    """A class of settings, kept by the settings package or by a module: it reads the environment
+    when built."""
+    if not isinstance(node, ast.ClassDef):
+        return False
+    bases = {base.id for base in node.bases if isinstance(base, ast.Name)}
+    return node.name in SETTINGS_BASES or bool(bases & SETTINGS_BASES)
+
+
 def _settings_classes() -> frozenset[str]:
-    """The classes of the settings package, each of which reads the environment when built."""
+    """The classes of settings, wherever they are kept."""
     return frozenset(
         node.name
         for source in source_files()
-        if source.name.startswith(SETTINGS_PACKAGE)
         for node in ast.walk(source.tree)
-        if isinstance(node, ast.ClassDef)
+        if isinstance(node, ast.ClassDef) and _is_settings_class(node)
     )
 
 
@@ -97,7 +110,7 @@ def ambient_reads() -> dict[str, int]:
             reads += sum(map(_names_graph_config, nodes))
         if not _assembles(source.name):
             reads += sum(_imports_reader(node) or _names_reader(node) for node in nodes)
-        if not source.name.startswith(SETTINGS_PACKAGE):
+        if not any(map(_is_settings_class, nodes)):
             reads += sum(_builds(node, classes) for node in nodes)
         if reads:
             found[source.name] = reads

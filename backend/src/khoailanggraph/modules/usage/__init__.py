@@ -22,6 +22,7 @@ from khoailanggraph.modules.usage.infrastructure.budgets import (
 from khoailanggraph.modules.usage.infrastructure.dependencies import CurrentBudgetCheck
 from khoailanggraph.modules.usage.infrastructure.ledger import cost_ledger, sync_cost_ledger
 from khoailanggraph.modules.usage.infrastructure.router import usage_router
+from khoailanggraph.modules.usage.infrastructure.usage_settings import UsageSettings
 
 __all__ = [
     "BudgetCheck",
@@ -34,6 +35,7 @@ __all__ = [
     "CurrentBudgetCheck",
     "SyncBudgetRepository",
     "SyncCostLedger",
+    "UsageSettings",
     "UsageTotals",
     "budget_repository",
     "cost_ledger",

@@ -1,7 +1,8 @@
 """The rules around the runs of a thread: one unfinished run of a workflow at a time, the next
-number of a new run, the budget of the month, and the messages that a run left undelivered.
+number of a new run, and the messages that a run left undelivered.
 
-`role_models` is the seam that a test or a script replaces to run the workflow offline.
+`role_models` is the seam that a test or a script replaces to run the workflow offline; other
+modules read it through `run_role_models`, which looks it up at call time.
 """
 
 from __future__ import annotations
@@ -33,6 +34,11 @@ def role_models() -> dict[AgentRole, ModelId]:
     """The per-role model map of a run: empty: each role resolves through
     `config/models.yaml` (defaults/roles) against the gateway env keys."""
     return {}
+
+
+def run_role_models() -> dict[AgentRole, ModelId]:
+    """The per-role model map of a run as `role_models` gives it when called, replaced or not."""
+    return role_models()
 
 
 def unfinished_run(thread_id: ThreadId, workflow_name: str) -> Select[RunRow]:

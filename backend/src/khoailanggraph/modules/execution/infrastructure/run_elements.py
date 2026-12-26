@@ -22,8 +22,8 @@ if TYPE_CHECKING:
     from sqlalchemy import Engine
 
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
+    from khoailanggraph.modules.runs import RunSettings
     from khoailanggraph.shared.search.contract import DocumentSearch, SearchOptions
-    from khoailanggraph.shared.settings import RunSettings
 
 
 class RunScope(Protocol):

@@ -144,8 +144,6 @@ runs:
   defaults:
     # The reviews a run pauses for: null is every review of the workflow, [] is none.
     review_checkpoints: null  # DEFAULT_REVIEW_CHECKPOINTS
-    # Of one user, per calendar month in UTC; null is no limit.
-    monthly_budget_usd: 20  # DEFAULT_MONTHLY_BUDGET_USD
   # How much of what was said before a model reads.
   message_history:
     # Of the thread, by the assistant and the intent router.
@@ -159,6 +157,10 @@ runs:
   step_timeout: 15m  # STEP_TIMEOUT
   # One search, or one read of a document.
   tool_timeout: 1m  # TOOL_TIMEOUT
+
+usage:
+  # The budget of one user per calendar month in UTC, when the user set none; null is no limit.
+  default_monthly_budget_usd: 20  # DEFAULT_MONTHLY_BUDGET_USD
 
 # How far the agents of a run go on their own, and how much they read and write.
 agents:

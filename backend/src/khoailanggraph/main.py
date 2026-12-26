@@ -25,9 +25,11 @@ from khoailanggraph.api.openapi import ErrorDocumentingApp
 from khoailanggraph.api.request_context import request_context_middleware
 from khoailanggraph.api.router import unmatched_router, v1_router
 from khoailanggraph.composition.container import AppContainer, container_of, keep_container
+from khoailanggraph.composition.settings import Settings, get_settings
 from khoailanggraph.modules.execution import recover_runs
 from khoailanggraph.modules.execution.infrastructure.jobs import run_job
 from khoailanggraph.modules.model_access import turn_off_langsmith
+from khoailanggraph.modules.runs import RunExecutionMode
 from khoailanggraph.shared.database.db import (
     creates_schema_at_start,
     ensure_schema,
@@ -36,19 +38,13 @@ from khoailanggraph.shared.database.db import (
 from khoailanggraph.shared.http.app_state import (
     has_started,
     mark_started,
+    platform_settings_of,
     session_factory_of,
-    settings_of,
 )
 from khoailanggraph.shared.http.session_reading import session_middleware
 from khoailanggraph.shared.observability.logging import configure_logging
 from khoailanggraph.shared.observability.tracing import configure_tracing
-from khoailanggraph.shared.settings import (
-    SCHEMA_ON_START,
-    AppEnv,
-    RunExecutionMode,
-    Settings,
-    get_settings,
-)
+from khoailanggraph.shared.settings import SCHEMA_ON_START, AppEnv
 from khoailanggraph.shared.types.errors import AppError
 
 if TYPE_CHECKING:
@@ -71,7 +67,7 @@ def readiness_check(app: FastAPI) -> None:
 async def app_resources(app: FastAPI) -> AsyncIterator[None]:
     """Open the engines that the requests and the runs of the app share, from its settings, and
     dispose them at the end."""
-    settings = settings_of(app)
+    settings = platform_settings_of(app)
     container = container_of(app)
     engine = container.async_engine()
     container.init_resources()
@@ -89,7 +85,7 @@ async def app_resources(app: FastAPI) -> AsyncIterator[None]:
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Check the stores, open the resources of the app and start the queued runs; on shutdown,
     wait for the running jobs before the resources close."""
-    settings = settings_of(app)
+    settings = platform_settings_of(app)
     configure_logging(settings.logging.log_level, settings.logging.log_format)
     turn_off_langsmith()
     stop_tracing = configure_tracing(SERVICE_NAME, settings.tracing.options())

@@ -9,10 +9,10 @@ from __future__ import annotations
 from dependency_injector import containers, providers
 
 from khoailanggraph.composition.document_search import new_document_search
+from khoailanggraph.composition.settings import Settings
 from khoailanggraph.modules import execution, workflow
 from khoailanggraph.modules.model_access import load_registry
 from khoailanggraph.shared.database.db import open_sync_engine
-from khoailanggraph.shared.settings import Settings
 
 
 class ProcessContainer(containers.DeclarativeContainer):
@@ -24,6 +24,7 @@ class ProcessContainer(containers.DeclarativeContainer):
     run_job_dependencies = providers.Singleton(
         execution.RunJobDependencies,
         runs=settings.provided.runs,
+        usage=settings.provided.usage,
         agents=settings.provided.agents,
         element_factories=providers.List(
             providers.Factory(execution.FixedElementFactory, settings.provided.agents),
@@ -51,6 +52,7 @@ class ProcessContainer(containers.DeclarativeContainer):
     reply_job_dependencies = providers.Singleton(
         execution.ReplyJobDependencies,
         runs=settings.provided.runs,
+        usage=settings.provided.usage,
         assistant=settings.provided.assistant,
         llm=settings.provided.llm,
         registry=model_registry,

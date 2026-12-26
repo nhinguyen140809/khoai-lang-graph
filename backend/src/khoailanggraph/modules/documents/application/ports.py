@@ -57,7 +57,7 @@ class TextQueue(Protocol):
 
 
 # The bytes kept under a key of the file storage, for a caller that does not await.
-type ReadFile = Callable[[str], bytes]
+type FileReader = Callable[[str], bytes]
 
 # The check of whether a user, the second argument, may open a project, the first one.
 type ProjectAccessCheck = Callable[[ProjectId, UserId], Awaitable[bool]]

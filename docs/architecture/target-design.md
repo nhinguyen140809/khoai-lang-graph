@@ -263,10 +263,10 @@ Vị trí chính xác của từng class trong ba package của module được 
 
 ### usage
 
-Usage giữ chi phí của mọi call tới model và budget của user. Hiện tại phần này chia cho ba
-module: Runs cộng usage vào `usage_json` của run và của step, Assistant ghi `assistant_turns`
-cho mỗi reply, Accounts giữ `users.monthly_budget_usd`. Báo cáo usage và việc kiểm tra budget
-đọc cả ba nơi. Cách chia này có ba lỗi, đã kiểm tra trên code:
+Usage giữ chi phí của mọi call tới model và budget của user. Trước khi tách module này, phần
+này chia cho ba module: Runs cộng usage vào `usage_json` của run và của step, Assistant ghi
+`assistant_turns` cho mỗi reply, Accounts giữ `users.monthly_budget_usd`. Báo cáo usage và việc
+kiểm tra budget đọc cả ba nơi. Cách chia đó có ba lỗi, đã kiểm tra trên code:
 
 1. Chi phí của một run được tính vào tháng của `created_at` của run, không phải tháng mà call
    diễn ra; run bắt đầu cuối tháng và chạy sang tháng sau tính toàn bộ vào tháng trước.
@@ -324,6 +324,18 @@ Các quyết định:
 - `GET /me` còn trả `monthly_budget_usd`. Field này đọc qua `UsageFacade` và được đánh dấu
   deprecated trong schema cho đến khi bị bỏ; budget của tháng đã có trong `GET /me/usage`
   (`budget_usd`).
+
+Hiện trạng: module `usage` đã có ledger, bảng `budgets`, `BudgetCheck` và `UsageReport`, và
+các quyết định trên đều đã áp dụng. Phần public API khác với thiết kế ở hai điểm. Thứ nhất,
+chưa có class `UsageFacade` và `CostRecording`: package `usage` export trực tiếp port
+`CostLedger` và `BudgetRepository` (bản async và bản sync) cùng các hàm dựng adapter trên session
+của bên gọi (`cost_ledger`, `budget_repository`), và bên gọi ghi một `CostEntry` bằng
+`record`. Adapter chỉ flush, không commit, nên dòng ledger nằm trong transaction của bên gọi.
+Thứ hai, `usage_of_runs` nằm ở Runs (`run_usage.py`): Runs lấy id các step của run rồi đọc tổng
+theo nguồn qua `usage_of_sources` của ledger, một query cho cả trang. Assistant ghi chi phí của
+reply với nguồn `run_step` theo step của run reply; nguồn `assistant_reply` chỉ còn ở dữ liệu cũ
+được chép sang. Mặc định của budget là setting `usage.default_monthly_budget_usd` thuộc
+`UsageSettings`.
 
 Nguồn tham khảo, đều là blog của công ty bán sản phẩm billing nên chỉ là thực hành phổ biến,
 không phải chuẩn: [Encore](https://encore.dev/articles/saas-usage-metering-backend),
@@ -491,13 +503,13 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
 | `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`, `llm` -> `model_access`; `threads`, `artifacts` giữ tên hiện tại). Đã chuyển hết; package `features/` không còn |
-| `features/runs/executor.py` (RunWalker, RunExecutor, RunCallHooks, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
-| `features/runs/` (service, config, router, review, locking, event log) | `modules/runs`: entity `Run`, `Interrupt`, `ReviewDecision`, các thao tác ở mục 4 (bảng các module còn lại), repository và adapter của port. Message của thread và route gửi message nằm ở `modules/execution`, vì gửi message là bắt đầu hoặc tiếp tục một lần chạy. Đã làm phần runs; executor chờ tách |
-| `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router) |
-| `ReplyCostRow` (`usage_json` của bảng `assistant_turns`), `record_reply_cost` | `cost_entries` với nguồn `assistant_reply`; `assistant_turns` giữ kind và model của reply |
-| `usage_json` của `runs` và `run_steps` | `cost_entries` với nguồn `run_step` |
-| `users.monthly_budget_usd`, setting `runs.defaults.monthly_budget_usd` | bảng `budgets` (kỳ `month`); setting thành mặc định của Usage |
-| phần budget của `RunCallHooks` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call |
+| `features/runs/executor.py` (RunWalker, RunExecutor, RunCallHooks, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs`. Đã làm, khác tên ở hai chỗ: `StateAssembler` là `StartingState`; `RunStateStore` chia thành các port của Runs theo nhóm thao tác (`RunStore`, `RunStepStore`, `InterruptStore`, `RunEventLog`, `RunDirectiveSink`), mỗi port có hàm dựng adapter trên session của bên gọi. `RunExecutor` còn là entry point của job, `RunCallHooks` giữ các guard của từng call |
+| `features/runs/` (service, config, router, review, locking, event log) | `modules/runs`: entity `Run`, `Interrupt`, `ReviewDecision`, các thao tác ở mục 4 (bảng các module còn lại), repository và adapter của port. Message của thread và route gửi message nằm ở `modules/execution`, vì gửi message là bắt đầu hoặc tiếp tục một lần chạy. Đã làm |
+| `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router). Đã chuyển |
+| `ReplyCostRow` (`usage_json` của bảng `assistant_turns`), `record_reply_cost` | `cost_entries` với nguồn `assistant_reply`; `assistant_turns` giữ kind và model của reply. Đã làm: migration chép chi phí cũ sang ledger với nguồn `assistant_reply` rồi bỏ cột; chi phí mới ghi với nguồn `run_step`; row đổi tên thành `HandedOnMessageRow`, tên bảng giữ nguyên |
+| `usage_json` của `runs` và `run_steps` | `cost_entries` với nguồn `run_step`. Đã làm: migration chép rồi bỏ hai cột |
+| `users.monthly_budget_usd`, setting `runs.defaults.monthly_budget_usd` | bảng `budgets` (kỳ `month`); setting thành mặc định của Usage. Đã làm: setting đổi thành `usage.default_monthly_budget_usd`, biến môi trường giữ tên `DEFAULT_MONTHLY_BUDGET_USD` |
+| phần budget của `RunCallHooks` và `spent_beside` | adapter Model client trong Execution: gọi `BudgetCheck` trước mỗi call, `CostRecording` sau call. Đã làm một phần: guard budget của walk đọc tổng đã tiêu từ ledger, và mỗi call của step ghi một `CostEntry` qua `StepExecution`; adapter Model client chưa có |
 | `features/artifacts/service.py` (SqlArtifactSink + views) | repository đọc, ghi, trace trong `modules/artifacts` + `ArtifactRepository`; adapter của interface workflow nằm ở `modules/execution` |
 | `features/artifacts/trace_links.py`, `traceability.py`, `trace_link_router.py`, các route traceability và trace | `modules/trace_links`: bảng `trace_links`, domain `traceability`, route danh sách link, matrix, coverage, trace của item và của artifact dưới tag `traceability`; Artifacts ghi link qua port `TraceLinkStore`, Trace links đọc item qua port `ItemDirectory`. Đã làm |
 | `features/exports/` (route tạo, đọc, tải export) | `modules/exports`: bảng `exports`, entity `Export`, renderer trên `ExportContent`; đọc document qua `CurrentDocuments` của Artifacts, matrix qua `Traceability` của Trace links, template qua port `ExportTemplates` do composition root nối. Đã làm |
@@ -505,7 +517,7 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `features/model_catalog/` (route `/models`, ghép registry của model với agent role của workflow) | `modules/model_catalog`, đọc registry và role qua port do composition root nối; `llm` chỉ giữ registry, không biết role nào tồn tại. Đã làm |
 | `tools/document_search.py` | Đã có: các nguồn và cách kết hợp chúng nằm ở `shared/search`; file này chỉ dựng search từ settings và chuyển về composition root của `modules/execution`. Đã chuyển: phần dựng search nằm ở `composition/document_search.py` và đi vào run qua `RunJobDependencies`, các kind của document nằm ở `modules/workflow`, `language_of` nằm ở `shared/search`; package `tools/` không còn |
 | `platform/` (origin mixin, session, object storage) | `shared/database`, bảng về `infrastructure` của module sở hữu. Đã chuyển: `shared/database` (engine, session, origin, cột JSON, paging, numbering), `shared/file_storage.py` (file lưu trên đĩa, không phải bảng), `shared/http` (thêm state của app, serialization, idempotency key), `shared/security` (rate limit), `shared/jobs`, `shared/system_clock.py`, `shared/random_ids.py`; package `platform/` không còn |
-| `settings/` | `shared/settings`. Đã chuyển |
+| `settings/` | `shared/settings` giữ phần đọc environment và config file cùng settings của platform (`PlatformSettings`); class settings của từng module nằm trong module đó; `Settings` đầy đủ nằm ở `composition/settings.py`. Route đọc settings của platform qua `CurrentPlatformSettings` và settings của module qua key của module; job nhận settings qua dependency của job. Đã chuyển |
 | `integrations/` (1 file chết) | xóa. Đã xóa |
 
 ### 7.1 Hàm của `nodes.py` và `service.py` đi về đâu
@@ -525,7 +537,7 @@ là trách nhiệm đã có chỗ khác trong thiết kế, không chuyển hàm
 | `untestable_issues` | check do code làm của validator (`CheckSpec`) | chuyển |
 | `plan_data_items`, `data_items_of`, `coverage_lines`, `_covers_of`, `_coverage_of`, `plan_lines_of`, `persona_aspect_list`, `aspect_lines`, `open_assumptions_lines`, `_persona_knowledge`, `_transcript_of`, `_project_overview` | `workflow/context/` | chuyển, phần đọc tách khỏi phần dựng chữ |
 | `make_checkpoint` và các hàm của nó | `ReviewRole` | đã tách ra `checkpoints.py` |
-| `artifact_kinds_response`, `content_schema_at`, `_with_value_lists` (`service.py`) | `infrastructure` của Workflow, vì chúng đọc definition và Artifacts không được import Workflow; schema gốc vẫn lấy từ `domain` của Artifacts | chuyển |
+| `artifact_kinds_response`, `content_schema_at`, `_with_value_lists` (`service.py`) | `infrastructure` của Artifacts (`kind_schemas.py`); phần definition đọc qua port `WorkflowDocuments` do composition root nối, nên Artifacts không import Workflow; schema gốc lấy từ `domain` của Artifacts | giữ ở Artifacts |
 
 ## 8. Lộ trình (không rewrite)
 
@@ -544,15 +556,21 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
 4. Tách executor thành `runs` và `execution` theo mục 4; đây là bước đụng run logic nên làm sau
    các module khác. PR #122 và #123 không merge, nên bước này không chờ hai PR đó. Đang làm: file
    của runs và của execution đã nằm ở `modules/runs` và `modules/execution`; Runs có domain,
-   application và repository (bảng các module còn lại ở mục 4); executor chưa tách.
+   application và repository (bảng các module còn lại ở mục 4). Đã làm: executor tách thành
+   các class của Execution, và Execution đọc, ghi run, step, interrupt, event và directive chỉ
+   qua các port mà package `runs` export.
 5. Thay `SqlArtifactSink` bằng các interface đọc ở mục 3 cùng adapter trong Execution; việc
-   ghi kết quả bước chuyển sang step execution.
+   ghi kết quả bước chuyển sang step execution. Đã làm: `SqlArtifactSink` không còn, kết quả
+   của bước được lưu một lần qua `ChangeSet`, và Execution, Runs, Assistant đọc document và
+   item qua package `artifacts`.
 6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`. Đã dời code: mỗi role một file và các file dùng chung; các hàm chưa đi tới đích của mục 7.1.
 7. `ProviderRegistry` thay if/elif.
 8. Nhiều worker trên Postgres với `RunJobHandler`, theo `scale-worker-plan.md`. Bước này đã làm.
 9. Tách module Usage theo mục 4, sau bước 4, khi executor đã dùng session async. Migration
    tạo `cost_entries` và `budgets`, rồi chép dữ liệu cũ: mỗi step và mỗi reply cũ thành một
    dòng, vì dữ liệu cũ không giữ từng call. Bên ghi và bên đọc chuyển sang Usage trong cùng
-   PR; các cột cũ bị bỏ ở PR sau, khi dữ liệu đã chép được kiểm tra.
+   PR; các cột cũ bị bỏ ở PR sau, khi dữ liệu đã chép được kiểm tra. Bước này đã làm trên hai
+   commit: commit đầu thêm ledger và chép dữ liệu cũ, commit sau thêm `budgets` và bỏ các cột
+   cũ.
 
 Mỗi bước là một PR riêng, giữ nguyên hành vi ngoài, test của folder tương ứng đi kèm.

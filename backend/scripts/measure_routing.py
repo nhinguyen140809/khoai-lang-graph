@@ -22,12 +22,12 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.model_access import ModelClients, load_registry
 from khoailanggraph.modules.workflow.requirements_engineering.nodes.intent_router import ask_router
 from khoailanggraph.modules.workflow.requirements_engineering.project_holdings import (
     ProjectHoldings,
 )
-from khoailanggraph.shared.settings import get_settings
 
 if TYPE_CHECKING:
     from collections.abc import Sequence

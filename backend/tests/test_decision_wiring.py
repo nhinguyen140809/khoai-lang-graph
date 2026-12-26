@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
 
 from khoailanggraph.modules.workflow import (
+    DecisionProvider,
+    DecisionSettings,
     REState,
     build_re_graph,
     latest_definition,
@@ -23,7 +25,6 @@ from khoailanggraph.modules.workflow.requirements_engineering.nodes import (
     requirement_engineer,
     validator,
 )
-from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings
 from support.fake_data import DEMO_INTENT
 from support.in_memory_sinks import InMemoryStepResults
 from support.named_ids import RUN_PROJECT_ID

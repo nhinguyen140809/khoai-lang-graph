@@ -65,8 +65,9 @@ to change it on one machine, set the variable named beside it, in `.env` or in t
 environment. The process environment wins over `.env`, and `.env` over the file. The application does
 not start when the file misses a key or has one that no setting reads.
 
-To add such a value, add a field marked `InFile("<section>.<key>")` to the class of its concern in
-`shared/settings/`, and the key with its variable to the file. Whether a value belongs there at all, and how
+To add such a value, add a field marked `InFile("<section>.<key>")` to the class of its concern (the
+platform's in `shared/settings/`, a module's in that module), and the key with its variable to the
+file. Whether a value belongs there at all, and how
 it is named, is in [CONTRIBUTING.md](CONTRIBUTING.md#where-a-value-lives).
 
 ## Demo with the frontend
@@ -242,7 +243,7 @@ What happens at each limit; the values are in [`config/app.yaml`](config/app.yam
 | Key | What happens |
 |---|---|
 | `runs.defaults.review_checkpoints` | A run pauses at these reviews when the request, the project and the user name none |
-| `runs.defaults.monthly_budget_usd` | Over the budget, `429 budget_exceeded`; a user may have a budget of their own |
+| `usage.default_monthly_budget_usd` | Over the budget, `429 budget_exceeded`; a user may have a budget of their own |
 | `runs.step_timeout` | A step that has worked for longer gets no further call to a model (`timeout`) |
 | `runs.tool_timeout` | The run fails with `timeout` |
 | `llm.call_timeout` | The client gives up the call to the model |

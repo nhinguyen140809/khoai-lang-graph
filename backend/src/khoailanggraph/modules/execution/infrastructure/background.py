@@ -14,7 +14,7 @@ from khoailanggraph.modules.execution.infrastructure.replying import (
     ReplyJob,
     reply_to_message,
 )
-from khoailanggraph.shared.settings import RunExecutionMode
+from khoailanggraph.modules.runs import RunDispatcher, RunExecutionMode
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -32,7 +32,7 @@ if TYPE_CHECKING:
 
 
 @dataclass(frozen=True)
-class RunDispatcher:
+class BackgroundRunDispatcher(RunDispatcher):
     """Starts the work that a request leaves to the server."""
 
     run_job_dependencies: RunJobDependencies
@@ -69,6 +69,7 @@ class RunDispatcher:
         await session.commit()
         context = ReplyContext(
             self.reply_job_dependencies.runs,
+            self.reply_job_dependencies.usage,
             self.reply_job_dependencies.assistant,
             self.reply_job_dependencies.model_clients(),
             self.open_session,
