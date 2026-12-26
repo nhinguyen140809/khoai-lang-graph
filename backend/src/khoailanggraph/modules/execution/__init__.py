@@ -15,14 +15,24 @@ from khoailanggraph.modules.execution.infrastructure.job_dependencies import (
 )
 from khoailanggraph.modules.execution.infrastructure.job_kinds import REPLY_JOB, RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.model_clients import HookedModelClients
+from khoailanggraph.modules.execution.infrastructure.run_elements import (
+    FixedElementFactory,
+    ResearchSourcesFactory,
+    RunElementFactory,
+    ThreadMessagesFactory,
+)
 
 __all__ = [
     "REPLY_JOB",
     "RUN_DISPATCHER",
     "RUN_JOB",
+    "FixedElementFactory",
     "HookedModelClients",
     "ReplyJobDependencies",
+    "ResearchSourcesFactory",
+    "RunElementFactory",
     "RunJobDependencies",
+    "ThreadMessagesFactory",
     "job_handlers",
     "latest_workflow_documents",
     "recover_runs",

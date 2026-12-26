@@ -723,7 +723,7 @@ ignore_imports = [
     "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.sequence",
     "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.tables",
     "khoailanggraph.modules.assistant.infrastructure.watcher -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.threads.infrastructure.history",
+    "khoailanggraph.modules.execution.infrastructure.run_elements -> khoailanggraph.modules.threads.infrastructure.history",
     "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.threads.infrastructure.sequence",
     "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.threads.infrastructure.tables",
     "khoailanggraph.modules.execution.infrastructure.run_walk -> khoailanggraph.modules.threads.infrastructure.tables",

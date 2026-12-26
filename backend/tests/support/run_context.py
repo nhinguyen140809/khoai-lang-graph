@@ -6,7 +6,13 @@ from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.execution import HookedModelClients
 from khoailanggraph.modules.model_access import ModelClients, load_registry
-from khoailanggraph.modules.workflow import RunContext, latest_definition
+from khoailanggraph.modules.workflow import (
+    InterviewWindow,
+    ResearchSources,
+    RunContext,
+    ThreadMessages,
+    latest_definition,
+)
 from khoailanggraph.shared.settings import DecisionProvider, DecisionSettings, get_settings
 from khoailanggraph.shared.types.agent_role import AgentRole
 from khoailanggraph.shared.types.model_id import ModelId
@@ -47,10 +53,10 @@ def fake_run_context(
         model_clients=HookedModelClients(
             ModelClients(load_registry(get_settings().llm), get_settings().llm), models, None
         ),
-        research_search=demo_research_search,
-        uploaded_documents=lambda _project_id: [],
-        pending_messages=[{"id": "m0", "content": DEMO_INTENT}],
-        max_interview_messages=INTERVIEW_MESSAGES_READ,
-        decisions=decisions,
-        limits=AGENT_LIMITS,
+    ).with_elements(
+        ResearchSources(demo_research_search, lambda _project_id: []),
+        ThreadMessages(pending=[{"id": "m0", "content": DEMO_INTENT}]),
+        InterviewWindow(INTERVIEW_MESSAGES_READ),
+        decisions,
+        AGENT_LIMITS,
     )

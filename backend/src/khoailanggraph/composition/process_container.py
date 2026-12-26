@@ -9,7 +9,7 @@ from __future__ import annotations
 from dependency_injector import containers, providers
 
 from khoailanggraph.composition.document_search import new_document_search
-from khoailanggraph.modules import execution
+from khoailanggraph.modules import execution, workflow
 from khoailanggraph.modules.model_access import load_registry
 from khoailanggraph.shared.database.db import open_sync_engine
 from khoailanggraph.shared.settings import Settings
@@ -25,11 +25,25 @@ class ProcessContainer(containers.DeclarativeContainer):
         execution.RunJobDependencies,
         runs=settings.provided.runs,
         agents=settings.provided.agents,
-        decisions=settings.provided.decisions,
-        new_document_search=providers.Callable(
-            new_document_search,
-            settings.provided.research,
-            settings.provided.runs.provided.tool_timeout,
+        element_factories=providers.List(
+            providers.Factory(execution.FixedElementFactory, settings.provided.agents),
+            providers.Factory(execution.FixedElementFactory, settings.provided.decisions),
+            providers.Factory(
+                execution.FixedElementFactory,
+                providers.Factory(
+                    workflow.InterviewWindow,
+                    settings.provided.runs.provided.history_max_interview_messages,
+                ),
+            ),
+            providers.Factory(execution.ThreadMessagesFactory, settings.provided.runs),
+            providers.Factory(
+                execution.ResearchSourcesFactory,
+                providers.Callable(
+                    new_document_search,
+                    settings.provided.research,
+                    settings.provided.runs.provided.tool_timeout,
+                ),
+            ),
         ),
         llm=settings.provided.llm,
         registry=model_registry,

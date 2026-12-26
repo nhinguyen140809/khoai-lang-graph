@@ -73,6 +73,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.validation_outputs
 from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
+from khoailanggraph.shared.settings import DecisionSettings
 from khoailanggraph.shared.types.run_status import RunStatus
 
 logger = structlog.get_logger(__name__)
@@ -131,6 +132,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
+    decision_settings = context.element(DecisionSettings)
     run_config = step.run_config
     entries = step.entries
 
@@ -189,7 +191,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         default=False,
     )
     decision_result = run_decision(
-        context.decisions,
+        decision_settings,
         context.model_clients,
         "validation_status_review",
         {
@@ -212,7 +214,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     status_applied: AppliedDecision | None = None
     human_applied: AppliedDecision | None = None
     if decision_result is not None:
-        policy = confidence_policy(context.decisions)
+        policy = confidence_policy(decision_settings)
         status_applied = apply_confidence_policy(decision_result, status_spec, final_status, policy)
         human_applied = apply_confidence_policy(decision_result, human_spec, False, policy)  # noqa: FBT003 - older than the rule
         verdict = decision_result.value("validation_passes")

@@ -16,7 +16,7 @@ from khoailanggraph.modules.workflow.application.ports import (
     ArtifactRecord,
     ItemRecord,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import InterviewWindow, RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import (
     kinds,
 )
@@ -107,7 +107,7 @@ def transcript_of(
 
 def recent_messages(context: RunContext, messages: list[ItemRecord]) -> list[ItemRecord]:
     """The last messages of an interview, which is what a model reads of it."""
-    return messages[-context.max_interview_messages :]
+    return messages[-context.element(InterviewWindow).max_messages :]
 
 
 def merge_transcripts(state: REState, transcript: ArtifactRef) -> list[ArtifactRef]:

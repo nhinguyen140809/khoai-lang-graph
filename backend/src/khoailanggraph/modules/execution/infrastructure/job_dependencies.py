@@ -9,14 +9,13 @@ from typing import TYPE_CHECKING
 from khoailanggraph.modules.model_access import ModelClients
 
 if TYPE_CHECKING:
-    from collections.abc import Callable
+    from collections.abc import Sequence
 
+    from khoailanggraph.modules.execution.infrastructure.run_elements import RunElementFactory
     from khoailanggraph.modules.model_access import ModelRegistry
-    from khoailanggraph.shared.search.contract import DocumentSearch
     from khoailanggraph.shared.settings import (
         AgentSettings,
         AssistantSettings,
-        DecisionSettings,
         LlmSettings,
         RunSettings,
     )
@@ -24,13 +23,13 @@ if TYPE_CHECKING:
 
 @dataclass(frozen=True)
 class RunJobDependencies:
-    """What a run job reads: the limits of the run, the settings of its agents, the search that its
-    research builds once per run, and the models of the process."""
+    """What a run job reads: the limits of the run, the settings of its agents, the factories of
+    the elements of its context, and the models of the process."""
 
     runs: RunSettings
     agents: AgentSettings
-    decisions: DecisionSettings
-    new_document_search: Callable[[], DocumentSearch]
+    # Each gives one element of the context of every run, of a class of its own.
+    element_factories: Sequence[RunElementFactory[object]]
     llm: LlmSettings
     registry: ModelRegistry
 

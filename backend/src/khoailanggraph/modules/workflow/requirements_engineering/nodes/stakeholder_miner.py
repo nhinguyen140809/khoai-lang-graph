@@ -49,6 +49,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_view,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.settings import AgentSettings
 from khoailanggraph.shared.text import collapse_whitespace, find_words
 
 logger = structlog.get_logger(__name__)
@@ -228,7 +229,7 @@ def stakeholder_miner_node(
                 ),
             )
             observations.append(item)
-        step.add_notes(draft.first_notes(context.limits.max_notes_per_answer))
+        step.add_notes(draft.first_notes(context.element(AgentSettings).max_notes_per_answer))
         readings.append((source.title, draft.report))
     if not observations:
         _salvage_observations(step, corpus["artifact_id"], source_records, observations)

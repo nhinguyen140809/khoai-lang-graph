@@ -85,6 +85,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.settings import DecisionSettings
 from khoailanggraph.shared.types.errors import ErrorCode
 
 logger = structlog.get_logger(__name__)
@@ -212,6 +213,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
+    decision_settings = context.element(DecisionSettings)
     max_turns = step.run_config.parameters.max_turns
     entries = step.entries
     # Cursor changes survive this invocation: they all go into one update dict.
@@ -259,7 +261,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         )
         profile = content_of(persona, PersonaContent)
         decision_result = run_decision(
-            context.decisions,
+            decision_settings,
             context.model_clients,
             "interview_turn_policy",
             {
@@ -286,7 +288,7 @@ def interviewer_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
         stop = bool(turn.stop)
         if decision_result is not None:
             applied = apply_confidence_policy(
-                decision_result, done_spec, turn.stop, confidence_policy(context.decisions)
+                decision_result, done_spec, turn.stop, confidence_policy(decision_settings)
             )
             verdict = decision_result.value("persona_complete")
             if verdict is not None and applied.is_applied:

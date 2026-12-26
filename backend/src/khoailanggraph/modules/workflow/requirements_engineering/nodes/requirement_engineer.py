@@ -84,6 +84,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     prompt_views,
 )
 from khoailanggraph.shared.prompt_files import load_text
+from khoailanggraph.shared.settings import DecisionSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -190,6 +191,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     context: RunContext,
     step: StepContext,
 ) -> REStateUpdate:
+    decision_settings = context.element(DecisionSettings)
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -282,7 +284,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     decision_applied: dict[str, AppliedDecision] = {}
     decision_result = (
         run_decision(
-            context.decisions,
+            decision_settings,
             context.model_clients,
             "spec_type_priority_review",
             {
@@ -306,7 +308,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
         else None
     )
     if decision_result is not None:
-        policy = confidence_policy(context.decisions)
+        policy = confidence_policy(decision_settings)
         for spec in decision_specs:
             decision_applied[spec.name] = apply_confidence_policy(
                 decision_result, spec, spec.default, policy

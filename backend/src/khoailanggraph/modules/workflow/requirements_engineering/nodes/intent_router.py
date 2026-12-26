@@ -6,7 +6,11 @@ import structlog
 from khoailanggraph.modules.workflow.application.ports import (
     EntryReader,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import (
+    ResearchSources,
+    RunContext,
+    ThreadMessages,
+)
 from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
 from khoailanggraph.modules.workflow.domain.directive_source import DirectiveSource
@@ -116,7 +120,7 @@ def ask_router(
 def _unread_uploads(step: ReadingStep, context: RunContext) -> list[str]:
     """The titles of the uploaded documents that are not in the corpus. Without a corpus there is
     nothing to tell: the first research reads every upload."""
-    documents_tool = context.uploaded_documents
+    documents_tool = context.element(ResearchSources).uploaded_documents
     corpus = step.entries.read_artifact(step.project_id, kinds.RESEARCH_CORPUS)
     if documents_tool is None or corpus is None:
         return []
@@ -132,7 +136,8 @@ def intent_router_node(  # noqa: D103 - older than the rule
 ) -> REStateUpdate:
     run_config = step.run_config
     entries = step.entries
-    pending = [dict(entry) for entry in context.pending_messages]
+    thread = context.element(ThreadMessages)
+    pending = [dict(entry) for entry in thread.pending]
     # What the user answered when the router asked about a message: the message with the answers,
     # which stands in for the pending ones this once.
     clarified = (
@@ -157,7 +162,7 @@ def intent_router_node(  # noqa: D103 - older than the rule
         context.client_of(roles.INTENT_ROUTER),
         project.holdings,
         messages=messages,
-        history="\n".join(context.message_history),
+        history="\n".join(thread.history),
         output_language=run_config.output_language.english_name,
     )
     target = NodeId(_reachable_target(directive.target_node, entries, step.project_id))

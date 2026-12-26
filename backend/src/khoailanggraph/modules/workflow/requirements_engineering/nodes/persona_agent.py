@@ -40,6 +40,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
     transcript_lines,
 )
 from khoailanggraph.shared.agents.closed_fields import SCHEMA_SAYS_ALL
+from khoailanggraph.shared.settings import AgentSettings
 from khoailanggraph.shared.text import shorten_to_sentence
 
 
@@ -77,7 +78,9 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "output_language": run_config.output_language.english_name,
             "persona": json.dumps(prompt_view(persona), ensure_ascii=False),
-            "knowledge": persona_knowledge(step.entries, step.project_id, persona, context.limits),
+            "knowledge": persona_knowledge(
+                step.entries, step.project_id, persona, context.element(AgentSettings)
+            ),
             "question": question,
             "conversation": "\n".join(transcript_lines(persona["key"], recent)) or "(none)",
         },
@@ -90,7 +93,9 @@ def persona_agent_node(  # noqa: D103 - older than the rule
         {
             "turn": turn_no,
             "speaker": str(persona["key"]),
-            "content": shorten_to_sentence(answer.answer, context.limits.persona_max_answer_chars),
+            "content": shorten_to_sentence(
+                answer.answer, context.element(AgentSettings).persona_max_answer_chars
+            ),
             "iteration": int(state["iteration_count"]),
             "topic": content_of(messages[-1], InterviewMessageContent).topic,
             "message_kind": value_lists.ANSWER_MESSAGE,

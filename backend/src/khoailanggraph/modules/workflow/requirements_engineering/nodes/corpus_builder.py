@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from khoailanggraph.modules.workflow.application.ports import (
     Search,
 )
-from khoailanggraph.modules.workflow.application.run_context import RunContext
+from khoailanggraph.modules.workflow.application.run_context import ResearchSources, RunContext
 from khoailanggraph.modules.workflow.requirements_engineering import agent_roles as roles
 from khoailanggraph.modules.workflow.requirements_engineering import (
     corpus_search,
@@ -62,6 +62,7 @@ from khoailanggraph.modules.workflow.requirements_engineering.views import (
 )
 from khoailanggraph.shared.agents.loop import Chat
 from khoailanggraph.shared.search.contract import SearchHit
+from khoailanggraph.shared.settings import AgentSettings
 
 logger = structlog.get_logger(__name__)
 
@@ -74,6 +75,7 @@ def _search_for_corpus(
     brief: list[BaseMessage],
 ) -> list[SearchHit]:
     """The pages that the corpus builder finds by searching on its own, as the brief says."""
+    limits = context.element(AgentSettings)
     idea = str(state["initial_intent"])
     client = context.client_of(roles.CORPUS_BUILDER)
 
@@ -83,15 +85,15 @@ def _search_for_corpus(
     grade_with = chat_with(page_grading.PageLabels, **client.options_without_reasoning)
 
     def grade(query: str, pages: Sequence[Mapping[str, object]]) -> list[page_grading.Voice]:
-        return page_grading.voices_of(grade_with, idea, query, pages, context.limits)
+        return page_grading.voices_of(grade_with, idea, query, pages, limits)
 
     setup = corpus_search.SearchSetup(
         search,
-        context.limits,
+        limits,
         on_search=lambda note: step.add_notes([note]),
         grade=grade,
     )
-    search_with = chat_with(corpus_search.search_tool(context.limits))
+    search_with = chat_with(corpus_search.search_tool(limits))
     return corpus_search.run_search_loop(search_with, setup, brief)
 
 
@@ -116,8 +118,8 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     directive = step.brief.instruction(step.brief.feedback(node_ids.CHECKPOINT_PLAN))
     wanted = int(run_config.parameters.target_sources_num)
 
-    search = context.research_search
-    documents_tool = context.uploaded_documents
+    research = context.element(ResearchSources)
+    documents_tool = research.uploaded_documents
     uploaded = documents_tool(str(step.project_id)) if documents_tool is not None else []
     uploaded = new_pages(uploaded, held)
     plan_json = (
@@ -129,11 +131,11 @@ def corpus_builder_node(  # noqa: PLR0914 - older than the rule
     brief = corpus_search.task_messages(
         str(state["initial_intent"]), plan_json, wanted, held=held_lines, request=directive
     )
-    found = _search_for_corpus(state, context, step, search, brief)
+    found = _search_for_corpus(state, context, step, research.search, brief)
     if not found and not held:
         # The agent never called the tool: the queries of the plan still find some documents.
         queries = plan_queries.research_queries(topics, stakeholder_types, state["initial_intent"])
-        found = list(search(queries).hits)
+        found = list(research.search(queries).hits)
     hits = [*uploaded, *new_pages(found, held)]
     if corpus_record is not None and held and not hits:
         return {"research_corpus": artifact_ref(corpus_record)}
