@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from khoailanggraph.modules.workflow import (
     DecisionProvider,
+    DecisionProviders,
     DecisionSettings,
     REState,
     latest_definition,
@@ -101,6 +102,8 @@ def test_gate_points_call_the_decision_layer() -> None:
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
+        *,
+        providers: DecisionProviders | None = None,
     ) -> DecisionResult:
         calls.append(decision_id)
         return _result(decision_id, specs, 0.95)
@@ -129,6 +132,8 @@ def test_high_confidence_priority_overrides_the_engineer() -> None:
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
+        *,
+        providers: DecisionProviders | None = None,
     ) -> DecisionResult:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.95, override)
@@ -152,6 +157,8 @@ def test_low_confidence_keeps_the_llm_values() -> None:
         decision_id: str,
         context: dict[str, Any],
         specs: list[DecisionSpec],
+        *,
+        providers: DecisionProviders | None = None,
     ) -> DecisionResult:
         override = {s.name: "could" for s in specs if s.name.endswith("_priority")}
         return _result(decision_id, specs, 0.5, override)

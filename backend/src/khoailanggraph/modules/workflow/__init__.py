@@ -50,11 +50,22 @@ from khoailanggraph.modules.workflow.domain.run_config import (
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
 from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt, assemble_prompt
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_model import (
+    DecisionAnswer,
+    DecisionModel,
+    DecisionProviderError,
+    DecisionResult,
+    now_ms,
+)
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_providers import (
+    DecisionProviders,
+)
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
     DecisionFallback,
     DecisionProvider,
     DecisionSettings,
 )
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_spec import DecisionSpec
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     kinds,
     node_ids,
@@ -137,9 +148,15 @@ __all__ = [
     "CheckpointPurpose",
     "CommandEntry",
     "CommandNeed",
+    "DecisionAnswer",
     "DecisionFallback",
+    "DecisionModel",
     "DecisionProvider",
+    "DecisionProviderError",
+    "DecisionProviders",
+    "DecisionResult",
     "DecisionSettings",
+    "DecisionSpec",
     "DirectiveItem",
     "DirectiveItemRole",
     "DirectiveKind",
@@ -198,6 +215,7 @@ __all__ = [
     "next_after_checkpoint",
     "next_persona",
     "node_ids",
+    "now_ms",
     "project_document_refs",
     "question_answers_of",
     "read_state_update",

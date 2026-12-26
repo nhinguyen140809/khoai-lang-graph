@@ -34,6 +34,9 @@ from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_polic
     apply_confidence_policy,
     confidence_policy,
 )
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_providers import (
+    DecisionProviders,
+)
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
     DecisionSettings,
 )
@@ -139,6 +142,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
     step: StepContext,
 ) -> REStateUpdate:
     decision_settings = context.element(DecisionSettings)
+    decision_providers = context.element(DecisionProviders)
     run_config = step.run_config
     entries = step.entries
 
@@ -215,6 +219,7 @@ def validator_node(  # noqa: D103, PLR0915, PLR0914 - older than the rule
             "iteration_count": iteration,
         },
         [status_spec, human_spec],
+        providers=decision_providers,
     )
     final_status = draft.status
     status_applied: AppliedDecision | None = None

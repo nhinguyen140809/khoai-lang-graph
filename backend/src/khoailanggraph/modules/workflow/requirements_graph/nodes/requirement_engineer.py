@@ -30,6 +30,9 @@ from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_polic
     apply_confidence_policy,
     confidence_policy,
 )
+from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_providers import (
+    DecisionProviders,
+)
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
     DecisionSettings,
 )
@@ -197,6 +200,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
     step: StepContext,
 ) -> REStateUpdate:
     decision_settings = context.element(DecisionSettings)
+    decision_providers = context.element(DecisionProviders)
     run_config = step.run_config
     entries = step.entries
     known = known_of(step)
@@ -308,6 +312,7 @@ def requirement_engineer_node(  # noqa: C901, D103, PLR0912, PLR0915, PLR0914 - 
                 "out_of_scope": draft.out_of_scope,
             },
             decision_specs,
+            providers=decision_providers,
         )
         if decision_specs
         else None
