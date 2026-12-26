@@ -7,6 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, JsonValue
 
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus
+from khoailanggraph.modules.runs.infrastructure.artifact_refs import ArtifactRef
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
     DirectiveItemRole,
@@ -21,7 +22,7 @@ from khoailanggraph.modules.workflow import (
 from khoailanggraph.shared.http.serialization import IsoDatetime
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.run_status import RunStatus
-from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, ItemKind
+from khoailanggraph.shared.kernel.workflow_kinds import ItemKind
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.model_id import ModelId
@@ -107,13 +108,6 @@ class Run(BaseModel):  # noqa: D101 - older than the rule
     last_event_id: int
     started_at: IsoDatetime | None
     finished_at: IsoDatetime | None
-
-
-class ArtifactRef(BaseModel):  # noqa: D101 - older than the rule
-    artifact_id: str
-    kind: ArtifactKind
-    title: str
-    version: int
 
 
 class QuestionAnswer(BaseModel):

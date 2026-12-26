@@ -9,7 +9,8 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 from khoailanggraph.modules.artifacts.adapters import item_directory
-from khoailanggraph.modules.runs.infrastructure import schemas
+from khoailanggraph.modules.runs.infrastructure.api import schemas
+from khoailanggraph.modules.runs.infrastructure.artifact_refs import ArtifactRef
 from khoailanggraph.modules.workflow import (
     DirectiveItemRole,
     NodeId,
@@ -100,9 +101,7 @@ def interrupt_output(
             )
             for question in questions
         ],
-        review_artifacts=[
-            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)
-        ],
+        review_artifacts=[ArtifactRef.model_validate(ref) for ref in read_list(row.artifacts_json)],
         status=row.status,
         created_at=row.created_at,
         resolved_at=row.resolved_at,

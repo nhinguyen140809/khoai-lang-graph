@@ -16,8 +16,7 @@ from khoailanggraph.modules.runs.application.run_resumption import RunResumption
 from khoailanggraph.modules.runs.application.run_retry import RunRetry
 from khoailanggraph.modules.runs.domain.run import Run
 from khoailanggraph.modules.runs.infrastructure import config as run_config
-from khoailanggraph.modules.runs.infrastructure.events import SqlRunEventsBesideWalk
-from khoailanggraph.modules.runs.infrastructure.repositories import (
+from khoailanggraph.modules.runs.infrastructure.repositories.repositories import (
     SqlInterruptRepository,
     SqlRunRepository,
 )
@@ -27,6 +26,7 @@ from khoailanggraph.modules.runs.infrastructure.run_adapters import (
     UsageMonthlyBudget,
 )
 from khoailanggraph.modules.runs.infrastructure.run_settings import RunSettings
+from khoailanggraph.modules.runs.infrastructure.stores.events import SqlRunEventsBesideWalk
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.usage.adapters import CurrentBudgetCheck  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http import (

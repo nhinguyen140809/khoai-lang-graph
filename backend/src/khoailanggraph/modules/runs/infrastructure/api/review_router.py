@@ -15,16 +15,16 @@ from khoailanggraph.modules.runs.application.run_resumption import (
     RunResumption,
 )
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus  # noqa: TC001 - FastAPI reads the annotation at run time
-from khoailanggraph.modules.runs.infrastructure import outputs, schemas
-from khoailanggraph.modules.runs.infrastructure.dependencies import (
+from khoailanggraph.modules.runs.infrastructure.api import outputs, schemas
+from khoailanggraph.modules.runs.infrastructure.api.dependencies import (
     OwnedRun,
     OwnsRun,
     RunRequestLimit,
     run_dispatcher_of,
     run_resumption,
 )
-from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
-from khoailanggraph.modules.runs.infrastructure.run_usage import usage_of_run
+from khoailanggraph.modules.runs.infrastructure.read_models.run_usage import usage_of_run
+from khoailanggraph.modules.runs.infrastructure.repositories.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     InterruptRow,

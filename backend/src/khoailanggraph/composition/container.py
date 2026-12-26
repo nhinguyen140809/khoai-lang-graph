@@ -48,7 +48,7 @@ from khoailanggraph.modules.runs.adapters import (
     SqlUnfinishedRuns,
     SqlUnfinishedThreadRuns,
 )
-from khoailanggraph.modules.runs.infrastructure.dependencies import (
+from khoailanggraph.modules.runs.infrastructure.api.dependencies import (
     RUN_PORTS,
     RUN_SETTINGS,
     RunPorts,

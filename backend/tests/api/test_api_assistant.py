@@ -19,7 +19,7 @@ from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
-from khoailanggraph.modules.runs.infrastructure.run_store import SqlRunStore
+from khoailanggraph.modules.runs.infrastructure.stores.run_store import SqlRunStore
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance_definition

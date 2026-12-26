@@ -14,8 +14,8 @@ from khoailanggraph.modules.runs.domain.repositories import InterruptRepository,
 from khoailanggraph.modules.runs.domain.run import UNFINISHED_RUN_STATUSES, Run, RunFailure
 from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.runs.infrastructure.locking import lock_run
-from khoailanggraph.modules.runs.infrastructure.schemas import ArtifactRef
+from khoailanggraph.modules.runs.infrastructure.artifact_refs import ArtifactRef
+from khoailanggraph.modules.runs.infrastructure.repositories.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import (
     HumanDecisionRow,
     InterruptRow,

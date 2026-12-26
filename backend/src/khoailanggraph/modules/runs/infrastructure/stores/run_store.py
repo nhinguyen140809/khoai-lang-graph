@@ -18,8 +18,8 @@ from khoailanggraph.modules.runs.domain.run import (
 )
 from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.runs.infrastructure.locking import lock_run
-from khoailanggraph.modules.runs.infrastructure.repositories import run_of_row
+from khoailanggraph.modules.runs.infrastructure.repositories.locking import lock_run
+from khoailanggraph.modules.runs.infrastructure.repositories.repositories import run_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
 from khoailanggraph.shared.database.json_bytes import json_bytes
 from khoailanggraph.shared.kernel.run_status import RunStatus

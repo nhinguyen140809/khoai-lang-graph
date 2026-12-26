@@ -6,7 +6,7 @@ from typing import get_type_hints
 import pytest
 from pydantic import BaseModel
 
-from khoailanggraph.modules.runs.infrastructure import schemas
+from khoailanggraph.modules.runs.infrastructure.api import schemas
 from khoailanggraph.modules.workflow.requirements_engineering import definition_entries
 from khoailanggraph.modules.workflow.requirements_engineering.review_shapes import (
     AskedQuestion,

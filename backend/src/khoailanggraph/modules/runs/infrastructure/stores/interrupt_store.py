@@ -10,7 +10,7 @@ from sqlalchemy import select
 
 from khoailanggraph.modules.runs.application.interrupt_store import InterruptStore
 from khoailanggraph.modules.runs.domain.interrupt import InterruptStatus, ReviewDecision
-from khoailanggraph.modules.runs.infrastructure.repositories import interrupt_of_row
+from khoailanggraph.modules.runs.infrastructure.repositories.repositories import interrupt_of_row
 from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow
 from khoailanggraph.shared.database.json_bytes import json_bytes_with_text, read_object
 from khoailanggraph.shared.random_ids import new_id
