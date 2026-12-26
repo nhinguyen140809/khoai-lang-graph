@@ -1,5 +1,4 @@
-"""The commands that an answer may ask the client to run: how the model reads them, and which of the
-ones it names may leave."""
+"""Which of the commands that an answer names may leave: the ones whose need this project meets."""
 
 from __future__ import annotations
 
@@ -18,18 +17,10 @@ if TYPE_CHECKING:
 
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.assistant.infrastructure.schemas import AssistantDecision, UiCommand
+    from khoailanggraph.modules.assistant.application.answers import AssistantDecision, UiCommand
     from khoailanggraph.modules.projects import ProjectSnapshot
 
 logger = structlog.get_logger(__name__)
-
-
-def command_lines() -> str:
-    """The commands the client can run, one line each, as the model reads them."""
-    return "\n".join(
-        f"- `{key}` (needs {entry['needs']}): {entry['description']}"
-        for key, entry in command_catalog().items()
-    )
 
 
 async def kept_commands(

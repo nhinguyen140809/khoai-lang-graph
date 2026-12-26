@@ -16,7 +16,7 @@ from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import ArtifactItemRow, ArtifactRow
 from khoailanggraph.modules.assistant import DecisionKind
-from khoailanggraph.modules.assistant.infrastructure.fallback_replies import FALLBACK_REPLIES
+from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_REPLIES
 from khoailanggraph.modules.execution.infrastructure.executor import RunExecutor
 from khoailanggraph.modules.runs.adapters import RunExecutionMode
 from khoailanggraph.modules.runs.infrastructure.run_store import SqlRunStore

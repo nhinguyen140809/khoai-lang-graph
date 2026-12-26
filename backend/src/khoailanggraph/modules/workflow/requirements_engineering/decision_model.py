@@ -13,6 +13,7 @@ from typing import (
 from pydantic import BaseModel
 
 from khoailanggraph.modules.workflow.requirements_engineering.decision_spec import DecisionValue
+from khoailanggraph.shared.system_clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -63,4 +64,4 @@ class DecisionModel(Protocol):  # noqa: D101 - older than the rule
 
 def now_ms() -> float:
     """The time of a monotonic clock in milliseconds, to measure how long a call takes."""
-    return time.perf_counter() * 1000.0
+    return time.perf_counter() * MILLISECONDS_PER_SECOND

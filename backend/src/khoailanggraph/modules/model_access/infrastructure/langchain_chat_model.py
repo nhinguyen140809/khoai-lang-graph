@@ -3,7 +3,6 @@ call, and reads what the call used and why an answer ended early through the cal
 
 from __future__ import annotations
 
-import time
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.model_access.application.chat_model import (
@@ -25,6 +24,7 @@ from khoailanggraph.modules.model_access.infrastructure.library_errors import (
 from khoailanggraph.modules.model_access.infrastructure.usage_handler import UsageHandler
 from khoailanggraph.shared.agents.model_client import ReasoningMode
 from khoailanggraph.shared.agents.validation_issues import InvalidOutputError
+from khoailanggraph.shared.system_clock import elapsed_ms, monotonic_now
 from khoailanggraph.shared.types.validation_issue import ValidationIssue
 
 if TYPE_CHECKING:
@@ -44,7 +44,6 @@ if TYPE_CHECKING:
     from khoailanggraph.shared.types.model_id import ModelId
 
 NOT_THE_SCHEMA = ValidationIssue("The answer does not follow the schema")
-MILLISECONDS_PER_SECOND = 1000
 
 
 class LangChainChatModel(ChatModel):
@@ -68,7 +67,7 @@ class LangChainChatModel(ChatModel):
     ) -> ModelCallOutcome[T]:
         """The answer of the model as `schema`. An answer that ended early is a failure, also when
         it can be read."""
-        handler, started = UsageHandler(on_text=text_sink), time.monotonic()
+        handler, started = UsageHandler(on_text=text_sink), monotonic_now()
         finish = EarlyFinishHandler(self._model.provider)
         result: T | CallFailure
         try:
@@ -91,7 +90,7 @@ class LangChainChatModel(ChatModel):
     ) -> ModelCallOutcome[AssistantMessage]:
         """The next message of a conversation in which the model may call `tools`."""
         bound = self._model.chat.bind_tools(tools, **self._options_of(reasoning))
-        handler, started = UsageHandler(on_text=text_sink), time.monotonic()
+        handler, started = UsageHandler(on_text=text_sink), monotonic_now()
         result: AssistantMessage | CallFailure
         try:
             reply = bound.invoke(langchain_messages(messages), config={"callbacks": [handler]})
@@ -114,7 +113,7 @@ class LangChainChatModel(ChatModel):
         return failure
 
     def _usage(self, handler: UsageHandler, started: float) -> UsageTotals:
-        elapsed = int((time.monotonic() - started) * MILLISECONDS_PER_SECOND)
+        elapsed = elapsed_ms(started)
         return handler.usage(self._model.profile, elapsed)
 
 

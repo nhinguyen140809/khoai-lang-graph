@@ -630,6 +630,7 @@ name = "Only the assistant module and the composition roots import the inside of
 type = "protected"
 protected_modules = [
     "khoailanggraph.modules.assistant.domain",
+    "khoailanggraph.modules.assistant.application",
     "khoailanggraph.modules.assistant.infrastructure",
 ]
 allowed_importers = [

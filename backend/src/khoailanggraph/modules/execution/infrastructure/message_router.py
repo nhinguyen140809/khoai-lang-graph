@@ -9,7 +9,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
 
-from khoailanggraph.modules.assistant.adapters import assistant_recorder
+from khoailanggraph.modules.assistant.adapters import reply_recorder
 from khoailanggraph.modules.execution.infrastructure import (
     message_schemas,
     replying,
@@ -125,7 +125,7 @@ async def _start_reply_or_wait(
     ends under its own lock: it ends after the wait is committed, and sees the message.
     """
     try:
-        return await assistant_recorder.start_reply(db, user_id, thread, message)
+        return await reply_recorder(db).start(user_id, thread, message)
     except UnfinishedRunExistsError as conflict:
         return await _wait_for_run(db, message, conflict.existing)
 

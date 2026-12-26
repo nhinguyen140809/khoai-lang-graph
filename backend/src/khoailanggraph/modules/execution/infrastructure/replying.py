@@ -20,7 +20,7 @@ import structlog
 
 from khoailanggraph.modules.accounts.adapters import accounts_facade
 from khoailanggraph.modules.assistant import DecisionKind
-from khoailanggraph.modules.assistant.adapters import Watcher, assistant_recorder, assistant_service
+from khoailanggraph.modules.assistant.adapters import Watcher, assistant_service, reply_recorder
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
 from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES, NewRun, UnfinishedRunExistsError
@@ -162,17 +162,17 @@ class _RunWatcher(Watcher):
         self._message = message
 
     async def called(self, tool: str, subject: str | None) -> None:
-        await assistant_recorder.note_call(self._session, self._run, tool, subject)
+        await reply_recorder(self._session).note_call(self._run, tool, subject)
         await self._session.commit()  # a page that asks for the run sees it now
 
     async def arrived(self) -> list[ThreadMessage]:
-        taken = await assistant_recorder.take_arrived(self._session, self._run, self._message)
+        taken = await reply_recorder(self._session).take_arrived(self._run, self._message)
         if taken:
             await self._session.commit()
         return taken
 
     async def spent(self, model_id: str, usage: UsageTotals) -> None:
-        await assistant_recorder.record_cost(self._session, self._run, model_id, usage)
+        await reply_recorder(self._session).record_cost(self._run, model_id, usage)
         await self._session.commit()  # paid, whatever happens to the reply
 
 
@@ -190,7 +190,7 @@ async def _reply_one(
     if thread is None:
         return
     if is_retry:
-        await assistant_recorder.begin_again(session, run, STEP_LOST)
+        await reply_recorder(session).begin_again(run, STEP_LOST)
         await session.commit()
     project = await projects_facade(session).open_project(thread.project_id, user_id)
     watcher = _RunWatcher(session, run, message)
@@ -219,13 +219,14 @@ async def _reply_one(
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither replied to nor handed on
     if outcome.decision.kind != DecisionKind.WORKFLOW:
-        await assistant_recorder.finish_reply(session, thread, run, outcome)
+        await reply_recorder(session).finish(thread, run, outcome)
         return
     # The costs of the run stay in the ledger when the run is removed: a message about the work has
     # no run of the assistant.
-    await assistant_recorder.record_cost(session, run, outcome.model_id, outcome.usage)
-    await assistant_recorder.record_handed_on(session, user_id, project, thread, outcome)
-    await assistant_recorder.discard_reply(session, run)
+    recorder = reply_recorder(session)
+    await recorder.record_cost(run, outcome.model_id, outcome.usage)
+    await recorder.record_handed_on(user_id, project, thread, outcome)
+    await recorder.discard(run)
     # The assistant read the messages that came meanwhile with this one, and they all are about the
     # work: each goes to the main workflow in the order it came.
     for sent in (message, *outcome.arrived):
@@ -265,7 +266,7 @@ async def _reply_next(context: ReplyContext, job: ReplyJob) -> None:
             return
         await store.deliveries.mark_delivered([waiting.id])
         try:
-            run = await assistant_recorder.start_reply(session, job.user_id, thread, waiting)
+            run = await reply_recorder(session).start(job.user_id, thread, waiting)
         except UnfinishedRunExistsError:
             # Another job replies in this thread now, and looks for the messages that wait when its
             # run ends.
@@ -302,5 +303,5 @@ async def give_up(context: ReplyContext, job: ReplyJob, reason: str) -> None:
 async def _fail(session: AsyncSession, job: ReplyJob, reason: str) -> None:
     run = await _run_now(session, job.run_id, locked=True)
     if run is not None and run.status in UNFINISHED_RUN_STATUSES:
-        await assistant_recorder.fail_reply(session, run, reason)
+        await reply_recorder(session).fail(run, reason)
         await session.commit()
