@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from datetime import datetime
     from uuid import UUID
 
+    from khoailanggraph.modules.runs.domain.run_choices import RunChoices
     from khoailanggraph.modules.workflow import StageName
     from khoailanggraph.shared.types.aggregate_ids import ProjectId, RunId, ThreadId, UserId
     from khoailanggraph.shared.types.errors import ErrorCode
@@ -56,8 +57,8 @@ class RunFailure:
 @dataclass(frozen=True, slots=True, kw_only=True)
 class NewRun:
     """What a run that starts now is made of; it is queued, with the next number of its thread and
-    no step yet. A retry names the step it starts from; `chosen_settings` is what the sender chose
-    for the run, kept so that a later retry repeats the choices only."""
+    no step yet. A retry names the step it starts from; `choices` is what the sender chose for the
+    run, kept so that a later retry repeats the choices only."""
 
     id: RunId
     thread_id: ThreadId
@@ -69,7 +70,7 @@ class NewRun:
     config: Mapping[str, object]
     retry_of_run_id: RunId | None
     retry_from_step_id: UUID | None
-    chosen_settings: Mapping[str, object]
+    choices: RunChoices
 
 
 class UnfinishedRunExistsError(Exception):

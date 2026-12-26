@@ -23,10 +23,13 @@ from khoailanggraph.modules.assistant import DecisionKind
 from khoailanggraph.modules.assistant.adapters import Watcher, assistant_service, reply_recorder
 from khoailanggraph.modules.execution.infrastructure.tracing import walk_trace
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import UNFINISHED_RUN_STATUSES, NewRun, UnfinishedRunExistsError
-from khoailanggraph.modules.runs.adapters import (
+from khoailanggraph.modules.runs import (
+    UNFINISHED_RUN_STATUSES,
+    NewRun,
     RunChoices,
-    choices_input,
+    UnfinishedRunExistsError,
+)
+from khoailanggraph.modules.runs.adapters import (
     resolve_run_config,
     run_store,
 )
@@ -139,7 +142,7 @@ async def enter_workflow(
         config=resolved.model_dump(mode="json"),
         retry_of_run_id=None,
         retry_from_step_id=None,
-        chosen_settings=choices_input(sent.choices),
+        choices=sent.choices,
     )
     try:
         run = await session.run_sync(lambda sync: run_store(sync).start(new_run))

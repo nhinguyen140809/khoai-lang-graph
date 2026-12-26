@@ -17,10 +17,9 @@ from khoailanggraph.modules.execution.infrastructure import (
 )
 from khoailanggraph.modules.execution.infrastructure.factories import RUN_DISPATCHER
 from khoailanggraph.modules.projects.adapters import projects_facade
-from khoailanggraph.modules.runs import UnfinishedRunExistsError
+from khoailanggraph.modules.runs import RunChoices, UnfinishedRunExistsError
 from khoailanggraph.modules.runs.adapters import (
     Policy,
-    RunChoices,
     RunPolicy,
     RunRequestLimit,
     run_output,
@@ -143,7 +142,11 @@ async def _send(
     A message about the application is replied to and stored, with no run; every other message
     starts a run, or waits as pending in the run that is unfinished, exactly as before.
     """
-    choices = RunChoices(run_config=body.run_config, models=body.models)
+    run_config = body.run_config
+    choices = RunChoices(
+        run_defaults=None if run_config is None else run_config.to_run_defaults(),
+        models=body.models,
+    )
     await policy.check_message(body.content, choices)
     user_id = policy.user_id
     # The thread may name any id; only the project of the caller is read, and a thread of another

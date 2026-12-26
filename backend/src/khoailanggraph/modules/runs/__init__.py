@@ -18,6 +18,7 @@ from khoailanggraph.modules.runs.domain.run import (
     RunFailure,
     UnfinishedRunExistsError,
 )
+from khoailanggraph.modules.runs.domain.run_choices import RunChoices
 from khoailanggraph.modules.runs.domain.run_step import RunStep
 
 __all__ = [
@@ -30,6 +31,7 @@ __all__ = [
     "ProjectRunReads",
     "ReviewRequest",
     "Run",
+    "RunChoices",
     "RunDirectiveSink",
     "RunEventLog",
     "RunFailure",
