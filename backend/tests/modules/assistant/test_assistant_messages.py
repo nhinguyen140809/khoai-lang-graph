@@ -17,7 +17,7 @@ from khoailanggraph.modules.assistant.adapters import AssistantSettings
 from khoailanggraph.modules.assistant.infrastructure.tools import ToolContext, run_tool
 from khoailanggraph.modules.projects.infrastructure.tables import ProjectRow
 from khoailanggraph.modules.workflow import RunConfig
-from khoailanggraph.modules.workflow.shared.catalogs import command_catalog
+from khoailanggraph.modules.workflow.definition.catalogs import command_catalog
 from support.scripts import load_script
 
 if TYPE_CHECKING:

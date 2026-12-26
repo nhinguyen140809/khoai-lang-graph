@@ -19,7 +19,7 @@ from khoailanggraph.modules.workflow.assistance import definition as assistance_
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT as ASSISTANT_RECIPE
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
-from khoailanggraph.modules.workflow.prompts import load_cached
+from khoailanggraph.modules.workflow.prompts.prompt_registry import load_cached
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as requirements_definition,
 )
@@ -27,7 +27,7 @@ from khoailanggraph.modules.workflow.requirements_graph.graph import build_re_gr
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.workflow.assistance.definition import AssistanceTool
-    from khoailanggraph.modules.workflow.prompts import LoadedPrompt
+    from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt
     from khoailanggraph.modules.workflow.requirements_graph.graph import REGraph
     from khoailanggraph.shared.agents.context import Recipe
     from khoailanggraph.shared.kernel.agent_role import AgentRole

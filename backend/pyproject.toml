@@ -216,7 +216,7 @@ module = [
     "khoailanggraph.modules.workflow.requirements_graph.outputs.interview_outputs",
     "khoailanggraph.modules.workflow.requirements_graph.outputs.persona_outputs",
     "khoailanggraph.modules.workflow.requirements_graph.outputs.review_outputs",
-    "khoailanggraph.modules.workflow.shared.catalogs",
+    "khoailanggraph.modules.workflow.definition.catalogs",
     "khoailanggraph.modules.artifacts.domain.content.registry",
     "khoailanggraph.modules.artifacts.domain.rules.content_rules",
     "khoailanggraph.modules.model_access.infrastructure.registry_file",
@@ -647,9 +647,9 @@ protected_modules = [
     "khoailanggraph.modules.workflow.application",
     "khoailanggraph.modules.workflow.assistance",
     "khoailanggraph.modules.workflow.domain",
-    "khoailanggraph.modules.workflow.prompts",
+    "khoailanggraph.modules.workflow.prompts.prompt_registry",
     "khoailanggraph.modules.workflow.requirements_graph",
-    "khoailanggraph.modules.workflow.shared",
+    "khoailanggraph.modules.workflow.definition",
     "khoailanggraph.modules.workflow.workflows",
 ]
 allowed_importers = [

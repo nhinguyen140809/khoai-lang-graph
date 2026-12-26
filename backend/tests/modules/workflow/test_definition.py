@@ -13,11 +13,11 @@ from jsonschema import Draft202012Validator
 from khoailanggraph.modules.artifacts.domain.content import registry
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import PerProject
 from khoailanggraph.modules.workflow import CheckpointPurpose, NodeId, checkpoint_purpose
+from khoailanggraph.modules.workflow.definition import catalogs
 from khoailanggraph.modules.workflow.requirements_graph.context import agent_roles
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
 )
-from khoailanggraph.modules.workflow.shared import catalogs
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind
 from support.workflow_document import DOCUMENT
 
@@ -188,9 +188,9 @@ def test_every_tool_has_its_words_and_a_mark_the_schema_allows(
 
 def test_act_catalog_keys_are_unique_and_described() -> None:
     catalog = json.loads(
-        (resources.files("khoailanggraph.modules.workflow.shared") / "acts.catalog.json").read_text(
-            encoding="utf-8"
-        )
+        (
+            resources.files("khoailanggraph.modules.workflow.definition") / "acts.catalog.json"
+        ).read_text(encoding="utf-8")
     )
     keys = [entry["key"] for entry in catalog["acts"]]
     assert len(keys) == len(set(keys))
@@ -224,7 +224,7 @@ def test_a_stage_with_acts_is_not_internal() -> None:
 def test_command_catalog_keys_are_unique_described_and_checked() -> None:
     catalog = json.loads(
         (
-            resources.files("khoailanggraph.modules.workflow.shared") / "commands.catalog.json"
+            resources.files("khoailanggraph.modules.workflow.definition") / "commands.catalog.json"
         ).read_text(encoding="utf-8")
     )
     keys = [entry["key"] for entry in catalog["commands"]]

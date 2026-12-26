@@ -7,12 +7,12 @@ from typing import Protocol
 import structlog
 from pydantic import BaseModel
 
-from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.application.ports import (
     DirectiveSink,
 )
 from khoailanggraph.modules.workflow.application.run_context import RunContext
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
+from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import (
     recipe_of,
 )

@@ -11,11 +11,11 @@ from jsonschema import Draft202012Validator
 
 from khoailanggraph.modules.artifacts.domain.content.registry import schema_dict
 from khoailanggraph.modules.artifacts.domain.rules.entry_rules import DefinitionRules
+from khoailanggraph.modules.workflow.definition import definition_schema
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.node_id import NodeId
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.requirements_graph.definition import messages
-from khoailanggraph.modules.workflow.shared import definition_schema
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.workflow_kinds import ArtifactKind, EntryKind, ItemKind, LinkType
 

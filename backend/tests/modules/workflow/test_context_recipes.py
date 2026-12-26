@@ -10,9 +10,9 @@ import pytest
 
 import khoailanggraph.modules.model_access.infrastructure.factory as llm_factory
 from khoailanggraph.modules.workflow import build_re_graph, latest_definition
-from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.modules.workflow.assistance.context_recipe import ASSISTANT
+from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.context.context_recipes import (
     COMMENTS,
     RECIPES,
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
 
     from langchain_core.messages import BaseMessage
 
-    from khoailanggraph.modules.workflow.prompts import LoadedPrompt
+    from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt
 
 RE_PACKAGE = "khoailanggraph.modules.workflow.requirements_graph"
 ESTIMATOR = TokenEstimator(4)

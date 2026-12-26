@@ -16,8 +16,8 @@ What is copied:
   `modules/workflow/requirements_graph/definition.v<N>.json`;
 - every `docs/workflow/assistance.v<N>.json` to `modules/workflow/assistance/definition.v<N>.json`;
 - `docs/workflow/definition.schema.json`, `docs/workflow/acts.catalog.json` and
-  `docs/workflow/commands.catalog.json` to `modules/workflow/shared/`, which every workflow reads;
-- every `docs/guide/*.md`, the pages for the users of the app, to `modules/workflow/shared/guide/`;
+  `docs/workflow/commands.catalog.json` to `modules/workflow/definition/`, read by every workflow;
+- every `docs/guide/*.md`, the pages for the app users, to `modules/workflow/definition/guide/`;
 - every `docs/workflow/prompts/*.md` (the template and the example prompts) to
   `modules/workflow/requirements_graph/prompts/`. The prompts of the other roles live
   only in the package.
@@ -41,7 +41,7 @@ FACES_DST = PACKAGE / "modules" / "artifacts" / "domain" / "content" / "faces"
 WORKFLOW_SRC = REPO_ROOT / "docs" / "workflow"
 GUIDE_SRC = REPO_ROOT / "docs" / "guide"
 WORKFLOW_DST = PACKAGE / "modules" / "workflow" / "requirements_graph"
-SHARED_DST = PACKAGE / "modules" / "workflow" / "shared"
+SHARED_DST = PACKAGE / "modules" / "workflow" / "definition"
 ASSISTANCE_DST = PACKAGE / "modules" / "workflow" / "assistance"
 
 _DEFINITION_NAME = re.compile(r"^requirements_engineering\.v(\d+)\.json$")

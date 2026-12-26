@@ -6,8 +6,8 @@ from importlib import resources
 
 import pytest
 
-from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import definition as assistance
+from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.definition import (
     workflow_definition as wf,
 )

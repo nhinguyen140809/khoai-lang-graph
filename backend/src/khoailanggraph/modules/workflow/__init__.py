@@ -28,6 +28,13 @@ from khoailanggraph.modules.workflow.application.run_context import (
 )
 from khoailanggraph.modules.workflow.application.step_result import StepResult
 from khoailanggraph.modules.workflow.assistance.definition import ASSISTANT_ROLE, AssistanceTool
+from khoailanggraph.modules.workflow.definition.catalogs import (
+    CommandEntry,
+    CommandNeed,
+    command_catalog,
+    guide_page,
+    guide_pages,
+)
 from khoailanggraph.modules.workflow.domain.checkpoint_purpose import CheckpointPurpose
 from khoailanggraph.modules.workflow.domain.directive_item_role import DirectiveItemRole
 from khoailanggraph.modules.workflow.domain.directive_kind import DirectiveKind
@@ -42,7 +49,7 @@ from khoailanggraph.modules.workflow.domain.run_config import (
 )
 from khoailanggraph.modules.workflow.domain.stage_name import StageName
 from khoailanggraph.modules.workflow.domain.step_status import StepStatus
-from khoailanggraph.modules.workflow.prompts import LoadedPrompt, assemble_prompt
+from khoailanggraph.modules.workflow.prompts.prompt_registry import LoadedPrompt, assemble_prompt
 from khoailanggraph.modules.workflow.requirements_graph.decisions.decision_settings import (
     DecisionFallback,
     DecisionProvider,
@@ -96,13 +103,6 @@ from khoailanggraph.modules.workflow.requirements_graph.step.state import (
     checked_state,
     make_initial_state,
     read_state_update,
-)
-from khoailanggraph.modules.workflow.shared.catalogs import (
-    CommandEntry,
-    CommandNeed,
-    command_catalog,
-    guide_page,
-    guide_pages,
 )
 from khoailanggraph.modules.workflow.workflows import (
     ASSISTANCE,

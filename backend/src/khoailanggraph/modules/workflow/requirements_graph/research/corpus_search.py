@@ -130,9 +130,7 @@ def _search_web_schema() -> type[SearchWebArguments]:
 SEARCH_TOOL = "search"
 
 SEARCH_TOOL_DESCRIPTION = (
-    (resources.files(workflow_definition.GRAPH_PACKAGE) / "tools" / "search_web.md")
-    .read_text(encoding="utf-8")
-    .strip()
+    (resources.files(__package__) / "search_web.md").read_text(encoding="utf-8").strip()
 )
 
 

@@ -70,7 +70,7 @@ from khoailanggraph.modules.workflow import (
     latest_definition,
     upload_hit,
 )
-from khoailanggraph.modules.workflow import prompts as prompt_loader
+from khoailanggraph.modules.workflow.prompts import prompt_registry as prompt_loader
 from khoailanggraph.modules.workflow.requirements_graph.context.prompt_views import (
     transcript_lines,
 )

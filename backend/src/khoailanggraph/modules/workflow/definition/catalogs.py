@@ -15,13 +15,15 @@ from typing import Any, TypedDict
 from pydantic import TypeAdapter
 
 # The package of what every workflow shares: the catalogs, the guide and the common prompts.
-SHARED_PACKAGE = __package__
+DEFINITION_PACKAGE = __package__
 # The folder of this package that holds the pages of the guide.
 _GUIDE_FOLDER = "guide"
 
 
 def _read(name: str) -> dict[str, Any]:
-    return dict(json.loads((resources.files(SHARED_PACKAGE) / name).read_text(encoding="utf-8")))
+    return dict(
+        json.loads((resources.files(DEFINITION_PACKAGE) / name).read_text(encoding="utf-8"))
+    )
 
 
 def definition_schema() -> dict[str, Any]:
@@ -79,12 +81,12 @@ def command_catalog() -> dict[str, CommandEntry]:
 
 def guide_page(name: str) -> str:
     """One page of the guide for the users of the app, in Markdown, such as `concepts`."""
-    return (resources.files(SHARED_PACKAGE) / _GUIDE_FOLDER / f"{name}.md").read_text(
+    return (resources.files(DEFINITION_PACKAGE) / _GUIDE_FOLDER / f"{name}.md").read_text(
         encoding="utf-8"
     )
 
 
 def guide_pages() -> tuple[str, ...]:
     """The names of the pages of the guide, in alphabetical order."""
-    files = (resources.files(SHARED_PACKAGE) / _GUIDE_FOLDER).iterdir()
+    files = (resources.files(DEFINITION_PACKAGE) / _GUIDE_FOLDER).iterdir()
     return tuple(sorted(file.name.removesuffix(".md") for file in files))

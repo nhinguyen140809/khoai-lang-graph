@@ -8,7 +8,7 @@ LOOSE_TYPES: dict[str, int] = {
     "modules.workflow.requirements_graph.outputs.interview_outputs": 2,
     "modules.workflow.requirements_graph.outputs.persona_outputs": 5,
     "modules.workflow.requirements_graph.outputs.review_outputs": 1,
-    "modules.workflow.shared.catalogs": 2,
+    "modules.workflow.definition.catalogs": 2,
     "modules.artifacts.domain.content.registry": 4,
     "modules.artifacts.domain.rules.content_rules": 1,
     "modules.artifacts.infrastructure.tables": 1,

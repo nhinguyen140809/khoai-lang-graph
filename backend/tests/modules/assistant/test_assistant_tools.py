@@ -31,7 +31,7 @@ from khoailanggraph.modules.runs.infrastructure.tables import InterruptRow, RunR
 from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.usage.adapters import cost_ledger
 from khoailanggraph.modules.workflow import RunConfig, RunParameters, StepStatus
-from khoailanggraph.modules.workflow.shared.catalogs import guide_page
+from khoailanggraph.modules.workflow.definition.catalogs import guide_page
 from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 from khoailanggraph.shared.kernel.run_status import RunStatus
 from khoailanggraph.shared.time.system_clock import utcnow
