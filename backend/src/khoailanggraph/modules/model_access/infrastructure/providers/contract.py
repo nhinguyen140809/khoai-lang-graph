@@ -39,6 +39,13 @@ class ModelProvider(Protocol):
         """The model, ready to be called."""
         ...
 
+    @property
+    def cache_mark(self) -> Mapping[str, object] | None:
+        """The fields that mark the end of a block of text as the end of a cached start of the
+        request, for a provider that caches only up to such a mark; None for a provider that caches
+        every repeated start by itself."""
+        ...
+
     def early_finish_in(self, metadata: Mapping[str, object]) -> EarlyFinish | None:
         """What the metadata of an answer says; None for an answer that is complete."""
         ...

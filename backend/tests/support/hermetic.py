@@ -40,6 +40,11 @@ class FakeModelProvider(ModelProvider):
         seam: Any = llm_factory
         return FakeChatModel(demo=seam.make_demo_data(spec.name))
 
+    @property
+    def cache_mark(self) -> None:
+        """The scripted model reads no cache marks."""
+        return None
+
     def early_finish_in(self, metadata: Mapping[str, object]) -> EarlyFinish | None:
         del metadata
         return None

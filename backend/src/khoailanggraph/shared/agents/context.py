@@ -207,6 +207,12 @@ class BuiltContext:
         """The estimated size of all sections together."""
         return sum(record.tokens for record in self.records)
 
+    def last_section_of(self, stability: Stability) -> str | None:
+        """The name of the last section that changes as often as `stability`; None without one.
+        The request is the same from call to call up to the end of the last `SLOW` section."""
+        names = [record.name for record in self.records if record.stability is stability]
+        return names[-1] if names else None
+
     def check_order(self, template: str) -> None:
         """Raise `ValueError` when the template places a section before one that changes less
         often: the start of the request would then differ from call to call and not be reused."""

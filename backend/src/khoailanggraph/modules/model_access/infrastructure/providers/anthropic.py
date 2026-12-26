@@ -15,6 +15,9 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.model_access.infrastructure.providers.contract import ModelSpec
 
 
+# The field of a block of text that ends the cached start of a request.
+CACHE_MARK = {"cache_control": {"type": "ephemeral"}}
+
 # The values of `stop_reason` for an answer that is not complete.
 EARLY_STOP_REASONS = {
     "refusal": EarlyFinish.REFUSAL,
@@ -25,6 +28,11 @@ EARLY_STOP_REASONS = {
 
 class AnthropicModelProvider(ModelProvider):
     """Calls the API of Anthropic."""
+
+    @property
+    def cache_mark(self) -> Mapping[str, object]:
+        """Anthropic caches only up to a `cache_control` mark, for five minutes by default."""
+        return CACHE_MARK
 
     def chat_model(self, spec: ModelSpec) -> BaseChatModel:  # noqa: PLR6301 - the provider protocol calls it on an instance
         """The model; the library reads the key from the environment itself."""

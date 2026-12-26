@@ -28,7 +28,7 @@ from khoailanggraph.modules.assistant.domain.fallback_replies import FALLBACK_RE
 from khoailanggraph.modules.usage import UsageTotals
 from khoailanggraph.modules.workflow import ASSISTANCE, assemble_prompt, command_catalog
 from khoailanggraph.shared.agents.chat_messages import UserMessage
-from khoailanggraph.shared.agents.context import ContextBuilder
+from khoailanggraph.shared.agents.context import ContextBuilder, Stability
 from khoailanggraph.shared.time.clock import MILLISECONDS_PER_SECOND
 
 if TYPE_CHECKING:
@@ -124,7 +124,7 @@ async def decide(  # noqa: PLR0914 - older than the rule
     )
     built = ContextBuilder(model.token_estimator).build(sections, recipe.name)
     built.check_order(prompt.system + prompt.user)
-    messages = assemble_prompt(prompt, built.texts)
+    messages = assemble_prompt(prompt, built.texts, built.last_section_of(Stability.SLOW))
     reads_allowed = ASSISTANCE.max_reads
     reads = context.reads
     work = _Work(model.model_id, call_hooks, request.clock, request.clock(), reads)

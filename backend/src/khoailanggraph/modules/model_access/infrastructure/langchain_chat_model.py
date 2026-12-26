@@ -30,6 +30,7 @@ from khoailanggraph.shared.types.validation_issue import ValidationIssue
 if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
+    from langchain_core.messages import BaseMessage
     from pydantic import BaseModel
 
     from khoailanggraph.modules.model_access.application.chat_model import TextSink
@@ -72,7 +73,7 @@ class LangChainChatModel(ChatModel):
         result: T | CallFailure
         try:
             answer = self._model.chat.with_structured_output(schema).invoke(
-                langchain_messages(messages), config={"callbacks": [handler, finish]}
+                self._messages(messages), config={"callbacks": [handler, finish]}
             )
             result = answer if isinstance(answer, schema) else InvalidOutputError([NOT_THE_SCHEMA])
         except Exception as exc:  # noqa: BLE001 - the checks decide between the kinds of failure
@@ -93,11 +94,15 @@ class LangChainChatModel(ChatModel):
         handler, started = UsageHandler(on_text=text_sink), monotonic_now()
         result: AssistantMessage | CallFailure
         try:
-            reply = bound.invoke(langchain_messages(messages), config={"callbacks": [handler]})
+            reply = bound.invoke(self._messages(messages), config={"callbacks": [handler]})
             result = assistant_message(reply)
         except Exception as exc:  # noqa: BLE001 - the checks raise the failure
             result = self._failure_of(exc)
         return ModelCallOutcome(result, self._usage(handler, started))
+
+    def _messages(self, messages: Sequence[ChatMessage]) -> list[BaseMessage]:
+        """The messages as LangChain sends them to this provider, with its cache marks."""
+        return langchain_messages(messages, self._model.provider.cache_mark)
 
     def _options_of(self, reasoning: ReasoningMode) -> Mapping[str, str]:
         """The options of a call for `reasoning`: those of the profile that leave the reasoning out,

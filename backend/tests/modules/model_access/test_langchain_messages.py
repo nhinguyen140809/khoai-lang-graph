@@ -72,3 +72,46 @@ def test_a_call_that_the_app_wrote_is_sent_as_a_call_of_the_model() -> None:
     assert [(call["id"], call["name"], call["args"]) for call in sent.tool_calls] == [
         ("7", "Look", {"word": "ab"})
     ]
+
+
+MARK = {"cache_control": {"type": "ephemeral"}}
+
+
+def test_without_a_cache_mark_the_stable_start_is_not_marked() -> None:
+    sent = langchain_messages([app.SystemMessage("Sort.", stable_prefix_chars=5)])
+
+    assert sent == [SystemMessage(content="Sort.")]
+
+
+def test_the_stable_starts_of_the_first_two_messages_end_with_the_mark() -> None:
+    sent = langchain_messages(
+        [
+            app.SystemMessage("Sort.", stable_prefix_chars=5),
+            app.UserMessage("Plan. Task.", stable_prefix_chars=5),
+        ],
+        MARK,
+    )
+
+    assert sent == [
+        SystemMessage(content=[{"type": "text", "text": "Sort.", **MARK}]),
+        HumanMessage(
+            content=[{"type": "text", "text": "Plan.", **MARK}, {"type": "text", "text": " Task."}]
+        ),
+    ]
+
+
+def test_in_a_conversation_of_several_turns_the_last_message_is_marked_too() -> None:
+    sent = langchain_messages(
+        [
+            app.SystemMessage("Sort.", stable_prefix_chars=5),
+            app.UserMessage("Task."),
+            app.AssistantMessage(text="Looking."),
+            app.ToolResult(call_id="1", text="found"),
+        ],
+        MARK,
+    )
+
+    assert sent[1] == HumanMessage(content="Task.")
+    assert sent[-1] == ToolMessage(
+        content=[{"type": "text", "text": "found", **MARK}], tool_call_id="1", status="success"
+    )

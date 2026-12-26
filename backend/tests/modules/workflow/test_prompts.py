@@ -13,6 +13,7 @@ from khoailanggraph.modules.workflow.requirements_graph.definition import (
 )
 from khoailanggraph.modules.workflow.requirements_graph.outputs import review_outputs
 from khoailanggraph.modules.workflow.requirements_graph.step import review
+from khoailanggraph.shared.agents.chat_messages import SystemMessage, UserMessage
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from support.workflow_document import DOCUMENT
 
@@ -196,3 +197,25 @@ def test_a_workflow_keeps_the_prompts_of_its_own_roles_only(
     roles = {name.partition(".v")[0] for name in files if ".v" in name and name[0] != "_"}
 
     assert roles == {entry["key"] for entry in entries}
+
+
+def test_the_user_message_is_stable_up_to_the_end_of_the_line_of_its_last_slow_input() -> None:
+    prompt = prompt_loader.LoadedPrompt(
+        role=AgentRole("analyst"),
+        version=1,
+        description="",
+        output="",
+        inputs=[],
+        system="Sort.",
+        user="<plan>{{ plan }}</plan>\n<task>{{ task }}</task>",
+    )
+    system, user = prompt_loader.assemble_prompt(
+        prompt,
+        {"plan": "Read.", "task": "Write."},
+        "plan",
+    )
+
+    assert isinstance(system, SystemMessage)
+    assert isinstance(user, UserMessage)
+    assert system.stable_prefix_chars == len(system.text)
+    assert user.text[: user.stable_prefix_chars] == "<plan>Read.</plan>"

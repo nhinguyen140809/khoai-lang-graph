@@ -32,7 +32,7 @@ from khoailanggraph.modules.workflow.requirements_graph.step.step_context import
     ReadingStep,
 )
 from khoailanggraph.shared.agents.closed_fields import ClosedField
-from khoailanggraph.shared.agents.context import ContextBuilder
+from khoailanggraph.shared.agents.context import ContextBuilder, Stability
 from khoailanggraph.shared.agents.model_client import ModelClient
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.node_id import NodeId
@@ -123,5 +123,7 @@ def ask_model[T: BaseModel](
     sections = recipe.sections_of({**rules, **prompt_values})
     built = ContextBuilder(client.token_estimator).build(sections, role)
     built.check_order(prompt.system + prompt.user)
-    messages = prompt_loader.assemble_prompt(prompt, built.texts)
+    messages = prompt_loader.assemble_prompt(
+        prompt, built.texts, built.last_section_of(Stability.SLOW)
+    )
     return client.structured(messages, schema, closed_fields)
