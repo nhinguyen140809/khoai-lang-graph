@@ -263,10 +263,10 @@ Vị trí chính xác của từng class trong ba package của module được 
 
 ### usage
 
-Usage giữ chi phí của mọi call tới model và budget của user. Hiện tại phần này chia cho ba
-module: Runs cộng usage vào `usage_json` của run và của step, Assistant ghi `assistant_turns`
-cho mỗi reply, Accounts giữ `users.monthly_budget_usd`. Báo cáo usage và việc kiểm tra budget
-đọc cả ba nơi. Cách chia này có ba lỗi, đã kiểm tra trên code:
+Usage giữ chi phí của mọi call tới model và budget của user. Trước khi tách module này, phần
+này chia cho ba module: Runs cộng usage vào `usage_json` của run và của step, Assistant ghi
+`assistant_turns` cho mỗi reply, Accounts giữ `users.monthly_budget_usd`. Báo cáo usage và việc
+kiểm tra budget đọc cả ba nơi. Cách chia đó có ba lỗi, đã kiểm tra trên code:
 
 1. Chi phí của một run được tính vào tháng của `created_at` của run, không phải tháng mà call
    diễn ra; run bắt đầu cuối tháng và chạy sang tháng sau tính toàn bộ vào tháng trước.
@@ -503,8 +503,8 @@ Pattern của phần harness (runtime và checkpoint, context, ký ức, role sp
 | `agents/assistance/` | `modules/workflow`: graph thứ hai, gồm definition và prompt của assistant; `modules/assistant` giữ phần chat và interface Project reader. Đã chuyển thư mục sang `modules/workflow/assistance/` |
 | `agents/prompts.py` | `modules/workflow` (`prompts/`). Đã chuyển sang `modules/workflow/prompts.py` |
 | `features/<t>/` | `modules/<t>/` chia `domain`, `application`, `infrastructure`; tên theo bảng mục 2 (`me` -> `accounts`, `llm` -> `model_access`; `threads`, `artifacts` giữ tên hiện tại). Đã chuyển hết; package `features/` không còn |
-| `features/runs/executor.py` (RunWalker, RunExecutor, RunCallHooks, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs` |
-| `features/runs/` (service, config, router, review, locking, event log) | `modules/runs`: entity `Run`, `Interrupt`, `ReviewDecision`, các thao tác ở mục 4 (bảng các module còn lại), repository và adapter của port. Message của thread và route gửi message nằm ở `modules/execution`, vì gửi message là bắt đầu hoặc tiếp tục một lần chạy. Đã làm phần runs; executor chờ tách |
+| `features/runs/executor.py` (RunWalker, RunExecutor, RunCallHooks, DirectiveSink) | `modules/execution` (`RunExecution`, `StepExecution`, `GraphWalker`, `StateAssembler`, `StepGuard` list) + `RunStateStore` trong `modules/runs`. Đã làm, khác tên ở hai chỗ: `StateAssembler` là `StartingState`; `RunStateStore` chia thành các port của Runs theo nhóm thao tác (`RunStore`, `RunStepStore`, `InterruptStore`, `RunEventLog`, `RunDirectiveSink`), mỗi port có hàm dựng adapter trên session của bên gọi. `RunExecutor` còn là entry point của job, `RunCallHooks` giữ các guard của từng call |
+| `features/runs/` (service, config, router, review, locking, event log) | `modules/runs`: entity `Run`, `Interrupt`, `ReviewDecision`, các thao tác ở mục 4 (bảng các module còn lại), repository và adapter của port. Message của thread và route gửi message nằm ở `modules/execution`, vì gửi message là bắt đầu hoặc tiếp tục một lần chạy. Đã làm |
 | `features/runs/usage.py`, `features/runs/monthly_usage.py`, `features/runs/usage_schemas.py`, route `GET /me/usage` | `modules/usage` (`UsageReport`, `BudgetCheck`, router). Đã chuyển |
 | `ReplyCostRow` (`usage_json` của bảng `assistant_turns`), `record_reply_cost` | `cost_entries` với nguồn `assistant_reply`; `assistant_turns` giữ kind và model của reply. Đã làm: migration chép chi phí cũ sang ledger với nguồn `assistant_reply` rồi bỏ cột; chi phí mới ghi với nguồn `run_step`; row đổi tên thành `HandedOnMessageRow`, tên bảng giữ nguyên |
 | `usage_json` của `runs` và `run_steps` | `cost_entries` với nguồn `run_step`. Đã làm: migration chép rồi bỏ hai cột |
@@ -556,9 +556,13 @@ Lộ trình gộp với phần agent harness (tracing, evaluation, tool, context
 4. Tách executor thành `runs` và `execution` theo mục 4; đây là bước đụng run logic nên làm sau
    các module khác. PR #122 và #123 không merge, nên bước này không chờ hai PR đó. Đang làm: file
    của runs và của execution đã nằm ở `modules/runs` và `modules/execution`; Runs có domain,
-   application và repository (bảng các module còn lại ở mục 4); executor chưa tách.
+   application và repository (bảng các module còn lại ở mục 4). Đã làm: executor tách thành
+   các class của Execution, và Execution đọc, ghi run, step, interrupt, event và directive chỉ
+   qua các port mà package `runs` export.
 5. Thay `SqlArtifactSink` bằng các interface đọc ở mục 3 cùng adapter trong Execution; việc
-   ghi kết quả bước chuyển sang step execution.
+   ghi kết quả bước chuyển sang step execution. Đã làm: `SqlArtifactSink` không còn, kết quả
+   của bước được lưu một lần qua `ChangeSet`, và Execution, Runs, Assistant đọc document và
+   item qua package `artifacts`.
 6. Tách `nodes.py` theo role, theo bảng ở mục 7.1. Thời điểm theo việc 8.3 của `agent-harness/08-migration-plan.md`. Đã dời code: mỗi role một file và các file dùng chung; các hàm chưa đi tới đích của mục 7.1.
 7. `ProviderRegistry` thay if/elif.
 8. Nhiều worker trên Postgres với `RunJobHandler`, theo `scale-worker-plan.md`. Bước này đã làm.
