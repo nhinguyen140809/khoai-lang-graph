@@ -269,18 +269,11 @@ layers = [
 
 # Inside every package, at every depth, the subpackages and modules of one parent never import
 # each other in a cycle. This counts the imports that only annotations use as well, so a cycle
-# cannot hide behind them. The modules import each other in cycles today: the list below is the
-# smallest set of imports that breaks them, and it only shrinks.
+# cannot hide behind them.
 [[tool.importlinter.contracts]]
 name = "No two siblings import each other, directly or through others"
 type = "acyclic_siblings"
 ancestors = ["khoailanggraph"]
-ignore_imports = [
-    # Not broken yet: a run that walks reads what the replies of the assistant cost from its table,
-    # and the assistant reads the runs of its replies. It goes when the usage keeps the cost of
-    # each run and reply.
-    "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.modules.assistant.infrastructure.tables",
-]
 
 # Inside a module, the infrastructure imports the application and the domain, the application
 # imports the domain, and never the other way.
@@ -638,12 +631,6 @@ allowed_importers = [
     "khoailanggraph.api",
     "khoailanggraph.composition",
     "khoailanggraph.main",
-]
-ignore_imports = [
-    # Not split yet: a run that walks reads what a reply cost from the table of the assistant, which
-    # the package cannot export, since the assistant imports the runs. It goes when the usage keeps
-    # the cost of each run and reply.
-    "khoailanggraph.modules.runs.infrastructure.usage -> khoailanggraph.modules.assistant.infrastructure.tables",
 ]
 
 [[tool.importlinter.contracts]]

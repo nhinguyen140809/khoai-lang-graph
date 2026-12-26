@@ -1,8 +1,7 @@
-"""The assistant's own bookkeeping: what each classified message cost.
+"""The assistant's own bookkeeping: each message that it handed on to the workflow.
 
-The assistant calls a model before any run exists, so its spend cannot live on a run step. One row
-per message keeps it visible to the usage view and to the budget gate, which otherwise count only
-the work of runs.
+One row per message keeps the kind of the decision and the model. What the message cost is kept in
+the ledger of the usage; the copy in `usage_json` is no longer read.
 """
 
 from __future__ import annotations

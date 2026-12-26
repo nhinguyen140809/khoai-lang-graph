@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from datetime import timedelta
 from typing import TYPE_CHECKING, Any
 from unittest.mock import patch
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -16,11 +16,11 @@ from sqlalchemy import func, select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.container import container_of
+from khoailanggraph.modules.accounts.infrastructure.tables import UserRow
 from khoailanggraph.modules.artifacts.infrastructure.tables import (
     ArtifactItemRow,
     ProjectKeyCounterRow,
 )
-from khoailanggraph.modules.assistant.infrastructure.tables import ReplyCostRow
 from khoailanggraph.modules.execution import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.call_hooks import RunCallHooks
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
@@ -33,14 +33,16 @@ from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
     RunStepRow,
 )
-from khoailanggraph.modules.runs.infrastructure.usage import spent_beside
 from khoailanggraph.modules.threads.infrastructure import message_store
 from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, sync_cost_ledger
+from khoailanggraph.modules.usage.infrastructure.tables import CostEntryRow
 from khoailanggraph.modules.workflow import NodeId, StepStatus
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import SqlJobQueue
 from khoailanggraph.shared.jobs.models import JobRow
 from khoailanggraph.shared.settings import RunExecutionMode
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId, ThreadId
 from khoailanggraph.shared.types.run_status import RunStatus
 from support import fake_data
@@ -478,14 +480,42 @@ async def test_an_answer_to_a_review_does_not_bring_back_a_cancelled_run(
     assert (await _run(client, run["id"]))["status"] == RunStatus.CANCELLED
 
 
-async def test_the_budget_of_a_walk_counts_the_turns_of_the_assistant(
+async def test_a_walk_stops_on_the_costs_that_other_work_of_the_user_recorded(
     client: AsyncClient, app: FastAPI, session: Session
 ) -> None:
     run = await _send(client, app, await open_thread(client), [])
-    turn = session.scalars(select(ReplyCostRow)).one()
-    turn.usage_json = json.dumps({"cost_usd": 1.5}).encode("utf-8")
+    row = session.get_one(RunRow, UUID(run["id"]))
+    session.get_one(UserRow, row.started_by).monthly_budget_usd = 1.0
+    sync_cost_ledger(session).record(
+        CostEntry(
+            user_id=row.started_by,
+            project_id=row.project_id,
+            source=CostSource.ASSISTANT_REPLY,
+            source_id=uuid4(),
+            agent_role=None,
+            model_id=None,
+            usage=UsageTotals(cost_usd=1.5),
+            occurred_at=utcnow(),
+        )
+    )
     session.commit()
 
-    row = session.get_one(RunRow, UUID(run["id"]))
+    assert _work(app) == 1
 
-    assert spent_beside(session, row) == pytest.approx(1.5)
+    failed = await _run(client, run["id"])
+    assert (failed["status"], failed["error"]["code"]) == ("failed", "budget_exceeded")
+
+
+async def test_each_call_of_a_walk_is_a_cost_of_its_step(
+    client: AsyncClient, app: FastAPI, session: Session
+) -> None:
+    run = await _send(client, app, await open_thread(client), [])
+    assert _work(app) == 1
+
+    step_ids = {step.id for step in session.scalars(select(RunStepRow)).all()}
+    entries = session.scalars(
+        select(CostEntryRow).where(CostEntryRow.source == CostSource.RUN_STEP)
+    ).all()
+    assert entries
+    assert {entry.source_id for entry in entries} <= step_ids
+    assert {entry.project_id for entry in entries} == {UUID(run["project_id"])}

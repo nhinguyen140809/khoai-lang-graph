@@ -18,7 +18,7 @@ from khoailanggraph.composition.adapters.workflow_rules import (
     latest_export_templates,
 )
 from khoailanggraph.composition.process_container import ProcessContainer
-from khoailanggraph.modules import artifacts, assistant, execution, runs
+from khoailanggraph.modules import artifacts, execution, runs
 from khoailanggraph.modules.accounts import AccountBudgetLimits
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     ACCOUNT_PORTS,
@@ -169,10 +169,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
     )
     USAGE_PORTS.provide(
         state,
-        lambda: UsagePorts(
-            cost_reads=(runs.SqlRunCostReads, assistant.SqlReplyCostReads),
-            budget_limits=AccountBudgetLimits,
-        ),
+        lambda: UsagePorts(budget_limits=AccountBudgetLimits),
     )
     MODEL_REGISTRY.provide(state, container.model_registry)
     RUN_PORTS.provide(state, lambda: RunPorts(run_starts=container.run_dispatcher()))

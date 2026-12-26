@@ -13,6 +13,7 @@ from khoailanggraph.modules.execution.infrastructure import step_results
 from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona
 from khoailanggraph.modules.model_access import Usage, add_usage, zero_usage
 from khoailanggraph.modules.runs import ReviewRequest, RunStep
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
@@ -244,6 +245,25 @@ class StepExecution:
         self.calls += 1
         self.model_id = model_id
         self.store_usage()
+        self.record_cost(model_id, usage)
+
+    def record_cost(self, model_id: ModelId, usage: Usage) -> None:
+        """Keep what a call cost the user in the ledger of the costs, as a cost of its step."""
+        if (step := self.step) is None:
+            return
+        run = self.walk.run
+        self.walk.costs.record(
+            CostEntry(
+                user_id=run.started_by,
+                project_id=run.project_id,
+                source=CostSource.RUN_STEP,
+                source_id=step.id,
+                agent_role=step.agent_role,
+                model_id=model_id,
+                usage=UsageTotals(**usage),
+                occurred_at=utcnow(),
+            )
+        )
 
     def store_usage(self) -> None:
         """Write what the step and the run have cost so far to their rows."""

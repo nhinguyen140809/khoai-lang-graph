@@ -13,13 +13,11 @@ The execution replies to a message through `assistant_service`, which decides an
 from khoailanggraph.modules.assistant.domain.decisions import DecisionKind, ToolName
 from khoailanggraph.modules.assistant.infrastructure import recorder as assistant_recorder
 from khoailanggraph.modules.assistant.infrastructure import service as assistant_service
-from khoailanggraph.modules.assistant.infrastructure.cost_reads import SqlReplyCostReads
 from khoailanggraph.modules.assistant.infrastructure.schemas import UiCommand
 from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
 
 __all__ = [
     "DecisionKind",
-    "SqlReplyCostReads",
     "ToolName",
     "UiCommand",
     "Watcher",

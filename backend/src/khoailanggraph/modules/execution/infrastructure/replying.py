@@ -37,15 +37,19 @@ from khoailanggraph.modules.runs import (
     run_store,
 )
 from khoailanggraph.modules.threads import async_thread_message_store, threads_facade
+from khoailanggraph.modules.usage import CostEntry, CostSource, UsageTotals, cost_ledger
 from khoailanggraph.modules.workflow import (
     ASSISTANCE,
+    ASSISTANT_ROLE,
     MAIN_WORKFLOW,
     latest_definition,
     stage_names,
 )
 from khoailanggraph.shared.jobs import LeaseLostError
 from khoailanggraph.shared.random_ids import new_id
+from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.aggregate_ids import RunId
+from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
     from collections.abc import Awaitable, Callable
@@ -162,6 +166,8 @@ class _RunWatcher(Watcher):
         self._session = session
         self._run = run
         self._message = message
+        # What the ledger of the costs holds of this reply so far.
+        self._recorded = UsageTotals()
 
     async def called(self, tool: str, subject: str | None) -> None:
         await assistant_recorder.note_call(self._session, self._run, tool, subject)
@@ -175,7 +181,29 @@ class _RunWatcher(Watcher):
 
     async def spent(self, model_id: str, usage: Usage) -> None:
         await assistant_recorder.record_usage(self._session, self._run, model_id, usage)
+        await self._record_cost(model_id, usage)
         await self._session.commit()  # paid, whatever happens to the reply
+
+    async def _record_cost(self, model_id: str, usage: Usage) -> None:
+        """Keep in the ledger what the reply cost since the last time: `usage` is what it cost
+        until now."""
+        total = UsageTotals(**usage)
+        added = total.minus(self._recorded)
+        if added.is_zero():
+            return
+        await cost_ledger(self._session).record(
+            CostEntry(
+                user_id=self._run.started_by,
+                project_id=self._run.project_id,
+                source=CostSource.ASSISTANT_REPLY,
+                source_id=self._message.id,
+                agent_role=ASSISTANT_ROLE,
+                model_id=ModelId(model_id) if model_id else None,
+                usage=added,
+                occurred_at=utcnow(),
+            )
+        )
+        self._recorded = total
 
 
 async def _reply_one(
@@ -214,6 +242,8 @@ async def _reply_one(
         workflow_name=run.workflow_name,
     ):
         outcome = await assistant_service.decide(session, asked, watcher)
+    # The last calls of the decision are paid for, whatever comes of the reply.
+    await watcher.spent(outcome.model_id, outcome.usage)
     run = await _run_now(session, job.run_id, locked=True)
     if run is None or run.status not in UNFINISHED_RUN_STATUSES:
         return  # cancelled meanwhile: neither replied to nor handed on

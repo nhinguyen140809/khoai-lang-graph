@@ -1,4 +1,4 @@
-"""The tokens and the cost of a user in a calendar month, from every source of costs, against
+"""The tokens and the cost of a user in a calendar month, from the ledger of the costs, against
 their budget."""
 
 from __future__ import annotations
@@ -13,21 +13,18 @@ from khoailanggraph.modules.usage.domain.usage_totals import UsageTotals
 from khoailanggraph.shared.types.errors import invalid_request
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
     from khoailanggraph.modules.usage.application.budget_check import BudgetCheck
-    from khoailanggraph.modules.usage.application.ports import CostReads
-    from khoailanggraph.modules.usage.domain.cost_record import CostRecord
+    from khoailanggraph.modules.usage.application.ports import CostLedger
+    from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
     from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
 
 
 class UsageReport:
-    """The usage of a user in a month: the total and, when asked, the groups. The sources of costs
-    are added in their order."""
+    """The usage of a user in a month: the total and, when asked, the groups."""
 
-    def __init__(self, costs: Sequence[CostReads], budget: BudgetCheck, *, clock: Clock) -> None:
-        self._costs = costs
+    def __init__(self, ledger: CostLedger, budget: BudgetCheck, *, clock: Clock) -> None:
+        self._ledger = ledger
         self._budget = budget
         self._clock = clock
 
@@ -46,12 +43,11 @@ class UsageReport:
         )
         total = UsageTotals()
         groups: dict[str, UsageTotals] = {}
-        for source in self._costs:
-            for record in await source.records_of_user_in(user_id, start, end):
-                total = total.plus(record.usage)
-                key = None if group is None else _key_of(record, group)
-                if key is not None:
-                    groups[key] = groups.get(key, UsageTotals()).plus(record.usage)
+        for entry in await self._ledger.entries_of_user_in(user_id, start, end):
+            total = total.plus(entry.usage)
+            key = None if group is None else _key_of(entry, group)
+            if key is not None:
+                groups[key] = groups.get(key, UsageTotals()).plus(entry.usage)
         ordered = sorted(
             groups.items(),
             key=(operator.itemgetter(0))
@@ -76,14 +72,14 @@ def _group_of(group_by: str | None) -> UsageGroup | None:
     return UsageGroup(group_by)
 
 
-def _key_of(record: CostRecord, group: UsageGroup) -> str | None:
+def _key_of(entry: CostEntry, group: UsageGroup) -> str | None:
     """The key of the group that a use falls in; None when the use names nothing of the group."""
     match group:
         case UsageGroup.DAY:
-            return calendar_months.iso_day(record.occurred_at)
+            return calendar_months.iso_day(entry.occurred_at)
         case UsageGroup.PROJECT:
-            return str(record.project_id)
+            return str(entry.project_id)
         case UsageGroup.AGENT_ROLE:
-            return record.agent_role
+            return entry.agent_role
         case UsageGroup.MODEL:
-            return record.model_id
+            return entry.model_id

@@ -55,6 +55,7 @@ from khoailanggraph.modules.runs import (
     run_store,
 )
 from khoailanggraph.modules.threads import ThreadStage
+from khoailanggraph.modules.usage import sync_cost_ledger
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.database.numbering import NotNumberedError
 from khoailanggraph.shared.random_ids import UUID, new_id
@@ -112,7 +113,6 @@ class RunExecution:
                 msg = "the project of the run is missing or deleted"
                 raise ValueError(msg)
             month_budget = self._month_budget(session, run)
-            month_before = runs.spent_this_month_beside(run)
             steps = run_step_store(session)
             journal = RunJournal(session, run_id=run.id, thread_id=run.thread_id, step_store=steps)
             changes = run_unit_of_work(session).change_set()
@@ -138,7 +138,7 @@ class RunExecution:
                     config=config,
                     limits=ExecutionConfig.model_validate(config),
                     run_usage=usage_in(run.usage),
-                    month_before=month_before,
+                    costs=sync_cost_ledger(session),
                     month_budget=month_budget,
                 )
                 self.steps = StepExecution(self.walk)

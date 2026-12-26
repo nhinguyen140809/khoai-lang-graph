@@ -1,5 +1,5 @@
-"""What the usage needs from the modules that keep the uses of models and the budgets of the
-users: each source of costs and the budgets are read through these ports."""
+"""What the usage needs from outside: a ledger of the costs, read and written in the transaction of
+the caller, and the budgets that the users set."""
 
 from __future__ import annotations
 
@@ -9,22 +9,37 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
     from datetime import datetime
 
-    from khoailanggraph.modules.usage.domain.cost_record import CostRecord
+    from khoailanggraph.modules.usage.domain.cost_entry import CostEntry
     from khoailanggraph.shared.types.aggregate_ids import UserId
 
 
-class CostReads(Protocol):
-    """The uses of models of one kind that the users paid for, read from where they are kept.
-    Each source decides which of its uses fall in a period."""
+class CostLedger(Protocol):
+    """The costs of the users, kept once each and never changed; it never commits."""
 
-    async def records_of_user_in(
+    async def record(self, entry: CostEntry) -> None:
+        """Keep a cost."""
+        ...
+
+    async def entries_of_user_in(
         self, user_id: UserId, start: datetime, end: datetime
-    ) -> Sequence[CostRecord]:
-        """Each use of the user that falls in the period from `start` up to `end`."""
+    ) -> Sequence[CostEntry]:
+        """Each cost of the user that occurred from `start` up to `end`."""
         ...
 
     async def spent_usd_of_user_in(self, user_id: UserId, start: datetime, end: datetime) -> float:
-        """What the uses of the user that a budget counts in the period cost, in US dollars."""
+        """What the costs of the user from `start` up to `end` add up to, in US dollars."""
+        ...
+
+
+class SyncCostLedger(Protocol):
+    """The ledger of the costs, for a caller that does not await; it never commits."""
+
+    def record(self, entry: CostEntry) -> None:
+        """Keep a cost."""
+        ...
+
+    def spent_usd_of_user_in(self, user_id: UserId, start: datetime, end: datetime) -> float:
+        """What the costs of the user from `start` up to `end` add up to, in US dollars."""
         ...
 
 

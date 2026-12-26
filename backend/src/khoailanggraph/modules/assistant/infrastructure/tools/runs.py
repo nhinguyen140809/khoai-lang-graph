@@ -5,10 +5,9 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts import AccountBudgetLimits
-from khoailanggraph.modules.assistant.infrastructure.cost_reads import SqlReplyCostReads
 from khoailanggraph.modules.model_access import usage_in
-from khoailanggraph.modules.runs import SqlRunCostReads, project_run_reads
-from khoailanggraph.modules.usage import BudgetCheck
+from khoailanggraph.modules.runs import project_run_reads
+from khoailanggraph.modules.usage import BudgetCheck, cost_ledger
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.text import truncate
@@ -72,13 +71,12 @@ def _labels(entries: object) -> str:
 async def budget_left(ctx: ToolContext, key: str | None) -> str:  # noqa: ARG001 - older than the rule
     """What the month cost so far, against the budget of the user."""
     check = BudgetCheck(
-        (SqlRunCostReads(ctx.session), SqlReplyCostReads(ctx.session)),
+        cost_ledger(ctx.session),
         AccountBudgetLimits(ctx.session),
         default_budget_usd=ctx.default_budget_usd,
         clock=utcnow,
     )
-    spent = await check.spent_this_month(ctx.user_id)
-    budget = await check.budget_of(ctx.user_id)
-    if budget is None:
-        return f"spent {spent:.2f} US dollars this month, with no budget set"
-    return f"spent {spent:.2f} of {float(budget):.2f} US dollars this month"
+    status = await check.status_of(ctx.user_id)
+    if status.budget_usd is None:
+        return f"spent {status.spent_usd:.2f} US dollars this month, with no budget set"
+    return f"spent {status.spent_usd:.2f} of {status.budget_usd:.2f} US dollars this month"

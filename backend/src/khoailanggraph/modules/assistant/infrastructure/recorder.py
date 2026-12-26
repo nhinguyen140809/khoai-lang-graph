@@ -72,7 +72,7 @@ async def record_reply_cost(
     thread: ThreadSnapshot,
     outcome: AssistantOutcome,
 ) -> None:
-    """Keep what the message cost, so the usage view and the budget count it."""
+    """Keep the message that the assistant handed on, with its kind, its model and its cost."""
     row = ReplyCostRow(
         user_id=user_id,
         project_id=project.id,

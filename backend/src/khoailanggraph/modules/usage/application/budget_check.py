@@ -5,12 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.usage.domain import calendar_months, messages
+from khoailanggraph.modules.usage.domain.budget_status import BudgetStatus
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
 if TYPE_CHECKING:
-    from collections.abc import Sequence
-
-    from khoailanggraph.modules.usage.application.ports import BudgetLimits, CostReads
+    from khoailanggraph.modules.usage.application.ports import BudgetLimits, CostLedger
     from khoailanggraph.shared.types.aggregate_ids import UserId
     from khoailanggraph.shared.types.clock import Clock
 
@@ -21,13 +20,13 @@ class BudgetCheck:
 
     def __init__(
         self,
-        costs: Sequence[CostReads],
+        ledger: CostLedger,
         limits: BudgetLimits,
         *,
         default_budget_usd: float | None,
         clock: Clock,
     ) -> None:
-        self._costs = costs
+        self._ledger = ledger
         self._limits = limits
         self._default_budget_usd = default_budget_usd
         self._clock = clock
@@ -37,16 +36,18 @@ class BudgetCheck:
         own = await self._limits.monthly_budget_usd(user_id)
         return own if own is not None else self._default_budget_usd
 
-    async def spent_this_month(self, user_id: UserId) -> float:
-        """What the user spent in the current month, in US dollars."""
+    async def status_of(self, user_id: UserId) -> BudgetStatus:
+        """How the budget of the user stands in the current month."""
         start, end = calendar_months.month_of(self._clock())
-        spent = 0.0
-        for source in self._costs:
-            spent += await source.spent_usd_of_user_in(user_id, start, end)
-        return spent
+        return BudgetStatus(
+            budget_usd=await self.budget_of(user_id),
+            spent_usd=await self._ledger.spent_usd_of_user_in(user_id, start, end),
+        )
 
     async def ensure_left(self, user_id: UserId) -> None:
-        """Answer `budget_exceeded` when the month of the user has no budget left."""
-        budget = await self.budget_of(user_id)
-        if budget is not None and await self.spent_this_month(user_id) >= budget:
+        """Answer `budget_exceeded` when the month of the user has no budget left. The spend is
+        read only when the user has a budget."""
+        if await self.budget_of(user_id) is None:
+            return
+        if (await self.status_of(user_id)).is_spent():
             raise AppError(ErrorCode.BUDGET_EXCEEDED, messages.BUDGET_SPENT)

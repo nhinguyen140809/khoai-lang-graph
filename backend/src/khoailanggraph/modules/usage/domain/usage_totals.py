@@ -30,3 +30,18 @@ class UsageTotals:
             cost_usd=round(self.cost_usd + other.cost_usd, COST_DECIMALS),
             duration_ms=self.duration_ms + other.duration_ms,
         )
+
+    def minus(self, other: UsageTotals) -> UsageTotals:
+        """These totals without `other`, which is a part of them."""
+        return UsageTotals(
+            input_tokens=self.input_tokens - other.input_tokens,
+            output_tokens=self.output_tokens - other.output_tokens,
+            cache_read_tokens=self.cache_read_tokens - other.cache_read_tokens,
+            cache_write_tokens=self.cache_write_tokens - other.cache_write_tokens,
+            cost_usd=round(self.cost_usd - other.cost_usd, COST_DECIMALS),
+            duration_ms=self.duration_ms - other.duration_ms,
+        )
+
+    def is_zero(self) -> bool:
+        """Whether no token, no cost and no time was used."""
+        return self == UsageTotals()
