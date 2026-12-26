@@ -291,21 +291,11 @@ containers = [
     "khoailanggraph.modules.exports",
     "khoailanggraph.modules.usage",
     "khoailanggraph.modules.model_access",
-]
-layers = ["infrastructure", "application", "domain"]
-
-# The same for the runs, the execution and the assistant, which have no operations of their own
-# yet: their code still works on the rows of a run or of a reply, in the infrastructure, until
-# those become entities.
-[[tool.importlinter.contracts]]
-name = "Inside the runs, the execution and the assistant, a layer imports only the layers below it"
-type = "layers"
-containers = [
     "khoailanggraph.modules.runs",
     "khoailanggraph.modules.execution",
     "khoailanggraph.modules.assistant",
 ]
-layers = ["infrastructure", "(application)", "(domain)"]
+layers = ["infrastructure", "application", "domain"]
 
 # The rules and the operations of a module know no framework and no shared code but the shared
 # types and the types of the workflow: what they need from outside, they declare as a port that the infrastructure implements.
@@ -360,6 +350,48 @@ ignore_imports = [
     "khoailanggraph.modules.runs.application.** -> khoailanggraph.modules.workflow",
     "khoailanggraph.modules.workflow.domain.run_config -> pydantic",
     "khoailanggraph.modules.runs.domain.execution_config -> pydantic",
+]
+
+# The execution, the assistant and the model access build on the public API of other modules: the
+# execution walks the workflow, calls the models and saves the artifacts, the assistant calls the
+# models, and the model access checks the answers of the models. Their domain and their application
+# import those packages, but no framework and no shared code that keeps the state of the
+# application.
+[[tool.importlinter.contracts]]
+name = "The domain and the application of the execution, the assistant and the model access import no framework"
+type = "forbidden"
+allow_indirect_imports = true
+source_modules = [
+    "khoailanggraph.modules.execution.domain",
+    "khoailanggraph.modules.execution.application",
+    "khoailanggraph.modules.assistant.domain",
+    "khoailanggraph.modules.assistant.application",
+    "khoailanggraph.modules.model_access.domain",
+    "khoailanggraph.modules.model_access.application",
+]
+forbidden_modules = [
+    "khoailanggraph.api",
+    "khoailanggraph.composition",
+    "khoailanggraph.shared.database",
+    "khoailanggraph.shared.file_storage",
+    "khoailanggraph.shared.http",
+    "khoailanggraph.shared.jobs",
+    "khoailanggraph.shared.random_ids",
+    "khoailanggraph.shared.security",
+    "khoailanggraph.shared.system_clock",
+    "khoailanggraph.shared.settings",
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "pydantic",
+]
+# A structured answer of a model is a pydantic model: the model access gives its JSON schema to the
+# provider and checks the answer against it, and the assistant writes the shapes of its answers so.
+ignore_imports = [
+    "khoailanggraph.modules.model_access.application.chat_model -> pydantic",
+    "khoailanggraph.modules.model_access.application.client -> pydantic",
+    "khoailanggraph.modules.assistant.application.answers -> pydantic",
+    "khoailanggraph.modules.assistant.application.model_calls -> pydantic",
 ]
 
 # The package of a module is its public API and holds no framework, so that the domain and the
