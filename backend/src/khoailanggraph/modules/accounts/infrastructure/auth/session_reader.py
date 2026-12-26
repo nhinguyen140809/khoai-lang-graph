@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.accounts.application.session_authentication import SessionAuthentication
-from khoailanggraph.modules.accounts.infrastructure.hashing import SESSION_TOKENS
+from khoailanggraph.modules.accounts.infrastructure.credentials.hashing import SESSION_TOKENS
 from khoailanggraph.modules.accounts.infrastructure.repositories.user_sessions import (
     SqlUserSessionRepository,
 )

@@ -18,10 +18,12 @@ from fastapi import APIRouter, Request
 from khoailanggraph.api import messages
 from khoailanggraph.api.rate_limit import RequestOfUserLimit
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
-from khoailanggraph.modules.accounts.infrastructure.profile_router import router as profile_router
-from khoailanggraph.modules.accounts.infrastructure.security_router import router as security_router
-from khoailanggraph.modules.accounts.infrastructure.settings_router import router as settings_router
+from khoailanggraph.modules.accounts.infrastructure.auth.router import router as auth_router
+from khoailanggraph.modules.accounts.infrastructure.profile.router import router as profile_router
+from khoailanggraph.modules.accounts.infrastructure.security.router import router as security_router
+from khoailanggraph.modules.accounts.infrastructure.user_settings.router import (
+    router as settings_router,
+)
 from khoailanggraph.modules.artifacts.infrastructure.api.router import router as artifacts_router
 from khoailanggraph.modules.documents.infrastructure.router import router as documents_router
 from khoailanggraph.modules.execution.infrastructure.message_api.message_router import (

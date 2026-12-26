@@ -17,7 +17,7 @@ from khoailanggraph.modules.accounts.application.session_authentication import S
 from khoailanggraph.modules.accounts.application.sign_in import SignIn
 from khoailanggraph.modules.accounts.application.user_sessions import SessionClient, UserSessions
 from khoailanggraph.modules.accounts.domain.password_rules import PasswordRules
-from khoailanggraph.modules.accounts.infrastructure.hashing import (
+from khoailanggraph.modules.accounts.infrastructure.credentials.hashing import (
     PASSWORD_HASHER,
     PASSWORD_VERIFIER,
     SESSION_TOKENS,

@@ -12,7 +12,7 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     SignedInSessions,  # noqa: TC001 - FastAPI reads the annotation at run time
     UserPasswordChange,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.modules.accounts.infrastructure.security_schemas import (
+from khoailanggraph.modules.accounts.infrastructure.security.schemas import (
     ChangePasswordBody,
     SessionResponse,
     session_response,

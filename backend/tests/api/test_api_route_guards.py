@@ -17,7 +17,7 @@ from httpx import ASGITransport, AsyncClient
 
 from khoailanggraph.api.router import v1_router
 from khoailanggraph.api.versions import V1_PREFIX
-from khoailanggraph.modules.accounts.infrastructure.auth_router import router as auth_router
+from khoailanggraph.modules.accounts.infrastructure.auth.router import router as auth_router
 from khoailanggraph.modules.artifacts.infrastructure.api.dependencies import (
     owned_artifact,
     owned_item,

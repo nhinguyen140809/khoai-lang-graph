@@ -8,7 +8,7 @@ from fastapi import APIRouter
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     SettingsService,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.modules.accounts.infrastructure.settings_schemas import (
+from khoailanggraph.modules.accounts.infrastructure.user_settings.schemas import (
     SETTING_API_NAMES,
     ModelSettingsBody,
     ModelSettingSchema,

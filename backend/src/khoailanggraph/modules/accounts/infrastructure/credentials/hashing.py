@@ -8,8 +8,10 @@ from khoailanggraph.modules.accounts.domain.password_verification import (
     PasswordHasher,
     PasswordVerifier,
 )
-from khoailanggraph.modules.accounts.infrastructure.opaque_tokens import OpaqueTokens
-from khoailanggraph.modules.accounts.infrastructure.password_hashing import Argon2PasswordHasher
+from khoailanggraph.modules.accounts.infrastructure.credentials.opaque_tokens import OpaqueTokens
+from khoailanggraph.modules.accounts.infrastructure.credentials.password_hashing import (
+    Argon2PasswordHasher,
+)
 
 
 class Argon2AccountPasswordHasher(Argon2PasswordHasher, PasswordHasher):

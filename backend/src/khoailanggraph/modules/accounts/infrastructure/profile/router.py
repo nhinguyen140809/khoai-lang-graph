@@ -9,7 +9,7 @@ from fastapi import APIRouter
 from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     UserProfiles,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
+from khoailanggraph.modules.accounts.infrastructure.profile.schemas import (
     ProfilePatch,
     ProfileResponse,
     profile_changes,

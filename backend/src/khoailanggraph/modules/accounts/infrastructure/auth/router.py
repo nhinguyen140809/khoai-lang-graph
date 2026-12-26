@@ -9,8 +9,8 @@ from fastapi import APIRouter, Request, Response
 
 from khoailanggraph.modules.accounts.application.password_sign_in import PasswordCredentials
 from khoailanggraph.modules.accounts.application.user_sessions import SessionClient
-from khoailanggraph.modules.accounts.infrastructure import auth_rate_limits
-from khoailanggraph.modules.accounts.infrastructure.auth_schemas import (
+from khoailanggraph.modules.accounts.infrastructure.auth import rate_limits as auth_rate_limits
+from khoailanggraph.modules.accounts.infrastructure.auth.schemas import (
     LoginBody,  # noqa: TC001 - FastAPI reads the annotation at run time
     RegisterBody,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
@@ -20,7 +20,7 @@ from khoailanggraph.modules.accounts.infrastructure.dependencies import (
     UserRegistration,  # noqa: TC001 - FastAPI reads the annotation at run time
     UserSignIn,  # noqa: TC001 - FastAPI reads the annotation at run time
 )
-from khoailanggraph.modules.accounts.infrastructure.profile_schemas import (
+from khoailanggraph.modules.accounts.infrastructure.profile.schemas import (
     ProfileResponse,
     profile_response,
 )
