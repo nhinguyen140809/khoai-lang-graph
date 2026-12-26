@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from khoailanggraph.modules.runs import run_event_log
+from khoailanggraph.modules.runs import interrupt_store, run_event_log
 from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.run_status import RunStatus
@@ -23,6 +23,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects import ProjectSnapshot, SyncProjectsFacade
     from khoailanggraph.modules.runs import (
         ExecutionConfig,
+        InterruptStore,
         Run,
         RunEventLog,
         RunStepStore,
@@ -72,6 +73,11 @@ class RunWalk:
         if current is not None:
             self.run = current
         return current
+
+    @property
+    def interrupts(self) -> InterruptStore:
+        """The interrupts of the runs, in the transaction of the walk."""
+        return interrupt_store(self.session)
 
     @property
     def events(self) -> RunEventLog:

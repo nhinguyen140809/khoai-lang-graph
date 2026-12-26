@@ -13,7 +13,14 @@ import pytest
 import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
-from khoailanggraph.modules.runs import Run, RunStep, run_event_log, run_store
+from khoailanggraph.modules.runs import (
+    ReviewRequest,
+    Run,
+    RunStep,
+    interrupt_store,
+    run_event_log,
+    run_store,
+)
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.workflow import NodeId, StageName, StepStatus
 from khoailanggraph.shared.database.db import Base
@@ -216,3 +223,49 @@ def test_the_log_of_a_run_numbers_its_events_from_one(engine: Engine) -> None:
         ]
 
         assert (before, sequences, events.last_sequence(run_id)) == (0, [1, 2], 2)
+
+
+def _review(run_id: RunId) -> ReviewRequest:
+    return ReviewRequest(
+        run_id=run_id,
+        step_id=uuid4(),
+        node="checkpoint_personas",
+        prompt="Review the personas.",
+        options=[{"key": "approve"}],
+        questions=[],
+        review_artifacts=[],
+    )
+
+
+def test_a_review_waits_until_a_user_answers_it(engine: Engine) -> None:
+    run_id = _stored(engine, RunStatus.RUNNING)
+    with Session(engine) as session:
+        interrupts = interrupt_store(session)
+
+        interrupt_id = interrupts.ask(_review(run_id))
+
+        asked = interrupts.by_id(interrupt_id)
+        assert asked is not None
+        assert (
+            interrupts.has_pending(run_id),
+            asked.prompt,
+            interrupts.user_decision_of(asked.id),
+        ) == (
+            True,
+            "Review the personas.",
+            None,
+        )
+
+
+def test_an_answer_given_at_once_counts_as_no_answer_of_a_user(engine: Engine) -> None:
+    run_id = _stored(engine, RunStatus.RUNNING)
+    with Session(engine) as session:
+        interrupts = interrupt_store(session)
+
+        interrupts.answer_at_once(_review(run_id), "approve", NOW)
+        session.flush()
+
+        assert (interrupts.has_pending(run_id), interrupts.last_answered_by_user(run_id)) == (
+            False,
+            None,
+        )

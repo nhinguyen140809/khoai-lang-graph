@@ -12,13 +12,8 @@ from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import step_results
 from khoailanggraph.modules.execution.infrastructure.project_refs import heard_persona
 from khoailanggraph.modules.model_access import Usage, add_usage, zero_usage
-from khoailanggraph.modules.runs import InterruptStatus, RunStep
-from khoailanggraph.modules.runs.infrastructure.tables import (
-    HumanDecisionRow,
-    InterruptRow,
-)
+from khoailanggraph.modules.runs import ReviewRequest, RunStep
 from khoailanggraph.modules.workflow import NodeId, QuestionSource, StageName
-from khoailanggraph.shared.database.json_bytes import json_bytes_with_text
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
 from khoailanggraph.shared.types.agent_role import AgentRole
@@ -28,7 +23,7 @@ from khoailanggraph.shared.types.run_event_type import RunEventType
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
-    from collections.abc import Mapping
+    from collections.abc import Mapping, Sequence
 
     from khoailanggraph.modules.execution.infrastructure.run_walk import RunWalk
     from khoailanggraph.shared.types.model_id import ModelId
@@ -180,13 +175,17 @@ class StepExecution:
     def _record_checkpoint(self, step: RunStep) -> None:
         """A checkpoint step: store the interrupt it holds, or the one it resolved at once."""
         walk = self.walk
-        session = walk.session
         payload = self.returned.get("interrupt_payload")
         spec = workflow.latest_definition().graph.nodes().get(step.node)
         if payload:
-            row = self._interrupt_row(step, payload)
-            session.add(row)
-            session.flush()
+            review = self._review_request(
+                step,
+                prompt=str(payload.get("prompt", "")),
+                options=payload["options"],
+                questions=payload["questions"],
+                review_artifacts=payload["review_artifacts"],
+            )
+            interrupt_id = walk.interrupts.ask(review)
             walk.paused = True
             walk.journal.tell(
                 RunEventType.INTERRUPT,
@@ -194,8 +193,8 @@ class StepExecution:
                     "node": step.node,
                     "step_id": str(step.id),
                     "payload": {
-                        "interrupt_id": str(row.id),
-                        "prompt": row.prompt,
+                        "interrupt_id": str(interrupt_id),
+                        "prompt": review.prompt,
                         "options": payload["options"],
                         "questions": [
                             {"source": QuestionSource.DEFINITION, **question}
@@ -209,41 +208,32 @@ class StepExecution:
         for outcome in self.returned.get("checkpoint_outcomes", []):
             if not outcome.get("automatic") or outcome.get("silent"):
                 continue
-            row = self._interrupt_row(
+            review = self._review_request(
                 step,
-                {
-                    "prompt": "" if spec is None else spec.get("prompt", ""),
-                    "options": [] if spec is None else spec.get("options", []),
-                    "questions": [] if spec is None else spec.get("questions", []),
-                    "review_artifacts": [],
-                },
+                prompt="" if spec is None else spec.get("prompt", ""),
+                options=[] if spec is None else spec.get("options", []),
+                questions=[] if spec is None else spec.get("questions", []),
+                review_artifacts=[],
             )
-            row.status = InterruptStatus.RESOLVED
-            row.resolved_at = utcnow()
-            session.add(row)
-            session.flush()
-            session.add(
-                HumanDecisionRow(
-                    id=new_id(),
-                    interrupt_id=row.id,
-                    run_id=walk.run.id,
-                    decided_by=None,
-                    option=outcome["option"],
-                    feedback=None,
-                    answers_json=json_bytes_with_text({}),
-                )
-            )
+            walk.interrupts.answer_at_once(review, outcome["option"], utcnow())
 
-    def _interrupt_row(self, step: RunStep, payload: Mapping[str, object]) -> InterruptRow:
-        return InterruptRow(
-            id=new_id(),
+    def _review_request(
+        self,
+        step: RunStep,
+        *,
+        prompt: str,
+        options: Sequence[Mapping[str, object]],
+        questions: Sequence[Mapping[str, object]],
+        review_artifacts: Sequence[Mapping[str, object]],
+    ) -> ReviewRequest:
+        return ReviewRequest(
             run_id=self.walk.run.id,
             step_id=step.id,
             node=step.node,
-            prompt=str(payload.get("prompt", "")),
-            options_json=json_bytes_with_text(payload.get("options", [])),
-            questions_json=json_bytes_with_text(payload.get("questions", [])),
-            artifacts_json=json_bytes_with_text(payload.get("review_artifacts", [])),
+            prompt=prompt,
+            options=options,
+            questions=questions,
+            review_artifacts=review_artifacts,
         )
 
     def add_call(self, model_id: ModelId, usage: Usage) -> None:

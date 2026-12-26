@@ -8,17 +8,12 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from pydantic import TypeAdapter
-from sqlalchemy import select
 
 from khoailanggraph.modules import workflow
 from khoailanggraph.modules.execution.infrastructure import recovery, restore
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.execution.infrastructure.project_refs import project_refs
 from khoailanggraph.modules.execution.infrastructure.sql_directive_sink import SqlDirectiveSink
-from khoailanggraph.modules.runs.infrastructure.tables import (
-    HumanDecisionRow,
-    InterruptRow,
-)
 from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery, MessageId, NewMessage
 from khoailanggraph.modules.workflow import (
     CheckpointPurpose,
@@ -30,9 +25,8 @@ from khoailanggraph.modules.workflow import (
     StageName,
     make_initial_state,
 )
-from khoailanggraph.shared.database.json_bytes import read_list, read_object, read_objects
 from khoailanggraph.shared.database.origin import Actor, Origin
-from khoailanggraph.shared.types.aggregate_ids import RunId, parse_artifact_id
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, RunId
 from khoailanggraph.shared.types.run_status import RunStatus
 
 if TYPE_CHECKING:
@@ -58,9 +52,7 @@ class StartingState:
     def build(self, resume_interrupt: UUID | None) -> REState:
         """The state the walk begins with; its `start_at` names the node to begin at."""
         retried_from = self.walk.run_store.retried_step_of(self.walk.run)
-        answered = (
-            self.walk.session.get(InterruptRow, resume_interrupt) if resume_interrupt else None
-        )
+        answered = self.walk.interrupts.by_id(resume_interrupt) if resume_interrupt else None
         lost_step = recovery.undo_lost_step(
             self.walk.session,
             self.walk.step_store,
@@ -108,10 +100,8 @@ class StartingState:
 
     def _resumed_state(self, interrupt_id: UUID) -> REState:  # noqa: C901, PLR0915, PLR0914 - older than the rule
         """The state after a checkpoint with the decision of the user in it, ready to walk on."""
-        interrupt = self.walk.session.get(InterruptRow, interrupt_id)
-        decision = self.walk.session.scalar(
-            select(HumanDecisionRow).where(HumanDecisionRow.interrupt_id == interrupt_id)
-        )
+        interrupt = self.walk.interrupts.by_id(interrupt_id)
+        decision = self.walk.interrupts.user_decision_of(interrupt_id)
         if interrupt is None or decision is None or interrupt.step_id is None:
             msg = "the run has no decided interrupt to continue from"
             raise ValueError(msg)
@@ -121,8 +111,10 @@ class StartingState:
             raise ValueError(msg)
         state = workflow.checked_state(saved)
         option = str(decision.option or "")
-        asked = _ASKED.validate_python(read_list(interrupt.questions_json))
-        given = _ANSWERS.validate_python(read_object(decision.answers_json))
+        asked = _ASKED.validate_python([dict(question) for question in interrupt.questions])
+        given = _ANSWERS.validate_python(
+            {key: dict(answer) for key, answer in decision.answers.items()}
+        )
         outcome = workflow.answered_outcome(
             NodeId(interrupt.node), option, decision.feedback, asked, given
         )
@@ -141,12 +133,12 @@ class StartingState:
         state["status"] = RunStatus.RUNNING
         state["interrupt_payload"] = None
         chosen: Mapping[str, object] = next(
-            (entry for entry in read_objects(interrupt.options_json) if entry["key"] == option), {}
+            (entry for entry in interrupt.options if entry["key"] == option), {}
         )
         self.walk.journal.user_id = decision.decided_by
         if chosen.get("approves"):
-            for ref in read_objects(interrupt.artifacts_json):
-                self.walk.changes.approve_artifact(parse_artifact_id(str(ref["artifact_id"])))
+            for artifact_id in sorted(interrupt.reviewed_artifact_ids):
+                self.walk.changes.approve_artifact(ArtifactId(artifact_id))
             run_unit_of_work(self.walk.session).save(self.walk.changes, self.walk.journal)
         target = workflow.next_after_checkpoint(NodeId(interrupt.node), state)
         settle_asked_idea(NodeId(interrupt.node), target, state, clarifications)

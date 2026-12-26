@@ -7,13 +7,11 @@ from typing import TYPE_CHECKING
 from uuid import UUID
 
 import structlog
-from sqlalchemy import select
 
 from khoailanggraph.modules.execution.infrastructure.job_kinds import RUN_JOB
 from khoailanggraph.modules.execution.infrastructure.recovery import fail_stopped_run
 from khoailanggraph.modules.execution.infrastructure.run_execution import RunExecution
-from khoailanggraph.modules.runs import InterruptStatus, run_store
-from khoailanggraph.modules.runs.infrastructure.tables import HumanDecisionRow, InterruptRow
+from khoailanggraph.modules.runs import interrupt_store, run_store
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.jobs import JobHandler, enqueue
 from khoailanggraph.shared.types.aggregate_ids import RunId
@@ -95,17 +93,13 @@ class RunJobHandler(JobHandler):
             run = _run_to_walk(session, runs, claim)
             if run is None:
                 return False
-            asked = session.scalar(
-                select(InterruptRow.id).where(
-                    InterruptRow.run_id == run.id, InterruptRow.status == InterruptStatus.PENDING
-                )
-            )
-            if asked is not None:
+            asked = interrupt_store(session).has_pending(run.id)
+            if asked:
                 # The worker stopped after it stored the review and before it paused the run.
                 run.pause()
                 runs.save(run)
                 session.commit()
-            return asked is None
+            return not asked
 
 
 def _ids_of(claim: Claim) -> tuple[RunId, UUID | None]:
@@ -122,10 +116,5 @@ def _run_to_walk(session: Session, runs: RunStore, claim: Claim) -> Run | None:
     run = runs.locked(run_id)
     if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
         return None
-    last_answered = session.scalar(
-        select(HumanDecisionRow.interrupt_id)
-        .where(HumanDecisionRow.run_id == run_id, HumanDecisionRow.decided_by.is_not(None))
-        .order_by(HumanDecisionRow.created_at.desc())
-        .limit(1)
-    )
+    last_answered = interrupt_store(session).last_answered_by_user(run_id)
     return run if last_answered == interrupt_id else None
