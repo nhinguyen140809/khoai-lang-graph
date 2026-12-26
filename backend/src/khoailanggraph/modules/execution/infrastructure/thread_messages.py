@@ -9,63 +9,78 @@ from khoailanggraph.modules.assistant import UiCommand
 from khoailanggraph.modules.execution.infrastructure import message_schemas
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs.infrastructure import schemas
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
-from khoailanggraph.shared.database.json_bytes import read_list
-from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.modules.threads import (
+    MessageAuthor,
+    MessageDelivery,
+    NewMessage,
+    async_thread_message_store,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
+    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
 
 
-def message_output(row: MessageRow) -> message_schemas.Message:  # noqa: D103 - older than the rule
+def message_output(message: ThreadMessage) -> message_schemas.Message:
+    """A message of a thread in the API, with the records it links to and the commands it asks
+    the client to run."""
     return message_schemas.Message(
-        id=str(row.id),
-        thread_id=str(row.thread_id),
-        sequence=row.sequence,
-        run_id=str(row.run_id) if row.run_id else None,
-        author=row.author,
-        agent_role=row.agent_role,
-        content=row.content,
-        delivery=row.delivery,
-        delivered_in_step_id=str(row.delivered_in_step_id) if row.delivered_in_step_id else None,
+        id=str(message.id),
+        thread_id=str(message.thread_id),
+        sequence=message.sequence,
+        run_id=str(message.run_id) if message.run_id else None,
+        author=message.author,
+        agent_role=message.agent_role,
+        content=message.content,
+        delivery=message.delivery,
+        delivered_in_step_id=(
+            str(message.delivered_in_step_id) if message.delivered_in_step_id else None
+        ),
         artifact_refs=[
-            schemas.ArtifactRef.model_validate(ref) for ref in read_list(row.artifact_refs_json)
+            schemas.ArtifactRef(
+                artifact_id=str(link.artifact_id),
+                kind=link.kind,
+                title=link.title,
+                version=link.version,
+            )
+            for link in message.artifact_links
         ],
-        item_refs=[schemas.ItemRef.model_validate(ref) for ref in read_list(row.item_refs_json)],
-        commands=[UiCommand.model_validate(command) for command in read_list(row.commands_json)],
-        created_at=row.created_at,
+        item_refs=[
+            schemas.ItemRef(
+                item_id=str(link.item_id), kind=link.kind, key=link.key, version=link.version
+            )
+            for link in message.item_links
+        ],
+        commands=[
+            UiCommand(
+                command=command.command,
+                artifact_id=command.artifact_id,
+                item_id=command.item_id,
+                label=command.label,
+            )
+            for command in message.commands
+        ],
+        created_at=message.created_at,
     )
 
 
 async def append_message(
     session: AsyncSession,
     *,
-    thread: ThreadRow,
+    thread: ThreadSnapshot,
     content: str,
     delivery: MessageDelivery = MessageDelivery.STARTED_RUN,
-) -> MessageRow:
-    """The user's chat message, the only way a run starts (§5).
+) -> ThreadMessage:
+    """The user's chat message, the only way a run starts.
 
     A message the assistant answers is stored with `delivery="delivered"` and never becomes the
-    project's initial intent, because no run reads it.
+    project's initial intent, because no run reads it; a message stays `pending` while a run is
+    still open.
     """
-    row = await add_message(
-        session,
-        thread.id,
-        lambda sequence: MessageRow(
-            thread_id=thread.id,
-            sequence=sequence,
-            author=MessageAuthor.USER,
-            content=content,
-            delivery=delivery,  # "pending" while a run is still open
-        ),
+    message = await async_thread_message_store(session).writes.post(
+        thread.id, NewMessage(author=MessageAuthor.USER, content=content, delivery=delivery)
     )
-    thread.last_message_at = utcnow()
-    await session.flush()
     if delivery == MessageDelivery.STARTED_RUN:
-        await projects_facade(session).record_initial_message(thread.project_id, row.id)
-    return row
+        await projects_facade(session).record_initial_message(thread.project_id, message.id)
+    return message

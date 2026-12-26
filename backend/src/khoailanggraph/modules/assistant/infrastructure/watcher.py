@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
     from khoailanggraph.modules.model_access import Usage
-    from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+    from khoailanggraph.modules.threads import ThreadMessage
 
 
 class Watcher(Protocol):
@@ -15,7 +15,7 @@ class Watcher(Protocol):
     async def called(self, tool: str, subject: str | None) -> None:
         """A tool was called, on what `subject` names: the run shows it at once."""
 
-    async def arrived(self) -> list[MessageRow]:
+    async def arrived(self) -> list[ThreadMessage]:
         """The messages that came into the run since the last time, now taken in."""
 
     async def spent(self, model_id: str, usage: Usage) -> None:

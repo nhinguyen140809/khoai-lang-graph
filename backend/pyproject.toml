@@ -717,31 +717,6 @@ ignore_imports = [
     # Not split yet: the runs and the assistant write and read the messages of a thread, number
     # them and take the lock of the thread; each entry goes when they read the messages through
     # the facade of the threads.
-    "khoailanggraph.modules.assistant.infrastructure.recorder -> khoailanggraph.modules.threads.infrastructure.delivery",
-    "khoailanggraph.modules.assistant.infrastructure.recorder -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.assistant.infrastructure.recorder -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.history",
-    "khoailanggraph.modules.assistant.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.assistant.infrastructure.watcher -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.run_elements -> khoailanggraph.modules.threads.infrastructure.history",
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.run_execution -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.run_walk -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.starting_state -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.starting_state -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.journal -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.runs.infrastructure.locking -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.message_router -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.thread_messages -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.threads.infrastructure.delivery",
-    "khoailanggraph.modules.execution.infrastructure.recovery -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.execution.infrastructure.replying -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.runs.infrastructure.run_adapters -> khoailanggraph.modules.threads.infrastructure.tables",
-    "khoailanggraph.modules.runs.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.sequence",
-    "khoailanggraph.modules.runs.infrastructure.service -> khoailanggraph.modules.threads.infrastructure.tables",
 ]
 
 # Third-party libraries. Each library is imported only by the code that adapts it: the contract

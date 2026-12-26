@@ -8,7 +8,6 @@ from typing import TYPE_CHECKING
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse  # noqa: TC002 - FastAPI reads the annotation at run time
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
 
 from khoailanggraph.modules.assistant import assistant_recorder
 from khoailanggraph.modules.execution import RUN_DISPATCHER
@@ -27,9 +26,12 @@ from khoailanggraph.modules.runs.infrastructure.dependencies import (
 from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
 )
-from khoailanggraph.modules.threads import MessageDelivery, OwnedThreadSnapshot, OwnsThread
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.shared.database.paging import fetch_page
+from khoailanggraph.modules.threads import (
+    MessageDelivery,
+    OwnedThreadSnapshot,
+    OwnsThread,
+    async_thread_message_store,
+)
 from khoailanggraph.shared.http import deps  # noqa: TC001 - FastAPI reads the annotation at run time
 from khoailanggraph.shared.http.app_state import state_of
 from khoailanggraph.shared.http.guard_errors import raises
@@ -48,6 +50,7 @@ if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
     from khoailanggraph.modules.execution.infrastructure.background import RunDispatcher
+    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.types.aggregate_ids import (
         UserId,
     )
@@ -69,12 +72,12 @@ async def list_messages(
 ) -> Page[message_schemas.Message]:
     """The chat messages of a thread in the order they were sent: what the user wrote and the
     report of each step of the agents, with the artifacts and the items it refers to."""
-    statement = (
-        select(MessageRow).where(MessageRow.thread_id == thread_id).order_by(MessageRow.sequence)
+    messages, next_cursor = await async_thread_message_store(db).reads.page_of_thread(
+        thread_id, cursor=cursor, limit=limit
     )
-    rows, next_cursor = await fetch_page(db, statement, cursor=cursor, limit=limit)
     return Page.by_position(
-        items=[thread_messages.message_output(row) for row in rows], next_position=next_cursor
+        items=[thread_messages.message_output(message) for message in messages],
+        next_position=next_cursor,
     )
 
 
@@ -88,7 +91,7 @@ class MessageBody(BaseModel):
     models: dict[AgentRole, ModelId] | None = None
 
 
-def _sent(message: MessageRow, run: RunRow) -> message_schemas.SendMessageResponse:
+def _sent(message: ThreadMessage, run: RunRow) -> message_schemas.SendMessageResponse:
     """The response for a message: the message, and the run that took it."""
     return message_schemas.SendMessageResponse(
         message=thread_messages.message_output(message), run=outputs.runs_output(run)
@@ -96,16 +99,17 @@ def _sent(message: MessageRow, run: RunRow) -> message_schemas.SendMessageRespon
 
 
 async def _wait_for_run(
-    db: AsyncSession, message: MessageRow, run: RunRow
+    db: AsyncSession, message: ThreadMessage, run: RunRow
 ) -> message_schemas.SendMessageResponse:
     """The response for a message that waits in the run of its thread that is unfinished."""
-    message.delivery = MessageDelivery.PENDING
-    await db.flush()
-    return _sent(message, run)
+    store = async_thread_message_store(db)
+    await store.deliveries.mark_pending([message.id], run.id)
+    waiting = await store.reads.message(message.id)
+    return _sent(waiting or message, run)
 
 
 async def _start_reply_or_wait(
-    db: AsyncSession, user_id: UserId, thread: ThreadRow, message: MessageRow
+    db: AsyncSession, user_id: UserId, thread: ThreadSnapshot, message: ThreadMessage
 ) -> RunRow | message_schemas.SendMessageResponse:
     """The run of the assistant that replies to the message, or the response of a message that
     waits.
@@ -118,7 +122,6 @@ async def _start_reply_or_wait(
     try:
         return await assistant_recorder.start_reply(db, user_id, thread, message)
     except service.RunConflictError as conflict:
-        message.run_id = conflict.existing.id
         return await _wait_for_run(db, message, conflict.existing)
 
 
@@ -126,7 +129,7 @@ async def _send(
     dispatcher: RunDispatcher,
     db: AsyncSession,
     policy: run_config.RunPolicy,
-    thread: ThreadRow,
+    thread: ThreadSnapshot,
     body: MessageBody,
 ) -> message_schemas.SendMessageResponse:
     """Store a message of the user and hand it to what replies to it.
@@ -161,7 +164,7 @@ async def _send(
     )
     # What the job wrote, when it was waited for: a message that went to the work of the project
     # names the run of the work, and the run of the assistant is gone.
-    await db.refresh(message)
+    message = await async_thread_message_store(db).reads.message(message.id) or message
     run = await db.get(RunRow, message.run_id or run.id, populate_existing=True) or run
     return _sent(message, run)
 
@@ -187,6 +190,5 @@ async def send_message(
     replayed = await idempotent.replay()
     if replayed is not None:
         return replayed
-    thread_row = await db.get_one(ThreadRow, thread.id)
-    result = await _send(run_dispatcher(request.app), db, policy, thread_row, body)
+    result = await _send(run_dispatcher(request.app), db, policy, thread, body)
     return await idempotent.remember(HTTPStatus.CREATED, result.model_dump(mode="json"))

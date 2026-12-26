@@ -16,7 +16,7 @@ from khoailanggraph.composition.container import container_of
 from khoailanggraph.modules.runs.infrastructure.project_activity import ROLLUP_ORDER
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
 from khoailanggraph.modules.threads.infrastructure import repositories as thread_repositories
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
+from khoailanggraph.modules.threads.infrastructure.message_store import lock_thread
 from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
 from khoailanggraph.shared.database.db import make_sync_session_factory
 from khoailanggraph.shared.http.pages import encode_cursor

@@ -14,6 +14,7 @@ holds it when the message enters the workflow instead.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
+from uuid import UUID
 
 from sqlalchemy import delete, select
 
@@ -22,15 +23,20 @@ from khoailanggraph.modules.model_access import add_usage, usage_of, zero_usage
 from khoailanggraph.modules.projects import projects_facade
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunRow, RunStepRow
-from khoailanggraph.modules.threads import MessageAuthor, MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.delivery import take_back_from_step
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message, lock_thread
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+from khoailanggraph.modules.threads import (
+    ArtifactLink,
+    ItemLink,
+    MessageAuthor,
+    MessageCommand,
+    NewMessage,
+    async_thread_message_store,
+)
 from khoailanggraph.modules.workflow import ASSISTANCE, StageName, StepStatus, fit_note
 from khoailanggraph.modules.workflow.assistance import definition as assistance
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_list
 from khoailanggraph.shared.random_ids import new_id
 from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.types.aggregate_ids import ArtifactId, ItemId
 from khoailanggraph.shared.types.errors import ErrorCode
 from khoailanggraph.shared.types.language import Language
 from khoailanggraph.shared.types.run_event_type import RunEventType
@@ -46,6 +52,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.infrastructure.tools import ReadLog
     from khoailanggraph.modules.model_access import Usage
     from khoailanggraph.modules.projects import ProjectSnapshot
+    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.shared.types.aggregate_ids import RunId, UserId
 
 # The only node of the workflow: the definition names it and its stage, and the step is theirs.
@@ -56,7 +63,7 @@ async def record_reply_cost(
     session: AsyncSession,
     user_id: UserId,
     project: ProjectSnapshot,
-    thread: ThreadRow,
+    thread: ThreadSnapshot,
     outcome: AssistantOutcome,
 ) -> None:
     """Keep what the message cost, so the usage view and the budget count it."""
@@ -74,36 +81,52 @@ async def record_reply_cost(
 
 async def record_reply(
     session: AsyncSession,
-    thread: ThreadRow,
+    thread: ThreadSnapshot,
     decision: AssistantDecision,
     reads: ReadLog,
     run_id: RunId | None = None,
-) -> MessageRow:
+) -> ThreadMessage:
     """The answer as a message of the thread, so it reads with the other lines after a reload.
 
     It names the documents and items that were read to answer, as the messages of the agents name
     what they were written from.
     """
-    row = await add_message(
-        session,
+    return await async_thread_message_store(session).writes.post(
         thread.id,
-        lambda sequence: MessageRow(
-            thread_id=thread.id,
-            sequence=sequence,
-            run_id=run_id,
-            author="agent",
-            agent_role=assistance.ASSISTANT_ROLE,
+        NewMessage(
+            author=MessageAuthor.AGENT,
             content=decision.text,
-            artifact_refs_json=json_bytes(list(reads.artifacts.values())),
-            item_refs_json=json_bytes(list(reads.items.values())),
-            commands_json=json_bytes(
-                [command.model_dump(mode="json") for command in decision.commands]
+            run_id=run_id,
+            agent_role=assistance.ASSISTANT_ROLE,
+            artifact_links=tuple(
+                ArtifactLink(
+                    artifact_id=ArtifactId(UUID(read["artifact_id"])),
+                    kind=read["kind"],
+                    title=read["title"],
+                    version=read["version"],
+                )
+                for read in reads.artifacts.values()
+            ),
+            item_links=tuple(
+                ItemLink(
+                    item_id=ItemId(UUID(read["item_id"])),
+                    kind=read["kind"],
+                    key=read["key"],
+                    version=read["version"],
+                )
+                for read in reads.items.values()
+            ),
+            commands=tuple(
+                MessageCommand(
+                    command=command.command,
+                    artifact_id=command.artifact_id,
+                    item_id=command.item_id,
+                    label=command.label,
+                )
+                for command in decision.commands
             ),
         ),
     )
-    thread.last_message_at = utcnow()
-    await session.flush()
-    return row
 
 
 def _stage() -> StageName:
@@ -135,7 +158,7 @@ def _run_config(language: str) -> dict[str, object]:
 
 
 async def start_reply(
-    session: AsyncSession, user_id: UserId, thread: ThreadRow, message: MessageRow
+    session: AsyncSession, user_id: UserId, thread: ThreadSnapshot, message: ThreadMessage
 ) -> RunRow:
     """Write the run of the assistance workflow that replies to a message, while it works.
 
@@ -169,8 +192,8 @@ async def start_reply(
     await session.flush()
     run.last_event_id = 0
     _begin_step(session, run)
-    message.run_id = run.id
     await session.flush()
+    await async_thread_message_store(session).deliveries.attach_to_run([message.id], run.id)
     return run
 
 
@@ -224,7 +247,7 @@ async def begin_again(session: AsyncSession, run: RunRow, reason: str) -> None:
         lost.status = StepStatus.FAILED
         lost.error = reason
         lost.finished_at = utcnow()
-        await session.run_sync(take_back_from_step, lost.id)
+        await async_thread_message_store(session).deliveries.take_back_from_step(lost.id)
         data = {"node": NODE, "step_id": str(lost.id), "status": lost.status}
         _add_event(session, run, RunEventType.NODE_END, data, lost)
     run.step_count += 1
@@ -274,38 +297,31 @@ async def note_call(session: AsyncSession, run: RunRow, tool: str, subject: str 
     await session.flush()
 
 
-async def take_arrived(session: AsyncSession, run: RunRow, first: MessageRow) -> list[MessageRow]:
+async def take_arrived(
+    session: AsyncSession, run: RunRow, first: ThreadMessage
+) -> list[ThreadMessage]:
     """The messages that came into the run while it works, taken in by its step now: they were
     `pending`, and are `delivered` in the step. `first` is the message that the run replies to."""
     step = await _step_of(session, run)
-    arrived = list(
-        (
-            await session.scalars(
-                select(MessageRow)
-                .where(
-                    MessageRow.run_id == run.id,
-                    MessageRow.author == MessageAuthor.USER,
-                    MessageRow.delivery == MessageDelivery.PENDING,
-                    MessageRow.id != first.id,
-                )
-                .order_by(MessageRow.sequence)
-            )
-        ).all()
+    store = async_thread_message_store(session)
+    arrived = [
+        message
+        for message in await store.reads.pending_messages(run.thread_id)
+        if message.run_id == run.id and message.id != first.id
+    ]
+    await store.deliveries.mark_delivered(
+        [message.id for message in arrived], step.id if step is not None else None
     )
-    for message in arrived:
-        message.delivery = MessageDelivery.DELIVERED
-        message.delivered_in_step_id = step.id if step is not None else None
-    await session.flush()
     return arrived
 
 
 async def finish_reply(
-    session: AsyncSession, thread: ThreadRow, run: RunRow, outcome: AssistantOutcome
-) -> MessageRow:
+    session: AsyncSession, thread: ThreadSnapshot, run: RunRow, outcome: AssistantOutcome
+) -> ThreadMessage:
     """End the run of a reply: its usage and cost, and the reply as a message of the run, with
     the commands that the client runs once. The notes of its calls were written as they were
     made."""
-    await session.execute(lock_thread(thread.id))
+    await async_thread_message_store(session).writes.lock_thread(thread.id)
     step = await _step_of(session, run)
     now = utcnow()
     await record_usage(session, run, outcome.model_id, outcome.usage)
@@ -327,7 +343,7 @@ async def finish_reply(
 async def discard_reply(session: AsyncSession, run: RunRow) -> None:
     """Remove the run made for a message that turned out to belong to the work of the project: it
     has no reply to show."""
-    await session.execute(lock_thread(run.thread_id))
+    await async_thread_message_store(session).writes.lock_thread(run.thread_id)
     await session.execute(delete(RunEventRow).where(RunEventRow.run_id == run.id))
     await session.execute(delete(RunStepRow).where(RunStepRow.run_id == run.id))
     await session.delete(run)
@@ -336,7 +352,7 @@ async def discard_reply(session: AsyncSession, run: RunRow) -> None:
 
 async def fail_reply(session: AsyncSession, run: RunRow, reason: str) -> None:
     """End the run of a reply that could not be written."""
-    await session.execute(lock_thread(run.thread_id))
+    await async_thread_message_store(session).writes.lock_thread(run.thread_id)
     step = await _step_of(session, run)
     if step is not None:
         step.status = StepStatus.FAILED

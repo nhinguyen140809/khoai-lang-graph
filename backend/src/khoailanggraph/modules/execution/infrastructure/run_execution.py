@@ -55,9 +55,7 @@ from khoailanggraph.modules.runs.infrastructure import service
 from khoailanggraph.modules.runs.infrastructure import usage as run_usage_totals
 from khoailanggraph.modules.runs.infrastructure.locking import lock_run
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow, RunStepRow
-from khoailanggraph.modules.threads import MessageDelivery, ThreadStage
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
-from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
+from khoailanggraph.modules.threads import ThreadStage
 from khoailanggraph.modules.workflow import (
     NodeId,
     REState,
@@ -108,7 +106,6 @@ class RunExecution:
             run = lock_run(session, self.run_id)
             if run is None or run.status not in {RunStatus.QUEUED, RunStatus.RUNNING}:
                 return None
-            thread = session.get_one(ThreadRow, run.thread_id)
             projects = sync_projects_facade(session)
             config = read_object(run.run_config_json)
             project = projects.project_of_any_owner(run.project_id)
@@ -116,7 +113,7 @@ class RunExecution:
                 msg = "the project of the run is missing or deleted"
                 raise ValueError(msg)
             month_budget, month_before = self._month_budget(session, run)
-            journal = RunJournal(session, run_id=run.id, thread_id=thread.id)
+            journal = RunJournal(session, run_id=run.id, thread_id=run.thread_id)
             changes = run_unit_of_work(session).change_set()
             run.status = RunStatus.RUNNING
             run.started_at = run.started_at or utcnow()
@@ -124,7 +121,7 @@ class RunExecution:
                 self.walk = RunWalk(
                     session=session,
                     run=run,
-                    thread=thread,
+                    thread_id=run.thread_id,
                     project=project,
                     projects=projects,
                     journal=journal,
@@ -214,7 +211,7 @@ class RunExecution:
         """Close the walk: a pause, a cancel, a failure or a success; the run the pending messages
         of the thread start when this one succeeded."""
         session = self.walk.session
-        session.execute(lock_thread(self.walk.thread.id))
+        self.walk.thread_messages.writes.lock_thread(self.walk.thread_id)
         run = session.get(RunRow, self.run_id, populate_existing=True)
         if run is None:
             return None
@@ -259,11 +256,13 @@ class RunExecution:
         return follow_up
 
     def _end_thread(self) -> None:
-        self.walk.thread.current_stage = ThreadStage(self.walk.run.current_stage)
+        self.walk.thread_messages.writes.record_stage(
+            self.walk.thread_id, ThreadStage(self.walk.run.current_stage)
+        )
 
     def _undeliver_pending(self) -> None:
-        for message in self.walk.pending_messages():
-            message.delivery = MessageDelivery.UNDELIVERED
+        waiting = [message.id for message in self.walk.pending_messages()]
+        self.walk.thread_messages.deliveries.mark_undelivered(waiting)
 
     def _start_follow_up(self) -> RunId | None:
         """Messages left pending by a run that succeeded start the next run together.
@@ -278,10 +277,10 @@ class RunExecution:
         try:
             run = service.create_run_sync(
                 self.walk.session,
-                self.walk.thread.id,
+                self.walk.thread_id,
                 lambda number: RunRow(
                     id=new_id(),
-                    thread_id=self.walk.thread.id,
+                    thread_id=self.walk.thread_id,
                     project_id=self.walk.project.id,
                     number=number,
                     started_by=self.walk.run.started_by,
@@ -299,12 +298,13 @@ class RunExecution:
                 ),
             )
         except service.RunConflictError as conflict:
-            for message in waiting:
-                message.run_id = conflict.existing.id
+            self.walk.thread_messages.deliveries.attach_to_run(
+                [message.id for message in waiting], conflict.existing.id
+            )
             return None
         except NotNumberedError:
             return None
-        for message in waiting:
-            message.delivery = MessageDelivery.STARTED_RUN
-            message.run_id = run.id
+        self.walk.thread_messages.deliveries.mark_started_run(
+            [message.id for message in waiting], run.id
+        )
         return run.id

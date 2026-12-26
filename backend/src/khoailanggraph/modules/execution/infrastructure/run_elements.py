@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from khoailanggraph.modules.execution.infrastructure.uploaded_hits import uploaded_documents_as_hits
-from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
 from khoailanggraph.modules.workflow import ResearchSources, ThreadMessages
 from khoailanggraph.shared.random_ids import UUID
 from khoailanggraph.shared.types.aggregate_ids import ProjectId
@@ -85,11 +84,13 @@ class ThreadMessagesFactory(RunElementFactory[ThreadMessages]):
         """The last messages of the thread before the ones the router reads now, oldest first."""
         runs = self.runs
         waiting = {entry["id"] for entry in walk.pending_for_router}
-        latest = latest_messages(walk.thread.id, runs.history_max_messages + len(waiting))
-        rows = [row for row in walk.session.scalars(latest) if str(row.id) not in waiting]
+        latest = walk.thread_messages.reads.latest_messages(
+            walk.thread_id, runs.history_max_messages + len(waiting)
+        )
+        earlier = [message for message in latest if str(message.id) not in waiting]
         return [
-            history_line(row, runs.history_max_message_chars)
-            for row in reversed(rows[: runs.history_max_messages])
+            message.history_line(runs.history_max_message_chars)
+            for message in reversed(earlier[: runs.history_max_messages])
         ]
 
 

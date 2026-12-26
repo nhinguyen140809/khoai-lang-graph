@@ -8,19 +8,26 @@ an HTTP response.
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 from sqlalchemy import func, select
 
 from khoailanggraph.modules.artifacts import ChangeJournal
 from khoailanggraph.modules.execution.infrastructure.change_sets import run_unit_of_work
 from khoailanggraph.modules.runs.infrastructure.tables import RunEventRow, RunStepRow
-from khoailanggraph.modules.threads.infrastructure.sequence import add_message_sync
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
-from khoailanggraph.modules.workflow import ArtifactRef, ItemRef, fit_note, latest_definition
+from khoailanggraph.modules.threads import (
+    ArtifactLink,
+    ItemLink,
+    MessageAuthor,
+    NewMessage,
+    thread_message_store,
+)
+from khoailanggraph.modules.workflow import ItemRef, fit_note, latest_definition
 from khoailanggraph.shared.database.json_bytes import json_bytes, read_objects
 from khoailanggraph.shared.database.numbering import next_number
 from khoailanggraph.shared.database.origin import Actor, Origin
 from khoailanggraph.shared.system_clock import utcnow
+from khoailanggraph.shared.types.aggregate_ids import ItemId
 from khoailanggraph.shared.types.run_event_type import RunEventType
 
 if TYPE_CHECKING:
@@ -28,15 +35,8 @@ if TYPE_CHECKING:
 
     from sqlalchemy.orm import Session
 
-    from khoailanggraph.shared.random_ids import UUID
     from khoailanggraph.shared.types.agent_role import AgentRole
-    from khoailanggraph.shared.types.aggregate_ids import (
-        ArtifactId,
-        ItemId,
-        RunId,
-        ThreadId,
-        UserId,
-    )
+    from khoailanggraph.shared.types.aggregate_ids import ArtifactId, RunId, ThreadId, UserId
 
 # The kinds of note a step may keep. `thinking` is not one of them: no output model produces it,
 # because no provider returns a summary of its reasoning, so a note of that kind is dropped here
@@ -127,32 +127,33 @@ class RunJournal(ChangeJournal):
             return
         entries = run_unit_of_work(self.session).entries
         written = [entries.artifact(key) for key in self._touched_artifacts]
-        artifacts = [
-            ArtifactRef(
-                artifact_id=str(entry.id), kind=entry.kind, title=entry.title, version=entry.version
+        artifact_links = tuple(
+            ArtifactLink(
+                artifact_id=entry.id, kind=entry.kind, title=entry.title, version=entry.version
             )
             for entry in written
             if entry is not None
-        ]
-        items = self.produced()
-        add_message_sync(
-            self.session,
+        )
+        item_links = tuple(
+            ItemLink(
+                item_id=ItemId(UUID(item["item_id"])),
+                kind=item["kind"],
+                key=item["key"],
+                version=item["version"],
+            )
+            for item in self.produced()
+        )
+        thread_message_store(self.session).writes.post(
             self.thread_id,
-            lambda sequence: MessageRow(
-                thread_id=self.thread_id,
-                sequence=sequence,
-                run_id=self.run_id,
-                author="agent",
-                agent_role=self.agent_role,
+            NewMessage(
+                author=MessageAuthor.AGENT,
                 content=content,
-                artifact_refs_json=json_bytes(artifacts),
-                item_refs_json=json_bytes(items),
+                run_id=self.run_id,
+                agent_role=self.agent_role,
+                artifact_links=artifact_links,
+                item_links=item_links,
             ),
         )
-        thread = self.session.get(ThreadRow, self.thread_id)
-        if thread is not None:
-            thread.last_message_at = utcnow()
-        self.session.flush()
 
     def origin(self, *, by_user: bool = False) -> Origin:
         """Who the next write is credited to: the user of a decision, else the running agent."""

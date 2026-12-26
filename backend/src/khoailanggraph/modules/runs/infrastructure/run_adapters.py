@@ -15,8 +15,11 @@ from khoailanggraph.modules.runs.application.ports import (
 )
 from khoailanggraph.modules.runs.infrastructure import config as run_config
 from khoailanggraph.modules.runs.infrastructure import service
-from khoailanggraph.modules.threads import ThreadStage, threads_facade
-from khoailanggraph.modules.threads.infrastructure.tables import ThreadRow
+from khoailanggraph.modules.threads import (
+    ThreadStage,
+    async_thread_message_store,
+    threads_facade,
+)
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
@@ -36,12 +39,13 @@ class SqlThreadOfRun(ThreadOfRun):
 
     async def record_stage(self, thread_id: ThreadId, stage: StageName) -> None:
         """Keep the stage that the latest run of the thread reached."""
-        thread = await self._db.get_one(ThreadRow, thread_id)
-        thread.current_stage = ThreadStage(stage)
+        await async_thread_message_store(self._db).writes.record_stage(
+            thread_id, ThreadStage(stage)
+        )
 
     async def undeliver_pending_messages(self, thread_id: ThreadId) -> None:
         """Mark the messages that waited for a run of the thread as not delivered."""
-        await service.undeliver_pending(self._db, thread_id)
+        await async_thread_message_store(self._db).deliveries.mark_pending_undelivered(thread_id)
 
 
 class SettingsMonthlyBudget(MonthlyBudget):

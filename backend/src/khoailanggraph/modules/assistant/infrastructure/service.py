@@ -42,7 +42,7 @@ from khoailanggraph.modules.assistant.infrastructure.tools import (
 from khoailanggraph.modules.model_access import Usage, zero_usage
 from khoailanggraph.modules.runs.infrastructure import service as runs_service
 from khoailanggraph.modules.runs.infrastructure.tables import RunRow
-from khoailanggraph.modules.threads.infrastructure.history import history_line, latest_messages
+from khoailanggraph.modules.threads import async_thread_message_store
 from khoailanggraph.modules.workflow import MAIN_WORKFLOW
 from khoailanggraph.modules.workflow import prompts as prompt_loader
 from khoailanggraph.modules.workflow.assistance import ASSISTANT_RECIPE
@@ -55,7 +55,7 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.assistant.infrastructure.watcher import Watcher
     from khoailanggraph.modules.model_access import ModelClients
     from khoailanggraph.modules.projects import ProjectSnapshot
-    from khoailanggraph.modules.threads.infrastructure.tables import MessageRow, ThreadRow
+    from khoailanggraph.modules.threads import ThreadMessage, ThreadSnapshot
     from khoailanggraph.modules.workflow import RunConfig
     from khoailanggraph.shared.settings import AssistantSettings, RunSettings
     from khoailanggraph.shared.types.aggregate_ids import UserId
@@ -90,10 +90,12 @@ async def _project_lines(session: AsyncSession, project: ProjectSnapshot) -> str
     )
 
 
-async def _history(session: AsyncSession, thread: ThreadRow, settings: RunSettings) -> str:
-    rows = (await session.scalars(latest_messages(thread.id, settings.history_max_messages))).all()
+async def _history(session: AsyncSession, thread: ThreadSnapshot, settings: RunSettings) -> str:
+    latest = await async_thread_message_store(session).reads.latest_messages(
+        thread.id, settings.history_max_messages
+    )
     limit = settings.history_max_message_chars
-    return "\n".join(history_line(row, limit) for row in reversed(rows)) or "(none)"
+    return "\n".join(message.history_line(limit) for message in reversed(latest)) or "(none)"
 
 
 def _workflow() -> AssistantDecision:
@@ -111,7 +113,7 @@ class AssistantOutcome:
     # What the reads looked at: the references of the answer.
     reads: ReadLog
     # The messages that came while the assistant worked and that it read in a later step.
-    arrived: tuple[MessageRow, ...] = ()
+    arrived: tuple[ThreadMessage, ...] = ()
 
 
 async def _finish(
@@ -140,7 +142,7 @@ def _subject_of(call: ToolCall, reads: ReadLog) -> str | None:
 
 
 async def _take_arrivals(
-    watcher: Watcher | None, messages: list[tuple[str, str]], arrivals: list[MessageRow]
+    watcher: Watcher | None, messages: list[tuple[str, str]], arrivals: list[ThreadMessage]
 ) -> None:
     """Add the messages that came since the last step to what the model reads next."""
     if watcher is None:
@@ -155,7 +157,7 @@ class Asked:
     """A message to decide about, with what it is decided with."""
 
     project: ProjectSnapshot
-    thread: ThreadRow
+    thread: ThreadSnapshot
     content: str
     user_id: UserId
     settings: RunSettings
@@ -247,7 +249,7 @@ class _Work:
     call_hooks: MessageCallHooks
     started: float
     reads: ReadLog
-    arrivals: list[MessageRow] = field(default_factory=list)
+    arrivals: list[ThreadMessage] = field(default_factory=list)
 
 
 def _usage_of(work: _Work) -> Usage:

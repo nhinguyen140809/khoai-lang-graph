@@ -17,9 +17,7 @@ from khoailanggraph.modules.runs.infrastructure import usage
 from khoailanggraph.modules.runs.infrastructure.tables import (
     RunRow,
 )
-from khoailanggraph.modules.threads import MessageDelivery
-from khoailanggraph.modules.threads.infrastructure.sequence import lock_thread
-from khoailanggraph.modules.threads.infrastructure.tables import MessageRow
+from khoailanggraph.modules.threads import thread_message_store
 from khoailanggraph.shared.database.numbering import insert_numbered
 from khoailanggraph.shared.types.errors import AppError, ErrorCode
 
@@ -96,24 +94,11 @@ def create_run_sync(
             if existing is not None:
                 raise RunConflictError(existing)
 
-    session.execute(lock_thread(thread_id))
+    thread_message_store(session).writes.lock_thread(thread_id)
     last_number = select(func.max(RunRow.number)).where(RunRow.thread_id == thread_id)
     return insert_numbered(
         session, last_number, build, what="run", on_refused=refuse_second_unfinished
     )
-
-
-async def undeliver_pending(session: AsyncSession, thread_id: ThreadId) -> None:
-    """The messages of a thread that waited for a run that ended without taking them in."""
-    for message in (
-        await session.scalars(
-            select(MessageRow).where(
-                MessageRow.thread_id == thread_id,
-                MessageRow.delivery == MessageDelivery.PENDING,
-            )
-        )
-    ).all():
-        message.delivery = MessageDelivery.UNDELIVERED
 
 
 async def ensure_budget(session: AsyncSession, user_id: UserId, settings: RunSettings) -> None:
