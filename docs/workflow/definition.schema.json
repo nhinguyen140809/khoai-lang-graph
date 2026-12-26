@@ -654,6 +654,10 @@
           "minItems": 1,
           "uniqueItems": true,
           "items": { "enum": ["markdown", "pdf", "docx", "csv", "json"] }
+        },
+        "shows_traceability_matrix": {
+          "type": "boolean",
+          "description": "Whether the file of the template is the traceability matrix. A version that leaves it out is read as true for the template traceability_matrix only."
         }
       },
       "required": ["key", "title", "artifact_kinds", "formats"]

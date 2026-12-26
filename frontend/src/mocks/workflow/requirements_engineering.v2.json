@@ -1616,6 +1616,7 @@
     },
     {
       "key": "traceability_matrix",
+      "shows_traceability_matrix": true,
       "title": "Requirement-to-source table",
       "artifact_kinds": ["requirements_analysis", "requirement_specification", "product_backlog"],
       "formats": ["csv", "markdown"]

@@ -50,7 +50,7 @@ A definition file has the same content as the response of `GET /api/v1/workflow/
 | `tools` | Every tool an agent may use while it works, each with a title, a description, the line that stands for its uses in a row (`uses.one` and `uses.other`, where `{count}` is their number) a mark from a fixed set and, optionally, `acts` that a client shows around the agent while a use of the tool runs. The description that the model reads lives in a file beside the code of the tool, as a prompt does | The `tool` of a note of a step, which must name one of them; the words and the mark that a client shows for the uses of a tool |
 | `value_lists` | Every named list of allowed values for a content field, each value with a title and a description. A content schema names the list with `x-value-list` instead of an `enum`, because the list may change between experiments | The Content check; the schemas served by `GET /artifact-kinds`; the output format and the prompts of the agents; the metrics of the research track |
 | `directive_kinds` | Every directive kind, with its item roles and the schema of its `details` | The Directive check |
-| `export_templates` | Every export template, with the artifact kinds it is built from and the formats it can be produced in | The export endpoint |
+| `export_templates` | Every export template, with the artifact kinds it is built from, the formats it can be produced in and whether its file is the traceability matrix | The export endpoint |
 | `run_parameters_schema` | JSON Schema of `parameters` in the run configuration, with the default of each parameter | Validation of the run configuration; the run settings form |
 | `state_schema` | JSON Schema of the workflow state | The state endpoints; the state panel |
 

@@ -234,3 +234,14 @@ def test_command_catalog_keys_are_unique_described_and_checked() -> None:
         assert entry["title"].strip(), entry["key"]
         assert entry["description"].strip(), entry["key"]
         assert entry["needs"] in set(catalogs.CommandNeed), entry["key"]
+
+
+def test_the_matrix_template_says_so_and_an_earlier_version_is_read_by_key() -> None:
+    latest = wf.latest_definition().documents
+    first = wf.definition_at(1)
+    assert first is not None
+
+    assert latest.shows_traceability_matrix("traceability_matrix")
+    assert not latest.shows_traceability_matrix("product_backlog")
+    assert first.documents.shows_traceability_matrix("traceability_matrix")
+    assert not first.documents.shows_traceability_matrix("full_project")
