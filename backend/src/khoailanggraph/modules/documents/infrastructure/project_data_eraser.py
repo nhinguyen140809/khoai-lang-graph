@@ -6,27 +6,27 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, select
 
+from khoailanggraph.modules.documents.infrastructure.document_files import DOCUMENT_FILES_JOB
 from khoailanggraph.modules.documents.infrastructure.tables import (
     DocumentVersionRow,
     UploadedDocumentRow,
 )
 from khoailanggraph.modules.projects import ProjectDataEraser
+from khoailanggraph.shared.files.file_deletion import file_deletion_payload
+from khoailanggraph.shared.jobs import enqueue
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.documents.application.ports import DocumentFileStorage
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class DocumentsProjectDataEraser(ProjectDataEraser):
-    """Deletes the documents of a project, their versions and the files of their bytes. The files
-    go after the rows, so that a failure of the deletion leaves the rows of a document with a
-    file, not a file without rows."""
+    """Deletes the documents of a project and their versions, and queues the deletion of the files
+    of their bytes, which a worker does once the rows are committed."""
 
-    def __init__(self, db: AsyncSession, files: DocumentFileStorage) -> None:
+    def __init__(self, db: AsyncSession) -> None:
         self._db = db
-        self._files = files
 
     async def erase(self, project_id: ProjectId) -> None:
         """See the port."""
@@ -46,5 +46,5 @@ class DocumentsProjectDataEraser(ProjectDataEraser):
         await self._db.execute(
             delete(UploadedDocumentRow).where(UploadedDocumentRow.project_id == project_id)
         )
-        for key in storage_keys:
-            await self._files.delete(key)
+        if storage_keys:
+            enqueue(self._db, DOCUMENT_FILES_JOB, file_deletion_payload(storage_keys))

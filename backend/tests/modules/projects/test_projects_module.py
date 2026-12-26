@@ -64,7 +64,6 @@ def _project(
     owner_id: UserId,
     *,
     status: ProjectStatus = ProjectStatus.ACTIVE,
-    deleted_at: datetime | None = None,
 ) -> Project:
     return Project(
         id=ProjectId(uuid4()),
@@ -77,7 +76,6 @@ def _project(
         last_activity_at=NOW,
         created_at=EARLIER,
         updated_at=EARLIER,
-        deleted_at=deleted_at,
     )
 
 
@@ -207,13 +205,13 @@ async def _code_of(awaitable: Awaitable[object]) -> ErrorCode:
     return raised.value.code
 
 
-async def test_only_the_owner_opens_a_project_that_is_not_deleted() -> None:
+async def test_only_the_owner_opens_a_project() -> None:
     owner = UserId(uuid4())
-    own, deleted = _project(owner), _project(owner, deleted_at=NOW)
-    access = ProjectAccess(InMemoryProjectRepository(own, deleted))
+    own = _project(owner)
+    access = ProjectAccess(InMemoryProjectRepository(own))
     assert await access.open_project(own.id, owner) is own
     assert await _code_of(access.open_project(own.id, UserId(uuid4()))) == ErrorCode.NOT_FOUND
-    assert await _code_of(access.open_project(deleted.id, owner)) == ErrorCode.NOT_FOUND
+    assert await _code_of(access.open_project(ProjectId(uuid4()), owner)) == ErrorCode.NOT_FOUND
 
 
 async def test_a_new_project_without_a_language_takes_the_language_of_its_owner() -> None:
@@ -316,32 +314,6 @@ async def test_a_status_that_the_project_has_already_changes_nothing() -> None:
     )
 
     assert project.updated_at == EARLIER
-
-
-@pytest.mark.parametrize("operation", ["update", "delete"])
-async def test_a_deleted_project_takes_no_change(operation: str) -> None:
-    project = _project(UserId(uuid4()), deleted_at=EARLIER)
-    projects = _projects(InMemoryProjectRepository(project))
-
-    changing = (
-        projects.update(
-            project, ProjectChanges(given=frozenset({ProjectField.NAME}), name="Coaching")
-        )
-        if operation == "update"
-        else projects.delete(project)
-    )
-
-    assert await _code_of(changing) == ErrorCode.NOT_FOUND
-    assert (project.name, project.deleted_at) == ("Mentoring", EARLIER)
-
-
-async def test_a_project_with_an_unfinished_run_is_not_deleted() -> None:
-    project = _project(UserId(uuid4()))
-    deleting = _projects(
-        InMemoryProjectRepository(project), FakeRunActivity(unfinished=True)
-    ).delete(project)
-    assert await _code_of(deleting) == ErrorCode.INVALID_STATE
-    assert project.deleted_at is None
 
 
 async def test_a_list_filter_of_no_run_keeps_only_the_projects_without_a_run() -> None:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import os
 import uuid
+from datetime import UTC, datetime
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -249,3 +251,98 @@ def test_the_budget_of_a_user_moves_to_the_budgets_and_back(
 
     assert [tuple(budget) for budget in budgets] == [(careful, "month", 12.5)]
     assert [tuple(user) for user in restored] == [(careful, 12.5), (free, None)]
+
+
+_PROJECT_TABLES = ("projects", "threads", "messages", "source_documents", "exports")
+SOME_TIME = datetime(2026, 1, 1, tzinfo=UTC).replace(tzinfo=None)
+
+
+def _table(connection: sa.Connection, name: str) -> sa.Table:
+    """The table as the database has it, with its ids typed as ids: SQLite reports them as text."""
+    reflected = sa.Table(name, sa.MetaData(), autoload_with=connection)
+    return sa.Table(
+        name,
+        sa.MetaData(),
+        *(
+            sa.Column(
+                column.name,
+                sa.Uuid() if column.name == "id" or column.name.endswith("_id") else column.type,
+                nullable=column.nullable,
+                server_default=column.server_default,
+            )
+            for column in reflected.columns
+        ),
+    )
+
+
+def _tables(connection: sa.Connection, names: tuple[str, ...]) -> dict[str, sa.Table]:
+    return {name: _table(connection, name) for name in names}
+
+
+def _insert(connection: sa.Connection, table_name: str, **values: object) -> uuid.UUID:
+    """Insert a row that fills each required column the test leaves out with a value of its type,
+    and return its id."""
+    table = _table(connection, table_name)
+    filler: dict[type[sa.types.TypeEngine[Any]], object] = {
+        sa.Uuid: uuid.uuid4(),
+        sa.String: "x",
+        sa.Text: "x",
+        sa.Integer: 0,
+        sa.Float: 0.0,
+        sa.Boolean: False,
+        sa.DateTime: SOME_TIME,
+        sa.LargeBinary: b"{}",
+    }
+    row_id = uuid.uuid4()
+    row: dict[str, object] = {"id": row_id, **values}
+    for column in table.columns:
+        if column.name not in row and not column.nullable and column.server_default is None:
+            row[column.name] = next(
+                value for kind, value in filler.items() if isinstance(column.type, kind)
+            )
+    connection.execute(table.insert().values(row))
+    return row_id
+
+
+def test_a_deleted_project_is_erased_with_its_data_and_its_files_are_queued(
+    database: tuple[Config, str],
+) -> None:
+    config, url = database
+    command.upgrade(config, "c7f3a9d2e514")
+    engine = sa.create_engine(url)
+    with engine.begin() as connection:
+        _without_foreign_keys(connection)
+        owner = _insert(connection, "users")
+        gone = _insert(connection, "projects", owner_id=owner, deleted_at=SOME_TIME)
+        kept = _insert(connection, "projects", owner_id=owner, deleted_at=None)
+        for project, key in ((gone, "gone"), (kept, "kept")):
+            thread = _insert(connection, "threads", project_id=project)
+            _insert(connection, "messages", thread_id=thread)
+            document = _insert(connection, "source_documents", project_id=project)
+            _insert(
+                connection,
+                "document_versions",
+                document_id=document,
+                storage_key=f"{key}-document.bin",
+            )
+            _insert(connection, "exports", project_id=project, storage_key=f"{key}-export.bin")
+
+    command.upgrade(config, "head")
+
+    with engine.connect() as connection:
+        counts = {
+            name: connection.execute(sa.select(sa.func.count()).select_from(table)).scalar_one()
+            for name, table in _tables(connection, _PROJECT_TABLES).items()
+        }
+        jobs = connection.execute(sa.text("SELECT kind, payload_json FROM jobs")).all()
+    assert counts == {
+        "projects": 1,
+        "threads": 1,
+        "messages": 1,
+        "source_documents": 1,
+        "exports": 1,
+    }
+    assert sorted((kind, json.loads(payload)["keys"]) for kind, payload in jobs) == [
+        ("delete_document_files", ["gone-document.bin"]),
+        ("delete_export_files", ["gone-export.bin"]),
+    ]

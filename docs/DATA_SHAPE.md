@@ -97,7 +97,7 @@ These fields are not repeated in the entity tables.
 | `id` | UUID | Every entity except UserSettings, ProjectMember and RunEvent, see [identifiers](#identifiers) | |
 | `created_at` | datetime | Every entity | |
 | `updated_at` | datetime | Every entity except the append-only ones: RunEvent, HumanDecision, Directive, TraceLink, ArtifactRevision, ItemRevision, AuthIdentity, ActivityEvent, DocumentChunk | Changes with every update of the row. An append-only entity is never changed after it is created; it is only removed, and a TraceLink is removed by setting `deleted_at`, so it stays readable |
-| `deleted_at` | datetime? | User, Project, Thread, SourceDocument, Artifact, ArtifactItem, TraceLink | Soft delete: the row stays and is left out of lists. Trace links to a deleted item stay readable |
+| `deleted_at` | datetime? | User, Thread, SourceDocument, Artifact, ArtifactItem, TraceLink | Soft delete: the row stays and is left out of lists. Trace links to a deleted item stay readable |
 
 ModelCatalogEntry has none of these fields, since it is not stored.
 

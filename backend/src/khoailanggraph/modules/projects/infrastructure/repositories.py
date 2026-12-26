@@ -19,7 +19,7 @@ from khoailanggraph.shared.database.json_bytes import json_bytes, read_object
 from khoailanggraph.shared.kernel.agent_role import AgentRole
 from khoailanggraph.shared.kernel.run_defaults import RunDefaults
 from khoailanggraph.shared.texts.language import Language
-from khoailanggraph.shared.time.utc import assume_utc, assume_utc_or_none, to_naive_utc
+from khoailanggraph.shared.time.utc import assume_utc, to_naive_utc
 from khoailanggraph.shared.types.model_id import ModelId
 
 if TYPE_CHECKING:
@@ -51,7 +51,6 @@ def _project_of(row: ProjectRow) -> Project:
         last_activity_at=assume_utc(row.last_activity_at),
         created_at=assume_utc(row.created_at),
         updated_at=assume_utc(row.updated_at),
-        deleted_at=assume_utc_or_none(row.deleted_at),
     )
 
 
@@ -67,7 +66,6 @@ def _write_project(row: ProjectRow, project: Project) -> None:
     row.last_activity_at = project.last_activity_at
     row.created_at = project.created_at
     row.updated_at = project.updated_at
-    row.deleted_at = project.deleted_at
 
 
 class SqlProjectRepository(ProjectRepository):
@@ -77,19 +75,18 @@ class SqlProjectRepository(ProjectRepository):
         self._db = db
 
     async def by_id(self, project_id: ProjectId) -> Project | None:
-        """The project with this id, deleted or not; None when there is none."""
+        """The project with this id; None when there is none."""
         row = await self._db.get(ProjectRow, project_id)
         return None if row is None else _project_of(row)
 
     async def of_owner(
         self, owner_id: UserId, status: ProjectStatus, last_activity_after: datetime | None
     ) -> Sequence[Project]:
-        """The projects of an owner with a status that are not deleted, the latest activity
+        """The projects of an owner with a status, the latest activity
         first; only those with activity after a time when one is given."""
         statement = select(ProjectRow).where(
             ProjectRow.owner_id == owner_id,
             ProjectRow.status == status,
-            ProjectRow.deleted_at.is_(None),
         )
         if last_activity_after is not None:
             statement = statement.where(
@@ -101,12 +98,8 @@ class SqlProjectRepository(ProjectRepository):
         return [_project_of(row) for row in rows]
 
     async def ids_of_owner(self, owner_id: UserId) -> list[ProjectId]:
-        """The ids of the projects of an owner that are not deleted, archived ones included."""
-        rows = await self._db.scalars(
-            select(ProjectRow.id).where(
-                ProjectRow.owner_id == owner_id, ProjectRow.deleted_at.is_(None)
-            )
-        )
+        """The ids of the projects of an owner, archived ones included."""
+        rows = await self._db.scalars(select(ProjectRow.id).where(ProjectRow.owner_id == owner_id))
         return list(rows)
 
     async def add(self, project: Project) -> None:

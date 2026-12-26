@@ -109,7 +109,6 @@ class Projects:
             last_activity_at=now,
             created_at=now,
             updated_at=now,
-            deleted_at=None,
         )
         await self._projects.add(project)
         return project
@@ -142,7 +141,6 @@ class Projects:
         with a run that is not finished is refused: the run is stopped first."""
         if await self._runs.has_unfinished_run(project.id):
             raise invalid_state(messages.PROJECT_RUN_UNFINISHED)
-        project.delete(self._clock())
         for eraser in self._data_erasers:
             await eraser.erase(project.id)
         await self._projects.remove(project)

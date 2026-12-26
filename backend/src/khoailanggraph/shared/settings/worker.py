@@ -19,6 +19,10 @@ class WorkerSettings(EnvSettings):
     worker_max_assistant_turns: Annotated[
         PositiveInt, InFile("worker.max_concurrent.assistant_turns")
     ]
+    # The deletions of stored files at the same time.
+    worker_max_file_deletions: Annotated[
+        PositiveInt, InFile("worker.max_concurrent.file_deletions")
+    ]
     # A worker that is silent for this long loses its jobs to another one.
     worker_lease: Annotated[Duration, InFile("worker.job.lease")]
     # Added to the wait for an answer, so it is short; a look is one query on an index.

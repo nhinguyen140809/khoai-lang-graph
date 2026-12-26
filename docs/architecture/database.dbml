@@ -281,7 +281,6 @@ Table projects {
   last_activity_at timestamptz [not null]
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
-  deleted_at timestamptz
 
   indexes {
     (owner_id, last_activity_at)

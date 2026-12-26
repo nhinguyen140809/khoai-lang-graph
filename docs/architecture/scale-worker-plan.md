@@ -145,7 +145,7 @@ bằng tổng chi phí các bước, gồm cả bước bị mất. Run chưa ch
 lỗi 503 ở bước này.
 
 Câu trả lời của assistant là loại job thứ hai (`assistant_turn`), có số chỗ chạy riêng
-(`WORKER_MAX_ASSISTANT_TURNS`) để các run dài không chiếm chỗ của câu hỏi ngắn. Usage được lưu ngay
+(`WORKER_MAX_ASSISTANT_TURNS`) để các run dài không chiếm chỗ của câu hỏi ngắn. Việc xóa file đã lưu của một project bị xóa là hai loại job nữa (`delete_document_files`, `delete_export_files`), có chung số chỗ chạy `WORKER_MAX_FILE_DELETIONS`. Usage được lưu ngay
 sau mỗi lần gọi model, nên chi phí của run gồm cả bước bị mất; chỉ lần gọi bị ngắt giữa chừng là
 không có số liệu.
 

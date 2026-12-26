@@ -73,7 +73,3 @@ class ExportFileStorage(Protocol):
     def path_of(self, key: str) -> Path | None:
         """Where the file of the key is; None when it is gone."""
         ...
-
-    async def delete(self, key: str) -> None:
-        """Drop the file of the key; a file that is gone already is no error."""
-        ...

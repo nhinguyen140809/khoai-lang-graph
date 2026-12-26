@@ -106,9 +106,10 @@ khai báo port và module đó implement, composition root nối hai bên. Xóa 
 Projects khai báo port `ProjectDataEraser`, mỗi module có dữ liệu của project implement và đăng ký
 với composition root, nên Projects vẫn không import module nào. Chi phí đã dùng không bị xóa theo
 project: Usage ghi chi phí vào ledger không gắn khóa ngoại với project, nên budget của tháng không
-giảm khi user xóa project. Usage đã có, nên xóa project là xóa hẳn: các eraser chạy theo thứ tự `composition/project_data_erasers.py`
-(module có dòng tham chiếu dòng của module khác chạy trước, module giữ file chạy cuối), trong một
-transaction, rồi mới xóa dòng project. Execution gom các module mà một bước dùng.
+giảm khi user xóa project. Xóa project là xóa hẳn: các eraser chạy theo thứ tự `composition/project_data_erasers.py`
+(module có dòng tham chiếu dòng của module khác chạy trước), trong một transaction, rồi mới xóa dòng
+project. File của document và export không bị xóa trong transaction: eraser ghi một job xóa file
+trong cùng transaction, và worker xóa file sau khi commit, nên file chỉ mất khi các dòng đã mất. Execution gom các module mà một bước dùng.
 
 Đóng băng bằng import-linter, mỗi luật một contract:
 

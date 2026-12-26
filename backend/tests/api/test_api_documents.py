@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from tempfile import gettempdir
 from typing import TYPE_CHECKING
 
 import pytest
 from httpx import ASGITransport, AsyncClient, Response
+from sqlalchemy import select
 
 from khoailanggraph.api.versions import V1_PREFIX
 from khoailanggraph.composition.settings import get_settings
+from khoailanggraph.modules.documents.infrastructure.document_files import DOCUMENT_FILES_JOB
+from khoailanggraph.shared.http.state.app_state import session_factory_of
+from khoailanggraph.shared.jobs.models import JobRow
 from support.app import open_app
 from support.documents import pdf_of
 from support.settings import make_settings
@@ -250,17 +255,19 @@ async def test_a_damaged_pdf_upload_is_refused_as_unreadable(
     assert response.json()["detail"] == "The pdf file could not be read."
 
 
-async def test_deleting_a_project_deletes_its_documents_and_their_files(
-    client: AsyncClient, project_id: str
+async def test_deleting_a_project_queues_the_deletion_of_the_files_of_its_documents(
+    app: FastAPI, client: AsyncClient, project_id: str
 ) -> None:
     uploaded = (await upload(client, project_id, "survey.txt", "Students want fewer taps.")).json()
-    await client.post(f"/projects/{project_id}/threads")
-    files_before = {path for path in TEST_STORE.rglob("*") if path.is_file()}
+    stored = {path.name for path in TEST_STORE.rglob("*") if path.is_file()}
 
     deleted = await client.delete(f"/projects/{project_id}")
 
-    files_after = {path for path in TEST_STORE.rglob("*") if path.is_file()}
+    async with session_factory_of(app)() as session:
+        queued = (
+            await session.scalars(select(JobRow).where(JobRow.kind == DOCUMENT_FILES_JOB))
+        ).all()
     assert deleted.status_code == 204
-    assert len(files_before - files_after) == 1
+    assert [set(json.loads(job.payload_json)["keys"]) <= stored for job in queued] == [True]
     assert (await client.get(f"/documents/{uploaded['id']}")).status_code == 404
     assert (await client.get(f"/projects/{project_id}")).status_code == 404

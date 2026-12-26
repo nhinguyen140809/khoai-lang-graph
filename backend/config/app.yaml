@@ -229,6 +229,7 @@ worker:
   max_concurrent:
     runs: 4  # WORKER_MAX_RUNS
     assistant_turns: 4  # WORKER_MAX_ASSISTANT_TURNS
+    file_deletions: 2  # WORKER_MAX_FILE_DELETIONS
   # A waiting job starts at most this much later than it could.
   poll_interval: 250ms  # WORKER_POLL_INTERVAL
   # A planned stop lets the jobs in progress finish for this long, then gives them back. Keep it under

@@ -23,12 +23,12 @@ class ProjectRepository(Protocol):
     async def of_owner(
         self, owner_id: UserId, status: ProjectStatus, last_activity_after: datetime | None
     ) -> Sequence[Project]:
-        """The projects of an owner with a status that are not deleted, the latest activity
+        """The projects of an owner with a status, the latest activity
         first; only those with activity after a time when one is given."""
         ...
 
     async def ids_of_owner(self, owner_id: UserId) -> Sequence[ProjectId]:
-        """The ids of the projects of an owner that are not deleted, archived ones included."""
+        """The ids of the projects of an owner, archived ones included."""
         ...
 
     async def add(self, project: Project) -> None:

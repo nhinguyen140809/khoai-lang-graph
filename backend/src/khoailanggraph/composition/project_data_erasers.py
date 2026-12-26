@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from functools import partial
 from typing import TYPE_CHECKING
 
 from khoailanggraph.modules.artifacts.infrastructure.project_data_eraser import (
@@ -11,13 +10,9 @@ from khoailanggraph.modules.artifacts.infrastructure.project_data_eraser import 
 from khoailanggraph.modules.assistant.infrastructure.project_data_eraser import (
     AssistantProjectDataEraser,
 )
-from khoailanggraph.modules.documents.infrastructure.document_files import (
-    LocalDocumentFileStorage,
-)
 from khoailanggraph.modules.documents.infrastructure.project_data_eraser import (
     DocumentsProjectDataEraser,
 )
-from khoailanggraph.modules.exports.infrastructure.export_files import LocalExportFileStorage
 from khoailanggraph.modules.exports.infrastructure.project_data_eraser import (
     ExportsProjectDataEraser,
 )
@@ -35,21 +30,19 @@ if TYPE_CHECKING:
     from khoailanggraph.modules.projects.infrastructure.dependencies import (
         ProjectDataEraserFactory,
     )
-    from khoailanggraph.shared.settings.storage import StorageSettings
 
 
-def project_data_erasers(
-    storage: StorageSettings,
-) -> Sequence[ProjectDataEraserFactory]:
+def project_data_erasers() -> Sequence[ProjectDataEraserFactory]:
     """The erasers of a project, each built over the session of the deletion. A module whose rows
     refer to the rows of another comes before it: the assistant and the runs before the threads.
-    The modules that keep files come last, so that a failure before them loses no file."""
+    The files of the documents and the exports are deleted by jobs after the commit, so their
+    place in the order is only that of their rows."""
     return [
         AssistantProjectDataEraser,
         RunsProjectDataEraser,
         TraceLinksProjectDataEraser,
         ArtifactsProjectDataEraser,
         ThreadsProjectDataEraser,
-        partial(DocumentsProjectDataEraser, files=LocalDocumentFileStorage(storage.documents_dir)),
-        partial(ExportsProjectDataEraser, files=LocalExportFileStorage(storage.exports_dir)),
+        DocumentsProjectDataEraser,
+        ExportsProjectDataEraser,
     ]

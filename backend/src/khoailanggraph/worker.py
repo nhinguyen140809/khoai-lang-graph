@@ -14,6 +14,10 @@ import structlog
 from dependency_injector import providers
 
 import khoailanggraph.composition.table_registry  # noqa: F401 - registers every table
+from khoailanggraph.composition.file_deletion_jobs import (
+    file_deletion_handlers,
+    file_deletion_limits,
+)
 from khoailanggraph.composition.process_container import ProcessContainer
 from khoailanggraph.composition.settings import get_settings
 from khoailanggraph.modules.execution.adapters import REPLY_JOB, RUN_JOB, job_handlers
@@ -49,6 +53,7 @@ def build_worker(
             concurrency={
                 RUN_JOB: limits.worker_max_runs,
                 REPLY_JOB: limits.worker_max_assistant_turns,
+                **file_deletion_limits(limits.worker_max_file_deletions),
             },
             lease=limits.worker_lease,
             poll_interval=limits.worker_poll_interval,
@@ -59,16 +64,27 @@ def build_worker(
     )
 
 
+def merged_handlers(
+    *groups: Mapping[JobKind, JobHandler],
+) -> Mapping[JobKind, JobHandler]:
+    """The handlers of every group, one for each kind of job."""
+    return {kind: handler for group in groups for kind, handler in group.items()}
+
+
 class WorkerContainer(ProcessContainer):
     """What the worker process builds from its settings."""
 
-    handlers = providers.Singleton(
+    run_handlers = providers.Singleton(
         job_handlers,
         ProcessContainer.sync_engine,
         ProcessContainer.run_job_dependencies,
         ProcessContainer.reply_job_dependencies,
         ProcessContainer.settings.provided.database,
     )
+    file_handlers = providers.Singleton(
+        file_deletion_handlers, ProcessContainer.settings.provided.storage
+    )
+    handlers = providers.Singleton(merged_handlers, run_handlers, file_handlers)
     worker = providers.Singleton(
         build_worker,
         ProcessContainer.sync_engine,

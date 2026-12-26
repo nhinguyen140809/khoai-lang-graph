@@ -144,9 +144,6 @@ class InMemoryExportFileStorage:
     def path_of(self, key: str) -> Path | None:
         return Path(key) if key in self.files else None
 
-    async def delete(self, key: str) -> None:
-        self.files.pop(key, None)
-
 
 class InMemoryExportRepository:
     """The exports in memory."""

@@ -6,23 +6,24 @@ from typing import TYPE_CHECKING
 
 from sqlalchemy import delete, select
 
+from khoailanggraph.modules.exports.infrastructure.export_files import EXPORT_FILES_JOB
 from khoailanggraph.modules.exports.infrastructure.tables import ExportRow
 from khoailanggraph.modules.projects import ProjectDataEraser
+from khoailanggraph.shared.files.file_deletion import file_deletion_payload
+from khoailanggraph.shared.jobs import enqueue
 
 if TYPE_CHECKING:
     from sqlalchemy.ext.asyncio import AsyncSession
 
-    from khoailanggraph.modules.exports.application.ports import ExportFileStorage
     from khoailanggraph.shared.kernel.aggregate_ids import ProjectId
 
 
 class ExportsProjectDataEraser(ProjectDataEraser):
-    """Deletes the exports of a project and their files. The files go after the rows, so that a
-    failure of the deletion leaves the rows of an export with a file, not a file without rows."""
+    """Deletes the exports of a project, and queues the deletion of their files, which a worker
+    does once the rows are committed."""
 
-    def __init__(self, db: AsyncSession, files: ExportFileStorage) -> None:
+    def __init__(self, db: AsyncSession) -> None:
         self._db = db
-        self._files = files
 
     async def erase(self, project_id: ProjectId) -> None:
         """See the port."""
@@ -34,6 +35,6 @@ class ExportsProjectDataEraser(ProjectDataEraser):
             )
         ).all()
         await self._db.execute(delete(ExportRow).where(ExportRow.project_id == project_id))
-        for key in storage_keys:
-            if key is not None:
-                await self._files.delete(key)
+        keys = [key for key in storage_keys if key]
+        if keys:
+            enqueue(self._db, EXPORT_FILES_JOB, file_deletion_payload(keys))

@@ -147,7 +147,7 @@ def keep_container(app: FastAPI, container: AppContainer) -> None:
             run_overview=SqlRunOverview,
             unfinished_runs=SqlUnfinishedRuns,
             item_counts=SqlItemCounts,
-            data_erasers=project_data_erasers(container.settings().storage),
+            data_erasers=project_data_erasers(),
             run_defaults_rules=container.run_defaults_rules(),
             agent_roles=container.agent_roles(),
         ),
